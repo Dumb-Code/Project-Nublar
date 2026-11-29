@@ -114,7 +114,8 @@ public class ProcessorBlockEntity extends SyncingContainerBlockEntity
     private final EnergyStorage energyStorage = new DefaultEnergyStorage(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, 0) {
         @Override
         public void setChanged() {
-            if (getLevel() != null) {
+            // Server only: on the client this runs at every sync and would rebuild the chunk section each time.
+            if (getLevel() != null && !getLevel().isClientSide()) {
                 updateBlock();
             }
         }
