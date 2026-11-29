@@ -121,6 +121,17 @@ class DNADataCodecTest {
         assertEquals("minecraft:pig", encode(new DNAData()).getStringOr("entityType", ""));
     }
 
+    /** As loadFromNBT: a missing or unknown entity id reads as the entity registry's default (pig). */
+    @Test
+    void missingOrUnknownEntityTypeDecodesAsPig() {
+        CompoundTag missing = encode(full());
+        missing.remove("entityType");
+        assertEquals(EntityTypes.PIG, parse(missing).getEntityType());
+        CompoundTag unknown = encode(full());
+        unknown.putString("entityType", "projectnublar:no_such_entity");
+        assertEquals(EntityTypes.PIG, parse(unknown).getEntityType());
+    }
+
     /** copy() keeps every saved field and the version (P120). */
     @Test
     void copyKeepsEverySavedFieldAndTheVersion() {
