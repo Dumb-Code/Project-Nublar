@@ -497,6 +497,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - [ ] Port datagen to run on NeoForge with the same output. Add a Fabric datagen entrypoint only if needed.
 - [ ] Update CI for Java 25 and the new module names.
 - [ ] Update `docs/codebase-analysis.md` sections 3.1 and 3.4. Keep its STE style.
+- [ ] Pin GeckoLib 5.5.8 on both loaders and remove `geckolib_fabric_version` (D412). 5.5.5 and 5.5.6 add the partial tick to game time as a float, so past about 58 hours of play on one world the six block renderers animate in half-tick steps (GeckoLib issue 912). Check the F2.3 bone position listener again on 5.5.8.
 
 #### Out of scope
 
@@ -922,6 +923,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Unit tests: rarity shares, over-max chance, quality spread, piece selection never outside the set.
 - Unit test: states per fossil block and the block total match the layout (about 4,600 under the proposed layout).
 - A 200-chunk run with C2ME on Fabric has no crash and no region warning.
+- The same run with C2ME on NeoForge has no crash and no region warning (D423).
 - Visual check on both loaders: tint, opacity and rotation change per block, and the overlay shows the quality.
 - Unit tests: the same seed and cell give the same species. The cell pick never returns an invalid species.
 - Unit test: a vein block whose rolled piece has no block for the vein's species stays stone. No vein places a block of another species.
@@ -2523,6 +2525,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - The client plays the loop while the synced ACTIVE state is on.
   - No sound packet per tick.
   - Each machine package lists its events.
+- [ ] Fault order (D414): each issue bit has a class and a priority. The hover box and the status panel show the top one when several are set.
 
 #### Sync rules
 
@@ -2542,6 +2545,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 
 - [ ] The renderer builds its hidden-bone set on a state change and uses the normal frustum test.
 - [ ] The master has one render box over the whole machine, so a tall machine stays visible at the screen edge.
+  - One shared helper builds the box from the geo model's visible bounds (D413). GeckoLib loads them and does not use them. Check each value in Blockbench once.
 - [ ] An idle lab draws like stone.
   - Idle machines show a static block model from the idle-pose export.
   - The GeckoLib renderer draws only while active or animating.
@@ -2711,6 +2715,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 #### Other mods
 
 - [ ] Other mods' cables connect through Balm on each loader.
+  - Test with real cables (D422): Powah and AE2 on NeoForge, Tech Reborn on Fabric, XNet on both.
   - On NeoForge, Balm bridges to `EnergyHandler`.
   - On Fabric, only with Team Reborn Energy installed.
 - [ ] Generators give energy to outside cables. Machines accept it. Conduits, posts and pylons do not.
@@ -3121,6 +3126,7 @@ Spec F2.0 "Contentment".
   - They go to every tracking client on change only.
   - The exact score and parts go to a Debug Stick holder only.
 - [ ] **Hover box for dinosaurs.** The F1.10 hover box gains a dinosaur provider.
+  - An adult shows one breeding line (D430): "Ready", or the first failed gate: no nest spot, stressed, hurt, young nearby, resting after a clutch.
   - Any player who looks at a dinosaur for 5 ticks within `contentment.hover_range` (24 blocks) sees its hover box.
   - The box shows icons only: the name, a coloured mood face for the band, and the icon of the worst need. Two need icons when both are below 70. No band words.
   - Need icons: hunger, thirst, tired, lonely, stressed, hurt, threatened.
@@ -3479,6 +3485,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Leave out the CHAOS tail part and `ServerLimb` (D334). The server bend above covers tails, and nothing reads `ServerLimb`.
   - The foot targets come from the ground sampler. It reads block shapes directly and creates no entity.
   - Each joint stops at its bend budget (F2.3). A foot target out of reach moves the target, never stretches the leg.
+  - [ ] Soft reach (D426): as the foot target nears the leg's full length, the foot eases toward it and does not clamp, so the knee never snaps straight. One ratio per species and one unit test.
   - The foot target keeps the clip's lift (D403, AzureLib review AZ6). Target height = the sampled ground under the foot + the height at which the clip holds that foot above the model's ground plane. A foot that the clip lifts mid-step stays lifted. The gait weight above still applies.
   - Solver guards, as unit tests on the kept solver (D403, AZ5):
     - A target at or past full reach gives finite angles, and the knee keeps its side on the next tick.
@@ -3505,6 +3512,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Use GeckoLib 5 triggered animations and keyframe events.
   - Species data holds only the events that clip files lack.
 - [ ] Clips crossfade over 4 ticks through the GeckoLib transition length.
+- [ ] Part hit code never depends on the order of `getEntities` results (D418). Moonrise returns them in a different order from vanilla (Moonrise issue 168).
 
 #### Scope, part C: body pose on uneven ground
 
@@ -3925,6 +3933,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - The clip test fails a new or changed clip that bends a joint past its budget.
   - For a clip that is already in the mod, it only reports the joints past budget, until that species' joint fix is in. Many Done clips bend past today's budgets.
 - [ ] A clip check in the unit tests (D344). It poses every clip of every species with GeckoLib 5's own clip evaluation, on the mod's model. It fails on:
+  - [ ] In-game check (D427): play one smooth (catmull-rom) clip on both loaders and compare it with Blockbench. All six species' clip files use smooth keyframes, and GeckoLib issue 917 reports that they play as linear on 26.2.
   - a planted foot that sinks under the ground or moves forward (a touch-down skid)
   - a loop clip whose last pose differs from its first
   - a part whose corner comes out through the face of another part, apart from the face where the two join at rest
@@ -4035,6 +4044,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - The bone is a model change. It goes in with the species' joint fix, and the lead approves it.
 - [ ] One bone map per species names the head, neck, tail, leg, foot, jaw or snout, and control bones. Names differ: `head1` on the Brachiosaurus, `legUpperRight` and `thighLeft` on the Velociraptor.
 - [ ] Distance: the head overlay, footfall bounce, head look, neck reach and tail lag run within 32 blocks. Past 32 the pose holds (F2.2). Leg IK keeps its F2.1 distances.
+- [ ] One input rule for every code layer (D416): read entity state once per client tick, keep the previous and the current value, and blend by the partial tick. Head look, turn lean and breathing sway follow it, as the tail springs do.
 
 #### Scope: sounds
 
@@ -4894,6 +4904,7 @@ Build in this order.
 - **Hunt end:** a member at 0 stamina leaves, takes its cooldown and rests. The pack hunt ends when the leader's chase ends, the target is lost, or under half the starting members still chase.
 - **Target change:** after a herd alarm, the leader may change target once per hunt. The new target is a baby or a member outside its herd area within 8 blocks of the old target.
 - **Unreachable slots:** a member skips a slot that it cannot stand on or reach. It takes the nearest reachable one, or follows the leader. In a small paddock the pack attacks in a line.
+- [ ] **Two-rule ring, prototype (D431):** each member closes in to the ring radius, then moves away from pack mates on the ring. Wolf-pack simulations form the ring this way with no roles. Compare it with the indexed slots and keep it only if it removes code.
 
 ##### Stalking and ambush
 
@@ -4977,15 +4988,15 @@ Clutch size and nest hatch rate:
 
 One pure function with tests.
 
-- **Number genes:** the parents' midpoint plus the per-clone variation.
-  - The midpoint runs when the egg is laid, and the egg stores it, so a syringe can sample it.
+- **Number genes (D428):** the parents' midpoint plus a roll as wide as the parents' difference, as vanilla horses do: difference × (mean of three random numbers − 0.5). The per-clone variation comes on top.
+  - The roll runs when the egg is laid, and the egg stores the value, so a syringe can sample it.
   - The per-clone variation rolls at hatch.
 - **Choice traits:** colour layers, skin, Triceratops horn set, Triceratops horn colour, special gene and morph each come from one parent, plus the normal `editing.morph_chance` roll. The default special gene comes from one parent.
 - **Risk behaviour:** comes from one parent with a 50 % chance.
 - **Nublar × Sorna Velociraptor:** the young rolls a random parent for each look trait: base skin set, crest and quills.
 - Every bred gene clamps to the edit limits.
 - Gender is 50/50 (a default).
-- **Variance floor test:** run heredity on a closed pair line for 10 generations, 50 young each. Each number gene's spread stays above half the founder spread. If it fails, the lead tunes `editing.variation_percent`.
+- **Heredity spread tests (D429):** two founders 50 points apart give 50 young whose spread is at least 30 points. The spread of any pair's young never falls below the clone variation.
 
 #### Config (defaults)
 
@@ -5082,7 +5093,7 @@ Both loaders.
 
 - A young's genome change leaves the mother's unchanged.
 - Heredity midpoint, choice genes from one parent, clamp to edit limits.
-- The variance floor test passes over 10 generations.
+- The heredity spread tests pass (D429).
 
 #### Today in the code
 
@@ -6519,6 +6530,8 @@ BH.1 removes dead code and makes a large park run at full speed on a server.
   - Load B: 100 dinosaurs in 5 herds, 10 large, 3 players, 600 other entities.
 - Today's load B estimate: about 28 ms plus spikes near 440 ms. Target: 9 to 15 ms plus repath spikes. Nobody has profiled 26.2.
 - Use SmartBrainLib profiler sections and the herd timings.
+- [ ] Flight Recorder events (D415): each machine tick, power-network tick and herd tick raises a JDK Flight Recorder event with a threshold, so only slow calls are kept. Vanilla `/jfr start` records them. No home-made timer. A unit test checks that an idle tick makes no garbage.
+- [ ] Use spark for the tick time per system (D417).
 - Record the worst ticks too (proposal, lead decides, D323). Vanilla `/tick query` gives the P50, P95 and P99 tick times. Check the command on 26.2 first.
 - Measure what D297 to D299 need:
   - the search time and the nodes per search, for each species,
@@ -6585,6 +6598,11 @@ Each fast path has three switches. They apply to the part index, the column cach
 - A unit test parses every shipped JSON file.
 - Every work package has GameTests in common code. CI runs the GameTest server of both loaders.
 - Run the optimization-mod test matrix, one row per mod with a duty in section 12.2: Sodium, Iris, EntityCulling, ImmediatelyFast, Chloride, Lithium, Immersive Optimization, FerriteCore, C2ME (Fabric only), ScalableLux, Krypton, PacketFixer, Particle Core, Alternate Current, MoreCulling, LambDynamicLights (F4.2 headlights), and "Prefer Vulkan". A row runs only on a loader where the mod has a 26.2 build, and the PR lists the rows it skipped.
+  - [ ] Moonrise row, both loaders (D418): hit a tail part with a sword and with an arrow.
+  - [ ] ServerCore row with its activation range on (D419): run the far-paddock check below.
+  - [ ] AsyncParticles row (D421): run the tech survey's spark storm check.
+  - [ ] C2ME row on NeoForge too (D423).
+  - [ ] Run the Sodium row again once 0.9.4 is stable (D424).
   - Three resource-pack mod rows (D363): Polytone (Nublar particles show, and a pack modifier on a `projectnublar:` particle takes effect), Continuity on Fabric (fossil blocks mesh right with its default connected-texture pack and Sodium face culling on), and EMF with ETF (dinosaurs and machines look unchanged).
 
 #### Out of scope
@@ -6604,6 +6622,8 @@ Each fast path has three switches. They apply to the part index, the column cach
 - `grep -rn "System.out\|System.err\|printStackTrace" common/src` returns nothing.
 - The PR records the profile per system for the park, load A and load B.
 - With Immersive Optimization installed and the player 200 blocks away, needs and stamina change at the normal rate.
+- With ServerCore's activation range on and the player 200 blocks away, needs and growth still change at the normal rate (D419). Breeding stalls unless each Nublar species id is in ServerCore's `excluded-entity-types`. Record the result for the pack guide.
+- With Immersive Optimization's block-entity rules on and the player 200 blocks away, a working Incubator ends its run on time (D420). Record the result.
 - Every row of the optimization-mod matrix passes on both loaders.
 - The JSON parse test passes.
 - After a level unload, no per-level map holds an entry for that level.
@@ -6629,6 +6649,9 @@ BH.2 tunes the balance with outside players and publishes the Beta.
   - Record each change and its reason in `docs/config-reference.md`.
 - [ ] Check the "about 50 minutes per dinosaur" and "about 6 fossils to 50 % DNA on an iron filter" targets. Report the values to the lead.
 - [ ] Run the optimization-mod matrix again before release, on the loaders that each mod supports.
+- [ ] Write the pack guide. For mods that skip far entities, keep Nublar's animals ticking: each species id in ServerCore's `excluded-entity-types`, `projectnublar` in DoesPotatoTick's `EntitiesOfTheModsThatWillAlwaysTick` and NoTick's `EntitiesModIDWhiteList` (D419). For the Async mod, `projectnublar:*` in `synchronizedEntities` (D425).
+- [ ] Decide whether one genome may fail incubation twice in a row (D432). At 27 % failure, two in a row come up about 1 time in 14.
+- [ ] Decide whether passive trust alone may tame (D433). By the D286 values it tames in about 200 minutes with no act from the player.
 - [ ] Optional: the CC: Tweaked park peripheral on the fence switch and a park tracker.
   - It comes after F3.1. Create and Ponder wait for 26.2 builds.
   - It pushes events on change only and uses one summary call.
@@ -7605,6 +7628,35 @@ These rows come from a review of the Prehistoric Kingdom dev diary of October 20
 | D409 | F2.3 | Dust and footprints start at the foot that lands, but no rule says how the client knows which foot. The 8 shipped Brachiosaurus keys are all named `walk2`. The D343 listener runs in water, while eating and while running, not while walking, and walk dust (D374) starts at the foot too. Should each footstep key name its foot, and should a walking animal's puff start at that foot's rest offset, with no listener? | Answered 2026-11-21 (lead): "yes", to all four of D406 to D409. Each footstep key names its foot. A walking animal's puff starts at that foot's rest offset, with no listener. The task plan picks the form of the key | Answered |
 | D410 | F2.3 | D406 needs two dust ground factors: how much more dust on loose ground, and how much less on hard ground. No source gives them: the Prehistoric Kingdom diary gives only the order. Which two factors start the playtest? | Not set. Every ground has factor 1 until the lead sets them | Lead decision pending |
 
+### D412 and later: mod catalogue of 2026-11-27
+
+These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It covers optimization, rendering, entity, animation, machine and library mods, their issue trackers, and design sources outside Minecraft. D428 to D433 come from its pass on genetics, creature AI and gameplay design. The lead accepted all of them on 2026-11-29.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D412 | M0.P2 | GeckoLib 5.5.5 and 5.5.6 add the partial tick to game time as a float (GeckoLib issue 912). Past about 58 hours of play on one world, the six block renderers animate in half-tick steps. 5.5.7 fixes it. Should both loaders pin 5.5.8, with `geckolib_fabric_version` removed and the F2.3 bone position listener checked again? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D413 | F1.10 | "One render box over the whole machine" names no source for the box. The geo models already carry visible bounds, and GeckoLib loads them without using them. Should one shared helper build the master's render box from them, as Oritech does, after one check of each value in Blockbench? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D414 | F1.10 | Several issue bits can be set at once, and the fault mask gives them no order. Should each bit get a class and a priority, so the hover box and the status panel show the top one, as EnderIO does? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D415 | F1.10, BH.1 | D285 leaves the method for gates that F3 cannot show to the task plan. Should machine, power-network and herd ticks each raise a JDK Flight Recorder event with a threshold, recorded by vanilla `/jfr start`, with no home-made timer? The task plan checks that an idle tick makes no garbage | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D416 | F2.3 | The tail springs step on the client tick, and the render blends them by the partial tick. Should head look, turn lean and breathing sway follow the same rule: read entity state once per client tick, keep the previous and current value, blend per frame? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D417 | BH.1 | BH.1 profiles with SmartBrainLib profiler sections and names no profiling tool. Should it name spark for the tick time per system? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D418 | F2.1, BH.1 | Moonrise replaces `Level.getEntities` and returns entities in a different order from vanilla (Moonrise issue 168). Should the BH.1 test matrix get a Moonrise row that hits a tail part with a sword and an arrow on both loaders, and should the hit code never depend on result order? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D419 | BH.1, BH.2 | BH.1 promises needs, growth and breeding at the normal rate in a far paddock. ServerCore's activation range stops an inactive animal's brain, and DoesPotatoTick and NoTick cancel the whole entity tick past 64 blocks. Should the far-paddock check also run with ServerCore's activation range on, and should the pack guide say to list Nublar's animals as always ticking? ServerCore's list needs one id per species | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D420 | BH.1, F1.10 | Immersive Optimization 0.3.0 adds block-entity rules, off by default. The game-time rule names entities, not machines. Should BH.1 run a working Incubator with those rules on and the player 200 blocks away, and record whether the run ends on time? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D421 | BH.1 | AsyncParticles moves particle work off the main thread and has a 26.2 build. Should the BH.1 test matrix get an AsyncParticles row that runs the tech survey's spark storm check? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D422 | F1.11 | "Other mods' cables connect through Balm on each loader" names no cables. Should the test use Powah and AE2 on NeoForge, Tech Reborn on Fabric, and XNet on both? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D423 | F1.1, BH.1 | The C2ME test and the C2ME matrix row are Fabric only. C2ME has a NeoForge 26.2 build. Should both run on NeoForge too? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D424 | BH.1 | Sodium 0.9.4 is in beta for 26.2. Should the Sodium row run again once 0.9.4 is stable? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D425 | BH.2 | The Async mod ticks entities on worker threads and keeps listed types on the main thread. Should the pack guide say to add `projectnublar:*` to its `synchronizedEntities`? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D426 | F2.1, F2.3 | "A foot target out of reach moves the target, never stretches the leg" clamps at full reach, where a knee snaps straight. Should the leg IK ease the foot as the target nears full reach, like the soften ratio in ozz-animation's two-bone solver, with one ratio per species and one unit test? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D427 | F2.3 | All six species' clip files use smooth (catmull-rom) keyframes. GeckoLib issue 917, open, reports that they play as linear on 26.2. Should the F2.3 clip check play one smooth clip in game on both loaders and compare it with Blockbench? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D428 | F2.5 | Number genes are the parents' midpoint plus the clone variation. A cross of a +50 % animal with an unedited one gives young near +25 %, so an edit halves at every such cross, and all young of one pair differ only by the clone variation. Vanilla horses since 1.19.4 widen the roll by the parents' difference, and Ark takes one parent's value per stat. Which rule do number genes use: midpoint plus variation, the vanilla form (midpoint plus a roll as wide as the parents' difference, then the clone variation at hatch), or one parent's value? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". The lead named no rule. The plan takes the vanilla form, because players know it from horses and it adds one term. The lead can change it | Answered |
+| D429 | F2.5 | The variance floor test compares the young's spread with the founder spread. Under midpoint heredity the young's spread always equals the clone variation, so the test passes for cloned founders at any setting and needs about ±13 points of variation for founders 50 points apart. Should it test what the rule of D428 promises: the spread of the young of two founders 50 points apart, and a spread that never falls below the clone variation? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D430 | F2.5, F2.0 | Five gates and two rolls decide breeding, and the hover box shows only the contentment band and the worst need. Should an adult's hover box get one breeding line: "Ready", or the first failed gate (no nest spot, stressed, hurt, young nearby, resting after a clutch)? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D431 | F2.5 | Pack hunt slots use fixed angles by member index, a manager, a 20-tick slot update and a rule for unreachable slots. Wolf-pack simulations (Muro and others, 2011) get the same ring from two rules with no roles: close in to a safe distance, then move away from pack mates at that distance. Should the task plan prototype that rule in place of indexed slots, and keep it only if it removes code? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D432 | BH.2, F1.8 | The risk panel shows the incubation failure chance. At 27 %, two failures in a row come up about 1 time in 14, and players read shown odds as promises (Sid Meier, GDC 2010). Should BH.2 decide whether one genome may fail twice in a row? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted, as a BH.2 check | Answered |
+| D433 | BH.2, F2.6 | Passive trust is +1 per minute within 16 blocks and −10 per day (D286). That alone tames an animal in about 200 minutes with no act from the player. Should BH.2 decide whether standing nearby is enough to tame? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted, as a BH.2 check | Answered |
+
 ---
 
 ## Change log
@@ -7718,3 +7770,4 @@ These rows come from a review of the Prehistoric Kingdom dev diary of October 20
 - **2026-11-21 (Prehistoric Kingdom diary review):** D404 to D410, from the dev diary of October 2026 (https://www.prehistorickingdom.com/news/diary52). F2.3: a body that hits the ground raises dust (death fall, Triceratops ram, Brachiosaurus stomp), and the footsteps of one species share a pool per client. Both reuse the dust sprites and footstep sounds that the plan already has. The lead also accepted four rules the same day: dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each footstep key names its foot. D410 is open: the two dust ground factors are not set. Art list: no new row; the Dust trail row also serves body impacts. The rows were drafted as D400 to D406 and renumbered on 2026-11-27: D400 to D402 belong to the tool review, and D403 to the AzureLib review.
 - **2026-11-27 (AzureLib reference review):** D403. Nublar stays on GeckoLib 5 and uses AzureLib as a reference. F2.3: one layer runner with a weight, a fade and a restart rule per layer, tail lag that grows toward the tip and stays out of the legs and the ground, an offset rule and a keyframe cursor for the head overlay, and a weight return for control bones. F2.1: the foot target keeps the clip's lift, and the kept leg solver gets guard tests. BH.1: a glow-pass check. No art change. New report: `reports/AzureLib reference review.md`, with specifications AZ1 to AZ10.
 - **2026-11-29 (AzureLib review, follow-up):** D411. F2.3 gets a walk-to-run mix by ground speed, which waits for the D292 speeds. F2.0: the idle pool never repeats a clip back to back. The report gains specifications AZ11 and AZ12.
+- **2026-11-29 (mod catalogue):** D412 to D433, all accepted. M0.P2 pins GeckoLib 5.5.8. F1.10: render box from the model's visible bounds, fault order. BH.1: Flight Recorder events, spark, four new matrix rows, two far-paddock checks. F2.1: soft leg-IK reach, no reliance on entity lookup order. F2.3: one input rule for code layers, an in-game check of smooth keyframes. F2.5: heredity takes vanilla's horse form with new spread tests, and a two-rule pack ring prototype. F2.0: a breeding line in the hover box. F1.11 and F1.1: real-cable and NeoForge C2ME tests. BH.2: the pack guide and two balance checks.
