@@ -3230,8 +3230,8 @@ The main results:
 - From 23 October to 26 November 2026 AzureLib added bone hitboxes, a pose-layer API, IK, look-at, joint limits, spring chains with colliders, sockets and blend spaces. None of it is on AzureLib's 26.2 branch, which stopped at v4.0.6 on 2026-10-16.
 - Six of the nine code layers of F2.3 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
 - AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.1 stay.
-- AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ10.
-- The lead took the changes on 2026-11-27 (D403). The plan has the results.
+- AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ12.
+- The lead took the changes on 2026-11-27 (D403) and added a walk-to-run mix and a no-repeat idle rule on 2026-11-29 (D411). The plan has the results.
 
 #### Top changes
 
