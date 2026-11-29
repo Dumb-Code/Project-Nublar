@@ -636,7 +636,7 @@ Milestone: Dinosaurs.
 
 Mod folder: MOD/textures/entity/dilophosaurus/<gender>/. The mod male folder is a copy of the female folder (17 of 17 files).
 
-The only male art is the older set REPO textures/old/male (13 layers, older numbering). Check that it fits the current UV map.
+The only male art is the older set REPO textures/old/male (13 layers, older numbering). It does not fit the current UV map: it is painted for the older model's layout. Use it as a colour reference only. The artists make the male set (lead, 2026-11-29).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
