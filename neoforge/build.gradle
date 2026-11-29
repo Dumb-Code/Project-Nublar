@@ -11,9 +11,6 @@ neoForge {
     }
     runs {
         configureEach {
-            // Kept from 1.20.1. NeoForge 26.2.0.93 does not read this property:
-            // none of its sources name it.
-            systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
             ideName = "NeoForge ${it.name.capitalize()} (${project.path})" // Unify the run config names with fabric
         }
         client {
