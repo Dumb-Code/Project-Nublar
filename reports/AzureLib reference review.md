@@ -8,9 +8,9 @@ Six of the nine code layers of F2.3 have a working AzureLib counterpart: head ov
 
 **Labels.** `[v]` means verified in source at the commits under Sources. `[doc]` means AzureLib's docs or changelog. `[inf]` means inference. Nobody ran a benchmark. Every speed figure is the AzureLib author's own.
 
-**Names.** "The plan" is [engineering-backlog.md](../docs/plan/engineering-backlog.md). "The design" is [dinosaur-hitboxes-and-movement-design.md](../docs/dinosaur-hitboxes-and-movement-design.md). New specifications are AZ1 to AZ10. Version numbers are AzureLib's 1.21.1 line.
+**Names.** "The plan" is [engineering-backlog.md](../docs/plan/engineering-backlog.md). "The design" is [dinosaur-hitboxes-and-movement-design.md](../docs/dinosaur-hitboxes-and-movement-design.md). New specifications are AZ1 to AZ12. Version numbers are AzureLib's 1.21.1 line.
 
-## Ten changes go into the plan (D403)
+## Twelve changes go into the plan (D403, D411)
 
 | # | Change | Package | Spec |
 | --- | --- | --- | --- |
@@ -24,6 +24,8 @@ Six of the nine code layers of F2.3 have a working AzureLib counterpart: head ov
 | 8 | Leg IK: the foot target keeps the clip's lift | F2.1 part B | AZ6 |
 | 9 | Leg IK: reach and straight-leg guards as unit tests on the kept solver | F2.1 part B | AZ5 |
 | 10 | Glow pass draws only lit quads, and only if the client profile asks for it | BH.1 | AZ10 |
+| 11 | Walk and run mix by ground speed around the switch speed. It waits for D292 | F2.3 | AZ11 |
+| 12 | The idle pool never picks the same clip twice in a row | F2.0 | AZ12 |
 
 ## What stays out, and why
 
@@ -34,8 +36,8 @@ Six of the nine code layers of F2.3 have a working AzureLib counterpart: head ov
 | Spring step | AzureLib steps its springs with plain Euler in sub-steps of at most one tick `[v]`. Nublar's exact springs by half-life stay. Only the chain rule (AZ3) and the keep-out idea (AZ4) are taken |
 | Ground raycast | One raycast per foot per frame `[v]`. The block-top sampler of D381 stays |
 | Head look | It splits the turn evenly over the bones with one yaw and one pitch cap `[v]`. Nublar's weight curve and spring are more detailed |
-| Blend spaces | They need several weighted controllers on one bone. F2.2 allows two controllers (D341), and D292 is still open |
-| Weighted idle pools | Each client picks its own clip `[doc]`. In Nublar the server owns the pose state |
+| Blend spaces as built | They need several weighted controllers on one bone, and F2.2 allows two (D341). Nublar builds its own walk-to-run mix in a bone updater (AZ11, D411) |
+| Weighted idle pools as built | Each client picks its own clip `[doc]`. In Nublar the server owns the pose state and already has a weighted idle pool (F2.0). Only the no-repeat rule is taken (AZ12, D411) |
 | Neck reach to an animated target bone | It needs a new bone and keys in every drink and eat clip. Neck reach by code needs no art |
 | Clip-set weights field | Control bones (D348) do the same and work in stock Blockbench |
 | Bone sockets | GeckoLib 5 gives bone positions (D339), and D343 already listens only when needed |
@@ -181,6 +183,32 @@ AzureLib stepped its springs on every draw and had to add a guard in v3.2.9 `[do
 3. A mask with no lit pixel skips the pass.
 
 Build it only if the BH.1 client profile shows the glow pass as a large part of the frame time.
+
+### AZ11. Walk-to-run mix (F2.3). Source: AzureLib 1D blend space, v3.2.3
+
+**In game:** an animal that speeds up changes from walk to run smoothly, with its feet in step.
+
+- **Inputs:** ground speed, the species' switch speed and band width, the walk and run clips.
+
+1. Below the band the walk plays alone. Above it the run plays alone.
+2. Inside the band, the share of the run rises with speed from 0 to 1.
+3. Both clips read one shared cycle phase, so a left foot lands in both at the same moment. AzureLib keeps its samples on one cycle for the same reason `[doc]`.
+4. Smooth the speed input a little, so the share does not flicker.
+5. Sample two clips only inside the band.
+
+AzureLib runs one controller per clip and weights them `[v]`. Nublar adds the difference of the second clip in a bone updater, so F2.2 keeps its two controllers.
+
+| Value | Start | Basis |
+| --- | --- | --- |
+| Switch speed | Not set | D292 |
+| Band width | Not set | Lead, with D292 |
+
+### AZ12. No repeat in the idle pool (F2.0). Source: AzureLib weighted pool, v3.1.14
+
+**In game:** an idle animal never plays the same small act twice in a row.
+
+1. The server's weighted pool leaves out the clip variant it picked last, while another act is free.
+2. With only one free act, it may repeat.
 
 ## Sources
 
