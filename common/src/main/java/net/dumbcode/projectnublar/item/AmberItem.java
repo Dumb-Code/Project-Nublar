@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.item;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -13,8 +14,9 @@ public class AmberItem extends DNADataItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        if(stack.hasTag()){
-            DNAData data = DNAData.loadFromNBT(stack.getTag().getCompound("DNAData"));
+        // read only: component values are shared between stack copies
+        DNAData data = stack.get(DataComponentInit.DNA_DATA.get());
+        if (data != null) {
             return Component.translatable("item." + Constants.MODID + ".amber", data.getFormattedType());
         }
         return super.getName(stack);

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.config.FossilsConfig;
 import net.dumbcode.projectnublar.data.BehaviourDataReloadListener;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -15,24 +16,27 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.util.BrainUtils;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * GameTests for herds (plan B18 and the herd movement redesign). The lead runs them one at a time in a
- * creative world started from {@code runClient}. On the GameTest server each test is its own batch, so they run
- * one at a time there too. The tests have no loader code; the holders {@code ForgeGameTests} (Forge) and
- * {@code FabricGameTests} (Fabric) register them.
- * Run a test with {@code /test run <name>} on Forge and {@code /test run fabricgametests.<name>} on Fabric,
- * where the name is the method name in lower case:
+ * GameTests for herds (plan B18 and the herd movement redesign) and for the size of an animal at each growth
+ * stage. The lead runs them one at a time in a creative world started from {@code runClient}. On the GameTest
+ * server each test has an empty environment of its own ({@code ModGameTestProvider}), so it is its own batch
+ * and runs alone, as on 1.20.1; 26.2 runs the tests of one environment together, 5 blocks apart, and
+ * neighbouring herds would merge. {@code GameTestInit} registers the bodies. Run a test with
+ * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
  * <li>{@code fivegallimimusformoneherdledbythestrongest}</li>
  * <li>{@code twentygallimimusformoneherdoftwenty}</li>
@@ -47,34 +51,37 @@ import java.util.List;
  * <li>{@code herdpassescorridor}</li>
  * <li>{@code memberneverenterslowgap}</li>
  * <li>{@code herdskirtswater}</li>
+ * <li>{@code scalefollowsgrowthstage}</li>
  * </ul>
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
- * 24 x 24 formation arena) does not come from that script. Every test first checks that its animals stand
+ * 24 x 24 formation arena) does not come from that script. Every herd test first checks that its animals stand
  * on the arena floor.
  * <p>
  * <b>Travel time limits</b> (playtest 1, fix P4; they replace lead decision 18's 1200, 1500 and 2400 and the
  * plan's 2000, which were sized for speeds 3 to 8 times too high). Each travel test's limit is the realistic
- * time from the journey start, times 1.3 or more, rounded up to 100 ticks. The real ground speed is 0.135 x
- * modifier^2 blocks per tick ({@code GroundSpeed}): leader journey 0.8 = 0.086 b/t, catch-up and walk-back 1.2
- * = 0.194 b/t, graze 0.6 = 0.049 b/t. The realistic time adds up, for the leader spawned in the farthest grid
- * cell:
+ * time from the journey start, times 1.3 or more, rounded up to 100 ticks. The real ground speed is 0.138 x
+ * modifier^2 blocks per tick ({@code GroundSpeed}): leader journey 0.8 = 0.088 b/t, catch-up and walk-back 1.2
+ * = 0.198 b/t, graze 0.6 = 0.0496 b/t. The figures here and in the test Javadocs use the 1.2-wide
+ * Gallimimus box of 1.20.1 (graze spacing 4.2, R = 11.2 for 20); the limits were not re-derived
+ * for the 0.8-wide box of the default scale switch (graze spacing 3.8, R about 10.0 for 20). The
+ * realistic time adds up, for the leader spawned in the farthest grid cell:
  * <ul>
  * <li>start 90: the first path, and members in the leader's line stepping aside (up to 40 ticks each);</li>
- * <li>walk: the leader's route length / 0.086, stopping 3 short of the goal (arrival distance);</li>
+ * <li>walk: the leader's route length / 0.088, stopping 3 short of the goal (arrival distance);</li>
  * <li>re-issues: a vanilla walk runs 150-249 ticks and each restart costs up to 40 ticks: 40 x (walk / 150,
  * rounded down);</li>
  * <li>wait: only followers whose slot is on the trail count (JourneyPolicy.Tally), so a correct herd still
  * waits at the start for front-row followers from the spawn grid (up to 22 blocks from their slots) to catch
- * up at 0.194 b/t: assumed 100 ticks in open ground, with the limit at 1.3 x or more even for the full 200. Where the herd files through a narrowing
+ * up at 0.198 b/t: assumed 100 ticks in open ground, with the limit at 1.3 x or more even for the full 200. Where the herd files through a narrowing
  * (shore, forest, corridor), laggards in the file are assumed to use the whole cap: 200, the most a roaming
  * journey waits;</li>
  * <li>settle 100: TRAVEL after the arrival;</li>
  * <li>walk-in: the tail stands at the wedge depth plus 1.1 blocks of lag behind the leader (open spacing 4.2,
  * tight 3.2; 19 followers fill 7 open rows, 29.4 deep, or 60.8 in single file) and walks back inside R = 11.2
- * (20 Gallimimus: 4.2 x sqrt(20 / pi) + 0.6, at the tests' area scale 1, {@link #herdOf}) at 0.194 b/t.
+ * (20 Gallimimus: 4.2 x sqrt(20 / pi) + 0.6, at the tests' area scale 1, {@link #herdOf}) at 0.198 b/t.
  * Outside R a member walks at that speed with or without a graze spot (FollowFormation.spotWalkSpeed); only
- * the last part to its spot, inside R, is at 0.049 b/t, and the pass conditions need it inside R (or past a
+ * the last part to its spot, inside R, is at 0.0496 b/t, and the pass conditions need it inside R (or past a
  * line), not on its spot;</li>
  * <li>stagger 60: the first spot decision comes 0-60 ticks into GRAZE (GrazeSchedule.ENTER_STAGGER_TICKS) and
  * can switch the walk target and restart a path.</li>
@@ -83,37 +90,38 @@ import java.util.List;
 public final class HerdGameTests {
 
     /**
-     * First walkable layer. The template sits one block above the test origin, so its floor (template y=0)
-     * is relative y=1; animals and goals at y=2 stand on it instead of falling through.
+     * First walkable layer, the top of the floor. On 26.2 the test origin is the template's own corner, so its
+     * floor (template y=0) is relative y=0 and animals and goals at y=1 stand on it. (On 1.20.1 the template
+     * sat one block above the origin, and this was 2.)
      */
-    private static final int FLOOR_Y = 2;
+    private static final int FLOOR_Y = 1;
     /** Tick at which every test checks that its animals stand on the floor. */
     private static final int FLOOR_CHECK_TICK = 5;
     /** An animal more than this below {@link #FLOOR_Y} fell through the floor. */
     private static final double FLOOR_TOLERANCE = 0.5D;
-    /** Template {@code data/projectnublar/structures/herd_arena.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_arena.nbt}; public for {@code ModGameTestProvider}. */
     public static final String ARENA = "herd_arena";
-    /** Template {@code data/projectnublar/structures/herd_track.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_track.nbt}; public for {@code ModGameTestProvider}. */
     public static final String TRACK = "herd_track";
-    /** Template {@code data/projectnublar/structures/herd_forest.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_forest.nbt}; public for {@code ModGameTestProvider}. */
     public static final String FOREST = "herd_forest";
-    /** Template {@code data/projectnublar/structures/herd_shore.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_shore.nbt}; public for {@code ModGameTestProvider}. */
     public static final String SHORE = "herd_shore";
-    /** Template {@code data/projectnublar/structures/herd_corridor.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_corridor.nbt}; public for {@code ModGameTestProvider}. */
     public static final String CORRIDOR = "herd_corridor";
-    /** Template {@code data/projectnublar/structures/herd_lowgap.nbt}; public for the holders' {@code @GameTest} lines. */
+    /** Template {@code data/projectnublar/structure/herd_lowgap.nbt}; public for {@code ModGameTestProvider}. */
     public static final String LOWGAP = "herd_lowgap";
     /**
      * Pinned grazing ticks before counting: spots are picked within 60 ticks (GrazeSchedule.ENTER_STAGGER_TICKS).
-     * At the graze speed (0.049 b/t) a member walks only up to 11.8 blocks toward its spot in the other 240,
+     * At the graze speed (0.0496 b/t) a member walks only up to 11.9 blocks toward its spot in the other 240,
      * so the tests that use this do not need the walks finished; grazingMembersStayPut waits
      * {@link #STAND_SETTLE_TICKS}.
      */
     private static final int GRAZE_SETTLE_TICKS = 300;
     /**
      * grazingMembersStayPut: pinned grazing ticks before counting standing members, so the first walks to the
-     * spots are over. The longest crosses the herd area, 2R = 22.4 blocks at 0.049 b/t: 60 + 457 = 517 ticks,
-     * x 1.3 = 672, so 700 ({@link #GRAZE_SETTLE_TICKS} was sized for 0.275 b/t).
+     * spots are over. The longest crosses the herd area, 2R = 22.4 blocks at 0.0496 b/t: 60 + 452 = 512 ticks,
+     * x 1.3 = 666, so 700 ({@link #GRAZE_SETTLE_TICKS} was sized for 0.275 b/t).
      */
     private static final int STAND_SETTLE_TICKS = 700;
     private static final int COUNTED_TICKS = 1200;
@@ -122,22 +130,20 @@ public final class HerdGameTests {
     /**
      * Spec T1: a member moving slower than this (blocks per tick) stands: the herd's own walking threshold
      * ({@code HerdBodies.WALKING_SPEED}). It must lie under every walking speed: the walk floor (modifier 0.45)
-     * moves 0.027 b/t and the graze walk (0.6) 0.049 b/t. The old 0.05 counted every graze walk as standing.
+     * moves 0.0279 b/t and the graze walk (0.6) 0.0496 b/t. The old 0.05 counted every graze walk as standing.
      */
     private static final double STILL_SPEED = 0.01D;
     private static final double STILL_FRACTION = 0.7D;
     private static final double STILL_TICK_FRACTION = 0.9D;
-    /** Graze spacing of a Gallimimus: personal space 2.2 + 2 (spec T2). */
-    private static final double GRAZE_SPACING = 4.2D;
     /** A follower may change its spot only after holding it this long (GrazeSchedule.STAY_MIN_TICKS). */
     private static final int SPOT_STAY_MIN_TICKS = 600;
     private static final int LEADER_MOVES = 4;
     private static final int LEADER_MOVE_INTERVAL = 100;
     private static final double LEADER_MOVE_DISTANCE = 5D;
     /**
-     * The leader's own graze-move modifier ({@code JourneyPolicy.GRAZE_MOVE_SPEED}): 0.086 b/t, so the 3 blocks
-     * {@link #LEADER_MOVE_MIN_FRACTION} asks for take 35 ticks of the 100. The old 0.5 moves 0.034 b/t and
-     * needs 88 ticks for them, too close to the interval.
+     * The leader's own graze-move modifier ({@code JourneyPolicy.GRAZE_MOVE_SPEED}): 0.088 b/t, so the 3 blocks
+     * {@link #LEADER_MOVE_MIN_FRACTION} asks for take 34 ticks of the 100. The old 0.5 moves 0.0344 b/t and
+     * needs 87 ticks for them, too close to the interval.
      */
     private static final float LEADER_MOVE_SPEED = 0.8F;
     /** The leader must get at least this fraction of {@link #LEADER_MOVE_DISTANCE} away from its start before the next order. */
@@ -201,9 +207,26 @@ public final class HerdGameTests {
     private static final double SAME_TARGET = 1.0E-6D;
     /**
      * Herd area scale of every test herd ({@link #herdOf}; playtest fix P9): the arenas were sized for the
-     * unscaled radius, so the R values in these Javadocs (11.2 for 20 Gallimimus) stay true.
+     * unscaled radius. The R values in these Javadocs (11.2 for 20 Gallimimus) are for the
+     * 1.2-wide box with the scale switch off; with it on (the default) R is about 10.0.
      */
     private static final double ARENA_AREA_SCALE = 1.0D;
+    /** scaleFollowsGrowthStage: the T. rex spawned with the scale switch on, and the one with it off. */
+    private static final BlockPos SCALE_ON_POS = new BlockPos(6, FLOOR_Y, 12);
+    private static final BlockPos SCALE_OFF_POS = new BlockPos(18, FLOOR_Y, 12);
+    /**
+     * Ticks for a size change to show: the animal's next server tick fixes its scale mode (first tick) or its
+     * growth stage, and then sets its size.
+     */
+    private static final int SCALE_SETTLE_TICKS = 2;
+    private static final double SCALE_TOLERANCE = 1.0E-4D;
+    private static final double BOX_TOLERANCE = 1.0E-3D;
+    private static final int BABY_STAGE = 1;
+    private static final int ADULT_STAGE = 4;
+    /** {@code Dinosaur.scaleFactor} of stage 1 relative to the adult: a baby is a quarter of its adult size. */
+    private static final float BABY_SIZE_FRACTION = 0.25F;
+    /** Vanilla's baby age scale ({@code AgeableMob.getAgeScale}): the switch-off baby factor. */
+    private static final float VANILLA_BABY_AGE_SCALE = 0.5F;
 
     private HerdGameTests() {
     }
@@ -287,7 +310,7 @@ public final class HerdGameTests {
                 .thenExecuteAfter(FLOOR_CHECK_TICK, () -> assertOnFloor(helper, List.of(doomed, survivor)))
                 .thenWaitUntil(() -> helper.assertTrue(GroupManager.groupOf(doomed) != null
                         && GroupManager.groupOf(doomed) == GroupManager.groupOf(survivor), "the two have not paired"))
-                .thenExecute(doomed::kill)
+                .thenExecute(() -> helper.kill(doomed))
                 .thenWaitUntil(() -> {
                     helper.assertTrue(GroupManager.groupOf(doomed) == null, "the dead animal is still in the herd");
                     DinoGroup group = GroupManager.groupOf(survivor);
@@ -300,6 +323,7 @@ public final class HerdGameTests {
      * Spec T4: a pinned grazing herd of 20; no pair stays closer than the hard minimum for more than 20 ticks.
      */
     public static void grazingHerdHoldsHardMinimum(GameTestHelper helper) {
+        helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         int[][] close = new int[animals.size()][animals.size()];
         long[] clock = new long[3]; // ticks, pinned ticks, counted ticks
@@ -325,11 +349,12 @@ public final class HerdGameTests {
     /**
      * Spec T1 and T2: a pinned grazing herd of 20 mostly stands: in 90% of the counted ticks at least 70% of
      * the members move under {@link #STILL_SPEED} (0.01) blocks per tick. On every counted tick no two graze
-     * spots are closer than {@link #GRAZE_SPACING} (4.2), and at least half of the followers hold a spot (so
-     * the spot check cannot pass with no spots). Counting starts after {@link #STAND_SETTLE_TICKS} of pinned
-     * grazing.
+     * spots are closer than the graze spacing of the members' boxes
+     * ({@link #checkSpotSpacing}), and at least half of the followers hold a spot (so the spot check
+     * cannot pass with no spots). Counting starts after {@link #STAND_SETTLE_TICKS} of pinned grazing.
      */
     public static void grazingMembersStayPut(GameTestHelper helper) {
+        helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         double[][] last = new double[animals.size()][2];
         long[] clock = new long[4]; // ticks, pinned ticks, counted ticks, ticks with enough members standing
@@ -385,11 +410,12 @@ public final class HerdGameTests {
      * <p>
      * No follower that holds a spot changes or loses it before holding it {@link #SPOT_STAY_MIN_TICKS} (the
      * schedule's own minimum stay). Followers without a spot are not checked for changes: random best-of-8
-     * sampling cannot always place 19 spots 4.2 apart inside the 22-wide arena (Review Focus 1). But at least
-     * {@link #MIN_SPOT_HOLDER_FRACTION} of the followers must hold a spot on every tick after the moves begin,
-     * so the spot check cannot pass with no spots.
+     * sampling cannot always place 19 spots a graze spacing apart inside the 22-wide arena
+     * (Review Focus 1). But at least {@link #MIN_SPOT_HOLDER_FRACTION} of the followers must hold a
+     * spot on every tick after the moves begin, so the spot check cannot pass with no spots.
      */
     public static void smallLeaderMovesKeepGraze(GameTestHelper helper) {
+        helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         double[][] spots = new double[animals.size()][];
         Dinosaur[] ordered = new Dinosaur[1]; // the leader that got the last order
@@ -420,7 +446,8 @@ public final class HerdGameTests {
                 double z = group.spotZ(animal.getUUID());
                 boolean changed = spots[i] != null && (Double.isNaN(x) || spots[i][0] != x || spots[i][1] != z);
                 if (changed && movesBegan && tick - spots[i][2] < SPOT_STAY_MIN_TICKS) {
-                    helper.fail("a follower changed its graze spot while the leader made small moves", animal);
+                    helper.fail(Component.literal("a follower changed its graze spot while the leader made small moves"),
+                            animal);
                 }
                 if (Double.isNaN(x)) {
                     spots[i] = null;
@@ -441,8 +468,8 @@ public final class HerdGameTests {
                 clock[2] = tick;
             }
             if (group.state() != HerdState.GRAZE) {
-                helper.fail(clock[3] == 0 ? "the herd was not grazing when the leader moves were due"
-                        : "a small leader move started a journey", leader);
+                helper.fail(Component.literal(clock[3] == 0 ? "the herd was not grazing when the leader moves were due"
+                        : "a small leader move started a journey"), leader);
             }
             if (clock[3] > 0) {
                 trackLeaderWalk(ordered[0], orderedFrom);
@@ -453,7 +480,7 @@ public final class HerdGameTests {
                     checkLeaderMoved(helper, ordered[0], orderedFrom);
                 }
                 double direction = leader.getX() > group.centreX() ? -1D : 1D;
-                BrainUtils.setMemory(leader, MemoryModuleType.WALK_TARGET, new WalkTarget(
+                BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET, new WalkTarget(
                         new Vec3(leader.getX() + direction * LEADER_MOVE_DISTANCE, leader.getY(), leader.getZ()), LEADER_MOVE_SPEED, 0));
                 ordered[0] = leader;
                 orderedFrom[0] = leader.getX();
@@ -481,6 +508,7 @@ public final class HerdGameTests {
      * </ul>
      */
     public static void stackedMembersSeparate(GameTestHelper helper) {
+        helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             animals.add(hatch(helper, EntityInit.GALLIMIMUS.get(), STACK_POS, 0D));
@@ -511,9 +539,9 @@ public final class HerdGameTests {
      * stays under the hard minimum for more than 20 ticks; no member presses into a wall for over 40 ticks.
      * <p>
      * Limit (class Javadoc): route 51 blocks (cell 3.5, 18.5 to 3 short of the goal); start 90 + walk
-     * 51 / 0.086 = 593 + re-issues 3 x 40 = 120 + wait 100 + settle 100 + walk-in (open wedge, tail 30.5
-     * behind) (30.5 - 11.2) / 0.194 = 100 + stagger 60; total 1163, x 1.3 = 1512. A full 200-tick wait makes
-     * 1263, x 1.3 = 1642, so 1700 (1.46 x the realistic total, 1.35 x with the full wait). The timeout leaves
+     * 51 / 0.088 = 580 + re-issues 3 x 40 = 120 + wait 100 + settle 100 + walk-in (open wedge, tail 30.5
+     * behind) (30.5 - 11.2) / 0.198 = 97 + stagger 60; total 1147, x 1.3 = 1491. A full 200-tick wait makes
+     * 1247, x 1.3 = 1621, so 1700 (1.48 x the realistic total, 1.36 x with the full wait). The timeout leaves
      * 1500 ticks to form the herd.
      */
     public static void herdTravelsAlongTrail(GameTestHelper helper) {
@@ -537,9 +565,9 @@ public final class HerdGameTests {
      * ticks.
      * <p>
      * Limit (class Javadoc): route 51 blocks straight (cell 3.5, 18.5 to 3 short of the goal), x 1.3 for the
-     * turns between trunks = 66; start 90 + walk 66 / 0.086 = 767 + re-issues 5 x 40 = 200 + wait 200 + settle
+     * turns between trunks = 66; start 90 + walk 66 / 0.088 = 750 + re-issues 5 x 40 = 200 + wait 200 + settle
      * 100 + walk-in (single file through the trees, tail 62 behind, x 1.3 for the turns) (62 - 11.2) x 1.3 /
-     * 0.194 = 340 + stagger 60; total 1757, x 1.3 = 2284, so 2400 (1.37 x; the forest is the least certain
+     * 0.198 = 334 + stagger 60; total 1734, x 1.3 = 2254, so 2400 (1.38 x; the forest is the least certain
      * estimate, and the limit is not cut below lead decision 18's 2400). The timeout leaves 1600 ticks to form
      * the herd.
      */
@@ -573,11 +601,11 @@ public final class HerdGameTests {
      * followers share a target point; no wall press over 40 ticks.
      * <p>
      * Limit (class Javadoc): route 55 blocks (cell 3.5, 3.5 to the corridor mouth: 21.5; corridor: 20; exit to x 57.5:
-     * 13.5); start 90 + walk 55 / 0.086 = 640 + re-issues 4 x 40 = 160 + wait 200 + settle 100. At the arrival
+     * 13.5); start 90 + walk 55 / 0.088 = 625 + re-issues 4 x 40 = 160 + wait 200 + settle 100. At the arrival
      * the tail is 43.5 behind the leader (5 followers in 2 open rows east of the exit, 8 in single file at 3.2
      * through the corridor and 2 blocks either side of it, 6 in 2 open rows west of it, + 1.1 lag), 30 blocks
-     * short of x 44: 30 / 0.194 = 155, so 160 with the file ahead of it, + stagger 60; total 1410, x 1.3 =
-     * 1833, so 1900 (1.35 x). The timeout leaves 1500 ticks to form the herd.
+     * short of x 44: 30 / 0.198 = 152, so 160 with the file ahead of it, + stagger 60; total 1395, x 1.3 =
+     * 1814, so 1900 (1.36 x). The timeout leaves 1500 ticks to form the herd.
      */
     public static void herdPassesCorridor(GameTestHelper helper) {
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -611,11 +639,11 @@ public final class HerdGameTests {
      * journey cannot start in the meantime); no wall press over 40 ticks.
      * <p>
      * Limit (class Javadoc): route 45 blocks (cell 3.5, 3.5 to the passage 30.5, 19: 31.1; on to 3 short of
-     * the goal: 13.8); start 90 + walk 45 / 0.086 = 523 + re-issues 3 x 40 = 120 + wait 100 (open ground; the
+     * the goal: 13.8); start 90 + walk 45 / 0.088 = 511 + re-issues 3 x 40 = 120 + wait 100 (open ground; the
      * passage is 2 blocks long) + settle 100 + walk-in (wedge about 32 deep, tail 33 behind along the trail,
-     * back through the passage) (33 - 11.2) / 0.194 = 112, + 60 to find it stuck at the wall and get a fallback
-     * path = 175 + stagger 60; total 1168, x 1.3 = 1518. A full 200-tick wait makes 1268, x 1.3 = 1648, so
-     * 1700 (1.46 x the realistic total, 1.34 x with the full wait). The timeout leaves 1500 ticks to form the
+     * back through the passage) (33 - 11.2) / 0.198 = 110, + 60 to find it stuck at the wall and get a fallback
+     * path = 170 + stagger 60; total 1151, x 1.3 = 1496. A full 200-tick wait makes 1251, x 1.3 = 1626, so
+     * 1700 (1.48 x the realistic total, 1.36 x with the full wait). The timeout leaves 1500 ticks to form the
      * herd (after the limit and the 300 ticks of grazing).
      */
     public static void memberNeverEntersLowGap(GameTestHelper helper) {
@@ -633,7 +661,8 @@ public final class HerdGameTests {
                 () -> {
                     for (Dinosaur animal : animals) {
                         if (animal.getBoundingBox().intersects(trapdoorGap) || animal.getBoundingBox().intersects(slabGap)) {
-                            helper.fail("a herd member entered a gap lower than its clearance box", animal);
+                            helper.fail(Component.literal("a herd member entered a gap lower than its clearance box"),
+                                    animal);
                         }
                     }
                 },
@@ -663,10 +692,10 @@ public final class HerdGameTests {
      * no wall press over 40 ticks.
      * <p>
      * Limit (class Javadoc): route 52 blocks (cell 3.5, 18.5 round the channel's west end at 23.5, 11: 21.4;
-     * on to 3 short of the goal: 30.3); start 90 + walk 52 / 0.086 = 605 + re-issues 4 x 40 = 160 + wait 200 +
+     * on to 3 short of the goal: 30.3); start 90 + walk 52 / 0.088 = 591 + re-issues 3 x 40 = 120 + wait 200 +
      * settle 100 + walk-in (the deepest wedge, single file beside the channel, tail 62 behind) (62 - 11.2) /
-     * 0.194 = 262 + stagger 60; total 1477, x 1.3 = 1920, so 2000 (1.35 x). The timeout leaves 1400 ticks to
-     * form the herd.
+     * 0.198 = 257 + stagger 60; total 1418, x 1.3 = 1843. The limit is 2000 (1.41 x): it was sized on the 1.20.1
+     * law, 2 % slower, where the walk took one re-issue more. The timeout leaves 1400 ticks to form the herd.
      */
     public static void herdSkirtsWater(GameTestHelper helper) {
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -676,11 +705,124 @@ public final class HerdGameTests {
                 () -> {
                     for (Dinosaur animal : animals) {
                         if (animal.isInWater()) {
-                            helper.fail("a herd member walked into the water", animal);
+                            helper.fail(Component.literal("a herd member walked into the water"), animal);
                         }
                     }
                 },
                 (group, sinceStart) -> arrivedTogether(helper, group, animals, SHORE_GOAL, travelled));
+    }
+
+    /**
+     * D-g (Review Focus 8, P10): the scale switch {@code size.use_scale_attribute} decides how a dinosaur's size
+     * follows its growth stage. With the switch on (the default), the {@code SCALE} attribute holds
+     * {@code Dinosaur.scaleFactor} and the box is the species' corrected box times that factor; a baby is a
+     * quarter of its adult size. With the switch off, the attribute stays at 1 and the box is the 1.20.1 box:
+     * the entity type's size, halved for a baby by {@code getAgeScale()} (ruling P9). Every expected value is a
+     * relation against the species values ({@code adultScaleOffset()}, {@code correctedBaseBox()}, the type's
+     * size), never a table number. The {@code SIZE} gene is 0, so the factor is the species' offset alone.
+     * <p>
+     * Steps, {@link #SCALE_SETTLE_TICKS} apart: an adult with the switch on; the same animal as a baby; the
+     * switch off and a second adult; that one as a baby. The test changes the switch, so it runs in its own
+     * environment, {@code projectnublar:scale_switch}, where no other test spawns animals. The switch goes back
+     * to {@code true}, the default (lead, 2026-10-27), on every exit: after the last step, when a step or the
+     * set-up fails ({@link #restoringScaleSwitch}), and one tick before the 100-tick limit.
+     */
+    public static void scaleFollowsGrowthStage(GameTestHelper helper) {
+        FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
+        helper.runBeforeTestEnd(() -> FossilsConfig.USE_SCALE_ATTRIBUTE.set(true));
+        restoringScaleSwitch(() -> {
+            Dinosaur scaled = sizeZeroTyrannosaurus(helper, SCALE_ON_POS);
+            float[] adult = new float[2]; // width, height
+            Dinosaur[] unscaled = new Dinosaur[1];
+            helper.startSequence()
+                    .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
+                        checkScaledAdult(helper, scaled);
+                        adult[0] = scaled.getBbWidth();
+                        adult[1] = scaled.getBbHeight();
+                        scaled.setBaby(true);
+                    }))
+                    .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
+                        checkScaledBaby(helper, scaled, adult[0], adult[1]);
+                        FossilsConfig.USE_SCALE_ATTRIBUTE.set(false);
+                        unscaled[0] = sizeZeroTyrannosaurus(helper, SCALE_OFF_POS);
+                    }))
+                    .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
+                        checkUnscaled(helper, unscaled[0], "adult");
+                        unscaled[0].setBaby(true);
+                    }))
+                    .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
+                        assertNear(helper, unscaled[0].getAgeScale(), VANILLA_BABY_AGE_SCALE,
+                                SCALE_TOLERANCE, "the baby's age scale (switch off)");
+                        checkUnscaled(helper, unscaled[0], "baby");
+                        FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
+                    }))
+                    .thenSucceed();
+        }).run();
+    }
+
+    /** Switch on, adult: the attribute is the stage-4 factor and the box the corrected box times it. */
+    private static void checkScaledAdult(GameTestHelper helper, Dinosaur animal) {
+        double factor = Dinosaur.scaleFactor(0D, ADULT_STAGE, animal.adultScaleOffset());
+        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), factor, SCALE_TOLERANCE,
+                "the adult's scale attribute (switch on)");
+        EntityDimensions box = animal.correctedBaseBox();
+        assertNear(helper, animal.getBbWidth(), box.width() * factor, BOX_TOLERANCE,
+                "the adult's width (switch on)");
+        assertNear(helper, animal.getBbHeight(), box.height() * factor, BOX_TOLERANCE,
+                "the adult's height (switch on)");
+    }
+
+    /** Switch on, baby: a quarter of the adult box, and the attribute is the stage-1 factor. */
+    private static void checkScaledBaby(GameTestHelper helper, Dinosaur animal, float adultWidth,
+                                        float adultHeight) {
+        assertNear(helper, animal.getBbWidth(), BABY_SIZE_FRACTION * adultWidth, BOX_TOLERANCE,
+                "the baby's width (switch on)");
+        assertNear(helper, animal.getBbHeight(), BABY_SIZE_FRACTION * adultHeight, BOX_TOLERANCE,
+                "the baby's height (switch on)");
+        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(),
+                Dinosaur.scaleFactor(0D, BABY_STAGE, animal.adultScaleOffset()), SCALE_TOLERANCE,
+                "the baby's scale attribute (switch on)");
+    }
+
+    /** Switch off: the attribute stays 1 and the box is the type's size times vanilla's age scale. */
+    private static void checkUnscaled(GameTestHelper helper, Dinosaur animal, String stage) {
+        assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), 1D, SCALE_TOLERANCE,
+                "the " + stage + "'s scale attribute (switch off)");
+        EntityDimensions box = animal.getType().getDimensions();
+        assertNear(helper, animal.getBbWidth(), box.width() * animal.getAgeScale(), BOX_TOLERANCE,
+                "the " + stage + "'s width (switch off)");
+        assertNear(helper, animal.getBbHeight(), box.height() * animal.getAgeScale(), BOX_TOLERANCE,
+                "the " + stage + "'s height (switch off)");
+    }
+
+    /**
+     * Wraps a scale-test step: when it throws (a failed assertion ends the test), the scale switch goes back
+     * to its default first, so a failed run does not leave it off for the tests after it.
+     */
+    private static Runnable restoringScaleSwitch(Runnable step) {
+        return () -> {
+            try {
+                step.run();
+            } catch (RuntimeException e) {
+                FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
+                throw e;
+            }
+        };
+    }
+
+    /** An adult T. rex hatched like the herd animals ({@link #hatch}), with its {@code SIZE} gene set to 0. */
+    private static Dinosaur sizeZeroTyrannosaurus(GameTestHelper helper, BlockPos pos) {
+        Dinosaur animal = hatch(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos, 0D);
+        DinoData data = animal.getDinoData().copy();
+        data.setGeneValue(GeneInit.SIZE.get(), 0D);
+        animal.setDinoData(data);
+        return animal;
+    }
+
+    private static void assertNear(GameTestHelper helper, double actual, double expected, double tolerance,
+                                   String what) {
+        helper.assertTrue(Math.abs(actual - expected) <= tolerance,
+                what + " is " + actual + ", expected " + expected);
     }
 
     /** Twenty adult Gallimimus on a 5 x 4 grid at the start of a track (x 3-19, z firstZ to firstZ + 15). */
@@ -719,7 +861,7 @@ public final class HerdGameTests {
     private static void assertOnFloor(GameTestHelper helper, List<Dinosaur> animals) {
         for (Dinosaur animal : animals) {
             if (helper.relativeVec(animal.position()).y < FLOOR_Y - FLOOR_TOLERANCE) {
-                helper.fail("spawned below the floor", animal);
+                helper.fail(Component.literal("spawned below the floor"), animal);
             }
         }
     }
@@ -741,14 +883,18 @@ public final class HerdGameTests {
                 }
                 close[i][j] = horizontalDistance(a, b) < HerdSpacing.hardMinimumOf(a, b) ? close[i][j] + 1 : 0;
                 if (close[i][j] > CLOSE_TICKS_LIMIT) {
-                    helper.fail("two herd members stayed closer than the hard minimum for over " + CLOSE_TICKS_LIMIT + " ticks", a);
+                    helper.fail(Component.literal("two herd members stayed closer than the hard minimum for over "
+                            + CLOSE_TICKS_LIMIT + " ticks"), a);
                 }
             }
         }
     }
 
     /**
-     * Fails if two reserved graze spots (the leader's included) are closer than {@link #GRAZE_SPACING} (spec T2).
+     * Fails if two reserved graze spots (the leader's included) are closer than the graze spacing
+     * (spec T2). The spacing comes from the members' boxes by the herd's own rule
+     * ({@link HerdSpacing#grazeSpacingOf}), so it follows the scale switch. A member picks its spot
+     * at its own spacing from every other spot, so a pair must keep the smaller of its two spacings.
      *
      * @return the number of followers (animals other than {@code leader}) that hold a spot
      */
@@ -764,6 +910,7 @@ public final class HerdGameTests {
                 holders++;
             }
             double az = group.spotZ(animals.get(i).getUUID());
+            double spacingA = HerdSpacing.grazeSpacingOf(animals.get(i));
             for (int j = i + 1; j < animals.size(); j++) {
                 double bx = group.spotX(animals.get(j).getUUID());
                 if (Double.isNaN(bx)) {
@@ -771,8 +918,9 @@ public final class HerdGameTests {
                 }
                 double dx = ax - bx;
                 double dz = az - group.spotZ(animals.get(j).getUUID());
-                if (dx * dx + dz * dz < GRAZE_SPACING * GRAZE_SPACING - 1.0E-6D) {
-                    helper.fail("two graze spots are closer than the graze spacing", animals.get(i));
+                double spacing = Math.min(spacingA, HerdSpacing.grazeSpacingOf(animals.get(j)));
+                if (dx * dx + dz * dz < spacing * spacing - 1.0E-6D) {
+                    helper.fail(Component.literal("two graze spots are closer than the graze spacing"), animals.get(i));
                 }
             }
         }
@@ -797,7 +945,8 @@ public final class HerdGameTests {
     private static void checkLeaderMoved(GameTestHelper helper, Dinosaur leader, double[] orderedFrom) {
         double walked = orderedFrom[2];
         if (walked < LEADER_MOVE_MIN_FRACTION * LEADER_MOVE_DISTANCE) {
-            helper.fail("the leader walked only " + walked + " of its ordered " + LEADER_MOVE_DISTANCE + " blocks", leader);
+            helper.fail(Component.literal("the leader walked only " + walked + " of its ordered " + LEADER_MOVE_DISTANCE
+                    + " blocks"), leader);
         }
     }
 
@@ -824,10 +973,11 @@ public final class HerdGameTests {
     }
 
     /**
-     * Morning day time for the travel tests: every travel test runs at most 4000 ticks, so it ends before sunset
-     * (day time 12000), when a roaming leader lies down for the night (P13a ruling Q2).
+     * Morning day time for the travel tests and the graze and stand tests: each runs at most 4000 ticks, so it ends
+     * before the Gallimimus sleep window (day time 16000). In the window a grazing herd lies down (Task 42) and a
+     * roaming leader lies down (P13a ruling Q2), so the herd would neither graze nor walk.
      */
-    private static final long TRAVEL_DAY_TIME = 1000L;
+    private static final long MORNING_DAY_TIME = 1000L;
 
     /** The part of a travel test that differs per test: its own checks and its pass condition. */
     @FunctionalInterface
@@ -848,12 +998,12 @@ public final class HerdGameTests {
      * later tick: checks the walls ({@link #checkWalls}), also while the herd is split; then, while the
      * animals are one herd, runs {@code check}. Succeeds when {@code check} passes; fails with {@code failure}
      * if it has not passed {@code limitTicks} after the journey started (a split herd included). The day time is
-     * set to {@link #TRAVEL_DAY_TIME} at the start (P13a fix round 1): at night the leader lies down until
-     * morning and the journey pauses (ruling Q2), which would time the test out.
+     * set to {@link #MORNING_DAY_TIME} at the start (P13a fix round 1): in its sleep window the leader lies down until
+     * the window ends and the journey pauses (ruling Q2), which would time the test out.
      */
     private static void runJourney(GameTestHelper helper, List<Dinosaur> animals, BlockPos goal, int limitTicks,
                                    String failure, Runnable everyTick, JourneyCheck check) {
-        helper.getLevel().setDayTime(TRAVEL_DAY_TIME);
+        helper.setTime(MORNING_DAY_TIME);
         long[] clock = {0L, -1L}; // ticks, tick the journey started
         helper.onEachTick(() -> {
             long tick = ++clock[0];
@@ -894,7 +1044,8 @@ public final class HerdGameTests {
     private static void checkWalls(GameTestHelper helper, List<Dinosaur> animals) {
         for (Dinosaur animal : animals) {
             if (animal.getMoveControl() instanceof HerdMoveControl control && control.wallBlockedTicks() > WALL_PRESS_TICKS) {
-                helper.fail("a herd member pressed into a wall or trunk for over " + WALL_PRESS_TICKS + " ticks", animal);
+                helper.fail(Component.literal("a herd member pressed into a wall or trunk for over " + WALL_PRESS_TICKS
+                        + " ticks"), animal);
             }
         }
     }
@@ -914,7 +1065,8 @@ public final class HerdGameTests {
                 continue;
             }
             if (now - control.lastProgressTick() > NO_PROGRESS_TICKS) {
-                helper.fail("a herd member made no progress for " + NO_PROGRESS_TICKS + " ticks", animal);
+                helper.fail(Component.literal("a herd member made no progress for " + NO_PROGRESS_TICKS + " ticks"),
+                        animal);
             }
         }
     }
@@ -955,7 +1107,7 @@ public final class HerdGameTests {
                 double otherArc = group.targetArcOf(animals.get(j).getUUID());
                 if (!Double.isNaN(otherArc) && Math.abs(arc - otherArc) < SAME_TARGET
                         && Math.abs(offset - group.laneOffsetOf(animals.get(j).getUUID())) < SAME_TARGET) {
-                    helper.fail("two followers share a target point", animals.get(i));
+                    helper.fail(Component.literal("two followers share a target point"), animals.get(i));
                 }
             }
         }

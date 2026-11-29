@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
@@ -13,8 +14,8 @@ import java.util.UUID;
  *       {@link #GRAZE_MOVE_SPEED}.</li>
  *   <li>Roaming journey every 2400-6000 ticks: {@link #JOURNEY_MIN}-{@link #JOURNEY_MAX} (156-314) blocks at
  *       {@link #JOURNEY_SPEED}; a try that finds no target is tried again after {@link #JOURNEY_RETRY_TICKS}. Needs (water, food) also start journeys:
- *       those are urgent. A roaming journey starts only outside the rest hours (night for a day animal, from
- *       {@link #SUNSET_DAY_TIME}) and with at least {@link #JOURNEY_MIN_STAMINA_FRACTION} of the maximum stamina
+ *       those are urgent. A roaming journey starts only outside the rest hours (the species' sleep window,
+ *       {@link #restHours}) and with at least {@link #JOURNEY_MIN_STAMINA_FRACTION} of the maximum stamina
  *       ({@link #roamMayStart}, P13a rulings Q2 and Q3); otherwise the try fails and is retried as usual.</li>
  *   <li>Legs (playtest fix P11): the roaming target is a heading and a distance; the leader walks toward it in
  *       legs of at most {@link #LEG_LENGTH}, each resolved only when it is needed ({@link #chooseLeg}). The pick
@@ -27,10 +28,10 @@ import java.util.UUID;
  *       twice in one place is the arrival. Then {@link #SETTLE_TICKS} more in TRAVEL before GRAZE.</li>
  *   <li>Pause (roaming only, P13a): a leader that is down (sits down, rests, gets up) pauses the journey
  *       ({@link #pause}): no path end, no leg, no wait. When it is up it walks the next leg toward the same
- *       target. The herd keeps its slots in a daytime rest up to {@link #SHORT_REST_PAUSE_TICKS}; at night or
- *       after that it spreads out to rest ({@link #herdSpreads}), but never while the leader gets up. In the
- *       rest hours the leader lies down (on dry ground), so a journey caught by night pauses until morning
- *       (ruling Q2).</li>
+ *       target. The herd keeps its slots in a rest outside the rest hours up to {@link #SHORT_REST_PAUSE_TICKS};
+ *       in the rest hours or after that it spreads out to rest ({@link #herdSpreads}), but never while the leader
+ *       gets up. In the rest hours the leader lies down (on dry ground), so a journey caught by them pauses until
+ *       they end (ruling Q2).</li>
  *   <li>Waiting (roaming only): fewer than 75% of the counted followers close to their own slot in the
  *       wedge ({@link Tally}). Only followers whose slot is on the trail count; members farther than 48
  *       blocks do not. The leader walks on at {@link #WAIT_SLOW_SPEED} (P13a ruling 3a: no full stop) for at
@@ -107,7 +108,7 @@ final class JourneyPolicy {
     static final int GRAZE_MOVE_SPREAD_TICKS = 400;
     static final double GRAZE_MOVE_MIN = 3.0D;
     static final double GRAZE_MOVE_MAX = 8.0D;
-    /** The old build's leader wander modifier: 0.086 blocks per tick (speed is quadratic in the modifier, {@link GroundSpeed}). */
+    /** The old build's leader wander modifier: 0.088 blocks per tick (speed is quadratic in the modifier, {@link GroundSpeed}). */
     static final float GRAZE_MOVE_SPEED = 0.8F;
     static final int JOURNEY_MIN_TICKS = 2400;
     static final int JOURNEY_SPREAD_TICKS = 3600;
@@ -123,7 +124,7 @@ final class JourneyPolicy {
      * A roaming journey is walked in legs of at most this many blocks toward its target (playtest fix P11): the
      * target is 156-314 blocks away, mostly in chunks the leader cannot read. 24 is well inside the 35-block
      * reach of a vanilla path (the follow range), so the path can bend round obstacles, and longer than one walk
-     * (at most 249 ticks at {@link #JOURNEY_SPEED}: 21.4 blocks), so a walk usually times out before its leg
+     * (at most 249 ticks at {@link #JOURNEY_SPEED}: 21.9 blocks), so a walk usually times out before its leg
      * point and the leader takes the next leg on the usual re-issue.
      */
     static final double LEG_LENGTH = 24.0D;
@@ -133,7 +134,7 @@ final class JourneyPolicy {
     static final int LEG_OFFSET_PAIRS = 2;
     /** Leg points tried per leg: straight ahead, then each offset ({@link #chooseLeg}). */
     static final int LEG_TRIES = 1 + 2 * LEG_OFFSET_PAIRS;
-    /** The old build's leader journey modifier: 0.086 blocks per tick (1.7 per second). */
+    /** The old build's leader journey modifier: 0.088 blocks per tick (1.76 per second). */
     static final float JOURNEY_SPEED = 0.8F;
     /**
      * Lead ruling 14 (fix P12c): a roaming journey's leg point, and so the journey target its last leg resolves,
@@ -170,21 +171,18 @@ final class JourneyPolicy {
      */
     static final double GATHER_MARGIN = 5.0D;
     /**
-     * Slowed for stragglers, for the whole wait (P13a ruling 3a; 0.6 is a lead ruling): 0.135 x 0.6^2 = about
-     * 0.049 blocks per tick, 56% of the journey ground speed (0.086). Not below
+     * Slowed for stragglers, for the whole wait (P13a ruling 3a; 0.6 is a lead ruling): 0.138 x 0.6^2 = about
+     * 0.050 blocks per tick, 56% of the journey ground speed (0.088). Not below
      * {@link GroundSpeed#MIN_WALK_MODIFIER}, or the leader would glide in the idle pose ({@code JourneyPolicyTest}).
      * The walk target and path stay; only the navigation speed changes.
      */
     static final float WAIT_SLOW_SPEED = 0.6F;
     static final int MAX_WAIT_TICKS = 200;
     /**
-     * Ruling Q1: a daytime rest pause up to this long (20 s) keeps every member in its formation slot; a longer
-     * one, or any at night, lets the herd spread out to rest ({@link #herdSpreads}).
+     * Ruling Q1: a rest pause outside the rest hours up to this long (20 s) keeps every member in its formation
+     * slot; a longer one, or any in the rest hours, lets the herd spread out to rest ({@link #herdSpreads}).
      */
     static final int SHORT_REST_PAUSE_TICKS = 400;
-    /** Sunset: from this day time on it is night, the same test as {@code Rest} ({@link #isNight}). */
-    static final long SUNSET_DAY_TIME = 12000L;
-    static final long DAY_TICKS = 24000L;
     /** Ruling Q3: a roaming journey starts only with at least this fraction of the maximum stamina (150 of 200 for Gallimimus). */
     static final double JOURNEY_MIN_STAMINA_FRACTION = 0.75D;
     static final int OUTSIDE_RECENTRE_TICKS = 100;
@@ -194,7 +192,7 @@ final class JourneyPolicy {
      * {@link HerdBodies#WALKING_SPEED} (0.01, the herd's own threshold for a moving body), so a body that only
      * sways does not count. Well below the slowest drag: within 6 blocks of the holder the lead moves the mob by
      * its own navigation at {@code followLeashSpeed} (vanilla 1.0), so the slowest drag is the leader's own
-     * walk on a lead (0.135 blocks per tick at the base attribute); farther out the lead pulls by velocity,
+     * walk on a lead (0.138 blocks per tick at the base attribute); farther out the lead pulls by velocity,
      * faster still. A push that passes it is harmless: a short journey, then the usual recentre.
      */
     static final double DRAG_MIN_STEP = 0.03D;
@@ -207,7 +205,7 @@ final class JourneyPolicy {
     /**
      * A drag starts only this far beyond the herd radius R (P8c fix round 1). The brain erases the walk target
      * when the leader's own graze move ends, before the leader's herd tick, while the leader still moves a
-     * stride (0.086 blocks per tick) plus some momentum (about 0.05, then 0.03); graze spots have no edge
+     * stride (0.088 blocks per tick) plus some momentum (about 0.05, then 0.03); graze spots have no edge
      * margin, so a normal graze move to the edge can leave the leader just outside R with no walk target and a
      * step above {@link #DRAG_MIN_STEP}. 2 blocks is far more than that coast, and small next to R (27.4 for
      * 20 Gallimimus), so a real drag is still caught within about 10 ticks of a walking drag. A leader that
@@ -426,17 +424,12 @@ final class JourneyPolicy {
         return Gathering.SLOW;
     }
 
-    /** {@code true} at night: day time (mod {@link #DAY_TICKS}) after {@link #SUNSET_DAY_TIME}, the same test as {@code Rest}. */
-    static boolean isNight(long dayTime) {
-        return Math.floorMod(dayTime, DAY_TICKS) > SUNSET_DAY_TIME;
-    }
-
     /**
-     * {@code true} in the species' rest hours: the night for a day animal, the day for a nocturnal one (the
-     * hours in which {@code Rest} does not end at full stamina).
+     * {@code true} in the species' rest hours: its sleep window ({@link DinoBehaviourData#inSleepWindow}, backlog
+     * F2.0 "Sleep windows"), the hours in which {@code Rest} does not end at full stamina.
      */
-    static boolean restHours(long dayTime, boolean nocturnal) {
-        return isNight(dayTime) != nocturnal;
+    static boolean restHours(long dayTime, DinoBehaviourData behaviour) {
+        return behaviour.inSleepWindow(dayTime);
     }
 
     /** P13a rulings Q2 and Q3: a roaming journey may start only outside the rest hours and with enough stamina. */
@@ -454,7 +447,7 @@ final class JourneyPolicy {
     }
 
     /**
-     * Ruling Q1: the herd leaves its slots to rest at night, or once the rest pause is longer than
+     * Ruling Q1: the herd leaves its slots to rest in the rest hours, or once the rest pause is longer than
      * {@link #SHORT_REST_PAUSE_TICKS}; never while the leader gets up (fix round 1: a rest of about 400 ticks
      * passes the short pause during its 69-tick get-up, and the herd would lie down as the leader walks on).
      *
@@ -466,8 +459,8 @@ final class JourneyPolicy {
 
     /**
      * A member that spread out for the rest lies down at its spot, tired or not (ruling Q1: the herd sleeps):
-     * always in the rest hours, where {@code Rest} lasts until morning; in the daytime only below its maximum
-     * stamina, because a daytime rest ends at full stamina at once. Never once the leader gets up (fix round 1).
+     * always in the rest hours, where {@code Rest} lasts until they end; outside them only below its maximum
+     * stamina, because a rest there ends at full stamina at once. Never once the leader gets up (fix round 1).
      */
     static boolean sleepsAtSpot(boolean restHours, boolean leaderRising, float stamina, float maxStamina) {
         return !leaderRising && (restHours || stamina < maxStamina);

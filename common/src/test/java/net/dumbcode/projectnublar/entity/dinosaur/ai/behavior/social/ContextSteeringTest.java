@@ -216,7 +216,7 @@ class ContextSteeringTest {
     void maxWaitOutlastsAGrazingHerdMateCrossingTheWalkersPath() {
         // The longest legitimate yield, from the constants: a Gallimimus (width 1.2) crossing at the graze
         // speed must carry its body through the walker's hard minimum zone (2 x personal space) and clear it
-        // (plus its own width): 5.6 blocks at 0.049 blocks per tick, about 115 ticks. The time-out must leave
+        // (plus its own width): 5.6 blocks at 0.050 blocks per tick, about 113 ticks. The time-out must leave
         // a margin above that (a crosser must never time the walker out just as it clears), yet not sit on a
         // deadlock for more than twice as long.
         double width = 1.2D;
@@ -331,20 +331,20 @@ class ContextSteeringTest {
     void mateSlowerThanTheWalkFloorMakesTheWalkerStandAtTheSettleDistance() {
         // The floor lifts a slow matched speed; at the settle distance the walker stands instead of creeping into the guard.
         double slow = 0.015D;
-        assertEquals(0D, ContextSteering.matchedSpeed(0.194D, slow, ContextSteering.MATCH_SETTLE_FREE - 0.05D, FLOOR), EPSILON);
-        double beyond = ContextSteering.matchedSpeed(0.194D, slow, ContextSteering.MATCH_SETTLE_FREE + 0.2D, FLOOR);
+        assertEquals(0D, ContextSteering.matchedSpeed(0.198D, slow, ContextSteering.MATCH_SETTLE_FREE - 0.05D, FLOOR), EPSILON);
+        double beyond = ContextSteering.matchedSpeed(0.198D, slow, ContextSteering.MATCH_SETTLE_FREE + 0.2D, FLOOR);
         assertEquals(slow + ContextSteering.MATCH_CLOSE_RATE * 0.2D, beyond, EPSILON);
         // A mate faster than the floor: inside the settle distance the walker falls back a little, it does not stop.
         assertEquals(0.05D - ContextSteering.MATCH_CLOSE_RATE * 0.05D,
-                ContextSteering.matchedSpeed(0.194D, 0.05D, ContextSteering.MATCH_SETTLE_FREE - 0.05D, FLOOR), EPSILON);
+                ContextSteering.matchedSpeed(0.198D, 0.05D, ContextSteering.MATCH_SETTLE_FREE - 0.05D, FLOOR), EPSILON);
         // Never negative, never above the wanted speed.
-        assertEquals(0D, ContextSteering.matchedSpeed(0.194D, 0D, 0D, FLOOR), EPSILON);
-        assertEquals(0.05D, ContextSteering.matchedSpeed(0.05D, 0.086D, 2D, FLOOR), EPSILON);
+        assertEquals(0D, ContextSteering.matchedSpeed(0.198D, 0D, 0D, FLOOR), EPSILON);
+        assertEquals(0.05D, ContextSteering.matchedSpeed(0.05D, 0.088D, 2D, FLOOR), EPSILON);
     }
     @Test
     void catchUpMatchingStartsEarlierAndSlowsGentler() {
         // P13b item 4 (ruling 8): behind a mate at the journey pace, a catch-up follower starts to slow 4.3 blocks
-        // of free distance out (P12b: 3.2) and loses at most 0.0036 blocks per tick per tick (P12b: 0.0054).
+        // of free distance out (P12b: 3.2) and loses at most 0.0036 blocks per tick per tick (P12b: 0.0055).
         double catchUp = GroundSpeed.groundSpeed(TravelOrder.CATCH_UP_SPEED, ATTRIBUTE);
         double ahead = GroundSpeed.groundSpeed(JourneyPolicy.JOURNEY_SPEED, ATTRIBUTE);
         assertTrue(ContextSteering.matchedSpeed(catchUp, ahead, 4.2D, FLOOR) < catchUp, "slows from 4.2 blocks out");

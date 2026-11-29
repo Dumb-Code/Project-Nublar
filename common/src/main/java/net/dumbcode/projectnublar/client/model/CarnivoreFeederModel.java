@@ -1,34 +1,36 @@
 package net.dumbcode.projectnublar.client.model;
 
+import com.geckolib.model.DefaultedBlockGeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.model.DefaultedBlockGeoModel;
-import software.bernie.geckolib.model.GeoModel;
+import net.minecraft.resources.Identifier;
 
+/**
+ * GeckoLib model of the feeder: the {@code carnivore_feeder_one} geometry and animations. The renderer
+ * ({@code CarnivoreFeederRenderer}) picks the texture by the feeder's state.
+ */
 public class CarnivoreFeederModel extends DefaultedBlockGeoModel<DinosaurFeederBlockEntity> {
-    private final ResourceLocation FEEDER_MODEL = buildFormattedModelPath(Constants.modLoc("carnivore_feeder_one"));
-    private final ResourceLocation FEEDER_TEXTURE = buildFormattedTexturePath(Constants.modLoc("carnivore_feeder_one_empty"));
-    private final ResourceLocation FEEDER_ANIMATIONS = buildFormattedAnimationPath(Constants.modLoc( "carnivore_feeder_one"));
+    private final Identifier FEEDER_MODEL = buildFormattedModelPath(Constants.modLoc("carnivore_feeder_one"));
+    private final Identifier FEEDER_TEXTURE = buildFormattedTexturePath(Constants.modLoc("carnivore_feeder_one_empty"));
+    private final Identifier FEEDER_ANIMATIONS = buildFormattedAnimationPath(Constants.modLoc( "carnivore_feeder_one"));
 
     public CarnivoreFeederModel() {
         super(Constants.modLoc("carnivore_feeder_one"));
     }
 
     @Override
-    public ResourceLocation getModelResource(DinosaurFeederBlockEntity animatable) {
+    public Identifier getModelResource(GeoRenderState renderState) {
         return FEEDER_MODEL;
     }
 
     @Override
-    public ResourceLocation getTextureResource(DinosaurFeederBlockEntity animatable) {
+    public Identifier getTextureResource(GeoRenderState renderState) {
         return FEEDER_TEXTURE;
     }
 
     @Override
-    public ResourceLocation getAnimationResource(DinosaurFeederBlockEntity animatable) {
+    public Identifier getAnimationResource(DinosaurFeederBlockEntity animatable) {
         return FEEDER_ANIMATIONS;
     }
 

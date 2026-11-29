@@ -2,11 +2,14 @@ package net.dumbcode.projectnublar.client.widget;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
 import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -31,13 +34,18 @@ public class SequenceDataDisplayWidget extends AbstractButton {
     }
 
     @Override
-    public void onPress() {
+    public void onPress(InputWithModifiers input) {
         this.selected = !selected;
         onClick.onClick(this, selected);
     }
 
+    /** Keeps the arrow cursor on hover, as on 1.20.1; 26.2's AbstractButton would show a hand (P38). */
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int i, int i1, float v) {
+    protected void handleCursor(GuiGraphicsExtractor graphics) {
+    }
+
+    @Override
+    protected void extractContents(GuiGraphicsExtractor guiGraphics, int i, int i1, float v) {
         SequencerScreen.drawBorder(guiGraphics, getX(), getY(), getWidth(), getHeight(), Constants.BORDER_COLOR, 1);
         int color = 0xFF193B59;
         if (selected) {
@@ -47,9 +55,10 @@ public class SequenceDataDisplayWidget extends AbstractButton {
             color = 0xFF063B6B;
         }
         guiGraphics.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + getHeight() - 1, color);
-        if(stack.get() != null && !stack.get().isEmpty() && stack.get().hasTag()) {
-            DNAData dnaData = DNAData.loadFromNBT(stack.get().getTag().getCompound(value));
-            guiGraphics.drawCenteredString(Minecraft.getInstance().font, dnaData.getFormattedType().getString() + ": " + dnaData.getFormattedDNANoDescriptor().getString(), getX() + width / 2, getY() + 3, 0xFFFFFFFF);
+        if(stack.get() != null && !stack.get().isEmpty() && stack.get().has(DataComponentInit.DISK_STORAGE.get())) {
+            // read only: component values are shared between stack copies
+            DNAData dnaData = DiskStorage.fromStack(stack.get()).getOrMissing(value);
+            guiGraphics.centeredText(Minecraft.getInstance().font, dnaData.getFormattedType().getString() + ": " + dnaData.getFormattedDNANoDescriptor().getString(), getX() + width / 2, getY() + 3, 0xFFFFFFFF);
         }
     }
 

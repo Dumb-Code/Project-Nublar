@@ -1,23 +1,24 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import com.mojang.datafixers.util.Pair;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.api.core.behaviour.ExtendedBehaviour;
-import net.tslat.smartbrainlib.util.BrainUtils;
+import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
+import net.tslat.smartbrainlib.library.object.MemoryTest;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -28,7 +29,7 @@ import java.util.function.DoubleSupplier;
  *       {@link HerdArea#SPOT_CANDIDATES} candidates inside the herd area that is farther than the graze
  *       spacing from every reserved spot and reachable in a straight line by the clearance box. Without a
  *       spot: walk into the area, then stand only where a herd mate can pass ({@link #roomBeside}).</li>
- *   <li><b>Travel</b>: see {@link #travel}. While the leader rests on a roaming journey at night or longer than
+ *   <li><b>Travel</b>: see {@link #travel}. While the leader rests on a roaming journey in its sleep window or longer than
  *       {@link JourneyPolicy#SHORT_REST_PAUSE_TICKS}, the herd spreads out to rest instead ({@link #restSpread}).</li>
  *   <li><b>Stuck</b> ({@link ProgressMonitor}, or every heading masked by blocks for
  *       {@link #BLOCKED_FALLBACK_TICKS}): a fallback vanilla path to a fixed point, within the herd's
@@ -40,11 +41,11 @@ import java.util.function.DoubleSupplier;
  */
 public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
-    private static final List<Pair<MemoryModuleType<?>, MemoryStatus>> MEMORY_REQUIREMENTS = ObjectArrayList.of(
-            Pair.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT));
+    private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1)
+            .noMemory(MemoryModuleType.WALK_TARGET);
 
     /**
-     * The old build's graze modifier: 0.049 blocks per tick (speed is quadratic in the modifier, {@link GroundSpeed}).
+     * The old build's graze modifier: 0.050 blocks per tick (speed is quadratic in the modifier, {@link GroundSpeed}).
      * A member walks to its graze spot at this speed only inside the herd area ({@link #spotWalkSpeed}).
      */
     static final double GRAZE_SPEED = 0.6D;
@@ -129,7 +130,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     @Override
-    protected List<Pair<MemoryModuleType<?>, MemoryStatus>> getMemoryRequirements() {
+    public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return MEMORY_REQUIREMENTS;
     }
 
@@ -140,7 +141,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected boolean shouldKeepRunning(E entity) {
-        return canFollow(entity) && !BrainUtils.hasMemory(entity, MemoryModuleType.WALK_TARGET);
+        return canFollow(entity) && !BrainUtil.hasMemory(entity, MemoryModuleType.WALK_TARGET);
     }
 
     @Override
@@ -163,9 +164,9 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected void tick(E entity) {
         ServerLevel level = (ServerLevel) entity.level();
         long start = System.nanoTime();
-        level.getProfiler().push("herdFollow");
+        Profiler.get().push("herdFollow");
         follow(level, entity);
-        level.getProfiler().pop();
+        Profiler.get().pop();
         HerdTimings.record(level.getGameTime(), System.nanoTime() - start);
     }
 
@@ -312,14 +313,14 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * P13a ruling Q1: the leader rests on a roaming journey at night, or longer than
+     * P13a ruling Q1: the leader rests on a roaming journey in its sleep window, or longer than
      * {@link JourneyPolicy#SHORT_REST_PAUSE_TICKS}, so the herd leaves its slots and spreads out round the leader
      * to rest, as when grazing. Once per pause the member picks a rest spot the way it picks a graze spot
      * ({@link #pickSpot}: inside the herd radius R round the leader, the graze spacing from every reserved spot and
      * the leader, reachable in a straight line, within {@link #FALLBACK_RANGE}); with none, where it stands. It
      * walks there at {@link #GRAZE_SPEED} (a fallback path when stuck; stuck within
      * {@link #FALLBACK_MIN_DISTANCE}, that place is its spot) and lies down there, tired or not
-     * ({@link JourneyPolicy#sleepsAtSpot}: always at night, in the daytime below its maximum stamina; never once
+     * ({@link JourneyPolicy#sleepsAtSpot}: always in the sleep window, outside it below its maximum stamina; never once
      * the leader gets up). A member that slept through a spread's start picks again for the next spread.
      */
     private void restSpread(ServerLevel level, E entity, DinoGroup group, Dinosaur leader, HerdMoveControl control, long now) {
@@ -364,7 +365,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.progress.reset(-distance, now);
         control.markProgress(now);
         this.askingUntil = UNSET;
-        boolean restHours = JourneyPolicy.restHours(level.getDayTime(), entity.getDinoBehaviour().isNocturnal());
+        boolean restHours = JourneyPolicy.restHours(level.getOverworldClockTime(), entity.getDinoBehaviour());
         // Fix round 1, item 2: not once the leader gets up.
         if (JourneyPolicy.sleepsAtSpot(restHours, group.leaderRising(), DinoNeedsUtils.getCurrentStamina(entity),
                 DinoNeedsUtils.getMaxStamina(entity))) {
@@ -453,7 +454,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
             // it (Review Focus 1). The centre is where the leader stood, so a fallback path can go there, at
             // the centre's own ground height (playtest 2 fix P8a: the leader's height is elsewhere while it
             // is dragged on a lead). At the catch-up speed, as the old build regrouped: a straggler after a
-            // journey has 20 or more blocks to cover, 0.19 blocks per tick against 0.05 at the graze speed.
+            // journey has 20 or more blocks to cover, 0.20 blocks per tick against 0.05 at the graze speed.
             if (!HerdArea.inside(centreX, centreZ, radius - EDGE_MARGIN, entity.getX(), entity.getZ())) {
                 this.standHere = false;
                 walkTo(level, entity, group, control, centreX, group.centreY(), centreZ, TravelOrder.CATCH_UP_SPEED, now);
@@ -521,8 +522,8 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /**
      * Speed of the walk to the graze spot (lead decision, playtest 1 fix P4): {@link TravelOrder#CATCH_UP_SPEED}
-     * (0.194 blocks per tick) while the member is outside the herd area (radius R), so a straggler after a
-     * journey regroups as fast as one without a spot; {@link #GRAZE_SPEED} (0.049) once inside. A fallback path
+     * (0.198 blocks per tick) while the member is outside the herd area (radius R), so a straggler after a
+     * journey regroups as fast as one without a spot; {@link #GRAZE_SPEED} (0.050) once inside. A fallback path
      * keeps the speed it was granted with to its end.
      */
     private static double spotWalkSpeed(Dinosaur entity, double centreX, double centreZ, double radius) {
@@ -664,7 +665,7 @@ public class FollowFormation<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         control.stopSteering();
         BlockPos goal = BlockPos.containing(x, y, z);
-        BrainUtils.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, (float) speed, FALLBACK_CLOSE_ENOUGH));
+        BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, (float) speed, FALLBACK_CLOSE_ENOUGH));
         // The path the walk behaviour computes for this goal is a herd fallback path: the guard's hold may end it.
         control.fallbackRequested(goal);
         this.progress.reset(Double.NaN, level.getGameTime());

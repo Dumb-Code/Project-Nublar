@@ -5,7 +5,7 @@ Mirror of the shared page tab "Beta and Release 1 project plan" (the master copy
 The Beta is a survival Jurassic Park mod for Minecraft 26.2 on Fabric and NeoForge. The player finds fossils, clones and edits six dinosaur species, and keeps them in a powered, fenced, fed park.
 
 - **Status:** no milestone is started. Nothing blocks M0.
-- **Largest gap:** art. 433 of the 998 Beta art assets are missing or are placeholders. 270 more need importing, exporting, converting or checking in game.
+- **Largest gap:** art. 468 of the 1036 Beta art assets are missing or are placeholders. 279 more need importing, exporting, converting or checking in game.
 
 ## Roadmap
 
@@ -23,15 +23,15 @@ flowchart LR
 | Milestone | When it ends, the player can | Features | Art: done · to check · to import or export · missing | Status |
 | --- | --- | --- | --- | --- |
 | M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | Not started |
-| M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 50 · 12 · 31 · 92 | Not started |
-| M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 192 · 11 · 186 · 277 | Not started |
-| M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 22 · 36 | Not started |
-| M4 World and vehicles | Find digsites and traders, build and drive the Jeep, run Ford Explorer tours | Digsites and maps, vehicles, guns (blocked) | 1 · 0 · 8 · 26 | Not started |
+| M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 49 · 13 · 32 · 112 | Not started |
+| M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 188 · 13 · 190 · 288 | Not started |
+| M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 23 · 35 | Not started |
+| M4 World and vehicles | Find digsites and traders, build and drive the Jeep, run Ford Explorer tours | Digsites and maps, vehicles, guns (blocked) | 1 · 0 · 8 · 33 | Not started |
 | Beta hardening | Play a fast, stable Beta on both loaders | Performance and cleanup, balance playtest, release | Not applicable | Not started |
 | Release 1 | Plant a park, and clone four new species | Plants and wood sets, four species, their fossils | Not counted yet | Not started |
 
 - **To check:** the asset is in the mod, but nobody has checked it in game.
-- **Shared:** the 995 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
+- **Shared:** the 1036 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
 - **Not counted:** 1 asset that waits on a lead decision, and the guns, which are blocked.
 
 ## Waiting on you
@@ -41,12 +41,12 @@ Nothing blocks M0. No draft, reading or flag waits for you. The full lists are i
 **Decisions that you parked**
 
 1. Guns: which kinds and which models ship (D08). The guns stay blocked until you decide.
-2. Animation speed that follows body size, and look-around clips on the second controller (D14). The plan does not build them.
+2. Animation speed that follows body size (D14). The plan does not build it. Look-around is now a code head look plus an overlay controller for head clips (D333).
 
 **For the artist**
 
 3. Which asset-repo folder holds the real T. rex sounds, and mod or REPO `hurt_1` (D91, Art list question 1)? Can both genders share the eye, teeth, nostril and claw layers (question 4)?
-4. Art list questions 5, 7, 9, 10, 11, 12, 13, 14, 19 and 20:
+4. Art list questions 5, 7, 9, 10, 11, 12, 13, 14, 19, 20 and 22:
     - the possible layer gaps per species
     - whether each raptor crest and quill variant is one texture layer or also a model part
     - the egg model findings
@@ -56,7 +56,8 @@ Nothing blocks M0. No draft, reading or flag waits for you. The full lists are i
     - the reach of the Incubator arm
     - the shared machine and carnivore eat sounds
     - the pylon head on a fence pole
-    - the parts of each vehicle that take the dye tint.
+    - the parts of each vehicle that take the dye tint
+    - the Triceratops horn `v2` files and the Black/Yellow overlays.
 5. New art from your answers is on the Art list. The raptor crouch-then-leap clip waits for later.
     - bloody claws for the T. rex and the Dilophosaurus, the generic pelvis set, the Wrench sprite
     - the Egg Printer lamp glow, a close clip for each feeder, the fence power-up and power-down sounds

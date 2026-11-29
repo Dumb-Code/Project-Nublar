@@ -251,24 +251,22 @@ After this integration, the mod ports to a newer Minecraft version (section 11.1
 
 ### 3.1 Layout
 
-The project uses the MultiLoader Template layout. The `common` module holds almost all code, resources and generated data. The `forge` and `fabric` modules compile the common sources again (`buildSrc/src/main/groovy/multiloader-loader.gradle:24-32`).
+This section gives the state of branch `m0.p2/port-26.2`, the port to Minecraft 26.2 (M0.P2). The project uses the MultiLoader Template layout for 26.2. The `common` module holds almost all code, resources and generated data. The `nublar-gui` module holds the screen widgets. The `neoforge` and `fabric` modules compile the `common` and `nublar-gui` sources again (`build-logic/src/main/groovy/multiloader-loader.gradle:21-33`). The shared Gradle logic is the included build `build-logic`, as in the template.
 
 | Item | Version | Where |
 | --- | --- | --- |
-| Gradle | 8.14.x | `gradle/wrapper/gradle-wrapper.properties` |
-| ModDevGradle legacyforge | 2.0.77 | `build.gradle:3` (common and forge) |
-| fabric-loom | 1.9-SNAPSHOT | `build.gradle:2` |
-| Java / Minecraft / Parchment | 17 / 1.20.1 / 2023.09.03 | `gradle.properties` |
-| Forge | 47.2.30 | `gradle.properties` |
-| Fabric loader / API | 0.16.9 / 0.92.1+1.20.1 | `gradle.properties` |
-| GeckoLib | 4.7.3 | Models and animation |
-| SmartBrainLib | 1.15 | Dinosaur AI |
-| Architectury API | 9.2.14 | Registration |
-| Botarium | 2.3.4 (hard-coded) | Energy and fluids. 8 common files import it `[v]` |
-| Common Networking | 1.0.3 in common, 1.0.5 on loaders | The versions do not match `[v]` |
-| Forge Config API Port | 8.0.0 | On `integration/1.20.1`, `J/config/FossilsConfig.java` builds a `ForgeConfigSpec`. `FB/ProjectNublarFabric.java:16` registers it through `ForgeConfigRegistry` `[v]` |
-| MixinExtras | 0.4.1 | The build declares it. No code uses it |
-| NyfsGuiLib (`ngl`) | 0.0.19 | Comments disable it in all three modules. `J/client/widget` holds a copy of its widgets |
+| Gradle | 9.8.2 | `gradle/wrapper/gradle-wrapper.properties` |
+| ModDevGradle | 2.0.148 | `build.gradle:5` (`common`, `nublar-gui` and `neoforge`) |
+| Loom (`net.fabricmc.fabric-loom`, no remapping) | 1.19.3 | `build.gradle:3` (`fabric`) |
+| Java / Minecraft / Parchment | 25 / 26.2 / none | `gradle.properties`. The 26.2 game code has no obfuscation, so the build uses no mappings |
+| NeoForge | 26.2.0.93 | `gradle.properties` |
+| Fabric loader / API | 0.20.1 / 0.161.0+26.2 | `gradle.properties` |
+| GeckoLib | 5.5.6 in `common` and on NeoForge, 5.5.5 on Fabric | Models and animation. GeckoLib 5.5.6 has no Fabric build |
+| SmartBrainLib | 2.0.3 | Dinosaur AI |
+| Architectury API | 21.1.12 | Registration only |
+| Balm | 26.2.0.9 | Energy on 7 block entities. The Processor's water tank |
+| Forge Config API Port | 26.2.1 | The common spec class `ModConfigSpec`. The config registration on Fabric |
+| Team Reborn Energy | 5.0.0 | Nested in the Fabric jar, optional. The config key `compat.team_reborn_energy_bridge` turns the bridge off |
 
 The legacy branch `1.20.1` used these tools:
 
@@ -278,18 +276,19 @@ The legacy branch `1.20.1` used these tools:
 
 ### 3.2 Connections between the parts
 
-- **Entry.** `J/ProjectNublar.java:17-34` builds the custom `projectnublar:gene` registry. Then it calls `loadClass()` on each `*Init` class.
-- **Type token.** Line 19 passes `new GeneInit[0]` as the type token `[v]`. This is possibly wrong `[inf]`.
-- **Registration.** The `J/init/*Init.java` classes use the Architectury `DeferredRegister`. On the rft branch the package is `registry/`.
-- **Platform layer.** `J/platform/Services.java` loads `IPlatformHelper` through `ServiceLoader`. The helper covers the sequencer menu type, the incubator menu type and `openMenu`.
-- **SmartBrainLib sensors.** The `SBLLoader` service registers the sensors (`J/init/SensorTypesInit.java:20`).
-- **Networking.** `J/network/NetworkInit.java:9-13` registers 3 packets `[v]`. All three go from client to server. No packet goes from server to client.
+- **Entry.** On 26.2, `J/ProjectNublar.java:41-61` (`init()`) builds the custom `projectnublar:gene` registry. Then it calls `loadClass()` on each `*Init` class and registers the reload listeners.
+- **Type token.** Line 43 passes `new Genes.Gene[0]` as the type token. It matches the element type of the registry, `Genes.Gene` (`J/registry/GeneInit.java:27-28`). On 1.20.1 the token was `new GeneInit[0]`.
+- **Registration.** On 26.2, the `J/registry/*Init.java` classes use the Architectury `DeferredRegister`, for registration only (lead, 2026-10-25). Each block and item sets its id on its properties (`setId`).
+- **Platform layer.** On 26.2, `J/platform/Services.java` loads `IPlatformHelper` and `PlatformNetwork` through `ServiceLoader`. `IPlatformHelper` covers the platform checks, the two menu types, `openMenu`, `insertEnergy`, the reload-listener registration and the entity data serializers.
+- **SmartBrainLib sensors.** On 26.2, `J/registry/SensorTypesInit.java:29` registers the three sensor types through SmartBrainLib's platform service (`SBLConstants.PLATFORM`). SmartBrainLib 2 has no `SBLLoader`. The sensor ids stay in the `smartbrainlib` namespace, as on 1.20.1.
+- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 3 payloads. All three go from client to server. No packet goes from server to client. Common code sends through the `PlatformNetwork` service. Each loader registers the payloads in one class.
 - **Packet names.** The packets are `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket` and `UpdateIncubatorPacket`.
 - **Config.** On `integration/1.20.1`, `J/config/FossilsConfig.java` defines one COMMON loader config, `config/projectnublar-fossils.toml` `[v]`. [config-reference.md](config-reference.md) lists its keys. Datapack JSON is in `R/data/projectnublar/config/**` and `R/data/projectnublar/diet/**`.
-- **Reload listeners.** Four reload listeners in `J/data` read that JSON. On `integration/1.20.1`, only `F/event/CommonForgeEvents.java:31-34` registers them `[v]`.
-- **Forge API in common classes.** Mixins inject it. Each loader has its own `GeoMultiBlockItemMixin`. The `BlockEntityElectricFence*Mixin` classes are Forge only and supply model data.
-- **Datagen.** Datagen is Forge only. `F/datagen` has 11 providers and the output goes to `G/`.
-- **Datagen gaps.** `ModWorldGenProvider.java:34-49` has empty bootstrap methods. A comment disables the body of `ModSoundProvider`.
+- **Reload listeners.** Four reload listeners in `J/data` read that JSON. On 26.2, `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service.
+- **Mixins.** On 26.2, the mod has no mixins. M0.P2 removed every mixin and every mixin config.
+- **Datagen.** On 26.2, datagen runs on NeoForge only (`:neoforge:runData`). `neoforge/src/main/java/net/dumbcode/projectnublar/datagen` has 11 providers, and the output goes to `G/`. M0.P2 compared the output with the 1.20.1 output, file by file.
+- **Datagen gaps.** On 26.2, `neoforge/src/main/java/net/dumbcode/projectnublar/datagen/ModWorldGenProvider.java` writes the Cretaceous fossil veins: one configured feature, one placed feature and one biome modifier for each host stone. A comment disables the body of `ModSoundProvider`, so the mod ships the hand-written `sounds.json`.
+- **Size.** On 26.2, the server sets `Attributes.SCALE` from gene `SIZE` and the growth stage when `size.use_scale_attribute` is on (lead, 2026-10-25). The switch is on by default (lead, 2026-10-27). Then the hitboxes and the parts follow the attribute. When the switch is off, the renderer scales the model by hand, and the hitboxes are the 1.20.1 boxes.
 
 ### 3.3 Package guide (`1.20.1-ai`)
 
@@ -309,12 +308,14 @@ The legacy branch `1.20.1` used these tools:
 
 ### 3.4 Loader parity
 
-Fabric does not have these items:
+On 26.2 (M0.P2), the code gives Fabric and NeoForge the same features. `fabric.mod.json` declares the `main` and `client` entry points.
 
-- A client entrypoint. `FB/ProjectNublarClientFabric.java:17-33` is in a block comment. `fabric.mod.json:18-25` declares only `main` and `fabric-gametest` `[v]`.
-- The reload listeners, the death message hook and the handler that restores a wire with a spool.
-- The `fossil` and `test_tube` model loaders. `FB/client/FossilModel.java` is a stub that no code registers.
-- The fence mixins that supply model data.
+The block-entity renderers differ in one point, the render box:
+
+- Six renderers return `true` from `shouldRenderOffScreen()`: the four machines, the carnivore feeder and the fence post. The wire renderer returns `false`, as on 1.20.1.
+- Fabric draws each of the six renderers while it is in range, also when its box is off screen.
+- NeoForge reads the exact box of each renderer (`getRenderBoundingBox`). It tests that box against the view also when `shouldRenderOffScreen()` is `true`.
+- EntityCulling never applies the box while `shouldRenderOffScreen()` is `true`. On Fabric, its exact box is not available without a mixin. M0.P2 adds no mixin.
 
 No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` `[v]`.
 
@@ -324,9 +325,9 @@ No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` 
 - **README.** `README.md` gives the steps to build, run, test and contribute.
 - **Files that are not source.** M0.P0 removed the two crash logs, `forge/dataRun/**`, `G/.cache/**` and `.ai/mcp/mcp.json`. `.gitignore` now keeps these files out of the tree `[v]`.
 - **Template remnants.** The `rft/adversing` merge in M0.P0 removed `J/mixin/ExampleMixin.java` and the two `com.example` service files `[v]`.
-- **Metadata.** `mod_author=Dumb-Code`, `description=Clone dinosaurs from fossils and amber, raise them in powered enclosures.`, version 0.0.23, `minecraft_version_range=[1.20.1, 1.22)`.
-- **Dependencies.** `mods.toml` declares SmartBrainLib, GeckoLib, Architectury and Botarium, each with `side="BOTH"`. `fabric.mod.json` declares GeckoLib, SmartBrainLib and Architectury. The Fabric jar nests Botarium.
-- **Tests.** `./gradlew :common:test` runs the unit tests with JUnit 5. The GameTest bodies are in `J/gametest/`. `ForgeGameTests` and `FabricGameTests` register them on each loader. `.github/` holds the pull request template and the workflow `.github/workflows/build.yml`. The workflow builds both loaders and runs `:common:test` on every push and pull request.
+- **Metadata.** `mod_author=Dumb-Code`, `description=Clone dinosaurs from fossils and amber, raise them in powered enclosures.`, version 0.0.24, `minecraft_version_range=[26.2, 26.3)` (`gradle.properties` on 26.2).
+- **Dependencies.** On 26.2, `neoforge.mods.toml` declares NeoForge, Minecraft, GeckoLib, SmartBrainLib, Balm and Architectury, each required with `side="BOTH"`. `fabric.mod.json` depends on Fabric Loader, Fabric API, GeckoLib, SmartBrainLib, Balm and Architectury, and it suggests Team Reborn Energy. The Fabric jar nests Forge Config API Port and Team Reborn Energy.
+- **Tests.** `./gradlew :common:test` runs the unit tests with JUnit 5. The GameTest bodies are in `J/gametest/`. On 26.2, each GameTest is a vanilla test function (`J/gametest/GameTestInit.java`) with a test instance file in `G/data/projectnublar/test_instance/`. `:neoforge:runGameTestServer` and `:fabric:runGameTest` run the GameTests, and `./gradlew build` runs `:fabric:runGameTest`. 10 GameTests must pass. 8 herd GameTests are optional: `stackedmembersseparate` is flaky, and the other 7 fail in some or all runs, as on 1.20.1. `.github/` holds the pull request template and the workflow `.github/workflows/build.yml`. The workflow builds both loaders and runs `:common:test` and both GameTest servers. It runs for each pull request and for each push to `integration/1.20.1`.
 
 ---
 
@@ -2884,8 +2885,8 @@ Points for gameplay:
 - GeckoLib 5 moves each class that the mod imports to a new package (31 files). Five of those classes do not exist in GeckoLib 5.
 - SmartBrainLib 2 does not have `BrainUtils` (22 files use it), `BrainActivityGroup` or `SBLLoader`. On 2026-10-06 the project lead put both upgrades into phase P2 of the plan.
 - Botarium has no release after Minecraft 1.20.4. Its newest release is from 2024-06-29.
-- The mod uses Botarium for energy and fluids in 8 files (section 3.1). The port must replace it.
-- On 2026-10-06 the project lead selected Balm as the replacement, for energy and fluid storage only. Balm has builds for Fabric and NeoForge on 26.2. Architectury, Common Networking and Forge Config API Port stay for the other functions.
+- On 1.20.1, the mod used Botarium for energy and fluids in 8 files. The port replaces it.
+- On 2026-10-06 the project lead selected Balm as the replacement, for energy and fluid storage only. Balm has builds for Fabric and NeoForge on 26.2. Forge Config API Port stays for config. Architectury stays for registration only (lead, 2026-10-25). The packets use the vanilla custom payloads, not Common Networking (D263).
 - Common Storage Lib is the successor of Botarium from the same team. On 2026-10-06 it had builds for 1.21 and 1.21.1 only. The port plan compares it with Balm again on the day the port starts.
 - The project lead gave this rule: do not write an internal solution when a library gives the same function.
 - On 2026-10-10 the project lead confirmed the rule for the libraries that the mod already depends on:
@@ -2895,7 +2896,7 @@ Points for gameplay:
   - The mod has its own code only where no hook exists, for example stamina chases, scent trails, dominance, nests and herd formation. That code uses the base classes of the library.
   - Where a library does not have a feature, for example animation LOD in GeckoLib 5, the mod uses the extension points of the library. The mod does not fork the library.
   - The project plan has this rule in its global constraints. The source is `reports/Reference mod survey for Beta.md`.
-- These versions need Java 25. The mod uses Java 17 at this time.
+- These versions need Java 25. Since the port (M0.P2), the mod uses Java 25 (`java_version=25`).
 - The MultiLoader Template has a branch for each of these versions. Its modules are `common`, `fabric` and `neoforge`.
 - From version 26.1, the game code has no obfuscation. Parchment mappings are not available and are not necessary.
 
@@ -2922,7 +2923,7 @@ Points for gameplay:
 
 ## 12. Reference mod surveys
 
-Three surveys read other mods for patterns that Nublar can use. Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
+Three surveys read other mods for patterns that Nublar can use. A fourth survey checked animation tools and references (12.4). A fifth read a visual and sound overhaul pack and the three client mods that it uses (12.5). Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
 
 The surveys use the same labels as the reports:
 
@@ -3007,10 +3008,12 @@ Results for compat:
 - An optional CC: Tweaked peripheral can ship with Beta on both loaders.
 - Create exists on 26.2 only as Create Fly on Fabric. The Create compat items wait.
 - Ponder, Refined Storage 2 and ModernFix need a 26.2 release before a test.
+- Energized Power 3.0.6 has a 26.2 build for each loader (published 2026-11-01). M0.P2 read its cable code. On NeoForge, the cable finds energy blocks through `Capabilities.Energy.BLOCK`. On Fabric, it finds them through Team Reborn Energy `EnergyStorage.SIDED`. The lead checks the cable on the Nublar generator in game (M0.P2 Task 24).
+- EntityCulling never applies the box while `shouldRenderOffScreen()` is `true`. On Fabric, its exact box is not available without a mixin. M0.P2 adds no mixin (section 3.4).
 
 #### Platform first
 
-The lead's rule applies: where the platform or a library that the mod uses covers a need, the mod uses it. Balm stays the bridge for energy and fluid storage only. Architectury, Common Networking and Forge Config API Port stay for the other functions. All three have 26.2 builds.
+The lead's rule applies: where the platform or a library that the mod uses covers a need, the mod uses it. Balm stays the bridge for energy and fluid storage only. Architectury stays for registration only (lead, 2026-10-25). Forge Config API Port stays for config. Both have 26.2 builds. The packets use the vanilla custom payloads (D263).
 
 | Need | What covers it | What Nublar writes |
 | --- | --- | --- |
@@ -3020,7 +3023,7 @@ The lead's rule applies: where the platform or a library that the mod uses cover
 | Fluids | Balm `FluidTank`, or the loader fluid APIs | Nothing more |
 | Item data | Vanilla data components with codecs | The component records |
 | Level and chunk data | `SavedData` and data attachments | The data records |
-| Packets | `CustomPacketPayload` with `StreamCodec` through Common Networking | Payloads and server checks |
+| Packets | Vanilla custom payloads: `CustomPacketPayload` with `StreamCodec`, registered by one class per loader (D263) | Payloads and server checks |
 | Render boxes | NeoForge `getRenderBoundingBox` on the renderer. Fabric has none. Vanilla `shouldRenderOffScreen` is the coarse fallback `[v]` | The box values |
 | Static fence geometry | Block models. NeoForge model data and `AddSectionGeometryEvent`. Fabric `emitQuads` with `RenderDataBlockEntity`. Sodium supports all of them `[v]` | One shared `FenceVisual` record and two small loader adapters |
 | Tracking range | Vanilla `EntityType.Builder` values `[v]` | Values per species and vehicle |
@@ -3152,6 +3155,94 @@ The main results:
 | 4 | Part index self-checks: count check, foreign parts indexed, verify switch | B27, B25 | A missed part heals on the next query |
 | 5 | Pose flags and event ticks: exclusive, hold, server and client events | B27, B16, B19 | A roar is never cut off. Sounds need no packet |
 | 6 | Movement keys from the vanilla input, one small packet for extra keys | B22 | The Jeep needs no drive packet of its own |
+
+### 12.4 Animation resources and tools (2026-11-03)
+
+Full report: [Animation resources and tools for Beta](../reports/Animation%20resources%20and%20tools%20for%20Beta.md). Notes: `research_notes/Animation resources and tools for Beta/` (11 files).
+
+The survey checked ten resources for the F2.3 animation work:
+
+- the GeckoLib 5 hooks, Blockbench IK and the headless Blockbench tools
+- springs and procedural animation talks
+- movement science, game diaries and live-animal footage
+- Mowzie's Mobs and other tools
+
+Speeds from science and from other games are reference points only. The lead tunes the game values in game.
+
+The main results:
+
+- GeckoLib 5 additive mode drops the model rotation of a bone. It adds the clip value to the snapshot minus the model rotation, and the renderer adds the model rotation again. 14 to 26 head, neck, jaw and tail bones per species have a model rotation. The proposal: the D333 head overlay clips use Nublar's own delta bone updater.
+- `BonePositionListener#accept` gets the world, model and local positions, in that order. The point is the bone pivot. No model has a locator.
+- The Brachiosaurus front legs are children of `hips`, and the breathing sway turns `hips`. With the sway after the leg IK, the planted front feet move. The move is about 0.5 px at render scale 1 today, and the D338 panting makes it larger.
+- The shipped Gallimimus `move.walk` slides each foot about 5 to 7.5 px forward at touch-down, and a foot sinks about 1 px. No game speed stops this slide. The leg IK may hide part of it. The clip needs a fix.
+- The headless Blockbench gates miss loop ends, foot slide and parts through the body. A script on the same pose code finds loop ends and foot slide, and runs 6 clips in about 16 s. Its overlap test also gives false flags. The `detachment` gate and the script both missed a 60° neck bend, so the F2.3 seam check needs the bend-budget table. The checker must pose the mod's model, because the artist files differ from the shipped clips.
+- Exact damped springs (Holden) suit tail lag, head look and the D327 screen springs. They stay stable at any frame length.
+- The lead's Blockbench 5.2.2 got the GeckoLib plugin 4.2.5 on 2026-11-03, in place of 4.1.3. The new plugin opens the mod's clip files and exports them again with no change. "Bake Inverse Kinematics" works. A baked loop needs an IK pole and a null path that closes the loop.
+- The lead answered the eight open questions on 2026-11-03 (D341 to D348, and D327). The plan has the results.
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | Head overlay clips through a Nublar delta bone updater, not GeckoLib additive mode (D333 mechanism) | F2.3 layer 1, F2.2 | A head clip over walking turns the head from its normal pose. The head does not snap |
+| 2 | Breathing sway before the leg IK, or no `hips` sway on the Brachiosaurus | F2.3 layer order | A resting Brachiosaurus keeps its front feet still |
+| 3 | Tail lag as an exact damped spring on the tick, head first and tail last | F2.3 layer 6 | The tail swings behind a turn and settles. No pop at a long frame |
+| 4 | A clip checker in `tools/animation/` that poses the mod's model and shipped clips | F2.3 checks (D332) | A skid, a sinking foot or a pop at the loop shows before a tester sees it |
+| 5 | Gallimimus clip fixes: the `move.walk` skid, the foot sink, the `sentry` keys after its end | Art list | A walking Gallimimus plants each foot with no forward slide |
+| 6 | Leg IK guards: a bend clamp, a stretch check and a stop rule | F2.1 part B | Legs never bend backward. A stopping animal does not shuffle |
+
+### 12.5 Recrafted visual and sound overhaul (2026-11-04)
+
+Full report: [Recrafted visual and sound overhaul for Beta](../reports/Recrafted%20visual%20and%20sound%20overhaul%20for%20Beta.md). Notes: `research_notes/Recrafted visual and sound overhaul/` (5 files).
+
+The research read Recrafted Early Access 0.2.1, a paid 26.2 resource pack (4,448 files, 48 options, 47 on by default), and the 26.2 source of Polytone, Continuity and EMF, the mods that it uses.
+
+The main results:
+
+- Nublar must carry its own look. Under this pack, entities and block-entity renderers never bloom, get no coloured light and push no plants. EMF and Polytone entity emitters work only on vanilla `ModelPart` models, so no pack reaches a GeckoLib bone. Dinosaurs and machines use vanilla render types, so they get the pack's shading and shadows. The OC6 rule (no core shader) holds.
+- All 37 Nublar sounds are streamed, and vanilla 26.2 plays at most 8 streamed sounds at once. With several dinosaurs calling, sounds drop out. This defect does not depend on the pack.
+- The pack makes text 15 to 26 % wider and restyles the vanilla slider, button and tooltip sprites that Nublar screens still use.
+- Patterns worth copying: options with a cost label and presets, grey particle sprites tinted at spawn, dust spawned by a chance that follows speed, slow updates for resting particles, and a loudness target for sounds.
+- Verdicts: Polytone and Continuity are compat duties and pattern sources, never dependencies. EMF does not touch dinosaurs.
+- The pack's armour weathering (sand, snow and wet on the local player's armour) gave the idea for F2.3 overlays that build up and fade: snow, sand, dirt, mud and blood, in steps from grey masks, with no shader.
+- The lead answered the proposals on 2026-11-04 (D349 to D373). The plan has the results.
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | Stream only long loops; every clip under about 10 s plays from memory | F2.3 sounds | Ten dinosaurs can call at once and every call plays |
+| 2 | One loudness target per sound class, true peak at or below -1 dBFS, mono for positional sounds | F2.3 sounds, Art list | Roars do not crackle |
+| 3 | Random pitch and volume spread per play | F2.3 sounds | Two growls in a row differ |
+| 4 | Subtitle translation keys on every Nublar sound event | F2.3, D313 | A player with sound off sees what called and from where |
+| 5 | Screen labels measured with `font.width`, with "…" and a tooltip when too long; test with a 25 % wider font | F1.4 to F1.8 | Machine screens stay readable with any font pack |
+| 6 | Glow reads without bloom; any halo is painted into the texture | F2.2, F1.10, F3.1 | Eyes, screens and live fences look lit with or without a shader pack |
+
+### 12.6 AzureLib reference review (2026-11-27)
+
+Full report: [AzureLib reference review](../reports/AzureLib%20reference%20review.md).
+
+The review read AzureLib's 1.21.1 branch at e15bc8e (v3.2.9) and compared the cited files with its 26.3 branch. AzureLib is an MIT animation library that began as a fork of GeckoLib 4.
+
+The main results:
+
+- Nublar stays on GeckoLib 5. AzureLib is a reference for Nublar's own code (lead, 2026-11-27).
+- From 23 October to 26 November 2026 AzureLib added bone hitboxes, a pose-layer API, IK, look-at, joint limits, spring chains with colliders, sockets and blend spaces. None of it is on AzureLib's 26.2 branch, which stopped at v4.0.6 on 2026-10-16.
+- Six of the nine code layers of F2.3 have a working AzureLib counterpart. The two synced layers have none, because AzureLib poses on the client only.
+- AzureLib's hitboxes take their positions from players' clients. The server-truth parts of F2.1 stay.
+- AzureLib's code does not port as it is. It writes bones directly, and GeckoLib 5 bones are read-only. So the report gives specifications AZ1 to AZ12.
+- The lead took the changes on 2026-11-27 (D403) and added a walk-to-run mix and a no-repeat idle rule on 2026-11-29 (D411). The plan has the results.
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | Tail lag grows toward the tip and stays out of the animal's own legs and the ground | F2.3 | A turning T. rex bends its tail, and the tail never passes through a leg |
+| 2 | One layer runner with a weight, a fade and a restart rule per code layer | F2.3 | No code layer drifts, pops or leaves a bone turned |
+| 3 | Head overlay adds the clip's offset from rest and continues from its last keyframe | F2.3 | A head clip over a walk keeps the head's normal tilt |
+| 4 | The leg IK foot target keeps the clip's lift, and the kept solver gets guard tests | F2.1 part B | A lifted foot clears a step, and no knee flips at full stretch |
+| 5 | A layer weight returns through its fade when a clip ends early | F2.3 | Head look eases back in after a roar that was cut short |
+| 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
 
 ---
 

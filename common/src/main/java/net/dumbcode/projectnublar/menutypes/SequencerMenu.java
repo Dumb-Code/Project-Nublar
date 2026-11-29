@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.menutypes;
 
-import commonnetwork.api.Network;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -10,10 +9,11 @@ import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
+import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -78,16 +78,22 @@ public class SequencerMenu extends AbstractContainerMenu {
     public Container container;
 
     public List<ToggleSlot> inventorySlots = new ArrayList<>();
-    public BlockPos pos;
+    private final BlockPos pos;
 
-    public SequencerMenu(int containerId, Inventory playerInventory) {
+    /** The client-side menu; {@code pos} is the sequencer that the server opened. */
+    public SequencerMenu(int containerId, Inventory playerInventory, BlockPos pos) {
         this(containerId, playerInventory, ContainerLevelAccess.NULL,
-                new SimpleContainer(9), new SimpleContainerData(10));
+                new SimpleContainer(9), new SimpleContainerData(10), pos);
     }
 
+    /**
+     * The server-side menu, built by {@link SequencerBlockEntity}; {@code pos} is that block
+     * entity's position, so the edit-info packet can check that its position matches this menu.
+     */
     public SequencerMenu(int containerId, Inventory playerInventory, ContainerLevelAccess access,
-            Container container, ContainerData data) {
+            Container container, ContainerData data, BlockPos pos) {
         super(MenuTypeInit.SEQUENCER.get(), containerId);
+        this.pos = pos;
         checkContainerSize(container, 3);
         // TODO(BUG): validates against a data count of 0 even though 10 data slots are synced;
         // the check is effectively disabled.
@@ -100,9 +106,9 @@ public class SequencerMenu extends AbstractContainerMenu {
         addPlayerInventorySlots(playerInventory);
     }
 
-    public SequencerMenu(int containerId, Inventory inventory, FriendlyByteBuf buf) {
-        this(containerId, inventory);
-        this.pos = buf.readBlockPos();
+    /** The sequencer block's position, on the client and on the server. */
+    public BlockPos pos() {
+        return pos;
     }
 
     private void addMachineSlots(Container container) {
@@ -110,7 +116,7 @@ public class SequencerMenu extends AbstractContainerMenu {
                 167, 61, (stack) -> stack.getItem() instanceof DiskStorageItem));
         this.addSlot(this.dnaInputSlot = new ToggleSlot(container, SequencerBlockEntity.SLOT_DNA_INPUT,
                 167, 61, (stack) -> (stack.getItem() instanceof TestTubeItem
-                        || stack.getItem() instanceof SyringeItem) && stack.hasTag()));
+                        || stack.getItem() instanceof SyringeItem) && DNADataItem.hasSampleData(stack)));
         this.addSlot(this.emptyVialOutputSlot =
                 new ToggleSlot(container, SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT, 167, 61) {
                     @Override
@@ -168,10 +174,6 @@ public class SequencerMenu extends AbstractContainerMenu {
             inventorySlots.add((ToggleSlot) this.addSlot(
                     new ToggleSlot(playerInventory, column, 8 + column * 18 + 87, 143)));
         }
-    }
-
-    public BlockPos getPos() {
-        return pos;
     }
 
     public int getDataSlot(int slot) {
@@ -273,7 +275,8 @@ public class SequencerMenu extends AbstractContainerMenu {
         return true;
     }
 
+    /** Client only: sends the edit tab's {@link DinoData} to this sequencer on the server. */
     public void sendUpdate(DinoData data) {
-        Network.getNetworkHandler().sendToServer(new UpdateEditInfoPacket(data, pos), true);
+        Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, pos));
     }
 }

@@ -19,21 +19,21 @@
         "main": [
             "net.dumbcode.projectnublar.ProjectNublarFabric"
         ],
-        "fabric-gametest": [
-            "net.dumbcode.projectnublar.gametest.FabricGameTests"
+        "client": [
+            "net.dumbcode.projectnublar.ProjectNublarClientFabric"
         ]
     },
-    "mixins": [
-        "projectnublar.mixins.json",
-        "projectnublar.fabric.mixins.json"
-    ],
     "depends": {
-        "fabricloader": ">=0.14",
+        "java": ">=${java_version}",
+        "minecraft": "~${minecraft_version}",
+        "fabricloader": ">=${fabric_loader_version}",
         "fabric-api": "*",
-        "minecraft": "${minecraft_version}",
-        "java": ">=17",
-        "geckolib": ">=4.7",
-        "smartbrainlib": ">=1.15",
-        "architectury": ">=9.2"
+        "geckolib": ">=${geckolib_fabric_version}",
+        "smartbrainlib": ">=${sbl_version}",
+        "balm": ">=${balm_version}",
+        "architectury": ">=${architectury_api_version}"
+    },
+    "suggests": {
+        "team_reborn_energy": "*"
     }
 }

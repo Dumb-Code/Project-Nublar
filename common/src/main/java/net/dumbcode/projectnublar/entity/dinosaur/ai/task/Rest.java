@@ -1,79 +1,81 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
-import com.mojang.datafixers.util.Pair;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdNeeds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.MemoryStatus;
-import net.tslat.smartbrainlib.api.core.behaviour.DelayedBehaviour;
-import net.tslat.smartbrainlib.util.BrainUtils;
+import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
+import net.tslat.smartbrainlib.util.BrainUtil;
 
-import java.util.List;
+import java.util.Set;
 
+/**
+ * The animal sits down, then rests. It starts when the animal is tired, or when its sleep window has begun
+ * ({@link HerdNeeds#sleepsNow}, Task 42). In its sleep window it sleeps on until the window ends; outside it, it
+ * gets up at full stamina. A starving or dehydrated animal gets up at once, in its window too, to eat or drink.
+ *
+ * @param <E> the dinosaur that rests
+ */
 public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
-    private static final List<Pair<MemoryModuleType<?>, MemoryStatus>> MEMORY_REQUIREMENTS = ObjectArrayList.of(Pair.of(MemoryModuleTypeInit.IS_TIRED.get(), MemoryStatus.VALUE_PRESENT));
 
+    /** @param delayTicks how long the animal sits before it rests */
     public Rest(int delayTicks) {
         super(delayTicks);
     }
 
-    boolean isNightTime;
-    boolean isNocturnal;
-
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        if (BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DEHYDRATED.get()) || BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.IS_STARVING.get())){
-            return BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
+        boolean tired = BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_TIRED.get());
+        if (BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_DEHYDRATED.get()) || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_STARVING.get())){
+            return tired && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_EXHAUSTED.get());
         }
-        return BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.IS_TIRED.get()) && !BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
+        return (tired || HerdNeeds.sleepsNow(dinosaur)) && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
     }
 
     @Override
     protected void tick(E dinosaur) {
         super.tick(dinosaur);
 
-        isNightTime = dinosaur.level().getDayTime() % 24000 > 12000;
-        isNocturnal = dinosaur.getDinoBehaviour().isNocturnal();
-
-        if((isNightTime && isNocturnal) || (!isNightTime && !isNocturnal)){
-            if (DinoNeedsUtils.getCurrentStamina(dinosaur) >= DinoNeedsUtils.getMaxStamina(dinosaur)) {
-                BrainUtils.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
-            }
-            if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur)) {
-                BrainUtils.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
-                BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get(), true);
-                DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
-            }
+        // Hunger or thirst at zero gets the animal up, in its sleep window too (Task 42), so it goes to eat or drink.
+        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur)) {
+            BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
+            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get(), true);
+            DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
+        }
+        // In its sleep window (backlog F2.0) the animal sleeps on; outside it, the rest ends once it is rested.
+        if (!dinosaur.getDinoBehaviour().inSleepWindow(dinosaur.level().getOverworldClockTime())
+                && DinoNeedsUtils.getCurrentStamina(dinosaur) >= DinoNeedsUtils.getMaxStamina(dinosaur)) {
+            BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
         }
     }
 
 
     @Override
-    protected List<Pair<MemoryModuleType<?>, MemoryStatus>> getMemoryRequirements() {
-        return MEMORY_REQUIREMENTS;
+    public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
+        // No tired memory needed: the sleep window starts a rest too (checkExtraStartConditions).
+        return Set.of();
     }
 
     @Override
     protected void start(E dinosaur) {
-        BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get(), true);
-        BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.IS_SITTING.get(), true);
+        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get(), true);
+        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_SITTING.get(), true);
     }
 
     @Override
     protected void doDelayedAction(E entity) {
         super.doDelayedAction(entity);
-        BrainUtils.clearMemory(entity, MemoryModuleTypeInit.IS_SITTING.get());
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_SITTING.get());
         DinoAnimationUtils.setAnimationState(entity,"sit",false);
         DinoAnimationUtils.setAnimationState(entity,"rest",true);
     }
 
     @Override
     protected boolean shouldKeepRunning(E entity) {
-        return BrainUtils.hasMemory(entity, MemoryModuleTypeInit.IS_RESTING.get());
+        return BrainUtil.hasMemory(entity, MemoryModuleTypeInit.IS_RESTING.get());
     }
 
     @Override
@@ -84,9 +86,9 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected void stop(E entity) {
         super.stop(entity);
-        BrainUtils.clearMemory(entity, MemoryModuleTypeInit.IS_TIRED.get());
-        BrainUtils.clearMemory(entity, MemoryModuleTypeInit.IS_RESTING.get());
-        BrainUtils.setMemory(entity, MemoryModuleTypeInit.GETTING_UP.get(), true);
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_TIRED.get());
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_RESTING.get());
+        BrainUtil.setMemory(entity, MemoryModuleTypeInit.GETTING_UP.get(), true);
         DinoAnimationUtils.setAnimationState(entity, "rest", false);
     }
 }

@@ -3,12 +3,13 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
 
 /**
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
@@ -16,8 +17,8 @@ import software.bernie.geckolib.core.object.PlayState;
  * variants. Two controllers use it:
  * <ul>
  *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
- *       the leg cycle rate scaled by the ground speed ({@link MovementGait}, fix P12a). It stops for a dead animal,
- *       so a corpse that knockback slides does not walk.</li>
+ *       the leg cycle rate scaled by the ground speed over the species' own stride ({@link MovementGait}, fix P12a,
+ *       Task 45). It stops for a dead animal, so a corpse that knockback slides does not walk.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
  *       ({@link OneShotAction}: call, sentry, startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the species has none of their names; dead plays
@@ -33,24 +34,64 @@ import software.bernie.geckolib.core.object.PlayState;
  * {@link #REACTION_TRANSITION_TICKS}, so a hit or a bite shows at once.
  * <p>
  * A missing name is never requested (GeckoLib prints a line per frame for one); the controller stops instead.
+ * <p>
+ * Stop: in GeckoLib 5 a handler that returns {@code STOP} does not end a looping or holding clip; the controller
+ * loops or holds it for ever (GeckoLib 4 ended it at once). A walk would then never end, and an idle that never ends
+ * overwrites the walk, because the main controller runs after {@code movement}. So every stop here ends the
+ * animation. The movement controller first blends the legs back to rest over its transition ticks
+ * ({@link #blendToRest}, Task 53), as GeckoLib 4 did, then ends it. The main controller ends at once
+ * ({@link #stopController}): it is written over the walk, so a blend to rest would hold the bones it shares with the
+ * walk on a fading pose and hide the walk. It stops mostly when a walk starts, and the walk has then taken its pose
+ * over (hand-over).
+ * <p>
+ * Hand-over (Task 58): a start with nothing playing blends from the other controller's pose instead of from rest
+ * ({@link RestartableAnimationController}), so the shared bones do not snap to rest when one controller stops as the
+ * other starts. A walk or run takes the main controller's whole pose ({@link #playGait}), so a bone only the main
+ * clip moves fades to rest in the walk's ease-in. A main clip blends from the movement controller's pose (the stop
+ * pose while it blends to rest) on the bones the main clip moves ({@link #playMain}); the movement controller keeps
+ * the others. The receiving clock starts at the giving one, so no bone that {@code query.anim_time} moves jumps. A
+ * controller still in its own ease-in would hand over its clip's first frame, not the pose shown; at the usual walk
+ * start the idle began when the gait stopped, at least {@link MovementGait#HOLD_TICKS} earlier, and main clips play
+ * at GeckoLib's default speed 1 (nothing here sets another), so their ease-in is over, as the walk's is (Task 56).
+ * The hold does not cover the other way: a main clip (an attack, a flinch, a roar) that starts within
+ * {@link #MOVEMENT_TRANSITION_TICKS} of a gait start takes the walk's ease-in point, its first frame, not the pose
+ * shown. That is no worse than before the hand-over, when every such start blended from rest.
  */
 public final class DinoAnimator {
-    /** Blend of the movement controller into walk or run, in ticks (Mowzie's Mobs uses 4-5 on such controllers). */
-    public static final int MOVEMENT_TRANSITION_TICKS = 4;
+    /**
+     * Blend of the movement controller into walk or run, in ticks (Mowzie's Mobs uses 4-5 on such controllers).
+     * GeckoLib 5 plays a blend to its end only at some lengths (5, 7, 9, 10 ticks; none under 5), because it turns
+     * the ticks into seconds as a float and counts a length a hair over n ticks as n + 1: 4 ticks end at 80 % and step.
+     */
+    public static final int MOVEMENT_TRANSITION_TICKS = 5;
     /** Blend of the main controller into a new state or idle pick, in ticks. */
     public static final int MAIN_TRANSITION_TICKS = 5;
-    /** Blend into flinch and attack, in ticks: shorter, so the reaction does not lag the hit. */
+    /**
+     * Blend into flinch and attack, in ticks: shorter, so the reaction does not lag the hit. GeckoLib 5.5.6 counts
+     * these 2 ticks as 3 (the float seconds of {@link #MOVEMENT_TRANSITION_TICKS}), so the blend ends two thirds of
+     * the way and the clip steps the last third, also in a hand-over.
+     */
     public static final int REACTION_TRANSITION_TICKS = 2;
     /** {@link #walkCycleTicks} before the first look-up. */
     private static final int CYCLE_NOT_READ = Integer.MIN_VALUE;
 
     private final Dinosaur dinosaur;
+    /** The two controllers, kept from their handlers, so each can hand its pose to the other (hand-over). */
+    private @Nullable RestartableAnimationController<?> movementController;
+    private @Nullable RestartableAnimationController<?> mainController;
 
     // State from the client tick.
     private final MovementGait gait = new MovementGait();
     /** The species' walk and run lengths in ticks, read once ({@link DinoAnimationLengths}). */
     private int walkCycleTicks = CYCLE_NOT_READ;
     private int runCycleTicks;
+    /** The species' leg strides, read with the lengths ({@link MovementGait#strides}). */
+    private MovementGait.Strides strides = MovementGait.Strides.NOT_MEASURED;
+    /** The walk and run clips for the gait at {@link #clipScale}; rebuilt when the render scale changes. */
+    private MovementGait.LegClip walkClip = MovementGait.LegClip.NOT_MEASURED;
+    private MovementGait.LegClip runClip = MovementGait.LegClip.NOT_MEASURED;
+    /** The render scale the clips were built for; NaN before the first build. */
+    private float clipScale = Float.NaN;
     private boolean wasAttacking;
     private boolean wasEating;
     private boolean wasDrinking;
@@ -78,13 +119,26 @@ public final class DinoAnimator {
     /** Once per client tick, after the entity moved: the gait and the starts of states. */
     public void clientTick() {
         if (this.walkCycleTicks == CYCLE_NOT_READ) {
-            this.walkCycleTicks = DinoAnimationLengths.lengthTicks(this.dinosaur.getType(), AnimationChoice.WALK);
-            this.runCycleTicks = DinoAnimationLengths.lengthTicks(this.dinosaur.getType(), AnimationChoice.RUN);
+            EntityType<?> type = this.dinosaur.getType();
+            this.walkCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.WALK);
+            this.runCycleTicks = DinoAnimationLengths.lengthTicks(type, AnimationChoice.RUN);
+            this.strides = MovementGait.strides(BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath());
+        }
+        // The render scale grows with the animal (growth stage, SIZE gene), and the speeds its leg clips are made
+        // for grow with it.
+        float scale = this.dinosaur.scaleFactor();
+        if (scale != this.clipScale) {
+            this.clipScale = scale;
+            this.walkClip = MovementGait.LegClip.of(this.strides.walk(), scale, this.walkCycleTicks);
+            // A species with no run clip plays its walk for a run (movement()), so its run is the walk clip.
+            this.runClip = this.runCycleTicks == AnimationChoice.LENGTH_NOT_DEFINED
+                    ? this.walkClip
+                    : MovementGait.LegClip.of(this.strides.run(), scale, this.runCycleTicks);
         }
         double dx = this.dinosaur.getX() - this.dinosaur.xo;
         double dz = this.dinosaur.getZ() - this.dinosaur.zo;
         this.gait.tick(Math.sqrt(dx * dx + dz * dz), this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED),
-                this.walkCycleTicks, this.runCycleTicks);
+                this.walkClip, this.runClip);
 
         boolean attacking = this.dinosaur.isAttacking();
         if (attacking && !this.wasAttacking) {
@@ -112,11 +166,14 @@ public final class DinoAnimator {
 
     /**
      * The movement controller: walk or run while the gait moves, never for a dead animal (replaces GeckoLib's generic
-     * walk controller). The leg cycle plays at {@link MovementGait#animationSpeed}.
+     * walk controller). The leg cycle plays at {@link MovementGait#animationSpeed}, its ease-in at a speed of at least
+     * 1 ({@link #playGait}). The controller must be a {@link RestartableAnimationController}, so a stop can blend the
+     * legs to rest.
      */
-    public <T extends GeoAnimatable> PlayState movement(AnimationState<T> state) {
+    public PlayState movement(AnimationTest<Dinosaur> state) {
+        this.movementController = (RestartableAnimationController<?>) state.controller();
         if (this.dinosaur.isDeadOrDying() || !this.gait.moving()) {
-            return PlayState.STOP;
+            return blendToRest(state);
         }
         AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
         RawAnimation animation = first(choice);
@@ -125,17 +182,45 @@ public final class DinoAnimator {
             animation = fallback == null ? null : first(fallback);
         }
         if (animation == null) {
-            return PlayState.STOP;
+            return blendToRest(state);
         }
-        state.getController().setAnimationSpeed(this.gait.animationSpeed());
-        return state.setAndContinue(animation);
+        return playGait(state, animation, this.gait.animationSpeed(), this.mainController);
     }
 
-    /** The main controller: action states in priority order (class comment). */
-    public <T extends GeoAnimatable> PlayState main(AnimationState<T> state) {
+    /**
+     * Plays the walk or run clip {@code animation} at the gait's leg rate {@code gaitRate}, but its ease-in at a speed
+     * of at least 1 (Task 56). A start with nothing playing blends from the whole pose of the main controller
+     * {@code main} (class comment, hand-over), which usually stops on the same frame; an attack, eat or drink plays
+     * on. Package-private for the test.
+     * <p>
+     * Why: GeckoLib plays the ease-in at the controller's speed, so at a slow walk's rate (0.25 when a Velociraptor
+     * grazes) it lasted 5 / 0.25 = 20 ticks, longer than a gait's shortest hold ({@link MovementGait#HOLD_TICKS}).
+     * During an ease-in GeckoLib's point is the clip's first frame, not the pose shown, and a stop
+     * ({@link #blendToRest}) or a walk to run switch blends from that point: a jump of up to the whole first-frame
+     * pose. At a speed of at least 1 the ease-in lasts at most {@link #MOVEMENT_TRANSITION_TICKS}, so every stop and
+     * every switch starts from the pose on screen.
+     * <p>
+     * GeckoLib reads the speed before it calls the handler, and on the frame a clip starts the controller is not yet
+     * in its ease-in: the first frame of an ease-in still plays at the gait rate, so it lasts up to one render frame
+     * longer than the transition ticks.
+     */
+    static PlayState playGait(AnimationTest<?> state, RawAnimation animation, double gaitRate,
+            @Nullable RestartableAnimationController<?> main) {
+        RestartableAnimationController<?> controller = (RestartableAnimationController<?>) state.controller();
+        controller.setAnimationSpeed(controller.isTransitioning() ? Math.max(1D, gaitRate) : gaitRate);
+        controller.setAnimation(animation, main, RestartableAnimationController.HandOver.WHOLE_POSE);
+        return PlayState.CONTINUE;
+    }
+
+    /**
+     * The main controller: action states in priority order (class comment). The controller must be a
+     * {@link RestartableAnimationController}, so a state can start its animation again.
+     */
+    public PlayState main(AnimationTest<Dinosaur> state) {
+        this.mainController = (RestartableAnimationController<?>) state.controller();
         Dinosaur dino = this.dinosaur;
         boolean reaction = !dino.isDeadOrDying() && (dino.isFlinching() || dino.isAttacking());
-        state.getController().transitionLength(reaction ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
+        state.controller().setTransitionTicks(reaction ? REACTION_TRANSITION_TICKS : MAIN_TRANSITION_TICKS);
         if (dino.isDeadOrDying()) {
             return play(state, AnimationChoice.DEAD, first(AnimationChoice.DEAD));
         }
@@ -179,18 +264,18 @@ public final class DinoAnimator {
         if (!this.gait.moving() && dino.isIdle()) {
             return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, dino.herdTravels()));
         }
-        return stop();
+        return stop(state);
     }
 
     /** Plays {@code animation} for {@code choice}, or the choice's fallback when the species has none. */
-    private <T extends GeoAnimatable> PlayState play(AnimationState<T> state, AnimationChoice choice, @Nullable RawAnimation animation) {
+    private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
             return set(state, animation);
         }
         if (AnimationChoice.resolve(choice, false) == AnimationChoice.IDLE) {
             return idle(state, AnimationChoice.mainIdleOnly(choice, this.dinosaur.herdTravels()));
         }
-        return stop();
+        return stop(state);
     }
 
     /**
@@ -203,17 +288,17 @@ public final class DinoAnimator {
      * timer held at its start. So the first variant comes one full timer (4-8 s) after the herd stops travelling or
      * the animal is up, not at once.
      */
-    private <T extends GeoAnimatable> PlayState idle(AnimationState<T> state, boolean mainOnly) {
+    private PlayState idle(AnimationTest<Dinosaur> state, boolean mainOnly) {
         long now = this.dinosaur.tickCount;
         if (mainOnly) {
             return mainIdle(state, now);
         }
-        boolean finished = this.playing != null && this.playing == this.idlePick && state.getController().hasAnimationFinished();
+        boolean finished = this.playing != null && this.playing == this.idlePick && state.controller().hasAnimationFinished();
         boolean picked = this.idlePick == null || AnimationChoice.shouldRepickIdle(finished, now, this.idlePickedAt, this.idleChangeAt);
         if (picked) {
             int index = pickIndex(AnimationChoice.IDLE);
             if (index < 0) {
-                return stop();
+                return stop(state);
             }
             RawAnimation next = DinoAnimationAvailability.raw(AnimationChoice.IDLE, index);
             if (next == this.idlePick && finished) {
@@ -234,10 +319,10 @@ public final class DinoAnimator {
      * The main idle for {@link #idle} with {@code mainOnly}: the first idle candidate the species has. Every
      * species' {@code misc.idle} loops (its file), so no finished-cycle restart is needed here.
      */
-    private <T extends GeoAnimatable> PlayState mainIdle(AnimationState<T> state, long now) {
+    private PlayState mainIdle(AnimationTest<Dinosaur> state, long now) {
         int[] available = DinoAnimationAvailability.available(this.dinosaur.getType(), AnimationChoice.IDLE);
         if (available.length == 0) {
-            return stop();
+            return stop(state);
         }
         RawAnimation main = DinoAnimationAvailability.raw(AnimationChoice.IDLE, available[0]);
         if (this.idlePick != main) {
@@ -254,18 +339,48 @@ public final class DinoAnimator {
      * Asks the controller to play {@code animation}. GeckoLib does not restart an animation it already plays,
      * so a new start of the same one (or the first play after a stop) forces a reset.
      */
-    private <T extends GeoAnimatable> PlayState set(AnimationState<T> state, RawAnimation animation) {
+    private PlayState set(AnimationTest<Dinosaur> state, RawAnimation animation) {
         if (animation != this.playing || animation == this.restartTarget) {
-            state.getController().forceAnimationReset();
+            ((RestartableAnimationController<?>) state.controller()).forceAnimationReset();
         }
         this.playing = animation;
         this.restartTarget = null;
-        return state.setAndContinue(animation);
+        return playMain(state, animation, this.movementController);
     }
 
-    private PlayState stop() {
+    /**
+     * Plays the main clip {@code animation}. A start with nothing playing blends from the pose of the movement
+     * controller {@code movement} on the bones the clip moves (class comment, hand-over): the movement controller
+     * keeps playing or blending its other bones. Package-private for the test.
+     */
+    static PlayState playMain(AnimationTest<?> state, RawAnimation animation,
+            @Nullable RestartableAnimationController<?> movement) {
+        ((RestartableAnimationController<?>) state.controller())
+                .setAnimation(animation, movement, RestartableAnimationController.HandOver.SHARED_BONES);
+        return PlayState.CONTINUE;
+    }
+
+    /** Stops the main controller. */
+    private PlayState stop(AnimationTest<Dinosaur> state) {
         this.playing = null;
+        return stopController(state);
+    }
+
+    /**
+     * Ends the controller's animation at once and returns {@code STOP}: in GeckoLib 5, {@code STOP} alone does not
+     * end a looping or holding clip (class comment). Package-private for the test.
+     */
+    static PlayState stopController(AnimationTest<?> state) {
+        state.controller().reset();
         return PlayState.STOP;
+    }
+
+    /**
+     * Stops the movement controller with a blend of the legs to rest, then ends its animation
+     * ({@link RestartableAnimationController#blendToRest}). Package-private for the test.
+     */
+    static PlayState blendToRest(AnimationTest<?> state) {
+        return ((RestartableAnimationController<?>) state.controller()).blendToRest();
     }
 
     private @Nullable RawAnimation first(AnimationChoice choice) {

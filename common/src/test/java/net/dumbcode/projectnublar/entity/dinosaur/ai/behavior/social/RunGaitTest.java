@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,54 +39,26 @@ class RunGaitTest {
     }
 
     @Test
+    void aBurstTickDoesNotMakeAWalkAtModifierOneRun() {
+        // Task 54: a walk at modifier 1.0 (to water, a feeder, food) at its real 26.2 speed, worked out from vanilla's
+        // numbers and not from GroundSpeed: push s^2 per tick, 0.546 of the velocity kept. Two close position packets
+        // show one tick at 4/3 of it, and the client's average (MovementGait.SMOOTHING) reads 1.1 x the walk. The
+        // enter speed is 1.05^2 = 1.1025 x the walk, so the average stays under it by only 0.227 %. With GroundSpeed
+        // on the 1.20.1 law (0.98) the enter speed was 2 % lower, and this walk ran.
+        double speed = 1D * ATTRIBUTE;
+        double walk = speed * speed / (1D - 0.6D * 0.91D);
+        double smoothed = walk + MovementGait.SMOOTHING * (walk * 4D / 3D - walk);
+        assertFalse(RunGait.running(false, smoothed, ATTRIBUTE),
+                "average " + smoothed + " against the enter speed " + at(RunGait.ENTER_MODIFIER));
+    }
+
+    @Test
     void thresholdSitsBetweenTheGroundSpeedsOf08And12() {
         assertTrue(at(RunGait.EXIT_MODIFIER) > at(0.8D));
         assertTrue(at(RunGait.ENTER_MODIFIER) < at(1.2D));
         assertTrue(RunGait.EXIT_MODIFIER < RunGait.ENTER_MODIFIER);
     }
 
-    @Test
-    void walkIsAuthoredForTheRoamingJourneyAndTheRunFallbackForTheCatchUp() {
-        // Both Gallimimus cycles cover about 3 blocks at these speeds (move.walk 1.875 s, run 0.79 s).
-        assertTrue(Math.abs(RunGait.WALK_AUTHORED_MODIFIER - JourneyPolicy.JOURNEY_SPEED) < 1.0E-6D, "the roaming journey speed");
-        assertTrue(Math.abs(RunGait.authoredSpeed(false, ATTRIBUTE, 38, 16) - at(RunGait.WALK_AUTHORED_MODIFIER)) < 1.0E-12D);
-        assertTrue(Math.abs(RunGait.authoredSpeed(false, ATTRIBUTE, 0, 0) - at(RunGait.WALK_AUTHORED_MODIFIER)) < 1.0E-12D,
-                "the walk does not depend on the lengths");
-        assertTrue(RunGait.authoredSpeed(false, ATTRIBUTE, 38, 16) < at(RunGait.EXIT_MODIFIER), "the walk is made for a walk speed");
-        assertTrue(RunGait.RUN_AUTHORED_MODIFIER > RunGait.ENTER_MODIFIER, "the run fallback is made for a run speed");
-    }
-
-    @Test
-    void runFallbackWhenALengthIsNotKnown() {
-        double fallback = at(RunGait.RUN_AUTHORED_MODIFIER);
-        assertTrue(Math.abs(RunGait.authoredSpeed(true, ATTRIBUTE, 0, 16) - fallback) < 1.0E-12D, "walk length unknown");
-        assertTrue(Math.abs(RunGait.authoredSpeed(true, ATTRIBUTE, 38, 0) - fallback) < 1.0E-12D, "run length unknown");
-        assertTrue(Math.abs(RunGait.authoredSpeed(true, ATTRIBUTE, 38, -1) - fallback) < 1.0E-12D, "no run animation");
-    }
-
-    @Test
-    void runIsAuthoredForTheWalksStrideSoTheStepRateIsContinuousForEverySpecies() {
-        // Step rate at one ground speed v: walk (v / walk speed) / walk length, run (v / run speed) / run length. It is the
-        // same for both when the run speed is the walk speed x walk length / run length. File lengths in seconds, and the
-        // ticks (rounded up) the client reads: the rounding costs up to 3.5 % (the triceratops Sprint, 18.3 ticks read as 19).
-        double[][] species = {
-                {1.875D, 0.7917D},  // gallimimus: walk 2.4 x the run
-                {1.3333D, 1D},      // dilophosaurus: 1.33 x
-                {0.9583D, 0.7083D}, // velociraptor: 1.35 x
-                {4.0417D, 2.7917D}, // brachiosaurus: 1.45 x
-                {3D, 0.9167D},      // triceratops: 3.3 x
-        };
-        for (double[] lengths : species) {
-            double walkCycle = lengths[0] * 20D;
-            double runCycle = lengths[1] * 20D;
-            int walkTicks = (int) Math.ceil(walkCycle);
-            int runTicks = (int) Math.ceil(runCycle);
-            double walk = RunGait.authoredSpeed(false, ATTRIBUTE, walkTicks, runTicks);
-            double run = RunGait.authoredSpeed(true, ATTRIBUTE, walkTicks, runTicks);
-            double ratio = (walk * walkCycle) / (run * runCycle); // run step rate over walk step rate
-            assertTrue(Math.abs(ratio - 1D) < 0.05D, "walk " + lengths[0] + " s, run " + lengths[1] + " s: step rate x" + ratio);
-        }
-    }
     @Test
     void aWalkDrainsAQuarterLessStaminaAndARunAsBefore() {
         // P13b item 3 (ruling Q3): walking x0.75 of the species' drain, running unchanged (x2).
@@ -99,7 +72,8 @@ class RunGaitTest {
         double perBlock = RunGait.staminaDrain(2D, false) / (at(JourneyPolicy.JOURNEY_SPEED) * 20D);
         double fromStart = (150D - 80D) / perBlock;
         double fromFull = (200D - 80D) / perBlock;
-        assertTrue(fromStart > 79D && fromStart < 82D, "from the start minimum: " + fromStart + " blocks (60 before)");
-        assertTrue(fromFull > 136D && fromFull < 140D, "from full: " + fromFull + " blocks (103 before)");
+        // 26.2 ground law (GroundSpeed, Task 54): the journey walk covers 1.76 blocks per second.
+        assertTrue(fromStart > 81D && fromStart < 84D, "from the start minimum: " + fromStart + " blocks (62 before)");
+        assertTrue(fromFull > 139D && fromFull < 143D, "from full: " + fromFull + " blocks (106 before)");
     }
 }

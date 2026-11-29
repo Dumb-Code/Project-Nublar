@@ -1,5 +1,10 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData.SleepWindow;
+import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -248,7 +253,7 @@ class JourneyPolicyTest {
 
     @Test
     void theSlowWalkIsTheLeadsSpeed() {
-        // Lead ruling (P13a, mid-task): 0.6, so 0.135 x 0.6^2 = about 0.049 blocks per tick.
+        // Lead ruling (P13a, mid-task): 0.6, so 0.138 x 0.6^2 = about 0.050 blocks per tick.
         assertEquals(0.6F, JourneyPolicy.WAIT_SLOW_SPEED, 1.0E-6F);
     }
 
@@ -402,18 +407,18 @@ class JourneyPolicyTest {
     @Test
     void aGrazeMoveThatEndsJustOutsideTheAreaIsNoDrag() {
         // P8c fix round 1: the brain erases the walk target when a graze move ends, while the leader still has
-        // a stride of momentum (0.086 blocks per tick); spots have no edge margin, so it can stop just outside R.
+        // a stride of momentum (0.088 blocks per tick); spots have no edge margin, so it can stop just outside R.
         double radius = 27.4D; // 20 Gallimimus at the herd area scale (P11)
-        assertFalse(JourneyPolicy.dragStarts(radius + 0.5D, radius, false, 0.086D), "momentum after a graze move");
-        assertFalse(JourneyPolicy.dragStarts(radius + JourneyPolicy.DRAG_EDGE_MARGIN, radius, false, 0.086D), "at the margin");
-        assertTrue(JourneyPolicy.dragStarts(radius + JourneyPolicy.DRAG_EDGE_MARGIN + 0.01D, radius, false, 0.086D));
-        assertTrue(JourneyPolicy.DRAG_EDGE_MARGIN > 0.086D + 0.05D + 0.03D, "more than a stride plus the momentum after it");
+        assertFalse(JourneyPolicy.dragStarts(radius + 0.5D, radius, false, 0.088D), "momentum after a graze move");
+        assertFalse(JourneyPolicy.dragStarts(radius + JourneyPolicy.DRAG_EDGE_MARGIN, radius, false, 0.088D), "at the margin");
+        assertTrue(JourneyPolicy.dragStarts(radius + JourneyPolicy.DRAG_EDGE_MARGIN + 0.01D, radius, false, 0.088D));
+        assertTrue(JourneyPolicy.DRAG_EDGE_MARGIN > 0.088D + 0.05D + 0.03D, "more than a stride plus the momentum after it");
     }
 
     @Test
     void dragStepIsAboveTheWalkingThresholdAndBelowTheSlowestDrag() {
         // Within 6 blocks the lead moves the mob by its own navigation at followLeashSpeed (vanilla 1.0), so the
-        // slowest drag is the leader's own walk on a lead: 0.135 blocks per tick at the base attribute. Farther
+        // slowest drag is the leader's own walk on a lead: 0.138 blocks per tick at the base attribute. Farther
         // out the lead pulls by velocity, faster still.
         double attribute = net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.BASE_MOVEMENT_SPEED;
         double leashWalk = GroundSpeed.groundSpeed(1D, attribute);
@@ -435,25 +440,31 @@ class JourneyPolicyTest {
                 "a still leader moves less than one trail spacing");
     }
 
-    // --- P13a: journeys pause, night, start rule, need detours, logs ---
+    // --- P13a: journeys pause, sleep window, start rule, need detours, logs ---
 
-    @Test
-    void nightIsTheSameTestAsRestFromSunsetUntilMorning() {
-        // Rest: dayTime % 24000 > 12000 is night.
-        assertFalse(JourneyPolicy.isNight(0L));
-        assertFalse(JourneyPolicy.isNight(JourneyPolicy.SUNSET_DAY_TIME));
-        assertTrue(JourneyPolicy.isNight(JourneyPolicy.SUNSET_DAY_TIME + 1));
-        assertTrue(JourneyPolicy.isNight(23999L));
-        assertFalse(JourneyPolicy.isNight(24000L), "morning of the next day");
-        assertTrue(JourneyPolicy.isNight(24000L + 13000L));
+    /** A behaviour profile with only its sleep data, as an animal saves it. */
+    private static DinoBehaviourData sleepsIn(ActivityWindow activityWindow, SleepWindow... sleepWindows) {
+        CompoundTag tag = new CompoundTag();
+        tag.store(DinoBehaviourData.ACTIVITY_WINDOW_KEY, ActivityWindow.CODEC, activityWindow);
+        tag.store(DinoBehaviourData.SLEEP_WINDOWS_KEY, SleepWindow.CODEC.listOf(), List.of(sleepWindows));
+        return DinoBehaviourData.fromNBT(tag);
     }
 
     @Test
-    void restHoursAreTheNightForADayAnimalAndTheDayForANightAnimal() {
-        assertTrue(JourneyPolicy.restHours(13000L, false));
-        assertFalse(JourneyPolicy.restHours(1000L, false));
-        assertTrue(JourneyPolicy.restHours(1000L, true));
-        assertFalse(JourneyPolicy.restHours(13000L, true));
+    void restHoursAreTheSpeciesSleepWindow() {
+        // Task 32: the herd lies down in the leader's sleep window (was: the night for a day animal, the day for a
+        // nocturnal one, so the three carnivores lay down all day).
+        DinoBehaviourData herbivore = sleepsIn(ActivityWindow.DIURNAL);
+        assertFalse(JourneyPolicy.restHours(13000L, herbivore), "after sunset, before its window");
+        assertTrue(JourneyPolicy.restHours(16000L, herbivore));
+        assertFalse(JourneyPolicy.restHours(24000L + 1000L, herbivore), "the next morning");
+
+        DinoBehaviourData rex = sleepsIn(ActivityWindow.CATHEMERAL,
+                new SleepWindow(16000, 21000), new SleepWindow(7000, 9000));
+        assertFalse(JourneyPolicy.restHours(1000L, rex), "awake in the morning: the herd roams");
+        assertTrue(JourneyPolicy.restHours(8000L, rex), "its midday sleep");
+        assertFalse(JourneyPolicy.restHours(13000L, rex), "awake after sunset");
+        assertTrue(JourneyPolicy.restHours(17000L, rex));
     }
 
     @Test

@@ -48,6 +48,28 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
 - **Overlay look:** it takes the host stone tint at a random strength of 0 to 90%. It has one of four opacity levels (15, 43, 72 or 100%) and a random rotation per block.
 
+#### Fossil blocks per species
+
+- Code makes each fossil block: the host stone with the fossil overlay on top.
+- All six Beta species have fossil blocks.
+- A species has a block for a piece only when the sprite of that piece exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. Each new sprite adds its block.
+- In a vein, each block rolls its own piece. If the vein's species has no block for that piece, the game skips that block, and the stone stays.
+- A vein never needs every piece. A vein never takes another species.
+
+| Species | Body plan | Pieces with a block |
+| --- | --- | --- |
+| Tyrannosaurus | Biped | Skull, arm, leg, neck, ribcage, tail, foot, hand, pelvis |
+| Velociraptor | Biped with sickle claw | Skull, arm, sickle-claw leg, neck, ribcage, tail |
+| Gallimimus | Biped | Skull, arm, leg, neck, ribcage, tail |
+| Dilophosaurus | Biped | Skull, arm, leg, neck, ribcage, tail |
+| Triceratops | Quadruped | Skull, quadruped leg, neck, ribcage, tail |
+| Brachiosaurus | Sauropod | Skull, quadruped leg, sauropod neck, ribcage, tail |
+
+- **Skulls:** each species has its own skull sprite in fresh, fragmented and fossilized looks: `assets/sprites/fossils_bones/<species>/<species>_{fresh,fragmented,fossilized}_skull.png`. The T. rex folder is spelled `tyranosaurus`.
+- **Shared pieces:** the biped arm, biped leg, biped sickle-claw leg, quadruped leg, neck, sauropod neck, ribcage and tail, each in three looks. They are in `assets/sprites/fossils_bones/_common/` and in the mod folder `textures/block/fossil_overlay/common/`. The shared tail is in the mod folder only.
+- **T. rex pieces:** the skull, foot, hand and pelvis are T. rex art in three looks, in the mod. The T. rex uses the shared arm, leg, neck, ribcage and tail.
+- **No sprite yet:** a generic pelvis, foot and spine, the T. rex tooth, the Velociraptor toe claw and the Triceratops horn. No species has a block for these pieces until the sprite exists (Art list → Fossils and amber).
+
 #### Drops
 
 - One fossil per break. No jacket step: the broken ore drops the fossil at once.
@@ -61,8 +83,8 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - **Special pieces:** the skull, the tooth and the claw. They have species art and give 1.5 × the DNA of a bone of the same quality (config value).
   - Special pieces serve DNA and trades only. No recipe uses them.
   - Other bones use generic art.
-- **Pelvis:** every species has a pelvis piece. The T. rex pelvis has its own art. The other species share one generic pelvis look.
-- **Neck:** the T. rex has a neck piece. A T. rex skeleton cluster can hold a neck.
+- **Pelvis:** the T. rex has a pelvis piece with its own art. No generic pelvis sprite exists, so the other species have no pelvis piece until the artist draws one.
+- **Neck:** every species has a neck piece. The Brachiosaurus neck is the sauropod neck. A skeleton cluster can hold a neck.
 
 | Quality | Weight | DNA yield |
 | --- | --- | --- |
@@ -75,6 +97,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 #### Amber
 
+- **Ore look:** each amber ore shows its own host stone (stone, deepslate or sandstone) with a see-through amber layer on top. The layer holds the amber flecks of the assets-repo ore texture `amber_ore.png`.
 - Amber ore drops an amber item. The item shows "Unknown species".
 - The tube that the Fossil Processor makes from amber also hides the species. Sequencing reveals the species on the drive entry (F1.4).
 - Beta has no Identification Tag.
@@ -94,7 +117,8 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - Example: a pristine T. rex skull is about 1 in 200 T. rex ores.
 - Species share: an equal share for each species that is valid at that depth and biome.
 - Period rarity: Cretaceous 2.95, Jurassic 2.8. These are the example values of the periods table.
-- If no species is valid for a depth and biome, the species of the nearest depth band applies. This rule covers amber and fossil ore.
+- If no species is valid for a depth and biome, no fossil ore generates there.
+- Amber with no valid species takes the species of the nearest depth band.
 
 #### Fossil generation per species
 
@@ -138,12 +162,13 @@ See Art list → Fossils and amber (ore overlays, fossil and amber sprites, pelv
 
 #### Today in the code
 
-- No worldgen runs. Fossil blocks exist for two species, drops are broken, and fossils hold 0% DNA.
-- No amber, pouch or DNA labels.
+- Fossil veins generate in stone at y 37 to 59 under every overworld biome. The deepslate vein never places (its height band is above the deepslate layer), the sandstone vein almost never places, and the fossil config's biome list is not read. Fossil blocks exist for two species, drops are broken, and fossils hold 0% DNA.
+- No pouch or DNA labels.
+- Amber ore blocks exist, but nothing places them in the world. Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite on every face.
 
 **Engineering:** backlog F1.1.
 
-**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added.
+**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer cut from the assets-repo ore texture.
 
 ---
 
@@ -179,6 +204,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 - One item serves all three donors. Its tooltip names the donor, for example "Embryo Syringe (Turtle)".
 - An embryo draw has no effect on the animal: it stays in love mode and takes no damage.
 - The Embryo Syringe and the dinosaur-embryo syringe (F1.6) are two items with their own looks.
+- The Embryo Syringe uses the 1.12 texture `embryo_filled_syringe.png`.
 
 #### Donors and variants
 
@@ -206,7 +232,7 @@ See Art list → Lab items (syringe sprites).
 
 **Engineering:** backlog F1.2 (vanilla animals).
 
-**Changed since last review:** Turtles give embryos. An embryo draw leaves the animal in love mode with no damage. No Identification Tag in Beta. The syringe draw uses an existing vanilla sound.
+**Changed since last review:** Turtles give embryos. An embryo draw leaves the animal in love mode with no damage. No Identification Tag in Beta. The syringe draw uses an existing vanilla sound. The Embryo Syringe uses the 1.12 texture.
 
 ---
 
@@ -238,12 +264,31 @@ The Fossil Processor is the first machine. It turns a fossil or an amber into on
 #### Screen
 
 - Art: the current `gui/processor.png`. A standard 9 × 4 player inventory.
+- Same screen style, screen motion and screen cost as F1.4. The screen keeps the slate colours of its texture: chips and messages are dark slate, not the Sequencer navy. The accent colours stay.
 - A status bar runs down the left outside edge (F1.10).
+- The screen draws no title.
 - **Left column, top to bottom:** filter slot (grey mesh-disc outline when empty), bucket slot (grey bucket outline), tall slim water gauge with tick marks and animated blue water.
-- **Top centre:** fossil slot. Under it, a down arrow that fills white with progress.
+- **Top centre:** fossil slot. Under it, a down arrow that fills white with progress. It glows softly while it fills.
 - **Under the arrow, left of centre:** 3 × 3 output grid.
 - **Right column, level with the filter:** empty test tube slot (grey tube outline).
-- **Tooltips:** arrow "3m 53s (3%)". Gauge "500mB / 2000mB". The filter icon shows a green wear bar.
+- **Right column, bottom:** tank slot and chip slot (grey outlines). They take the upgrades (F1.10).
+- **Tooltips:** gauge "500mB / 2000mB". The filter icon shows a green wear bar. The arrow has no tooltip.
+
+##### What the Processor screen adds to the F1.4 style
+
+- **Status chip** at the top right. It shows one of these:
+  - the next input: "Insert a filter", "Add water", "Insert a test tube" or "Insert a fossil"
+  - the run with its time left: "Processing · 3m 53s"
+  - "Done".
+  - The chip shows the time left, and the arrow fill shows the progress. So the screen shows the time only once.
+  - The time changes in place.
+- **Next input.** The inputs come in this order: filter, water, test tube, fossil. Only the first missing input glows.
+  - Only that slot shows a label: "Filter" or "Water" at its right, "Test tube" under it, "Fossil" at its right.
+  - The upgrade slots never glow. Upgrades are optional.
+- **Empty-slot icons.** The texture draws the outlines of the filter, bucket, test tube, tank and chip. The fossil slot shows a faint fossil icon.
+- **Water gauge.** A short notch on the left edge marks the water for one run. It is amber while the tank holds less than one run.
+- **Done.** The DNA tube in the grid glows green, and the message "Tube ready: T. rex 9.2%" shows.
+- **Messages** show at the bottom edge of the machine panel, above the inventory. Example: "+1000 mB water" after a water bucket.
 
 #### Inputs and outputs
 
@@ -318,7 +363,7 @@ See Art list → Fossil Processor (models, tank looks, chip texture swap, sounds
 
 **Engineering:** backlog F1.3.
 
-**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value.
+**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots.
 
 ---
 
@@ -333,6 +378,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 - **Feed samples.** Each tube or DNA syringe adds its DNA % to that species on the drive. The empty tube or syringe comes back.
 - **Plan genes.** The Isolated view shows which animals each gene still needs.
 - **Share drives.** The drive keeps the data and can move to another Sequencer or another player.
+- **No guide needed.** The input needed next glows, and each empty slot shows the item that it takes.
 
 #### Differences from the 2022 video
 
@@ -341,7 +387,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 - Every black section takes dye. The video tints only two parts.
 - The door opens with the screen. The video never shows the model with the screen open.
 - The run uses up a sample's DNA, and the empty tube or syringe comes back for reuse.
-- The monitor glows while the Sequencer works.
+- The monitor glows whenever the Sequencer has power, and it animates while the Sequencer works.
 
 #### Building
 
@@ -353,26 +399,115 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 
 #### Screen
 
-- **Art:** the current `gui/sequencer.png` (frame and tab shapes) and `gui/center_pieces.png` (ring arcs and "PN" logo).
-- All three tabs show the "PN" logo with ring arcs in the middle. White Minecraft font.
+- **Art:** the current `gui/sequencer.png` (frame and tab shapes), `gui/center_pieces.png` (ring arcs and "PN" logo) and the page texture of each tab. The new screen parts sit on this art and keep its look.
+- All three tabs show the "PN" logo with ring arcs in the middle.
+- **Font:** the plain Minecraft font in mixed case, with its normal shadow. No styled font.
 - Status bar on the left outside edge, with a tick at its top while a process runs.
-- Three tabs at the top: Sequence, Edit, Synthesis. The chosen tab is brighter.
+- Three tabs at the top: Sequence, Edit, Synthesis. The chosen tab is brighter, and a short cyan line under its name marks it.
 - **Pop-ups:** clicking a slot opens a pop-up with a title and one slot: "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item". The main screen dims.
+
+##### Screen style (all three tabs)
+
+- **Shapes.** A button takes the shape of the frame's tabs: a 45° trapezoid in the tab blue (`#163758`) with a light edge (`#5398AC`).
+  - Small controls, chips and messages have 45° cut corners.
+  - No button, chip or message has round ends.
+- **Panels.** Lists and cards keep the current dark panels with a thin border. The info card has light corner brackets.
+- **Colours.**
+  - Cyan: progress and the chosen item.
+  - Amber: the input needed next, or a tank below one run.
+  - Green: ready, done or a gain.
+  - Red: a failure or a loss.
+  - Purple: an isolated gene, on every tab.
+- **One glow.** Only the thing that the player must use next glows: a slot, a button or a list.
+  - The glow is a soft, slow pulse, about one pulse in 2 s.
+  - The DNA helix and the embryo picture also glow while they fill.
+  - No dashed or moving borders.
+- **Empty slots.** Each empty slot shows a faint icon of the item that it takes. Only the slot needed next shows a label under it, for example "Drive".
+- **Status chip.** A small chip gives the machine state: the next input ("Insert a drive"), the run ("Sequencing 42%") or "Done". Its icon and colour follow the state.
+- **Event messages.** A short message shows after an event, for example "+4% Velociraptor DNA" or "Embryo syringe ready".
+  - It stays about 2 s.
+  - At most one message shows at a time.
+- **Scroll bars.** Each list that can grow scrolls: the species list, the gene list and the Edit-tab animal list.
+  - A thin bar at the right edge shows the position.
+  - The mouse wheel or a drag on the bar scrolls the list.
+- **Hover.** Hover lights a button, a tab or a row. Gene bars and donor rows show a small tooltip.
+- **Type roles.** Titles, the chosen tab, names, stats and values are bold. Labels and hints stay regular. The font has one size, so bold takes the place of a type scale.
+- **Text fit.** A font pack can make text about a quarter wider. Each label box leaves that room where the layout has space. A label that still does not fit ends in "…" and shows its full text on hover (D353).
+- **Colour plus shape.** No colour is the only cue. Each colour that means something also has an icon, a shape or a word, for example a mark on an isolated gene and a "!" on a failure (D354).
+
+##### Screen motion (all three tabs)
+
+The screen uses the Material Design 3 motion rules (https://m3.material.io/styles/motion). Motion only decorates. It never delays content.
+
+- A click shows its result in the same frame. The motion plays on top of the new state.
+- Text never fades. A label that changes, for example "Sequencing 42%", changes in place.
+- **Tab change:** the page slides about 10 px and cross-fades in 0.24 s. The new page shows from the first frame.
+- **View change** (Regular and Isolated, Basic and Advanced): a cross-fade in 0.18 s.
+- **Markers:** the tab line, the view line and the Basic and Advanced trapezoid slide to the new choice. They move on a spring: stiffness 380, damping 0.8.
+- **Values:** percentages, bars, sliders, tanks, the DNA mix and the risk bar move to a new value in about 0.15 s.
+- **Selected row:** its fill grows to full width and gets its 45° cut corners. It moves on a fast spring: stiffness 800, damping 0.6.
+- **Work that runs:** the run icon of the status chip steps through a square, a circle and a diamond. The bar of the row that runs waves, and the wave goes flat when the run ends.
+- **Pop-ups:** the pop-up shows from the first frame. An outline grows out of the clicked slot to the pop-up in 0.3 s, and the screen dims. On close the pop-up goes at once, and the outline goes back into the slot in 0.2 s.
+- **Panels that open on demand:** the animal picker, the gene control and the narrow-window card. Each one shows from the first frame and slides 8 to 12 px in about 0.2 s. A click outside closes it at once.
+- **Feedback:** hover fades in a light highlight. A click sends a ripple out from the cursor, inside the control.
+- **Scrolling** eases to its new position.
+- **Messages and tooltips** ease in and out on the M3 emphasized curves.
+- **Settings:** two client config options.
+  - Reduced motion: no slides, fades, shape changes, waves, ripples or pulses. Each change still shows at once.
+  - Contrast: standard, medium or high. Medium and high make dim text, borders, tracks and lines brighter. Each level uses fixed colour values.
+- Screen motion is client-only. It uses the frame time and changes nothing in the world.
+  - A long frame never makes a spring jump past its target or shake (proposal, lead decides).
+
+##### Narrow window (all three tabs)
+
+The frame is 351 px wide. When the scaled window is narrower, the screen uses a 320 px layout. Example: a 1280 × 1024 window at GUI scale 4.
+
+- **Frame:** the two outer 160 px halves of `gui/sequencer.png`, side by side, with the "PN" logo in the new middle. No part of the texture stretches.
+- **Sequence and Isolated:** the list fills the width. A click on a row opens its card in the place of the list, with a "Back" link.
+  - The card slides 12 px in from the right in 0.22 s. Back slides the list in from the left.
+- **Edit:** the Basic and Advanced labels sit under the tabs. The preview takes the rest of the width. The animal picker and the gene control open over it.
+- **Synthesis:** the tanks get narrower around the embryo picture. Each amount shows under its bar.
+
+##### Screen cost (all machine screens)
+
+Every machine screen draws on the client only. It must stay cheap on the minimum PC of `docs/performance-baseline.md`. That PC can use integrated graphics (D309).
+
+- **No shader passes.** Glow, blur and light effects are sprites with an alpha value. No screen uses a post-process pass or a custom shader.
+- **Effects in slices.** A light or wave effect on a bar draws as slices of 5 to 10 px or as one scrolling strip. It never draws one quad for each pixel column.
+- **Panel tiles.** A nine-slice panel that repeats a tile uses a tile of 16 px or more. Otherwise the panel stretches.
+- **3D models.** A screen draws at most two 3D models at a time: the animal and the Steve model. List rows show no 3D models.
+- **Layout.** The screen places its parts when it opens and when the window size changes. It never places them again in each frame.
+- **Colours.** Each machine has fixed colour values in code. The screen computes no colours in each frame.
+- **Motion.** Springs, slides and fades need no limit. They are small calculations in each frame.
+- **Check.** The fps with the screen open stays at 95 % or more of the fps with a chest screen open. Playtests on the minimum PC tune this start value. The method is in `docs/performance-baseline.md`.
 
 ##### Sequence tab
 
-- A centred "Regular / Isolated" toggle under the tabs.
-- Drive slot top left.
-- Large list centre left, with rows such as "Tyrannosaurus: 100%". The hovered row is lighter, and a row is clickable.
-- **Right side:** a turning 3D model of the hovered animal. Below it, text: name, time period and diet.
+- "Regular" and "Isolated" labels under the tabs. A cyan line marks the chosen view.
+- Drive slot top left. Status chip top right.
+- **Species list** centre left. It scrolls.
+  - Each row has the name, a thin progress bar and the % ("Tyrannosaurus 88%"). A bar at 100% is green.
+  - The hovered row is lighter. A click selects a row, and the selected row is filled blue.
+- **Info card** on the right: a turning 3D model of the selected animal fills about two thirds of the card's height. A chip on the model area gives the name. Below the model: the time period and diet ("Cretaceous · Carnivore").
+- **Clone stats** in one short row at the bottom of the card: Hatched, Failed and Skins, for example "12", "3" and "2/5". Failed is red.
+  - Hatched and Failed count the eggs of the species made from this drive.
+  - A failed egg counts on its drive the same way as a hatch (proposal, lead decides).
+  - Skins: the skin variants that the player unlocked, out of the species total. What unlocks a variant: value open, lead decides.
 - **Bottom row:** input slot left (with count), a double-helix track, leftover slot right (with count).
 - The helix fills from left to right with progress. Tooltip "9s (13%)".
+  - Its strands stay fixed. While a sample runs, light flows along the lit part toward a bright read head at the fill edge, and new rungs flash.
+  - When the run ends, one sweep of light crosses the helix.
+  - The light draws in 5 px slices (Screen cost).
 
 ##### Isolated view
 
-- Left list of genes with % ("Immunity: 50%").
-- Right list of the animals that the selected gene needs, with % ("Pig: 100%", "Turtle: 0%").
-- Both lists scroll.
+- **Gene list** on the left. It scrolls.
+  - Each row has the gene name, one small square for each animal that the gene needs, and a count ("Strength 2/4").
+  - A square fills when its animal reaches 100%. A gene with all squares full is isolated, and its row is purple.
+- **Gene card** on the right: the selected gene, its state ("Locked" or "Isolated") and the animals that it needs.
+  - Each animal row has the animal's colour swatch, a bar and its % ("Turtle 94%"). At 100% a tick replaces the %.
+  - The last line gives the next step: "Next: Turtle to 100%" in amber, or "Edit it in the Edit tab →" in purple. A click on the purple line opens the Edit tab.
+- The status chip counts the isolated genes ("4 of 19 isolated").
 
 #### Sequencing
 
@@ -398,7 +533,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
   - It opens while any player has the screen open, and closes when the last player leaves.
   - Each swing takes half a second. The open door shows the racks and chips inside.
 - **Screen:** the arc rings turn slowly, one turn per 20 s. The helix grows with progress.
-- **Monitor glow:** a lit texture on bone `monitor_primary` while the Sequencer works.
+- **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power. It animates while the Sequencer works.
 
 #### Sounds
 
@@ -411,7 +546,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 
 #### Art needed
 
-See Art list → Sequencer (models, dye mask, lit monitor, door animation, sounds, screen frame, Sequence tab, info card), Screens (GUI) (pop-up slot dialog, status bar), Lab items (Hard Drive, SSD).
+See Art list → Sequencer (models, dye mask, lit monitor, door animation, sounds, screen frame, Sequence tab, info card, empty-slot icons, next-input glow, status chip and event message, motion sprites), Screens (GUI) (pop-up slot dialog, status bar, scroll bar), Lab items (Hard Drive, SSD).
 
 #### Today in the code
 
@@ -421,7 +556,7 @@ See Art list → Sequencer (models, dye mask, lit monitor, door animation, sound
 
 **Engineering:** backlog F1.4.
 
-**Changed since last review:** The monitor stays as a fourth build part. Amber is identified only by sequencing. Vanilla animals show "Modern" and their real diet. Power per drive set.
+**Changed since last review:** Labels fit a font a quarter wider or end in "…" (D353). No colour is the only cue (D354). The monitor stays as a fourth build part. Amber is identified only by sequencing. Vanilla animals show "Modern" and their real diet. Power per drive set. The monitor glows whenever powered and animates while working. Screen style and motion for all three tabs: tab-shaped buttons, one soft glow on the next input, status chip, empty-slot icons, event messages, scroll bars, M3 motion that never delays content. Clone stats on the info card. The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen (D309, D311). The model fills most of the info card. Light flows along the helix. Every tab has a narrow-window layout. Pop-ups grow an outline out of their slot. The run icon changes shape, and the running bar waves. Rows and markers move on springs. Reduced-motion and contrast options. Bold type roles. The fps check is 95 % of a chest screen. A spring step rule for long frames is a proposal.
 
 ---
 
@@ -453,29 +588,51 @@ The player designs the dinosaur: base species, donor animals, gender, colours an
 
 #### Screen
 
+Same frame, screen style, screen motion and screen cost as F1.4.
+
+- **View switch:** "Basic" and "Advanced" labels at the top left. The Edit page's trapezoid sits under the chosen label and slides to the other label on a click.
+
 ##### Basic view
 
-- **Left:** stacked rows. Each row is a small square slot (blue when chosen) and a slider with the % in the middle.
-  - Row 1 is the base dinosaur. The rest are donor rows. Hover shows the donor name.
-- **Donor pick:** the player clicks an empty donor row, then clicks an animal in the DNA list on the right. The player drags the slider of the row to set its share.
-- **Centre:** a framed 3D preview that turns slowly, with a Steve model beside it for scale.
-  - The whole animal fits inside the frame at every size. Nothing is cut off.
-  - The player can turn the preview. The Steve model reacts and does not hold one fixed pose (D277).
-  - Below 30 % DNA the animal shows obscured, for example black with no texture and a light censor effect (D277).
-- **Right:** a framed list of sequenced animals. The chosen row is solid blue.
+- **Left:** stacked rows. Row 1 is the base dinosaur, marked "Base". The rest are donor rows.
+  - Each row has the animal's colour swatch, its name, its % and a slider under them.
+  - The slider has a thin white handle with a small gap on each side. The filled part of the track shows the animal's colours. A dot marks the end of the track.
+- **Open donor row:** a "+ Add donor" button with a soft amber glow.
+  - A click on it changes it to "Pick one →" and opens the animal picker. The picker glows.
+  - A click on an animal fills the row at once and closes the picker. The slider, the DNA mix, the effects and the risk change in the same frame.
+  - A click on a filled donor row opens the picker to swap that donor.
+  - The player drags the slider of the row to set its share.
+- **Locked row:** the next donor row that the DNA % has not opened. It shows "Locked" and the % that opens it ("100% DNA").
+- **DNA mix:** a bar under the rows with one part for each animal, in that animal's colours, and the total ("100%").
+- **Animal colours:** each animal has a set of three colours. Its swatch, slider, DNA mix part and effect bars use them.
+  - A donor's colours follow its in-game look, for example white to brown for the wolf.
+  - The base dinosaur uses the screen's blues (cyan to blue), never its skin colours.
+- **Centre:** a framed 3D preview of the animal, with a Steve model beside it for scale. A chip at its top left gives the species and its DNA ("T. rex · 88% DNA").
+  - Every animal is scaled to fit the preview box. Nothing is cut off.
+  - The preview turns slowly on its own. The player drags it to turn it.
+  - The Steve model looks toward the mouse, like the player model in the vanilla inventory.
+  - Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
+  - While the picker is open, the preview moves left to stay in view. When the picker closes, the preview gets the space back.
+- **Animal picker:** a raised list of sequenced animals at the right. It shows only after a click on a donor row. Each row has the colour swatch, the name and the %. It scrolls.
+  - Animals that are not in the mix are dim. The chosen row is solid blue.
+  - A click outside the picker closes it at once.
 - **Bottom:** a wide panel with two columns of effect rows.
-  - Each title is green (plus), red (minus) or white (zero), with a colour bar under it.
+  - Each title is green (plus), red (minus) or white (zero), with its value at the right ("+50%").
+  - The bar under each title shows each donor's part of the effect, in that donor's colours.
   - Two small donor-colour swatches sit on the bar. Click one to send it to the primary or the secondary layer. The swatch swap stays.
-- A button at the top left switches between Basic and Advanced.
 
 ##### Advanced view
 
-- **Left:** chromosome grid, 4 columns by about 22 rows of small bars. Hover shows the gene name.
-  - Dull cyan = locked. Purple = isolated, can edit. Red = selected.
-- **Right of the preview:** the control for the selected gene.
-  - Gender: a button that cycles Male, Female, Random, and a "Reset Gene" button.
-  - Number gene: title, a box with the %, a slider in a limited range.
-  - Choice gene (skin, special gene): a list.
+- **Left:** chromosome grid, 4 columns by about 22 rows of small bars. Hover shows the gene name, and "locked" for a locked gene ("Speed · locked").
+  - Locked bars are dim, in the colour of their gene group. A colour strip at the left marks each group.
+  - Purple = isolated, can edit. Red = selected.
+  - A key under the grid reads "Purple: editable".
+- **Gene control:** a raised panel at the right. It shows only after a click on a purple gene. With no gene picked, the preview uses the whole right side. A click outside the panel closes it at once.
+  - Top line: the gene name, and the edit slots ("Edits") with one mark for each slot. A used slot is filled.
+  - "From" with a chip for each animal that gives the gene, with its colour swatch.
+  - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
+  - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
+  - Choice gene (skin, special gene, Triceratops horn set, Triceratops horn colour): a list.
 - **Colour:** primary and secondary mode by default, and a mode for each layer.
   - Each layer has a colour wheel with a brightness strip, plus saturation, opacity and tint strength.
   - Claws, teeth, nostrils, eyes and mouth are not listed.
@@ -485,6 +642,7 @@ The player designs the dinosaur: base species, donor animals, gender, colours an
 - It shows the chance of incubation failure, the stat trade-offs and the chance of abnormal behaviour.
 - It shows chances only, never the rolled result.
 - Position: a strip under the effect panel in both views, and a one-line summary on the Synthesis tab.
+- The strip shows "Hatch risk" with a short bar from green through amber to red, and "Odd behaviour" with its %. The effect rows show the trade-offs.
 
 #### DNA gates and slots
 
@@ -553,7 +711,7 @@ Risk curves are config values that playtests tune.
 
 #### Art needed
 
-See Art list → Sequencer (Edit tab: base page, effect panel, chromosome grid, gender and reset buttons, colour wheel, number slider, risk panel, Basic and Advanced button).
+See Art list → Sequencer (Edit tab: base page, donor rows, effect panel, chromosome grid, gender and reset buttons, colour wheel, number slider, risk panel, Basic and Advanced switch, next-input glow).
 
 #### Today in the code
 
@@ -564,7 +722,7 @@ See Art list → Sequencer (Edit tab: base page, effect panel, chromosome grid, 
 
 **Engineering:** backlog F1.5.
 
-**Changed since last review:** Donor pick by row click then animal click. A strong jump edit can clear the low-security fence. Gene slider range and risk curves set. Clone-count edit slots added. Mob variants change colour only.
+**Changed since last review:** Donor pick by row click then animal click. A strong jump edit can clear the low-security fence. Gene slider range and risk curves set. Clone-count edit slots added. Mob variants change colour only. Edit-tab preview fits its box, turns by itself and by drag, and shows a black animal under censor static below 30 % DNA. Steve looks toward the mouse. Triceratops horn set and horn colour are choice lists. Basic and Advanced switch with a sliding trapezoid. Donor rows with a three-colour set per animal, an "+ Add donor" button and a locked row. DNA mix bar. A donor pick fills its row in the same frame. Gene control with "From" chips, edit-slot marks and a centred slider. Locked gene bars take their group colour. The animal picker and the gene control show only on demand, and the preview uses their space.
 
 ---
 
@@ -590,15 +748,23 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
 
 #### Screen
 
-- Same frame as F1.4.
+- Same frame, screen style, screen motion and screen cost as F1.4.
 - **Four corner groups:** Water top left, Sugar bottom left, Bone Matter top right, Plant Matter bottom right.
-  - Each has a slot above its label and a long bar below it.
-  - A full bar is bright cyan. An empty bar is a dark track.
-- **Centre:** a large glowing outline of an embryo curled inside a DNA helix. It fills with bright cyan from the bottom up as the run goes.
-- **Top centre:** a "Begin" button. It reads "Cancel" while running.
-- **Bottom:** input slot, a right arrow that fills cyan, output slot. Tooltip "9m 59s (0%)".
+  - Each has a slot above its label and a long bar below it. The amount shows at the right of the label ("75%", "12/16").
+  - The bar fills with the ingredient's colours. An empty bar is a dark track. A dot marks the end of the track.
+  - A white tick on the bar marks what one run uses. Below its tick, a tank's label and tick turn amber, and its slot glows.
+- **Status chip** top left: the missing input ("Add bone matter", "Insert a bird embryo"), "Ready", "Synthesizing 42%" or "Done".
+- **Risk summary** top right: the failure chance and the gender ("Risk 14% · Male"). It shows before the player presses Begin.
+- **Centre:** a large glowing outline of an embryo curled inside a DNA helix. It fills with bright cyan from the bottom up as the run goes, with a soft glow.
+- **Top centre:** the "Begin" button, in the tab shape, under the top bar.
+  - It is dim while an input is missing.
+  - It is green with a soft glow when every input is in. Then it is the only thing that glows.
+  - It reads "Cancel" while running.
+- **Bottom:** input slot, a right arrow that fills cyan, output slot. Under the arrow the run time counts down ("9m 12s"). Tooltip "9m 59s (0%)".
+  - The arrow has a plain fill, with no wave and no moving head.
+- When the run ends, the output slot glows green and the message "Embryo syringe ready" shows.
 - **Pop-ups** when a slot is clicked: "Insert Water", "Insert Bone Matter", and "Insert Syringe" in place of "Insert Test Tube".
-- The risk summary shows before the player presses Begin.
+- **Upgrade slots:** chip and tank (F1.10). A new mock-up of this tab sets where they go.
 
 #### Inputs
 
@@ -611,7 +777,7 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
 
 #### Output
 
-- A syringe with a dinosaur embryo that carries the genome.
+- A syringe with a dinosaur embryo that carries the genome. It has a sprite of its own. No existing sprite fits it, so the artist makes it.
 - Shift on the tooltip shows the breakdown: species, donor mix, edits, failure chance, gender ("may be random" below 80%).
 
 #### Tiers
@@ -666,7 +832,7 @@ See Art list → Sequencer (Synthesis tab, sounds, computer pieces per chip tier
 
 **Engineering:** backlog F1.6.
 
-**Changed since last review:** A Diamond Chip cuts synthesis to 2 minutes. Bone blocks count as 9 bone meal. Cancel returns unused ingredients and uses no DNA. Power per chip tier set.
+**Changed since last review:** A Diamond Chip cuts synthesis to 2 minutes. Bone blocks count as 9 bone meal. Cancel returns unused ingredients and uses no DNA. Power per chip tier set. The dinosaur-embryo syringe gets a new sprite. Tank amounts and a tick for one run. A low tank turns amber and its slot glows. Status chip and risk summary at the top. Tab-shaped Begin button that glows green when ready. Countdown under the arrow. Chip and tank slots on the tab. The arrow keeps a plain fill.
 
 ---
 ### F1.7 Egg Printer
@@ -704,6 +870,7 @@ Match the screen of video 11:35-12:18.
 - **Left column, top to bottom.** Bone meal gauge, bone meal slot, syringe slot.
 - **Centre.** A large egg picture. Thin progress lines along its top and bottom edges grow with the print (low confidence).
 - **Right column.** Egg output slot on top, empty-syringe slot below. Tooltip "10m 0s (0%)".
+- **Upgrade slots:** chip and Leveling Sensor (F1.10). The screen mock-up sets where they go.
 
 #### Inputs, outputs and numbers
 
@@ -726,8 +893,7 @@ Match the screen of video 11:35-12:18.
 
 - It uses power only while it prints: 20 FE per tick at base tier. Iron chip 26, gold 37, diamond 58 FE per tick.
 - The Leveling Sensor costs no extra power (F1.11).
-- The lamps of the current texture glow while it prints. The green lamp is lit while it prints.
-- The red lamp is lit while a fault stops it (proposal, lead decides).
+- The green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints.
 
 #### Animations
 
@@ -770,7 +936,7 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 
 **Engineering:** backlog F1.7.
 
-**Changed since last review:** Output is the unincubated egg. A failed print gives a cracked artificial egg. Platform lowers 0.5 px. Chips and sensor get texture swaps, no new part. 16 bone meal per egg. Power draw per tier set.
+**Changed since last review:** Output is the unincubated egg. A failed print gives a cracked artificial egg. Platform lowers 0.5 px. Chips and sensor get texture swaps, no new part. 16 bone meal per egg. Power draw per tier set. Lamps glow whenever powered and animate while printing. Chip and Leveling Sensor slots on the screen.
 
 ---
 
@@ -817,6 +983,7 @@ Match the screen of video 12:50-13:32.
 - **Bed fill.** The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood when empty, then dark green, then leaves when full. It empties as the plant matter drains.
 - **Placing.** Holding an egg over the pane turns it bright green where the egg can go and red where it cannot. A placed egg can be dragged to a new spot.
 - **Egg tooltip.** Name, progress %, time left, "Press shift for DNA breakdown". Time left stops at 0.
+- **Upgrade slots:** bulb, container and plant tank (F1.10). The screen mock-up sets where they go.
 
 #### Inputs and outputs
 
@@ -844,12 +1011,17 @@ Match the screen of video 12:50-13:32.
 - Every species takes 30 minutes at the base lamp. The time is a config value, and playtests tune it.
 - Plant matter drains per machine, not per egg. The rate is a config value, and playtests set it.
 - It needs power to run. Containers and plant tanks cost no extra power (F1.11).
-- It gives light only while it incubates. The lead asked for light when powered: D280 sets whether a powered Incubator with no egg glows.
+- It gives block light whenever it has power, also with no egg. The light level follows the lamp tier in the table.
+
+#### Lamp glow
+
+- The lamp texture glows in its bulb colour whenever the Incubator has power, also with no egg.
+- Colours: warm white for the base lamp, yellow for the warm bulb, orange for the warmer bulb, red-orange for the hot bulb. These are placeholders. The artist sets the final colours.
+- Vanilla block light has no colour. The colour shows only in the lamp texture.
 
 #### Upgrades
 
 - The bulb changes the lamp glow: an emissive texture per tier on the lamp cap of `cover`, with no new part.
-- Each tier glows in a colour of its own, and the glow grows stronger with the tier (D280).
 - Every upgrade changes the look. Containers and plant tanks each get a texture swap on an existing bone. No new part.
 
 #### Animations
@@ -900,11 +1072,12 @@ See Art list → Incubator (models, texture swaps, animations, sounds, screen), 
 
 - It holds 3 eggs only, because the container upgrades are plain items.
 - 18 s per %, with bulbs at 15, 12 and 9 s. Plant matter 64, 128 and 192. No power draw.
+- It gives light only while it incubates.
 - The arm, the lid and the eggs never move or show. The renderer only shows or hides `nest`, `cover`, `arm_base` and `RoboticHand1`.
 
 **Engineering:** backlog F1.8.
 
-**Changed since last review:** 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die.
+**Changed since last review:** 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set. Bulb, container and plant tank slots on the screen.
 
 ---
 
@@ -1020,7 +1193,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### At a glance
 
 - **Build.** The player crafts each part and right-clicks it onto the base in order. The model grows piece by piece.
-- **Upgrade.** The player right-clicks upgrades onto a machine, and the machine looks different.
+- **Upgrade.** The player right-clicks upgrades onto a machine, or puts them in its upgrade slots, and the machine looks different.
 - **Tabs.** With machines linked, the player moves between their screens with tabs and never closes the window.
 - **Faults.** A stopped machine puffs smoke, goes dark and names the problem.
 
@@ -1035,14 +1208,24 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - Each machine is built from crafted parts in a set order, by right-clicking each part onto the machine. Each placed part shows as a bone of the current model.
 - Orders per machine are in F1.3, F1.4, F1.7 and F1.8.
 - Part names follow the video: Base, Needle, Platform, Body (Egg Printer). They do not use the design doc's Chassis, Lid, Printer Frame and Dome.
-- A creative-only item places a whole machine. D281 sets what the placed machine holds.
+- **Creative items.** The Processor, the Sequencer, the Egg Printer and the Incubator each have two creative-only items. Each item places the whole machine.
+  - Assembled: all parts, no upgrades.
+  - Max-upgraded: all parts, with every upgrade the machine takes, at its best tier. Example: the Incubator holds the 9-egg container, and the Egg Printer holds the Leveling Sensor.
+  - Both arrive with full stored energy. The Processor also arrives with a full water tank.
 - Parts can be reused to build another machine. Breaking any part drops every item once.
 - The hitbox matches the model. Breaking one machine never breaks its neighbours.
 - Break particles use the machine texture and are fewer than today.
 
 #### Upgrades
 
-- **Install.** Right-click with the upgrade item. Replacing an upgrade gives the old one back. Example: a gold chip over an iron chip returns the iron chip.
+- **Install.** Right-click the machine with the upgrade item, or put the item in its upgrade slot on the machine screen. Both ways do the same. Replacing an upgrade gives the old one back. Example: a gold chip over an iron chip returns the iron chip.
+- **Upgrade slots.** Every machine screen has one slot for each upgrade that the machine takes.
+  - Processor: tank and chip (F1.3).
+  - Sequencer: chip and tank, on the Synthesis tab (F1.6).
+  - Egg Printer: chip and Leveling Sensor (F1.7).
+  - Incubator: bulb, container and plant tank (F1.8).
+  - A slot takes only its own upgrade. With the slot empty, the machine works at its base tier.
+  - The screen design of each machine sets where its slots go.
 - **Look.** Every upgrade changes the look, with no new part. The Processor tanks and the Sequencer chips use parts of the current models. Every other upgrade gets a texture swap on an existing bone.
 - **Chips.** 3 shared chip items (iron, gold, diamond). Each fits the Processor, the Sequencer and the Egg Printer.
 - **Cap.** At most 3 upgrades per machine. No machine has more than 3 upgrade slots today, so the cap limits nothing. No upgrade blocks another.
@@ -1068,9 +1251,16 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - **Tab position.** Not set. A row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (proposal, lead decides).
 - **Status bar.** The green bar on the left of every machine screen (video 1:07, 2:53, 11:38, 12:50). Its meaning is not stated. It shows stored energy, and the red tick shows "running" (proposal, lead decides).
 - **Vanilla behaviour.** The world behind darkens like vanilla screens. Screens survive a window resize. Shift-click works.
-- **Hover box.** Looking at a machine for a quarter second shows a small box near the crosshair, for example "Working 42 %" or the fault. It also lists the installed upgrades (D278).
-- **Status display.** A panel floats above each machine. It shows the progress of each task: processing, sequencing, synthesis, printing, and each egg in the Incubator. The player turns it off and on (D278).
-- **Power symbol.** A symbol on the machine screen and on the status display shows powered or unpowered (D278).
+- **Hover box.** Looking at a machine for a quarter second shows a small box near the crosshair, for example "Working 42 %" or the fault. It also lists the installed upgrades.
+- **Status display.** A panel floats above each machine.
+  - It has one progress bar per task: processing, sequencing, synthesis, printing. The Incubator has one bar per egg.
+  - A dot at the left of the panel shows powered or unpowered.
+  - The panel shows within 8 blocks of the player. The range is a client config value.
+  - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player.
+- **Power symbol.** The machine itself shows the same powered or unpowered symbol as the panel dot.
+- **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites in the Sequencer style: slanted cyan and dark-blue bars.
+  - A button takes the 45° tab shape of the Sequencer frame, or 45° cut corners. No widget has round ends.
+  - Until that art exists, sliders and dropdown arrows use the vanilla 26.2 sprites, and buttons and text boxes use plain code-drawn frames.
 
 #### Faults and effects
 
@@ -1078,7 +1268,19 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
 - **Power loss.** 3 smoke puffs over 1 s and a dark model. One puff when it starts again.
 - The working look stops 3 s after work stops.
-- **Powered glow.** Chosen texture elements of each machine light up and animate while it has power (D279).
+- **Powered glow.** On the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions glow: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
+  - They light whenever the machine has power. They animate while the machine works.
+  - The Processor model stays still. A texture animation is not model motion.
+  - The Incubator lamp follows its own colour rule (F1.8).
+
+#### Performance
+
+- With the four lab machines at work, the server tick grows by less than 2 ms.
+- With the lab in view, the client keeps at least 90 % of its frame rate.
+- Both values compare with the same world without the machines, on the developer's own PC. The tick time is the F3 integrated-server value: the median of three readings one minute apart.
+- Each machine package meets this gate for its machine. BH.1 measures the whole park.
+- This is the starting gate. It is tuned after the 26.2 machines are measured.
+- The machine package states the measuring method in its task plan (D285), because F3 shows whole milliseconds.
 
 #### Sounds
 
@@ -1087,17 +1289,17 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Art needed
 
-See Art list → Screens (GUI) (linked-machine tabs, pop-up slot dialog, status bar), Lab items (machine part sprites).
+See Art list → Screens (GUI) (linked-machine tabs, pop-up slot dialog, status bar), Machine shared parts (power symbol), Lab items (machine part sprites), the Nublar widget kit (Machine shared parts), and the glow mask of each machine.
 
 #### Today in the code
 
 - Only the Incubator assembles part by part.
 - No tabs, no warning tab, no fault smoke. Break drops are incomplete.
-- The machines cause visible lag (lead playtest 2026-10-24). D282 sets a machine performance gate.
+- The machines cause visible lag in the lead's playtest of 2026-10-24.
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault.
+**Changed since last review:** Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen.
 
 ---
 
@@ -1144,6 +1346,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - **Screen.** Fuel slot, burning flame, energy bar. Layout not set (proposal, lead decides).
 - **Animation.** The original has none. The flame glows while it burns. A smoke puff rises every 2 s (proposal, lead decides).
 - **Light.** Light level 13 while it burns, like a lit furnace.
+- **Creative Generator (creative only).** A plain cube, as in 1.12.2. It uses the five 1.12.2 coal generator textures: top, bottom, front, left and right.
 - **Hover box.** Always on. A client setting hides it.
 - **Sounds.** Run loop, ignite, fuel out (events: proposal, lead decides). The generator gets sounds of its own.
 
@@ -1183,7 +1386,7 @@ Machine draw in FE per tick, with the run time in brackets. Machines draw only w
 
 #### Art needed
 
-See Art list → Lab power (Basic Generator, flame glow and smoke, generator sounds, conduit).
+See Art list → Lab power (Basic Generator, Creative Generator, flame glow and smoke, generator sounds, conduit).
 
 #### Open questions
 
@@ -1193,10 +1396,11 @@ See Art list → Lab power (Basic Generator, flame glow and smoke, generator sou
 
 - A coal generator gives 0.2 FE per tick (4 FE each second) and loses its energy on reload.
 - Machines only pretend to draw power, so nothing uses it. No conduit exists.
+- A placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture.
 
 **Engineering:** backlog F1.11 (machine power).
 
-**Changed since last review:** Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set.
+**Changed since last review:** Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures.
 
 ---
 
@@ -1227,7 +1431,7 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
   - 3 bulbs, 2 container upgrades, 2 plant tanks, Leveling Sensor.
   - Basic Generator, power conduit, fossil pouch.
   - No Identification Tag.
-- **No recipe.** Assembled machines (creative only), fossils and amber (world drops), machine outputs (tubes, filled syringes, eggs, the cracked artificial egg).
+- **No recipe.** The two creative items of each lab machine, assembled and max-upgraded (creative only), fossils and amber (world drops), machine outputs (tubes, filled syringes, eggs, the cracked artificial egg).
 - **Bone meal.** A cracked artificial egg crafts into bone meal. The count is a proposal: 3 (lead decides).
 - **Ids.** `basic_generator` replaces `coal_generator`, and `iron_plant_tank_upgrade` replaces `iron_plant_tank_ugprade`. A `*_base` part item starts each machine in survival.
 
@@ -1258,6 +1462,7 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
 - **Advancements.** First fossil, first amber, first DNA tube, first species at 50% genome, first edit, first embryo, first egg, first hatch, first fully upgraded machine.
 - **Creative tabs.** Ordered by chain stage.
 - **Creative variants.** The creative tabs hold each fossil in all four qualities, a dinosaur-embryo syringe and an incubated egg for each species, and the cracked artificial egg.
+- **Creative machines.** The creative tabs hold two items for each lab machine: the assembled machine and the max-upgraded machine (F1.10).
 - **Acceptance.** A survival player reaches a hatched baby with no creative mode and no trades.
 
 #### Art needed
@@ -1270,7 +1475,7 @@ See Art list → Lab items. Advancement icons reuse these item sprites.
 
 **Engineering:** backlog F1.12 (lab items).
 
-**Changed since last review:** 17 machine-part grids approved. No stone parts, quartz slabs instead. First lab needs gold and nether quartz. Upgrades crafted fresh except the netherite tank. Paleontologist trades. New ids. No Identification Tag.
+**Changed since last review:** 17 machine-part grids approved. No stone parts, quartz slabs instead. First lab needs gold and nether quartz. Upgrades crafted fresh except the netherite tank. Paleontologist trades. New ids. No Identification Tag. Two creative items per lab machine.
 ## M2. Dinosaurs
 
 M2 makes the six Beta species into living animals: Tyrannosaurus, Velociraptor, Brachiosaurus, Triceratops, Dilophosaurus and Gallimimus.
@@ -1360,12 +1565,18 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 | Rank contest (no damage) | A member passes the leader in dominance (size, age, aggression gene), or the leader dies | One display each. The higher dominance leads |
 | Following a parent, guarded by adults (baby) | Hatch | Grown past the young band |
 | Walking, running, sprinting | Every move | n/a |
-| Swimming and wading | Water deeper than its height is on its path | Back on land |
+| Swimming and wading | It enters water | Back on land |
 | Jumping and falling | A ledge, or the jump gene | Landing |
 
 - A hungry pack journeys to find prey. Otherwise it roams its home area near its leader. It defends no home territory.
 - A pack that loses its leader flees to safety first. Then the two members with the highest dominance contest the lead.
 - Small animals go round deep water. Large animals wade.
+- An animal in water wades while the water is no deeper than about half its body height (start 0.55, tuned in game). In deeper water it swims (D382).
+- A long-necked animal (Brachiosaurus) keeps wading while most of its neck stays above the water, also when its body is under.
+- A wading animal walks a little slower than on land. It crosses a shallow river rather than walk around it (D383).
+- A swimming animal does not bob like a vanilla mob, at any depth.
+- A wading or swimming animal climbs out where the shore lets it. In deep water it swims to a dry ledge and climbs up (D384).
+- A very thirsty animal that stands in water drinks there. A hunter follows prey into shallow water (D384).
 
 ##### Rest
 
@@ -1391,6 +1602,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - Eggs count as young. A parent that sees a player near its eggs warns and attacks.
 - These flee: the Gallimimus, babies, a pack below its minimum (from big threats), and a pack that lost its leader (to safety first).
 - A fleeing species flees with no warning when a noticed player enters its personal space.
+- A calm animal (stress below 20) lets a sneaking player who holds its food into its personal space, with no warning. Any other act, or more stress, brings back the warning.
 - A standing animal retreats from an attacker with more than 2 × its threat. A carnivore adds its group's threat to its own. The Brachiosaurus defends and does not flee.
 
 ##### Social life and breeding
@@ -1410,7 +1622,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - Play uses existing clips only (run, Velociraptor pounce). No new clip.
 - Mating has two more gates: full health, and no own young under half grown within 16 blocks.
 - The female builds a nest from vanilla blocks of her surroundings, then lays her eggs in it (F2.5).
-- Trust rises while a player is near a calm animal, and hand-feeding gives a big boost. Trust rises only while stress is below 20.
+- Trust rises while a player is near a calm animal, and hand-feeding gives a big boost. Trust rises only while stress is below 20. A hand-feed counts once per 2 minutes for each animal, and only while its hunger is 75 % or lower.
 
 ##### Which activity wins
 
@@ -1740,8 +1952,8 @@ Playtests tune the thirst damage.
 | --- | --- | --- | --- |
 | Satisfied | 75 to 100 % stamina. Slept in its window | A herd leader may start a journey. A carnivore may hunt | Normal gait and idle |
 | Wants | A third to 75 % | No new roaming journey for a leader. Rests at a herd pause | Lies down with its rest clip. Yawns |
-| Urgent | Below a third | No new hunt. A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk |
-| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides). Prey and players escape | The predator stops, pants (breath sound) and lies down |
+| Urgent | Below a third | No new hunt. A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk. Breathes faster (D338) |
+| Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
 
 Sleep rules:
 
@@ -1946,6 +2158,7 @@ Section 11.6: aggression, intelligence, herd size, pack size, tamability, noctur
   - With intelligence I on the 0 to 10 scale after genes: (1) the food and water search radius is × (0.75 + 0.05 × I), and the retry delay is ÷ the same factor.
   - (2) A failed target stays remembered × (1 + 0.05 × I), so the animal stops trying an unreachable feeder sooner.
   - (3) The detection chance (F2.6) rises by I points.
+  - (4) It remembers more food and water spots: 1 below 4, 2 from 4, 3 from 7 (D386, start values).
   - Example: an unedited Velociraptor (intelligence 7) searches × 1.10, an unedited Brachiosaurus (intelligence 1) × 0.80. The raptor's search ring is about 40 % wider, so it finds a new feeder sooner.
 - **Herd size, pack size.** Herd size acts on herbivores, pack size on carnivores. A larger minimum makes a small group lonely sooner (company part of contentment).
   - Rounding: proposal, lead decides.
@@ -2039,7 +2252,7 @@ Every abnormal animal still warns before it attacks. The Debug Stick names the a
 | Gene | How a bred young gets it | Range or limit |
 | --- | --- | --- |
 | Number genes (aggression, intelligence, herd and pack size, tamability, nocturnal, the need and stat genes) | The middle value of its parents plus the clone variation | Inside the edit limits |
-| Choice genes (special gene, morph, skin, colour layers) | Each comes from one parent, picked at random | One parent |
+| Choice genes (special gene, morph, skin, colour layers, Triceratops horn set, Triceratops horn colour) | Each comes from one parent, picked at random | One parent |
 | Quirks | Each parent that has the quirk passes it with a 50 % chance | 50 % per parent |
 | Abnormal behaviour | It can take the abnormal behaviour of one parent | One parent, 50 % |
 
@@ -2057,14 +2270,15 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 #### Today in the code
 
 - Behaviour runs as one list of tasks in the dinosaur.
-- In today's config, three carnivores use a nocturnal flag and the herbivores a diurnal one. That is current code, not a design value.
+- Each species config sets `activity_window` (D97). Only the three cathemeral configs (Dilophosaurus, Tyrannosaurus, Velociraptor) also set `sleep_windows`, with their two D98 windows. A diurnal species uses the built-in window, 16,000 to 24,000 ticks.
 - The idle pick only changes the standing clip.
 - No species looks at a player, flees, or warns a player before an attack. Every species plays the T. rex roar.
 - Stress and social do nothing. No contentment score and no hover box for dinosaurs exist.
+- No animal swims. An animal in deep water sinks to the bottom and drowns if it cannot climb out.
 
 **Engineering:** backlog F2.0 (new package). Scope owned here: the activity ladder and the idle pool (from F2.4), the stress-band idle shift (from F2.3), the temperament mapping (from F2.6). It adds feeding together (with F2.4, F2.5 and F3.3), contentment, and the behaviour gene readers (with F1.5).
 
-**Changed since last review:** Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks.
+**Changed since last review:** Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
 ### F2.1 Species core
 
 F2.1 gives the six species their own stats, smooth growth, real-size bodies, hits that land where you aim, and a carcass when they die.
@@ -2075,6 +2289,7 @@ F2.1 gives the six species their own stats, smooth growth, real-size bodies, hit
 - **Smooth growth.** A hatchling is small and weak. Over in-game days it grows smoothly to adult size, and its body, hitbox and stats grow with it.
 - **Young need care.** Young animals follow a parent, cannot hunt and need care.
 - **Aimed hits.** An arrow in the head hurts more than an arrow in the tail.
+- **Natural pose.** The body leans a little to fit uneven ground, and hits still land where you aim (D380).
 - **Carcass.** A dead dinosaur leaves a carcass that drops meat, bones and special pieces. It decays after one in-game day.
 - **No two alike.** Each clone differs in stats, size, layer colours and rare morphs.
 
@@ -2090,6 +2305,7 @@ F2.1 gives the six species their own stats, smooth growth, real-size bodies, hit
 - **Hit parts.** They cover the visible body: one head, a neck chain, two torso parts, one part per leg, a tail chain.
   - No arm parts and no frill part.
   - Parts follow the real clips.
+- **Attacks land with the clip.** A bite hits when the jaws close in its clip, and reach counts from the jaws, horns, claws or tail tip that strike (D335).
 - **Terrain.** Neck and tail bend away from blocks. Feet sit on the ground.
 - **Carcass.** A carcass stays for a time and then decays. It drops meat and bones and gives a DNA sample.
 
@@ -2163,6 +2379,7 @@ F2.2 makes each animal show its own genome: gender, skin set, layer colours and 
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same.
 - **Rare morphs.** About one clone in twenty (about 5 %) is albino or melanistic.
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
+- **Triceratops horns.** Each Triceratops shows one of four horn sets in one horn colour. The player picks and edits both in the Sequencer. Bred young inherit them.
 
 #### Not in Beta
 
@@ -2239,23 +2456,35 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
   - Advanced gene editing after the player unlocks both skin sets.
 - **Nublar × Sorna young:** takes each look trait from a random parent, one roll per trait: base skin set, crest, quills.
 
+#### Triceratops horn sets and horn colours
+
+- **Horn sets:** the model has four horn sets. Each animal shows exactly one horn set.
+- **Horn colours:** Brown, Grey and Black, from the art's colour files. Each animal shows exactly one horn colour. The colour is a choice among the files, not a tint layer.
+- **Genes:** horn set and horn colour are look genes. The player picks and edits each one in the Sequencer, like the other look choices.
+- **Bred young:** takes each horn trait from a random parent, one roll per trait.
+
 #### Art needed
 
-See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, crest and quill variants. Models: Velociraptor Sorna, Brachiosaurus JP3).
+See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, crest and quill variants, Triceratops horn files. Models: Velociraptor Sorna, Brachiosaurus JP3).
 
 #### Open questions
 
 - Shared layers (eyes, teeth, claws, nostrils): the artist confirms that one file is right for both genders.
+- Triceratops horn art (Art list question 22): the use of the `v2` files. Is Black/Yellow a fourth horn colour or an overlay on Black?
+- Triceratops horn genes (value open, lead decides):
+  - the DNA share that unlocks the horn set and horn colour lists
+  - the horn set and horn colour of a clone that the player does not edit.
 
 #### Today in the code
 
 - The renderer builds every animal's layers from the first animal it sees.
-- It draws only the base layer for Velociraptor and Triceratops.
+- It draws only the base layer for the Velociraptor.
+- Each Triceratops draws one horn set in one horn colour (Brown, Grey or Black), picked at random and fixed for that animal. The player cannot pick them, and young do not inherit them.
 - It ships one skin set per species.
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing.
+**Changed since last review:** Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited.
 
 ### F2.3 Animations, sounds and visual effects per species
 
@@ -2266,14 +2495,19 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - **Own voice.** A T. rex roars with its own roar, a Velociraptor screeches, a Dilophosaurus opens its frill and hoots.
 - **Feeding effects.** A drinking animal drips water, a feeding carnivore gets a bloody mouth, a herbivore drops plant bits.
 - **Big animals feel big.** A large animal shakes the screen when it roars near you, leaves fading footprints and sends ripples across water.
+- **Falls raise dust.** A dying animal raises a burst of dust where its body lands. So do a Triceratops ram and a Brachiosaurus stomp (D404).
+- **Herds sound like herds.** The nearest animals play every footstep. The rest of the herd adds weight to those steps, so a large herd sounds bigger and never turns into a wall of noise (D405).
 - **Sleep.** A sleeping animal shows Zzz and bubbles.
 - **Injury.** Below 30 % health an animal limps.
 - **No stand-ins.** A species never plays another species' clip or sound.
+- **Clean joints.** No gap or seam opens at a neck, leg or tail joint while the animal moves.
+- **Alive.** The head turns toward what the animal watches, the tail swings out behind a turn, the snout meets the water when it drinks, and a tired animal pants.
 
 #### Not in Beta
 
-- The mud overlay, and the effects for sea reptiles and pterosaurs.
+- The effects for sea reptiles and pterosaurs.
 - Baby model clips.
+- Turn lean: the body leaning into a turn. It can come after Beta, once the leg IK works (D337).
 
 #### Animation rules
 
@@ -2288,13 +2522,34 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - **Dilophosaurus warning:** its intimidate clip, converted from the asset repo. If the player stays, it spits.
 - **Play:** uses existing clips (run, Velociraptor pounce). Play needs no new clip.
 - **Nesting:** the T. rex and the Velociraptor play their nesting clip while the female builds her nest. The other four species play an idle clip.
-- **Art order:** the Gallimimus drink and eat clips come first. Neck reach waits for them.
+- **Art order:** the Gallimimus eat clip comes first.
+- **Who makes a new clip:** the artist, unless the lead gives that Art list row to an agent, case by case (D331).
+- **Clean joints first.** Each species model gets a joint fix before its next new clip: overlap and pivots at the joints, no texture change. The lead approves each fix from before and after renders (D332).
+- **Quality bar.** No clip opens a hole or seam that the rest pose does not have, pokes a part through the body, flickers, or slides a planted foot. A loop ends on its first pose.
+- **Code layers on top of the clips** (D333):
+  - **Head look.** The head and neck turn toward the look target. The turn spreads over the neck bones, and each joint stops before it opens a gap. Roars and other actions pause it.
+  - **Short head clips over walking.** Look, speak and similar clips that move only the head, neck, jaw or tail play while the legs keep walking. The head keeps its normal tilt (D341).
+  - **Neck reach.** When the animal drinks or eats, the neck bends a little so the snout meets the water or food surface.
+  - **Tail lag.** The tail swings out behind a turn and settles. A light tail overshoots a little. A heavy tail settles slowly with no overshoot. The tip trails more than the base, so the tail bends. It never passes through the animal's own legs or into the ground (D403).
+  - **Breathing.** A slow sway per species, never doubled with a clip's own sway. As stamina falls below a third, the breathing gets faster and deeper, so a tired animal pants (D338). The breathing never moves a planted foot (D342). Each animal breathes on its own rhythm, a little faster or slower than the others, so a herd at rest never breathes in step (D360).
+  - **Footfall bounce.** Each step gives the body a light dip and settle, so the weight shows (D347).
+  - **Control bones.** A clip can turn a code layer down at exact times, for example head look off during a roar (D348). When such a clip ends early, the layer eases back in (D403).
+  - **Body lean.** The body lifts and tilts a little to fit uneven ground, and the hit parts follow it (F2.1, D380). It shows at every distance.
+  - **Feet on the ground.** Legs bend so the feet sit on slopes and steps (F2.1). Full within 32 blocks, a little less often to 48, and a cheaper leg shift to 64 (D393). A foot that a clip lifts stays lifted over a step (D403).
+  - **No pops.** A code layer fades in and out. None switches on or off in one frame, and none drifts (D403).
+  - The other layers run within 32 blocks only. Farther animals hold their pose.
 
 #### Sound rules
 
-- Each species has its own full set. Design scale: about 30 sounds per species, 47 for the T. rex.
+- Each species has its own full set. Design scale: about 30 sounds per species, 53 for the T. rex.
 - A T. rex roar never serves another species.
 - Footsteps play in time with the walk and run clips. Young footsteps sound higher and quieter.
+- **Herd footsteps** (D405). For each player, the footsteps of one species share a pool. The 4 animals nearest the player play every step, in time with their feet. Every other step of that species plays no sound of its own. It adds to a herd level, and the level makes the steps that play louder. Dust, footprints and screen shake still come from every step. The number 4 and the loudness are start values for playtest.
+- **Action sounds, T. rex first.** Breathing and low growls follow what the animal does. A walking T. rex breathes every few strides and growls now and then. A running T. rex breathes hard. A resting T. rex growls low now and then. A feeding T. rex growls over its food. Other species get these rows when their sounds are reviewed (D394).
+- **Every call plays.** Short sounds play from memory, so ten dinosaurs can call at once while music plays, and no call drops (D349).
+- **No two the same.** Every dinosaur sound plays at a slightly random pitch and volume, so two roars in a row differ. A hatchling sounds higher (D351).
+- **Clean levels.** Each kind of sound has one loudness, so a roar is always louder than a footstep. No sound crackles. Sounds from an animal fade and pan with distance (D350).
+- **Subtitles.** Roars, calls, threat sounds, hurt and death show a subtitle, for example "Tyrannosaurus roars" (D352).
 - Hatchlings have their own sounds per species. A pitched adult voice does not count.
 - Yawn, sneeze and snort have their own sounds per species. One shared carnivore eat sound is accepted.
 - The Velociraptor threat screech has its own clip and its own sounds, apart from the pack call.
@@ -2307,7 +2562,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 | --- | --- |
 | Walk, run, swim | Movement, chase, flight |
 | Jump / fall | Ledges, jump gene |
-| Turn left, turn right | Turn in place in tight ground |
+| Turn left, turn right | A stepping turn on the spot in tight ground. No species spins with still legs (D346) |
 | Idle 1, idle 2 | Idle acts |
 | Rest, rest idle, get up | Rest and stamina |
 | Sleep | Sleep need |
@@ -2346,12 +2601,16 @@ The species sections below list what each species needs. The Art list gives the 
 | attack snarl, bite hit, hurt, death | Combat, hit reaction, death |
 | eat (flesh rip, crunch), drink, sleep | Needs |
 | heavy footstep | Walk and run |
-| breath | Idle |
+| breath, idle growl | Idle |
+| walk breath, walk growl | Walking |
+| run breath | Running |
+| eat growl | Feeding |
 | nest call, mating call, hatchling sounds | Breeding and young |
 | yawn, sneeze, snort | Idle and the yawn, sneeze and snort effects |
 
 - The eat sound can be the one shared carnivore eat sound.
 - Hatchling sounds are an own set, not a pitched adult voice. This applies to every species.
+- Attack breath has no sound yet. It stays Missing on the Art list.
 
 #### Velociraptor
 
@@ -2399,6 +2658,7 @@ The species sections below list what each species needs. The Art list gives the 
 - **2020 board list:** walk, run, swim, jump, drink, eat, graze, attack (horn attack 1), attack 2 (horn attack 2), call, call 2, idle 1, idle 2, sit, sleep, sniff air, sniff ground, look left and right, shake head, limp, death.
 - **Added by a Beta behaviour:** turn left and right, rest, rest idle, get up, roar threat display, ram wind-up, ram, injured/flinch, yawn, sneeze, startled, shake body, scratch, speak.
   - Sit needs its own clip, apart from rest.
+  - The last pose of rest (the lie-down) is the rest pose. Rest idle holds that pose for the whole rest.
   - Limp uses the injured clip until its own limp clip exists.
 
 **Sounds**
@@ -2460,6 +2720,7 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 | Effect | T. rex | Raptor | Dilo | Trike | Brachio | Galli |
 | --- | --- | --- | --- | --- | --- | --- |
 | Spit particles when roaring | yes | yes (screech) | yes | yes | yes (bellow) | no |
+| Breath rings when roaring | yes | no | no | yes | yes (bellow) | no |
 | Drinking water drips | yes | yes | yes | yes | yes | yes |
 | Blood drips when eating | yes | yes | yes | no | no | yes (meat) |
 | Bloody mouth overlay | yes | yes | yes | no | no | yes |
@@ -2470,11 +2731,14 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 | Sneeze effect | yes | yes | yes | yes | yes | yes |
 | Snort effect | yes | yes | yes | yes | yes | yes |
 | Fading footprints | large biped | small biped | small biped | quadruped | sauropod | small biped |
-| Dust trail when running | yes | yes | yes | yes | yes | yes |
+| Dust trail when walking and running | yes | yes | yes | yes | yes | yes |
+| Body-impact dust | death | death | death | death, ram | death, stomp | death |
 | Air trails on attack clips | bite | claws, pounce | bite | horns, ram | tail whip, neck | kick |
 | Screen shake near a large walker or roar | yes | no | no | yes | yes | no |
 | Snow cover overlay while sitting or sleeping in snow | yes | yes | yes | yes | yes | yes |
 | Splash rings in water | yes | yes | yes | yes | yes | yes |
+| Wet skin below the waterline and on the back in rain | yes | yes | yes | yes | yes | yes |
+| Sand, dirt and mud coats | yes | yes | yes | yes | yes | yes |
 | Water ripples near large animals | yes | no | no | yes | yes | no |
 | Sleep Zzz | yes | yes | yes | yes | yes | yes |
 | Bubbles while sleeping | yes | yes | yes | yes | yes | yes |
@@ -2482,6 +2746,23 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 
 - The bloody mouth overlay has its own texture per species.
 - The Gallimimus gets blood drips and a bloody mouth because it is an omnivore.
+- **Effects start at the body part** (D339):
+  - Drips, blood, plant bits, spit, foggy breath and snorts start at the jaw or snout.
+  - Splash rings and ripples start where a leg, the snout or the tail crosses the water surface. A fast part makes a bigger splash than a slow one.
+  - A drinking animal makes a small splash when its snout meets the water.
+  - Each effect starts at the existing bone nearest the tip, for example the snout, not at the jaw hinge.
+- **Dust from the ground** (D340): the dust puffs take the colour of the ground under each foot, a little paler, so sand makes sand-coloured dust, snow white dust and grass light brown dust. Each puff starts as a small cloud at the foot and breaks up into specks as it fades, as campfire smoke does. Each puff has its own size and opacity, is thrown back behind the foot and stays low to the ground. Larger and faster animals make more and bigger dust, and a Brachiosaurus raises dust at all four feet. The dust takes the colour that vanilla's own block particles have, so grass gives brown dust and a resource pack that recolours a block recolours its dust too (D357). Every species raises dust at a walk, on every ground, but only a few small, faint puffs, a lot less than at any faster movement. A trot raises more, a sprint the most, and a moving herd never fills the screen (D358, D374).
+- **Body impacts** (D404). A body that hits the ground raises one burst of the same dust, in the colour of the ground: every species when its body lands in its death clip, the Triceratops when its ram hits, the Brachiosaurus when its stomp lands. A death burst spreads along the body, and the puffs fly outward and stay low. It is as much dust as every foot of that species landing at a run at once. A large animal's fall also shakes the screen as one of its footsteps does. A fall into water makes splashes, not dust. A carcass that the player finds later raises no dust.
+- **Ground strength** (D406). Loose ground such as sand, gravel and snow raises more dust. Hard ground such as stone raises less, but never none. The colour and the look of each puff stay the same. Loose ground starts at 1.5 times the dust and hard ground at half. Both are start values for playtest (D410).
+- **Footprints on soft ground** (D407). A footstep leaves a print on dirt, grass, sand, gravel, snow, mud and clay. Stone, planks and glass take no print.
+- **The right foot** (D409). Each puff and each print starts at the foot that landed.
+- **Open sky** (D408). Snow builds up and rain wets the back only under open sky. An animal under a roof, a tree canopy or a cave ceiling stays clear.
+- **Glow.** Glowing eyes and bioluminescent patterns look lit without a shader pack (D355).
+- **Snow builds up** (D366, D373). The longer an animal rests in snow or in snowfall, the more snow lies on its back and runs part way down its upper sides. Legs stay clear. Once it moves, the snow fades slowly. In a warm biome it melts fast, and in water it is gone at once.
+- **Overlays in steps** (D367, D373). Snow, coats and blood show in 4 steps, as patches. Skin holds little, as on elephants, rhinos and crocodilians, so the skin pattern still shows at the last step. Blood stays in small patches at the front of the jaws.
+- **Blood fades** (D369). A bloody mouth or claws step down over time after feeding or a fight, and clear at once when the animal drinks or swims.
+- **Wet skin** (D368). After a swim, the parts that were under water look a little darker. In rain the back does too. The skin dries in about 20 to 60 s, faster in sunlight or near fire.
+- **Ground coats** (D370 to D373). Walking on sand, dirt or mud coats the feet and shins, faster at a run. Resting on it coats the belly. No coat reaches the back or flanks. Red sand gives a reddish coat. Mud builds faster and stays longer. Each coat fades once the animal leaves its ground, and water washes off the parts under the surface. Two can show at once, for example muddy feet and a dusty belly. Grass gives no coat.
 
 #### Art needed
 
@@ -2491,16 +2772,24 @@ See Art list → each species (Animations, Sounds), Dinosaur effects.
 
 - T. rex sounds: the artist names the folder that holds the real T. rex recordings (D91). New dinosaur sounds come from Jurassic World Evolution 3.
 - Animation speed that follows body size: not built. The lead parked this decision (D14).
+- Walk speed, run speed and the walk-to-run switch of each species: value open, lead decides (D292).
+- Around the switch speed the walk and run clips mix by speed, so the gait changes smoothly with the feet in step. The width of that band: value open, lead decides with D292 (D411).
 
 #### Today in the code
 
 - Only the T. rex has sounds in the mod.
 - Every species plays the T. rex roar as its warning, which is a defect.
 - No dinosaur effect exists.
+- Every species walks and runs at the same body speeds. Each species' walk and run clips show its own pace, so the feet slide.
+- A resting Triceratops lies down, then stands again while it rests, because its rest idle and get up clips are empty.
+- A Dilophosaurus stands in its bind pose when idle, resting or sleeping: those four clips are empty.
+- No head turns toward anything. The tail never lags.
+- Every bite lands 20 ticks after the attack starts, whatever the species' clip.
+- Seams open at the bent neck and leg joints of every species, most already in the rest pose.
 
 **Engineering:** backlog F2.3.
 
-**Changed since last review:** Gallimimus gets blood drips and a bloody mouth. Screen shake only on T. rex, Triceratops and Brachiosaurus. T. rex and Dilophosaurus get bloody claws. Only T. rex and Velociraptor play a nesting clip.
+**Changed since last review:** Walk and run mix around the switch speed (D411). The tail bends as it lags and stays out of the legs and the ground. Code layers fade and never pop or drift. A layer eases back in when a clip ends early. A lifted foot stays lifted over a step (D403). A body that hits the ground raises dust: a death fall, a Triceratops ram and a Brachiosaurus stomp (D404). Herd footsteps share a pool, so a herd sounds like a herd (D405). Dust strength follows the ground, footprints show on soft ground only, snow and rain need open sky, and each puff and print starts at the foot that landed (D406 to D409). The dust ground factors start at 1.5 and 0.5 (D410). Breathing and low growls follow what a T. rex does: walking, running, resting and feeding (D394). Every species raises a little faint dust at a walk, on every ground, a lot less than at any faster movement (D374). Overlays are patchy and blend with the skin, and stay in small zones (D373). Snow builds up and fades, snow and blood show in 4 steps, blood washes off in water, and wet skin shows after a swim or rain (D366 to D369). Sand, dirt and mud coats are in Beta (D370 to D372). The body leans to fit uneven ground at every distance, and feet stay on the ground out to 64 blocks (D380, D393). Every call plays, sounds vary in pitch and volume, levels are clean, and vocals get subtitles (D349 to D352). Dust takes vanilla's block particle colour and grows with speed (D357, D358). Each animal breathes on its own rhythm (D360). Glow looks lit with no shader pack (D355). Head clips over walking keep the head's normal tilt (D341). Breathing never moves a planted foot (D342). A light footfall bounce and control bones (D347, D348). Animals step as they turn, never spinning on the spot (D346). Effects start at the bone nearest the tip. Agents make new clips case by case (D331). Joint fixes per model, a quality bar for every clip, and code layers for head look, short head clips over walking, neck reach, tail lag and breathing (D332, D333). Panting breath (D338). Turn lean waits until after Beta (D337). Effects start at the body part, and the dust trail takes the colour of the ground (D339, D340). Gallimimus gets blood drips and a bloody mouth. Screen shake only on T. rex, Triceratops and Brachiosaurus. T. rex and Dilophosaurus get bloody claws. Only T. rex and Velociraptor play a nesting clip. Per-species walk and run speeds are open. Triceratops rest idle holds the last pose of its lie-down.
 ### F2.4 Needs: hunger, thirst, stamina, sleep, stress and company
 
 Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park that neglects them pays for it.
@@ -2510,7 +2799,7 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 - **Carnivores.** A hungry carnivore hunts, scavenges a carcass or eats dropped meat.
 - **Herbivores.** A hungry herbivore grazes the plants its head can reach and removes the block. A content herbivore grazes when idle, gains a little hunger and leaves the block in place.
 - **Herds eat together.** A herd gathers around one tree or plant patch, and each animal eats a different block.
-- **Water.** A thirsty animal walks to water and drinks with its head at the surface.
+- **Water.** A thirsty animal walks to water, turns to face it, and drinks with its head at the surface.
 - **Escape.** A tired predator gives up the chase, so a player can escape.
 - **Neglect kills.** A starving or stressed animal turns aggressive, loses health and dies.
 
@@ -2522,13 +2811,16 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 
 #### Feeding
 
-- **Prey.** Carnivores rank prey by clade, as on the T. rex card. Players and villagers are prey.
+- **Prey.** Carnivores rank prey by clade, as on the T. rex card. Players and villagers are prey. Only meat-eaters hunt. A herbivore defends itself but never hunts (D390).
+- **Lost hunts.** A predator that cannot close in or hurt its prey for 10 s gives up and tries elsewhere. A sprint chase still lasts until the predator tires (D389).
 - **Scavenging.** Carnivores eat carcasses and dropped meat. A kill of a player lowers hunger.
 - **Plants.** Herbivores eat grass, leaves and plants as blocks. Brachiosaurus eats high leaves, Triceratops low plants.
 - **Other mods.** Diet lists accept other mods' plants and meat.
 - **Head contact.** Eating and drinking count only when the head touches the source.
 - **Food value.** Five food tiers by item tag set the food value. The food value does not come from clade.
 - **Cooldown.** After an animal meets a need, a cooldown starts. During it, the animal does not look for that need. Values: see F2.0, When needs fail, Hunger.
+- **Remembered spots.** An animal remembers where it last ate and drank. When nothing is near, it walks back there. A herd animal tells its leader, and the herd goes together (D385). A clever animal remembers more spots, and an old spot is forgotten after a few days (D386).
+- **Moving on.** A hungry animal that finds nothing wanders away from the ground it has stripped (D386).
 
 Rules that F2.0 holds in full:
 
@@ -2565,6 +2857,12 @@ Stress and company bands: see F2.0, When needs fail, Stress and Company (part of
 - Below the group minimum, stress rises over time. "Alone" becomes urgent after 3 in-game days (72,000 ticks). The hover box shows the "lonely" icon when loneliness is the main cause. The company part of contentment reads the group size.
 - Stress threshold: one value per species in the species data, default 50, no gender split. Higher stress is worse. The Stress Tolerance gene raises it.
 
+#### Fire
+
+- A dinosaur notices fire within a radius around its body. It moves away before it reaches the fire.
+- A dinosaur whose body box catches fire moves out of the fire.
+- The radius: value open, lead decides.
+
 #### Numbers
 
 Hunger and thirst maximums per species. Playtests tune them. The drain, regen and bite rates had no source, so the lead set them on 2026-10-19 (register D258 to D261): hunger full to empty in 2 in-game days, thirst in 1 in-game day, stamina empty after 60 s of running and full again after 120 s at rest, one bite per 3 s. All are config values.
@@ -2595,10 +2893,11 @@ See Art list → each species (eat, drink, rest and sleep clips and sounds), Din
 - Hunger never clears.
 - An animal that drinks still dies of thirst on day 3.
 - Stress and social do nothing.
+- No dinosaur reacts to fire or to damage. Nothing senses a hurt, no panic or flee behaviour runs, and the mod does not change the path cost of fire. The panic was switched off on 1.20.1 too. Path costs keep paths away from water and fire, but an animal that stands still never moves when fire spreads under it.
 
 **Engineering:** backlog F2.4.
 
-**Changed since last review:** Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag.
+**Changed since last review:** Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
 
 ### F2.5 Groups: herds, packs, leaders, breeding, nests
 
@@ -2653,7 +2952,7 @@ Rules that F2.0 holds in full:
 - **Brachiosaurus.** An adult Brachiosaurus stays in open ground.
 - **Journeys.** Every 2 to 5 minutes, 156 to 314 blocks. The leader waits at most 10 s for stragglers.
 - **Paddocks.** A fenced herd picks journey targets inside its paddock only.
-- **Water trips.** When the leader's thirst falls below 75 %, its next journey goes to the known water. The herd drinks together at spots along the shore, like a herd meal, then regroups.
+- **Water trips.** When the leader's thirst falls below 75 %, its next journey goes to the known water: a spot where a member drank before (D385). The herd drinks together at spots along the shore, like a herd meal, then regroups.
 - **Detours.** The urgent-need detour (below 25 %): see F2.0, Which activity wins, Journeys.
 
 #### Feeding as a group
@@ -2714,7 +3013,7 @@ See Art list → Eggs and hatching (natural egg textures), each species (Animati
 
 **Engineering:** backlog F2.5.
 
-**Changed since last review:** Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress.
+**Changed since last review:** Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress.
 
 ### F2.6 The player: threat displays, detection, taming
 
@@ -2763,6 +3062,7 @@ Rules that F2.0 holds in full:
 #### Taming
 
 - A calm, low-stress animal can be tamed. It does not attack its owner.
+- **Feeding to tame.** A player sneaks up to a calm animal with its food and feeds it by hand. Feeding works once every 2 minutes, and only while the animal is hungry.
 - Trust rules (near a calm animal, hand-feeding boost, only below stress 20) and the follow, stay and defend commands: see F2.0, Social life and breeding.
 - Taming reads stress, not contentment. Every player sees the contentment band and worst need in the hover box: see F2.0, Contentment.
 
@@ -2779,8 +3079,13 @@ Rules that F2.0 holds in full:
 | Warning inside the personal space | The warning plays at once. The answer follows when the clip ends |
 | Warning cooldown | 10 to 20 s (proposal, lead decides) |
 | Spit | 4 damage, 30 s of blindness, range 10 blocks (proposal, lead decides) |
+| Trust to tame | 100, divided by the tamability gene |
+| Trust near a calm animal | +1 per minute within 16 blocks |
+| Trust from a hand-feed | +10 once per 2 minutes for each animal, while its hunger is 75 % or lower |
+| Trust decay | −10 per in-game day |
+| Approach to hand-feed | A calm animal lets a sneaking player who holds its food into its personal space, with no warning |
 
-Playtests tune the detection levels.
+Playtests tune the detection levels and the trust values.
 
 #### Warning clips and sounds
 
@@ -2794,7 +3099,7 @@ Playtests tune the detection levels.
 | Gallimimus | Alarm call | Alarm screech |
 
 - **Sit.** The sit clip plays for "stay".
-- **Effects.** Spit particles on a roar, screen shake on a large roar, air trails on attacks, Dilophosaurus spit blob and splash.
+- **Effects.** Spit particles on a roar, breath rings and screen shake on a large roar, air trails on attacks, Dilophosaurus spit blob and splash.
 
 #### Art needed
 
@@ -2807,7 +3112,7 @@ See Art list → each species (Animations: warning clips, sit. Sounds: warning s
 
 **Engineering:** backlog F2.6.
 
-**Changed since last review:** No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment.
+**Changed since last review:** No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment. Trust values are set. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal.
 
 ### F2.7 Special genes and quirks, DNA from your own dinosaurs
 
@@ -2927,6 +3232,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - Right-click post A with a spool, then post B. Wires string between them, and B becomes the next start.
 - Wires follow any slope. A solid block on the line leaves a gap.
 - A post turns to face its wires. An empty-hand click on a post flips it 180°.
+- The outline and the collision box of a post turn with the post.
 - Wires are solid. The crosshair picks one wire and outlines it. A click breaks only that wire, at once.
 
 #### Spools
@@ -3032,12 +3338,13 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 - Posts, wires, three of the four repairs and the shock work.
 - Lamps never light, cut wires are invisible and sparks never show.
+- The outline and the collision box of a post do not turn with the post. They are a fixed upright box or the wire boxes. Only the aim check uses the turned post shape.
 - The shock counts as thorns damage.
 - Every post does work every tick.
 
 **Engineering:** backlog F3.1.
 
-**Changed since last review:** Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate.
+**Changed since last review:** Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post.
 
 ### F3.2 Power grid: Large Generator, pylons, fence power
 
@@ -3139,7 +3446,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 #### Today in the code
 
-- The mod has one coal generator with no model.
+- The mod has one coal generator and one Creative Generator, both with no model.
 - It makes 0.2 FE per tick, so it cannot run even one fence post.
 - No pylon or Large Generator exists.
 
@@ -3210,6 +3517,8 @@ Each feeder is a block of its own. In each model, y = 0 is the ground. The origi
 | Live-Bait Feeder | Release | At the set interval, the hatch opens and one animal comes out on the chain |
 | All feeders | Fill look | Empty look at an empty gauge, full look when the gauge holds food |
 
+- A carnivore platform rises in one smooth motion, with the meat on it for the whole rise.
+- As dinosaurs eat, the meat pieces on the platform disappear one at a time, in step with the food left.
 - Feeder 6 has no open loop. It holds its open pose.
 - Until the artist delivers the close clip, code plays the open clip in reverse.
 - No new bait animal comes out while the last one lives.
@@ -3297,11 +3606,12 @@ See Art list → Feeders: models, the Live-Bait pole, empty and full looks, open
 
 - One carnivore feeder (Feeder 1) exists with its open clip and its full and empty looks.
 - It skips its third slot and does not save its contents. Eating does not raise hunger.
+- Its platform does not rise smoothly, and the meat shows only when the platform reaches the top. The meat shows all or nothing, whatever the food left.
 - No herbivore or live-bait feeder exists, and no feeder has a screen.
 
 **Engineering:** backlog F3.3.
 
-**Changed since last review:** Every feeder is an in-ground hatch. The old model heights (2.9 to 8.7 blocks) were mostly shaft below the ground. Every feeder screen has timer buttons. Hatch stays open until all animals finish. Each feeder gets a close clip. Code draws the live-bait chain.
+**Changed since last review:** Every feeder is an in-ground hatch. The old model heights (2.9 to 8.7 blocks) were mostly shaft below the ground. Every feeder screen has timer buttons. Hatch stays open until all animals finish. Each feeder gets a close clip. Code draws the live-bait chain. The carnivore platform rises smoothly with the meat on it. Meat pieces disappear one at a time as dinosaurs eat.
 
 ### F3.4 Park recipes
 
@@ -3497,6 +3807,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 - **Driving.** The player drives the Jeep around the park. A vehicle needs no fuel.
 - **Looks.** Dye tints a vehicle's colours and is used up. A Wrench changes its variation: the Jeep has 3 and the Explorer 4.
 - **Motion.** The wheels turn with the speed, the front wheels steer, and the doors swing open when a player gets in or out.
+- **Handling.** Arcade handling makes driving fun. The driver can drift for a boost, ride the slipstream of another vehicle, tilt the vehicle in the air and do air tricks. The Jeep has it, and so does the Explorer when the player drives it by hand.
 - **Hits.** At low speed a vehicle pushes mobs and players aside. At high speed it hurts what it hits.
 - **Tours.** The player lays a visible road-marker track and sets stops. The Ford Explorer follows the track and stops at each stop. Off the track, the player drives the Explorer by hand.
 
@@ -3528,6 +3839,22 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 - Above it, a vehicle hurts what it hits, more at a higher speed. The threshold is a config value.
 - A vehicle that meets an electric fence stops like at a wall. A live fence shocks the driver once.
 
+#### Handling
+
+The driver has four arcade moves. They work on the Jeep, and on the Explorer while the player drives it by hand. On the tour track the Explorer has none.
+
+| Move | How the driver does it | What happens |
+| --- | --- | --- |
+| Drift boost | Hold jump while steering at speed | The rear slides out and tyre smoke builds. A short drift charges a small boost, a long drift a full boost. Release jump for the speed burst |
+| Slipstream | Drive close behind another moving vehicle | Wind lines show the slipstream. After a moment the follower gains speed. It keeps the gain for a short time after it pulls out to pass |
+| Air pitch | Press forward or back in the air | The vehicle tilts nose down or nose up. A level landing keeps the speed. A nose-first or tail-first landing loses speed but does no damage |
+| Air trick | Press jump in the air | The vehicle spins or rolls once. A clean landing gives a short speed boost. A landing in the middle of the trick counts as a bad landing |
+
+- One key does two jobs: jump drifts on the ground and starts a trick in the air.
+- A drift ends with no boost when the vehicle hits something or slows below drift speed.
+- A touring Explorer counts as a vehicle to follow, so a Jeep can ride its slipstream.
+- A new boost replaces a weaker one. Boosts do not add up.
+
 #### Tours
 
 - The Explorer follows a track that the player puts in the road. It stops at each stop and can tour with no driver.
@@ -3547,17 +3874,32 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 | Jeep seats | 2 (proposal, lead decides) |
 | Track speed | 0.25 blocks per tick (estimate, proposal, lead decides) |
 | Stop time, top speeds, hit speed threshold | Not set (config) |
+| Drift speed | 60 % of top speed or more (proposal, lead decides) |
+| Drift boost | Small after 1 s of drift: +25 % top speed for 1 s. Full after 2 s: +25 % for 2 s (proposal, lead decides) |
+| Slipstream | Up to 6 blocks behind and about 1 block to each side. After 1.5 s: +15 % top speed, kept for 2 s after leaving (proposal, lead decides) |
+| Air pitch | Up to 90° per second (proposal, lead decides) |
+| Air trick | One spin or roll in 0.5 s. A clean landing gives +20 % top speed for 1 s (proposal, lead decides) |
+| Bad landing | More than 30° off the ground slope. The vehicle loses half its speed (proposal, lead decides) |
 
 #### Animations
 
 - Code drives all motion. No keyframed clips.
 - The wheels spin with the speed, and the front wheels steer.
 - The doors swing open when a player gets in or out, where the model has door parts.
+- The body slides sideways in a drift, tilts in the air, and spins or rolls in a trick. Code turns the whole model.
 
 #### Sounds
 
 - Stop chime.
 - Engine idle and drive, horn, door, crash (proposal, lead decides).
+- Tyre skid in a drift, boost burst, slipstream wind, landing thud (proposal, lead decides).
+
+#### Effects
+
+- Tyre smoke in a drift. It grows thicker as the boost charges.
+- A puff from the exhaust when a boost fires.
+- Wind lines around a vehicle in a slipstream.
+- A vanilla particle can serve for each, or the agent makes the sprite (D330).
 
 #### Models
 
@@ -3596,7 +3938,7 @@ See Art list → Vehicles.
 
 **Engineering:** backlog F4.2.
 
-**Changed since last review:** Assembly stages are body, wheels, seats and Tour Computer: no chassis or engine part. Vehicles are assembled from parts, not crafted as one Jeep item and one Explorer item. Shared parts plus a body per vehicle. Explorer needs a Tour Computer. Damage and wrecks moved to a later release. No Tour Station. Stop marker lamp lights at a stop.
+**Changed since last review:** Assembly stages are body, wheels, seats and Tour Computer: no chassis or engine part. Vehicles are assembled from parts, not crafted as one Jeep item and one Explorer item. Shared parts plus a body per vehicle. Explorer needs a Tour Computer. Damage and wrecks moved to a later release. No Tour Station. Stop marker lamp lights at a stop. Arcade handling in Beta: drift boost, slipstream, air pitch and air tricks on the Jeep and the hand-driven Explorer.
 
 ### F4.3 Guns (blocked on decision D08)
 

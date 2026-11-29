@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.platform;
 
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.network.PlatformNetwork;
 import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 
 import java.util.ServiceLoader;
@@ -15,10 +16,13 @@ public class Services {
     // mod is loaded.
     public static final IPlatformHelper PLATFORM = load(IPlatformHelper.class);
 
+    /** Sends the mod's payloads through the loader's networking (see {@link PlatformNetwork}). */
+    public static final PlatformNetwork NETWORK = load(PlatformNetwork.class);
+
     // This code is used to load a service for the current environment. Your implementation of the service must be defined
     // manually by including a text file in META-INF/services named with the fully qualified class name of the service.
     // Inside the file you should write the fully qualified class name of the implementation to load for the platform. For
-    // example our file on Forge points to ForgePlatformHelper while Fabric points to FabricPlatformHelper.
+    // example our file on NeoForge points to NeoForgePlatformHelper while Fabric points to FabricPlatformHelper.
     public static <T> T load(Class<T> clazz) {
 
         final T loadedService = ServiceLoader.load(clazz)

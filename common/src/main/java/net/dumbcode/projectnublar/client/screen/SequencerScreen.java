@@ -1,11 +1,11 @@
 package net.dumbcode.projectnublar.client.screen;
 
 import com.mojang.datafixers.util.Pair;
-import com.mojang.math.Axis;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -13,36 +13,49 @@ import net.dumbcode.projectnublar.client.widget.*;
 import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.widget.*;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringUtil;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntitySpawnRequest;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Screen for the sequencer. Behaves as a three-tab state machine ({@code currentTab}):
@@ -54,13 +67,13 @@ import java.util.Map;
  * client/server mixing).
  */
 public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
-    private static ResourceLocation TEXTURE = Constants.modLoc("textures/gui/sequencer.png");
-    private static ResourceLocation TEXTURE_2 = Constants.modLoc("textures/gui/sequencer_page.png");
-    private static ResourceLocation INVENTORY = Constants.modLoc("textures/gui/inventory_overlay.png");
-    private static ResourceLocation CENTER = Constants.modLoc("textures/gui/center_pieces.png");
-    private static ResourceLocation SPIRAL = Constants.modLoc("textures/gui/dna_spiral.png");
-    private static ResourceLocation SYNTH = Constants.modLoc("textures/gui/synth_page.png");
-    private static ResourceLocation EDIT = Constants.modLoc("textures/gui/edit_page.png");
+    private static Identifier TEXTURE = Constants.modLoc("textures/gui/sequencer.png");
+    private static Identifier TEXTURE_2 = Constants.modLoc("textures/gui/sequencer_page.png");
+    private static Identifier INVENTORY = Constants.modLoc("textures/gui/inventory_overlay.png");
+    private static Identifier CENTER = Constants.modLoc("textures/gui/center_pieces.png");
+    private static Identifier SPIRAL = Constants.modLoc("textures/gui/dna_spiral.png");
+    private static Identifier SYNTH = Constants.modLoc("textures/gui/synth_page.png");
+    private static Identifier EDIT = Constants.modLoc("textures/gui/edit_page.png");
     ProgressWidget progressWidget;
     TextScrollBox textScrollBox;
     TextScrollBox isolatedTextScrollBox;
@@ -91,14 +104,12 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
     public GeneHolder slider;
 
     public SequencerScreen(SequencerMenu processorMenu, Inventory inventory, Component component) {
-        super(processorMenu, inventory, component);
+        super(processorMenu, inventory, component, 351, 199);
         inventoryLabelY = -8200;
         titleLabelY = -8200;
-        imageHeight = 199;
-        imageWidth = 351;
         // Pre-existing client/server mixing: reads the block entity from the client level.
         dinoData = ((SequencerBlockEntity) Minecraft.getInstance().level
-                .getBlockEntity(processorMenu.getPos())).getDinoData();
+                .getBlockEntity(processorMenu.pos())).getDinoData();
         RandomSource random = RandomSource.create();
         for (int i = 0; i < this.ringModifiers.length; i++) {
             this.ringModifiers[i] = random.nextFloat() * 0.5F + 0.25F;
@@ -132,21 +143,35 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
             return (getMenu().getDataSlot(0)) / (float) getMenu().getDataSlot(1);
         }, true, false) {
             @Override
-            public boolean mouseClicked(double $$0, double $$1, int $$2) {
+            public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
                 return false;
+            }
+
+            /**
+             * Takes the pointer only on the Sequence tab, the one tab that draws the bar, so a
+             * widget under it on another tab gets the click. 26.2
+             * {@code ContainerEventHandler.mouseClicked} ends a click at the first child under the
+             * pointer, and this bar is the first child: on the Edit tab it would end every click
+             * on the right part of the lowest DNA sliders whenever 6 or more show. The tooltip
+             * does not use this test; it follows {@code isHovered}, which the Sequence tab's draw
+             * sets.
+             */
+            @Override
+            public boolean isMouseOver(double mouseX, double mouseY) {
+                return currentTab == TAB_SEQUENCE && super.isMouseOver(mouseX, mouseY);
             }
         };
         this.addWidget(progressWidget);
         listWidget = new ScrollingButtonListWidget<>(this, leftPos + 36, topPos + 42, 150, 102, Component.empty()) {
             @Override
-            protected void renderBackground(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+            protected void renderBackground(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
                 SequencerScreen.drawBorder(pGuiGraphics, getX(), getY(), this.width, this.height, Constants.BORDER_COLOR, 1);
                 pGuiGraphics.fill(getX() + 1, getY() + 1, getX() + this.width - 1, getY() + this.height - 1, 0xCF0F2234);
             }
         };
         isolatedWidget = new ScrollingButtonListWidget<>(this, leftPos + 36, topPos + 42, 150, 102, Component.empty()) {
             @Override
-            protected void renderBackground(GuiGraphics pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
+            protected void renderBackground(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
                 SequencerScreen.drawBorder(pGuiGraphics, getX(), getY(), this.width, this.height, Constants.BORDER_COLOR, 1);
                 pGuiGraphics.fill(getX() + 1, getY() + 1, getX() + this.width - 1, getY() + this.height - 1, 0xCF0F2234);
             }
@@ -168,16 +193,18 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         dnaSliderMain.setConsumer((slider, selected) -> {
             if (selected) {
                 entityList.clearButtons();
-                if (menu.storageSlot.getItem().hasTag()) {
-                    menu.storageSlot.getItem().getTag().getAllKeys().forEach(
+                if (menu.storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
+                    // read only: component values are shared between stack copies
+                    DiskStorage storage = DiskStorage.fromStack(menu.storageSlot.getItem());
+                    storage.keys().forEach(
                             key -> {
-                                DNAData dnaData = DNAData.loadFromNBT(menu.storageSlot.getItem().getTag().getCompound(key));
+                                DNAData dnaData = storage.get(key);
                                 if (BuiltInRegistries.ENTITY_TYPE.getKey(dnaData.getEntityType()).getNamespace().equals(Constants.MODID)) {
                                     EntityWidget entityWidget = new EntityWidget(leftPos + 233, topPos + 25, 107, 20, dnaData, (button, selected2) -> {
                                         slider.setEntityType(dnaData.getEntityType());
                                         slider.setDNAData(dnaData);
                                         dinoData.setBaseDino(dnaData.getEntityType());
-                                        sequencingDino = (LivingEntity) dnaData.getEntityType().create(Minecraft.getInstance().level);
+                                        sequencingDino = (LivingEntity) createPreview(dnaData.getEntityType());
                                         entityList.children().forEach(child -> {
                                             EntityWidget entityWidget1 = (EntityWidget) child;
                                             if (button != entityWidget1) {
@@ -212,10 +239,12 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         DNASlider.OnClick onClick = (slider, selected) -> {
             if (selected) {
                 entityList.clearButtons();
-                if (menu.storageSlot.getItem().hasTag()) {
-                    menu.storageSlot.getItem().getTag().getAllKeys().forEach(
+                if (menu.storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
+                    // read only: component values are shared between stack copies
+                    DiskStorage storage = DiskStorage.fromStack(menu.storageSlot.getItem());
+                    storage.keys().forEach(
                             key -> {
-                                DNAData dnaData = DNAData.loadFromNBT(menu.storageSlot.getItem().getTag().getCompound(key));
+                                DNAData dnaData = storage.get(key);
                                 if (!BuiltInRegistries.ENTITY_TYPE.getKey(dnaData.getEntityType()).getNamespace().equals(Constants.MODID)) {
                                     EntityWidget entityWidget = new EntityWidget(leftPos + 233, topPos + 25, 107, 20, dnaData, (button, selected2) -> {
                                         slider.setEntityType(dnaData.getEntityType());
@@ -269,7 +298,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 .pos(leftPos + (imageWidth / 2) - 50, topPos + 20)
                 .build());
         beginButton.setMessageConsumer(button -> {
-            return ((SequencerBlockEntity) Minecraft.getInstance().level.getBlockEntity(menu.getPos())).isSynthesizing();
+            return ((SequencerBlockEntity) Minecraft.getInstance().level.getBlockEntity(menu.pos())).isSynthesizing();
         });
         int index = 0;
         int geneSize = GeneInit.GENES.getRegistrar().getIds().size();
@@ -311,15 +340,17 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
     }
 
     @Override
-    public boolean mouseDragged(double pMouseX, double pMouseY, int pButton, double pDragX, double pDragY) {
-        if (this.getFocused() != null && this.isDragging() && pButton == 0 && this.getFocused().mouseDragged(pMouseX, pMouseY, pButton, pDragX, pDragY)) {
+    public boolean mouseDragged(MouseButtonEvent event, double pDragX, double pDragY) {
+        if (this.getFocused() != null && this.isDragging() && event.button() == 0 && this.getFocused().mouseDragged(event, pDragX, pDragY)) {
             return true;
         }
-        return super.mouseDragged(pMouseX, pMouseY, pButton, pDragX, pDragY);
+        return super.mouseDragged(event, pDragX, pDragY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int buttonCode) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
         if (showInventory()) {
             if (mouseX < leftPos + 87 || mouseX > leftPos + imageWidth - 87 || mouseY < topPos + 31 || mouseY > topPos + imageHeight - 31) {
                 this.menu.inventorySlots.forEach(slot -> slot.setActive(false));
@@ -341,7 +372,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 if (currentTab == TAB_SYNTH) {
                     enableSynthScreen();
                 }
-                return super.mouseClicked(mouseX, mouseY, buttonCode);
+                return super.mouseClicked(event, doubleClick);
             }
         }
         if (currentTab == TAB_SEQUENCE) {
@@ -403,7 +434,22 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
             Minecraft.getInstance().gameMode.handleInventoryButtonClick(
                     getMenu().containerId, SequencerMenu.MenuButton.SYNTH_TAB.getId());
         }
-        return super.mouseClicked(mouseX, mouseY, buttonCode);
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /**
+     * Returns no child while a slot is under the pointer, so the slot takes the click, as on
+     * 1.20.1. 26.2 {@code ContainerEventHandler.mouseClicked} ends the click at the first child
+     * under the pointer even when that child ignores it, and the slot is then never clicked:
+     * {@code entityList} covers the Synthesis tab's Bone Matter and Plant Matter squares. Only
+     * active slots count as hovered, and the Edit tab has none, so its sliders and dinosaur list
+     * keep their clicks. The scroll wheel uses the same lookup, so a scroll over a slot does not
+     * reach a widget.
+     */
+    @Override
+    public Optional<GuiEventListener> getChildAt(double mouseX, double mouseY) {
+        // Vanilla field behind NeoForge's getHoveredSlot(); common compiles against vanilla.
+        return hoveredSlot != null ? Optional.empty() : super.getChildAt(mouseX, mouseY);
     }
 
     private void enableAdvanced() {
@@ -440,7 +486,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
      * while it is open. The nine branches were byte-identical apart from the slot group.
      */
     @Override
-    protected void slotClicked(Slot clickedSlot, int slotId, int mouseButton, ClickType clickType) {
+    protected void slotClicked(Slot clickedSlot, int slotId, int mouseButton, ContainerInput clickType) {
         if (clickedSlot == getMenu().storageDisplaySlot) {
             toggleSlotExclusive(getMenu().storageSlot,
                     getMenu().dnaInputSlot, getMenu().emptyVialOutputSlot);
@@ -569,28 +615,34 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
 
     }
 
+    /**
+     * The dimmed background (super), the frame, the turning rings and the open tab. The tab's
+     * widgets are drawn here too, so they sit under the slots, as on 1.20.1.
+     */
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
-        guiGraphics.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks);
         x = this.leftPos;
         y = (this.height - this.imageHeight) / 2;
-        guiGraphics.blit(TEXTURE, x, y, 0, 0, imageWidth, imageHeight, 351, 398);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, 0, imageWidth, imageHeight, 351, 398);
         int ringStartX = (this.imageWidth - RING_SIZE) / 2;
         int ringStartY = (this.imageHeight - RING_SIZE) / 2;
+        // 1.20.1 Minecraft.getFrameTime(): the partial tick of the running game, not this method's frame delta.
+        float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         for (int ring = 0; ring < 5; ring++) {
             int u = (ring % 3) * RING_SIZE;
             int v = (ring / 3) * RING_SIZE;
 
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(this.leftPos, this.topPos, 0);
-            guiGraphics.pose().translate(this.imageWidth / 2F, this.imageHeight / 2F, 0);
-            guiGraphics.pose().mulPose(Axis.ZP.rotationDegrees((minecraft.player.tickCount + minecraft.getFrameTime()) * (ring % 2 == 0 ? 1 : -1) * this.ringModifiers[ring] + 0.5F));
-            guiGraphics.pose().translate(-this.imageWidth / 2F, -this.imageHeight / 2F, 0);
-            guiGraphics.blit(CENTER, ringStartX, ringStartY, u, v, RING_SIZE, RING_SIZE, 525, 350);
-            guiGraphics.pose().popPose();
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().translate(this.leftPos, this.topPos);
+            guiGraphics.pose().translate(this.imageWidth / 2F, this.imageHeight / 2F);
+            guiGraphics.pose().rotate(Mth.DEG_TO_RAD * ((minecraft.player.tickCount + partialTick) * (ring % 2 == 0 ? 1 : -1) * this.ringModifiers[ring] + 0.5F));
+            guiGraphics.pose().translate(-this.imageWidth / 2F, -this.imageHeight / 2F);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, CENTER, ringStartX, ringStartY, u, v, RING_SIZE, RING_SIZE, 525, 350);
+            guiGraphics.pose().popMatrix();
         }
-        guiGraphics.blit(CENTER, this.leftPos + (this.imageWidth - 63) / 2, this.topPos + (this.imageHeight - 63) / 2, RING_SIZE * 2, RING_SIZE, 63, 63, 525, 350);
-        guiGraphics.blit(TEXTURE, x, y, 0, imageHeight, imageWidth, imageHeight, 351, 398);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, CENTER, this.leftPos + (this.imageWidth - 63) / 2, this.topPos + (this.imageHeight - 63) / 2, RING_SIZE * 2, RING_SIZE, 63, 63, 525, 350);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0, imageHeight, imageWidth, imageHeight, 351, 398);
         switch (currentTab) {
             case TAB_SEQUENCE:
                 renderSequenceScreen(guiGraphics, partialTicks, mouseX, mouseY);
@@ -609,72 +661,78 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         }
     }
 
-    public void renderSequenceScreen(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
-        Component text = Component.translatable("button." + Constants.MODID + ".regular");
-        int textWidth = this.font.width(text);
-        guiGraphics.drawString(this.font, Component.translatable("button." + Constants.MODID + ".regular"), this.leftPos + 174 - textWidth, this.topPos + 22, 0xFFFFFFFF);
-        guiGraphics.drawString(this.font, Component.translatable("button." + Constants.MODID + ".isolated"), this.leftPos + 180, this.topPos + 22, 0xFFFFFFFF);
-
-        guiGraphics.blit(TEXTURE_2, x, y, 0, 0, imageWidth, imageHeight, 472, 199);
-        progressWidget.render(guiGraphics, mouseX, mouseY, partialTicks);
+    public void renderSequenceScreen(GuiGraphicsExtractor guiGraphics, float partialTicks, int mouseX, int mouseY) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_2, x, y, 0, 0, imageWidth, imageHeight, 472, 199);
+        progressWidget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         if (showInventory()) {
             guiGraphics.enableScissor(this.leftPos, this.topPos, this.leftPos + 87, this.topPos + height);
         }
-        listWidget.render(guiGraphics, mouseX, mouseY, partialTicks);
-        isolatedWidget.render(guiGraphics, mouseX, mouseY, partialTicks);
+        listWidget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        isolatedWidget.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         if (showInventory()) {
             guiGraphics.disableScissor();
             guiGraphics.enableScissor(this.leftPos + 261, this.topPos, this.leftPos + width, this.topPos + height);
         }
-        textScrollBox.render(guiGraphics, mouseX, mouseY, partialTicks);
-        isolatedTextScrollBox.render(guiGraphics, mouseX, mouseY, partialTicks);
-        if (selectedDino != null) {
-            InventoryScreen.renderEntityInInventory(guiGraphics, this.leftPos + 270, this.topPos + 68, 10, new Quaternionf().rotateZ((float) Math.PI).rotateY(minecraft.level.getGameTime() * 5f * (float) (Math.PI / 180f)), null, selectedDino);
-        }
+        textScrollBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        isolatedTextScrollBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         if (showInventory()) {
             guiGraphics.disableScissor();
             guiGraphics.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
-            guiGraphics.blit(INVENTORY, x, y, 0, 0, imageWidth, imageHeight, 351, 199);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0, 0, imageWidth, imageHeight, 351, 199);
+        }
+        // The labels and the turning dinosaur come after the inventory dim and overlay: on 1.20.1
+        // depth kept them in front of both (P76). Nothing above overlaps the labels, and the dinosaur
+        // still comes after the text boxes it overlaps.
+        Component text = Component.translatable("button." + Constants.MODID + ".regular");
+        int textWidth = this.font.width(text);
+        guiGraphics.text(this.font, Component.translatable("button." + Constants.MODID + ".regular"), this.leftPos + 174 - textWidth, this.topPos + 22, 0xFFFFFFFF);
+        guiGraphics.text(this.font, Component.translatable("button." + Constants.MODID + ".isolated"), this.leftPos + 180, this.topPos + 22, 0xFFFFFFFF);
+        if (selectedDino != null) {
+            if (showInventory()) {
+                guiGraphics.enableScissor(this.leftPos + 261, this.topPos, this.leftPos + width, this.topPos + height);
+            }
+            extractEntity(guiGraphics, this.leftPos + 270, this.topPos + 68, 10, new Quaternionf().rotateZ((float) Math.PI).rotateY(minecraft.level.getGameTime() * 5f * (float) (Math.PI / 180f)), selectedDino);
+            if (showInventory()) {
+                guiGraphics.disableScissor();
+            }
         }
     }
 
-    public void renderEditScreen(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
+    public void renderEditScreen(GuiGraphicsExtractor guiGraphics, float partialTicks, int mouseX, int mouseY) {
         drawBorder(guiGraphics, leftPos + 105, topPos + 24, 222 - 106 + 2, 101, Constants.BORDER_COLOR, 1);
         guiGraphics.fill(leftPos + 106, topPos + 25, leftPos + 222, topPos + 123, 0xCF193B59);
         if (sequencingDino != null) {
-            guiGraphics.enableScissor(leftPos + 105, topPos + 25, leftPos + 222, topPos + 123);
             ((Dinosaur) sequencingDino).setDinoData(dinoData);
-            InventoryScreen.renderEntityInInventory(guiGraphics, leftPos + 105 + 55, topPos + 25 + 90, 18, new Quaternionf().rotateZ((float) Math.PI).rotateY(90), null, sequencingDino);
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(0, 0, 10);
-            InventoryScreen.renderEntityInInventory(guiGraphics, leftPos + 105 + 70 + 5, topPos + 25 + 90 + 2, 18, new Quaternionf().rotateZ((float) Math.PI).rotateY(135), null, Minecraft.getInstance().player);
-            guiGraphics.pose().popPose();
-            guiGraphics.disableScissor();
+            // The dinosaur and the player share one texture and depth buffer, so they hide each other
+            // by depth as on 1.20.1 (P75). The box is the 1.20.1 scissor window; the player is 10 units
+            // nearer, as 1.20.1 moved it.
+            extractEntityGroup(new GuiEntityGroupRenderState(List.of(
+                    new GuiEntityGroupRenderState.Entry(previewRenderState(sequencingDino), leftPos + 105 + 55, topPos + 25 + 90, 0,
+                            new Quaternionf().rotateZ((float) Math.PI).rotateY(90)),
+                    new GuiEntityGroupRenderState.Entry(previewRenderState(Minecraft.getInstance().player), leftPos + 105 + 70 + 5, topPos + 25 + 90 + 2, 10,
+                            new Quaternionf().rotateZ((float) Math.PI).rotateY(135))),
+                    leftPos + 105, topPos + 25, leftPos + 222, topPos + 123, 18));
         }
         guiGraphics.fill(leftPos + 106, topPos + 136, leftPos + 339, topPos + 176, 0xCF0F2234);
         drawBorder(guiGraphics, leftPos + 105, topPos + 135, 339 - 106 + 2, 42, Constants.BORDER_COLOR, 1);
-        guiGraphics.blit(EDIT, leftPos, topPos, 0, 0, 351, 199, 351, 199);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, EDIT, leftPos, topPos, 0, 0, 351, 199, 351, 199);
     }
 
-    public void renderBasicEditScreen(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
+    public void renderBasicEditScreen(GuiGraphicsExtractor guiGraphics, float partialTicks, int mouseX, int mouseY) {
         drawBorder(guiGraphics, leftPos + 232, topPos + 24, 109, 100, Constants.BORDER_COLOR, 1);
         guiGraphics.fill(leftPos + 233, topPos + 25, leftPos + 340, topPos + 123, 0xCF0F2234);
-        dNASliders.forEach(dnaSlider -> dnaSlider.render(guiGraphics, mouseX, mouseY, partialTicks));
-        entityList.render(guiGraphics, mouseX, mouseY, partialTicks);
-        guiGraphics.drawCenteredString(this.font, Component.literal("Advanced"), leftPos + 49, topPos + 10, 0xFFFFFFFF);
+        dNASliders.forEach(dnaSlider -> dnaSlider.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks));
+        entityList.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
+        guiGraphics.centeredText(this.font, Component.literal("Advanced"), leftPos + 49, topPos + 10, 0xFFFFFFFF);
     }
 
-    public void renderSynthScreen(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
-        guiGraphics.blit(SYNTH, x, y, 0, 0, imageWidth, imageHeight, 479, 199);
-        guiGraphics.drawCenteredString(this.font, Component.literal("Water"), leftPos + 58, topPos + 58, 16777215);
-        guiGraphics.drawCenteredString(this.font, Component.literal("Bone Matter"), leftPos + 58 + 236, topPos + 58, 16777215);
-        guiGraphics.drawCenteredString(this.font, Component.literal("Plant Matter"), leftPos + 58 + 236, topPos + 58 + 70, 16777215);
-        guiGraphics.drawCenteredString(this.font, Component.literal("Sugar"), leftPos + 58, topPos + 58 + 70, 16777215);
+    public void renderSynthScreen(GuiGraphicsExtractor guiGraphics, float partialTicks, int mouseX, int mouseY) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x, y, 0, 0, imageWidth, imageHeight, 479, 199);
         float percent = getMenu().getDataSlot(6) / (float) getMenu().getDataSlot(9);
         int yOffset = Mth.floor(128 - (128 * percent));
-        guiGraphics.blit(SYNTH, x + (imageWidth / 2) - 64, y + (imageHeight / 2) - 63 + yOffset, 351, yOffset, 128, Mth.floor(128 * percent), 479, 199);
-        guiGraphics.blit(SYNTH, x + 159, y + 171, 351, 136, Mth.floor(33 * percent), 11, 479, 199);
-        beginButton.render(guiGraphics, mouseX, mouseY, partialTicks);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x + (imageWidth / 2) - 64, y + (imageHeight / 2) - 63 + yOffset, 351, yOffset, 128, Mth.floor(128 * percent), 479, 199);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x + 159, y + 171, 351, 136, Mth.floor(33 * percent), 11, 479, 199);
+        beginButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         this.renderSynthIngredientBar(guiGraphics, leftPos + 9, topPos + 68, menu.getDataSlot(2) / (float) menu.getDataSlot(8));
         this.renderSynthIngredientBar(guiGraphics, leftPos + 9, topPos + 68 + 70, menu.getDataSlot(4) / (float) menu.getDataSlot(7));
         this.renderSynthIngredientBar(guiGraphics, leftPos + 9 + 236, topPos + 68, menu.getDataSlot(3) / (float) menu.getDataSlot(7));
@@ -685,16 +743,22 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         if (showInventory()) {
             guiGraphics.disableScissor();
             guiGraphics.fillGradient(0, 0, this.width, this.height, -1072689136, -804253680);
-            guiGraphics.blit(INVENTORY, x, y, 0, 0, imageWidth, imageHeight, imageWidth, 199);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0, 0, imageWidth, imageHeight, imageWidth, 199);
         }
+        // The labels come after the inventory dim and overlay: on 1.20.1 depth kept them in front of
+        // both (P76). Nothing drawn earlier in this tab overlaps them.
+        guiGraphics.centeredText(this.font, Component.literal("Water"), leftPos + 58, topPos + 58, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, Component.literal("Bone Matter"), leftPos + 58 + 236, topPos + 58, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, Component.literal("Plant Matter"), leftPos + 58 + 236, topPos + 58 + 70, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, Component.literal("Sugar"), leftPos + 58, topPos + 58 + 70, 0xFFFFFFFF);
     }
 
-    public void renderAdvancedEditScreen(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
-        geneButtons.forEach(geneButton -> geneButton.render(guiGraphics, mouseX, mouseY, partialTicks));
-        guiGraphics.drawCenteredString(this.font, Component.literal("Basic"), leftPos + 49, topPos + 10, 0xFFFFFFFF);
+    public void renderAdvancedEditScreen(GuiGraphicsExtractor guiGraphics, float partialTicks, int mouseX, int mouseY) {
+        geneButtons.forEach(geneButton -> geneButton.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks));
+        guiGraphics.centeredText(this.font, Component.literal("Basic"), leftPos + 49, topPos + 10, 0xFFFFFFFF);
         if (selectedGene != null) {
-            guiGraphics.drawCenteredString(this.font, selectedGene.getTooltip(), leftPos + 285, topPos + 25, 0xFFFFFFFF);
-            ((AbstractWidget) slider).render(guiGraphics, mouseX, mouseY, partialTicks);
+            guiGraphics.centeredText(this.font, selectedGene.getTooltip(), leftPos + 285, topPos + 25, 0xFFFFFFFF);
+            ((AbstractWidget) slider).extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         }
     }
 
@@ -710,37 +774,42 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 getMenu().dnaTestTubeOutputSlot.isActive();
     }
 
+    /** The tab titles go after the slots and under the carried item, as 1.20.1 drew them after its container pass. */
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
 
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui_tab." + Constants.MODID + ".sequence"), leftPos + 131, topPos + 5, 16777215);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui_tab." + Constants.MODID + ".edit"), leftPos + 215, topPos + 5, 16777215);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("gui_tab." + Constants.MODID + ".synthesis"), leftPos + 304, topPos + 5, 16777215);
-        progressWidget.setTooltip(Tooltip.create((Component.literal(StringUtil.formatTickDuration(Mth.floor(getMenu().getDataSlot(1) - (progressWidget.progress.get() * getMenu().getDataSlot(1))))))));
-        this.renderTooltip(guiGraphics, mouseX, mouseY);
+        super.extractContents(guiGraphics, mouseX, mouseY, partialTick);
+        guiGraphics.centeredText(this.font, Component.translatable("gui_tab." + Constants.MODID + ".sequence"), leftPos + 131, topPos + 5, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, Component.translatable("gui_tab." + Constants.MODID + ".edit"), leftPos + 215, topPos + 5, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, Component.translatable("gui_tab." + Constants.MODID + ".synthesis"), leftPos + 304, topPos + 5, 0xFFFFFFFF);
+        progressWidget.setTooltip(Tooltip.create((Component.literal(StringUtil.formatTickDuration(Mth.floor(getMenu().getDataSlot(1) - (progressWidget.progress.get() * getMenu().getDataSlot(1))), SharedConstants.TICKS_PER_SECOND)))));
     }
 
-    public static void drawBorder(GuiGraphics guiGraphics, int x, int y, int width, int height, int color, int thickness) {
+    /** Draws a frame of {@code thickness} pixels just inside the given rectangle. */
+    public static void drawBorder(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height, int color, int thickness) {
         guiGraphics.fill(x, y, x + width, y + thickness, color);
         guiGraphics.fill(x, y, x + thickness, y + height, color);
         guiGraphics.fill(x + width - thickness, y, x + width, y + height, color);
         guiGraphics.fill(x, y + height - thickness, x + width, y + height, color);
     }
 
-    public static void fill(GuiGraphics guiGraphics, int x, int y, int width, int height, int color) {
+    /** Fills the rectangle at ({@code x}, {@code y}) with the given width and height. */
+    public static void fill(GuiGraphicsExtractor guiGraphics, int x, int y, int width, int height, int color) {
         guiGraphics.fill(x, y, x + width, y + height, color);
     }
 
     @Override
     protected void containerTick() {
-        if (getMenu().storageSlot.getItem().hasTag()) {
-            if (getMenu().storageSlot.getItem().getTag().getAllKeys().size() != listWidget.size()) {
+        if (getMenu().storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
+            // read only: component values are shared between stack copies
+            DiskStorage storage = DiskStorage.fromStack(getMenu().storageSlot.getItem());
+            if (storage.keys().size() != listWidget.size()) {
                 listWidget.clearButtons();
-                getMenu().storageSlot.getItem().getTag().getAllKeys().forEach(key -> {
+                storage.keys().forEach(key -> {
                     listWidget.addButton(new SequenceDataDisplayWidget(0, 0, 120, 14, () -> getMenu().storageSlot.getItem(), key, (button, selected) -> {
                         if (selected) {
-                            DNAData data = DNAData.loadFromNBT(getMenu().storageSlot.getItem().getTag().getCompound(button.getValue()));
+                            // read only: component values are shared between stack copies
+                            DNAData data = DiskStorage.fromStack(getMenu().storageSlot.getItem()).getOrMissing(button.getValue());
                             textScrollBox.setText(List.of(
                                             data.getFormattedType().withStyle(ChatFormatting.GOLD),
                                             Component.literal("Time Period").withStyle(ChatFormatting.UNDERLINE),
@@ -749,7 +818,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                                             Component.literal("Apple")
                                     )
                             );
-                            selectedDino = (LivingEntity) DNAData.loadFromNBT(getMenu().storageSlot.getItem().getTag().getCompound(button.getValue())).getEntityType().create(Minecraft.getInstance().level);
+                            selectedDino = (LivingEntity) createPreview(data.getEntityType());
                             listWidget.getButtons().forEach(b -> {
                                 if (b != button) {
                                     ((SequenceDataDisplayWidget) b).selected = false;
@@ -808,14 +877,16 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
 
     public void buildGeneIsolationMap() {
         isolatedWidget.clearButtons();
-        if (!getMenu().storageSlot.getItem().hasTag()) {
+        if (!getMenu().storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
             return;
         }
+        // read only: component values are shared between stack copies
+        DiskStorage storage = DiskStorage.fromStack(getMenu().storageSlot.getItem());
         GeneInit.GENES.getRegistrar().forEach(gene -> {
             double totalPercent = 0;
             String geneInfo = ProjectNublar.checkReplace(gene.name()) + " ";
-            for (String key : getMenu().storageSlot.getItem().getTag().getAllKeys()) {
-                DNAData data = DNAData.loadFromNBT(getMenu().storageSlot.getItem().getTag().getCompound(key));
+            for (String key : storage.keys()) {
+                DNAData data = storage.get(key);
                 if (Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList().contains(data.getEntityType())) {
                     totalPercent += data.getDnaPercentage();
                 }
@@ -826,8 +897,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                     if (selected) {
                         List<Component> dinoDnas = new ArrayList<>();
                         List<EntityType<?>> entities = new ArrayList<>(Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList());
-                        for (String key : getMenu().storageSlot.getItem().getTag().getAllKeys()) {
-                            DNAData data = DNAData.loadFromNBT(getMenu().storageSlot.getItem().getTag().getCompound(key));
+                        // read only: component values are shared between stack copies
+                        DiskStorage current = DiskStorage.fromStack(getMenu().storageSlot.getItem());
+                        for (String key : current.keys()) {
+                            DNAData data = current.get(key);
                             if (Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList().contains(data.getEntityType())) {
                                 entities.remove(data.getEntityType());
                                 dinoDnas.add(data.getFormattedType().append(" ").append(data.getFormattedDNANoDescriptor()));
@@ -851,31 +924,32 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         });
     }
 
-    public void renderSynthIngredientBar(GuiGraphics guiGraphics, int x, int y, float percent) {
-        guiGraphics.blit(SYNTH, x, y, 351, 128, Mth.floor(98 * percent), 8, 479, 199);
+    public void renderSynthIngredientBar(GuiGraphicsExtractor guiGraphics, int x, int y, float percent) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x, y, 351, 128, Mth.floor(98 * percent), 8, 479, 199);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
         if (currentTab == TAB_EDIT) {
             this.menu.sendUpdate(dinoData);
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     public void calculateSliders() {
         activeSliders = 3;
-        if (dinoData.getBaseDino() != EntityType.PIG) {
+        if (dinoData.getBaseDino() != EntityTypes.PIG) {
             DNASlider slider = dNASliders.get(0);
             ItemStack stack = menu.storageSlot.getItem();
-            if (stack.hasTag()) {
-                DNAData data = DNAData.loadFromNBT(stack.getTag().getCompound(DNAData.createStorageKey(dinoData.getBaseDino(), null)));
+            if (stack.has(DataComponentInit.DISK_STORAGE.get())) {
+                // read only: component values are shared between stack copies
+                DNAData data = DiskStorage.fromStack(stack).getOrMissing(DNAData.createStorageKey(dinoData.getBaseDino(), null));
                 slider.setDNAData(data);
                 double value = dinoData.getEntityPercentage(new DinoData.EntityInfo(dinoData.getBaseDino(), null));
                 slider.setValue(value, true);
                 slider.setEntityType(dinoData.getBaseDino());
                 slider.active = true;
-                sequencingDino = (LivingEntity) data.getEntityType().create(Minecraft.getInstance().level);
+                sequencingDino = (LivingEntity) createPreview(data.getEntityType());
                 activeSliders = Mth.floor((data.getDnaPercentage() - 0.5d) / (0.5 / 6)) + 3;
             }
 
@@ -900,7 +974,8 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                     if (slider.getEntityType() == null && shouldAdd) {
                         slider.setEntityType(entry.getKey().type());
                         slider.setValue(entry.getValue(), true);
-                        DNAData data = DNAData.loadFromNBT(menu.storageSlot.getItem().getTag().getCompound(DNAData.createStorageKey(entry.getKey().type(), entry.getKey().variant())));
+                        // read only: component values are shared between stack copies
+                        DNAData data = DiskStorage.fromStack(menu.storageSlot.getItem()).getOrMissing(DNAData.createStorageKey(entry.getKey().type(), entry.getKey().variant()));
                         slider.setDNAData(data);
                         slider.active = true;
                         shouldAdd = false;
@@ -908,6 +983,59 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 }
             }
         }
+    }
+
+    /**
+     * Creates a preview entity in the client level. Like 1.20.1 {@code EntityType.create(Level)},
+     * only the type's feature flags are checked: 26.2's {@code create(Level, EntitySpawnReason)}
+     * would also refuse a monster on Peaceful.
+     *
+     * <p>The preview gets the id -1, as vanilla's spawner display entity does
+     * ({@code BaseSpawner.SET_DISPLAY_ENTITY_ID}). A 26.2 entity takes its id from
+     * {@code Level.getNextEntityId()}, which is 0 on the client (only the server hands out ids),
+     * and {@code getId()} throws on 0. The renderer reads the id of every living entity it draws.
+     */
+    private @Nullable Entity createPreview(EntityType<?> type) {
+        Level level = this.minecraft.level;
+        if (!type.isEnabled(level.enabledFeatures())) {
+            return null;
+        }
+        Entity entity = type.create(level, new EntitySpawnRequest(EntitySpawnReason.LOAD, true));
+        if (entity != null) {
+            entity.setId(-1);
+        }
+        return entity;
+    }
+
+    /**
+     * Draws a living entity as 1.20.1 {@code InventoryScreen.renderEntityInInventory} did: its feet
+     * at ({@code x}, {@code y}), {@code scale} GUI pixels per block, turned by {@code pose}. 26.2
+     * draws a GUI entity into a texture of its own; here that texture covers the whole screen, so
+     * only the current scissor cuts the entity, as before. One such entity per frame: a second
+     * {@code graphics.entity} call would reuse the same texture ({@link GuiEntityGroupRenderState}).
+     */
+    private void extractEntity(GuiGraphicsExtractor graphics, int x, int y, int scale, Quaternionf pose, LivingEntity entity) {
+        Vector3f feet = new Vector3f((x - this.width / 2.0F) / scale, (y - this.height / 2.0F) / scale, 0.0F);
+        graphics.entity(previewRenderState(entity), scale, feet, pose, null, 0, 0, this.width, this.height);
+    }
+
+    /**
+     * Adds a group of entities to this frame. {@code GuiGraphicsExtractor} has no public method for a
+     * mod's picture-in-picture state, but a screen extracts into the game's one GUI render state
+     * ({@code Minecraft} gives {@code gameRenderState().guiRenderState} to {@code Gui}, which builds
+     * the screen's extractor on it), and {@code graphics.entity} adds its state there the same way.
+     */
+    private void extractEntityGroup(GuiEntityGroupRenderState group) {
+        this.minecraft.gameRenderer.gameRenderState().guiRenderState.addPicturesInPictureState(group);
+    }
+
+    /** The entity's render state as 1.20.1 drew screen entities: no shadow, no outline, full light. */
+    private EntityRenderState previewRenderState(LivingEntity entity) {
+        EntityRenderState renderState = this.minecraft.getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1.0F);
+        renderState.shadowPieces.clear();
+        renderState.outlineColor = 0;
+        renderState.lightCoords = LightCoordsUtil.FULL_BRIGHT;
+        return renderState;
     }
 
     public int leftPos() {

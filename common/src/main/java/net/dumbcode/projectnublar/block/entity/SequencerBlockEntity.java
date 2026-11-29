@@ -1,26 +1,29 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import earth.terrarium.botarium.common.energy.base.BotariumEnergyBlock;
-import earth.terrarium.botarium.common.energy.impl.InsertOnlyEnergyContainer;
-import earth.terrarium.botarium.common.energy.impl.WrappedBlockEnergyContainer;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
+import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
+import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -29,10 +32,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 
 /**
  * The DNA sequencer machine. It has three concerns, ticked in this order on the server:
@@ -49,7 +54,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * contracts. Container slot indices 0–8 and ContainerData indices 0–9 are frozen menu contracts.
  */
 public class SequencerBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BotariumEnergyBlock<WrappedBlockEnergyContainer> {
+        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
 
     // Container slot indices (frozen contract with SequencerMenu).
     public static final int SLOT_STORAGE = 0;
@@ -138,7 +143,15 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
     private DinoData dinoData = new DinoData();
     private boolean isSynthesizing = false;
     private int synthTime = 0;
-    private WrappedBlockEnergyContainer energyContainer;
+    /** Insert-only buffer; a change updates and syncs this block entity, as 1.20.1 did on every insert. */
+    private final EnergyStorage energyStorage = new DefaultEnergyStorage(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, 0) {
+        @Override
+        public void setChanged() {
+            if (getLevel() != null) {
+                updateBlock();
+            }
+        }
+    };
 
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
@@ -241,7 +254,7 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
     }
 
     public void tick(Level world, BlockPos pos, BlockState state, SequencerBlockEntity blockEntity) {
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             boolean shouldUpdate = false;
             shouldUpdate |= tickSequencing();
             shouldUpdate |= intakeWater();
@@ -260,15 +273,16 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
      * time, and ejects an empty vial when a sample completes.
      */
     private boolean tickSequencing() {
-        if (!storage.isEmpty() && !dnaInput.isEmpty() && dnaInput.hasTag()
+        if (!storage.isEmpty() && !dnaInput.isEmpty() && DNADataItem.hasSampleData(dnaInput)
                 && ((emptyVialOutput.isEmpty() || emptyVialOutput.is(dnaInput.getItem()))
                         || emptyVialOutput.getCount() < VIAL_OUTPUT_STACK_LIMIT)) {
             double currentPercent = 0;
-            DNAData dnaData = DNAData.loadFromNBT(dnaInput.getTag().getCompound("DNAData"));
+            DNAData dnaData = DNAData.fromStack(dnaInput);
             String storageName = dnaData.getStorageName();
-            DNAData storedDna = null;
-            if (storage.getOrCreateTag().contains(dnaData.getStorageName())) {
-                storedDna = DNAData.loadFromNBT(storage.getTag().getCompound(storageName));
+            // read only: component values are shared between stack copies
+            DiskStorage drive = DiskStorage.fromStack(storage);
+            DNAData storedDna = drive.get(storageName);
+            if (storedDna != null) {
                 currentPercent = storedDna.getDnaPercentage();
             }
             if (currentPercent < 1) {
@@ -281,9 +295,9 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
                     }
                     if (storedDna != null) {
                         DNAData combinedDna = DNAData.combineDNA(storedDna, dnaData);
-                        storage.getOrCreateTag().put(storageName, combinedDna.saveToNBT(new CompoundTag()));
+                        drive.with(storageName, combinedDna).saveTo(storage);
                     } else {
-                        storage.getOrCreateTag().put(storageName, dnaData.saveToNBT(new CompoundTag()));
+                        drive.with(storageName, dnaData).saveTo(storage);
                     }
 
                     dnaInput.shrink(1);
@@ -351,11 +365,11 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
     private boolean tickSynthesis() {
         if (isSynthesizing && canSynth()) {
             synthTime++;
-            getEnergyStorage().internalExtract(calculateEnergyConsumption(), true);
+            // TODO(BUG): 1.20.1 simulated the extract (simulate=true), so machines never use energy; fixing it is a machine-package change.
             if (synthTime > getMaxSynthTime()) {
                 synthTime = 0;
                 dnaTestTubeOutput = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-                dnaTestTubeOutput.getOrCreateTag().put(DINO_DATA_TAG, dinoData.toNBT());
+                dinoData.saveTo(dnaTestTubeOutput);
                 waterLevel -= SYNTH_WATER_COST;
                 boneMatterLevel -= SYNTH_RESOURCE_COST;
                 sugarLevel -= SYNTH_RESOURCE_COST;
@@ -380,63 +394,61 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
     }
 
     @Override
-    public WrappedBlockEnergyContainer getEnergyStorage() {
-        return energyContainer == null
-                ? this.energyContainer = new WrappedBlockEnergyContainer(
-                        this, new InsertOnlyEnergyContainer(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER))
-                : this.energyContainer;
+    public EnergyStorage getEnergyStorage() {
+        return energyStorage;
     }
 
     @Override
-    protected void saveData(CompoundTag tag) {
-        tag.put(STORAGE_TAG, storage.save(new CompoundTag()));
-        tag.put(DNA_INPUT_TAG, dnaInput.save(new CompoundTag()));
-        tag.put(EMPTY_VIAL_OUTPUT_TAG, emptyVialOutput.save(new CompoundTag()));
-        tag.put(WATER_TAG, water.save(new CompoundTag()));
-        tag.put(BONE_MATTER_TAG, boneMatter.save(new CompoundTag()));
-        tag.put(SUGAR_TAG, sugar.save(new CompoundTag()));
-        tag.put(PLANT_MATTER_TAG, plantMatter.save(new CompoundTag()));
-        tag.put(EMPTY_TUBE_INPUT_TAG, emptyTubeInput.save(new CompoundTag()));
-        tag.put(DNA_TEST_TUBE_OUTPUT_TAG, dnaTestTubeOutput.save(new CompoundTag()));
-        tag.putFloat(SEQUENCING_TIME_TAG, sequencingTime);
-        tag.putBoolean(HAS_COMPUTER_TAG, hasComputer);
-        tag.putBoolean(HAS_DOOR_TAG, hasDoor);
-        tag.putBoolean(HAS_SCREEN_TAG, hasScreen);
-        tag.putInt(WATER_LEVEL_TAG, waterLevel);
-        tag.putInt(BONE_MATTER_LEVEL_TAG, boneMatterLevel);
-        tag.putInt(SUGAR_LEVEL_TAG, sugarLevel);
-        tag.putInt(PLANT_MATTER_LEVEL_TAG, plantMatterLevel);
-        tag.put(DINO_DATA_TAG, dinoData.toNBT());
-        tag.putBoolean(IS_SYNTHESIZING_TAG, isSynthesizing);
-        tag.putInt(SYNTH_TIME_TAG, synthTime);
-        tag.put(COMPUTER_CHIP_TAG, computerChip.save(new CompoundTag()));
-        tag.put(TANK_TAG, tank.save(new CompoundTag()));
+    protected void saveData(ValueOutput output) {
+        SaveVersion.write(output);
+        output.store(STORAGE_TAG, ItemStack.OPTIONAL_CODEC, storage);
+        output.store(DNA_INPUT_TAG, ItemStack.OPTIONAL_CODEC, dnaInput);
+        output.store(EMPTY_VIAL_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, emptyVialOutput);
+        output.store(WATER_TAG, ItemStack.OPTIONAL_CODEC, water);
+        output.store(BONE_MATTER_TAG, ItemStack.OPTIONAL_CODEC, boneMatter);
+        output.store(SUGAR_TAG, ItemStack.OPTIONAL_CODEC, sugar);
+        output.store(PLANT_MATTER_TAG, ItemStack.OPTIONAL_CODEC, plantMatter);
+        output.store(EMPTY_TUBE_INPUT_TAG, ItemStack.OPTIONAL_CODEC, emptyTubeInput);
+        output.store(DNA_TEST_TUBE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, dnaTestTubeOutput);
+        output.putFloat(SEQUENCING_TIME_TAG, sequencingTime);
+        output.putBoolean(HAS_COMPUTER_TAG, hasComputer);
+        output.putBoolean(HAS_DOOR_TAG, hasDoor);
+        output.putBoolean(HAS_SCREEN_TAG, hasScreen);
+        output.putInt(WATER_LEVEL_TAG, waterLevel);
+        output.putInt(BONE_MATTER_LEVEL_TAG, boneMatterLevel);
+        output.putInt(SUGAR_LEVEL_TAG, sugarLevel);
+        output.putInt(PLANT_MATTER_LEVEL_TAG, plantMatterLevel);
+        output.store(DINO_DATA_TAG, DinoData.CODEC, dinoData);
+        output.putBoolean(IS_SYNTHESIZING_TAG, isSynthesizing);
+        output.putInt(SYNTH_TIME_TAG, synthTime);
+        output.store(COMPUTER_CHIP_TAG, ItemStack.OPTIONAL_CODEC, computerChip);
+        output.store(TANK_TAG, ItemStack.OPTIONAL_CODEC, tank);
     }
 
     @Override
-    protected void loadData(CompoundTag tag) {
-        storage = ItemStack.of(tag.getCompound(STORAGE_TAG));
-        dnaInput = ItemStack.of(tag.getCompound(DNA_INPUT_TAG));
-        emptyVialOutput = ItemStack.of(tag.getCompound(EMPTY_VIAL_OUTPUT_TAG));
-        water = ItemStack.of(tag.getCompound(WATER_TAG));
-        boneMatter = ItemStack.of(tag.getCompound(BONE_MATTER_TAG));
-        sugar = ItemStack.of(tag.getCompound(SUGAR_TAG));
-        plantMatter = ItemStack.of(tag.getCompound(PLANT_MATTER_TAG));
-        emptyTubeInput = ItemStack.of(tag.getCompound(EMPTY_TUBE_INPUT_TAG));
-        dnaTestTubeOutput = ItemStack.of(tag.getCompound(DNA_TEST_TUBE_OUTPUT_TAG));
-        sequencingTime = tag.getFloat(SEQUENCING_TIME_TAG);
-        hasComputer = tag.getBoolean(HAS_COMPUTER_TAG);
-        hasDoor = tag.getBoolean(HAS_DOOR_TAG);
-        hasScreen = tag.getBoolean(HAS_SCREEN_TAG);
-        waterLevel = tag.getInt(WATER_LEVEL_TAG);
-        boneMatterLevel = tag.getInt(BONE_MATTER_LEVEL_TAG);
-        sugarLevel = tag.getInt(SUGAR_LEVEL_TAG);
-        plantMatterLevel = tag.getInt(PLANT_MATTER_LEVEL_TAG);
-        dinoData = DinoData.fromNBT(tag.getCompound(DINO_DATA_TAG));
-        isSynthesizing = tag.getBoolean(IS_SYNTHESIZING_TAG);
-        synthTime = tag.getInt(SYNTH_TIME_TAG);
-        computerChip = ItemStack.of(tag.getCompound(COMPUTER_CHIP_TAG));
-        tank = ItemStack.of(tag.getCompound(TANK_TAG));
+    protected void loadData(ValueInput input) {
+        storage = input.read(STORAGE_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        dnaInput = input.read(DNA_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        emptyVialOutput = input.read(EMPTY_VIAL_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        water = input.read(WATER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        boneMatter = input.read(BONE_MATTER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        sugar = input.read(SUGAR_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        plantMatter = input.read(PLANT_MATTER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        emptyTubeInput = input.read(EMPTY_TUBE_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        dnaTestTubeOutput = input.read(DNA_TEST_TUBE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        sequencingTime = input.getFloatOr(SEQUENCING_TIME_TAG, 0F);
+        hasComputer = input.getBooleanOr(HAS_COMPUTER_TAG, false);
+        hasDoor = input.getBooleanOr(HAS_DOOR_TAG, false);
+        hasScreen = input.getBooleanOr(HAS_SCREEN_TAG, false);
+        waterLevel = input.getIntOr(WATER_LEVEL_TAG, 0);
+        boneMatterLevel = input.getIntOr(BONE_MATTER_LEVEL_TAG, 0);
+        sugarLevel = input.getIntOr(SUGAR_LEVEL_TAG, 0);
+        plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
+        dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
+        isSynthesizing = input.getBooleanOr(IS_SYNTHESIZING_TAG, false);
+        synthTime = input.getIntOr(SYNTH_TIME_TAG, 0);
+        computerChip = input.read(COMPUTER_CHIP_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        tank = input.read(TANK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
@@ -447,7 +459,7 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
-        return new SequencerMenu(containerId, inventory, null, this, dataAccess);
+        return new SequencerMenu(containerId, inventory, null, this, dataAccess, worldPosition);
     }
 
     // TODO(BUG): reports 3 while slots 0–8 are used; SequencerMenu works around this with its own
@@ -532,7 +544,7 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
                 sequencingTime = 0;
             }
             case SLOT_DNA_INPUT -> {
-                if (!ItemStack.isSameItemSameTags(dnaInput, itemStack)) {
+                if (!ItemStack.isSameItemSameComponents(dnaInput, itemStack)) {
                     sequencingTime = 0;
                 }
                 dnaInput = itemStack;
@@ -560,6 +572,15 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
         emptyVialOutput = ItemStack.EMPTY;
     }
 
+    /** Drops the machine parts after the inventory (26.2 drops the inventory), as 1.20.1 did. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level != null) {
+            Containers.dropContents(this.level, pos, this.getMachineParts());
+        }
+    }
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
     }
@@ -575,7 +596,7 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
                 && sugarLevel >= SYNTH_RESOURCE_COST
                 && boneMatterLevel >= SYNTH_RESOURCE_COST
                 && waterLevel >= SYNTH_WATER_COST
-                && getEnergyStorage().getStoredEnergy() > calculateEnergyConsumption();
+                && getEnergyStorage().getEnergy() > calculateEnergyConsumption();
     }
 
     public void toggleSynth() {

@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import earth.terrarium.botarium.common.energy.base.BotariumEnergyBlock;
-import earth.terrarium.botarium.common.energy.impl.InsertOnlyEnergyContainer;
-import earth.terrarium.botarium.common.energy.impl.WrappedBlockEnergyContainer;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
@@ -10,10 +10,11 @@ import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -21,10 +22,12 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 
 /**
  * The egg printer machine: consumes an embryo syringe and bonemeal to print an artificial egg,
@@ -35,7 +38,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * are intentionally <b>not</b> persisted (original behavior - they are lost on reload).
  */
 public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BotariumEnergyBlock<WrappedBlockEnergyContainer> {
+        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
 
     // Container slot indices (frozen contract with EggPrinterMenu).
     public static final int SLOT_EMBRYO_INPUT = 0;
@@ -118,7 +121,15 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
     /** Multiblock parts; not persisted to NBT (see class Javadoc). */
     private ItemStack sensor = ItemStack.EMPTY;
     private ItemStack chip = ItemStack.EMPTY;
-    private WrappedBlockEnergyContainer energyContainer;
+    /** Insert-only buffer; a change updates and syncs this block entity, as 1.20.1 did on every insert. */
+    private final EnergyStorage energyStorage = new DefaultEnergyStorage(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, 0) {
+        @Override
+        public void setChanged() {
+            if (getLevel() != null) {
+                updateBlock();
+            }
+        }
+    };
 
     public EggPrinterBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.EGG_PRINTER_BLOCK_ENTITY.get(), pos, state);
@@ -148,9 +159,9 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         isPrinting = !embryoInput.isEmpty()
                 && bonemealAmount >= BONEMEAL_PER_PRINT
                 && eggOutput.isEmpty()
-                && getEnergyStorage().getStoredEnergy() > MIN_ENERGY_TO_PRINT;
+                && getEnergyStorage().getEnergy() > MIN_ENERGY_TO_PRINT;
         if (isPrinting) {
-            getEnergyStorage().internalExtract(calculateEnergyConsumption(), true);
+            // TODO(BUG): 1.20.1 simulated the extract (simulate=true), so machines never use energy; fixing it is a machine-package change.
             progress += 1;
             if (progress >= getMaxProgress()) {
                 finishPrinting();
@@ -168,7 +179,7 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         bonemealAmount -= BONEMEAL_PER_PRINT;
         isPrinting = false;
         eggOutput = new ItemStack(
-                level.random.nextInt(CRACK_ROLL_BOUND) == getBreakChance()
+                level.getRandom().nextInt(CRACK_ROLL_BOUND) == getBreakChance()
                         ? ItemInit.CRACKED_ARTIFICIAL_EGG.get()
                         : ItemInit.ARTIFICIAL_EGG.get());
         embryoInput = ItemStack.EMPTY;
@@ -197,37 +208,35 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
     }
 
     @Override
-    public WrappedBlockEnergyContainer getEnergyStorage() {
-        return energyContainer == null
-                ? this.energyContainer = new WrappedBlockEnergyContainer(
-                        this, new InsertOnlyEnergyContainer(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER))
-                : this.energyContainer;
+    public EnergyStorage getEnergyStorage() {
+        return energyStorage;
     }
 
     @Override
-    protected void saveData(CompoundTag tag) {
-        tag.put(EMBRYO_INPUT_TAG, embryoInput.save(new CompoundTag()));
-        tag.put(BONEMEAL_INPUT_TAG, bonemealInput.save(new CompoundTag()));
-        tag.put(EGG_OUTPUT_TAG, eggOutput.save(new CompoundTag()));
-        tag.put(SYRINGE_OUTPUT_TAG, syringeOutput.save(new CompoundTag()));
-        tag.putInt(BONEMEAL_AMOUNT_TAG, bonemealAmount);
-        tag.putInt(BONEMEAL_MAX_TAG, bonemealMax);
-        tag.putInt(PROGRESS_TAG, progress);
-        tag.putInt(MAX_PROGRESS_TAG, maxProgress);
-        tag.putBoolean(IS_PRINTING_TAG, isPrinting);
+    protected void saveData(ValueOutput output) {
+        SaveVersion.write(output);
+        output.store(EMBRYO_INPUT_TAG, ItemStack.OPTIONAL_CODEC, embryoInput);
+        output.store(BONEMEAL_INPUT_TAG, ItemStack.OPTIONAL_CODEC, bonemealInput);
+        output.store(EGG_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, eggOutput);
+        output.store(SYRINGE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, syringeOutput);
+        output.putInt(BONEMEAL_AMOUNT_TAG, bonemealAmount);
+        output.putInt(BONEMEAL_MAX_TAG, bonemealMax);
+        output.putInt(PROGRESS_TAG, progress);
+        output.putInt(MAX_PROGRESS_TAG, maxProgress);
+        output.putBoolean(IS_PRINTING_TAG, isPrinting);
     }
 
     @Override
-    protected void loadData(CompoundTag tag) {
-        embryoInput = ItemStack.of(tag.getCompound(EMBRYO_INPUT_TAG));
-        bonemealInput = ItemStack.of(tag.getCompound(BONEMEAL_INPUT_TAG));
-        eggOutput = ItemStack.of(tag.getCompound(EGG_OUTPUT_TAG));
-        syringeOutput = ItemStack.of(tag.getCompound(SYRINGE_OUTPUT_TAG));
-        bonemealAmount = tag.getInt(BONEMEAL_AMOUNT_TAG);
-        bonemealMax = tag.getInt(BONEMEAL_MAX_TAG);
-        progress = tag.getInt(PROGRESS_TAG);
-        maxProgress = tag.getInt(MAX_PROGRESS_TAG);
-        isPrinting = tag.getBoolean(IS_PRINTING_TAG);
+    protected void loadData(ValueInput input) {
+        embryoInput = input.read(EMBRYO_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        bonemealInput = input.read(BONEMEAL_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        eggOutput = input.read(EGG_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        syringeOutput = input.read(SYRINGE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        bonemealAmount = input.getIntOr(BONEMEAL_AMOUNT_TAG, 0);
+        bonemealMax = input.getIntOr(BONEMEAL_MAX_TAG, 0);
+        progress = input.getIntOr(PROGRESS_TAG, 0);
+        maxProgress = input.getIntOr(MAX_PROGRESS_TAG, 0);
+        isPrinting = input.getBooleanOr(IS_PRINTING_TAG, false);
     }
 
     @Override
@@ -319,6 +328,15 @@ public class EggPrinterBlockEntity extends SyncingContainerBlockEntity
         bonemealInput = ItemStack.EMPTY;
         eggOutput = ItemStack.EMPTY;
         syringeOutput = ItemStack.EMPTY;
+    }
+
+    /** Drops the machine parts after the inventory (26.2 drops the inventory), as 1.20.1 did. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level != null) {
+            Containers.dropContents(this.level, pos, this.getMachineParts());
+        }
     }
 
     @Override

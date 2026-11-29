@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.menutypes;
 
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.world.Container;
@@ -30,10 +31,9 @@ public class EggPrinterMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, 0, 15, 110){
             @Override
             public boolean mayPlace(ItemStack pStack) {
-                // TODO(BUG): checks the root-level "Embryo" boolean written by SyringeItem, not
-                // DNAData's "isEmbryo" field inside the compound - the two can disagree. Both the
-                // tag name and the inconsistency are frozen contracts.
-                return pStack.hasTag() && pStack.getTag().contains("Embryo");
+                // TODO(BUG): checks the syringe's EMBRYO flag (the 1.20.1 root "Embryo" boolean),
+                // not DNAData's "isEmbryo" field - the two can disagree. The inconsistency is kept.
+                return pStack.has(DataComponentInit.EMBRYO.get());
             }
         });
         this.addSlot(new Slot(container, 1, 15, 80){

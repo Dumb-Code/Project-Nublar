@@ -6,11 +6,11 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
@@ -18,37 +18,49 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.util.BrainUtils;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
+
+import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.HUNGER;
+import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.THIRST;
+import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.STAMINA;
+import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.SOCIAL;
+import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.AGGRESSION;
 
 /**
  * Static helpers for the dinosaur need bars (hunger/thirst/stamina/social) and threat scoring.
  *
- * <p>Frozen invariant: the {@link EntityDataAccessor} definitions below must stay in this
- * class and in this order - their ids depend on class-load order together with {@code Dinosaur}
- * and {@code DinoAnimationUtils}. Do not move or reorder them.
+ * <p>The synced need values these helpers read and write ({@code HUNGER} and the others) are
+ * defined in {@link Dinosaur}, which keeps every dinosaur synced value in one fixed order.
  */
 public class DinoNeedsUtils {
-    public static final EntityDataAccessor<Float> HUNGER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> THIRST = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> STAMINA = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> SOCIAL = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> AGGRESSION = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> FERTILITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> DOMESTICITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> INTELLIGENCE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> VISION = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> IMMUNITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
-    public static final EntityDataAccessor<Float> TAMING_SCORE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
 
-    public static float getMaxHunger(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(AttributesInit.DINO_HUNGER_NEED.get());}
-    public static float getMaxThirst(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(AttributesInit.DINO_THIRST_NEED.get());}
-    public static float getMaxStamina(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(AttributesInit.DINO_ENERGY_NEED.get());}
-    public static float getMaxSocial(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(AttributesInit.DINO_SOCIAL_NEED.get());}
+    /**
+     * Below this share of its hunger maximum an animal wants food: the {@code IS_HUNGRY} memory is set, so it eats
+     * food in reach, walks to food and feeders, and a carnivore hunts (lead, 2026-10-27: "Start below 75 %").
+     */
+    public static final double WANTS_FOOD_BELOW = 0.75D;
+    /**
+     * Above this share of its hunger maximum an animal stops eating: {@code IS_HUNGRY} is cleared and a hunter stops
+     * hunting (lead, 2026-10-27: "stop at 90 %"). Between the two lines the memory keeps its state, so an eater goes on
+     * eating the food in reach and a fed animal does not want food again at once.
+     */
+    public static final double FULL_ABOVE = 0.90D;
+
+    /** The registered holder of a mod attribute: 26.2 reads and sets attributes by {@code Holder<Attribute>}. */
+    private static Holder<Attribute> holder(Supplier<Attribute> attribute) {
+        return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute.get());
+    }
+
+    public static float getMaxHunger(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_HUNGER_NEED));}
+    public static float getMaxThirst(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_THIRST_NEED));}
+    public static float getMaxStamina(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_ENERGY_NEED));}
+    public static float getMaxSocial(Dinosaur dinosaur){return (float) dinosaur.getAttributeValue(holder(AttributesInit.DINO_SOCIAL_NEED));}
 
     public static float getAggressionScoreFromStats(Dinosaur dinosaur){
-        double baseAggression = dinosaur.getAttributeValue(AttributesInit.DINO_AGGRESSION.get());
+        double baseAggression = dinosaur.getAttributeValue(holder(AttributesInit.DINO_AGGRESSION));
         double multiplier = dinosaur.getDinoData().getGeneValue(GeneInit.AGGRESSION.get());
         if(multiplier != 0.0D){
             double finalScore = baseAggression * (1.0D + (multiplier/100));
@@ -124,13 +136,41 @@ public class DinoNeedsUtils {
     public static boolean isSocialFull(Dinosaur dinosaur){return dinosaur.getEntityData().get(SOCIAL) == DinoNeedsUtils.getMaxSocial(dinosaur);}
 
 
+    /**
+     * Whether the animal wants food: the {@code IS_HUNGRY} memory, which follows the hunger bar ({@link #wantsFood}).
+     * Eating, walks to food and feeders, and hunting all read this one flag.
+     */
     public static boolean isHungry(Dinosaur dinosaur){
-        float currentHunger = dinosaur.getEntityData().get(HUNGER);
-        float maxhunger = DinoNeedsUtils.getMaxHunger(dinosaur);
-        float lowRiskThreshold = (float) dinosaur.getDinoBehaviour().happyThreshold();
-        float stomachThreshold = maxhunger * lowRiskThreshold;
+        return BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get());
+    }
 
-        return currentHunger < stomachThreshold;
+    /**
+     * Whether an animal wants food at this hunger: yes below {@link #WANTS_FOOD_BELOW} of the maximum, no above
+     * {@link #FULL_ABOVE}, and as before ({@code wantedFood}) between the two lines.
+     */
+    public static boolean wantsFood(boolean wantedFood, float hunger, float maxHunger) {
+        if (hunger < maxHunger * WANTS_FOOD_BELOW) {
+            return true;
+        }
+        if (hunger > maxHunger * FULL_ABOVE) {
+            return false;
+        }
+        return wantedFood;
+    }
+
+    /**
+     * Sets or clears the {@code IS_HUNGRY} memory by the bar ({@link #wantsFood}). The hunger tick and {@link #feed}
+     * call it when the bar changes, and the dinosaur's server tick calls it every tick, which also covers a bar set by a
+     * command and an animal just loaded (the memory is not saved).
+     */
+    public static void updateHungryFlag(Dinosaur dinosaur) {
+        boolean wasHungry = isHungry(dinosaur);
+        boolean hungry = wantsFood(wasHungry, getCurrentHunger(dinosaur), getMaxHunger(dinosaur));
+        if (hungry && !wasHungry) {
+            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
+        } else if (!hungry && wasHungry) {
+            BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get());
+        }
     }
     public static boolean isThirsty(Dinosaur dinosaur){return dinosaur.getEntityData().get(THIRST) < DinoNeedsUtils.getMaxThirst(dinosaur) * dinosaur.getDinoBehaviour().uncomfortableThreshold();}
     public static boolean isTired(Dinosaur dinosaur){return dinosaur.getEntityData().get(STAMINA) < DinoNeedsUtils.getMaxStamina(dinosaur) * dinosaur.getDinoBehaviour().rageThreshold();}
@@ -184,8 +224,8 @@ public class DinoNeedsUtils {
         }
 
         dinosaur.getEntityData().set(HUNGER, newCurrentHunger);
-        //Let brain know dinosaur is hungry
-        BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
+        // Wants food only below the 75 % line, not after every tick (before Task 40 every tick set it, at 97 % too).
+        updateHungryFlag(dinosaur);
     }
     public static void tickThirst(Dinosaur dinosaur, int timeSinceLastDrink, int dehydrationTime){
         float currentThirst = dinosaur.getEntityData().get(THIRST);
@@ -206,7 +246,7 @@ public class DinoNeedsUtils {
         }
 
         dinosaur.getEntityData().set(THIRST, newCurrentThirst);
-        BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
     }
     public static void setDinoBaseNeeds(Dinosaur dinosaur, DinoBehaviourData data){
         dinosaur.getAttribute(Attributes.MAX_HEALTH).setBaseValue(data.maxHealth());
@@ -214,16 +254,16 @@ public class DinoNeedsUtils {
         dinosaur.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(data.attackDamage());
         dinosaur.getAttribute(Attributes.ARMOR).setBaseValue(data.resistance());
      //   dinosaur.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(data.visionQuality());
-        dinosaur.getAttribute(AttributesInit.DINO_THIRST_NEED.get()).setBaseValue(100);
-        dinosaur.getAttribute(AttributesInit.DINO_HUNGER_NEED.get()).setBaseValue(100);
-        dinosaur.getAttribute(AttributesInit.DINO_ENERGY_NEED.get()).setBaseValue(data.maxStamina());
-        dinosaur.getAttribute(AttributesInit.DINO_SOCIAL_NEED.get()).setBaseValue(data.socialNeed());
-        dinosaur.getAttribute(AttributesInit.TRUST_SCORE.get()).setBaseValue(data.trustThreshold());
-        dinosaur.getAttribute(AttributesInit.DINO_VISION.get()).setBaseValue(data.visionQuality());
-        dinosaur.getAttribute(AttributesInit.DINO_AGGRESSION.get()).setBaseValue(data.aggressionLevel());
-        dinosaur.getAttribute(AttributesInit.DINO_INTELLIGENCE.get()).setBaseValue(data.intelligence());
-        dinosaur.getAttribute(AttributesInit.DINO_FERTILITY.get()).setBaseValue(data.fertility());
-        dinosaur.getAttribute(AttributesInit.DINO_IMMUNITY.get()).setBaseValue(data.immunity());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_THIRST_NEED)).setBaseValue(100);
+        dinosaur.getAttribute(holder(AttributesInit.DINO_HUNGER_NEED)).setBaseValue(100);
+        dinosaur.getAttribute(holder(AttributesInit.DINO_ENERGY_NEED)).setBaseValue(data.maxStamina());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_SOCIAL_NEED)).setBaseValue(data.socialNeed());
+        dinosaur.getAttribute(holder(AttributesInit.TRUST_SCORE)).setBaseValue(data.trustThreshold());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_VISION)).setBaseValue(data.visionQuality());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_AGGRESSION)).setBaseValue(data.aggressionLevel());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_INTELLIGENCE)).setBaseValue(data.intelligence());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_FERTILITY)).setBaseValue(data.fertility());
+        dinosaur.getAttribute(holder(AttributesInit.DINO_IMMUNITY)).setBaseValue(data.immunity());
         DinoNeedsUtils.setAggressionScoreFromStats(dinosaur);
     }
 
@@ -260,21 +300,39 @@ public class DinoNeedsUtils {
         int eatCount;
 
         if(pCurrentHunger >= maxHunger) {
-            if (BrainUtils.hasMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get())) {
-                eatCount = BrainUtils.getMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get());
+            if (BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get())) {
+                eatCount = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get());
                 eatCount++;
             } else eatCount = 1;
-            BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get(), eatCount);
+            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.MEAL_COUNTER.get(), eatCount);
         }
 
-        BrainUtils.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), 0);
+        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), 0);
 
         DinoNeedsUtils.setCurrentHunger(dinosaur, Math.min(pCurrentHunger, maxHunger));
-
+        // Above the 90 % line the animal stops eating, so the next behaviour this tick already sees it full.
+        updateHungryFlag(dinosaur);
     }
 
+    /** Fills the thirst bar and starts the days-without-water count again ({@link #daysWithoutWater}). */
     public static void drink(Dinosaur dinosaur){
         DinoNeedsUtils.setCurrentThirst(dinosaur, getMaxThirst(dinosaur));
+        Integer stored = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
+        BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), daysWithoutWater(stored, true));
+    }
+
+    /**
+     * The days-without-water count (the {@code DAYS_SINCE_LAST_DRANK} memory) after a drink or a day rollover, from the
+     * stored count ({@code null} before the first rollover). A drink starts the count again at 0, as {@link #feed} does
+     * for days without food; a rollover adds one day, and {@link #tickThirst} kills the animal when the count reaches
+     * {@code max_days_without_water} (3 for every species). Before Task 40 no drink set the count back (the same on
+     * 1.20.1), so every animal died of thirst on its third day.
+     */
+    public static int daysWithoutWater(@Nullable Integer stored, boolean drinks) {
+        if (drinks) {
+            return 0;
+        }
+        return stored == null ? 1 : stored + 1;
     }
 
 }

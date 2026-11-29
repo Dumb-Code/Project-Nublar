@@ -1,26 +1,29 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import earth.terrarium.botarium.common.energy.base.BotariumEnergyBlock;
-import earth.terrarium.botarium.common.energy.impl.InsertOnlyEnergyContainer;
-import earth.terrarium.botarium.common.energy.impl.WrappedBlockEnergyContainer;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.api.fence.ConnectableBlockEntity;
 import net.dumbcode.projectnublar.block.api.fence.Connection;
+import net.dumbcode.projectnublar.block.api.fence.ConnectionType;
 import net.dumbcode.projectnublar.block.api.fence.FencePowerService;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.LineUtils;
+import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,7 +36,7 @@ import java.util.Set;
  * connected poles, and caches the rendered rotation/shape. NBT keys {@code rotation_flipped} and
  * {@code energy} are frozen save contracts.
  */
-public class BlockEntityElectricFencePole extends BlockEntityElectricFence implements ConnectableBlockEntity, GeoBlockEntity, BotariumEnergyBlock<WrappedBlockEnergyContainer> {
+public class BlockEntityElectricFencePole extends BlockEntityElectricFence implements ConnectableBlockEntity, GeoBlockEntity, BalmEnergyStorageProvider {
 
     private static final String ROTATION_FLIPPED_TAG = "rotation_flipped";
     private static final String ENERGY_TAG = "energy";
@@ -73,7 +76,7 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         return shouldRefreshNextTick;
     }
 
-    private WrappedBlockEnergyContainer energyContainer;
+    private NotifyingInsertOnlyEnergyStorage energyStorage;
 
 
     public BlockEntityElectricFencePole(BlockPos pos, BlockState state) {
@@ -81,17 +84,18 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     }
 
     @Override
-    public void saveData(CompoundTag compound) {
-        compound.putBoolean(ROTATION_FLIPPED_TAG, this.flippedAround);
-        compound.put(ENERGY_TAG, this.getEnergyStorage().serialize(new CompoundTag()));
-        super.saveData(compound);
+    public void saveData(ValueOutput output) {
+        SaveVersion.write(output);
+        output.putBoolean(ROTATION_FLIPPED_TAG, this.flippedAround);
+        output.putInt(ENERGY_TAG, this.getEnergyStorage().getEnergy());
+        super.saveData(output);
     }
 
     @Override
-    public void loadData(CompoundTag compound) {
-        this.flippedAround = compound.getBoolean(ROTATION_FLIPPED_TAG);
-        this.getEnergyStorage().deserialize(compound.getCompound(ENERGY_TAG));
-        super.loadData(compound);
+    public void loadData(ValueInput input) {
+        this.flippedAround = input.getBooleanOr(ROTATION_FLIPPED_TAG, false);
+        this.getEnergyStorage().setEnergy(input.getIntOr(ENERGY_TAG, 0));
+        super.loadData(input);
     }
 
     @Override
@@ -108,6 +112,38 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         }
     }
 
+    /**
+     * Recomputes the cached rotation and the post's hit box, then sends the block update. The hit
+     * box is a post-sized box that sits {@link ConnectionType#getRadius()} from the block centre,
+     * turned with the rotation.
+     */
+    @Override
+    public void triggerModelUpdate() {
+        this.cachedRotation = this.computeRotation();
+
+        BlockState state = this.getBlockState();
+        if (state.getBlock() instanceof ElectricFencePostBlock post) {
+            ConnectionType type = post.getType();
+
+            float t = type.getHalfSize();
+            double x = Math.sin(Math.toRadians(this.cachedRotation + 90F - type.getRotationOffset())) * type.getRadius();
+            double z = Math.cos(Math.toRadians(this.cachedRotation + 90F - type.getRotationOffset())) * type.getRadius();
+            this.cachedShape = Shapes.box(x - t, 0, z - t, x + t, 1, z + t).move(0.5, 0, 0.5);
+        }
+
+        super.triggerModelUpdate();
+    }
+
+    /**
+     * Re-arms the shape refresh when the pole joins a level, so the next tick recomputes it (the
+     * 1.20.1 Forge {@code onLoad}).
+     */
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        this.shouldRefreshNextTick = true;
+    }
+
     protected static final VoxelShape DEFAULT_SHAPE = Shapes.create(.875 -.03125 * 3,0,.5 - .0625, 1-.03125 * 3,1,.5 + .0625);
 
 
@@ -121,8 +157,21 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             this.cachedRotation = rotation;
             world.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
         }
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             tickEnergy(world, blockPos);
+        }
+    }
+
+    /**
+     * Breaks the column's wire runs and removes its other blocks before this block entity goes.
+     * 26.2 removed {@code Block.onRemove}; the block keeps the logic in
+     * {@link ElectricFencePostBlock#onColumnBlockRemoved}.
+     */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level != null && state.getBlock() instanceof ElectricFencePostBlock post) {
+            post.onColumnBlockRemoved(this.level, pos, state);
         }
     }
 
@@ -133,12 +182,12 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             return;
         }
 
-        if (this.getEnergyStorage().getStoredEnergy() > 0) {
-            this.getEnergyStorage().internalExtract(POWERED_DRAIN_PER_TICK, false);
+        if (this.getEnergyStorage().getEnergy() > 0) {
+            consume(POWERED_DRAIN_PER_TICK);
         }
 
         syncPoweredBlockstates(state);
-        if (this.getEnergyStorage().getStoredEnergy() > DISTRIBUTION_THRESHOLD) {
+        if (this.getEnergyStorage().getEnergy() > DISTRIBUTION_THRESHOLD) {
             distributePowerToConnectedPoles();
         }
     }
@@ -155,7 +204,7 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     }
 
     private void syncPoweredBlockstates(BlockState state) {
-        boolean powered = this.getEnergyStorage().getStoredEnergy() > 0;
+        boolean powered = this.getEnergyStorage().getEnergy() > 0;
         if (state.getBlock() instanceof ElectricFencePostBlock
             && state.getValue(ElectricFencePostBlock.POWERED_PROPERTY) != powered) {
             updatePoweredBlockstates(state, powered);
@@ -184,20 +233,29 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             return;
         }
 
-        List<WrappedBlockEnergyContainer> list = new ArrayList<>();
-        for (BlockEntityElectricFencePole pole : poles) {
-            list.add(pole.getEnergyStorage());
-        }
-        list.sort(Comparator.comparing(WrappedBlockEnergyContainer::getStoredEnergy));
-        long share = DISTRIBUTION_BUDGET / list.size();
+        List<BlockEntityElectricFencePole> list = new ArrayList<>(poles);
+        list.sort(Comparator.comparingInt(pole -> pole.getEnergyStorage().getEnergy()));
+        int share = DISTRIBUTION_BUDGET / list.size();
         if (share <= 0) {
             return;
         }
-        for (WrappedBlockEnergyContainer storage : list) {
-            long sendEnergy = storage.internalInsert(this.getEnergyStorage().internalExtract(share, true), true);
-            this.getEnergyStorage().internalExtract(sendEnergy, false);
-            storage.internalInsert(sendEnergy, false);
+        for (BlockEntityElectricFencePole pole : list) {
+            EnergyStorage storage = pole.getEnergyStorage();
+            int sendEnergy = storage.fill(Math.min(share, this.getEnergyStorage().getEnergy()), true);
+            consume(sendEnergy);
+            storage.fill(sendEnergy, false);
+            pole.updateBlock();
         }
+    }
+
+    /**
+     * Takes up to {@code amount} out of this pole's insert-only storage (its own drain and its
+     * share to other poles), then sends a block update, as the internal extract did on 1.20.1.
+     */
+    private void consume(int amount) {
+        EnergyStorage storage = this.getEnergyStorage();
+        storage.setEnergy(storage.getEnergy() - Math.min(amount, storage.getEnergy()));
+        this.updateBlock();
     }
 
     private void invalidateConnectedPowerCaches() {
@@ -379,19 +437,15 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
 
     @Override
-    public WrappedBlockEnergyContainer getEnergyStorage() {
+    public EnergyStorage getEnergyStorage() {
         BlockEntityElectricFencePole basePole = this.getBasePoleForEnergyStorage();
         if (basePole != null && basePole != this) {
             return basePole.getEnergyStorage();
         }
-        return energyContainer == null
-                ? this.energyContainer = new WrappedBlockEnergyContainer(
-                        this,
-                        new NotifyingInsertOnlyEnergyContainer(
-                                ENERGY_CAPACITY,
-                                ENERGY_MAX_TRANSFER,
-                                this::onEnergyChanged))
-                : this.energyContainer;
+        return energyStorage == null
+                ? this.energyStorage = new NotifyingInsertOnlyEnergyStorage(
+                        ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, this::onEnergyChanged)
+                : this.energyStorage;
     }
 
     private BlockEntityElectricFencePole getBasePoleForEnergyStorage() {
@@ -414,7 +468,7 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     private void onEnergyChanged() {
         this.invalidatePowerCache();
         this.setChanged();
-        if (this.level == null || this.level.isClientSide) {
+        if (this.level == null || this.level.isClientSide()) {
             return;
         }
         BlockState state = this.level.getBlockState(this.getBlockPos());
@@ -424,31 +478,35 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         }
     }
 
-    private static class NotifyingInsertOnlyEnergyContainer extends InsertOnlyEnergyContainer {
+    /**
+     * An insert-only storage that runs {@code onChange} whenever the stored amount changes: on a
+     * fill from a generator or another pole, on the pole's own drain, and on load.
+     */
+    private static class NotifyingInsertOnlyEnergyStorage extends DefaultEnergyStorage {
         private final Runnable onChange;
 
-        private NotifyingInsertOnlyEnergyContainer(long energyCapacity, long maxInsert, Runnable onChange) {
-            super(energyCapacity, maxInsert);
+        private NotifyingInsertOnlyEnergyStorage(int energyCapacity, int maxInsert, Runnable onChange) {
+            super(energyCapacity, maxInsert, 0);
             this.onChange = onChange;
         }
 
         @Override
-        public void setEnergy(long energy) {
-            long previous = this.getStoredEnergy();
-            super.setEnergy(energy);
-            if (previous != this.getStoredEnergy()) {
+        public int fill(int maxFill, boolean simulate) {
+            int previous = this.getEnergy();
+            int filled = super.fill(maxFill, simulate);
+            if (previous != this.getEnergy()) {
                 this.onChange.run();
             }
+            return filled;
         }
 
         @Override
-        public void deserialize(CompoundTag root) {
-            long previous = this.getStoredEnergy();
-            super.deserialize(root);
-            if (previous != this.getStoredEnergy()) {
+        public void setEnergy(int energy) {
+            int previous = this.getEnergy();
+            super.setEnergy(energy);
+            if (previous != this.getEnergy()) {
                 this.onChange.run();
             }
         }
-
     }
 }

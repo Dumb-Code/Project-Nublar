@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import earth.terrarium.botarium.common.energy.base.BotariumEnergyBlock;
-import earth.terrarium.botarium.common.energy.impl.InsertOnlyEnergyContainer;
-import earth.terrarium.botarium.common.energy.impl.WrappedBlockEnergyContainer;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
@@ -12,11 +12,12 @@ import net.dumbcode.projectnublar.item.PlantTankItem;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -24,10 +25,12 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.util.GeckoLibUtil;
 
 /**
  * The incubator machine: holds up to nine freely-positionable egg slots plus a plant-matter input
@@ -41,7 +44,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * agreement with {@code IncubatorScreen} must be preserved on both ends.
  */
 public class IncubatorBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BotariumEnergyBlock<WrappedBlockEnergyContainer> {
+        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
 
     // Container layout (frozen contract with IncubatorMenu).
     public static final int EGG_SLOT_COUNT = 9;
@@ -98,7 +101,16 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
     private ItemStack lidStack = ItemStack.EMPTY;
     private ItemStack baseStack = ItemStack.EMPTY;
     private ItemStack armStack = ItemStack.EMPTY;
-    private WrappedBlockEnergyContainer energyContainer;
+    /** Insert-only buffer; a change updates and syncs this block entity, as 1.20.1 did on every insert. */
+    private final EnergyStorage energyStorage = new DefaultEnergyStorage(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, 0) {
+        @Override
+        public void setChanged() {
+            // Server only: on the client this runs at every sync and would rebuild the chunk section each time.
+            if (getLevel() != null && !getLevel().isClientSide()) {
+                updateBlock();
+            }
+        }
+    };
 
     public IncubatorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.INCUBATOR_BLOCK_ENTITY.get(), pos, state);
@@ -177,45 +189,51 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
     }
 
     @Override
-    protected void saveData(CompoundTag tag) {
+    protected void saveData(ValueOutput output) {
+        SaveVersion.write(output);
         // TODO(BUG): "slot" + items.indexOf(slot) returns the index of the first equal slot, so
         // two slots with equal contents/positions produce duplicate keys and one entry is lost.
         items.forEach(slot -> {
-            CompoundTag slotTag = new CompoundTag();
-            slotTag.putInt(SLOT_X_TAG, slot.x);
-            slotTag.putInt(SLOT_Y_TAG, slot.y);
-            slot.stack.save(slotTag);
-            tag.put(SLOT_TAG_PREFIX + items.indexOf(slot), slotTag);
+            ValueOutput slotOutput = output.child(SLOT_TAG_PREFIX + items.indexOf(slot));
+            slotOutput.putInt(SLOT_X_TAG, slot.x);
+            slotOutput.putInt(SLOT_Y_TAG, slot.y);
+            // The stack's fields sit beside x and y, as in 1.20.1; the item map codec cannot encode an empty stack.
+            if (!slot.stack.isEmpty()) {
+                slotOutput.store(ItemStack.MAP_CODEC, slot.stack);
+            }
         });
-        tag.put(PLANT_MATTER_STACK_TAG, plantMatterStack.save(new CompoundTag()));
-        tag.putInt(PLANT_MATTER_TAG, plantMatter);
-        tag.put(CONTAINER_STACK_TAG, containerStack.save(new CompoundTag()));
-        tag.put(BULB_STACK_TAG, bulbStack.save(new CompoundTag()));
-        tag.put(TANK_STACK_TAG, tankStack.save(new CompoundTag()));
-        tag.put(NEST_STACK_TAG, nestStack.save(new CompoundTag()));
-        tag.put(LID_STACK_TAG, lidStack.save(new CompoundTag()));
-        tag.put(BASE_STACK_TAG, baseStack.save(new CompoundTag()));
-        tag.put(ARM_STACK_TAG, armStack.save(new CompoundTag()));
-        tag.put(ENERGY_TAG, energyContainer.serialize(new CompoundTag()));
+        output.store(PLANT_MATTER_STACK_TAG, ItemStack.OPTIONAL_CODEC, plantMatterStack);
+        output.putInt(PLANT_MATTER_TAG, plantMatter);
+        output.store(CONTAINER_STACK_TAG, ItemStack.OPTIONAL_CODEC, containerStack);
+        output.store(BULB_STACK_TAG, ItemStack.OPTIONAL_CODEC, bulbStack);
+        output.store(TANK_STACK_TAG, ItemStack.OPTIONAL_CODEC, tankStack);
+        output.store(NEST_STACK_TAG, ItemStack.OPTIONAL_CODEC, nestStack);
+        output.store(LID_STACK_TAG, ItemStack.OPTIONAL_CODEC, lidStack);
+        output.store(BASE_STACK_TAG, ItemStack.OPTIONAL_CODEC, baseStack);
+        output.store(ARM_STACK_TAG, ItemStack.OPTIONAL_CODEC, armStack);
+        output.putInt(ENERGY_TAG, energyStorage.getEnergy());
     }
 
     @Override
-    protected void loadData(CompoundTag tag) {
+    protected void loadData(ValueInput input) {
         for (int i = 0; i < EGG_SLOT_COUNT; i++) {
-            CompoundTag slotTag = tag.getCompound(SLOT_TAG_PREFIX + i);
-            items.set(i, new Slot(
-                    ItemStack.of(slotTag), slotTag.getInt(SLOT_X_TAG), slotTag.getInt(SLOT_Y_TAG)));
+            ValueInput slotInput = input.childOrEmpty(SLOT_TAG_PREFIX + i);
+            // An empty slot has no "id"; decoding it anyway would log a serialization problem on every sync.
+            ItemStack stack = slotInput.getString("id").isPresent()
+                    ? slotInput.read(ItemStack.MAP_CODEC).orElse(ItemStack.EMPTY)
+                    : ItemStack.EMPTY;
+            items.set(i, new Slot(stack, slotInput.getIntOr(SLOT_X_TAG, 0), slotInput.getIntOr(SLOT_Y_TAG, 0)));
         }
-        plantMatterStack = ItemStack.of(tag.getCompound(PLANT_MATTER_STACK_TAG));
-        plantMatter = tag.getInt(PLANT_MATTER_TAG);
-        containerStack = ItemStack.of(tag.getCompound(CONTAINER_STACK_TAG));
-        bulbStack = ItemStack.of(tag.getCompound(BULB_STACK_TAG));
-        tankStack = ItemStack.of(tag.getCompound(TANK_STACK_TAG));
-        nestStack = ItemStack.of(tag.getCompound(NEST_STACK_TAG));
-        lidStack = ItemStack.of(tag.getCompound(LID_STACK_TAG));
-        baseStack = ItemStack.of(tag.getCompound(BASE_STACK_TAG));
-        armStack = ItemStack.of(tag.getCompound(ARM_STACK_TAG));
-        energyContainer.deserialize(tag.getCompound(ENERGY_TAG));
+        plantMatterStack = input.read(PLANT_MATTER_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        plantMatter = input.getIntOr(PLANT_MATTER_TAG, 0);
+        containerStack = input.read(CONTAINER_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        bulbStack = input.read(BULB_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        tankStack = input.read(TANK_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        nestStack = input.read(NEST_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        lidStack = input.read(LID_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        baseStack = input.read(BASE_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        armStack = input.read(ARM_STACK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        energyStorage.setEnergy(input.getIntOr(ENERGY_TAG, 0));
     }
 
     public ItemStack getNestStack() {
@@ -344,8 +362,17 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
         items = NonNullList.withSize(EGG_SLOT_COUNT, Slot.EMPTY);
     }
 
+    /** Drops the machine parts after the inventory (26.2 drops the inventory), as 1.20.1 did. */
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (this.level != null) {
+            Containers.dropContents(this.level, pos, this.getMachineParts());
+        }
+    }
+
     public void tick(Level world, BlockPos pos, BlockState state, IncubatorBlockEntity blockEntity) {
-        if (!world.isClientSide) {
+        if (!world.isClientSide()) {
             blockEntity.intakePlantMatter();
             if (level.getGameTime() % getTicksPerPercent() == 0) {
                 blockEntity.incubateEggs();
@@ -373,7 +400,7 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
      */
     private void incubateEggs() {
         if (items.stream().anyMatch(slot -> !slot.stack.isEmpty())) {
-            getEnergyStorage().internalExtract(calculateEnergyConsumption(), true);
+            // TODO(BUG): 1.20.1 simulated the extract (simulate=true), so machines never use energy; fixing it is a machine-package change.
             for (int i = 0; i < getSlotCount(); i++) {
                 Slot slot = items.get(i);
                 if (!slot.stack.isEmpty() && slot.stack.is(ItemInit.UNINCUBATED_EGG.get())) {
@@ -383,13 +410,13 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
                                 data.getIncubationProgress() + INCUBATION_PROGRESS_PER_STEP);
                         data.setIncubationTimeLeft(Mth.floor(
                                 getTicksPerPercent() * ((1 - data.getIncubationProgress()) * 100)));
-                        data.toStack(slot.stack);
+                        data.saveTo(slot.stack);
                         updateBlock();
                     } else if (data.getIncubationProgress() >= 1) {
                         ItemStack dinoEgg = ItemInit.INCUBATED_EGG.get().getDefaultInstance();
                         data.setIncubationProgress(-1);
                         data.setIncubationTimeLeft(-1);
-                        data.toStack(dinoEgg);
+                        data.saveTo(dinoEgg);
                         slot = slot.withStack(dinoEgg);
                         items.set(i, slot);
                         updateBlock();
@@ -426,11 +453,8 @@ public class IncubatorBlockEntity extends SyncingContainerBlockEntity
     }
 
     @Override
-    public WrappedBlockEnergyContainer getEnergyStorage() {
-        return energyContainer == null
-                ? this.energyContainer = new WrappedBlockEnergyContainer(
-                        this, new InsertOnlyEnergyContainer(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER))
-                : this.energyContainer;
+    public EnergyStorage getEnergyStorage() {
+        return energyStorage;
     }
 
     @Override

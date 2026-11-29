@@ -1,10 +1,13 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import earth.terrarium.botarium.common.energy.base.BotariumEnergyBlock;
-import earth.terrarium.botarium.common.energy.impl.WrappedBlockEnergyContainer;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -16,29 +19,34 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.AnimationState;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
-import software.bernie.geckolib.util.GeckoLibUtil;
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationTest;
+import com.geckolib.util.GeckoLibUtil;
 
-public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity implements GeoBlockEntity, BotariumEnergyBlock<WrappedBlockEnergyContainer> {
+public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity implements GeoBlockEntity, BalmEnergyStorageProvider {
+
+    private static final String FOOD_SLOT_1_TAG = "food_slot_1";
+    private static final String FOOD_SLOT_2_TAG = "food_slot_2";
+    private static final String FOOD_SLOT_3_TAG = "food_slot_3";
 
     private AnimatableInstanceCache INSTANCE = GeckoLibUtil.createInstanceCache(this);
-    private WrappedBlockEnergyContainer energyContainer;
 
     protected static final RawAnimation CLOSED_IDLE = RawAnimation.begin().thenPlayAndHold("idle");
     protected static final RawAnimation DISPENSE_FOOD = RawAnimation.begin().thenPlayAndHold("open");
 
-    protected <E extends DinosaurFeederBlockEntity> PlayState deployAnimController(final AnimationState<E> state) {
+    protected PlayState deployAnimController(final AnimationTest<DinosaurFeederBlockEntity> test) {
             if(this.shouldDispenseFood) {
-                return state.setAndContinue(DISPENSE_FOOD);
+                return test.setAndContinue(DISPENSE_FOOD);
             } else {
-                return state.setAndContinue(CLOSED_IDLE);
+                return test.setAndContinue(CLOSED_IDLE);
             }
     }
     private ItemStack foodSlot1 = ItemStack.EMPTY;
@@ -89,22 +97,74 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
         return null;
     }
 
+    /**
+     * Saves the flags and the food slots. Before Task 41 the slots were not saved (the same on 1.20.1), so a reloaded
+     * feeder showed food but held none. The client sync sends only the flags ({@link #getUpdateTag}).
+     */
     @Override
-    protected void saveData(CompoundTag tag) {
-        tag.putInt("progress", progress);
-        tag.putBoolean("shouldDispenseFood", shouldDispenseFood);
-        tag.putBoolean("shouldDisplayFood", shouldDisplayFood);
+    protected void saveData(ValueOutput output) {
+        SaveVersion.write(output);
+        output.putInt("progress", progress);
+        output.putBoolean("shouldDispenseFood", shouldDispenseFood);
+        output.putBoolean("shouldDisplayFood", shouldDisplayFood);
+        output.store(FOOD_SLOT_1_TAG, ItemStack.OPTIONAL_CODEC, foodSlot1);
+        output.store(FOOD_SLOT_2_TAG, ItemStack.OPTIONAL_CODEC, foodSlot2);
+        output.store(FOOD_SLOT_3_TAG, ItemStack.OPTIONAL_CODEC, foodSlot3);
     }
 
     @Override
-    protected void loadData(CompoundTag tag) {
-        shouldDispenseFood = tag.getBoolean("shouldDispenseFood");
-        shouldDisplayFood = tag.getBoolean("shouldDisplayFood");
-        progress = tag.getInt("progress");
+    protected void loadData(ValueInput input) {
+        shouldDispenseFood = input.getBooleanOr("shouldDispenseFood", false);
+        shouldDisplayFood = input.getBooleanOr("shouldDisplayFood", false);
+        progress = input.getIntOr("progress", 0);
+        foodSlot1 = input.read(FOOD_SLOT_1_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        foodSlot2 = input.read(FOOD_SLOT_2_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        foodSlot3 = input.read(FOOD_SLOT_3_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
     }
 
+    /**
+     * Moves as much of the held stack as fits into the slots: a slot that holds the same food grows, an empty slot
+     * takes a copy, and the held stack shrinks by what went in. Then the food display is set on the server and synced
+     * (the rule of {@link #dispenseFood}: food shows while the hatch is open). Before Task 41 a slot held the player's own
+     * stack object and only the client set the display, so the feeder lost its food when the player moved that stack,
+     * and the next sync hid the food. Returns whether anything went in.
+     */
+    public boolean fill(ItemStack held) {
+        int before = held.getCount();
+        for (int slot = 0; slot < getContainerSize() && !held.isEmpty(); slot++) {
+            ItemStack stack = getItem(slot);
+            if (stack.isEmpty()) {
+                setItem(slot, held.split(getMaxStackSize(held)));
+            } else if (ItemStack.isSameItemSameComponents(stack, held)) {
+                int moved = Math.min(held.getCount(), getMaxStackSize(stack) - stack.getCount());
+                stack.grow(moved);
+                held.shrink(moved);
+            }
+        }
+        if (held.getCount() == before) {
+            return false;
+        }
+        setTexture(this.shouldDispenseFood);
+        return true;
+    }
+
+    /** Whether a slot holds food in this animal's diet (meat for a meat-eater; never for a plant-eater). */
+    public boolean holdsFoodFor(Dinosaur dinosaur) {
+        if (dinosaur.getDinoDiet() == null) {
+            return false;
+        }
+        for (int slot = 0; slot < getContainerSize(); slot++) {
+            ItemStack stack = getItem(slot);
+            if (!stack.isEmpty() && dinosaur.getDinoDiet().foodMap().containsKey(stack.getItem().getDescriptionId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The feeder holds no energy yet, as on 1.20.1; a generator next to it gives it nothing. */
     @Override
-    public WrappedBlockEnergyContainer getEnergyStorage() {
+    public EnergyStorage getEnergyStorage() {
         return null;
     }
 
@@ -137,14 +197,15 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
         return switch(i){
             case 0 -> foodSlot1;
             case 1 -> foodSlot2;
-            case 3 -> foodSlot3;
+            case 2 -> foodSlot3;
             default -> ItemStack.EMPTY;
         };
     }
 
+    /** Takes up to {@code i1} items from slot {@code i}; a change marks the feeder for saving. */
     @Override
     public ItemStack removeItem(int i, int i1) {
-        return switch(i){
+        ItemStack removed = switch(i){
             case 0 -> {
                 if(!foodSlot1.isEmpty()){
                     ItemStack stack;
@@ -198,6 +259,10 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
             }
             default -> ItemStack.EMPTY;
         };
+        if (!removed.isEmpty()) {
+            this.setChanged();
+        }
+        return removed;
     }
 
     @Override
@@ -218,6 +283,8 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
                 foodSlot3 = itemStack;
                 break;
         }
+        // The slots are saved now, so a change marks the feeder for saving.
+        this.setChanged();
     }
 
     @Override
@@ -236,8 +303,9 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
             level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
         }
     }
+
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag =new CompoundTag();
         tag.putBoolean("shouldDispenseFood", shouldDispenseFood);
         tag.putBoolean("shouldDisplayFood", shouldDisplayFood);
@@ -245,14 +313,11 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
-        if(tag.contains("shouldDispenseFood")) {
-            shouldDispenseFood = tag.getBoolean("shouldDispenseFood");
-        }
-        if(tag.contains("shouldDisplayFood")) {
-            shouldDisplayFood = tag.getBoolean("shouldDisplayFood");
-        }
+    public void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        // The 1.20.1 "if contains" checks: keep the current value when the key is missing.
+        shouldDispenseFood = input.getBooleanOr("shouldDispenseFood", shouldDispenseFood);
+        shouldDisplayFood = input.getBooleanOr("shouldDisplayFood", shouldDisplayFood);
     }
 
     @Override
@@ -262,7 +327,7 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, this::deployAnimController));
+        controllers.add(new AnimationController<>(this::deployAnimController));
     }
 
     @Override

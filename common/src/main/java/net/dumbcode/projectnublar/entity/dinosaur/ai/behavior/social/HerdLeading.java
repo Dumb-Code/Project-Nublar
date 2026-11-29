@@ -3,10 +3,11 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.util.BrainUtils;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -29,8 +30,8 @@ import java.util.UUID;
  *       most 200 ticks; each follower measured against its own slot, and only followers whose slot is on the
  *       trail count); urgent trips never wait. A roaming journey pauses while the leader is down
  *       ({@link #paused}, P13a): no path end, no leg, no wait; then it walks on to the same target. In the
- *       species' rest hours the leader lies down, so a journey caught by night pauses until morning. Each
- *       journey end gives one server log line ({@link #logEnd}). A drag journey (below) ends when the leader has stood still
+ *       species' rest hours (its sleep window) the leader lies down, so a journey caught by them pauses until
+ *       they end. Each journey end gives one server log line ({@link #logEnd}). A drag journey (below) ends when the leader has stood still
  *       for {@link JourneyPolicy#DRAG_SETTLE_TICKS}, or becomes an ordinary urgent trip when the leader (not
  *       leashed) takes a walk target. A leashed leader turns any journey into a drag (trail and slots kept).</li>
  *   <li><b>GRAZE</b>: a leader that moves out of the herd area with no walk of its own (dragged on a lead,
@@ -62,7 +63,7 @@ public final class HerdLeading {
             return;
         }
         long start = System.nanoTime();
-        level.getProfiler().push("herdLead");
+        Profiler.get().push("herdLead");
         long now = level.getGameTime();
         double width = dinosaur.getBbWidth();
         double radius = group.radius(HerdSpacing.personalSpace(width, width), width);
@@ -81,7 +82,7 @@ public final class HerdLeading {
             // A journey that ended outside a pause's end (arrival, drag, leader change): no tired mark stays.
             dropUnusedTiredMarks(level, group);
         }
-        level.getProfiler().pop();
+        Profiler.get().pop();
         HerdTimings.record(now, System.nanoTime() - start);
         logEnd(group);
         // After the timing: the debug particles (lead's toggle) must not count as herd AI cost.
@@ -127,7 +128,7 @@ public final class HerdLeading {
     }
 
     private static void dropWalk(Dinosaur dinosaur) {
-        BrainUtils.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
+        BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
         dinosaur.getNavigation().stop();
     }
 
@@ -179,15 +180,15 @@ public final class HerdLeading {
             if (group.leaderSlowed() && leader.getNavigation().isInProgress()) {
                 leader.getNavigation().setSpeedModifier(JourneyPolicy.JOURNEY_SPEED);
             }
-            BrainUtils.clearMemory(leader, MemoryModuleType.WALK_TARGET);
+            BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
             group.becomeDrag(leader.getX(), leader.getY(), leader.getZ());
         }
         if (group.dragged()) {
-            WalkTarget walkTarget = BrainUtils.getMemory(leader, MemoryModuleType.WALK_TARGET);
+            WalkTarget walkTarget = BrainUtil.getMemory(leader, MemoryModuleType.WALK_TARGET);
             if (walkTarget == null || leader.isLeashed()) {
                 if (walkTarget != null) {
                     // A leashed leader stays dragged: a need's walk set during the drag would fight the lead.
-                    BrainUtils.clearMemory(leader, MemoryModuleType.WALK_TARGET);
+                    BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
                 }
                 followDrag(leader, group);
                 return;
@@ -217,7 +218,7 @@ public final class HerdLeading {
         double dz = group.journeyZ() - leader.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
         // P13a ruling 3a: the leader never stands for stragglers (a slow walk), so every walk end is a path end.
-        boolean pathEnded = !BrainUtils.hasMemory(leader, MemoryModuleType.WALK_TARGET) && !leader.getNavigation().isInProgress();
+        boolean pathEnded = !BrainUtil.hasMemory(leader, MemoryModuleType.WALK_TARGET) && !leader.getNavigation().isInProgress();
         boolean noLeg = false;
         if (pathEnded && distance > JourneyPolicy.ARRIVE_DISTANCE && group.journeyKind() == JourneyPolicy.Kind.ROAM
                 && group.pathEnded(leader.getX(), leader.getZ())) {
@@ -249,20 +250,20 @@ public final class HerdLeading {
     /**
      * P13a items 1 and 3: the pause of a roaming journey ({@link JourneyPolicy#pause}) while the leader is down
      * (sits down, rests, gets up: {@link HerdNeeds#isDown}). While paused: no path end, no leg, no wait ticks.
-     * In the species' rest hours (night for a day animal) the leader lies down ({@link HerdNeeds#lieDown}) once
-     * it is on dry ground (fix round 1: it walks on out of water first), so a journey caught by night pauses
-     * until morning: {@code Rest} ends then, at full stamina. A rest pause at night or longer than
-     * {@link JourneyPolicy#SHORT_REST_PAUSE_TICKS} lets the herd spread out to rest ({@link DinoGroup#spreadHerd}),
-     * but no spread starts while the leader gets up. The first tick the leader is up ends the pause
+     * In the species' rest hours (its sleep window, {@link JourneyPolicy#restHours}) the leader lies down
+     * ({@link HerdNeeds#lieDown}) once it is on dry ground (fix round 1: it walks on out of water first), so a
+     * journey caught by them pauses until they end: {@code Rest} ends then, at full stamina. A rest pause in the
+     * rest hours or longer than {@link JourneyPolicy#SHORT_REST_PAUSE_TICKS} lets the herd spread out to rest
+     * ({@link DinoGroup#spreadHerd}), but no spread starts while the leader gets up. The first tick the leader is up ends the pause
      * ({@link #resume}); the usual walk-end handling below then walks the next leg toward the same target.
      *
      * @return {@code true} while the journey is paused this tick
      */
     private static boolean paused(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
-        boolean restHours = JourneyPolicy.restHours(level.getDayTime(), leader.getDinoBehaviour().isNocturnal());
+        boolean restHours = JourneyPolicy.restHours(level.getOverworldClockTime(), leader.getDinoBehaviour());
         boolean down = HerdNeeds.isDown(leader);
         if (restHours && !down && leader.onGround() && !leader.isInWater()) {
-            // Ruling Q2: the leader lies down for the night; Rest starts on a later brain tick.
+            // Ruling Q2: the leader lies down for its sleep window; Rest starts on a later brain tick.
             HerdNeeds.lieDown(leader, group);
         }
         JourneyPolicy.Pause pause = JourneyPolicy.pause(down);
@@ -373,7 +374,7 @@ public final class HerdLeading {
         if (leg == null) {
             return false;
         }
-        BrainUtils.setMemory(leader, MemoryModuleType.WALK_TARGET, new WalkTarget(leg, JourneyPolicy.JOURNEY_SPEED, LeaderJourney.CLOSE_ENOUGH));
+        BrainUtil.setMemory(leader, MemoryModuleType.WALK_TARGET, new WalkTarget(leg, JourneyPolicy.JOURNEY_SPEED, LeaderJourney.CLOSE_ENOUGH));
         return true;
     }
 
@@ -450,7 +451,7 @@ public final class HerdLeading {
         double fromCentreZ = leader.getZ() - group.centreZ();
         double fromCentre = Math.sqrt(fromCentreX * fromCentreX + fromCentreZ * fromCentreZ);
         boolean outside = !HerdArea.inside(group.centreX(), group.centreZ(), radius, leader.getX(), leader.getZ());
-        WalkTarget walkTarget = BrainUtils.getMemory(leader, MemoryModuleType.WALK_TARGET);
+        WalkTarget walkTarget = BrainUtil.getMemory(leader, MemoryModuleType.WALK_TARGET);
         // A leashed leader has no walk of its own: the lead moves it, whatever walk target it still holds.
         boolean ownWalk = walkTarget != null && !leader.isLeashed();
         // Not a drag: a fight's knockback (the fight owns the leader's moves), or a ride (the vehicle moves it).
@@ -458,7 +459,7 @@ public final class HerdLeading {
         if (!group.grazePinned() && free && JourneyPolicy.dragStarts(fromCentre, radius, ownWalk, step)) {
             if (walkTarget != null) {
                 // A graze move (or a need's walk) would pull against the lead.
-                BrainUtils.clearMemory(leader, MemoryModuleType.WALK_TARGET);
+                BrainUtil.clearMemory(leader, MemoryModuleType.WALK_TARGET);
             }
             group.startDrag(leader.getX(), leader.getY(), leader.getZ(), followersByDistance(level, group, leader), now);
             return;

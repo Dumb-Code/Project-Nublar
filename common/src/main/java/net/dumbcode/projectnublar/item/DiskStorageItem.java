@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.item;
 
 import com.mojang.datafixers.util.Pair;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.world.item.DyeColor;
@@ -27,16 +28,18 @@ public class DiskStorageItem extends Item {
 
     public static double getGeneCompletion(Genes.Gene gene, ItemStack stack) {
         double totalPercent = 0;
-        for (String key : stack.getTag().getAllKeys()) {
-            DNAData data = DNAData.loadFromNBT(stack.getTag().getCompound(key));
+        // read only: component values are shared between stack copies
+        DiskStorage storage = DiskStorage.fromStack(stack);
+        for (String key : storage.keys()) {
+            DNAData data = storage.get(key);
             if (Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList().contains(data.getEntityType())) {
                 totalPercent += data.getDnaPercentage();
             }
         }
         if(gene == GeneInit.COLOR.get()){
             Set<DyeColor> blah = new HashSet<>();
-            stack.getTag().getAllKeys().forEach(key -> {
-                DNAData data = DNAData.loadFromNBT(stack.getTag().getCompound(key));
+            storage.keys().forEach(key -> {
+                DNAData data = storage.get(key);
                 blah.add(data.gettFish1());
                 blah.add(data.gettFish2());
             });

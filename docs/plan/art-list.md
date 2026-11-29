@@ -29,6 +29,16 @@ Status words:
 
 ## Rules for all art
 
+**Who makes GUI sprites** (D310)
+- The agent that builds a machine screen makes each GUI sprite that is a flat shape, a frame, a glow, a small icon, or a crop, slice or recolour of art in the mod.
+- The artist makes new pictures: models, item textures and new screen art.
+- These rows say "Agent makes it" in the last column. They keep their status word and count as work for the screen task.
+
+**Who makes effect art** (D330)
+- The agent that builds an effect makes its effect art: particle sprites, footprints, and the overlays on a species texture (bloody mouth, bloody claws, the body coat mask for snow, sand, dirt and mud). These are small frames at particle size, and crops, recolours or paint-overs of art in the mod or of vanilla particles.
+- Agents do not make significant new art from scratch. The artist makes models, item and block textures, and new screen art.
+- These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
+
 **No stand-ins**
 - A copied file is a Placeholder.
 - An empty clip (0 bones) is a Placeholder.
@@ -69,48 +79,61 @@ Status words:
 - Each species gets its own hatchling sounds, not a higher-pitched adult voice.
 - Yawn, sneeze and snort get their own sounds per species.
 
+**Sound files** (D349, D350)
+- Each sound class (roar, call, bite, footstep, breath, machine, fence) has one loudness target, set by ear in playtest. A roar is always louder than a footstep by the same amount.
+- No file has a true peak above -1 dBFS, so no sound crackles.
+- A sound from a place in the world (an animal, a machine, a fence) is mono.
+- Clips stay short. Only long loops may stream; every clip under about 10 s plays from memory.
+
+**Glow** (D355)
+- Every glow mask, machine screen, lamp and fence light looks lit as a plain full-bright texture, with no shader pack. A soft halo, if wanted, is painted into the texture.
+
 **Dinosaur clips**
 - An action that borrows the clip of another action needs its own clip. Until the artist makes it, the borrowed clip is a Placeholder and counts as missing.
 - Every species needs the T. rex card extras: startled, shake body, scratch, speak.
 - Young animals play with clips that exist (run, raptor pounce). Play needs no new art.
+- **Who makes a new clip** (D331): the artist, unless the lead gives that row to an agent, case by case. Such a row says "Agent-made (D331)" and stays "To check in game" until the lead checks it in game.
+- **Quality bar:** no hole or seam beyond the rest pose, no part through the body, no flicker, no sliding foot. A loop ends on its first pose. Engineering backlog F2.3 has the checks.
+- **Joint fix first** (D332): each species model has a "Joint fix (seams)" row. The agent edits a copy of the model, with no texture change, and the lead approves it. It comes before the species' next new clip. The same change adds one empty control bone that clips can key (D348).
+- **Planted feet** (D345): walk and run clips plant their feet with Blockbench IK and "Bake Inverse Kinematics". Each leg gets an IK pole and a null path that closes the loop. The clip check in the unit tests checks the result. The GeckoLib plugin is "GeckoLib Models & Animations" 4.2.5.
 
 ## Summary
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 39 | 3 | 3 | 8 | 28 | 2 | 0 |
-| Velociraptor | 31 | 2 | 31 | 24 | 33 | 1 | 1 |
-| Dilophosaurus | 34 | 0 | 22 | 5 | 73 | 3 | 0 |
-| Triceratops | 34 | 4 | 34 | 6 | 29 | 2 | 0 |
-| Brachiosaurus | 25 | 2 | 27 | 2 | 37 | 15 | 0 |
-| Gallimimus | 30 | 0 | 23 | 1 | 36 | 11 | 0 |
-| Dinosaur effects | 0 | 0 | 0 | 0 | 32 | 0 | 0 |
+| Tyrannosaurus | 38 | 3 | 3 | 9 | 35 | 2 | 0 |
+| Velociraptor | 31 | 2 | 31 | 24 | 34 | 1 | 1 |
+| Dilophosaurus | 34 | 0 | 22 | 5 | 74 | 3 | 0 |
+| Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
+| Brachiosaurus | 25 | 2 | 27 | 2 | 38 | 15 | 0 |
+| Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
+| Dinosaur effects | 0 | 1 | 0 | 0 | 32 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
-| Fossil Processor | 9 | 1 | 0 | 0 | 8 | 3 | 0 |
-| Sequencer | 8 | 4 | 1 | 0 | 15 | 1 | 0 |
-| Egg Printer | 8 | 1 | 0 | 0 | 12 | 2 | 0 |
-| Incubator | 8 | 6 | 1 | 0 | 12 | 2 | 0 |
-| Machine shared parts | 0 | 1 | 1 | 0 | 5 | 0 | 0 |
-| Lab items | 12 | 0 | 2 | 0 | 6 | 0 | 0 |
-| Fossils and amber | 2 | 0 | 15 | 0 | 17 | 0 | 0 |
-| Lab power | 1 | 0 | 1 | 1 | 8 | 0 | 0 |
+| Fossil Processor | 9 | 1 | 0 | 0 | 9 | 3 | 0 |
+| Sequencer | 8 | 4 | 1 | 0 | 22 | 1 | 0 |
+| Egg Printer | 8 | 1 | 0 | 0 | 14 | 2 | 0 |
+| Incubator | 8 | 6 | 1 | 0 | 14 | 2 | 0 |
+| Machine shared parts | 0 | 1 | 1 | 0 | 10 | 0 | 0 |
+| Lab items | 11 | 0 | 3 | 0 | 6 | 0 | 0 |
+| Fossils and amber | 1 | 0 | 15 | 0 | 18 | 0 | 0 |
+| Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
-| Fences | 6 | 0 | 7 | 0 | 9 | 0 | 0 |
+| Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
-| Vehicles | 1 | 0 | 2 | 5 | 19 | 0 | 0 |
-| **Total (without guns)** | **252** | **24** | **178** | **69** | **433** | **42** | **1** |
+| Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
+| **Total (without guns)** | **247** | **26** | **180** | **73** | **468** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 998 (guns not included).
-- **Work left:** 704 rows (433 to make, 69 to export or convert, 178 to import, 24 to check in game), plus 42 shared files for the artist to confirm.
-- **Done:** 252.
-- **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
+- **Counted rows:** 1036 (guns not included).
+- **Work left:** 747 rows (468 to make, 73 to export or convert, 180 to import, 26 to check in game), plus 42 shared files for the artist to confirm.
+- **Done:** 247.
+- **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled.
+**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic pelvis, foot and spine are Missing: no shared sprite exists. Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture. Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game.
 
 ## Questions for the artist and lead
 
@@ -162,6 +185,10 @@ The Decisions register in the Engineering backlog holds the answers to all other
   - Does the REPO pylon head (`pylon_pole_head.tbl`) fit on the low and the high fence post?
   - The REPO pylon pole is not used.
 - Q20. **Vehicle dye tint (artist).** Dye tints the colours of a vehicle. Which parts of each Jeep and Explorer texture take the tint?
+- Q22. **Triceratops horn files (artist and lead).**
+  - Each horn colour has a `v1` and a `v2` file per horn set. `v2` also paints horn colour on the two frill cheeks. What is `v2` for, and which file ships?
+  - Is Black/Yellow a fourth horn colour, or an overlay on Black?
+  - The mod uses the `v1` files today.
 
 ---
 
@@ -170,12 +197,13 @@ The Decisions register in the Engineering backlog holds the answers to all other
 The large carnivore. It hunts alone or in pairs, roars before it attacks and can break an unpowered fence.
 Milestone: Dinosaurs.
 
-**To make (28)**
+**To make (35)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (Rexy female, Buck male) (3): Female: eyelids (closed eyes); Male: eyelids (closed eyes); Bioluminescence glow mask.
 - Animations (8): Call 2; Roar 3; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Limp (placeholder).
-- Sounds (17):
-  - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort.
+- Sounds (23):
+  - Missing: Contact call; Nest call; Mating call; Hatchling sounds; Drink; Sleep (snore or slow breath); Footsteps (heavy); Yawn; Sneeze; Snort; Walk breath; Run breath; Attack breath; Idle growl; Walk growl; Eat growl.
   - Placeholder: Roar (10 files); Growl (10 files); Attack snarl (3 files); Bite hit (3 files); Breath (5 files); Hurt (3 files); Death (3 files).
 
 **To import (3)**
@@ -183,16 +211,16 @@ Milestone: Dinosaurs.
 - Sounds (1): Eat (flesh rip, crunch).
 - Sprites (2): Raw meat; Cooked meat.
 
-**To fix (13)**
+**To fix (14)**
 
 - Skins, JP set (Rexy female, Buck male) (2): Male: teeth (confirm shared), nostrils (confirm shared).
-- Animations (11):
+- Animations (12):
   - Check in game: Swim; Eat 2; Attack 1 (bite).
   - Export: Call; Roar 2; Sleep; Sit (tame stay); Stalk (extra); Snarl (extra).
-  - Convert: Attack 2; Injured.
+  - Convert: Attack 2; Injured; Turn left and right.
 
 **Elsewhere for this species:**
-- Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Snow cover overlay.
+- Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `tyrannosaurus` model; Natural egg.
 - Fossils and amber (Missing): Special piece, Tyrannosaurus tooth; Tyrannosaurus tooth fossil item; Tyrannosaurus tooth fresh drop.
 
@@ -200,6 +228,7 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck3` to `neck4` 7.7 px open at rest; `thigh` to `calf` 5.6 px |
 | Adult model (male and female use it) | The animal | Done | F2.1 | MOD/geo/entity/tyrannosaurus_rex.geo.json. REPO dinosaurs/tyrannosaurus/models/tyrannosaurus_adult.bbmodel |
 | Baby model | Young animals scale from the adult | Not in Beta | F2.1 | None |
 
@@ -262,6 +291,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Snarl (extra) | Short warning | Needs export | F2.3 | Rex file `snarl` (3 bones) |
 | Attack 2 | Attack | Needs conversion | F2.3 | Rex file `attack2`: 17 of 34 bones match the model |
 | Injured | Low health | Needs conversion | F2.3 | Rex file `injured`: 36 of 75 bones match. Old: tyrannosaurus_adult_injured.dca |
+| Turn left and right | Turn in place | Needs conversion | F2.3 | `turn_left`, `turn_right` hold one body pose with no leg steps. 9 of their 23 bones are not in the model |
 | Walk | Moving | Done | F2.3 | `move.walk` |
 | Run | Chase and flee | Done | F2.3 | `run` |
 | Drink | Thirst | Done | F2.3 | `drink` |
@@ -277,7 +307,6 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Shake head | Idle | Done | F2.3 | `shakehead` |
 | Flinch | Hit reaction | Done | F2.3 | `flinch` |
 | Death | Death and carcass | Done | F2.3 | `dead` |
-| Turn left and right | Turn in place | Done | F2.3 | `turn_left`, `turn_right` |
 | Lay eggs (nesting) | Female lays eggs | Done | F2.3 | `nesting` |
 | Jump and fall (extra) | Jump gene | Done | F2.3 | `jump/fall` |
 | Shake body, scratch, speak (extra) | Idle variety | Done | F2.3 | `shakebody`, `scratch`, `speak` |
@@ -305,6 +334,12 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Attack snarl (3 files) | Attack | Placeholder | F2.3 | attack/snarl/: byte copy of distortus_rex |
 | Bite hit (3 files) | Bite lands | Placeholder | F2.3 | attack/bite/: byte copy of distortus_rex |
 | Breath (5 files) | Idle ambient | Placeholder | F2.3 | ambient/breath_1..5.ogg: byte copy of distortus_rex |
+| Walk breath | Breathing while walking, every few strides | Missing | F2.3 | None. Plays on clip move.walk |
+| Run breath | Hard breathing while running | Missing | F2.3 | None. Plays on clip run |
+| Attack breath | Sharp breath in an attack | Missing | F2.3 | None. Plays on clip attack1 |
+| Idle growl | Low growl at rest, now and then | Missing | F2.3 | None |
+| Walk growl | Low growl while walking, now and then | Missing | F2.3 | None. Plays on clip move.walk |
+| Eat growl | Growl over food | Missing | F2.3 | None. Plays on clips eat1, eat2 |
 | Hurt (3 files) | Hit reaction | Placeholder | F2.3 | hurt/: byte copy of distortus_rex. Mod hurt_1 (60 KB) differs from REPO hurt_1 (172 KB) |
 | Death (3 files) | Death | Placeholder | F2.3 | death/: byte copy of distortus_rex |
 | Eat (flesh rip, crunch) | Eating a carcass | Ready to import | F2.3 | REPO dinosaurs/_common/sounds/flesh_rip_1.ogg, flesh_crunch_medium_1, 2. One set for all carnivores |
@@ -326,8 +361,9 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (33)**
+**To make (34)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (1): Bioluminescence glow mask.
 - Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
 - Skins, Sorna set (JP3) (2): Female: claws, mouth.
@@ -359,7 +395,7 @@ Milestone: Dinosaurs.
 **Waits on the lead, not counted:** Crouch-then-leap.
 
 **Elsewhere for this species:**
-- Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Snow cover overlay.
+- Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `velociraptor` model; Natural egg.
 - Fossils and amber: Skull (Ready to import); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fossil item (Missing); Velociraptor toe claw fresh drop (Missing).
 - Guns (blocked, list only): Tranquilised clip for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing).
@@ -368,6 +404,7 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `neck1` to `neck5` 2.2 to 4.5 px open at rest. Nublar model |
 | Sorna adult model (JP3 look) | The Sorna set uses its own JP3 model | Needs export | F2.2 | REPO models/velociraptor_adult_JP3.bbmodel (28 clips inside) |
 | Nublar adult model (JP and TLW look) | The animal | Done | F2.1 | MOD/geo/entity/velociraptor.geo.json. REPO models/velociraptor_adult_jptlw.bbmodel |
 | Infant model | Young animals scale from the adult | Not in Beta | F2.1 | REPO models/tbl/velociraptor_infant_novel.tbl |
@@ -556,8 +593,9 @@ REPO folder: dinosaurs/velociraptor/textures/_skins/sorna/<Female or Male>/. Non
 The frilled carnivore. It opens its frill and hoots before it attacks, and it spits.
 Milestone: Dinosaurs.
 
-**To make (73)**
+**To make (74)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (14): Bioluminescence glow mask; Male: base (placeholder), back (placeholder), belly (placeholder), pattern (placeholder), red (placeholder), white outline (placeholder), frills (placeholder), frills green (placeholder), frills white (placeholder), frills red (placeholder), eyes (placeholder), claws (placeholder), frill open look (placeholder).
 - Skins, JPTG set (JP3/Sorna group) (1): JPTG: nostrils.
 - Skins, JWD set (JW) (30): JWD female: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws; JWD male: base, back, belly, pattern, red, white outline, frills, frills green, frills white, frills red, mouth, teeth, eyes, nostrils, claws.
@@ -581,7 +619,7 @@ Milestone: Dinosaurs.
 
 - Bloody mouth overlay: Dilophosaurus (Missing, Dinosaur effects)
 - Bloody claw overlay: Dilophosaurus (Missing, Dinosaur effects)
-- Snow cover overlay: Dilophosaurus (Missing, Dinosaur effects)
+- Body coat mask: Dilophosaurus (Missing, Dinosaur effects)
 - Printed egg: `velociraptor` model (Ready to import, Eggs and hatching)
 - Natural egg: Dilophosaurus (Missing, Eggs and hatching)
 - Skull: Dilophosaurus (Ready to import, Fossils and amber)
@@ -591,13 +629,14 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `calf` to `ankle` 4.0 px open at rest; `neck1` to `neck5` 1.7 to 3.1 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/dilophosaurus.geo.json. REPO models/Dilophosaurus.bbmodel |
 
 ### Skins and textures: JP set
 
 Mod folder: MOD/textures/entity/dilophosaurus/<gender>/. The mod male folder is a copy of the female folder (17 of 17 files).
 
-The only male art is the older set REPO textures/old/male (13 layers, older numbering). Check that it fits the current UV map.
+The only male art is the older set REPO textures/old/male (13 layers, older numbering). It does not fit the current UV map: it is painted for the older model's layout. Use it as a colour reference only. The artists make the male set (lead, 2026-11-29).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
@@ -772,8 +811,8 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Spit projectile blob | Physics-based projectile blob | Missing | F2.3 | None |
-| Spit splash on hit | Splash particles | Missing | F2.3 | None |
+| Spit projectile blob | Physics-based projectile blob | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
+| Spit splash on hit | Splash particles | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
 | Spit particle | Spit attack | Ready to import | F2.3 | REPO dinosaurs/dilophosaurus/textures/spitparticles.png |
 
 ### Sprites
@@ -791,18 +830,19 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 The horned herbivore. It grazes low plants, lives in herds and charges a threat instead of running.
 Milestone: Dinosaurs.
 
-**To make (29)**
+**To make (30)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (JP) (2): Female: eye sockets; Bioluminescence glow mask.
 - Skins, Sorna set (JP3) and horns (2): Female: osteoderms; Male: eye sockets.
 - Animations (15): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
 - Sounds (10): Eat (plant chew); Drink; Sleep breath; Footsteps (heavy); Nest call; Mating call; Yawn; Sneeze; Hatchling sounds; Hurt 1 (placeholder).
 
-**To import (34)**
+**To import (33)**
 
 - Skins, Sorna set (JP3) and horns (24): Female: base, belly, mid-tone, dark green, purple, feet, toes, mouth, snout, eye sockets, nostrils, eyes, eyelids; Male: base, belly, mid-tone, dark green, feet, white, osteoderms, mouth, nostrils, eyelids; Horn colour variants (28 layers).
 - Sounds (7): Call (3) and social (4); Small roar (2) and domination display (2); Growl (7), hiss, snort, exhale; Charge wind-up; Attack and bite; Hurt 2; Death (3 files).
-- Sprites (3): Raw meat; Cooked meat; Species icon (egg and DNA).
+- Sprites (2): Raw meat; Cooked meat.
 
 **To fix (12)**
 
@@ -811,7 +851,7 @@ Milestone: Dinosaurs.
 
 **Elsewhere for this species:**
 
-- Snow cover overlay: Triceratops (Missing, Dinosaur effects)
+- Body coat mask: Triceratops (Missing, Dinosaur effects)
 - Printed egg: `tall_3` model (Missing, Eggs and hatching)
 - Natural egg: Triceratops (Missing, Eggs and hatching)
 - Skull: Triceratops (Ready to import, Fossils and amber)
@@ -825,11 +865,12 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 2.2 px open at rest; `calf` to `ankle` 1.7 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/triceratops.geo.json. REPO models/Triceratops_25_04.bbmodel |
 
 ### Skins and textures: Nublar set (JP)
 
-Mod folder: MOD/textures/entity/triceratops/<gender>/. Today the renderer draws only `base` (a code task, not art).
+Mod folder: MOD/textures/entity/triceratops/<gender>/. Today the renderer draws every layer of this set. Each animal draws one horn file, picked at random.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
@@ -862,6 +903,14 @@ Mod folder: MOD/textures/entity/triceratops/<gender>/. Today the renderer draws 
 
 REPO folders: textures/_skins/jp3_female/ and jp3_male/. None is in the mod.
 
+**Horn sets and horn colours** (REPO textures/_skins/horns/, files `Trike_<Colour>_Horn<N>_v1.png` and `_v2.png`):
+
+- The model has four horn sets. Set N is six bones: `hornLeftBottomN`, `hornLeftMiddleN`, `hornLeftTopN` and the same three on the right.
+- One file paints one horn set: `Horn1` paints set 2, `Horn2` set 3, `Horn3` set 1 and `Horn4` set 4.
+- Each file also paints the shared nose horn, beak and frill spikes.
+- Each animal draws one horn set in one horn colour. Horn colour is a choice among the colour files Brown, Grey and Black. It is not a tint layer.
+- Open for the artist and lead: the `v2` files and the Black/Yellow overlays (Q22).
+
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Female: osteoderms | Colour layer | Missing | F2.2 | Possible gap: the Nublar female and the Sorna male have one |
@@ -889,7 +938,7 @@ REPO folders: textures/_skins/jp3_female/ and jp3_male/. None is in the mod.
 | Male: mouth | Fixed layer | Ready to import | F2.2 | …_8_mouth.png |
 | Male: nostrils | Fixed layer | Ready to import | F2.2 | …_9_nostrils.png |
 | Male: eyelids | Fixed layer | Ready to import | F2.2 | …_12_eyelids.png |
-| Horn colour variants (28 layers) | Horn colour (editable layer) | Ready to import | F2.2 | REPO textures/_skins/horns (Black, Black/Yellow, Brown, Grey) |
+| Horn colour variants (28 layers) | Horn set and horn colour: one file per animal, a choice among the colour files, not a tint layer | Ready to import | F2.2 | REPO textures/_skins/horns (Black, Black/Yellow, Brown, Grey) |
 | Male: toes | Fixed layer | Shared, artist to confirm | F2.2 | …_10_toes.png, same bytes as the female toes |
 | Male: eyes | Fixed layer | Shared, artist to confirm | F2.2 | …_11_eyes.png, same bytes as the female eyes |
 
@@ -909,8 +958,8 @@ Clip file: MOD/animations/entity/triceratops.animation.json. REPO file: models/T
 | Startled (extra) | Stand-or-flee reaction. Wanted for every species | Missing | F2.3 | None |
 | Shake body (extra) | Idle variety. Wanted for every species | Missing | F2.3 | None |
 | Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.3 | None |
-| Rest idle | Lying idle | Placeholder | F2.3 | Stand-in: `restidle` is an empty clip |
-| Get up | Stand after rest | Placeholder | F2.3 | Stand-in: `getup` is an empty clip |
+| Rest idle | Lying idle. It holds the rest pose, the last pose of `rest`, for the whole rest | Placeholder | F2.3 | Stand-in: `restidle` is an empty clip, so the animal stands again after it lies down. It needs a `restidle` that holds the last pose of `rest` |
+| Get up | Stand after rest, from the rest pose | Placeholder | F2.3 | Stand-in: `getup` is an empty clip. It needs its own `getup` clip |
 | Sleep | Sleep need | Placeholder | F2.3 | Stand-in: the rest clip. No own sleep pose |
 | Sit | Sit and tame stay. The rest clip cannot serve it | Placeholder | F2.3 | Stand-in: `rest` |
 | Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Placeholder | F2.3 | Stand-in: `injured`. Each species needs a new limp clip |
@@ -930,7 +979,7 @@ Clip file: MOD/animations/entity/triceratops.animation.json. REPO file: models/T
 | Graze low plants (eat) | Eats low plants | Done | F2.3 | `eat1` (12 bones) |
 | Ram wind-up and ram | Charge attack: Triceratops attacks, does not flee | Done | F2.3 | `ramwindup`, `ram` |
 | Threat display (roar) | Warning before attack | Done | F2.3 | `roar` |
-| Rest (lie down) | Rest need | Done | F2.3 | `rest` (REPO `rest/sleep`) |
+| Rest (lie down) | Rest need. Its last pose is the rest pose | Done | F2.3 | `rest` (REPO `rest/sleep`) |
 | Injured | Hit reaction | Done | F2.3 | `injured` |
 | Death | Death | Done | F2.3 | `dead` |
 | Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.3 | `sniffground` |
@@ -968,7 +1017,7 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.1 | REPO dna_icons (Triceratops). The mod file is a copy of the T. rex icon |
+| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.1 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
 
 ---
 
@@ -977,8 +1026,9 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (37)**
+**To make (38)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP and JP3 sets (6): JP3 female: back; JP3 male: back; Bioluminescence glow mask; JP male: base (placeholder), belly (placeholder), back (placeholder).
 - Skins, JW set (4): JW female: base, belly, back, blue.
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
@@ -1000,7 +1050,7 @@ Milestone: Dinosaurs.
 
 **Elsewhere for this species:**
 
-- Snow cover overlay: Brachiosaurus (Missing, Dinosaur effects)
+- Body coat mask: Brachiosaurus (Missing, Dinosaur effects)
 - Printed egg: `round` model (Missing, Eggs and hatching)
 - Natural egg: Brachiosaurus (Missing, Eggs and hatching)
 - Skull: Brachiosaurus (Ready to import, Fossils and amber)
@@ -1010,6 +1060,7 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `hips` to `tail1` 4.5 px open at rest; `neck5` to `head1` 1.7 to 2.7 px. JP1 model |
 | Adult model, JP3 look | JP3 set uses its own model | Needs export | F2.2 | REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips inside) |
 | Adult model, JP1 look | The animal | Done | F2.1 | MOD/geo/entity/brachiosaurus.geo.json. REPO models/brachiosaurus_bb.bbmodel |
 
@@ -1162,9 +1213,10 @@ Milestone: Dinosaurs.
 
 **To make (36)**
 
+- Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, JP set (1): Bioluminescence glow mask.
 - Skins, JW set (1): Male: belly.
-- Animations (24): Drink; Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
+- Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): Species icon (egg and DNA).
 
@@ -1174,18 +1226,22 @@ Milestone: Dinosaurs.
 - Sounds (8): Broadcast (3), bellow (5), chirp (2); Screech (4); Growl (4); Bite; Burp (3); Hurt (3); Death (3); Drink (2).
 - Sprites (2): Raw meat; Cooked meat.
 
-**To fix (12)**
+**To fix (16)**
 
 - Skins, JP set (4): Male: claws (confirm shared), mouth (confirm shared), nostrils (confirm shared), eyes (confirm shared).
 - Skins, JW set (7): Female: mouth (confirm shared), nostrils (confirm shared), eyes (confirm shared); Male: claws (confirm shared), nostrils (confirm shared), mouth (confirm shared), eyes (confirm shared).
-- Animations (1): Flinch (convert).
+- Animations (5):
+  - Check in game: Drink.
+  - Convert: Flinch.
+  - Agent fix (D345): Walk (foot slide and sink), Run (foot sink), Sentry (keys after the end).
 
-Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Snow cover overlay: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Missing, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
+Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Missing, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
 
 ### Models
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
+| Joint fix (seams) | Closes the gaps at bent neck, leg and tail joints, so clips and head look can bend further | Missing | F2.3 | Agent makes it (D332): a copy of the mod model with joint overlap and pivots on the joints, no texture change. The lead approves before and after renders. The same change adds one empty control bone (D348). Worst joints (estimate): `legUpper` to `legMiddle` 3.0 px open at rest; `neck5` to `neck8` 0.8 to 1.4 px |
 | Adult model | The animal | Done | F2.1 | MOD/geo/entity/gallimimus.geo.json (newer than REPO models/gallimimus_adult.bbmodel) |
 
 ### Skins and textures: JP set
@@ -1253,11 +1309,10 @@ The JW skin is in Beta. REPO folders: textures/_skins/JW female/, JW male/. None
 
 - Clip file: MOD/animations/entity/gallimimus.animation.json.
 - The REPO model holds only 8 clips.
-- Neck reach waits on the Drink and Eat clips, so they come first in the art queue.
+- Neck reach is a code layer on the Drink and Eat clips (D333). Eat comes first in the art queue.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Drink | Thirst. First in the art queue | Missing | F2.3 | None in the mod or REPO |
 | Eat | Hunger. First in the art queue | Missing | F2.3 | None |
 | Ground peck (graze low) | Omnivore feeding (GroundPeck) | Missing | F2.3 | None |
 | Call 2 | Second call | Missing | F2.3 | None |
@@ -1281,13 +1336,14 @@ The JW skin is in Beta. REPO folders: textures/_skins/JW female/, JW male/. None
 | Rest idle | Lying idle | Placeholder | F2.3 | Stand-in: `restidle` is the same static pose |
 | Idle 1 | Standing idle | Placeholder | F2.3 | Stand-in: `misc.idle` is one static pose (8 bones) |
 | Startled | Reaction before running | Placeholder | F2.3 | Stand-in: `startled` is a copy of the Velociraptor startled clip |
+| Drink | Thirst. A 5 s loop: the body tips forward, the neck arches down to the water, two sips with a swallow lift, then back to the idle pose | To check in game | F2.3 | `drink`. Agent-made with mcblend (D331: the lead gave this row to an agent). Head and neck shape after the Prehistoric Kingdom Update 15 cinematic |
 | Flinch | Hit reaction | Needs conversion | F2.3 | `flinch`: 16 of 30 bones not in the model |
-| Walk | Moving | Done | F2.3 | `move.walk` |
-| Run (flee) | Gallimimus runs from threats | Done | F2.3 | `run` |
+| Walk | Moving | Needs conversion | F2.3 | `move.walk`. Agent fix (D345): each foot slides 5 to 7.5 px forward when it lands, and a foot sinks about 1 px into the ground. The clip check finds both |
+| Run (flee) | Gallimimus runs from threats | Needs conversion | F2.3 | `run`. Agent fix (D345): a foot sinks about 1 px into the ground |
 | Swim | Water | Done | F2.3 | `swim` |
 | Attack (kick, bite) | Cornered defence | Done | F2.3 | `attack1`, `attack2` |
 | Call | Herd call and alarm call | Done | F2.3 | `calling` |
-| Sentry (upright watch) | Alert before fleeing | Done | F2.3 | `sentry` |
+| Sentry (upright watch) | Alert before fleeing | Needs conversion | F2.3 | `sentry`. Agent fix (D345): 11 bones have a key at 4.75 s in the 4.74 s clip. No new motion |
 | Sniff air | Detection | Done | F2.3 | `sniffair` |
 | Look left and right | Detection | Done | F2.3 | `lookleft`, `lookright` |
 | Threat display | Gallimimus flees instead. The alarm call serves | Not in Beta | F2.3 | Not needed while the species always flees |
@@ -1335,73 +1391,76 @@ Milestone: Dinosaurs.
 - **Omnivore meat effects:** the Gallimimus eats meat, so it gets blood drips and a bloody mouth.
 - **Bloody claws:** all three carnivores get them (Tyrannosaurus, Velociraptor, Dilophosaurus).
 - **Screen shake:** only the T. rex, Triceratops and Brachiosaurus cause it.
+- **Dust trail:** 4 grey dust frames of 16×16, made by an agent (D330): one lumpy cloud that breaks up into specks, played by age. Code tints each puff 30 % paler than the ground under the foot and gives it its own size and opacity (D340).
+- **Body impacts:** a death fall, a Triceratops ram and a Brachiosaurus stomp raise a burst of the dust trail frames (D404). No new art.
+- **Where effects start:** mouth effects at the jaw or snout, splashes and ripples where a body part crosses the water (D339). The sprites stay the same.
 - **Today in the code:** the mod has no custom particle type.
 
 **To make (32)**
 
-- Effects: mouth and body (16): Roar spit particle; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look.
-- Effects: movement (6): Footprint: small biped, large biped, quadruped, sauropod; Dust trail; Air trails.
-- Effects: environment and sleep (10): Snow cover overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
+- Effects: mouth and body (17): Roar spit particle; Roar breath rings; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look.
+- Effects: movement (5): Footprint: small biped, large biped, quadruped, sauropod; Air trails.
+- Effects: environment and sleep (10): Body coat mask: Tyrannosaurus, Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
 
 **To import (0)**
 
 - Nothing.
 
-**To fix (0)**
+**To fix (1)**
 
-- Nothing.
+- Effects: movement (1): Check in game: Dust trail.
 
 ### Effects: mouth and body
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Roar spit particle | Spit flies when a dinosaur roars | Missing | F2.3 | None |
-| Drinking water drips | Water drips from the mouth after drinking | Missing | F2.3 | None |
-| Blood drip particle | Blood drips while a carnivore or the Gallimimus eats meat | Missing | F2.3 | None |
-| Bloody mouth overlay: Tyrannosaurus | Mouth turns red after eating meat | Missing | F2.3 | One overlay on the species UV map |
-| Bloody mouth overlay: Velociraptor | Same | Missing | F2.3 | One overlay on the species UV map |
-| Bloody mouth overlay: Dilophosaurus | Same | Missing | F2.3 | One overlay on the species UV map |
-| Bloody mouth overlay: Gallimimus | The omnivore eats meat too | Missing | F2.3 | One overlay on the species UV map |
-| Bloody claw overlay: Tyrannosaurus | Claws turn red after an attack | Missing | F2.3 | One overlay on the species UV map |
-| Bloody claw overlay: Velociraptor | Same | Missing | F2.3 | One overlay on the species UV map |
-| Bloody claw overlay: Dilophosaurus | Same | Missing | F2.3 | One overlay on the species UV map |
-| Plant bits particle | Leaves fall from the mouth while a herbivore eats | Missing | F2.3 | None |
-| Foggy breath | Breath shows in cold biomes | Missing | F2.3 | None |
-| Yawn effect | Tired or waking animal | Missing | F2.3 | None |
-| Sneeze effect | Sneeze puff | Missing | F2.3 | None |
-| Snort effect | Snort puff from the nostrils | Missing | F2.3 | None |
+| Roar spit particle | Spit flies when a dinosaur roars | Missing | F2.3 | None. Agent makes it (D330). |
+| Roar breath rings | Faint air rings leave the mouth when a T. rex, Triceratops or Brachiosaurus roars | Missing | F2.3 | None. 3 very faint air sprites of 16×16 in the dust style (D340). Agent makes it (D330, D399). |
+| Drinking water drips | Water drips from the mouth after drinking | Missing | F2.3 | None. Agent makes it (D330). |
+| Blood drip particle | Blood drips while a carnivore or the Gallimimus eats meat | Missing | F2.3 | None. Agent makes it (D330). |
+| Bloody mouth overlay: Tyrannosaurus | Mouth turns red after eating meat | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody mouth overlay: Velociraptor | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody mouth overlay: Dilophosaurus | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody mouth overlay: Gallimimus | The omnivore eats meat too | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody claw overlay: Tyrannosaurus | Claws turn red after an attack | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody claw overlay: Velociraptor | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Bloody claw overlay: Dilophosaurus | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Plant bits particle | Leaves fall from the mouth while a herbivore eats | Missing | F2.3 | None. Agent makes it (D330). |
+| Foggy breath | Breath shows in cold biomes | Missing | F2.3 | None. Agent makes it (D330). |
+| Yawn effect | Tired or waking animal | Missing | F2.3 | None. Agent makes it (D330). |
+| Sneeze effect | Sneeze puff | Missing | F2.3 | None. Agent makes it (D330). |
+| Snort effect | Snort puff from the nostrils | Missing | F2.3 | None. Agent makes it (D330). |
 | Camouflage look | Camouflage gene: hard to see while still | Missing | F2.7 | None. A texture or a code effect: artist and developer decide |
 
 ### Effects: movement
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Footprint: small biped | Slow-fading prints (Velociraptor, Dilophosaurus, Gallimimus) | Missing | F2.3 | Prints differ by size and by quadruped or biped |
-| Footprint: large biped | Tyrannosaurus prints | Missing | F2.3 | None |
-| Footprint: quadruped | Triceratops prints | Missing | F2.3 | None |
-| Footprint: sauropod | Brachiosaurus prints | Missing | F2.3 | None |
-| Dust trail | Dust behind a running animal | Missing | F2.3 | None |
-| Air trails | Swipe trails on arm and tail attacks | Missing | F2.3 | None |
+| Footprint: small biped | Slow-fading prints (Velociraptor, Dilophosaurus, Gallimimus) | Missing | F2.3 | Prints differ by size and by quadruped or biped. Agent makes it (D330). |
+| Footprint: large biped | Tyrannosaurus prints | Missing | F2.3 | None. Agent makes it (D330). |
+| Footprint: quadruped | Triceratops prints | Missing | F2.3 | None. Agent makes it (D330). |
+| Footprint: sauropod | Brachiosaurus prints | Missing | F2.3 | None. Agent makes it (D330). |
+| Air trails | Swipe trails on arm and tail attacks | Missing | F2.3 | None. Agent makes it (D330). |
+| Dust trail | Grey dust puffs behind a walking or running animal: 4 frames of 16×16, played by age. Code tints them by the ground and varies their size and opacity. Body impacts use the same frames (D404) | To check in game | F2.3 | MOD `textures/particle/dust_0.png` to `dust_3.png`, also in REPO `particles/dust/` (not committed there yet). Agent-made, lead approved the mock-up (D330, D340). No particle code yet |
 | Screen shake | A T. rex, Triceratops or Brachiosaurus walks close or roars. Config can turn it off | No art needed | F2.3 | Code only |
 
 ### Effects: environment and sleep
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Snow cover overlay: Tyrannosaurus | Snow on an animal that sits or sleeps in a snow biome | Missing | F2.3 | One overlay on the species UV map |
-| Snow cover overlay: Velociraptor | Same | Missing | F2.3 | One overlay on the species UV map |
-| Snow cover overlay: Dilophosaurus | Same | Missing | F2.3 | One overlay on the species UV map |
-| Snow cover overlay: Triceratops | Same | Missing | F2.3 | One overlay on the species UV map |
-| Snow cover overlay: Brachiosaurus | Same | Missing | F2.3 | One overlay on the species UV map |
-| Snow cover overlay: Gallimimus | Same | Missing | F2.3 | One overlay on the species UV map |
-| Splash ring | Large animal enters or moves in water | Missing | F2.3 | None |
-| Water ripples | Ripples when a large dinosaur is near water | Missing | F2.3 | None |
-| Sleep Zzz | Sleeping animal | Missing | F2.3 | None |
-| Sleep bubbles | Sleeping animal | Missing | F2.3 | None |
-| Mud overlay | Mud look, for a later release | Not in Beta | F2.3 | None |
+| Body coat mask: Tyrannosaurus | Snow cover and the sand, dirt and mud coats (D370) | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Each coat colours it with its own palette. Agent makes it (D330). |
+| Body coat mask: Velociraptor | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Body coat mask: Dilophosaurus | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Body coat mask: Triceratops | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Body coat mask: Brachiosaurus | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Body coat mask: Gallimimus | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Splash ring | Large animal enters or moves in water | Missing | F2.3 | None. Agent makes it (D330). |
+| Water ripples | Ripples when a large dinosaur is near water | Missing | F2.3 | None. Agent makes it (D330). |
+| Sleep Zzz | Sleeping animal | Missing | F2.3 | None. Agent makes it (D330). |
+| Sleep bubbles | Sleeping animal | Missing | F2.3 | None. Agent makes it (D330). |
 | Wound overlays (cuts, scars) | Wound look | Not in Beta | F2.3 | REPO dinosaurs/_common/textures/damage_overlay_*.png |
 
-**Changed since last review:** All effects are in Beta. The Gallimimus gets blood drips and a bloody mouth. Screen shake stays with the three large species. All three carnivores get bloody claws.
+**Changed since last review:** Body impacts reuse the dust trail frames, and herd footsteps reuse each species' footstep sounds, so neither adds a row (D404, D405). Each overlay row is one grey fill-order mask; code makes the 4 steps (D367). The snow cover rows became body coat masks: one mask per species serves snow and the sand, dirt and mud coats, so mud needs no row of its own and is in Beta (D370). Wet skin needs no art: it darkens the skin colour (D368). All effects are in Beta. The Gallimimus gets blood drips and a bloody mouth. Screen shake stays with the three large species. All three carnivores get bloody claws. The dust trail is agent-made dust sprites, tinted by the ground (D340). Its 4 frames are in the mod, to check in game.
 
 ---
 
@@ -1524,8 +1583,8 @@ Egg model per species, from the REPO egg folders:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Shell bits particle | Hatching | Missing | F1.9 | None |
-| Egg-break effect (failed print) | The egg on the printer platform breaks on a failed print | Missing | F1.7 | None. It can share the shell bits particle: artist to say |
+| Shell bits particle | Hatching | Missing | F1.9 | None. Agent makes it (D330). |
+| Egg-break effect (failed print) | The egg on the printer platform breaks on a failed print | Missing | F1.7 | None. It can share the shell bits particle. Agent makes it (D330). |
 
 ### Sprites
 
@@ -1564,11 +1623,12 @@ Milestone: Fossil to egg.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (8)**
+**To make (9)**
 
-- Skins (2): Chip texture swap per chip tier; Powered glow: emissive texture elements.
+- Skins (2): Chip texture swap per chip tier; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
 - Sounds (2): Start; Fault: no water or worn filter.
 - Sprites (4): Processor base; Processor body; Processor lid; Processor tanks.
+- GUI (1): Empty-slot icon: fossil.
 
 **To import (0)**
 
@@ -1600,7 +1660,7 @@ Base, drum and lid cap:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
-| Powered glow: emissive texture elements | Chosen texture elements light up and animate while the Processor has power. No part moves | Missing | F1.3 | None. The artist proposes the elements, and the lead approves them (D279) |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | Missing | F1.3 | None in the mod or REPO |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations
@@ -1635,10 +1695,11 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | --- | --- | --- | --- | --- |
 | Processor screen | See the list below | To check in game | F1.3 | MOD/textures/gui/processor.png holds every slot, the gauge and the arrow. Check in game that each one works as in the video |
 | Water gauge fill | Animated water that rises and falls | Done | F1.3 | MOD/textures/gui/fluid_overlay.png |
+| Empty-slot icon: fossil | A faint fossil icon in the empty fossil slot | Missing | F1.3 | None. processor.png already draws the outlines of the other empty slots (filter, bucket, test tube, tank, chip). Style reference: the Sequencer's empty-slot icons. Agent makes it from the fossil item texture (D310). |
 
-Processor screen parts: filter slot, bucket slot, water gauge, fossil slot, progress arrow, 3x3 output, test tube slot.
+Processor screen parts: filter slot, bucket slot, water gauge, fossil slot, progress arrow, 3x3 output, test tube slot, tank slot, chip slot.
 
-**Changed since last review:** The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation.
+**Changed since last review:** The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation. Glow mask regions set. Empty fossil-slot icon row added. The tank and chip slots of the screen texture are real upgrade slots.
 
 ---
 
@@ -1660,11 +1721,11 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (15)**
+**To make (22)**
 
-- Skins (3): Tank texture swap per tank tier; Dye mask (black parts take the dye colour); Lit monitor while working.
+- Skins (4): Tank texture swap per tank tier; Dye mask (black parts take the dye colour); Lit monitor while powered; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
 - Sounds (3): Start; Done; Door open and close.
-- GUI (9): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced button.
+- GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
@@ -1697,7 +1758,8 @@ Chip look per chip tier:
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
 | Dye mask (black parts take the dye colour) | Dye changes the colour | Missing | F1.4 | None. Every black section takes the dye. The mask follows the black sections of the current texture |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
-| Lit monitor while working | The monitor glows while the Sequencer works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary`. D279 can add more powered elements |
+| Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary` |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | Missing | F1.4 | None in the mod or REPO |
 
 ### Animations
 
@@ -1730,24 +1792,30 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows with sliders, animal list | Missing | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art |
-| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | Missing | F1.5 | None |
-| Edit tab: chromosome grid | Gene bars: cyan, purple for isolated, red for selected | Missing | F1.5 | None |
-| Edit tab: gender and reset buttons | Gender cycles male, female, random | Missing | F1.5 | None |
-| Edit tab: colour wheel with brightness strip | Colour genes | Missing | F1.5 | None |
-| Edit tab: layer controls | Per-layer mode with saturation, opacity and tint strength | Missing | F1.5 | None. Not in the video |
-| Edit tab: number slider box | Number genes such as Immunity | Missing | F1.5 | None |
-| Edit tab: risk panel | Incubation failure chance and stat drops | Missing | F1.5 | None. Not in the video |
-| Edit tab: Basic and Advanced button | Two views | Missing | F1.5 | None |
+| Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | Missing | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
+| Edit tab: effect panel | Effect rows with colour bars and two colour swatches | Missing | F1.5 | None. Agent makes it (D310). |
+| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red for selected, a colour strip for each group | Missing | F1.5 | None. Agent makes it (D310). |
+| Edit tab: gender and reset buttons | Gender cycles male, female, random | Missing | F1.5 | None. Agent makes it in the tab shape (D310). |
+| Edit tab: colour wheel with brightness strip | Colour genes | Missing | F1.5 | None. Agent makes it with a script (D310). |
+| Edit tab: layer controls | Per-layer mode with saturation, opacity and tint strength | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: number slider box | Number genes such as Immunity | Missing | F1.5 | None. Agent makes it (D310). |
+| Edit tab: risk panel | Incubation failure chance and stat drops | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | Missing | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
+| Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | Missing | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
+| Empty-slot icons | A faint icon in each empty slot: drive, sample, leftover, water, sugar, bone matter, plant matter, bird-embryo syringe, dinosaur-embryo syringe | Missing | F1.4, F1.6 | None. Vanilla draws its empty armour slots the same way (style reference). Agent makes each icon from its item texture. The dinosaur-embryo syringe icon waits for that item sprite (D310). |
+| Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). |
+| Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | Missing | F1.3, F1.4, F1.6 | None. Agent makes it (D310). |
+| Upgrade slots: chip and tank | Slot frames with empty-slot icons for the chip and the tank, on the Synthesis tab | Missing | F1.6 | None. synth_page.png has no upgrade slots. A Synthesis-tab mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
+| Motion sprites | The light strip, read head and rung flash of the DNA helix. The run icon frames: square, circle and diamond. The pop-up outline frame. The shadow under the animal picker and the gene control | Missing | F1.4, F1.5 | None. Agent makes it. The helix light is a white recolour of dna_spiral.png (D310, D312, D316). |
 | Screen frame with turning ring logo | All tabs: frame, three tab shapes, "PN" logo with ring arcs that turn | To check in game | F1.4 | MOD/textures/gui/sequencer.png (frame, tabs) and center_pieces.png (5 ring arcs, PN logo). REPO guis/sequencer is another set. Check in game that the rings turn |
 | Sequence tab | See the list below | To check in game | F1.4 | MOD/textures/gui/sequencer.png, sequencer_page.png. Check in game that each item from the video is there |
 | Synthesis tab | Four ingredient bars, embryo picture that fills, Begin and Cancel button, arrow | To check in game | F1.6 | MOD/textures/gui/synth_page.png, center_pieces.png. Check in game that each item from the video is there |
 | DNA helix that grows while sequencing | Progress | Done | F1.4 | MOD/textures/gui/dna_spiral.png |
-| Info card beside the 3D model | Name, time period, diet | No art needed | F1.4 | Code draws the text on the current frame (MOD/textures/gui/sequencer.png) |
+| Info card beside the 3D model | Name, time period, diet, clone stats, corner brackets | No art needed | F1.4 | Code draws the text and the brackets on the current frame (MOD/textures/gui/sequencer.png) |
 
 Sequence tab parts: drive slot, Regular and Isolated toggle, species list, Isolated gene and animal lists, input and leftover slots, DNA track.
 
-**Changed since last review:** The monitor glows while the Sequencer works. Each upgrade changes the look with a texture swap, except the chip cubes.
+**Changed since last review:** The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
 
 ---
 
@@ -1784,11 +1852,12 @@ Milestone: Fossil to egg.
 - **Bone split:** a developer moves the needle and the cross-rail into bones of their own, with no art change.
 - **Platform room:** `Panel` has only 0.5 px of room below it, so it can lower 0.5 px at most.
 
-**To make (12)**
+**To make (14)**
 
-- Skins (4): Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel.
+- Skins (5): Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
 - Sounds (4): Start; Done; Fault: broken egg; Lid open and close.
 - Sprites (4): Egg Printer base; Egg Printer needle; Egg Printer platform; Egg Printer body.
+- GUI (1): Upgrade slots: chip and Leveling Sensor.
 
 **To import (0)**
 
@@ -1814,7 +1883,8 @@ Milestone: Fossil to egg.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps glow while the printer prints | Missing | F1.7 | No emissive texture. The lamps and the panel are in the current texture. D279 can add more powered elements and animation |
+| Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps and the panel glow whenever the printer has power and animate while it prints | Missing | F1.7 | No emissive texture. The lamps and the panel are in the current texture |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | Missing | F1.7 | None in the mod or REPO |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Leveling Sensor texture swap | Same | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | Missing | F1.7 | None. Code can also draw the egg model see-through: artist to say |
@@ -1865,8 +1935,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Egg Printer screen | Bone meal gauge and slot, syringe slot, egg picture with progress lines, two output slots | Done | F1.7 | MOD/textures/gui/egg_printer.png, bonemeal_bar.png, egg.png |
+| Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | Missing | F1.7 | None. egg_printer.png has no upgrade slots. The Egg Printer screen mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
 
-**Changed since last review:** The printer lamps glow while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture.
+**Changed since last review:** The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor.
 
 ---
 
@@ -1897,11 +1968,11 @@ Milestone: Fossil to egg.
 - **REPO models:** incubator_02.bbmodel has the same arm groups, with the nest and the arm base still inside `body`. incubator_01.bbmodel and incubator_01.png are an older variant.
 - **No lift post:** the current model has no lift post and no separate lamp part. Code moves `cover` straight up.
 
-**To make (12)**
+**To make (14)**
 
-- Skins (6): Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb.
+- Skins (7): Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
 - Sounds (5): Start; Lid up and down; Egg placed; Done; Fault: egg dies.
-- GUI (1): Bed tint: green and red.
+- GUI (2): Bed tint: green and red; Upgrade slots: bulb, container and plant tank.
 
 **To import (1)**
 
@@ -1939,10 +2010,11 @@ Arm link pivots:
 | --- | --- | --- | --- | --- |
 | Container upgrade texture swap (6 and 9 eggs) | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
 | Plant tank upgrade texture swap | Same | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
-| Emissive lamp texture: base lamp | Lamp glow per bulb tier on the lamp cap of `cover`. The built-in lamp is the base bulb. Light 9. Each tier glows in a colour of its own (D280) | Missing | F1.8 | None. The lamp changes with the bulb |
-| Emissive lamp texture: warm bulb | Same. Light 11 | Missing | F1.8 | None |
-| Emissive lamp texture: warmer bulb | Same. Light 13 | Missing | F1.8 | None |
-| Emissive lamp texture: hot bulb | Same. Light 15 | Missing | F1.8 | None |
+| Emissive lamp texture: base lamp | Lamp glow on the lamp cap of `cover` whenever the Incubator has power, also with no egg. The built-in lamp is the base bulb. Light 9. Colour: warm white (placeholder, the artist sets the final colour) | Missing | F1.8 | None. The lamp changes with the bulb |
+| Emissive lamp texture: warm bulb | Same. Light 11. Colour: yellow (placeholder) | Missing | F1.8 | None |
+| Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | Missing | F1.8 | None |
+| Emissive lamp texture: hot bulb | Same. Light 15. Colour: red-orange (placeholder) | Missing | F1.8 | None |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | Missing | F1.8 | None in the mod or REPO |
 | Block texture | Machine look | Done | F1.8 | MOD/textures/block/incubator.png |
 
 ### Animations
@@ -1992,12 +2064,13 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Bed tint: green and red | Green where an egg can go, red where it cannot | Missing | F1.8 | None found |
+| Bed tint: green and red | Green where an egg can go, red where it cannot | Missing | F1.8 | None found. Agent makes it (D310). |
+| Upgrade slots: bulb, container and plant tank | Slot frames with empty-slot icons for the bulb, the container and the plant tank | Missing | F1.8 | None. incubator.png has no upgrade slots. The Incubator screen mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
 | Bed fills with plants | The bed in the pane fills with plants as plant matter goes in, as in 1.12: bare wood, then dark green, then leaves | To check in game | F1.8 | MOD/shaders/core/incubator_bed.* draws this fill, but no code uses it: `IncubatorScreen` draws a plain texture. Check that it matches the 1.12 effect |
 | Empty plant slot sprout icon | Plant slot when empty | To check in game | F1.8 | In MOD/textures/gui/incubator.png, bottom left of the bed pane beside the plant bar |
 | Incubator screen | Leaf bed pane, egg markers, plant matter icon and bar | To check in game | F1.8 | MOD/textures/gui/incubator.png. Check in game that each item from the video is there |
 
-**Changed since last review:** The lid lifts straight up with no lift post, and the build has no lift step. The lamp cap shows the bulb tier with 4 emissive textures. The claw opens and closes on each egg.
+**Changed since last review:** The lid lifts straight up with no lift post, and the build has no lift step. The lamp cap shows the bulb tier with 4 emissive textures. The claw opens and closes on each egg. The lamp glows whenever powered, in a placeholder colour per tier. Glow mask row added. Upgrade slot row added for the bulb, the container and the plant tank.
 
 ---
 ## Machine shared parts
@@ -2005,9 +2078,9 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 Screen parts, sounds and looks that all four lab machines share. Each machine's own screen is listed under its machine.
 Milestone: Fossil to egg.
 
-**To make (5)**
+**To make (10)**
 
-- GUI (3): Pop-up slot dialog; Warning tab; Power symbol: powered and unpowered.
+- GUI (8): Pop-up slot dialog; Warning tab; Power symbol: powered and unpowered; Slider: track and handle, normal and highlighted; Dropdown arrows: up and down; Button frame: normal, highlighted and inactive; Text box frame: normal and focused; Scroll bar: track and thumb, normal and highlighted.
 - Sounds (2): Part placed; Upgrade installed.
 
 **To import (1)**
@@ -2022,11 +2095,16 @@ Milestone: Fossil to egg.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | Missing | F1.10 | None found in MOD/textures/gui |
-| Warning tab | A stopped machine shows why: no power, no input, output full and more | Missing | F1.10 | None |
-| Power symbol: powered and unpowered | Shows whether a machine has power, on its screen and on the status display above it | Missing | F1.10 | None. Layout: D278 |
+| Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | Missing | F1.10 | None found in MOD/textures/gui. Agent makes it (D310). |
+| Warning tab | A stopped machine shows why: no power, no input, output full and more | Missing | F1.10 | None. Agent makes it (D310). |
+| Power symbol: powered and unpowered | Shows whether a machine has power, on the machine itself and as the dot at the left of the status panel above it | Missing | F1.10 | None |
 | Status bar on the left of each machine screen | Green bar, red tick while running | To check in game | F1.10 | Not a separate file. Check whether each screen texture holds it |
 | Linked-machine tabs (4 machines, active and inactive) | Change machines without leaving the screen | Ready to import | F1.10 | REPO guis/tabs/ (8 PNG). Not in the mod |
+| Slider: track and handle, normal and highlighted | Every slider on a machine screen, for example the Edit-tab donor and gene sliders | Missing | F1.10 | None. Since the 26.2 port the sliders draw vanilla's `widget/slider` sprites. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Dropdown arrows: up and down | The open and close arrows of the species and animal dropdowns | Missing | F1.10 | None. Since the 26.2 port they draw vanilla's `transferable_list` arrows. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Button frame: normal, highlighted and inactive | Machine screen buttons, for example Begin and Cancel (with a green ready state) and the gene buttons | Missing | F1.10 | None. Code draws a plain border today. Shape: the 45° tab trapezoid of MOD/textures/gui/sequencer.png, or 45° cut corners, with no round ends. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Scroll bar: track and thumb, normal and highlighted | Lists that grow, for example the Sequencer species, gene and animal lists | Missing | F1.10 | None. A thin bar at the right edge of the list. REPO guis/sequencer/buttons_loading_bars.png is the style reference. Agent makes it (D310). |
+| Text box frame: normal and focused | Search and number boxes on machine screens | Missing | F1.10 | None. Code draws a vanilla-like box today. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
 
 ### Sounds
 
@@ -2055,8 +2133,9 @@ Not in Beta:
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
 - Fossil pouch (1): Fossil pouch item.
 
-**To import (2)**
+**To import (3)**
 
+- Sprites: syringes, tubes and labels (1): Embryo Syringe (bird or turtle embryo).
 - Sprites: upgrades and drives (2): Netherite tank upgrade; Leveling sensor.
 
 **To fix (0)**
@@ -2067,7 +2146,7 @@ Not in Beta:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Syringe with dinosaur embryo | Synthesis output | Missing | F1.6 | None in the mod. Today one embryo sprite serves both. Candidate: the 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png (D283) |
+| Syringe with dinosaur embryo | Synthesis output. A look of its own, apart from the bird Embryo Syringe | Missing | F1.6 | None. No sprite in the mod, REPO or the 1.12 mod is this item: REPO `_old/syringe_embryo.png` is the 1.12 bird texture, and REPO `syringe/SyringeEmbryo.png` is a variant of the current bird sprite |
 | Test tube: Unidentified DNA look | DNA state of an amber tube | Missing | F1.1 | None |
 | Test tube: Identified DNA look | DNA state of a fossil tube | Missing | F1.1 | None |
 | Test tube: Full DNA look | DNA state after synthesis | Missing | F1.1 | None |
@@ -2077,7 +2156,7 @@ Not in Beta:
 | Tag on a syringe (overlay) | No tag in Beta | Not in Beta | F1.2 | None |
 | Syringe, empty | Draw DNA from animals | Done | F1.2 | MOD/textures/item/syringe.png |
 | Syringe with blood (DNA) | DNA from an animal | Done | F1.2 | MOD/textures/item/syringe_blood.png |
-| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken, parrot or turtle. Synthesis input. One item for all donors | Done | F1.2 | MOD/textures/item/syringe_embryo.png. The video shows this sprite as the bird embryo |
+| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken, parrot or turtle. Synthesis input. One item for all donors | Ready to import | F1.2 | The 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png. The same file is REPO sprites/_old/syringe_embryo.png. It replaces MOD/textures/item/syringe_embryo.png |
 | Test tube, empty | Processor input | Done | F1.3 | MOD/textures/item/test_tube.png |
 | Test tube with genetic material | Processor output | Done | F1.3 | MOD/textures/item/test_tube_full.png |
 
@@ -2119,7 +2198,7 @@ The pouch has 27 slots.
 | Fossil pouch item | Collect fossils | Missing | F1.1 | None |
 | Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | No art needed | F1.1 | The vanilla chest layout (proposal, lead decides). If the lead wants its own look, this row becomes Missing |
 
-**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound.
+**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite.
 
 ---
 
@@ -2128,9 +2207,9 @@ The pouch has 27 slots.
 Fossil ore in stone, sandstone and deepslate, amber ore, and the items they drop. The ore shows the bone piece and its quality before the player mines it. Fresh pieces from a dead dinosaur are here too.
 Milestone: Fossil to egg (fresh drops and soft tissue: Dinosaurs, F2.1).
 
-**To make (17)**
+**To make (18)**
 
-- Skins, ore overlays (7): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis; Generic foot (placeholder); Generic spine (placeholder); Quality looks: fragmented, poor, common, pristine (placeholder).
+- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis; Generic foot; Generic spine; Quality looks: fragmented, poor, common, pristine (placeholder); Amber ore (placeholder).
 - Sprites: items (10): Fourth quality look for each piece; Generic pelvis item, 3 looks; Tyrannosaurus tooth: fossil item; Velociraptor toe claw: fossil item; Triceratops horn: fossil item; Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
 
 **To import (15)**
@@ -2151,10 +2230,11 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Special piece: Tyrannosaurus tooth | Special piece | Missing | F1.1 | None |
 | Special piece: Velociraptor toe claw | Special piece | Missing | F1.1 | None |
 | Special piece: Triceratops horn | Special piece | Missing | F1.1 | None |
-| Generic pelvis | Every species has a pelvis piece | Missing | F1.1 | Stand-in today: common/pelvis.png is 0 bytes |
-| Generic foot | Every species has a foot piece | Placeholder | F1.1 | Stand-in: T. rex foot art. No generic foot in REPO _common |
-| Generic spine | Every species has a spine piece | Placeholder | F1.1 | Stand-in: Microceratus spine art. No generic spine in REPO _common |
+| Generic pelvis | Pelvis piece of every species except the T. rex. No species has a pelvis block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/pelvis.png is 0 bytes |
+| Generic foot | Foot piece. No species has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
+| Generic spine | Spine piece. No species has a spine block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common |
 | Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Placeholder | F1.1 | Stand-in: 2 looks for skulls only. Fragmented and poor share one |
+| Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Art job: cut the amber flecks out of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16) into a see-through layer |
 | Generic arm | Other bones use generic art | Ready to import | F1.1 | REPO sprites/fossils_bones/_common (arm). Mod common/arm.png is T. rex art |
 | Generic leg | Other bones use generic art | Ready to import | F1.1 | REPO _common (leg). Mod file is T. rex art |
 | Generic ribcage | Other bones use generic art | Ready to import | F1.1 | REPO _common (ribcage). Mod file is Microceratus art |
@@ -2166,7 +2246,6 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Skull: Brachiosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/brachiosaurus/ |
 | Skull: Gallimimus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/gallimimus/ |
 | Skull: Tyrannosaurus | Special piece with species art | Done | F1.1 | tyrannosaurus_rex/ (fresh, fragmented, rex_skull) |
-| Amber ore | Amber | Done | F1.1 | amber/amber.png |
 | Generic, trace and terracotta fossils | Not selected for Beta | Not in Beta | F1.1 | REPO blocks/fossils/textures/ |
 
 ### Sprites: items
@@ -2204,9 +2283,9 @@ Milestone: Fossil to egg.
 - Sounds (3): Generator start; Generator running loop; Generator stop or out of fuel.
 - Sprites (2): Basic Generator item; Conduit item.
 
-**To import (1)**
+**To import (2)**
 
-- Skins (1): Basic Generator texture.
+- Skins (2): Basic Generator texture; Creative Generator textures.
 
 **To fix (1)**
 
@@ -2225,7 +2304,8 @@ Milestone: Fossil to egg.
 | --- | --- | --- | --- | --- |
 | Conduit texture | Conduit look | Missing | F1.11 | None |
 | Basic Generator texture | Machine look | Ready to import | F1.11 | REPO machines/basic_power_generator/textures/basic_power_generator.png |
-| Basic Generator flame glow and smoke | The flame glows while it burns. A smoke puff rises every 2 s. Light 13 | Missing | F1.11 | None. An emissive flame texture. The smoke can use the vanilla particle unless the artist makes a smoke texture |
+| Creative Generator textures | Creative Generator look: a plain cube, as in 1.12.2 | Ready to import | F1.11 | The five 1.12 textures `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/blocks/coal_generator_bottom.png, coal_generator_front.png, coal_generator_left.png, coal_generator_right.png, coal_generator_top.png. The 1.12 cube model models/block/creative_power.json (parent block/cube) puts bottom on the down and south faces, top up, front north, left east and right west. The item uses the block model |
+| Basic Generator flame glow and smoke | The flame glows while it burns. A smoke puff rises every 2 s. Light 13 | Missing | F1.11 | None. An emissive flame texture. The smoke uses the vanilla particle or a smoke sprite that the agent makes (D330) |
 
 ### Sounds
 
@@ -2250,7 +2330,7 @@ Generators get sounds of their own.
 | --- | --- | --- | --- | --- |
 | Basic Generator screen | Fuel slot, flame, energy bar | Done | F1.11 | MOD/textures/gui/coal_generator.png |
 
-**Changed since last review:** The Basic Generator gets a lit state: flame glow, smoke puff, light 13.
+**Changed since last review:** The Basic Generator gets a lit state: flame glow, smoke puff, light 13. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures.
 
 ---
 
@@ -2327,18 +2407,18 @@ Milestone: Park.
 The electric fences that keep dinosaurs in paddocks. 1:1 with the 1.12.2 fence: a low post 3 blocks high with 6 wires, a high post 8 blocks high with 8 wires. A switch cuts a section.
 Milestone: Park.
 
-**To make (9)**
+**To make (8)**
 
 - Models (2): Voltage sign hanging on a wire; Fence switch block.
 - Skins (1): Fence switch texture.
 - Sounds (4): Shock zap; Wire snap; Power-up hum; Power-down click.
-- Effects (1): Spark particle (placeholder).
 - Sprites (1): Fence switch item.
 
-**To import (7)**
+**To import (8)**
 
 - Skins (2): Low post: lit and off; High post: lit and off.
 - Sounds (1): Hum loop.
+- Effects (1): Spark particle.
 - Sprites (4): Wire spool fill stages 1 to 10 and empty; Fence remover (survival); Fence remover (creative); Voltage warning signs (3).
 
 **To fix (0)**
@@ -2382,7 +2462,7 @@ The fence keeps the repair place sound of the 1.12.2 fence. It also gets the fiv
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Spark particle | Broken ends spark, shock sparks | Placeholder | F3.1 | Stand-in: vanilla electric spark. The original had its own spark sprite sheet |
+| Spark particle | Broken ends spark, shock sparks | Ready to import | F3.1 | The 17 frames of the original spark particle `Dumb-Code/ProjectNublar` branch `1.16`, src/main/resources/assets/projectnublar/textures/particle/spark_0.png to spark_16.png, with particles/spark.json. Agent imports it (D330). |
 
 ### Sprites
 
@@ -2450,12 +2530,12 @@ Each feeder gets a close clip. No model has one yet. Until the artist makes it, 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Live-Bait Feeder: model and texture | Feeder 1 with a pole. Code draws the chain to the animal that is out, like a lead | Missing | F3.3 | None. Adapt REPO Feeder 1/Feeder 1.bbmodel |
-| Feeder 2, Large Carnivore Feeder: model and texture | Large carnivore hatch with more feeding spots | Needs export | F3.3 | REPO Feeder 2/ (bbmodel and PNG) |
+| Feeder 2, Large Carnivore Feeder: model and texture | Large carnivore hatch with more feeding spots. Each meat piece on the platform needs a bone of its own, so the meat disappears piece by piece | Needs export | F3.3 | REPO Feeder 2/ (bbmodel and PNG). Most of its meat cubes sit directly in the platform bone `Food_Panel` |
 | Feeder 3, Medium Herbivore Feeder: model and texture | Medium-height herbivore hatch | Needs export | F3.3 | REPO Feeder 3/ |
 | Feeder 4, Tall Herbivore Feeder: model and texture | Tall herbivore hatch | Needs export | F3.3 | REPO Feeder 4/ |
 | Feeder 5, Low Herbivore Feeder: model and texture | Low herbivore hatch for the Triceratops and the Gallimimus | Needs export | F3.3 | REPO Feeder 5/ |
 | Feeder 6, Very Tall Herbivore Feeder: model and texture | Very tall hatch for the Brachiosaurus | Needs export | F3.3 | REPO Feeder 6/ |
-| Feeder 1, Small Carnivore Feeder: model | Small carnivore hatch | Done | F3.3 | MOD/geo/block/carnivore_feeder_one.geo.json. REPO Feeder 1/Feeder 1.bbmodel |
+| Feeder 1, Small Carnivore Feeder: model | Small carnivore hatch. Its five meat pieces are bones of their own on the platform, so the meat can disappear piece by piece | Done | F3.3 | MOD/geo/block/carnivore_feeder_one.geo.json. REPO Feeder 1/Feeder 1.bbmodel |
 | Fish Feeder | Aquatic species are Release 1 | Not in Beta | F3.3 | REPO Fish Feeder/ |
 
 ### Skins and textures
@@ -2513,7 +2593,7 @@ Each feeder gets a close clip. No model has one yet. Until the artist makes it, 
 - **Carnivore feeder screen:** 3 × 3 meat slots, a red gauge and the timer buttons.
 - **Live-bait feeder screen:** pen count per animal type, interval buttons (2, 5, 10, 20 min), the animal on the chain and the next release.
 
-**Changed since last review:** Every feeder is an in-ground hatch. Feeders 3 and 4 ship. Live-Bait Feeder is Feeder 1 with a pole and a code-drawn chain. Each feeder gets a close clip. Three shared screens with timer buttons.
+**Changed since last review:** Every feeder is an in-ground hatch. Feeders 3 and 4 ship. Live-Bait Feeder is Feeder 1 with a pole and a code-drawn chain. Each feeder gets a close clip. Three shared screens with timer buttons. Meat pieces disappear one at a time as dinosaurs eat, so Feeder 2 needs one bone per meat piece.
 
 ---
 
@@ -2600,11 +2680,12 @@ Milestone: World and vehicles.
 
 - Vehicle damage, wrecks and repair. They wait for a later release.
 
-**To make (19)**
+**To make (26)**
 
 - Models (2): Tour track piece; Tour stop marker.
 - Skins (3): Track piece and stop marker textures; Stop marker lamp: lit and unlit; Dye tint mask: Jeep and Explorer.
-- Sounds (6): Engine idle; Engine drive loop; Horn; Door open and close; Crash hit; Tour stop chime.
+- Sounds (10): Engine idle; Engine drive loop; Horn; Door open and close; Crash hit; Tour stop chime; Tyre skid; Boost burst; Slipstream wind; Landing thud.
+- Effects (3): Tyre smoke; Exhaust puff on a boost; Slipstream wind lines.
 - Sprites (8): Wheel item; Seats item; Jeep body item; Explorer body item; Tour Computer item; Tour track item; Stop marker item; Wrench item.
 
 **To import (2)**
@@ -2648,6 +2729,7 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Jeep wheel spin and steering | Driving | No art needed | F4.2 | Code drives the wheel groups |
 | Ford Explorer wheel spin and steering | Driving | No art needed | F4.2 | Code drives the wheel groups |
 | Ford Explorer doors open and close | Get in and out | No art needed | F4.2 | Code swings the door groups |
+| Drift slide, air tilt, trick spin and roll (both vehicles) | Arcade handling | No art needed | F4.2 | Code turns the whole model |
 
 ### Sounds
 
@@ -2659,6 +2741,18 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Door open and close | Get in and out | Missing | F4.2 | None |
 | Crash hit | Collision | Missing | F4.2 | None |
 | Tour stop chime | Plays at each tour stop, with "Stop 2 of 4" and the stop name | Missing | F4.2 | None |
+| Tyre skid | Loops during a drift | Missing | F4.2 | None |
+| Boost burst | A drift, slipstream or trick boost fires | Missing | F4.2 | None |
+| Slipstream wind | Loops while a vehicle rides a slipstream | Missing | F4.2 | None |
+| Landing thud | A vehicle lands after time in the air | Missing | F4.2 | None |
+
+### Effects
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Tyre smoke | Drift. It grows thicker as the boost charges | Missing | F4.2 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
+| Exhaust puff on a boost | A boost fires | Missing | F4.2 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
+| Slipstream wind lines | A vehicle rides a slipstream | Missing | F4.2 | None. A vanilla particle can serve, or the agent makes the sprite (D330) |
 
 ### Sprites
 
@@ -2673,7 +2767,7 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Stop marker item | Set stops | Missing | F4.2 | None |
 | Wrench item | A Wrench moves a vehicle to its next variation | Missing | F4.2 | None |
 
-**Changed since last review:** Vehicles are assembled from parts. No Jeep or Explorer item. All variations ship, cycled by a Wrench. Dye tints vehicles. Stop marker lamp lights at the stop. No vehicle damage in Beta.
+**Changed since last review:** Vehicles are assembled from parts. No Jeep or Explorer item. All variations ship, cycled by a Wrench. Dye tints vehicles. Stop marker lamp lights at the stop. No vehicle damage in Beta. Arcade handling adds 4 sounds and 3 effects.
 
 ---
 
