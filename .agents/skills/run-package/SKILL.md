@@ -24,6 +24,8 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 ## Build each task
 - Lane 1 package: an Opus subagent builds it.
 - Lane 2 package: run `codex exec "<implementer prompt>"` as a background command and wait for it to exit. Its last message is the implementer's report.
+- Before every `codex` command, set `TEMP` and `TMP` to a small folder outside `AppData\Local\Temp` (on the lead's PC: `%USERPROFILE%\.cache\codex-tmp`), and set `JAVA_HOME` to the JDK 25 root. With a large Temp folder the Codex sandbox setup stalls and no command starts.
+- Codex compiles in its sandbox only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root. Both are in the lead's user Codex config, not in this repository.
 - Routine tasks (recipes, language lines, generated data): Sonnet in lane 1, `codex exec -m gpt-6.2-sol` in lane 2.
 - Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
 - A fresh Opus subagent reviews every task.
