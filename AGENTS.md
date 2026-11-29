@@ -1,0 +1,17 @@
+# Project Nublar: rules for every agent
+
+These are the lead's rules. They win over any task text.
+
+- Do only what the task names. Before a download, an install, a helper script, an edit to a file the task does not list, or a path outside the repository: stop and report.
+- Never delete a branch, local or remote.
+- Never touch `.claude/` or the root `CLAUDE.md`.
+- Never push and never merge. The lead does both.
+- Never accept a EULA. Never launch a headed client.
+- Never edit `docs/plan/` or `tools/plan-tracker/`. Put plan and Art list changes in your report.
+- Gameplay changes are only the ones the task plan names.
+- Never write code, a test or a question for an animation clip that does not exist.
+- Java: follow `docs/java-best-practices.md`.
+- Use the graph in `graphify-out/` before you search the code.
+- Before you write against a game or loader class, field or method, check that it exists in 26.2 through the minecraft-modding MCP server. Its answers are hints: the compiler decides.
+- Quick build: `./gradlew build -x runGameTest --offline`. Full build, with the Fabric GameTests: `./gradlew build --offline`. NeoForge GameTests: `./gradlew :neoforge:runGameTestServer --offline`. Gradle needs JDK 25 or later.
+- End with a report: what changed, what you ran and its result, and anything you could not do.
