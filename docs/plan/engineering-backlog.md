@@ -259,7 +259,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
-| M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2, both loaders, dedicated server |
+| M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12 | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
@@ -278,16 +278,18 @@ M0 moves the mod to one codebase on Minecraft 26.2, Fabric and NeoForge, with th
 
 #### At a glance
 
-- **Same game, new version.** Everything that worked on 1.20.1 works on 26.2, on both loaders and on a dedicated server.
+- **Same game, new version.** Everything that worked on 1.20.1 works on 26.2 on both loaders.
 - **One build.** The machine chain, fences, fossils and the herd behaviour are in one branch.
 - **Server owners tune the game.** A balance number lives in one TOML file. A species value lives in a data pack.
 
-**Exit gate (playtest):** on the client and the dedicated server of each loader, a tester:
+**Exit gate (playtest):** on the client of each loader, a tester:
 
 - Runs the 1.20.1 machine chain from fossil to hatched T. rex.
 - Powers and repairs a fence.
 - Watches a Gallimimus herd form and travel.
 - As a server owner, changes a species value in a data pack and a balance value in the TOML. Both apply.
+
+The check where a player joins a dedicated server is in the M3 exit gate (lead, 2026-11-29). In M0, the GameTest server of each loader starts and passes `machine_chain_smoke`.
 
 Work packages in order: M0.P0, M0.P1, M0.P2, M0.B00. M0.P2 blocks every later work package.
 
@@ -506,7 +508,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 #### Acceptance
 
 - `./gradlew build` passes for `common`, `fabric` and `neoforge`.
-- On the client and dedicated server of each loader:
+- On the client of each loader (a player joins a dedicated server at the M3 exit gate; lead, 2026-11-29):
   - The machine chain from fossil to hatched T. rex works.
   - Fences power and repair.
   - The generator powers machines.
@@ -5448,6 +5450,7 @@ M3 lets the player keep animals behind powered fences that play like the origina
 - A T. rex, a Velociraptor pack, a Triceratops herd and a Brachiosaurus live there for three in-game days.
 - The T. rex breaks out only when a section is cut.
 - Every fence parity test passes.
+- A player joins a dedicated server of each loader (moved from the M0 gate; lead, 2026-11-29). There, `machine_chain_smoke` passes, a T. rex from an egg walks, and a fence powers and shocks. The server log has no client class error.
 
 ### F3.1: Fences
 
@@ -7772,3 +7775,4 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 - **2026-11-29 (AzureLib review, follow-up):** D411. F2.3 gets a walk-to-run mix by ground speed, which waits for the D292 speeds. F2.0: the idle pool never repeats a clip back to back. The report gains specifications AZ11 and AZ12.
 - **2026-11-29 (mod catalogue):** D412 to D433, all accepted. M0.P2 pins GeckoLib 5.5.8. F1.10: render box from the model's visible bounds, fault order. BH.1: Flight Recorder events, spark, four new matrix rows, two far-paddock checks. F2.1: soft leg-IK reach, no reliance on entity lookup order. F2.3: one input rule for code layers, an in-game check of smooth keyframes. F2.5: heredity takes vanilla's horse form with new spread tests, and a two-rule pack ring prototype. F2.0: a breeding line in the hover box. F1.11 and F1.1: real-cable and NeoForge C2ME tests. BH.2: the pack guide and two balance checks.
 - **2026-11-29 (dust ground factors):** D410 answered. F2.3: loose ground starts at 1.5 times the dust and hard ground at 0.5. Both are start values with no source, set in playtest.
+- **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
