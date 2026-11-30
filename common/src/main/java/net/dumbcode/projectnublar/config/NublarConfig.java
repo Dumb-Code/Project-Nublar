@@ -1,10 +1,15 @@
 package net.dumbcode.projectnublar.config;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.minecraft.resources.Identifier;
@@ -47,6 +52,12 @@ public final class NublarConfig {
      */
     public static final String SERVER_FILE = "projectnublar-server.toml";
 
+    /**
+     * The fossil ore switch, {@code worldgen.fossil_ore}: the name that
+     * {@link #worldgenSwitch} takes and that the fossil vein placed features name.
+     */
+    public static final String FOSSIL_ORE_SWITCH = "fossil_ore";
+
     /** The spec of the common file ({@link #COMMON_FILE}), registered as type COMMON. */
     public static final ModConfigSpec COMMON_SPEC;
 
@@ -61,6 +72,11 @@ public final class NublarConfig {
 
     private static final Common common;
     private static final Server server;
+
+    private static final Consumer<String> UNKNOWN_SWITCH_LOG =
+            message -> Constants.LOG.warn("{}", message);
+    /** The unknown switch names already logged; concurrent, as worldgen threads ask in parallel. */
+    private static final Set<String> reportedUnknownSwitches = ConcurrentHashMap.newKeySet();
 
     static {
         Pair<Common, ModConfigSpec> commonPair = new ModConfigSpec.Builder().configure(Common::new);
@@ -165,15 +181,68 @@ public final class NublarConfig {
     }
 
     /**
-     * Whether a worldgen switch under {@code worldgen} is on.
+     * Whether a worldgen switch under {@code worldgen} is on. A name that has no key logs one
+     * warning, the first time it is asked for. Thread-safe: worldgen asks on worker threads, once
+     * for each chunk.
      *
-     * @param name the key under {@code worldgen}, for example {@code fossil_ore}
+     * @param name the key under {@code worldgen}, for example {@link #FOSSIL_ORE_SWITCH}
      * @return the file value; {@code true} for a name that has no key, so an unknown switch never
      *         turns worldgen off
+     * @throws NullPointerException if {@code name} is null
      */
     public static boolean worldgenSwitch(String name) {
+        return worldgenSwitch(name, UNKNOWN_SWITCH_LOG);
+    }
+
+    /**
+     * Returns the switch as {@link #worldgenSwitch(String)} does, and sends the one line for an
+     * unknown name to {@code unknownLog} instead of the log. Package-private for tests.
+     */
+    static boolean worldgenSwitch(String name, Consumer<String> unknownLog) {
+        Objects.requireNonNull(name, "name");
         ModConfigSpec.BooleanValue value = common.worldgenSwitches.get(name);
-        return value == null || value.getAsBoolean();
+        if (value != null) {
+            return value.getAsBoolean();
+        }
+        // contains first: a lock-free read, so a repeat ask for a known typo takes no bin lock.
+        if (!reportedUnknownSwitches.contains(name) && reportedUnknownSwitches.add(name)) {
+            unknownLog.accept("Worldgen switch " + name + " has no key under worldgen in "
+                    + COMMON_FILE + "; it stays on");
+        }
+        return true;
+    }
+
+    /**
+     * The lowest y of the fossil column ({@code fossils.column_bottom_y}), which
+     * {@code FossilDepthBands} splits into one band per period.
+     *
+     * @return the y, -64 to 319
+     */
+    public static int fossilColumnBottomY() {
+        return common.columnBottomY.getAsInt();
+    }
+
+    /**
+     * The highest y of the fossil column ({@code fossils.column_top_y}).
+     *
+     * @return the y, -64 to 319; a value below {@link #fossilColumnBottomY()} is not corrected
+     */
+    public static int fossilColumnTopY() {
+        return common.columnTopY.getAsInt();
+    }
+
+    /**
+     * The length of each period in million years ({@code fossils.periods.<name>.length_my}),
+     * oldest first: its share of the fossil column.
+     *
+     * @return each period's name and length, 1 to 1000; unmodifiable
+     */
+    public static List<Map.Entry<String, Integer>> periodLengthsOldestFirst() {
+        List<Map.Entry<String, Integer>> lengths = new ArrayList<>(common.periods.size());
+        for (Map.Entry<String, PeriodDepth> entry : common.periods.entrySet()) {
+            lengths.add(Map.entry(entry.getKey(), entry.getValue().lengthMy().getAsInt()));
+        }
+        return List.copyOf(lengths);
     }
 
     /**
@@ -192,7 +261,12 @@ public final class NublarConfig {
         private final ModConfigSpec.BooleanValue breeding;
         private final Map<Identifier, SpeciesFossils> fossils;
         private final Map<String, PieceSet> sets;
-        /** In the order {@link NublarConfig#getPeriod} tests the bands: the first match wins. */
+        private final ModConfigSpec.IntValue columnBottomY;
+        private final ModConfigSpec.IntValue columnTopY;
+        /**
+         * Oldest first, the order {@link NublarConfig#periodLengthsOldestFirst} keeps. Also the
+         * order in which {@link NublarConfig#getPeriod} tests the bands: the first match wins.
+         */
         private final Map<String, PeriodDepth> periods;
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
@@ -207,6 +281,15 @@ public final class NublarConfig {
             builder.pop();
 
             builder.push("fossils");
+            columnBottomY = builder
+                    .comment("The lowest y of the fossil column. The column splits into one",
+                            "depth band per period, by period length (length_my), the",
+                            "youngest on top. A species file with no depth pair of its own",
+                            "takes its period's band. Read at each data pack load. No",
+                            "worldgen reads the bands yet: the veins use min_y and max_y.")
+                    .defineInRange("column_bottom_y", -20, -64, 319);
+            columnTopY = builder.comment("The highest y of the fossil column.")
+                    .defineInRange("column_top_y", 75, -64, 319);
             fossils = defineSpecies(builder);
             sets = defineSets(builder);
             periods = definePeriods(builder);
@@ -240,9 +323,10 @@ public final class NublarConfig {
             builder.pop();
 
             builder.push("worldgen");
-            worldgenSwitches = Map.of("fossil_ore", builder
-                    .comment("Whether fossil ore generates in new chunks.")
-                    .define("fossil_ore", true));
+            worldgenSwitches = Map.of(FOSSIL_ORE_SWITCH, builder
+                    .comment("Whether fossil ore generates in new chunks. Chunks that",
+                            "generated before keep their fossil ore.")
+                    .define(FOSSIL_ORE_SWITCH, true));
             builder.pop();
         }
 
@@ -286,26 +370,37 @@ public final class NublarConfig {
                             "list is incomplete and the values are examples, DC team to",
                             "populate a full list once the systems are in place to do so")
                     .push("periods");
-            periods.put("carboniferous", definePeriod(builder, "carboniferous", 2, 20, 0.5));
-            periods.put("jurassic", definePeriod(builder, "jurassic", -12, 10, 0.4));
-            periods.put("cretaceous", definePeriod(builder, "cretaceous", 40, 56, 0.4));
+            // Oldest first: the fossil column split puts the first period at the bottom.
+            periods.put("carboniferous", definePeriod(builder, "carboniferous",
+                    new PeriodDefaults(2, 20, 0.5, 60)));
+            periods.put("jurassic", definePeriod(builder, "jurassic",
+                    new PeriodDefaults(-12, 10, 0.4, 56)));
+            periods.put("cretaceous", definePeriod(builder, "cretaceous",
+                    new PeriodDefaults(40, 56, 0.4, 79)));
             builder.pop();
             return Collections.unmodifiableMap(periods);
         }
 
         private static PeriodDepth definePeriod(ModConfigSpec.Builder builder, String period,
-                                                int minY, int maxY, double rarity) {
+                                                PeriodDefaults defaults) {
             builder.push(period);
             PeriodDepth depth = new PeriodDepth(
                     builder.comment("the min y level that this period generates in")
-                            .defineInRange("min_y", minY, -64, 255),
+                            .defineInRange("min_y", defaults.minY(), -64, 255),
                     builder.comment("the max y level that this period generates in")
-                            .defineInRange("max_y", maxY, -64, 255),
+                            .defineInRange("max_y", defaults.maxY(), -64, 255),
                     builder.comment("the rarity modifier to apply to the \"will generate\" method",
                                     "of this vein")
-                            .defineInRange("rarity_mod", rarity, 0.0, 1.0));
+                            .defineInRange("rarity_mod", defaults.rarity(), 0.0, 1.0),
+                    builder.comment("The length of this period in million years: its share",
+                                    "of the fossil column.")
+                            .defineInRange("length_my", defaults.lengthMy(), 1, 1000));
             builder.pop();
             return depth;
+        }
+
+        /** The defaults of one period's keys under {@code fossils.periods.<name>}. */
+        private record PeriodDefaults(int minY, int maxY, double rarity, int lengthMy) {
         }
 
         private static Map<String, QualityWeights> defineQualities(ModConfigSpec.Builder builder) {
@@ -425,14 +520,17 @@ public final class NublarConfig {
     }
 
     /**
-     * The depth band and rarity of one period, under {@code fossils.periods.<name>}.
+     * The depth band, rarity and length of one period, under {@code fossils.periods.<name>}.
      *
      * @param minY           the lowest y of the band
      * @param maxY           the highest y of the band
      * @param rarityModifier the chance that a vein of this period is placed
+     * @param lengthMy       the length of the period in million years, its share of the fossil
+     *                       column
      */
     public record PeriodDepth(ModConfigSpec.IntValue minY, ModConfigSpec.IntValue maxY,
-                              ModConfigSpec.DoubleValue rarityModifier) {
+                              ModConfigSpec.DoubleValue rarityModifier,
+                              ModConfigSpec.IntValue lengthMy) {
     }
 
     /**

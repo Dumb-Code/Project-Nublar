@@ -2,6 +2,10 @@
   "feature": "projectnublar:sandstone_cretaceous_fossils",
   "placement": [
     {
+      "type": "projectnublar:config_switch",
+      "switch": "fossil_ore"
+    },
+    {
       "type": "projectnublar:fossil_filter",
       "period": "cretaceous"
     },

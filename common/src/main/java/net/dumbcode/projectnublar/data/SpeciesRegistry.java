@@ -5,14 +5,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
+import net.dumbcode.projectnublar.worldgen.FossilDepthBands;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
@@ -89,28 +92,88 @@ public final class SpeciesRegistry {
      * {@link #generation()} by one, and each missing type logs once again. For
      * {@link SpeciesReloadListener} and GameTests.
      *
+     * <p>The same load holds the period bands of {@link #fossilDepth}: the fossil column of the
+     * common file, split once here. The load has no band while the common file is not loaded,
+     * which happens only in unit tests (every loader loads it at game start, before the first
+     * data pack load), or, after one error line, when the column has fewer layers than periods.
+     *
      * @param loaded the records of one load, by entity type; the registry keeps its own copy
      * @throws NullPointerException if {@code loaded}, one of its keys or one of its values is null
      */
     public static void replace(Map<EntityType<?>, SpeciesData> loaded) {
         Map<EntityType<?>, SpeciesData> copy = Map.copyOf(loaded);
+        Map<String, FossilDepthBands.Band> bands = periodBands();
         synchronized (REPLACE_LOCK) {
-            current = new Snapshot(copy, current.generation + 1);
+            current = new Snapshot(copy, bands, current.generation + 1);
         }
     }
 
     /**
-     * One load. The records and the generation never change; {@code reported} holds the missing
-     * types already logged in this load, in a concurrent set, so a new load starts it empty.
-     * Package-private for {@code SpeciesReloadTest}, which builds one at generation 0.
+     * Returns the fossil depth of {@code type}'s species (engineering backlog M0.B00 "Fossil
+     * depth"): the record's own {@code depth_min} to {@code depth_max} when it has both, else the
+     * band of its {@code period} in the current load (see {@link #replace}). A type with no record
+     * uses {@link SpeciesData#FALLBACK}, as {@link #get} does, but logs nothing. No worldgen reads
+     * it yet (F1.1): today's veins keep {@code fossils.periods.<name>.min_y} and {@code max_y}.
+     *
+     * <p>Empty when the record has no pair and its period has no band: no
+     * {@code fossils.periods.<period>.length_my} key exists for that period, or the load has no
+     * band. The species then has no fossil depth. Safe on any thread; reads one load only.
+     *
+     * @param type an entity type
+     * @return the band, or empty when the species has none
+     * @throws IllegalArgumentException if the record's own {@code depth_min} is above its
+     *                                  {@code depth_max}, which no loaded species file has
+     */
+    public static Optional<FossilDepthBands.Band> fossilDepth(EntityType<?> type) {
+        Objects.requireNonNull(type, "type");
+        Snapshot snapshot = current;
+        SpeciesData.Fossil fossil =
+                snapshot.records.getOrDefault(type, SpeciesData.FALLBACK).fossil();
+        if (fossil.depthMin().isPresent() && fossil.depthMax().isPresent()) {
+            return Optional.of(new FossilDepthBands.Band(fossil.depthMin().orElseThrow(),
+                    fossil.depthMax().orElseThrow()));
+        }
+        return Optional.ofNullable(snapshot.bands.get(fossil.period()));
+    }
+
+    /** The period bands of one load, as {@link #replace} documents. */
+    private static Map<String, FossilDepthBands.Band> periodBands() {
+        if (!NublarConfig.COMMON_SPEC.isLoaded()) {
+            return Map.of();
+        }
+        int bottomY = NublarConfig.fossilColumnBottomY();
+        int topY = NublarConfig.fossilColumnTopY();
+        List<Map.Entry<String, Integer>> lengths = NublarConfig.periodLengthsOldestFirst();
+        if (topY - bottomY + 1 < lengths.size()) {
+            Constants.LOG.error("The fossil column y {} to {} has fewer layers than the {} periods;"
+                    + " no period has a fossil depth band in this load", bottomY, topY,
+                    lengths.size());
+            return Map.of();
+        }
+        return FossilDepthBands.split(bottomY, topY, lengths);
+    }
+
+    /**
+     * One load. The records, the period bands and the generation never change; {@code reported}
+     * holds the missing types already logged in this load, in a concurrent set, so a new load
+     * starts it empty. Package-private for {@code SpeciesReloadTest}, which builds one at
+     * generation 0.
      */
     static final class Snapshot {
         private final Map<EntityType<?>, SpeciesData> records;
+        private final Map<String, FossilDepthBands.Band> bands;
         private final int generation;
         private final Set<EntityType<?>> reported = ConcurrentHashMap.newKeySet();
 
+        /** A load with no period band, as before the first load or in a test. */
         Snapshot(Map<EntityType<?>, SpeciesData> records, int generation) {
+            this(records, Map.of(), generation);
+        }
+
+        Snapshot(Map<EntityType<?>, SpeciesData> records, Map<String, FossilDepthBands.Band> bands,
+                 int generation) {
             this.records = records;
+            this.bands = bands;
             this.generation = generation;
         }
 

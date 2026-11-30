@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.FeatureInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
+import net.dumbcode.projectnublar.worldgen.placement.ConfigSwitchPlacement;
 import net.dumbcode.projectnublar.worldgen.placement.FossilHeightPlacement;
 import net.dumbcode.projectnublar.worldgen.placement.FossilRarityFilter;
 import net.minecraft.core.HolderLookup;
@@ -82,10 +84,13 @@ public class ModWorldGenProvider extends DatapackBuiltinEntriesProvider {
                 new ConfiguredFeature<>(FeatureInit.FOSSIL_FEATURE.get(), new FossilConfiguration(targets, 15)));
     }
 
+    /** The fossil ore switch goes first: with the switch off, a new chunk skips the whole vein. */
     public static void createFossilDepositPlacedFeature(FossilBase base, String period, BootstrapContext<PlacedFeature> context) {
         context.register(placedKey(base, period), new PlacedFeature(
                 context.lookup(Registries.CONFIGURED_FEATURE).getOrThrow(configuredKey(base, period)),
-                List.of(FossilRarityFilter.of(period), InSquarePlacement.spread(), FossilHeightPlacement.of(period), BiomeFilter.biome())));
+                List.of(ConfigSwitchPlacement.of(NublarConfig.FOSSIL_ORE_SWITCH),
+                        FossilRarityFilter.of(period), InSquarePlacement.spread(),
+                        FossilHeightPlacement.of(period), BiomeFilter.biome())));
     }
 
     public static void createFossilDepositBiomeModifier(FossilBase base, String period, BootstrapContext<BiomeModifier> context) {

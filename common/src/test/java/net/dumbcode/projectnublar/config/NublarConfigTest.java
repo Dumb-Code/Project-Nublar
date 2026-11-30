@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
@@ -43,9 +45,14 @@ class NublarConfigTest {
                 commonDefault("fossils.sets.biped.pieces"));
         assertEquals(List.of(1, 2, 2, 1, 1), commonDefault("fossils.sets.biped.weights"));
 
-        assertPeriod("carboniferous", 2, 20, 0.5);
-        assertPeriod("jurassic", -12, 10, 0.4);
-        assertPeriod("cretaceous", 40, 56, 0.4);
+        assertEquals(-20, commonDefault("fossils.column_bottom_y"));
+        assertRange(NublarConfig.COMMON_SPEC, "fossils.column_bottom_y", -64, 319);
+        assertEquals(75, commonDefault("fossils.column_top_y"));
+        assertRange(NublarConfig.COMMON_SPEC, "fossils.column_top_y", -64, 319);
+
+        assertPeriod("carboniferous", 2, 20, 0.5, 60);
+        assertPeriod("jurassic", -12, 10, 0.4, 56);
+        assertPeriod("cretaceous", 40, 56, 0.4, 79);
 
         assertQuality("fragmented", 40, 5.0);
         assertQuality("poor", 20, 7.5);
@@ -87,12 +94,29 @@ class NublarConfigTest {
         assertTrue(NublarConfig.worldgenSwitch("no_such_switch"));
     }
 
+    /** Worldgen asks once per chunk, so a typo in a switch name must not log once per chunk. */
+    @Test
+    void anUnknownWorldgenSwitchWarnsOncePerName() {
+        List<String> log = new ArrayList<>();
+
+        assertTrue(NublarConfig.worldgenSwitch("fossil_ore_typo", log::add));
+        assertTrue(NublarConfig.worldgenSwitch("fossil_ore_typo", log::add));
+        assertEquals(1, log.size(), "one line per unknown name: " + log);
+        assertTrue(log.getFirst().contains("fossil_ore_typo"), log.getFirst());
+
+        NublarConfig.worldgenSwitch("amber_ore_typo", log::add);
+        assertEquals(2, log.size(), "another unknown name logs its own line: " + log);
+    }
+
     @Test
     void theLoadedFileValuesReachTheGetters() {
         CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
         common.set("processor.base_run_time_ticks", 1200);
         common.set("features.breeding", false);
         common.set("worldgen.fossil_ore", false);
+        common.set("fossils.column_bottom_y", -10);
+        common.set("fossils.column_top_y", 60);
+        common.set("fossils.periods.jurassic.length_my", 30);
         CommentedConfig server = defaults(NublarConfig.SERVER_SPEC);
         server.set("scan.fence_sensor_interval_ticks", 40);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
@@ -100,7 +124,11 @@ class NublarConfigTest {
         try {
             assertEquals(1200, NublarConfig.processorBaseRunTimeTicks());
             assertFalse(NublarConfig.breedingEnabledInFile());
-            assertFalse(NublarConfig.worldgenSwitch("fossil_ore"));
+            assertFalse(NublarConfig.worldgenSwitch(NublarConfig.FOSSIL_ORE_SWITCH));
+            assertEquals(-10, NublarConfig.fossilColumnBottomY());
+            assertEquals(60, NublarConfig.fossilColumnTopY());
+            assertEquals(List.of(Map.entry("carboniferous", 60), Map.entry("jurassic", 30),
+                    Map.entry("cretaceous", 79)), NublarConfig.periodLengthsOldestFirst());
             assertEquals(40, NublarConfig.fenceSensorScanIntervalTicks());
             assertEquals(30.0, NublarConfig.getQuality("pristine").dnaYield().get(), TOLERANCE);
             assertEquals("cretaceous", NublarConfig.getPeriod(48));
@@ -120,12 +148,15 @@ class NublarConfigTest {
                 path + " is not a key of the spec");
     }
 
-    private static void assertPeriod(String period, int minY, int maxY, double rarity) {
+    private static void assertPeriod(String period, int minY, int maxY, double rarity,
+                                     int lengthMy) {
         String base = "fossils.periods." + period + ".";
         assertEquals(minY, commonDefault(base + "min_y"), base + "min_y");
         assertEquals(maxY, commonDefault(base + "max_y"), base + "max_y");
         assertEquals(rarity, (double) commonDefault(base + "rarity_mod"), TOLERANCE,
                 base + "rarity_mod");
+        assertEquals(lengthMy, commonDefault(base + "length_my"), base + "length_my");
+        assertRange(NublarConfig.COMMON_SPEC, base + "length_my", 1, 1000);
     }
 
     private static void assertQuality(String quality, int weight, double dnaYield) {
