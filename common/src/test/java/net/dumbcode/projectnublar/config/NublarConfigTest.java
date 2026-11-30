@@ -80,15 +80,13 @@ class NublarConfigTest {
 
         assertEquals(true, commonDefault("power.team_reborn_energy_bridge"));
         assertEquals(true, commonDefault("size.use_scale_attribute"));
-        assertEquals(4800, commonDefault("processor.base_run_time_ticks"));
-        assertRange(NublarConfig.COMMON_SPEC, "processor.base_run_time_ticks", 1, 32_767);
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
     }
 
     @Test
     void theOldKeyPathsAreGone() {
-        List<String> oldPaths =
-                List.of("compat", "sets", "periods", "qualities", "fossils.tyrannosaurus_rex");
+        List<String> oldPaths = List.of("compat", "sets", "periods", "qualities",
+                "fossils.tyrannosaurus_rex", "processor");
         for (String oldPath : oldPaths) {
             assertFalse(NublarConfig.COMMON_SPEC.getSpec().contains(oldPath), oldPath);
         }
@@ -99,6 +97,32 @@ class NublarConfigTest {
         String key = "scan.fence_sensor_interval_ticks";
         assertEquals(20, valueSpec(NublarConfig.SERVER_SPEC, key).getDefault());
         assertRange(NublarConfig.SERVER_SPEC, key, 1, 200);
+    }
+
+    @Test
+    void serverSpecHoldsTheProcessorRunTime() {
+        String key = "processor.base_run_time_ticks";
+        assertEquals(4800, valueSpec(NublarConfig.SERVER_SPEC, key).getDefault());
+        assertRange(NublarConfig.SERVER_SPEC, key, 1, 32_767);
+    }
+
+    /** A client ticks a Processor too, also before it has the server file. */
+    @Test
+    void theRunTimeIsTheDefaultWhileTheServerFileIsNotLoaded() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+
+        assertEquals(4800, NublarConfig.processorBaseRunTimeTicks());
+    }
+
+    /** The key's old place: the loader removes the section at the next start and logs it. */
+    @Test
+    void anOldRunTimeKeyInTheCommonFileIsRemoved() {
+        CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
+        config.set("processor.base_run_time_ticks", 200);
+
+        assertFalse(NublarConfig.COMMON_SPEC.isCorrect(config));
+        NublarConfig.COMMON_SPEC.correct(config);
+        assertFalse(config.contains("processor"));
     }
 
     @Test
@@ -165,7 +189,6 @@ class NublarConfigTest {
     @Test
     void theLoadedFileValuesReachTheGetters() {
         CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
-        common.set("processor.base_run_time_ticks", 1200);
         common.set("features.breeding", false);
         common.set("worldgen.fossil_ore", false);
         common.set("fossils.column_bottom_y", -10);
@@ -173,6 +196,7 @@ class NublarConfigTest {
         common.set("fossils.periods.jurassic.length_my", 30);
         CommentedConfig server = defaults(NublarConfig.SERVER_SPEC);
         server.set("scan.fence_sensor_interval_ticks", 40);
+        server.set("processor.base_run_time_ticks", 1200);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
         NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(server));
         try {
@@ -316,9 +340,9 @@ class NublarConfigTest {
 
     /** Runs the load-time correction on a file whose run time is {@code value}. */
     private static Object correctedRunTime(Object value) {
-        CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
+        CommentedConfig config = defaults(NublarConfig.SERVER_SPEC);
         config.set("processor.base_run_time_ticks", value);
-        NublarConfig.COMMON_SPEC.correct(config);
+        NublarConfig.SERVER_SPEC.correct(config);
         return config.get("processor.base_run_time_ticks");
     }
 }

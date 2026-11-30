@@ -45,7 +45,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
-| `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 
 ## `config/projectnublar-server.toml`
@@ -53,16 +52,18 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
+| `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 
 Notes:
 
 - Only Cretaceous veins exist. With the default bands, the Carboniferous and Jurassic bands have no effect yet. A species `periods` entry other than `cretaceous` also has no effect yet.
 - The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
-- The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A copy in a world's `serverconfig` folder overrides it for that world.
-- A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
+- The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A client uses the server's values, not its own file. A copy in a world's `serverconfig` folder overrides it for that world.
+- A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` in the server file becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
 - `power.team_reborn_energy_bridge` applies on Fabric only. NeoForge ignores it. The game reads it at game start. When it is `false`, Nublar blocks exchange no energy with Team Reborn Energy blocks. Before M0.B00 this key was `compat.team_reborn_energy_bridge`.
 - `size.use_scale_attribute`: when it is `true`, the scale attribute sets each dinosaur's size and its corrected base hitbox. It is on by default (lead, 2026-10-27). The game reads it once for each dinosaur, on the animal's first server tick, and saves the mode with the animal. A change applies to animals that spawn after the change. It also applies to animals saved before this port, which have no stored mode. An animal that has a stored mode keeps it.
-- `processor.base_run_time_ticks` is the run time of a Processor with no computer chip. A chip sets its own run time and ignores this key. The highest value is 32767 because the Processor screen gets the run time as a 16-bit number. A larger value would show a wrong progress arrow and a wrong time left.
+- `processor.base_run_time_ticks` is the run time of a Processor with no computer chip. A chip sets its own run time and ignores this key. The key is in the server file, so each client that joins gets the server's value: the progress arrow and the time left agree with the server. The highest value is 32767 because the Processor screen gets the run time as a 16-bit number. A larger value would show a wrong progress arrow and a wrong time left.
+- In M0.B00, `processor.base_run_time_ticks` was in the common file. The game ignores it there now. At the next start, the game removes the `processor` section from the common file and logs the key once. Set a changed value in the server file by hand.
 - `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.
 - `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
@@ -97,7 +98,7 @@ This page lists the ids only.
 | Kind | Where | When it applies |
 | --- | --- | --- |
 | Common settings | `config/projectnublar-common.toml` | A restart always applies a change. Some keys apply sooner. The server does not send this file to clients. |
-| Server settings | `config/projectnublar-server.toml` | The game loads it when a server starts. A copy in a world's `serverconfig` folder overrides it for that world. |
+| Server settings | `config/projectnublar-server.toml` | The game loads it when a server starts. A copy in a world's `serverconfig` folder overrides it for that world. The server sends this file to clients that join. |
 | Species data | `data/<namespace>/species/<species>.json`, in a data pack | After `/reload`. The keys are in [the species data reference](species-data-reference.md). |
 
 ### Wrong values

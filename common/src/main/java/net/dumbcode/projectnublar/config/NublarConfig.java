@@ -24,17 +24,18 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
- *       Team Reborn Energy bridge, the size mode, the Processor run time and the worldgen switches.
- *       Both sides load it at game start; the server does not send it to clients.</li>
- *   <li>{@link #SERVER_SPEC}, type SERVER: the fence sensor scan interval. The loader loads it
- *       when a server starts, before the levels load, and unloads it when the server stops.</li>
+ *       Team Reborn Energy bridge, the size mode and the worldgen switches. Both sides load it at
+ *       game start; the server does not send it to clients.</li>
+ *   <li>{@link #SERVER_SPEC}, type SERVER: the fence sensor scan interval and the Processor run
+ *       time. The loader loads it when a server starts, before the levels load, and unloads it
+ *       when the server stops. The server sends it to each client that joins.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs. The fossil getters also run on worldgen threads, as they did
- * before this class.
+ * throws it while no server runs, except {@link #processorBaseRunTimeTicks()}, which returns the
+ * default. The fossil getters also run on worldgen threads, as they did before this class.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
@@ -57,6 +58,12 @@ public final class NublarConfig {
      * {@link #worldgenSwitch} takes and that the fossil vein placed features name.
      */
     public static final String FOSSIL_ORE_SWITCH = "fossil_ore";
+
+    /**
+     * The default of {@code processor.base_run_time_ticks}, 4 minutes; an {@code int}, so the
+     * getter's fallback in the tick path does not box.
+     */
+    private static final int PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT = 4800;
 
     /** The spec of the common file ({@link #COMMON_FILE}), registered as type COMMON. */
     public static final ModConfigSpec COMMON_SPEC;
@@ -172,17 +179,27 @@ public final class NublarConfig {
 
     /**
      * The ticks one Processor run takes with no computer chip
-     * ({@code processor.base_run_time_ticks}). A chip sets its own run time instead.
+     * ({@code processor.base_run_time_ticks} in the server file). A chip sets its own run time
+     * instead.
+     *
+     * <p>The server sends its server file to each client that joins, so a client's progress arrow
+     * and time left use the server's value. The Processor ticks on both sides: while the server
+     * file is not loaded ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's
+     * default, 4800, and does not throw.
      *
      * <p>The top of the range is 32767 because the Processor screen gets the run time and the
      * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
      * ({@code ClientboundContainerSetDataPacket}). A larger value arrives wrong, so the progress
      * arrow and the time left would be wrong for the whole run.
      *
-     * @return the run time in ticks, 1 to 32767
+     * @return the server file's run time in ticks, 1 to 32767; the default while that file is not
+     *         loaded
      */
     public static int processorBaseRunTimeTicks() {
-        return common.processorBaseRunTimeTicks.getAsInt();
+        if (!SERVER_SPEC.isLoaded()) {
+            return PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT;
+        }
+        return server.processorBaseRunTimeTicks.getAsInt();
     }
 
     /**
@@ -276,7 +293,6 @@ public final class NublarConfig {
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
-        private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
         private Common(ModConfigSpec.Builder builder) {
@@ -318,14 +334,6 @@ public final class NublarConfig {
                             "corrected base hitboxes. On by default (lead, 2026-10-27).",
                             "Read once when the animal is added to the level.")
                     .define("use_scale_attribute", true);
-            builder.pop();
-
-            builder.push("processor");
-            processorBaseRunTimeTicks = builder
-                    .comment("The ticks one Processor run takes with no computer chip",
-                            "(4800 = 4 minutes). A computer chip sets its own run time.",
-                            "At most 32767: the screen gets the value as a 16-bit number.")
-                    .defineInRange("base_run_time_ticks", 4800, 1, Short.MAX_VALUE);
             builder.pop();
 
             builder.push("worldgen");
@@ -437,6 +445,7 @@ public final class NublarConfig {
     /** The values of the server file; the static block builds the one instance. */
     private static final class Server {
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
+        private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
 
         private Server(ModConfigSpec.Builder builder) {
             builder.push("scan");
@@ -446,6 +455,15 @@ public final class NublarConfig {
                             "fences within 10 blocks while the animal is starving. A lower",
                             "value reacts sooner and costs more server time.")
                     .defineInRange("fence_sensor_interval_ticks", 20, 1, 200);
+            builder.pop();
+
+            builder.push("processor");
+            processorBaseRunTimeTicks = builder
+                    .comment("The ticks one Processor run takes with no computer chip",
+                            "(4800 = 4 minutes). A computer chip sets its own run time.",
+                            "At most 32767: the screen gets the value as a 16-bit number.")
+                    .defineInRange("base_run_time_ticks", PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT, 1,
+                            Short.MAX_VALUE);
             builder.pop();
         }
     }
