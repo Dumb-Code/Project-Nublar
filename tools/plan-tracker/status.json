@@ -4,7 +4,7 @@
     "M0.P0": {"all": "Done", "note": "Merged 2026-10-25, PR Dumb-Code/Project-Nublar#66"},
     "M0.P1": {"all": "Done", "note": "Merged 2026-10-25, PR Dumb-Code/Project-Nublar#67"},
     "M0.P2": {"all": "Done", "note": "Merged 2026-11-29, PR Dumb-Code/Project-Nublar#71"},
-    "M0.B00": {"note": "On branch m0.b00/config-and-species-data. Built, reviewed and verified; acceptance checks passed on headless servers on both loaders; a look in a real client and the pull request are left"},
+    "M0.B00": {"note": "On branch m0.b00/config-and-species-data. PR Dumb-Code/Project-Nublar#72 is open. Built, reviewed and verified; acceptance checks passed on headless servers on both loaders; a look in a real client is left"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
