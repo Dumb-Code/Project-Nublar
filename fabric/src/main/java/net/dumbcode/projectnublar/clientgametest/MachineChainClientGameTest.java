@@ -31,7 +31,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -113,7 +112,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(true)
-                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
                 .create()) {
             world.getServer().runCommand("tp @p 4.5 -60 -3.5");
             world.getConnection().waitForChunksDownload();
@@ -500,7 +499,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         require(tracked, "The hatched T. rex did not reach the client for its screenshot");
         require(context.computeOnClient(client -> client.player.getMainHandItem().isEmpty()),
                 "The player's hand must be empty for the T. rex picture");
-        context.takeScreenshot("m0_lab_hatched_t_rex");
+        ClientGameTestScreenshots.capture(context, "m0_lab_hatched_t_rex");
     }
 
     private static boolean hasClientRex(Iterable<Entity> entities) {
@@ -544,7 +543,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         require(hasReadout, view.screenshot() + " could not show the expected machine readout");
         context.getInput().setCursorPos(2D, 2D);
         context.waitTicks(1);
-        context.takeScreenshot(view.screenshot());
+        ClientGameTestScreenshots.capture(context, view.screenshot());
     }
 
     private static void closeMachine(ClientGameTestContext context, TestSingleplayerContext world) {

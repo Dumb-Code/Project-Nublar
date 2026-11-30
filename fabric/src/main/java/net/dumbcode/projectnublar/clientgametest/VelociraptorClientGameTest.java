@@ -4,7 +4,6 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -23,7 +22,7 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
         }
         // Creative, so a raptor that attacks cannot kill the player and end the scene early.
         try (TestSingleplayerContext world = context.worldBuilder()
-                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
                 .create()) {
             world.getConnection().waitForChunksRender();
             world.getServer().runCommand(
@@ -37,7 +36,7 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
                     + " run tp @s ~ ~ ~ ~ ~");
             world.getConnection().waitForClientboundPackets();
             context.waitTicks(2);
-            context.takeScreenshot("velociraptor_after_5s");
+            ClientGameTestScreenshots.capture(context, "velociraptor_after_5s");
             checkRaptorAlive(world);
         }
     }

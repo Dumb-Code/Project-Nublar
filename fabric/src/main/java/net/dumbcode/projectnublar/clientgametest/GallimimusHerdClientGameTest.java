@@ -16,7 +16,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Camera;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -78,7 +77,7 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
         }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(true)
-                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
                 .create()) {
             buildField(world);
             long formationStart = world.getServer().computeOnServer(
@@ -242,7 +241,7 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
         connection.waitForClientboundEntityUpdates(EntityInit.GALLIMIMUS.get());
         context.runOnClient(client -> checkClientHerd(client.level.entitiesForRendering(),
                 client.gameRenderer.mainCamera(), view));
-        context.takeScreenshot(view.screenshot);
+        ClientGameTestScreenshots.capture(context, view.screenshot);
     }
 
     private static void checkClientHerd(Iterable<Entity> entities, Camera camera, View view) {

@@ -13,7 +13,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -69,7 +68,7 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
         }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(true)
-                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
                 .create()) {
             stringFence(context, world);
             checkIntact(world, Power.UNPOWERED);
@@ -277,7 +276,7 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), frame.power);
             checkWireForFrame(client.level, frame);
         });
-        context.takeScreenshot(frame.screenshot);
+        ClientGameTestScreenshots.capture(context, frame.screenshot);
     }
 
     private static void checkWireForFrame(Level level, Frame frame) {
