@@ -182,7 +182,7 @@ The new design:
 - T. rex has 9 pieces. The result is 27 blocks, 108 block models and 108 `FossilBlockItem` items.
 - `api/Dinosaur` is a record. `init/DinosaurInit` is a static list that holds only `TYRANNOSAURUS_REX`, with hard-coded behaviour numbers `[v]`.
 - A comment disables the `DeferredRegister` version of that list.
-- `FossilsConfig` is a `ForgeConfigSpec` (TOML). It holds periods, quality weights, DNA yields, a `biped` set and one fossil entry.
+- `FossilsConfig` is a `ForgeConfigSpec` (TOML). It holds periods, quality weights, DNA yields, a `biped` set and one fossil entry. On 26.2, `J/config/NublarConfig.java` holds these keys under `fossils.*` (M0.B00).
 - The quality weights are 40, 20, 15 and 4. The DNA yields are 5, 7.5, 10 and 30 `[v]`.
 - `worldgen/FossilFeature` places ore veins. The placement modifiers are `fossil_filter` and `fossil_height`.
 - Datagen writes three cretaceous features and the Forge biome modifiers.
@@ -200,10 +200,10 @@ Regressions on this branch:
 Bugs in the new worldgen:
 
 - The quality roll has no `break` (`J/worldgen/FossilFeature.java:208-215`) `[v]`. After the total decreases to zero, each later entry also matches. The last map entry always wins.
-- The rarity test is `nextDouble() < 1.0 / chance` (`FossilRarityFilter.java:34`). The default `chance` is 0.4 or 0.5 (`FossilsConfig.java:86-98`) `[v]`. The right side is 2 or more, so the test always passes.
+- The rarity test is `nextDouble() < 1.0 / chance` (`FossilRarityFilter.java:34`). The default `chance` is 0.4 or 0.5 (`FossilsConfig.java:86-98`) `[v]`. The right side is 2 or more, so the test always passes. On 26.2, the test is `roll < chance` (`J/worldgen/FossilRolls.java:72`). With the defaults 0.4 and 0.5 in `NublarConfig`, 26.2 does not have this bug.
 - The feature uses `new Random()` and not the worldgen random source.
 - The feature prints with `System.err.println` for each block (`FossilFeature.java:168`).
-- The default `biped` set lists `spine`. No registered piece has that name (`FossilsConfig.java:70`).
+- The default `biped` set lists `spine`. No registered piece has that name (`FossilsConfig.java:70`). On 26.2, the default `biped` set is `ribcage`, `bipedal_arm`, `bipedal_leg`, `tail` and `neck` (`J/config/NublarConfig.java:364`). The spec refuses a name that is not a piece.
 - A comment disables amber registration.
 - The drop code ignores silk touch and fortune (TODO comments at `FossilBlock.java:63-64`).
 - Fabric has no config registration, biome modifier, colours or models.
@@ -266,7 +266,7 @@ This section gives the state of branch `m0.p2/port-26.2`, the port to Minecraft 
 | Architectury API | 21.1.12 | Registration only |
 | Balm | 26.2.0.9 | Energy on 7 block entities. The Processor's water tank |
 | Forge Config API Port | 26.2.1 | The common spec class `ModConfigSpec`. The config registration on Fabric |
-| Team Reborn Energy | 5.0.0 | Nested in the Fabric jar, optional. The config key `compat.team_reborn_energy_bridge` turns the bridge off |
+| Team Reborn Energy | 5.0.0 | Nested in the Fabric jar, optional. The config key `power.team_reborn_energy_bridge` turns the bridge off |
 
 The legacy branch `1.20.1` used these tools:
 
@@ -281,10 +281,10 @@ The legacy branch `1.20.1` used these tools:
 - **Registration.** On 26.2, the `J/registry/*Init.java` classes use the Architectury `DeferredRegister`, for registration only (lead, 2026-10-25). Each block and item sets its id on its properties (`setId`).
 - **Platform layer.** On 26.2, `J/platform/Services.java` loads `IPlatformHelper` and `PlatformNetwork` through `ServiceLoader`. `IPlatformHelper` covers the platform checks, the two menu types, `openMenu`, `insertEnergy`, the reload-listener registration and the entity data serializers.
 - **SmartBrainLib sensors.** On 26.2, `J/registry/SensorTypesInit.java:29` registers the three sensor types through SmartBrainLib's platform service (`SBLConstants.PLATFORM`). SmartBrainLib 2 has no `SBLLoader`. The sensor ids stay in the `smartbrainlib` namespace, as on 1.20.1.
-- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 3 payloads. All three go from client to server. No packet goes from server to client. Common code sends through the `PlatformNetwork` service. Each loader registers the payloads in one class.
+- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 4 payloads. Three go from client to server. One goes from server to client: `SpeciesSyncPayload`. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types in one class. The client handler of `SpeciesSyncPayload` is in the client class of each loader.
 - **Packet names.** The packets are `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket` and `UpdateIncubatorPacket`.
-- **Config.** On `integration/1.20.1`, `J/config/FossilsConfig.java` defines one COMMON loader config, `config/projectnublar-fossils.toml` `[v]`. [config-reference.md](config-reference.md) lists its keys. Datapack JSON is in `R/data/projectnublar/config/**` and `R/data/projectnublar/diet/**`.
-- **Reload listeners.** Four reload listeners in `J/data` read that JSON. On 26.2, `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service.
+- **Config.** On 26.2, `J/config/NublarConfig.java` defines two loader configs. `config/projectnublar-common.toml` has the type COMMON. `config/projectnublar-server.toml` has the type SERVER, and the server sends it to clients. [config-reference.md](config-reference.md) lists their keys. `J/config/NublarFeatures.java` holds the breeding switch. Datapack JSON is in `R/data/projectnublar/species/` and `R/data/projectnublar/diet/`. Datagen writes the gene data JSON to `G/data/minecraft/gene_data/`.
+- **Reload listeners.** On 26.2, three reload listeners in `J/data` read that JSON: gene data, diet and species. `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service.
 - **Mixins.** On 26.2, the mod has no mixins. M0.P2 removed every mixin and every mixin config.
 - **Datagen.** On 26.2, datagen runs on NeoForge only (`:neoforge:runData`). `neoforge/src/main/java/net/dumbcode/projectnublar/datagen` has 11 providers, and the output goes to `G/`. M0.P2 compared the output with the 1.20.1 output, file by file.
 - **Datagen gaps.** On 26.2, `neoforge/src/main/java/net/dumbcode/projectnublar/datagen/ModWorldGenProvider.java` writes the Cretaceous fossil veins: one configured feature, one placed feature and one biome modifier for each host stone. A comment disables the body of `ModSoundProvider`, so the mod ships the hand-written `sounds.json`.
@@ -305,6 +305,8 @@ The legacy branch `1.20.1` used these tools:
 | `entity/ai` | Behaviours, sensors, tasks, `FenceAwareNavigation` |
 | `init` | 16 registry classes |
 | `item`, `menutypes`, `recipe`, `network/c2s`, `util` | As the names say |
+
+On 26.2, `data` holds `GeneDataReloadListener`, `DietReloadListener`, `SpeciesReloadListener`, `SpeciesRegistry` and `NublarReloadListeners`. M0.B00 removed `FossilConfigReloadListener` and `BehaviourDataReloadListener`. `SpeciesData` replaced `DinoBehaviourData`.
 
 ### 3.4 Loader parity
 
@@ -357,7 +359,7 @@ No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` 
 - Generated blockstates and models exist only for Triceratops. Loot tables cover both species.
 - In `J/api/loot/functions/FossilItemFunction.java:53-60`, a comment disables the fortune weights. Then the code calls `.get()` on an empty list. This likely throws an exception `[inf]`.
 - A comment disables the DNA yield at `J/api/DNAData.java:49`. Fossils contain 0% DNA.
-- No code calls the four getters in `J/data/FossilConfigReloadListener.java:181-195`.
+- No code calls the four getters in `J/data/FossilConfigReloadListener.java:181-195`. M0.B00 removed the listener and its JSON files.
 - `periods.json` has snake_case keys. The record fields are camelCase.
 - Set names such as `ribs` and `leg_biped` do not match the piece registry.
 - `AmberFossils` and `TraceFossils` are empty records.
@@ -571,13 +573,13 @@ The growth render scale is 0.25, 0.5, 0.75 and 1.0. The age thresholds are -1800
 
 ### 6.4 Other entity bugs
 
-- `DinoBehaviourData` writes `default_stamina` and reads `default_energy_capacity` (`:101,53`).
+- `DinoBehaviourData` writes `default_stamina` and reads `default_energy_capacity` (`:101,53`). M0.B00 fixed this bug. It removed `DinoBehaviourData` and both keys.
 - `HAS_GROUP` and `IS_GROUP_LEADER` both use the memory id `is_pack_leader` (`J/init/MemoryModuleTypeInit.java:98,100`) `[v]`.
 - 12 memory types appear only at registration. 7 memory types have readers and no writers.
 - At `AttributesInit.java:25`, the trust attribute uses the hunger translation key.
 - `tickDeath()` is empty (`Dinosaur.java:139`). Dead dinosaurs stay in the world.
 - At `Dinosaur.java:974`, `getFoodProperties()` is null for wheat. This likely throws an exception `[inf]`.
-- No code reads `R/data/projectnublar/config/hunt_score_config.json`. The values are hard-coded at `DinoNeedsUtils.java:101,107`.
+- No code reads `R/data/projectnublar/config/hunt_score_config.json`. The values are hard-coded at `DinoNeedsUtils.java:101,107`. M0.B00 removed `hunt_score_config.json`. On 26.2, the values are hard-coded at `J/util/DinoNeedsUtils.java:123,129`.
 - Each dinosaur has three sensors that scan blocks. Each scan covers about 70k, 70k and 9k blocks. This is a performance risk.
 - `DebugStick` prints to the chat of all players.
 - `IncubatedEggItem.java:39-44` spawns the dinosaur and does not call `setBaby`. A hatched dinosaur is an adult, so growth does not start.
@@ -594,7 +596,7 @@ Debug output locations:
 - `NearestFeederSensor.java:68`
 - `SoloHuntingBehaviour.java:88`
 - `LargeCarnivoreFight.java:47,101,105`
-- `BehaviourDataReloadListener.java:107,112`
+- `BehaviourDataReloadListener.java:107,112`. M0.B00 removed this file.
 
 ---
 
@@ -867,7 +869,7 @@ Code sources `[v]`:
 | Fossil quality (weight / DNA yield) | Fragmented 40 / 5%, poor 20 / 7.5%, common 15 / 10%, pristine 4 / 30% | Fossils branch: the same values |
 | Fossil set | Biped set and a special tooth piece. See the piece table below | Fossils branch: skull, hand, foot, pelvis, leg, arm, neck, ribcage, tail. No tooth and no maximum quantities |
 | Amber | Weight 5%, DNA yield up to 80% | A comment disables it on the fossils branch. The processor rejects it on `1.20.1-ai` |
-| Diet | Prey preferences by clade. See the prey table below | 8 vanilla meat items in `tyrannosaur_food_config.json`. The hunt score is hard-coded at `DinoNeedsUtils.java:101,107` |
+| Diet | Prey preferences by clade. See the prey table below | 8 vanilla meat items in `tyrannosaur_food_config.json`. The hunt score is hard-coded at `DinoNeedsUtils.java:101,107`. On 26.2, the diet file is `diet/tyrannosaurus_rex.json`, with the same 8 items |
 | AI | See the AI list below | Section 6.2 |
 | Animations | 32 names | 26 in the file. See the lists below |
 | Items | 24 fossil items (4 qualities x 6 pieces). Drops of fresh bones, tooth and meat. Soft tissue, amber and egg | The fossil item only. No drops |
@@ -2798,7 +2800,7 @@ Points for gameplay:
 - These values are targets. The code does not have them.
 - The other four species are near the real size or the film size.
 
-**Game data.** The six species config files do not have the working values. The files are in `R/data/projectnublar/config/dinosaurs/`, and they have the values of commit 4244f62.
+**Game data.** At commit 4244f62, the six species config files do not have the working values. The files are in `R/data/projectnublar/config/dinosaurs/`. On 26.2, the six species files are in `R/data/projectnublar/species/` and have the working values of section 11.16 (M0.B00). The Gallimimus `group_size_max` is the herd test value 20.
 
 - The project lead gave this rule on 2026-10-05: the analysis does not edit code without explicit approval.
 - The analysis made changes to the six config files and to two renderers on that date. The project lead told the analysis to revert them, and no change stays.
