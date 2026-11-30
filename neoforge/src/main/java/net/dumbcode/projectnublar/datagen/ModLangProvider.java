@@ -4,7 +4,6 @@ import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -51,8 +50,8 @@ public class ModLangProvider extends LanguageProvider {
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");
         add("quality." + Constants.MODID + ".pristine", "Pristine");
-        for (FossilPiece piece : FossilPieces.all()) {
-            add("piece." + Constants.MODID + "." + piece.name(), checkReplace(piece));
+        for (FossilPiece piece : FossilPiece.values()) {
+            add("piece." + Constants.MODID + "." + piece.getSerializedName(), checkReplace(piece));
         }
         add("item." + Constants.MODID + ".fossil_ore", "%1$s %2$s");
         add("item." + Constants.MODID + ".amber", "%1$s Amber");

@@ -8,7 +8,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.block.EggPrinterBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
@@ -54,7 +54,8 @@ public class BlockInit {
             DeferredRegister.create(Constants.MODID, Registries.BLOCK_ENTITY_TYPE);
 
     public static FossilCollection TYRANNOSAURUS_REX_FOSSILS = FossilCollection.create(
-            EntityInit.TYRANNOSAURUS_REX.getId(), "cretaceous", FossilPieces.TYRANNOSAURUS_PIECES);
+            EntityInit.TYRANNOSAURUS_REX.getId(), "cretaceous",
+            SpeciesPieces.of(EntityInit.TYRANNOSAURUS_REX.getId()));
 
     // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
     // and are mirrored in each block's GeoMultiBlockItem.

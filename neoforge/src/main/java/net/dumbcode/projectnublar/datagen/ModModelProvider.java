@@ -4,7 +4,6 @@ import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
@@ -222,15 +221,15 @@ public class ModModelProvider extends ModelProvider {
         Item fossil = ItemInit.FOSSIL_ITEM.get();
         flatModel(itemModels, ModelLocationUtils.getModelLocation(fossil), "block/fossil_overlay/common/spine");
         List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
-        for (FossilPiece piece : FossilPieces.all()) {
+        for (FossilPiece piece : FossilPiece.values()) {
             for (Quality quality : Quality.values()) {
-                String value = piece.name() + "_" + quality.getName();
+                String value = piece.getSerializedName() + "_" + quality.getName();
                 Identifier model = flatModel(itemModels, ModelLocationUtils.getModelLocation(fossil, "/" + value),
                         piece.texturePath(quality));
                 cases.add(ItemModelUtils.when(value, ItemModelUtils.plainModel(model)));
             }
         }
-        String fallbackValue = FossilPieces.TYRANNOSAURUS_SKULL.name() + "_" + Quality.COMMON.getName();
+        String fallbackValue = FossilPiece.TYRANNOSAURUS_SKULL.getSerializedName() + "_" + Quality.COMMON.getName();
         Identifier fallback = ModelLocationUtils.getModelLocation(fossil, "/" + fallbackValue);
         itemModels.itemModelOutput.accept(fossil,
                 ItemModelUtils.select(new FossilTextureProperty(), ItemModelUtils.plainModel(fallback), cases));

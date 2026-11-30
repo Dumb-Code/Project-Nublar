@@ -9,7 +9,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.core.HolderLookup;
@@ -35,7 +35,7 @@ public class CreativeTabInit {
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".fossil_ores"))
                             .icon(() -> new ItemStack(BlockInit.TYRANNOSAURUS_REX_FOSSILS
-                                    .item(FossilBase.STONE, FossilPieces.TYRANNOSAURUS_SKULL, Quality.PRISTINE).get()))
+                                    .item(FossilBase.STONE, FossilPiece.TYRANNOSAURUS_SKULL, Quality.PRISTINE).get()))
                             .displayItems((itemDisplayParameters, output) -> {
                                 // Every ore item (stone, piece, quality order), then every amber block.
                                 FossilCollection.COLLECTIONS.values().forEach(collection ->

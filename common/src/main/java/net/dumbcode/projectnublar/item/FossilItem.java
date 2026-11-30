@@ -25,7 +25,7 @@ public class FossilItem extends DNADataItem {
                 return super.getName(stack);
             }
             return Component.translatable("item." + Constants.MODID + ".fossil", data.getFormattedType(),
-                            Component.translatable("piece.projectnublar." + data.getFossilPiece().name()))
+                            Component.translatable("piece.projectnublar." + data.getFossilPiece().getSerializedName()))
                     .withStyle(data.getQuality().getColor());
         }
         return super.getName(stack);

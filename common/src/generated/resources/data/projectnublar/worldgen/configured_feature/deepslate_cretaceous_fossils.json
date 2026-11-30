@@ -6,42 +6,6 @@
     "targets": [
       {
         "state": {
-          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_hand",
-          "Properties": {
-            "quality": "common"
-          }
-        },
-        "target": {
-          "predicate_type": "minecraft:tag_match",
-          "tag": "minecraft:deepslate_ore_replaceables"
-        }
-      },
-      {
-        "state": {
-          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_foot",
-          "Properties": {
-            "quality": "common"
-          }
-        },
-        "target": {
-          "predicate_type": "minecraft:tag_match",
-          "tag": "minecraft:deepslate_ore_replaceables"
-        }
-      },
-      {
-        "state": {
-          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_pelvis",
-          "Properties": {
-            "quality": "common"
-          }
-        },
-        "target": {
-          "predicate_type": "minecraft:tag_match",
-          "tag": "minecraft:deepslate_ore_replaceables"
-        }
-      },
-      {
-        "state": {
           "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_skull",
           "Properties": {
             "quality": "common"
@@ -54,7 +18,7 @@
       },
       {
         "state": {
-          "Name": "projectnublar:deepslate_tyrannosaurus_rex_bipedal_leg",
+          "Name": "projectnublar:deepslate_tyrannosaurus_rex_bipedal_arm",
           "Properties": {
             "quality": "common"
           }
@@ -66,7 +30,7 @@
       },
       {
         "state": {
-          "Name": "projectnublar:deepslate_tyrannosaurus_rex_bipedal_arm",
+          "Name": "projectnublar:deepslate_tyrannosaurus_rex_bipedal_leg",
           "Properties": {
             "quality": "common"
           }
@@ -103,6 +67,42 @@
       {
         "state": {
           "Name": "projectnublar:deepslate_tyrannosaurus_rex_tail",
+          "Properties": {
+            "quality": "common"
+          }
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:deepslate_ore_replaceables"
+        }
+      },
+      {
+        "state": {
+          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_foot",
+          "Properties": {
+            "quality": "common"
+          }
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:deepslate_ore_replaceables"
+        }
+      },
+      {
+        "state": {
+          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_hand",
+          "Properties": {
+            "quality": "common"
+          }
+        },
+        "target": {
+          "predicate_type": "minecraft:tag_match",
+          "tag": "minecraft:deepslate_ore_replaceables"
+        }
+      },
+      {
+        "state": {
+          "Name": "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_pelvis",
           "Properties": {
             "quality": "common"
           }

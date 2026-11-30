@@ -9,7 +9,6 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -71,7 +70,7 @@ public class DNAData {
             ENTITY_TYPE_FIELD.forGetter(data -> data.entityType),
             Codec.DOUBLE.optionalFieldOf(DNA_PERCENTAGE_KEY, 0D).forGetter(data -> data.dnaPercentage),
             Codec.STRING.optionalFieldOf(VARIANT_KEY).forGetter(data -> Optional.ofNullable(data.variant)),
-            Codec.STRING.optionalFieldOf(FOSSIL_PIECE_KEY).forGetter(data -> Optional.ofNullable(data.fossilPiece).map(FossilPiece::name)),
+            Codec.STRING.optionalFieldOf(FOSSIL_PIECE_KEY).forGetter(data -> Optional.ofNullable(data.fossilPiece).map(FossilPiece::getSerializedName)),
             Codec.STRING.optionalFieldOf(QUALITY_KEY).forGetter(data -> Optional.ofNullable(data.quality).map(Quality::getName)),
             Codec.BOOL.optionalFieldOf(IS_EMBRYO_KEY, false).forGetter(data -> data.isEmbryo)
     ).apply(instance, DNAData::decoded));
@@ -102,7 +101,7 @@ public class DNAData {
         data.entityType = entityType;
         data.dnaPercentage = dnaPercentage;
         data.variant = variant.orElse(null);
-        data.fossilPiece = fossilPiece.map(FossilPieces::byName).orElse(null);
+        data.fossilPiece = fossilPiece.map(FossilPiece::byName).orElse(null);
         data.quality = quality.map(Quality::byName).orElse(null);
         data.isEmbryo = isEmbryo;
         return data;

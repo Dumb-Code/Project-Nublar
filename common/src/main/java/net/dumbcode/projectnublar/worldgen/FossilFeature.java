@@ -251,7 +251,7 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         Map<String, FossilConfiguration.TargetBlockState> targets = new HashMap<>();
         for (FossilConfiguration.TargetBlockState target : config.targetStates) {
             if (target.state.getBlock() instanceof FossilBlock block && block.getEntityType().equals(entityType)) {
-                targets.put(block.getFossilPiece().name(), target);
+                targets.put(block.getFossilPiece().getSerializedName(), target);
             }
         }
         return targets;

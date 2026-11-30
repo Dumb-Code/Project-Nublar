@@ -7,7 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
@@ -178,7 +178,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         DNAData fossil = new DNAData();
         fossil.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
         fossil.setQuality(Quality.PRISTINE);
-        fossil.setFossilPiece(FossilPieces.TYRANNOSAURUS_SKULL);
+        fossil.setFossilPiece(FossilPiece.TYRANNOSAURUS_SKULL);
         return fossil;
     }
 

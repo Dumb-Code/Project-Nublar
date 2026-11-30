@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.Biomes;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -351,10 +351,10 @@ public final class NublarConfig {
                     .push("species");
             builder.push("tyrannosaurus_rex");
             species.put(Constants.modLoc("tyrannosaurus_rex"), new SpeciesFossils(builder, "biped",
-                    List.of(FossilPieces.TYRANNOSAURUS_SKULL.name(),
-                            FossilPieces.TYRANNOSAURUS_FOOT.name(),
-                            FossilPieces.TYRANNOSAURUS_HAND.name(),
-                            FossilPieces.TYRANNOSAURUS_PELVIS.name()),
+                    List.of(FossilPiece.TYRANNOSAURUS_SKULL.getSerializedName(),
+                            FossilPiece.TYRANNOSAURUS_FOOT.getSerializedName(),
+                            FossilPiece.TYRANNOSAURUS_HAND.getSerializedName(),
+                            FossilPiece.TYRANNOSAURUS_PELVIS.getSerializedName()),
                     List.of(1, 2, 2, 1),
                     1, List.of("cretaceous"),
                     List.of(Biomes.DESERT.identifier(), Biomes.FOREST.identifier())));
@@ -370,7 +370,7 @@ public final class NublarConfig {
             sets.put("biped", new PieceSet(
                     builder.defineListAllowEmpty("pieces",
                             List.of("ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"),
-                            s -> s instanceof String st && FossilPieces.byName(st) != null),
+                            s -> s instanceof String st && FossilPiece.byName(st) != null),
                     builder.defineListAllowEmpty("weights", List.of(1, 2, 2, 1, 1),
                             o -> o instanceof Integer)));
             builder.pop();
@@ -486,7 +486,7 @@ public final class NublarConfig {
                     .comment("optional field to include if a species has a special",
                             "identifiable fossil type")
                     .defineListAllowEmpty("special_pieces", specialPieces,
-                            o -> o instanceof String s && FossilPieces.byName(s) != null);
+                            o -> o instanceof String s && FossilPiece.byName(s) != null);
             this.specialWeights = builder.comment("The weights of the special pieces")
                     .defineListAllowEmpty("special_weights", specialWeights,
                             o -> o instanceof Integer);

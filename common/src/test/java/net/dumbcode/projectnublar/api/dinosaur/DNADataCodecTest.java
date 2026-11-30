@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import io.netty.buffer.Unpooled;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.RegistryAccess;
@@ -34,7 +34,7 @@ class DNADataCodecTest {
         data.setEntityType(EntityTypes.COW);
         data.setDnaPercentage(0.75);
         data.setVariant("minecraft:temperate");
-        data.setFossilPiece(FossilPieces.TYRANNOSAURUS_SKULL);
+        data.setFossilPiece(FossilPiece.TYRANNOSAURUS_SKULL);
         data.setQuality(Quality.PRISTINE);
         data.setEmbryo(true);
         return data;
@@ -54,7 +54,7 @@ class DNADataCodecTest {
         assertEquals(full(), decoded);
         assertEquals(EntityTypes.COW, decoded.getEntityType());
         assertEquals("minecraft:temperate", decoded.getVariant());
-        assertEquals(FossilPieces.TYRANNOSAURUS_SKULL, decoded.getFossilPiece());
+        assertEquals(FossilPiece.TYRANNOSAURUS_SKULL, decoded.getFossilPiece());
         assertEquals(Quality.PRISTINE, decoded.getQuality());
     }
 
@@ -84,7 +84,7 @@ class DNADataCodecTest {
         changed.setVariant(null);
         assertNotEquals(full(), changed);
         changed = full();
-        changed.setFossilPiece(FossilPieces.TAIL);
+        changed.setFossilPiece(FossilPiece.TAIL);
         assertNotEquals(full(), changed);
         changed = full();
         changed.setQuality(Quality.POOR);
@@ -142,7 +142,7 @@ class DNADataCodecTest {
         assertEquals(original, copy, "equals compares every saved field");
         assertEquals(0, copy.getVersion());
         assertEquals(Quality.PRISTINE, copy.getQuality());
-        assertEquals(FossilPieces.TYRANNOSAURUS_SKULL, copy.getFossilPiece());
+        assertEquals(FossilPiece.TYRANNOSAURUS_SKULL, copy.getFossilPiece());
         copy.setDnaPercentage(0.1);
         assertEquals(full(), original, "the copy is a separate object");
     }

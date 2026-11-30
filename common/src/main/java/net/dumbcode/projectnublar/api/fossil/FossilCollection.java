@@ -108,7 +108,7 @@ public record FossilCollection(
 
     /** For example {@code stone_tyrannosaurus_rex_tyrannosaurus_skull}. */
     public static String blockId(Identifier entityType, FossilBase base, FossilPiece piece) {
-        return base.getName() + "_" + entityType.getPath() + "_" + piece.name();
+        return base.getName() + "_" + entityType.getPath() + "_" + piece.getSerializedName();
     }
 
     /** The Common item carries the block id; the others prefix it with their quality name. */
