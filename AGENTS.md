@@ -6,7 +6,7 @@ These are the lead's rules. They win over any task text.
 - Never delete a branch, local or remote.
 - Never touch `.claude/` or the root `CLAUDE.md`.
 - Never push and never merge. The lead does both.
-- Never accept a EULA. Never launch a headed client.
+- The lead has accepted the Minecraft EULA: set `eula=true` in a local run folder when a server needs it. Never launch a headed client.
 - Never edit `docs/plan/` or `tools/plan-tracker/`. Put plan and Art list changes in your report.
 - Gameplay changes are only the ones the task plan names.
 - Never write code, a test or a question for an animation clip that does not exist.
