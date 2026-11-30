@@ -24,7 +24,7 @@ What the code checks prove:
 
 ## Pictures
 
-Folder: `.claude/worktrees/m0-gate/build/playtest/M0.GATE/` (`round-5` for fence and herd, `round-2-chain` for the machine chain).
+Folder: `build/playtest/M0.GATE/` in the main checkout (`round-5` for fence and herd, `round-2-chain` for the machine chain).
 
 | Picture | Fable | Terra | Note |
 | --- | --- | --- | --- |
