@@ -5,6 +5,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonSyntaxException;
 import java.lang.reflect.Type;
 import java.util.Collections;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 /**
@@ -36,7 +38,10 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
     private static final String VALID_FOOD_ITEMS_KEY = "valid_food_items";
     private static final Type FOOD_MAP_TYPE = new TypeToken<Map<String, Double>>() {}.getType();
 
-    /** The diets of the last load, by file id; empty before the first load and on a client. */
+    /**
+     * The diets of the last load, by file id; empty before the first load and on a client of a
+     * dedicated server.
+     */
     private static volatile Map<Identifier, DinoDietData> dietDataMap = Collections.emptyMap();
 
     /** Creates the listener of the {@code diet} folder. */
@@ -83,8 +88,16 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
         return dietDataMap.get(dietId);
     }
 
-    private static DinoDietData parseDietData(Identifier fileId, JsonObject jsonObject) {
-        Map<String, Double> foodMap = GSON.fromJson(jsonObject.get(VALID_FOOD_ITEMS_KEY), FOOD_MAP_TYPE);
+    /**
+     * Reads one diet file into the diet with that file id. Package-private for
+     * {@code DietReloadListenerTest}.
+     *
+     * @throws JsonSyntaxException if the file has no {@code valid_food_items} object, or a food
+     *                             value is not a number; {@link #apply} then skips the file
+     */
+    static DinoDietData parseDietData(Identifier fileId, JsonObject jsonObject) {
+        JsonObject foods = GsonHelper.getAsJsonObject(jsonObject, VALID_FOOD_ITEMS_KEY);
+        Map<String, Double> foodMap = GSON.fromJson(foods, FOOD_MAP_TYPE);
         return new DinoDietData(fileId.toString(), foodMap);
     }
 }

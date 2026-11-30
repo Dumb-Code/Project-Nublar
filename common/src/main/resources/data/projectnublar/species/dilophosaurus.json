@@ -55,7 +55,7 @@
     "tracking_range_chunks": 10
   },
   "diet": {
-    "_basis": "diet: the diet file id of this species (the diet files take these ids in a later task); it replaces today's diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",
+    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/dilophosaurus.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",
     "diet": "projectnublar:dilophosaurus",
     "prey_preferences": {}
   },

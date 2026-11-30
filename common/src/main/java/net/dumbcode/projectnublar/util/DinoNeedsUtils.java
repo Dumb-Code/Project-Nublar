@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.util;
 
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
@@ -173,16 +174,20 @@ public class DinoNeedsUtils {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get());
         }
     }
+
     /**
-     * Whether the thirst bar is below the species' {@code uncomfortable_threshold} share of its
-     * maximum.
+     * Returns whether the thirst bar is below the species' {@code uncomfortable_threshold} share
+     * of its maximum.
      */
     public static boolean isThirsty(Dinosaur dinosaur) {
         double threshold = dinosaur.getSpeciesData().carriedOver().uncomfortableThreshold();
         return getCurrentThirst(dinosaur) < getMaxThirst(dinosaur) * threshold;
     }
 
-    /** Whether the stamina bar is below the species' {@code rage_threshold} share of its max. */
+    /**
+     * Returns whether the stamina bar is below the species' {@code rage_threshold} share of its
+     * maximum.
+     */
     public static boolean isTired(Dinosaur dinosaur) {
         double threshold = dinosaur.getSpeciesData().carriedOver().rageThreshold();
         return getCurrentStamina(dinosaur) < getMaxStamina(dinosaur) * threshold;
@@ -214,8 +219,8 @@ public class DinoNeedsUtils {
     public static float getCurrentStamina(Dinosaur dinosaur){return dinosaur.getEntityData().get(STAMINA);}
 
     /**
-     * One hunger tick: the bar drops by 100 / {@code starvationTime}, split over the species'
-     * {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
+     * Applies one hunger tick: the bar drops by 100 / {@code starvationTime}, split over the
+     * species' {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
      * {@code starvationTime} days without food or the bar is empty.
      *
      * @param dinosaur          the animal
@@ -252,8 +257,8 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * One thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the species'
-     * {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
+     * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the
+     * species' {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
      * {@code dehydrationTime} days without water or the bar is empty.
      *
      * @param dinosaur           the animal
@@ -339,8 +344,8 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * One stamina tick: the bar drops by the species' {@code stamina_drain_per_second}, scaled for
-     * a walk or a run ({@link RunGait#staminaDrain}), and stops at 0.
+     * Applies one stamina tick: the bar drops by the species' {@code stamina_drain_per_second},
+     * scaled for a walk or a run ({@link RunGait#staminaDrain}), and stops at 0.
      *
      * @param dinosaur the animal
      */
@@ -365,13 +370,25 @@ public class DinoNeedsUtils {
     public static void tickSocial(){
     }
 
+    /**
+     * Returns whether {@code diet} holds the food with this item description id: false without a
+     * diet, because a data pack reload can take a live animal's diet away.
+     *
+     * @param diet          the animal's diet ({@code Dinosaur.getDinoDiet}), or null
+     * @param descriptionId the food item's description id, as the diet files name it
+     */
+    public static boolean inDiet(@Nullable DinoDietData diet, String descriptionId) {
+        return diet != null && diet.foodMap().containsKey(descriptionId);
+    }
+
     public static void feed(Dinosaur dinosaur, String foodItem){
         float currentHunger = dinosaur.getEntityData().get(HUNGER);
         float maxHunger = 100;
         double hungerIncrease;
 
-        if(dinosaur.getDinoDiet() != null) {
-            hungerIncrease = dinosaur.getDinoDiet().foodMap().get(foodItem);
+        DinoDietData diet = dinosaur.getDinoDiet();
+        if(diet != null) {
+            hungerIncrease = diet.foodMap().get(foodItem);
         } else hungerIncrease = 20F;
 
         float pCurrentHunger = currentHunger + (float) hungerIncrease;

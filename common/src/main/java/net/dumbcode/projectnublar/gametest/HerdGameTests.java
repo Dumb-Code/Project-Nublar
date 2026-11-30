@@ -269,6 +269,16 @@ public final class HerdGameTests {
     private static final int NEW_DAY_TICKS = 2;
     /** {@link #hatch}: a full hunger or thirst bar, as {@code IncubatedEggItem} sets it. */
     private static final float FULL_BAR = 100F;
+    /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
+    /** summonedDinosaurLivesPastDawn: the low hunger that {@code /summon} with data gives. */
+    private static final float SUMMONED_HUNGER = 5F;
+    /**
+     * summonedDinosaurLivesPastDawn: a filled bar is at least this share of its maximum. One
+     * new-day tick takes 100 / 3 / 5, about 6.7, of a 100-point thirst bar.
+     */
+    private static final float FILLED_FRACTION = 0.9F;
+    private static final BlockPos SUMMONED_WITH_DATA_POS = new BlockPos(6, FLOOR_Y, 12);
 
     private HerdGameTests() {
     }
@@ -1334,12 +1344,24 @@ public final class HerdGameTests {
      * ({@link #summon}). After its first server tick the test runs the new-day path once, which
      * ticks hunger and thirst against the species' days without food and water: the animal must
      * still live, with a diet from its species file and with hunger and thirst above 0.
+     *
+     * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 5f}}
+     * ({@link #loadDinosaur}): it keeps the hunger it was given and starts with a full thirst
+     * bar, which the data does not name. The checks allow one new-day tick, which a world past
+     * its first day runs on the animal's first tick.
      */
     public static void summonedDinosaurLivesPastDawn(GameTestHelper helper) {
-        Dinosaur raptor = summon(helper, EntityInit.VELOCIRAPTOR.get(), SPECIES_POS);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur raptor = summon(helper, type, SPECIES_POS);
+        CompoundTag hungry = new CompoundTag();
+        hungry.putFloat(HUNGER_BAR_KEY, SUMMONED_HUNGER);
+        Dinosaur given = loadDinosaur(helper, type, hungry, SUMMONED_WITH_DATA_POS);
 
         helper.startSequence()
-                .thenExecuteAfter(SPECIES_SETTLE_TICKS, () -> raptor.isNewDay = true)
+                .thenExecuteAfter(SPECIES_SETTLE_TICKS, () -> {
+                    checkGivenBars(helper, given);
+                    raptor.isNewDay = true;
+                })
                 .thenExecuteAfter(NEW_DAY_TICKS, () -> {
                     helper.assertFalse(raptor.isNewDay, "the new-day path did not run");
                     // A starved animal gets die() directly: the dying pose, its health unchanged.
@@ -1353,6 +1375,20 @@ public final class HerdGameTests {
                             "the summoned Velociraptor's thirst is 0");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * summonedDinosaurLivesPastDawn: the animal summoned with {@code hunger_bar} kept that
+     * hunger (at most one new-day tick lower, and alive), and its thirst bar was filled.
+     */
+    private static void checkGivenBars(GameTestHelper helper, Dinosaur given) {
+        float hunger = DinoNeedsUtils.getCurrentHunger(given);
+        helper.assertTrue(hunger > 0F && hunger <= SUMMONED_HUNGER,
+                "the hunger given to /summon was not kept: " + hunger);
+        float thirst = DinoNeedsUtils.getCurrentThirst(given);
+        float maxThirst = DinoNeedsUtils.getMaxThirst(given);
+        helper.assertTrue(thirst >= maxThirst * FILLED_FRACTION,
+                "the thirst that /summon did not name is not full: " + thirst + " of " + maxThirst);
     }
 
     /**

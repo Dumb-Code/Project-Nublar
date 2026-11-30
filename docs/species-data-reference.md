@@ -8,10 +8,9 @@ How to read the table:
 
 - Block "root" means the key is at the top of the file, outside a block.
 - "Whole number" rejects a fraction: `45.5` is an error, not 45.
-- "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file now. The other classes read their keys after later M0.B00 tasks move the dinosaurs to species data. Until then the dinosaurs still use the old `data/projectnublar/config/dinosaurs/*_config.json` files.
+- "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- "(later M0.B00 task)" marks a part of a rule that a later task of this package adds.
 - The blocks `movement` and `look` are optional, and no Beta file has them yet.
 
 ## Keys
@@ -61,7 +60,7 @@ How to read the table:
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
 | `egg_model` | `look` | id | Optional. The species' egg model | planned: F1.9 |
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
-| `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` (later M0.B00 task: the diet files take these names) | `Dinosaur` (through `DietReloadListener`) |
+| `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | planned: F1.1 |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | planned: F1.1 |

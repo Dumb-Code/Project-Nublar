@@ -193,6 +193,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * and an animal loaded without it is undecided until its first server tick (P66).
      */
     private static final String SCALE_MODE_KEY = "scale_mode";
+    /** Save keys of the need bars {@link #HUNGER}, {@link #THIRST} and {@link #STAMINA}. */
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
+    private static final String THIRST_BAR_KEY = "thirst_bar";
+    private static final String STAMINA_BAR_KEY = "stamina_bar";
 
     // Need bars and scores (in DinoNeedsUtils until 26.2, in the same order).
     public static final EntityDataAccessor<Float> HUNGER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
@@ -274,6 +278,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * first server tick keeps them instead of filling them. Not saved.
      */
     private boolean startingNeedsSet;
+    /**
+     * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
+     * and the others). A new animal keeps a bar that data gave it, as {@code /summon} with data
+     * does, and starts the other bars full ({@link #fillNeedBars}). Not saved.
+     */
+    private boolean hungerFromSave;
+    private boolean thirstFromSave;
+    private boolean staminaFromSave;
     public  DinosaurPart head;
     public @Nullable Vec3 headBonePos;
     private int staminaDrainTick;
@@ -466,9 +478,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal
      * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
      * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
-     * Its hunger, thirst and stamina start full too, unless an egg hatch set them
-     * ({@link #setStartingNeeds}): {@code /summon} loads an animal with no saved bars, which
-     * read as 0, and it starved at its first new day.
+     * Its hunger, thirst and stamina start full too ({@link #fillNeedBars}), unless an egg hatch
+     * set them ({@link #setStartingNeeds}): {@code /summon} loads an animal with no saved bars,
+     * which read as 0, and it starved at its first new day.
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
@@ -486,13 +498,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Fills hunger, thirst and stamina to their maximums; the stamina maximum is the species'
-     * {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
+     * Fills the need bars of a new animal to their maximums: every bar after vanilla's spawn
+     * set-up ({@link #freshSpawn}: a spawn egg's data is vanilla's own save of the fresh animal,
+     * so its bars are not chosen, as with its health), else only the bars its loaded data did
+     * not hold, so {@code /summon} with data keeps the bars it sets. The stamina maximum is the
+     * species' {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
      */
     private void fillNeedBars() {
-        DinoNeedsUtils.setCurrentHunger(this, DinoNeedsUtils.getMaxHunger(this));
-        DinoNeedsUtils.setCurrentThirst(this, DinoNeedsUtils.getMaxThirst(this));
-        DinoNeedsUtils.setCurrentStamina(this, DinoNeedsUtils.getMaxStamina(this));
+        if (this.freshSpawn || !this.hungerFromSave) {
+            DinoNeedsUtils.setCurrentHunger(this, DinoNeedsUtils.getMaxHunger(this));
+        }
+        if (this.freshSpawn || !this.thirstFromSave) {
+            DinoNeedsUtils.setCurrentThirst(this, DinoNeedsUtils.getMaxThirst(this));
+        }
+        if (this.freshSpawn || !this.staminaFromSave) {
+            DinoNeedsUtils.setCurrentStamina(this, DinoNeedsUtils.getMaxStamina(this));
+        }
     }
 
     /**
@@ -580,8 +601,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /** Whether {@code stack} is in this animal's diet ({@link #getDinoDiet}); false without one. */
     private boolean isInDiet(ItemStack stack) {
-        DinoDietData diet = this.getDinoDiet();
-        return diet != null && diet.foodMap().containsKey(stack.getItem().getDescriptionId());
+        return DinoNeedsUtils.inDiet(this.getDinoDiet(), stack.getItem().getDescriptionId());
     }
     //DATA SYNC
     @Override
@@ -639,9 +659,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SaveVersion.write(output);
         super.addAdditionalSaveData(output);
         output.store("dino_data", DinoData.CODEC, this.getDinoData());
-        output.putFloat("hunger_bar", this.entityData.get(HUNGER));
-        output.putFloat("thirst_bar", this.entityData.get(THIRST));
-        output.putFloat("stamina_bar", this.entityData.get(STAMINA));
+        output.putFloat(HUNGER_BAR_KEY, this.entityData.get(HUNGER));
+        output.putFloat(THIRST_BAR_KEY, this.entityData.get(THIRST));
+        output.putFloat(STAMINA_BAR_KEY, this.entityData.get(STAMINA));
         output.putFloat("social_bar", this.entityData.get(SOCIAL));
         output.putFloat("trust_threshold", this.entityData.get(TAMING_SCORE));
         output.putFloat("dino_vision", this.entityData.get(VISION));
@@ -677,9 +697,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.healthFromSave = input.read(LivingEntity.TAG_HEALTH, Codec.FLOAT).isPresent();
         entityData.set(DINO_DATA, input.read("dino_data", DinoData.CODEC).orElseGet(DinoData::new));
         // The species record replaced the "behaviour_profile" of older saves: that key is ignored.
-        this.entityData.set(HUNGER, input.getFloatOr("hunger_bar", 0F));
-        this.entityData.set(THIRST, input.getFloatOr("thirst_bar", 0F));
-        this.entityData.set(STAMINA, input.getFloatOr("stamina_bar", 0F));
+        this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
+        this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
+        this.staminaFromSave = input.read(STAMINA_BAR_KEY, Codec.FLOAT).isPresent();
+        this.entityData.set(HUNGER, input.getFloatOr(HUNGER_BAR_KEY, 0F));
+        this.entityData.set(THIRST, input.getFloatOr(THIRST_BAR_KEY, 0F));
+        this.entityData.set(STAMINA, input.getFloatOr(STAMINA_BAR_KEY, 0F));
         this.entityData.set(SOCIAL, input.getFloatOr("social_bar", 0F));
         // TODO(BUG): all four age flags are read from "baby_age_boolean"; the dedicated
         // juvenile/sub_adult/adult keys are written in addAdditionalSaveData but never read.
@@ -825,10 +848,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(target.getItem().is(Items.AIR)){
             return false;
         }
-        if(this.getDinoDiet() == null){
-            return false;
-        }
-        return this.getDinoDiet().foodMap().containsKey(target.getItem().getItem().getDescriptionId());
+        return this.isInDiet(target.getItem());
     }
 
     /**
@@ -1284,12 +1304,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(!thirstSchedule.isEmpty()) {
             int toRemove = -1;
             int i = 0;
+            int maxDaysWithoutWater = this.getSpeciesData().carriedOver().maxDaysWithoutWater();
 
             for (long thirstTime : thirstSchedule) {
                 if (this.level().getOverworldClockTime() % DAY_LENGTH >= thirstTime) {
                     toRemove = i;
-                    DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink,
-                            this.getSpeciesData().carriedOver().maxDaysWithoutWater());
+                    DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, maxDaysWithoutWater);
                 }
                 i++;
             }
@@ -1303,12 +1323,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(!hungerSchedule.isEmpty()) {
             int toRemove = -1;
             int i = 0;
+            int maxDaysWithoutFood = this.getSpeciesData().carriedOver().maxDaysWithoutFood();
 
             for (long hungerTime : hungerSchedule) {
                 if (this.level().getOverworldClockTime() % DAY_LENGTH >= hungerTime) {
                     toRemove = i;
-                    DinoNeedsUtils.tickHunger(this, this.daysSincelastAte,
-                            this.getSpeciesData().carriedOver().maxDaysWithoutFood());
+                    DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, maxDaysWithoutFood);
                 }
                 i++;
             }
