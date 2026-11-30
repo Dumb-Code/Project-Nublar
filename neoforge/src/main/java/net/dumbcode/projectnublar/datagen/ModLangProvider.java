@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.datagen;
 import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -52,6 +53,10 @@ public class ModLangProvider extends LanguageProvider {
         add("quality." + Constants.MODID + ".pristine", "Pristine");
         for (FossilPiece piece : FossilPiece.values()) {
             add("piece." + Constants.MODID + "." + piece.getSerializedName(), checkReplace(piece));
+        }
+        for (BiomeGroup group : BiomeGroup.values()) {
+            String name = group.getSerializedName();
+            add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
         add("item." + Constants.MODID + ".fossil_ore", "%1$s %2$s");
         add("item." + Constants.MODID + ".amber", "%1$s Amber");

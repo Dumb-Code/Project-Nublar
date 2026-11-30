@@ -69,6 +69,7 @@ public class ProjectNublarNeoForge {
         event.createProvider(ModSoundProvider::new);
         event.createProvider(ModWorldGenProvider::new);
         event.createProvider(ModTagProvider.BlockTag::new);
+        event.createProvider(ModTagProvider.BiomeTag::new);
         event.createProvider(ModTagProvider.ItemTag::new);
         event.createProvider(ModTagProvider.EntityTypeTag::new);
         event.createProvider(ModModelProvider::new);

@@ -1,4 +1,13 @@
 {
+  "biome_group.projectnublar.badlands": "Badlands",
+  "biome_group.projectnublar.caves": "Caves",
+  "biome_group.projectnublar.desert": "Desert",
+  "biome_group.projectnublar.forest": "Forest",
+  "biome_group.projectnublar.hills": "Hills",
+  "biome_group.projectnublar.plains": "Plains",
+  "biome_group.projectnublar.river": "River",
+  "biome_group.projectnublar.swamp": "Swamp",
+  "biome_group.projectnublar.taiga": "Taiga",
   "block.projectnublar.carnivore_feeder_one": "Carnivore Feeder One",
   "block.projectnublar.coal_generator": "Coal Generator",
   "block.projectnublar.creative_generator": "Creative Generator",

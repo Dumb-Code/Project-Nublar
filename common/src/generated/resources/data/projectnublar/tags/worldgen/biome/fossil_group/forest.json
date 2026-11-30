@@ -1,0 +1,14 @@
+{
+  "values": [
+    "minecraft:forest",
+    "minecraft:flower_forest",
+    "minecraft:birch_forest",
+    "minecraft:old_growth_birch_forest",
+    "minecraft:dark_forest",
+    "minecraft:pale_garden",
+    {
+      "id": "#c:is_forest",
+      "required": false
+    }
+  ]
+}
