@@ -1441,7 +1441,7 @@ public final class HerdGameTests {
                 })
                 .thenExecuteAfter(NEW_DAY_TICKS, () -> {
                     helper.assertFalse(raptor.isNewDay, "the new-day path did not run");
-                    // A starved animal gets die() directly: the dying pose, its health unchanged.
+                    // A starved animal gets health 0, then die(): not alive, in the dying pose.
                     helper.assertTrue(raptor.isAlive() && raptor.getPose() != Pose.DYING,
                             "the summoned Velociraptor died on its new day");
                     helper.assertTrue(raptor.getDinoDiet() != null,
@@ -1526,11 +1526,11 @@ public final class HerdGameTests {
      * puts the loaded records back on every exit: after the last step, when the set-up or a step
      * fails ({@link #restoringSpecies}), and one tick before the time limit.
      *
-     * <p>Run with {@code /test run} in a normal world, the change reaches every loaded
-     * Velociraptor there too: its maximum health goes to 60 and then to 20, for a tick each, and
-     * after the restore its health stays at what the cut left, 20 or less.
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link SpeciesRecordSwap}).
      */
     public static void speciesChangeReachesALivingAnimal(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
         Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
         helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -1581,10 +1581,11 @@ public final class HerdGameTests {
      * maximum health, 200. The test replaces the static species records and puts them back as
      * {@link #speciesChangeReachesALivingAnimal} does.
      *
-     * <p>Run with {@code /test run} in a normal world, every loaded Velociraptor there has the
-     * fallback stats (maximum health 200, attack 5, defense 2) for the two ticks the test lasts.
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link SpeciesRecordSwap}).
      */
     public static void aSpeciesWithNoRecordUsesTheFallback(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
         Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
         helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -1623,8 +1624,12 @@ public final class HerdGameTests {
      * {@link #EAT_WATCH_TICKS} with the memory held, past the eat delay, and the wheat is not
      * eaten. The test replaces the species records and puts them back as
      * {@link #aSpeciesWithNoRecordUsesTheFallback} does.
+     *
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link SpeciesRecordSwap}).
      */
     public static void eatStopsWithoutADiet(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
         Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
         helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
@@ -1684,7 +1689,7 @@ public final class HerdGameTests {
     private static void checkFoodLeftThenRestore(GameTestHelper helper, Dinosaur animal,
                                                  ItemEntity food,
                                                  Map<EntityType<?>, SpeciesData> loaded) {
-        // A starved animal gets die() directly: the dying pose, its health unchanged.
+        // A starved animal gets health 0, then die(): not alive, in the dying pose.
         helper.assertTrue(animal.isAlive() && animal.getPose() != Pose.DYING,
                 "the Gallimimus without a diet died");
         helper.assertTrue(food.isAlive() && food.getItem().getCount() == 1,
