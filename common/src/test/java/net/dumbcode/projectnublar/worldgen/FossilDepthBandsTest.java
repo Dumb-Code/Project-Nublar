@@ -276,9 +276,13 @@ class FossilDepthBandsTest {
         }
     }
 
-    /** {@code replace} runs in unit tests with no common file; the load then has no bands. */
+    /**
+     * {@code replace} with no common file: the load has no bands. The test unloads the file
+     * first, so it does not depend on what other tests left loaded.
+     */
     @Test
     void withNoCommonFileALoadHasNoPeriodBands() {
+        NublarConfig.COMMON_SPEC.acceptConfig(null);
         SpeciesRegistry.replace(Map.of(EntityTypes.COW, withPeriod("jurassic")));
 
         assertEquals(Optional.empty(), SpeciesRegistry.fossilDepth(EntityTypes.COW));

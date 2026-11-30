@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading. So does a value that breaks a rule.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `biomes` and `prey_preferences` are names that you choose, so they are not checked. A value that breaks a rule also stops the file from loading.
 
 How to read the table:
 
@@ -18,7 +18,7 @@ How to read the table:
 
 | Key | Block | Type | Rule | Read by |
 | --- | --- | --- | --- | --- |
-| `entity_type` | root | id | Required. A registered entity type, with one file for each type | `SpeciesReloadListener` |
+| `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
 | `clade` | root | string | Optional. The key of other species' `prey_preferences` | planned: F2.1 |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart | planned: F2.1, F2.4 |

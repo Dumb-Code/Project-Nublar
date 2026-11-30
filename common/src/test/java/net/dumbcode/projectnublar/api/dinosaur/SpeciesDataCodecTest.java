@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -128,6 +130,46 @@ class SpeciesDataCodecTest {
         assertEquals(rootObjects, SpeciesData.BLOCK_CODECS.keySet());
     }
 
+    /**
+     * {@link SpeciesData#NESTED_CODECS} lists exactly the records nested in the blocks, so a new
+     * nested record cannot skip the unknown-key check. A list counts through its first entry. The
+     * free-form maps are data, not records. No nested record holds a record of its own: the
+     * unknown-key walk names a list entry by index, so a record below a list entry would need
+     * that walk changed. Compared as sets: the map has no order.
+     */
+    @Test
+    void theNestedListNamesEveryNestedRecord() {
+        Set<String> freeFormMaps = Set.of("fossil.biomes", "diet.prey_preferences");
+        JsonObject json = toJson(full());
+        Set<String> nested = new HashSet<>();
+        for (String block : SpeciesData.BLOCK_CODECS.keySet()) {
+            for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject(block).entrySet()) {
+                JsonObject record = recordIn(entry.getValue());
+                if (record == null) {
+                    continue;
+                }
+                String path = block + "." + entry.getKey();
+                nested.add(path);
+                if (!freeFormMaps.contains(path)) {
+                    for (Map.Entry<String, JsonElement> key : record.entrySet()) {
+                        assertNull(recordIn(key.getValue()),
+                                path + "." + key.getKey() + " is a record inside a record");
+                    }
+                }
+            }
+        }
+        Set<String> expected = new HashSet<>(SpeciesData.NESTED_CODECS.keySet());
+        expected.addAll(freeFormMaps);
+        assertEquals(expected, nested);
+    }
+
+    /** The object that {@code value} is, or the first entry of a list of objects; else null. */
+    private static @Nullable JsonObject recordIn(JsonElement value) {
+        JsonElement first = value.isJsonArray() && !value.getAsJsonArray().isEmpty()
+                ? value.getAsJsonArray().get(0) : value;
+        return first.isJsonObject() ? first.getAsJsonObject() : null;
+    }
+
     /** {@code Codec.INT} would cut 45.5 to 45; a species file gets an error that names 45.5. */
     @Test
     void aFractionForAWholeNumberKeyFails() {
@@ -154,6 +196,19 @@ class SpeciesDataCodecTest {
         JsonObject whole = toJson(full());
         whole.getAsJsonObject("growth").addProperty("growth_days", 45.0);
         assertEquals(45, parse(whole).getOrThrow().growth().growthDays(), "45.0 is whole");
+    }
+
+    /** A whole number too large for an {@code int} gets an error that names the int range. */
+    @Test
+    void aWholeNumberOutsideTheIntRangeFails() {
+        JsonObject json = toJson(full());
+        json.getAsJsonObject("growth").addProperty("growth_days", 3_000_000_000L);
+
+        DataResult<SpeciesData> result = parse(json);
+
+        assertTrue(result.error().isPresent(), "3000000000 must not load");
+        String message = result.error().orElseThrow().message();
+        assertTrue(message.contains("Not a whole number in the int range: 3000000000"), message);
     }
 
     private static void assertFractionFails(JsonObject json, String where) {

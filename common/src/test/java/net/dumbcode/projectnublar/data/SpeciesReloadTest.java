@@ -124,6 +124,33 @@ class SpeciesReloadTest {
         assertTrue(line.contains("45.5"), line);
     }
 
+    /** The codec's own message names the value only; the line puts the block's name before it. */
+    @Test
+    void aNumberAsAStringNamesItsBlock() {
+        JsonObject cow = speciesFile("minecraft:cow");
+        cow.getAsJsonObject("stats").addProperty("max_health", "35");
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, cow), log);
+
+        assertEquals(Map.of(), loaded);
+        String line = onlyLeftOutLine(log, COW_FILE);
+        assertTrue(line.contains("stats: Not a number: \"35\""), line);
+    }
+
+    /** A key at the root, outside every block, is named by the key itself. */
+    @Test
+    void aBadRootKeyNamesTheKey() {
+        JsonObject cow = speciesFile("minecraft:cow");
+        cow.addProperty("clade", 5);
+        List<String> log = new ArrayList<>();
+
+        decode(Map.of(COW_FILE, cow), log);
+
+        String line = onlyLeftOutLine(log, COW_FILE);
+        assertTrue(line.contains("clade: Not a string: 5"), line);
+    }
+
     /**
      * Two files for one type: the first by sorted file id loads, the later one is left out and
      * its line names both files. The map is built in the reverse of sorted order.

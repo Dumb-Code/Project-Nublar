@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
@@ -24,6 +25,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.opentest4j.AssertionFailedError;
 
 /**
  * The keys, defaults and ranges of the two TOML files, read from the specs without a loader, and
@@ -34,6 +36,8 @@ class NublarConfigTest {
     private static final double TOLERANCE = 1.0E-9;
     private static final Path REFERENCE_IN_REPOSITORY = Path.of("docs", "config-reference.md");
     private static final String TABLE_HEADER = "| Key | Default | Type | Section 11 ref | Added by |";
+    /** The start of a section heading; the table of a section is above the next one. */
+    private static final String SECTION_HEADING = "## ";
     /** The key cell of a table row: the dotted path alone, in backticks. */
     private static final Pattern KEY_CELL = Pattern.compile("^\\| `([a-z0-9_.]+)` \\|");
 
@@ -77,7 +81,7 @@ class NublarConfigTest {
         assertEquals(true, commonDefault("power.team_reborn_energy_bridge"));
         assertEquals(true, commonDefault("size.use_scale_attribute"));
         assertEquals(4800, commonDefault("processor.base_run_time_ticks"));
-        assertRange(NublarConfig.COMMON_SPEC, "processor.base_run_time_ticks", 1, 72_000);
+        assertRange(NublarConfig.COMMON_SPEC, "processor.base_run_time_ticks", 1, 32_767);
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
     }
 
@@ -100,7 +104,7 @@ class NublarConfigTest {
     @Test
     void aValueOutsideItsRangeIsClampedAndAWrongTypeTakesTheDefault() {
         assertEquals(1, correctedRunTime(-5));
-        assertEquals(72_000, correctedRunTime(100_000));
+        assertEquals(32_767, correctedRunTime(100_000));
         assertEquals(4800, correctedRunTime("fast"));
     }
 
@@ -207,28 +211,63 @@ class NublarConfigTest {
     }
 
     /**
-     * The keys in the first column of the table under the heading of {@code fileName} in the
-     * config reference. The heading is {@code ## `config/<fileName>`}; the table ends at the first
-     * line that does not start with a bar.
+     * A changed table header under one heading fails, and the search does not go on to the table
+     * under the next heading.
      */
+    @Test
+    void theTableSearchStopsAtTheNextHeading() {
+        List<String> page = List.of("## `config/first.toml`", "",
+                "| Key | Default |", "| --- | --- |", "| `first.key` | `1` |", "",
+                "## `config/second.toml`", "",
+                TABLE_HEADER, "| --- | --- | --- | --- | --- |",
+                "| `second.key` | `2` | int | 11.1 | M0.B00 |");
+
+        assertThrows(AssertionFailedError.class,
+                () -> tableKeys(page, "## `config/first.toml`"));
+    }
+
+    @Test
+    void aRepeatedKeyRowFails() {
+        String heading = "## `config/first.toml`";
+        List<String> page = List.of(heading, "", TABLE_HEADER, "| --- | --- | --- | --- | --- |",
+                "| `first.key` | `1` | int | 11.1 | M0.B00 |",
+                "| `first.key` | `2` | int | 11.1 | M0.B00 |");
+
+        assertThrows(AssertionFailedError.class, () -> tableKeys(page, heading));
+    }
+
+    /** The keys of the table under the heading of {@code fileName} in the config reference. */
     private static Set<String> rowKeys(String fileName) throws IOException {
         Path page = RepositoryFiles.resolve(REFERENCE_IN_REPOSITORY);
         assertTrue(Files.isRegularFile(page), "no config reference at " + page);
-        List<String> lines = Files.readAllLines(page, StandardCharsets.UTF_8);
-        String heading = "## `config/" + fileName + "`";
+        return tableKeys(Files.readAllLines(page, StandardCharsets.UTF_8),
+                "## `config/" + fileName + "`");
+    }
+
+    /**
+     * The keys in the first column of the table under {@code heading} in {@code lines}. The
+     * search for the table header stops at the next {@code ## } heading, so a changed header
+     * cannot make it read the next section's table. The table ends at the first line that does
+     * not start with a bar. A key in two rows fails.
+     */
+    private static Set<String> tableKeys(List<String> lines, String heading) {
         int headingLine = lines.indexOf(heading);
         assertTrue(headingLine >= 0, "the config reference has no heading " + heading);
         int header = headingLine + 1;
-        while (header < lines.size() && !lines.get(header).equals(TABLE_HEADER)) {
+        while (header < lines.size() && !lines.get(header).equals(TABLE_HEADER)
+                && !lines.get(header).startsWith(SECTION_HEADING)) {
             header++;
         }
-        assertTrue(header < lines.size(), "no table header " + TABLE_HEADER + " under " + heading);
+        assertTrue(header < lines.size() && lines.get(header).equals(TABLE_HEADER),
+                "no table header " + TABLE_HEADER + " under " + heading
+                        + " before the next heading");
         Set<String> keys = new TreeSet<>();
         // The line after the header is the separator line.
         for (int i = header + 2; i < lines.size() && lines.get(i).startsWith("|"); i++) {
             Matcher key = KEY_CELL.matcher(lines.get(i));
             assertTrue(key.find(), "row " + (i + 1) + " has no key in backticks: " + lines.get(i));
-            keys.add(key.group(1));
+            assertTrue(keys.add(key.group(1)),
+                    "row " + (i + 1) + " repeats the key " + key.group(1) + " under " + heading);
         }
         assertFalse(keys.isEmpty(), "the table under " + heading + " has no row");
         return keys;

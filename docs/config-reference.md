@@ -45,7 +45,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
-| `processor.base_run_time_ticks` | `4800` | int, 1..72000 | 11.4 | M0.B00 |
+| `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 
 ## `config/projectnublar-server.toml`
@@ -59,10 +59,10 @@ Notes:
 - Only Cretaceous veins exist. With the default bands, the Carboniferous and Jurassic bands have no effect yet. A species `periods` entry other than `cretaceous` also has no effect yet.
 - The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
 - The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A copy in a world's `serverconfig` folder overrides it for that world.
-- A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` becomes `1`, and `100000` becomes `72000`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
+- A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
 - `power.team_reborn_energy_bridge` applies on Fabric only. NeoForge ignores it. The game reads it at game start. When it is `false`, Nublar blocks exchange no energy with Team Reborn Energy blocks. Before M0.B00 this key was `compat.team_reborn_energy_bridge`.
 - `size.use_scale_attribute`: when it is `true`, the scale attribute sets each dinosaur's size and its corrected base hitbox. It is on by default (lead, 2026-10-27). The game reads it once for each dinosaur, on the animal's first server tick, and saves the mode with the animal. A change applies to animals that spawn after the change. It also applies to animals saved before this port, which have no stored mode. An animal that has a stored mode keeps it.
-- `processor.base_run_time_ticks` is the run time of a Processor with no computer chip. A chip sets its own run time and ignores this key.
+- `processor.base_run_time_ticks` is the run time of a Processor with no computer chip. A chip sets its own run time and ignores this key. The highest value is 32767 because the Processor screen gets the run time as a 16-bit number. A larger value would show a wrong progress arrow and a wrong time left.
 - `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.
 - `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
@@ -71,11 +71,13 @@ Notes:
 
 ## For server owners
 
-### How far players see dinosaurs
+### How far the server sends dinosaurs
 
-- A dinosaur is sent to a player when the player is within 10 chunks (160 blocks) of it. `EntityInit` sets 10 chunks for all six species. The view distance of the player also caps the range.
+- The tracking range is how far the server sends a dinosaur to a player. It is not how far the player sees it: the client stops drawing an entity at a distance that grows with the entity's hitbox and with the Entity Distance video setting. Vanilla draws an entity up to 64 blocks for each block of its average hitbox size (the mean of its width, height and depth), times the render distance divided by 8 (at least 1, at most 2.5), times the Entity Distance setting. So a small or young dinosaur can be inside the tracking range but too far away to be drawn.
+- A dinosaur is sent to a player when the player is within 10 chunks (160 blocks) of it. `EntityInit` sets 10 chunks for all six species. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
 - Each species file stores `tracking_range_chunks` (10 in all six files). The game does not read it yet. Package F2.1 will apply it. A change to the value has no effect today.
-- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller.
+- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing.
+- In single-player and on a LAN host, the host's Entity Distance video setting scales the range instead, for every player of that world.
 
 ### Entity ids for the entity distance settings of other mods
 
@@ -94,7 +96,7 @@ This page lists the ids only.
 
 | Kind | Where | When it applies |
 | --- | --- | --- |
-| Common settings | `config/projectnublar-common.toml` | After a restart. The server does not send this file to clients. |
+| Common settings | `config/projectnublar-common.toml` | A restart always applies a change. Some keys apply sooner. The server does not send this file to clients. |
 | Server settings | `config/projectnublar-server.toml` | The game loads it when a server starts. A copy in a world's `serverconfig` folder overrides it for that world. |
 | Species data | `data/<namespace>/species/<species>.json`, in a data pack | After `/reload`. The keys are in [the species data reference](species-data-reference.md). |
 
@@ -102,4 +104,5 @@ This page lists the ids only.
 
 - A TOML number outside its range becomes the nearest end of the range.
 - A TOML value of the wrong type becomes the default.
-- A broken species file is left out. The server log gets one error line that names the file. The species then uses the fallback values, and the log gets one warning that names the species.
+- A broken species file is left out. The server log gets one error line that names the file.
+- A species uses the fallback values only when no file for its entity type loaded. The first time the game reads that species after the load, the log gets one warning that names the species. The main fallback values are max health 200, attack damage 5, defense 2, speed 0.5, energy 200, hunger 100 and thirst 100, a group size of 1, active by day (diurnal), and no diet.

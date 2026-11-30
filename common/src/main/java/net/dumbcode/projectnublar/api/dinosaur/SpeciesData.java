@@ -1,10 +1,11 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.PrimitiveCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Map;
@@ -64,23 +65,41 @@ public record SpeciesData(
     private static final String MOVEMENT_KEY = "movement";
     private static final String LOOK_KEY = "look";
     private static final String CARRIED_OVER_KEY = "carried_over";
+    private static final String ENTITY_TYPE_KEY = "entity_type";
+    private static final String CLADE_KEY = "clade";
 
-    /** The keys at the root of a species file. */
+    /**
+     * The keys at the root of a species file. A decode error starts with the block or root key it
+     * comes from, such as {@code stats: } or {@code entity_type: }; a missing required block is
+     * named by the error itself.
+     */
     public static final MapCodec<SpeciesData> MAP_CODEC = RecordCodecBuilder.mapCodec(
             instance -> instance.group(
-                    Identifier.CODEC.fieldOf("entity_type").forGetter(SpeciesData::entityType),
-                    Codec.STRING.optionalFieldOf("clade").forGetter(SpeciesData::clade),
-                    Stats.CODEC.fieldOf(STATS_KEY).forGetter(SpeciesData::stats),
-                    Group.CODEC.fieldOf(GROUP_KEY).forGetter(SpeciesData::group),
-                    Breeding.CODEC.fieldOf(BREEDING_KEY).forGetter(SpeciesData::breeding),
-                    Growth.CODEC.fieldOf(GROWTH_KEY).forGetter(SpeciesData::growth),
-                    Behaviour.CODEC.fieldOf(BEHAVIOUR_KEY).forGetter(SpeciesData::behaviour),
-                    Diet.CODEC.fieldOf(DIET_KEY).forGetter(SpeciesData::diet),
-                    Fossil.CODEC.fieldOf(FOSSIL_KEY).forGetter(SpeciesData::fossil),
-                    Movement.CODEC.optionalFieldOf(MOVEMENT_KEY, Movement.NONE)
+                    placed(ENTITY_TYPE_KEY, Identifier.CODEC).fieldOf(ENTITY_TYPE_KEY)
+                            .forGetter(SpeciesData::entityType),
+                    placed(CLADE_KEY, Codec.STRING).optionalFieldOf(CLADE_KEY)
+                            .forGetter(SpeciesData::clade),
+                    placed(STATS_KEY, Stats.CODEC).fieldOf(STATS_KEY)
+                            .forGetter(SpeciesData::stats),
+                    placed(GROUP_KEY, Group.CODEC).fieldOf(GROUP_KEY)
+                            .forGetter(SpeciesData::group),
+                    placed(BREEDING_KEY, Breeding.CODEC).fieldOf(BREEDING_KEY)
+                            .forGetter(SpeciesData::breeding),
+                    placed(GROWTH_KEY, Growth.CODEC).fieldOf(GROWTH_KEY)
+                            .forGetter(SpeciesData::growth),
+                    placed(BEHAVIOUR_KEY, Behaviour.CODEC).fieldOf(BEHAVIOUR_KEY)
+                            .forGetter(SpeciesData::behaviour),
+                    placed(DIET_KEY, Diet.CODEC).fieldOf(DIET_KEY)
+                            .forGetter(SpeciesData::diet),
+                    placed(FOSSIL_KEY, Fossil.CODEC).fieldOf(FOSSIL_KEY)
+                            .forGetter(SpeciesData::fossil),
+                    placed(MOVEMENT_KEY, Movement.CODEC)
+                            .optionalFieldOf(MOVEMENT_KEY, Movement.NONE)
                             .forGetter(SpeciesData::movement),
-                    Look.CODEC.optionalFieldOf(LOOK_KEY, Look.NONE).forGetter(SpeciesData::look),
-                    CarriedOver.CODEC.fieldOf(CARRIED_OVER_KEY).forGetter(SpeciesData::carriedOver)
+                    placed(LOOK_KEY, Look.CODEC).optionalFieldOf(LOOK_KEY, Look.NONE)
+                            .forGetter(SpeciesData::look),
+                    placed(CARRIED_OVER_KEY, CarriedOver.CODEC).fieldOf(CARRIED_OVER_KEY)
+                            .forGetter(SpeciesData::carriedOver)
             ).apply(instance, SpeciesData::new));
 
     /** A whole species file. */
@@ -102,6 +121,21 @@ public record SpeciesData(
             MOVEMENT_KEY, Movement.MAP_CODEC,
             LOOK_KEY, Look.MAP_CODEC,
             CARRIED_OVER_KEY, CarriedOver.MAP_CODEC);
+
+    /**
+     * Each record nested in a block, by its path {@code <block>.<key>}, with the codec of its keys:
+     * an object, or each entry of a list. The one list of nested records:
+     * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
+     * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
+     * it. Its iteration order is unspecified.
+     */
+    static final Map<String, MapCodec<?>> NESTED_CODECS = Map.of(
+            GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC,
+            GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC,
+            GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC,
+            BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC,
+            BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC,
+            LOOK_KEY + ".variants", Variant.MAP_CODEC);
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
@@ -184,44 +218,19 @@ public record SpeciesData(
     }
 
     /**
-     * The codec of every whole-number key. A holder class of its own: a block record reads it in
-     * its static initialiser, and a field of {@code SpeciesData} itself would start the root
-     * codec's initialiser there, before that block's codec exists.
+     * Returns {@code codec} with {@code place} and a colon before each decode error, so that the
+     * one log line of a broken file names the block or root key that failed, as in
+     * {@code stats: Not a number: "35"}: the codec's own message names only the value. Encoding
+     * is unchanged.
      */
-    private static final class WholeNumber {
-        /**
-         * An {@code int}; a number with a fraction, or one outside the {@code int} range, is an
-         * error that names it ({@code Codec.INT} would cut 45.5 to 45).
-         */
-        static final Codec<Integer> CODEC = new PrimitiveCodec<>() {
+    private static <A> Codec<A> placed(String place, Codec<A> codec) {
+        Decoder<A> decoder = new Decoder<>() {
             @Override
-            public <T> DataResult<Integer> read(DynamicOps<T> ops, T input) {
-                return ops.getNumberValue(input).flatMap(WholeNumber::toInt);
-            }
-
-            @Override
-            public <T> T write(DynamicOps<T> ops, Integer value) {
-                return ops.createInt(value);
-            }
-
-            @Override
-            public String toString() {
-                return "whole number";
+            public <T> DataResult<Pair<A, T>> decode(DynamicOps<T> ops, T input) {
+                return codec.decode(ops, input).mapError(message -> place + ": " + message);
             }
         };
-
-        private WholeNumber() {
-            throw new AssertionError("No instances");
-        }
-
-        private static DataResult<Integer> toInt(Number number) {
-            double value = number.doubleValue();
-            if (value != Math.rint(value) || value < Integer.MIN_VALUE
-                    || value > Integer.MAX_VALUE) {
-                return DataResult.error(() -> "Not a whole number: " + number);
-            }
-            return DataResult.success((int) value);
-        }
+        return Codec.of(codec, decoder, place);
     }
 
     /**
@@ -305,13 +314,18 @@ public record SpeciesData(
      * @param aggression {@code aggression}: the weight of the aggression gene
      */
     public record DominanceWeights(double age, double size, double aggression) {
-        /** The {@code dominance_weights} object. */
-        public static final Codec<DominanceWeights> CODEC = RecordCodecBuilder.create(
+        /**
+         * The keys of the {@code dominance_weights} object, for {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<DominanceWeights> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.DOUBLE.fieldOf("age").forGetter(DominanceWeights::age),
                         Codec.DOUBLE.fieldOf("size").forGetter(DominanceWeights::size),
                         Codec.DOUBLE.fieldOf("aggression").forGetter(DominanceWeights::aggression)
                 ).apply(instance, DominanceWeights::new));
+
+        /** The {@code dominance_weights} object. */
+        public static final Codec<DominanceWeights> CODEC = MAP_CODEC.codec();
     }
 
     /**
@@ -400,12 +414,17 @@ public record SpeciesData(
      * @param infant    {@code infant}: the fraction as an infant
      */
     public record YoungSizeRatios(double hatchling, double infant) {
-        /** The {@code young_size_ratios} object. */
-        public static final Codec<YoungSizeRatios> CODEC = RecordCodecBuilder.create(
+        /**
+         * The keys of the {@code young_size_ratios} object, for {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<YoungSizeRatios> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.DOUBLE.fieldOf("hatchling").forGetter(YoungSizeRatios::hatchling),
                         Codec.DOUBLE.fieldOf("infant").forGetter(YoungSizeRatios::infant)
                 ).apply(instance, YoungSizeRatios::new));
+
+        /** The {@code young_size_ratios} object. */
+        public static final Codec<YoungSizeRatios> CODEC = MAP_CODEC.codec();
     }
 
     /**
@@ -415,12 +434,18 @@ public record SpeciesData(
      * @param female {@code female}
      */
     public record GenderSizeWeights(double male, double female) {
-        /** The {@code gender_size_weights} object. */
-        public static final Codec<GenderSizeWeights> CODEC = RecordCodecBuilder.create(
+        /**
+         * The keys of the {@code gender_size_weights} object, for
+         * {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<GenderSizeWeights> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.DOUBLE.fieldOf("male").forGetter(GenderSizeWeights::male),
                         Codec.DOUBLE.fieldOf("female").forGetter(GenderSizeWeights::female)
                 ).apply(instance, GenderSizeWeights::new));
+
+        /** The {@code gender_size_weights} object. */
+        public static final Codec<GenderSizeWeights> CODEC = MAP_CODEC.codec();
     }
 
     /**
@@ -609,13 +634,16 @@ public record SpeciesData(
      * @param textureSet {@code texture_set}: the textures the variant draws with
      */
     public record Variant(String id, String biomeGroup, String textureSet) {
-        /** One entry of the {@code variants} list. */
-        public static final Codec<Variant> CODEC = RecordCodecBuilder.create(
+        /** The keys of one {@code variants} entry, for {@link SpeciesData#NESTED_CODECS}. */
+        static final MapCodec<Variant> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.STRING.fieldOf("id").forGetter(Variant::id),
                         Codec.STRING.fieldOf("biome_group").forGetter(Variant::biomeGroup),
                         Codec.STRING.fieldOf("texture_set").forGetter(Variant::textureSet)
                 ).apply(instance, Variant::new));
+
+        /** One entry of the {@code variants} list. */
+        public static final Codec<Variant> CODEC = MAP_CODEC.codec();
 
         /** Checks every component. */
         public Variant {

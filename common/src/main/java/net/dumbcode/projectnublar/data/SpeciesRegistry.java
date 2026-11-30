@@ -22,15 +22,30 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The species records of the last data pack load, by entity type (engineering backlog M0.B00
- * "Species data"). {@link SpeciesReloadListener} fills it on every load and reload. A type with
- * no record, because it has no species file or its file was left out, gets
- * {@link SpeciesData#FALLBACK}.
+ * "Species data"), and the client's projections of the server's records. Three parts:
+ * <ul>
+ *   <li>The records, server only. {@link SpeciesReloadListener} fills them on every load and
+ *       reload in this game. A type with no record, because it has no species file or its file
+ *       was left out, gets {@link SpeciesData#FALLBACK}. The records are static and only a local
+ *       data pack load fills them, so on a client connected to a dedicated server {@link #get}
+ *       never returns the server's records: it returns the fallback, or the records of an
+ *       earlier single-player world in the same game run. Client code reads
+ *       {@link #projection} instead.</li>
+ *   <li>The fossil depths of each load ({@link #fossilDepth}), built with the records in
+ *       {@link #replace}.</li>
+ *   <li>The client projections ({@link #acceptProjections}, {@link #projection},
+ *       {@link #clearProjections}): what the server sent in its {@link SpeciesSyncPayload}, kept
+ *       apart from the records, so in an integrated game the payload never replaces the records
+ *       that the server reads.</li>
+ * </ul>
  *
- * <p>Thread-safe. Each load is one snapshot, published through one {@code volatile} write, so a
- * reader on any thread (the server thread, or a client thread in an integrated game) sees the whole
- * old load or the whole new one, never a mix. {@link #get} takes no lock and, after its first call
- * for a missing type in a load, neither allocates nor logs. Calls to {@link #replace} are
- * serialised. A null argument throws a {@link NullPointerException}.
+ * <p>Thread-safe. Each load, with its fossil depths, is one immutable snapshot, published through
+ * one {@code volatile} write, so a reader on any thread (the server thread, a worldgen thread, or
+ * a client thread in an integrated game) sees the whole old load or the whole new one, never a
+ * mix. {@link #get} takes no lock and, after its first call for a missing type in a load, neither
+ * allocates nor logs. Calls to {@link #replace} are serialised. The projections are one immutable
+ * map, also published through one {@code volatile} write. A null argument throws a
+ * {@link NullPointerException}.
  */
 public final class SpeciesRegistry {
     private static final Object REPLACE_LOCK = new Object();
@@ -40,6 +55,9 @@ public final class SpeciesRegistry {
     /** Before the first load: no record, generation 0. */
     private static volatile Snapshot current = new Snapshot(Map.of(), 0);
 
+    /** The projections that the server sent, by entity type; empty when none came. */
+    private static volatile Map<EntityType<?>, SpeciesProjection> projections = Map.of();
+
     private SpeciesRegistry() {
         throw new AssertionError("No instances");
     }
@@ -48,8 +66,12 @@ public final class SpeciesRegistry {
      * Returns the species record of {@code type}: the one its species file gave in the last load,
      * or {@link SpeciesData#FALLBACK} when that load has none. The first call for a missing type
      * after each load logs one warning that names the type. Before the first load (generation 0)
-     * every type gets the fallback and nothing is logged: a client connected to a dedicated
-     * server never loads the server's data. Safe to call every tick.
+     * every type gets the fallback and nothing is logged. Safe to call every tick.
+     *
+     * <p>Server only: the records come from a data pack load in this game, never from the server
+     * a client is connected to. On a client of a dedicated server this returns the fallback (no
+     * load has run), or the records of an earlier single-player world in the same game run (the
+     * records stay after that world closes). Client code uses {@link #projection}.
      *
      * @param type an entity type
      * @return the record; never null
@@ -233,9 +255,6 @@ public final class SpeciesRegistry {
     // The client projection. The server builds the sync payload from the current load; a client
     // keeps what it received in a field of its own, so in an integrated game the payload never
     // replaces the records that the server reads through get.
-
-    /** The projections that the server sent, by entity type; empty when none came. */
-    private static volatile Map<EntityType<?>, SpeciesProjection> projections = Map.of();
 
     /**
      * Returns the payload that tells a client the breeding switch,

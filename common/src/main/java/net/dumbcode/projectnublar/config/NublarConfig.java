@@ -174,7 +174,12 @@ public final class NublarConfig {
      * The ticks one Processor run takes with no computer chip
      * ({@code processor.base_run_time_ticks}). A chip sets its own run time instead.
      *
-     * @return the run time in ticks, 1 to 72000
+     * <p>The top of the range is 32767 because the Processor screen gets the run time and the
+     * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
+     * ({@code ClientboundContainerSetDataPacket}). A larger value arrives wrong, so the progress
+     * arrow and the time left would be wrong for the whole run.
+     *
+     * @return the run time in ticks, 1 to 32767
      */
     public static int processorBaseRunTimeTicks() {
         return common.processorBaseRunTimeTicks.getAsInt();
@@ -318,8 +323,9 @@ public final class NublarConfig {
             builder.push("processor");
             processorBaseRunTimeTicks = builder
                     .comment("The ticks one Processor run takes with no computer chip",
-                            "(4800 = 4 minutes). A computer chip sets its own run time.")
-                    .defineInRange("base_run_time_ticks", 4800, 1, 72_000);
+                            "(4800 = 4 minutes). A computer chip sets its own run time.",
+                            "At most 32767: the screen gets the value as a 16-bit number.")
+                    .defineInRange("base_run_time_ticks", 4800, 1, Short.MAX_VALUE);
             builder.pop();
 
             builder.push("worldgen");

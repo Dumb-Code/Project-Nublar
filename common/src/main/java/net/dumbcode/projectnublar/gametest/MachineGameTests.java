@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -70,7 +71,7 @@ import java.util.function.Supplier;
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
  * four machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
- * does not load, and one whose switch is on loads.</li>
+ * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * </ul>
  * The Sequencer tests and {@code machinechainsmoke} log their readings with the prefix
  * {@code [machinetest]}; {@code generatoronpartfillseachmachine} puts its readings in its failure
@@ -107,7 +108,7 @@ public final class MachineGameTests {
     /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}; its switch never exists. */
     private static final Identifier FEATURE_OFF_PROBE_RECIPE =
             Constants.modLoc("gametest/feature_off_probe");
-    /** The loot table probe of {@link #loadConditionFollowsFeatureSwitch}; its switch is on. */
+    /** The loot table probe of {@link #loadConditionFollowsFeatureSwitch}; it names breeding. */
     private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
             Constants.modLoc("gametest/feature_on_probe");
     /** The four machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. */
@@ -206,8 +207,9 @@ public final class MachineGameTests {
      * <li>the recipe {@code projectnublar:gametest/feature_off_probe} names the switch
      * {@code gametest_never}, which does not exist, so it must not load;</li>
      * <li>the loot table {@code projectnublar:gametest/feature_on_probe} names {@code breeding},
-     * which is on in the test server (the default of {@code features.breeding}), so it must load.
-     * Its load also shows that the other loader's key does not stop a file from loading;</li>
+     * so it must load exactly when {@link NublarFeatures#breeding()} is on in the test server
+     * (the default of {@code features.breeding} is on). With the switch on, its load also shows
+     * that the other loader's key does not stop a file from loading;</li>
      * <li>the unconditioned recipe {@code projectnublar:unincubated_egg} must load, so that the
      * absent probe means "skipped", not "no recipes".</li>
      * </ul>
@@ -234,9 +236,12 @@ public final class MachineGameTests {
                 "no " + UNINCUBATED_EGG_RECIPE + " recipe, so no recipe loaded");
         helper.assertTrue(recipes.byKey(recipeKey(FEATURE_OFF_PROBE_RECIPE)).isEmpty(),
                 FEATURE_OFF_PROBE_RECIPE + " loaded, but its feature switch does not exist");
-        helper.assertTrue(lootTables.get(lootTableKey(FEATURE_ON_PROBE_LOOT_TABLE)).isPresent(),
-                FEATURE_ON_PROBE_LOOT_TABLE
-                        + " did not load, but breeding is on and should let it load");
+        boolean breeding = NublarFeatures.breeding();
+        helper.assertTrue(
+                lootTables.get(lootTableKey(FEATURE_ON_PROBE_LOOT_TABLE)).isPresent() == breeding,
+                FEATURE_ON_PROBE_LOOT_TABLE + (breeding
+                        ? " did not load, but breeding is on and should let it load"
+                        : " loaded, but breeding is off and should keep it out"));
     }
 
     private static ResourceKey<Recipe<?>> recipeKey(Identifier id) {

@@ -50,6 +50,65 @@ class SpeciesValidationTest {
     }
 
     @Test
+    void anExtraKeyInTheDominanceWeightsIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("group").getAsJsonObject("dominance_weights")
+                .addProperty("rank", 0.1);
+
+        assertEquals(List.of("group.dominance_weights.rank"), SpeciesValidation.unknownKeys(json));
+    }
+
+    /** A list entry is named by its index, counted from 0. */
+    @Test
+    void anExtraKeyInASleepWindowEntryIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("behaviour").getAsJsonArray("sleep_windows").get(1)
+                .getAsJsonObject().addProperty("nap", true);
+
+        assertEquals(List.of("behaviour.sleep_windows[1].nap"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    /** The other nested records: young size ratios, gender weights, shifted windows, variants. */
+    @Test
+    void anExtraKeyInEveryOtherNestedRecordIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject growth = json.getAsJsonObject("growth");
+        growth.getAsJsonObject("young_size_ratios").addProperty("x", 1);
+        growth.getAsJsonObject("gender_size_weights").addProperty("other", 1);
+        json.getAsJsonObject("behaviour").getAsJsonArray("shifted_sleep_windows").get(0)
+                .getAsJsonObject().addProperty("shift", 1);
+        json.getAsJsonObject("look").getAsJsonArray("variants").get(0).getAsJsonObject()
+                .addProperty("colour", "red");
+
+        assertEquals(List.of("growth.young_size_ratios.x", "growth.gender_size_weights.other",
+                        "behaviour.shifted_sleep_windows[0].shift", "look.variants[0].colour"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void aNoteInANestedRecordStaysAllowed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("group").getAsJsonObject("dominance_weights")
+                .addProperty("_note", "the constants of Dominance.java");
+        json.getAsJsonObject("behaviour").getAsJsonArray("sleep_windows").get(0)
+                .getAsJsonObject().addProperty("_note", "the night sleep");
+
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    /** {@code fossil.biomes} and {@code diet.prey_preferences} are maps: their keys are data. */
+    @Test
+    void theFreeFormMapsTakeAnyKey() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("swamp", 5);
+        json.getAsJsonObject("diet").getAsJsonObject("prey_preferences")
+                .addProperty("sauropoda", 0.2);
+
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
     void groupMinAboveMaxFails() {
         assertOneBreak(edited(json -> {
             json.getAsJsonObject("group").addProperty("group_size_min", 7);

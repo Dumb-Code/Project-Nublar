@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
@@ -23,7 +24,8 @@ public final class SpeciesValidation {
     /** A key that starts with this is a note, such as {@code _basis}, not a field. */
     private static final String NOTE_PREFIX = "_";
     private static final Set<String> ROOT_KEYS = keysOf(SpeciesData.MAP_CODEC);
-    private static final Map<String, Set<String>> BLOCK_KEYS = blockKeys();
+    /** The known keys of each block and each nested record, by its path in the file. */
+    private static final Map<String, Set<String>> RECORD_KEYS = recordKeys();
 
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
@@ -40,39 +42,61 @@ public final class SpeciesValidation {
     }
 
     /**
-     * Returns every key of a species file, at the root or inside a block, that the codec does not
-     * know, in file order: a block key as {@code <block>.<key>}, such as {@code stats.max_helth}.
-     * A key that starts with {@code _} is a note and never counts. The known keys come from the
-     * codecs, so this list cannot drift from them.
+     * Returns every key of a species file that the codec does not know, in file order: at the
+     * root, inside a block, inside a record nested in a block, and inside each entry of a list of
+     * records. A key is named by its path: {@code stats.max_helth},
+     * {@code group.dominance_weights.rank}, or with the list index counted from 0,
+     * {@code behaviour.sleep_windows[1].nap}. A key that starts with {@code _} is a note and never
+     * counts, at any level. The keys of the free-form maps {@code fossil.biomes} and
+     * {@code diet.prey_preferences} are data, not checked. The known keys come from the codecs
+     * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
+     * cannot drift from them.
      *
      * @param root the species file
      * @return the unknown keys, empty when there are none; unmodifiable
      */
     public static List<String> unknownKeys(JsonObject root) {
         List<String> unknown = new ArrayList<>();
-        for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+        addUnknown("", root, ROOT_KEYS, unknown);
+        return List.copyOf(unknown);
+    }
+
+    /** Adds each unknown key of {@code object}, then checks each known key that is a record. */
+    private static void addUnknown(String path, JsonObject object, Set<String> known,
+                                   List<String> unknown) {
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
             String key = entry.getKey();
             if (key.startsWith(NOTE_PREFIX)) {
                 continue;
             }
-            if (!ROOT_KEYS.contains(key)) {
-                unknown.add(key);
+            String keyPath = path.isEmpty() ? key : path + "." + key;
+            if (!known.contains(key)) {
+                unknown.add(keyPath);
                 continue;
             }
-            Set<String> blockKeys = BLOCK_KEYS.get(key);
-            // A block that is not an object fails in the codec, which names it.
-            if (blockKeys != null && entry.getValue().isJsonObject()) {
-                addUnknown(key, entry.getValue().getAsJsonObject(), blockKeys, unknown);
+            Set<String> recordKeys = RECORD_KEYS.get(keyPath);
+            if (recordKeys != null) {
+                addUnknownInRecord(keyPath, entry.getValue(), recordKeys, unknown);
             }
         }
-        return List.copyOf(unknown);
     }
 
-    private static void addUnknown(String block, JsonObject object, Set<String> known,
-                                   List<String> unknown) {
-        for (String key : object.keySet()) {
-            if (!key.startsWith(NOTE_PREFIX) && !known.contains(key)) {
-                unknown.add(block + "." + key);
+    /**
+     * Checks a record value: one object, or a list whose object entries are named by index. A
+     * value of another shape, or a list entry that is not an object, fails in the codec, which
+     * names it.
+     */
+    private static void addUnknownInRecord(String path, JsonElement value, Set<String> known,
+                                           List<String> unknown) {
+        if (value.isJsonObject()) {
+            addUnknown(path, value.getAsJsonObject(), known, unknown);
+        } else if (value.isJsonArray()) {
+            JsonArray entries = value.getAsJsonArray();
+            for (int i = 0; i < entries.size(); i++) {
+                if (entries.get(i).isJsonObject()) {
+                    addUnknown(path + "[" + i + "]", entries.get(i).getAsJsonObject(), known,
+                            unknown);
+                }
             }
         }
     }
@@ -173,10 +197,13 @@ public final class SpeciesValidation {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static Map<String, Set<String>> blockKeys() {
+    private static Map<String, Set<String>> recordKeys() {
         Map<String, Set<String>> keys = new HashMap<>();
         for (Map.Entry<String, MapCodec<?>> block : SpeciesData.BLOCK_CODECS.entrySet()) {
             keys.put(block.getKey(), keysOf(block.getValue()));
+        }
+        for (Map.Entry<String, MapCodec<?>> nested : SpeciesData.NESTED_CODECS.entrySet()) {
+            keys.put(nested.getKey(), keysOf(nested.getValue()));
         }
         return Map.copyOf(keys);
     }

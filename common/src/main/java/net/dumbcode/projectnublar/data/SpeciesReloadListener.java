@@ -33,7 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * key that the codec does not know, breaks a value rule of {@link SpeciesValidation}, names an
  * {@code entity_type} that is not registered, or names the same {@code entity_type} as a file
  * that loaded before it. Each broken file logs one error line,
- * {@code Species file <file id> left out: <messages joined by "; ">}. A file that is not valid
+ * {@code Species file <file id> left out: <messages joined by "; ">}. A decode message starts with
+ * the block or root key that failed ({@link SpeciesData#MAP_CODEC}), such as
+ * {@code stats: Not a number: "35"}; an unknown key is named by its path. A file that is not valid
  * JSON never reaches this listener: vanilla logs it and leaves it out.
  *
  * <p>The listener reads no other listener's data, so the order in which a loader runs the

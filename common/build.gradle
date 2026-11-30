@@ -42,6 +42,10 @@ test {
     // Minecraft's log4j2.xml writes logs/ relative to the working directory, so run the tests in build output.
     workingDir = layout.buildDirectory.dir("test-run")
     doFirst { workingDir.mkdirs() }
+    // NublarConfigTest and SpeciesKeyTableTest read these pages, so an edit to a page alone re-runs the tests.
+    inputs.files(rootProject.file('docs/config-reference.md'), rootProject.file('docs/species-data-reference.md'))
+            .withPropertyName('referencePages')
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     // CI evidence: print one count line per run, and fail when the run finds no test.
     afterSuite { desc, result ->
         if (!desc.parent) {
