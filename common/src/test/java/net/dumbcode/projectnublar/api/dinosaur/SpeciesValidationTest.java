@@ -1,0 +1,136 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonObject;
+import java.util.List;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@link SpeciesValidation} names a key typo and each broken value rule of engineering backlog
+ * M0.B00 "Validation", one message per rule in the form
+ * {@code field=<key> value=<value> rule=<rule>}.
+ */
+class SpeciesValidationTest {
+
+    /** {@link SpeciesDataCodecTest#full()} with {@code edit} applied to its species file form. */
+    private static SpeciesData edited(Consumer<JsonObject> edit) {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        edit.accept(json);
+        return SpeciesDataCodecTest.parse(json).getOrThrow();
+    }
+
+    /** {@link SpeciesDataCodecTest#full()} with {@code block.key} set to {@code value}. */
+    private static SpeciesData with(String block, String key, Number value) {
+        return edited(json -> json.getAsJsonObject(block).addProperty(key, value));
+    }
+
+    /** Asserts exactly one rule break, on {@code field}, that shows {@code value}. */
+    private static void assertOneBreak(SpeciesData data, String field, String value) {
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(1, breaks.size(), "one broken rule: " + breaks);
+        String message = breaks.getFirst();
+        assertTrue(message.contains("field=" + field + " "), message);
+        assertTrue(message.contains("value=" + value + " "), message);
+        assertTrue(message.contains("rule="), message);
+    }
+
+    @Test
+    void aKeyTypoIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject stats = json.getAsJsonObject("stats");
+        stats.add("max_helth", stats.remove("max_health"));
+        json.addProperty("entity_typo", "minecraft:pig");
+        List<String> unknown = SpeciesValidation.unknownKeys(json);
+        assertTrue(unknown.contains("stats.max_helth"), unknown.toString());
+        assertTrue(unknown.contains("entity_typo"), unknown.toString());
+        assertEquals(2, unknown.size(), unknown.toString());
+    }
+
+    @Test
+    void groupMinAboveMaxFails() {
+        assertOneBreak(edited(json -> {
+            json.getAsJsonObject("group").addProperty("group_size_min", 7);
+            json.getAsJsonObject("group").addProperty("group_size_max", 3);
+        }), "group.group_size_min", "7");
+    }
+
+    /** Clutch, height range, depth and intelligence rating: the other four pairs. */
+    @Test
+    void everyOtherMinAboveItsMaxFails() {
+        SpeciesData data = edited(json -> {
+            json.getAsJsonObject("breeding").addProperty("egg_clutch_min", 30);
+            json.getAsJsonObject("growth").addProperty("height_range_min", 7.0);
+            json.getAsJsonObject("fossil").addProperty("depth_min", 80);
+            json.getAsJsonObject("behaviour").addProperty("intelligence_rating_min", 5.0);
+        });
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(4, breaks.size(), breaks.toString());
+        List<String> fields = List.of("breeding.egg_clutch_min", "growth.height_range_min",
+                "fossil.depth_min", "behaviour.intelligence_rating_min");
+        for (String field : fields) {
+            String prefix = "field=" + field + " ";
+            assertTrue(breaks.stream().anyMatch(message -> message.startsWith(prefix)),
+                    field + " in " + breaks);
+        }
+    }
+
+    @Test
+    void hatchSuccessAboveOneFails() {
+        assertOneBreak(with("breeding", "hatch_success", 1.5), "breeding.hatch_success", "1.5");
+        assertOneBreak(with("breeding", "lab_hatch_success", 1.2),
+                "breeding.lab_hatch_success", "1.2");
+    }
+
+    @Test
+    void aNegativeStatFails() {
+        assertOneBreak(with("stats", "attack_damage", -1.0), "stats.attack_damage", "-1.0");
+    }
+
+    @Test
+    void aSpeedOutsideTheSpeciesRangeFails() {
+        assertOneBreak(with("stats", "speed", 2.5), "stats.speed", "2.5");
+        assertOneBreak(with("stats", "speed", 0.01), "stats.speed", "0.01");
+    }
+
+    @Test
+    void aSizeAbove15Fails() {
+        assertOneBreak(with("growth", "base_height_blocks", 15.5),
+                "growth.base_height_blocks", "15.5");
+    }
+
+    @Test
+    void aCathemeralSpeciesNeedsWindows() {
+        assertOneBreak(edited(json -> json.getAsJsonObject("behaviour").remove("sleep_windows")),
+                "behaviour.sleep_windows", "empty");
+    }
+
+    @Test
+    void aDepthPairNeedsBothEnds() {
+        assertOneBreak(edited(json -> json.getAsJsonObject("fossil").remove("depth_max")),
+                "fossil.depth_max", "absent");
+    }
+
+    @Test
+    void theDominanceWeightsSumToOne() {
+        SpeciesData data = edited(json -> json.getAsJsonObject("group")
+                .getAsJsonObject("dominance_weights").addProperty("aggression", 0.3));
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(1, breaks.size(), breaks.toString());
+        assertTrue(breaks.getFirst().startsWith("field=group.dominance_weights value=1.1"),
+                breaks.getFirst());
+    }
+
+    @Test
+    void aValidRecordHasNoBreaks() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(SpeciesDataCodecTest.full()));
+    }
+
+    /** A dinosaur with no species record loads with the fallback, so it must pass the rules too. */
+    @Test
+    void theFallbackHasNoBreaks() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(SpeciesData.FALLBACK));
+    }
+}
