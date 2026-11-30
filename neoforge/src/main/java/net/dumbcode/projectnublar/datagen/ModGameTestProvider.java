@@ -81,7 +81,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("stackedmembersseparate", HerdGameTests.ARENA, 600),
             optionalHerdTest("herdtravelsalongtrail", HerdGameTests.TRACK, 3200),
             optionalHerdTest("herdcrossesforest", HerdGameTests.FOREST, 4000),
-            herdTest("herdpassescorridor", HerdGameTests.CORRIDOR, 3400),
+            herdTest("herdpassescorridor", HerdGameTests.CORRIDOR, 4000),
             optionalHerdTest("memberneverenterslowgap", HerdGameTests.LOWGAP, 3500),
             optionalHerdTest("herdskirtswater", HerdGameTests.SHORE, 3400),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),

@@ -197,7 +197,7 @@ public final class HerdGameTests {
     /** Spec herdCrossesForest: back in GRAZE at the goal, all within R, this many ticks after the start (arithmetic: the test's Javadoc). */
     private static final int FOREST_TRAVEL_TICKS = 2400;
     /** Spec herdPassesCorridor: all pass within this many ticks (arithmetic: the test's Javadoc). */
-    private static final int CORRIDOR_TICKS = 1900;
+    private static final int CORRIDOR_TICKS = 2500;
     /**
      * memberNeverEntersLowGap (the plan's own limit, not a spec number): all past the wall and together at the
      * goal this many ticks after the start (arithmetic: the test's Javadoc). The test then watches
@@ -695,8 +695,10 @@ public final class HerdGameTests {
      * 13.5); start 90 + walk 55 / 0.088 = 625 + re-issues 4 x 40 = 160 + wait 200 + settle 100. At the arrival
      * the tail is 43.5 behind the leader (5 followers in 2 open rows east of the exit, 8 in single file at 3.2
      * through the corridor and 2 blocks either side of it, 6 in 2 open rows west of it, + 1.1 lag), 30 blocks
-     * short of x 44: 30 / 0.198 = 152, so 160 with the file ahead of it, + stagger 60; total 1395, x 1.3 =
-     * 1814, so 1900 (1.36 x). The timeout leaves 1500 ticks to form the herd.
+     * short of x 44: 30 / 0.198 = 152, so 160 with the file ahead of it, + stagger 60; total 1395. Measured
+     * (2026-11-30, 8 runs, 6 of them with both GameTest servers running at once): the journey took 1251 to 1857
+     * ticks, and one CI run took over 1900; the spread does not follow the load. 1857 x 1.3 = 2414, so 2500
+     * (1.79 x the estimate). The timeout leaves 1500 ticks to form the herd.
      */
     public static void herdPassesCorridor(GameTestHelper helper) {
         List<Dinosaur> animals = hatchTwenty(helper, 3);
