@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -60,6 +61,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -256,12 +258,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private int speciesAttributesGeneration;
     /**
-     * Server: the animal was loaded with vanilla's saved health ({@link LivingEntity#TAG_HEALTH}),
-     * so its first tick keeps that health. Every save has the key; a new animal (an egg hatch, a
-     * breed, {@code /summon} without a health) has not, and starts at full health. Not saved
-     * itself.
+     * Server: the animal was loaded with vanilla's saved health ({@link LivingEntity#TAG_HEALTH}).
+     * Every save has the key, so a chunk load, a dimension change and {@code /summon} with data
+     * that holds a health set it. An animal spawned from an item with entity data (a spawn egg)
+     * sets it too: vanilla saves the fresh animal, merges the item's data in and loads that, so
+     * the key holds the default health. {@link #freshSpawn} tells that animal apart. Not saved.
      */
     private boolean healthFromSave;
+    /**
+     * Server: vanilla's spawn set-up ran for this animal ({@link #finalizeSpawn}): an egg hatch, a
+     * spawn egg, {@code /summon} without data. It runs before an item's entity data is loaded in,
+     * and not for a chunk load or {@code /summon} with data. Such an animal starts at full health
+     * whatever health the data gave it. Not saved.
+     */
+    private boolean freshSpawn;
     private DinoDietData dietData;
     public  DinosaurPart head;
     public @Nullable Vec3 headBonePos;
@@ -452,8 +462,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * in common). An animal loaded with a saved mode keeps it ({@link #readAdditionalSaveData}); an undecided animal
      * (a new spawn, or one saved before this port) takes {@link NublarConfig#useScaleAttribute()} here once, and
      * saves it. The config is never read again for this animal. Then the size is set for the mode,
-     * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal,
-     * one not loaded with a saved health ({@link #healthFromSave}), then starts at full health.
+     * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal
+     * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
+     * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
@@ -462,9 +473,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         this.updateScale();
         this.refreshSpeciesAttributes();
-        if (!this.healthFromSave) {
+        if (this.freshSpawn || !this.healthFromSave) {
             this.setHealth(this.getMaxHealth());
         }
+    }
+
+    /**
+     * Notes that vanilla's spawn set-up runs for this animal ({@link #freshSpawn}), then runs it.
+     * {@code EntityType.create} calls this before it loads an item's entity data into the animal.
+     */
+    @Override
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level,
+                                                  DifficultyInstance difficulty,
+                                                  EntitySpawnReason spawnReason,
+                                                  @Nullable SpawnGroupData groupData) {
+        this.freshSpawn = true;
+        return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
     }
 
     /**

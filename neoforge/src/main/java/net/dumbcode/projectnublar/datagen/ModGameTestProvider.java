@@ -37,8 +37,8 @@ import java.util.stream.Collectors;
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
  * runs alone, as every test did on 1.20.1. The machine tests share {@code minecraft:default}. The
  * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
- * The three species tests also each have an environment of their own: two replace the static
- * species records that every dinosaur reads, and the third checks the loaded ones.
+ * The five species tests also each have an environment of their own: two replace the static
+ * species records that every dinosaur reads, and the other three check the loaded ones.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -87,6 +87,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("summoneddinosaurtakesspeciesstats"),
             speciesTest("specieschangereachesalivinganimal"),
             speciesTest("aspecieswithnorecordusesthefallback"),
+            speciesTest("spawneggdinosaurstartsatfullhealth"),
+            speciesTest("loadeddinosaurkeepsitssavedhealth"),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),

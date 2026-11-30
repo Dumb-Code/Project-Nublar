@@ -256,8 +256,9 @@ public class DinoNeedsUtils {
      * {@code attack_damage}, {@code ARMOR} from {@code defense}, the energy need from
      * {@code energy}, and the social need, trust, vision, aggression, intelligence, fertility and
      * immunity from the {@code carried_over} block. Hunger, thirst, speed and follow range keep
-     * their values (L6). Then the health is cut to the new maximum ({@link #clampedHealth}) and
-     * the aggression score follows the aggression attribute, as before.
+     * their values (L6). Then the health and the stamina are cut to their new maximums
+     * ({@link #clampedHealth}; an animal saved before a lower {@code energy} keeps no stamina above
+     * it) and the aggression score follows the aggression attribute, as before.
      *
      * <p>Server only. The dinosaur calls it on its first server tick and after each data pack
      * load or reload, not every tick.
@@ -282,6 +283,7 @@ public class DinoNeedsUtils {
         setBaseValue(dino, holder(AttributesInit.DINO_FERTILITY), carriedOver.fertilityChance());
         setBaseValue(dino, holder(AttributesInit.DINO_IMMUNITY), carriedOver.immunity());
         dino.setHealth((float) clampedHealth(dino.getHealth(), dino.getMaxHealth()));
+        setCurrentStamina(dino, Math.min(getCurrentStamina(dino), getMaxStamina(dino)));
         setAggressionScoreFromStats(dino);
     }
 

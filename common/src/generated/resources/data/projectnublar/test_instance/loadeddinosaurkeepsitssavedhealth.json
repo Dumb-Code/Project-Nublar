@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:loadeddinosaurkeepsitssavedhealth",
+  "function": "projectnublar:loadeddinosaurkeepsitssavedhealth",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

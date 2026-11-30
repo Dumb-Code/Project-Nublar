@@ -58,6 +58,10 @@ public final class GameTestInit {
                 () -> HerdGameTests::speciesChangeReachesALivingAnimal);
         TEST_FUNCTIONS.register("aspecieswithnorecordusesthefallback",
                 () -> HerdGameTests::aSpeciesWithNoRecordUsesTheFallback);
+        TEST_FUNCTIONS.register("spawneggdinosaurstartsatfullhealth",
+                () -> HerdGameTests::spawnEggDinosaurStartsAtFullHealth);
+        TEST_FUNCTIONS.register("loadeddinosaurkeepsitssavedhealth",
+                () -> HerdGameTests::loadedDinosaurKeepsItsSavedHealth);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
