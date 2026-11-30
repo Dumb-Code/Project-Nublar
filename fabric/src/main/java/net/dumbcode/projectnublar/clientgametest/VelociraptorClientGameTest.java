@@ -17,10 +17,14 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+        if (!ClientGameTestSelection.shouldRun(VelociraptorClientGameTest.class)) {
+            return;
+        }
+        // Creative, so a raptor that attacks cannot kill the player and end the scene early.
+        try (TestSingleplayerContext world = context.worldBuilder()
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
+                .create()) {
             world.getConnection().waitForChunksRender();
-            // Creative, so a raptor that attacks cannot kill the player and end the scene early.
-            world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand(
                     "execute as @p at @s run summon projectnublar:velociraptor ^ ^ ^5");
             world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
@@ -32,7 +36,7 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
                     + " run tp @s ~ ~ ~ ~ ~");
             world.getConnection().waitForClientboundPackets();
             context.waitTicks(2);
-            context.takeScreenshot("velociraptor_after_5s");
+            ClientGameTestScreenshots.capture(context, "velociraptor_after_5s");
             checkRaptorAlive(world);
         }
     }
