@@ -17,6 +17,9 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(VelociraptorClientGameTest.class)) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getConnection().waitForChunksRender();
             // Creative, so a raptor that attacks cannot kill the player and end the scene early.

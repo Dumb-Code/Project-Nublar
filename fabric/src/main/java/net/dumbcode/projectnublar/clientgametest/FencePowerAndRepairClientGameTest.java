@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.Locale;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.api.fence.BlockConnectableBase;
 import net.dumbcode.projectnublar.block.api.fence.ConnectableBlockEntity;
 import net.dumbcode.projectnublar.block.api.fence.Connection;
+import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -11,7 +13,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -26,14 +27,17 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  * <li>{@code m0_fence_unpowered.png} shows two low-security posts framing six continuous strands
- * across the middle, with both post lamps dark.</li>
- * <li>{@code m0_fence_powered.png} shows the same six strands intact, both post lamps lit and the
- * creative generator beside the post on the right.</li>
- * <li>{@code m0_fence_wire_broken.png} shows a gap with bent ends in the lowest strand at the
- * horizontal centre of the run, with the other five strands still continuous.</li>
- * <li>{@code m0_fence_wire_repaired.png} shows the lowest strand continuous across that same gap,
- * all five other strands intact and the two post lamps lit.</li>
+ * across the middle.</li>
+ * <li>{@code m0_fence_powered.png} shows the same six strands intact and the creative generator
+ * beside the post on the right.</li>
+ * <li>{@code m0_fence_wire_broken.png} shows a one-cell gap through both strands of the bottom
+ * row at the horizontal centre of the run. The upper two rows remain continuous.</li>
+ * <li>{@code m0_fence_wire_repaired.png} shows both bottom strands filling that same gap and all
+ * six strands continuous between the posts.</li>
  * </ul>
+ *
+ * <p>M0 repairs the run by linking the posts again with a fresh spool. Single-strand cutting
+ * (F10) and repairing from an adjacent face (F15) belong to the F3.1 playtest.
  *
  * <p>About five seconds of game ticks, plus chunk and packet synchronisation.
  */
@@ -42,37 +46,39 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final BlockPos OTHER_POST = new BlockPos(6, -60, 0);
     private static final BlockPos CUT = new BlockPos(3, -60, 0);
     private static final double CUT_STRAND_HEIGHT = 0.25D;
+    private static final double STRAND_HEIGHT_TOLERANCE = 1E-6D;
     private static final int POST_HEIGHT = 3;
     private static final int STRANDS_PER_LAYER = 2;
     private static final int POWER_SETTLE_TICKS = 20;
     private static final int ATTACK_BUTTON = 0;
+    private static final int USE_BUTTON = 1;
     private static final String LOW_SECURITY_POST =
             "projectnublar:low_security_electric_fence_post";
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(FencePowerAndRepairClientGameTest.class)) {
+            return;
+        }
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(true).create()) {
             stringFence(context, world);
-            checkIntact(world, false);
-            capture(context, world, "m0_fence_unpowered", false);
+            checkIntact(world, Power.UNPOWERED);
+            capture(context, world, Frame.UNPOWERED);
 
             world.getServer().runCommand("setblock -1 -60 0 projectnublar:creative_generator");
             context.waitTicks(POWER_SETTLE_TICKS);
-            checkIntact(world, true);
-            capture(context, world, "m0_fence_powered", true);
+            checkIntact(world, Power.POWERED);
+            capture(context, world, Frame.POWERED);
 
             cutWire(context, world);
-            CutState cut = world.getServer().computeOnServer(server -> readCut(server.overworld()));
-            if (!cut.lowStrandOpen()) {
-                throw new IllegalStateException(
-                        "The attack did not cut the lowest strand at " + CUT);
-            }
-            capture(context, world, "m0_fence_wire_broken", true);
+            world.getServer().runOnServer(server -> checkBrokenRun(server.overworld()));
+            capture(context, world, Frame.BROKEN);
 
-            repairWire(context, world, cut);
-            checkIntact(world, true);
-            capture(context, world, "m0_fence_wire_repaired", true);
+            linkPosts(context, world);
+            context.waitTicks(POWER_SETTLE_TICKS);
+            checkIntact(world, Power.POWERED);
+            capture(context, world, Frame.REPAIRED);
         }
     }
 
@@ -83,9 +89,13 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
         world.getServer().runCommand("time set 13000");
         world.getServer().runCommand("setblock 0 -60 0 " + LOW_SECURITY_POST);
         world.getServer().runCommand("setblock 6 -60 0 " + LOW_SECURITY_POST);
+        linkPosts(context, world);
+    }
+
+    private static void linkPosts(ClientGameTestContext context, TestSingleplayerContext world) {
         equipSpool(world);
-        useSpool(context, world, SOURCE_POST, Direction.NORTH);
-        useSpool(context, world, OTHER_POST, Direction.NORTH);
+        useSpoolOnPost(context, world, SOURCE_POST);
+        useSpoolOnPost(context, world, OTHER_POST);
     }
 
     private static void cutWire(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -111,40 +121,33 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
 
     private static boolean isAimedAtCut(@Nullable BlockConnectableBase.HitChunk hit) {
         return hit != null && hit.connection().getPosition().equals(CUT)
-                && hit.connection().getOffset() == CUT_STRAND_HEIGHT;
+                && isLowestStrand(hit.connection());
     }
 
-    private static CutState readCut(ServerLevel level) {
-        if (!(level.getBlockEntity(CUT) instanceof ConnectableBlockEntity wire)) {
-            return new CutState(true, false);
+    private static CutState readCut(Level level) {
+        BlockState state = level.getBlockState(CUT);
+        if (state.isAir() && level.getBlockEntity(CUT) == null) {
+            return CutState.CELL_MISSING;
         }
-        boolean lowStrandOpen = true;
-        boolean otherStrandPowered = false;
+        if (!state.is(BlockInit.ELECTRIC_FENCE.get())
+                || !(level.getBlockEntity(CUT) instanceof ConnectableBlockEntity wire)
+                || wire.getConnections().size() != STRANDS_PER_LAYER) {
+            return CutState.UNEXPECTED;
+        }
         for (Connection connection : wire.getConnections()) {
-            if (connection.getOffset() == CUT_STRAND_HEIGHT) {
-                lowStrandOpen = connection.isBroken() && !connection.isPowered(level);
-            } else {
-                otherStrandPowered = !connection.isBroken() && connection.isPowered(level);
+            if (isLowestStrand(connection)) {
+                if (connection.isBroken()) {
+                    return CutState.LOW_STRAND_OPEN;
+                }
+                return wire.getConnections().stream().noneMatch(Connection::isBroken)
+                        ? CutState.INTACT : CutState.UNEXPECTED;
             }
         }
-        return new CutState(lowStrandOpen, otherStrandPowered);
+        return CutState.UNEXPECTED;
     }
 
-    private static void repairWire(ClientGameTestContext context, TestSingleplayerContext world,
-                                   CutState cut) {
-        world.getServer().runCommand("tp @p 3.5 -60 -2.5 facing 3.5 -60 0.5");
-        equipSpool(world);
-        // The top face of the grass is adjacent to the cell with the cut wire.
-        useSpool(context, world, CUT.below(), Direction.UP);
-        context.waitTicks(POWER_SETTLE_TICKS);
-        boolean lowStrandOpen = world.getServer().computeOnServer(
-                server -> readCut(server.overworld()).lowStrandOpen());
-        if (lowStrandOpen || !cut.otherStrandPowered()) {
-            throw new IllegalStateException("Cut and spool repair at " + CUT
-                    + " failed. Other strand stayed powered after the cut: "
-                    + cut.otherStrandPowered() + ". Lowest strand still open after spool use: "
-                    + lowStrandOpen);
-        }
+    private static boolean isLowestStrand(Connection connection) {
+        return Math.abs(connection.getOffset() - CUT_STRAND_HEIGHT) < STRAND_HEIGHT_TOLERANCE;
     }
 
     private static void equipSpool(TestSingleplayerContext world) {
@@ -153,69 +156,124 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
                 InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get())));
     }
 
-    private static void useSpool(ClientGameTestContext context, TestSingleplayerContext world,
-                                 BlockPos pos, Direction face) {
+    private static void useSpoolOnPost(ClientGameTestContext context, TestSingleplayerContext world,
+                                       BlockPos pos) {
+        Vec3 target = world.getServer().computeOnServer(
+                server -> postTarget(server.overworld(), pos));
+        world.getServer().runCommand(String.format(Locale.ROOT,
+                "execute anchored eyes run tp @p %.3f -60 -2.5 facing %.3f %.3f %.3f",
+                target.x, target.x, target.y, target.z));
         world.getConnection().waitForClientboundPackets();
-        Vec3 hitPoint = Vec3.atCenterOf(pos).add(
-                face.getStepX() * 0.5D, face.getStepY() * 0.5D, face.getStepZ() * 0.5D);
-        BlockHitResult hit = new BlockHitResult(hitPoint, face, pos, false);
-        context.runOnClient(client -> client.gameMode.useItemOn(
-                client.player, InteractionHand.MAIN_HAND, hit));
+        context.waitTicks(2);
+        boolean aimed = context.computeOnClient(client ->
+                client.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(pos));
+        if (!aimed) {
+            throw new IllegalStateException("The client crosshair could not hit the fence post at "
+                    + pos + " for spool use, aimed at " + target);
+        }
+        context.getInput().pressMouse(USE_BUTTON);
         world.getConnection().waitForServerboundPackets();
         context.waitTicks(2);
     }
 
-    private static void checkIntact(TestSingleplayerContext world, boolean powered) {
-        world.getServer().runOnServer(server -> checkRun(server.overworld(), powered));
+    private static Vec3 postTarget(ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof BlockEntityElectricFencePole post)) {
+            throw new IllegalStateException("Missing fence post at " + pos);
+        }
+        // The outline turns with the run and can sit off the block centre.
+        return post.getCachedShape().bounds().getCenter().add(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    private static void checkRun(ServerLevel level, boolean powered) {
-        for (int row = 0; row < POST_HEIGHT; row++) {
-            checkPost(level, SOURCE_POST.above(row), powered);
-            checkPost(level, OTHER_POST.above(row), powered);
+    private static void checkIntact(TestSingleplayerContext world, Power power) {
+        world.getServer().runOnServer(server -> checkRows(server.overworld(), 0, power));
+    }
+
+    private static void checkBrokenRun(ServerLevel level) {
+        checkWireForFrame(level, Frame.BROKEN);
+        checkRows(level, 1, Power.POWERED);
+    }
+
+    private static void checkRows(ServerLevel level, int firstRow, Power power) {
+        for (int row = firstRow; row < POST_HEIGHT; row++) {
+            checkPost(level, SOURCE_POST.above(row), power);
+            checkPost(level, OTHER_POST.above(row), power);
             for (int x = SOURCE_POST.getX() + 1; x < OTHER_POST.getX(); x++) {
-                checkStrands(level, new BlockPos(x, SOURCE_POST.getY() + row, 0), powered);
+                checkStrands(level, new BlockPos(x, SOURCE_POST.getY() + row, 0), power);
             }
         }
     }
 
-    private static void checkPost(Level level, BlockPos pos, boolean powered) {
+    private static void checkPost(Level level, BlockPos pos, Power power) {
         BlockState state = level.getBlockState(pos);
         if (!state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
-                || state.getValue(ElectricFencePostBlock.POWERED_PROPERTY) != powered) {
-            throw new IllegalStateException("Expected a low-security post with powered=" + powered
+                || state.getValue(ElectricFencePostBlock.POWERED_PROPERTY)
+                        != (power == Power.POWERED)) {
+            throw new IllegalStateException("Expected a " + power + " low-security post"
                     + " at " + pos + ", found " + state);
         }
     }
 
-    private static void checkStrands(ServerLevel level, BlockPos pos, boolean powered) {
+    private static void checkStrands(ServerLevel level, BlockPos pos, Power power) {
         if (!level.getBlockState(pos).is(BlockInit.ELECTRIC_FENCE.get())
                 || !(level.getBlockEntity(pos) instanceof ConnectableBlockEntity wire)
                 || wire.getConnections().size() != STRANDS_PER_LAYER) {
             throw new IllegalStateException("Expected two wire segments at " + pos);
         }
         for (Connection connection : wire.getConnections()) {
-            if (connection.isBroken() || connection.isPowered(level) != powered) {
-                throw new IllegalStateException("Expected an unbroken wire with powered=" + powered
+            if (connection.isBroken() || connection.isPowered(level) != (power == Power.POWERED)) {
+                throw new IllegalStateException("Expected an unbroken " + power + " wire"
                         + " at " + pos + " on strand " + connection.getOffset());
             }
         }
     }
 
     private static void capture(ClientGameTestContext context, TestSingleplayerContext world,
-                                String screenshot, boolean powered) {
+                                Frame frame) {
         world.getServer().runCommand(
                 "execute anchored eyes run tp @p 3.5 -60 -6.5 facing 3.5 -58.5 0.5");
         world.getConnection().waitForClientboundPackets();
         world.getConnection().waitForChunksRender();
         context.waitTicks(2);
         context.runOnClient(client -> {
-            checkPost(client.level, SOURCE_POST.above(POST_HEIGHT - 1), powered);
-            checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), powered);
+            checkPost(client.level, SOURCE_POST.above(POST_HEIGHT - 1), frame.power);
+            checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), frame.power);
+            checkWireForFrame(client.level, frame);
         });
-        context.takeScreenshot(screenshot);
+        context.takeScreenshot(frame.screenshot);
     }
 
-    private record CutState(boolean lowStrandOpen, boolean otherStrandPowered) {
+    private static void checkWireForFrame(Level level, Frame frame) {
+        CutState cut = readCut(level);
+        boolean matches = frame == Frame.BROKEN
+                ? cut == CutState.CELL_MISSING || cut == CutState.LOW_STRAND_OPEN
+                : cut == CutState.INTACT;
+        if (!matches) {
+            String side = level.isClientSide() ? "client" : "server";
+            throw new IllegalStateException(frame + " wire at " + CUT + " on the " + side
+                    + " was " + cut);
+        }
+    }
+
+    private enum Power {
+        UNPOWERED, POWERED
+    }
+
+    private enum CutState {
+        CELL_MISSING, LOW_STRAND_OPEN, INTACT, UNEXPECTED
+    }
+
+    private enum Frame {
+        UNPOWERED("m0_fence_unpowered", Power.UNPOWERED),
+        POWERED("m0_fence_powered", Power.POWERED),
+        BROKEN("m0_fence_wire_broken", Power.POWERED),
+        REPAIRED("m0_fence_wire_repaired", Power.POWERED);
+
+        private final String screenshot;
+        private final Power power;
+
+        Frame(String screenshot, Power power) {
+            this.screenshot = screenshot;
+            this.power = power;
+        }
     }
 }
