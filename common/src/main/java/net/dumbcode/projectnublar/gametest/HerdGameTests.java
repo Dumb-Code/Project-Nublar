@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManage
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Eat;
@@ -52,13 +53,17 @@ import java.util.Map;
  * in a creative world started from {@code runClient}. On the GameTest server each test has an
  * empty environment of its own ({@code ModGameTestProvider}), so it is its own batch
  * and runs alone, as on 1.20.1; 26.2 runs the tests of one environment together, 5 blocks apart, and
- * neighbouring herds would merge. {@code GameTestInit} registers the bodies. Run a test with
+ * neighbouring herds would merge. A test's animals stay in the world after it ends, so each herd
+ * test first removes the dinosaurs near its arena ({@link #removeLeftoverDinosaurs}).
+ * {@code GameTestInit} registers the bodies. Run a test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
  * <li>{@code fivegallimimusformoneherdledbythestrongest}</li>
  * <li>{@code twentygallimimusformoneherdoftwenty}</li>
  * <li>{@code strongernewcomerleadsatonce}</li>
  * <li>{@code deadmemberleavesitsherd}</li>
+ * <li>{@code deadmemberleavesitsherdbesidealeftoverherd}</li>
+ * <li>{@code twentyformoneherdbesidealeftoverherd}</li>
  * <li>{@code grazingherdholdshardminimum}</li>
  * <li>{@code grazingmembersstayput}</li>
  * <li>{@code smallleadermoveskeepgraze}</li>
@@ -177,6 +182,23 @@ public final class HerdGameTests {
     /** At least this fraction of the followers must hold a graze spot on every checked tick. */
     private static final double MIN_SPOT_HOLDER_FRACTION = 0.5D;
     private static final BlockPos STACK_POS = new BlockPos(12, FLOOR_Y, 12);
+    /**
+     * The middle of the arena to the west on the GameTest grid (arenas 24 wide, 5 apart),
+     * relative to this arena: where {@code stackedmembersseparate} leaves its herd. It is inside
+     * the herd join scan of an animal at x 8 ({@code JoinGroup}: 24 blocks plus two body widths).
+     */
+    private static final BlockPos WEST_ARENA_MIDDLE = new BlockPos(-17, FLOOR_Y, 12);
+    /**
+     * The size of the herd that {@link #leaveAHerdInTheWestArena} leaves: three, as
+     * {@code stackedmembersseparate} leaves.
+     */
+    private static final int LEFTOVER_HERD_SIZE = 3;
+    /**
+     * Blocks around an arena in which another animal can change a test's herd: more than the herd
+     * join scan ({@code JoinGroup}: 24 blocks plus two body widths) and the nearby-dinosaur sensor
+     * (the follow range, 35) of an animal inside the arena.
+     */
+    private static final double LEFTOVER_REACH = 40D;
     /** Spec T5: stacked members separate within this many ticks. */
     private static final int SEPARATE_TICKS = 100;
     private static final double APART_TOLERANCE = 0.05D;
@@ -326,6 +348,7 @@ public final class HerdGameTests {
      * Five animals form one herd, and the strongest leads it.
      */
     public static void fiveGallimimusFormOneHerdLedByTheStrongest(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             animals.add(hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(4 + 4 * i, FLOOR_Y, 5), 0D));
@@ -352,6 +375,7 @@ public final class HerdGameTests {
      * whatever pairs form first, because any two partial herds fit together and merge.
      */
     public static void twentyGallimimusFormOneHerdOfTwenty(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = new ArrayList<>();
         for (int row = 0; row < 4; row++) {
             for (int column = 0; column < 5; column++) {
@@ -374,6 +398,7 @@ public final class HerdGameTests {
      * A stronger animal that joins a pair leads the herd at once.
      */
     public static void strongerNewcomerLeadsAtOnce(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         Dinosaur first = hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(8, FLOOR_Y, 12), 0D);
         Dinosaur second = hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(14, FLOOR_Y, 12), 0D);
         Dinosaur[] newcomer = new Dinosaur[1];
@@ -394,6 +419,7 @@ public final class HerdGameTests {
      * A member that dies leaves its herd; the survivor stays in a herd of 1.
      */
     public static void deadMemberLeavesItsHerd(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         Dinosaur doomed = hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(8, FLOOR_Y, 12), 0D);
         Dinosaur survivor = hatch(helper, EntityInit.GALLIMIMUS.get(), new BlockPos(14, FLOOR_Y, 12), 0D);
 
@@ -411,9 +437,76 @@ public final class HerdGameTests {
     }
 
     /**
+     * {@link #deadMemberLeavesItsHerd} beside a herd of three that an earlier test left in the
+     * arena to the west ({@link #leaveAHerdInTheWestArena}). Without the clean-up that the herd
+     * test does first, its pair joined that herd, and after the kill the survivor's herd kept 4
+     * members until the time limit (Task 9). The time limit is that of
+     * {@code deadmemberleavesitsherd}.
+     */
+    public static void deadMemberLeavesItsHerdBesideALeftoverHerd(GameTestHelper helper) {
+        leaveAHerdInTheWestArena(helper);
+        deadMemberLeavesItsHerd(helper);
+    }
+
+    /**
+     * {@link #twentyGallimimusFormOneHerdOfTwenty} beside a herd of three that an earlier test left
+     * in the arena to the west ({@link #leaveAHerdInTheWestArena}). Without the clean-up that the
+     * herd test does first, 17 of the twenty joined that herd and filled it to 20, so the twenty
+     * were not one herd until the time limit (Task 9). The time limit is that of
+     * {@code twentygallimimusformoneherdoftwenty}.
+     */
+    public static void twentyFormOneHerdBesideALeftoverHerd(GameTestHelper helper) {
+        leaveAHerdInTheWestArena(helper);
+        twentyGallimimusFormOneHerdOfTwenty(helper);
+    }
+
+    /**
+     * Puts a herd of {@link #LEFTOVER_HERD_SIZE} Gallimimus where an earlier test on the GameTest
+     * grid leaves its animals: the middle of the arena to the west ({@link #WEST_ARENA_MIDDLE}).
+     * That spot lies outside the chunks that the test makes tick, so the three never tick; the
+     * herd's own join step ({@link JoinGroup}), run once for each, makes them one herd at once. The
+     * dinosaurs near the spot go first: a herd with room that an earlier test left there would
+     * take the three in.
+     */
+    private static void leaveAHerdInTheWestArena(GameTestHelper helper) {
+        removeDinosaursIn(helper.getLevel(),
+                new AABB(helper.absolutePos(WEST_ARENA_MIDDLE)).inflate(LEFTOVER_REACH));
+        List<Dinosaur> leftover = new ArrayList<>();
+        for (int i = 0; i < LEFTOVER_HERD_SIZE; i++) {
+            BlockPos pos = WEST_ARENA_MIDDLE.south(i - 1);
+            leftover.add(hatch(helper, EntityInit.GALLIMIMUS.get(), pos, 0D));
+        }
+        ServerLevel level = helper.getLevel();
+        for (Dinosaur animal : leftover) {
+            new JoinGroup<Dinosaur>().tryStart(level, animal, level.getGameTime());
+        }
+        helper.assertTrue(herdOf(leftover) != null,
+                "the three left in the arena to the west are not one herd");
+    }
+
+    /**
+     * Removes every dinosaur within {@link #LEFTOVER_REACH} of the test's arena. Each herd test
+     * calls it first, before it spawns its own animals (Task 9): the GameTest server places the
+     * tests of a run 5 blocks apart and leaves each test's animals in the world, and a test's
+     * animals join a herd with room that an earlier test left beside the arena. With
+     * {@code /test run} in a world, the test removes that world's dinosaurs near it too.
+     */
+    private static void removeLeftoverDinosaurs(GameTestHelper helper) {
+        removeDinosaursIn(helper.getLevel(), helper.getBounds().inflate(LEFTOVER_REACH));
+    }
+
+    /** Discards every dinosaur in {@code area}: no death, no drops. */
+    private static void removeDinosaursIn(ServerLevel level, AABB area) {
+        for (Dinosaur dinosaur : level.getEntitiesOfClass(Dinosaur.class, area)) {
+            dinosaur.discard();
+        }
+    }
+
+    /**
      * Spec T4: a pinned grazing herd of 20; no pair stays closer than the hard minimum for more than 20 ticks.
      */
     public static void grazingHerdHoldsHardMinimum(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         int[][] close = new int[animals.size()][animals.size()];
@@ -445,6 +538,7 @@ public final class HerdGameTests {
      * cannot pass with no spots). Counting starts after {@link #STAND_SETTLE_TICKS} of pinned grazing.
      */
     public static void grazingMembersStayPut(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         double[][] last = new double[animals.size()][2];
@@ -506,6 +600,7 @@ public final class HerdGameTests {
      * spot on every tick after the moves begin, so the spot check cannot pass with no spots.
      */
     public static void smallLeaderMovesKeepGraze(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         double[][] spots = new double[animals.size()][];
@@ -599,6 +694,7 @@ public final class HerdGameTests {
      * </ul>
      */
     public static void stackedMembersSeparate(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
@@ -636,6 +732,7 @@ public final class HerdGameTests {
      * 1500 ticks to form the herd.
      */
     public static void herdTravelsAlongTrail(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         int[][] close = new int[animals.size()][animals.size()];
         boolean[] travelled = new boolean[1];
@@ -663,6 +760,7 @@ public final class HerdGameTests {
      * the herd.
      */
     public static void herdCrossesForest(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] travelled = new boolean[1];
         boolean[] pathing = new boolean[animals.size()];
@@ -701,6 +799,7 @@ public final class HerdGameTests {
      * (1.79 x the estimate). The timeout leaves 1500 ticks to form the herd.
      */
     public static void herdPassesCorridor(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] passed = new boolean[animals.size()];
         runJourney(helper, animals, CORRIDOR_GOAL, CORRIDOR_TICKS,
@@ -740,6 +839,7 @@ public final class HerdGameTests {
      * herd (after the limit and the 300 ticks of grazing).
      */
     public static void memberNeverEntersLowGap(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] passed = new boolean[animals.size()];
         boolean[] travelled = new boolean[1];
@@ -791,6 +891,7 @@ public final class HerdGameTests {
      * law, 2 % slower, where the walk took one re-issue more. The timeout leaves 1400 ticks to form the herd.
      */
     public static void herdSkirtsWater(GameTestHelper helper) {
+        removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] travelled = new boolean[1];
         runJourney(helper, animals, SHORE_GOAL, SHORE_TICKS,

@@ -32,6 +32,10 @@ public final class GameTestInit {
                 () -> HerdGameTests::strongerNewcomerLeadsAtOnce);
         TEST_FUNCTIONS.register("deadmemberleavesitsherd",
                 () -> HerdGameTests::deadMemberLeavesItsHerd);
+        TEST_FUNCTIONS.register("deadmemberleavesitsherdbesidealeftoverherd",
+                () -> HerdGameTests::deadMemberLeavesItsHerdBesideALeftoverHerd);
+        TEST_FUNCTIONS.register("twentyformoneherdbesidealeftoverherd",
+                () -> HerdGameTests::twentyFormOneHerdBesideALeftoverHerd);
         TEST_FUNCTIONS.register("grazingherdholdshardminimum",
                 () -> HerdGameTests::grazingHerdHoldsHardMinimum);
         TEST_FUNCTIONS.register("grazingmembersstayput",

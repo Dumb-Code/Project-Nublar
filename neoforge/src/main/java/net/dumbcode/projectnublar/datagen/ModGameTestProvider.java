@@ -35,8 +35,10 @@ import java.util.stream.Collectors;
  * <p>26.2 runs all tests of one environment at the same time, as one batch, with their templates
  * 5 blocks apart. A herd reaches about 31 blocks for new members, so herds of neighbouring arenas
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
- * runs alone, as every test did on 1.20.1. The machine tests share {@code minecraft:default}. The
- * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
+ * runs alone, as every test did on 1.20.1. A test's animals stay in the world after it ends, so
+ * each herd test first removes the dinosaurs near its arena ({@code HerdGameTests}). The machine
+ * tests share {@code minecraft:default}. The scale test has {@link #SCALE_SWITCH}, because it
+ * changes a config switch that other tests read.
  * The twelve species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other nine check the loaded ones.
  *
@@ -75,6 +77,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             herdTest("twentygallimimusformoneherdoftwenty", HerdGameTests.ARENA, 1200),
             herdTest("strongernewcomerleadsatonce", HerdGameTests.ARENA, 600),
             herdTest("deadmemberleavesitsherd", HerdGameTests.ARENA, 400),
+            herdTest("deadmemberleavesitsherdbesidealeftoverherd", HerdGameTests.ARENA, 400),
+            herdTest("twentyformoneherdbesidealeftoverherd", HerdGameTests.ARENA, 1200),
             optionalHerdTest("grazingherdholdshardminimum", HerdGameTests.TRACK, 3000),
             optionalHerdTest("grazingmembersstayput", HerdGameTests.TRACK, 3400),
             optionalHerdTest("smallleadermoveskeepgraze", HerdGameTests.TRACK, 2400),

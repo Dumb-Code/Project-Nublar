@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twentyformoneherdbesidealeftoverherd",
+  "function": "projectnublar:twentyformoneherdbesidealeftoverherd",
+  "max_ticks": 1200,
+  "structure": "projectnublar:herd_arena"
+}
