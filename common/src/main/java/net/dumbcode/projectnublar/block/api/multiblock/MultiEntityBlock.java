@@ -32,22 +32,23 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Base class for the machine multiblocks. The {@code facing}/{@code rows}/{@code columns}/
  * {@code depth} blockstate property names and ranges are frozen contracts; the (0,0,0) block is
  * the core holding the block entity.
  *
- * <p>Note: {@code SHAPES} is a static, never-invalidated per-blockstate shape cache shared by all
- * multiblocks; its semantics are preserved.
+ * <p>Each block keeps its own never-invalidated per-blockstate shape cache. It is a
+ * {@code ConcurrentHashMap}, because worldgen, server and render threads ask for shapes at the
+ * same time.
  */
 public abstract class MultiEntityBlock extends BaseEntityBlock implements MultiBlock {
     private final int rows;
     private final int columns;
     private final int depth;
-    public static Map<BlockState, VoxelShape> SHAPES = new HashMap<>();
+    private final Map<BlockState, VoxelShape> shapes = new ConcurrentHashMap<>();
 
     public MultiEntityBlock(Properties properties, int rows, int columns, int depth) {
         super(properties);
@@ -146,7 +147,7 @@ public abstract class MultiEntityBlock extends BaseEntityBlock implements MultiB
         int rows = pState.getValue(ROWS);
         int depth = pState.getValue(DEPTH);
         Direction direction = pState.getValue(FACING);
-        return SHAPES.computeIfAbsent(pState,(state)->switch (pState.getValue(FACING)) {
+        return shapes.computeIfAbsent(pState,(state)->switch (pState.getValue(FACING)) {
             case NORTH ->getShapeForDirection(direction).move(columns, -rows, -depth);
             case SOUTH -> getShapeForDirection(direction).move(-columns, -rows, depth);
             case EAST -> getShapeForDirection(direction).move(depth, -rows, columns);
