@@ -39,6 +39,10 @@ Status words:
 - Agents do not make significant new art from scratch. The artist makes models, item and block textures, and new screen art.
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
+**Rows the lead gives to an agent**
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451, lead to confirm).
+- These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
+
 **No stand-ins**
 - A copied file is a Placeholder.
 - An empty clip (0 bones) is a Placeholder.
@@ -114,26 +118,26 @@ Status words:
 | Sequencer | 8 | 4 | 1 | 0 | 22 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 14 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 14 | 2 | 0 |
-| Machine shared parts | 0 | 1 | 1 | 0 | 10 | 0 | 0 |
+| Machine shared parts | 0 | 0 | 1 | 0 | 13 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 6 | 0 | 0 |
-| Fossils and amber | 1 | 0 | 15 | 0 | 18 | 0 | 0 |
+| Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **247** | **26** | **180** | **73** | **468** | **42** | **1** |
+| **Total (without guns)** | **254** | **25** | **173** | **73** | **471** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1036 (guns not included).
-- **Work left:** 747 rows (468 to make, 73 to export or convert, 180 to import, 26 to check in game), plus 42 shared files for the artist to confirm.
-- **Done:** 247.
+- **Counted rows:** 1038 (guns not included).
+- **Work left:** 742 rows (471 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
+- **Done:** 254.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic pelvis, foot and spine are Missing: no shared sprite exists. Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture. Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game.
+**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460).
 
 ## Questions for the artist and lead
 
@@ -397,7 +401,7 @@ Milestone: Dinosaurs.
 **Elsewhere for this species:**
 - Dinosaur effects (Missing): Bloody mouth overlay; Bloody claw overlay; Body coat mask.
 - Eggs and hatching (Ready to import): Printed egg, `velociraptor` model; Natural egg.
-- Fossils and amber: Skull (Ready to import); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fossil item (Missing); Velociraptor toe claw fresh drop (Missing).
+- Fossils and amber: Skull (Ready to import); Generic pelvis (Placeholder: T. rex pelvis art); Special piece, Velociraptor toe claw (Missing); Velociraptor toe claw fossil item (Missing); Velociraptor toe claw fresh drop (Missing).
 - Guns (blocked, list only): Tranquilised clip for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing).
 
 ### Models
@@ -623,6 +627,7 @@ Milestone: Dinosaurs.
 - Printed egg: `velociraptor` model (Ready to import, Eggs and hatching)
 - Natural egg: Dilophosaurus (Missing, Eggs and hatching)
 - Skull: Dilophosaurus (Ready to import, Fossils and amber)
+- Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
 - Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
 
 ### Models
@@ -855,6 +860,7 @@ Milestone: Dinosaurs.
 - Printed egg: `tall_3` model (Missing, Eggs and hatching)
 - Natural egg: Triceratops (Missing, Eggs and hatching)
 - Skull: Triceratops (Ready to import, Fossils and amber)
+- Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
 - Special piece: Triceratops horn (Missing, Fossils and amber)
 - Triceratops horn: fossil item (Missing, Fossils and amber)
 - Triceratops horn: fresh drop (Missing, Fossils and amber)
@@ -1054,6 +1060,7 @@ Milestone: Dinosaurs.
 - Printed egg: `round` model (Missing, Eggs and hatching)
 - Natural egg: Brachiosaurus (Missing, Eggs and hatching)
 - Skull: Brachiosaurus (Ready to import, Fossils and amber)
+- Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
 - Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
 
 ### Models
@@ -1235,7 +1242,7 @@ Milestone: Dinosaurs.
   - Convert: Flinch.
   - Agent fix (D345): Walk (foot slide and sink), Run (foot sink), Sentry (keys after the end).
 
-Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Missing, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
+Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Missing, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
 
 ### Models
 
@@ -2078,18 +2085,18 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 Screen parts, sounds and looks that all four lab machines share. Each machine's own screen is listed under its machine.
 Milestone: Fossil to egg.
 
-**To make (10)**
+**To make (13)**
 
-- GUI (8): Pop-up slot dialog; Warning tab; Power symbol: powered and unpowered; Slider: track and handle, normal and highlighted; Dropdown arrows: up and down; Button frame: normal, highlighted and inactive; Text box frame: normal and focused; Scroll bar: track and thumb, normal and highlighted.
+- GUI (11): Pop-up slot dialog; Warning tab; Power symbol: powered and unpowered; Status bar on the left of each machine screen; Status panel: frame, bar track and bar fill; Hover box frame; Slider: track and handle, normal and highlighted; Dropdown arrows: up and down; Button frame: normal, highlighted and inactive; Text box frame: normal and focused; Scroll bar: track and thumb, normal and highlighted.
 - Sounds (2): Part placed; Upgrade installed.
 
 **To import (1)**
 
 - GUI (1): Linked-machine tabs (4 machines, active and inactive).
 
-**To fix (1)**
+**To fix (0)**
 
-- GUI (1): Status bar on the left of each machine screen (check in game).
+- Nothing.
 
 ### GUI
 
@@ -2097,9 +2104,11 @@ Milestone: Fossil to egg.
 | --- | --- | --- | --- | --- |
 | Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | Missing | F1.10 | None found in MOD/textures/gui. Agent makes it (D310). |
 | Warning tab | A stopped machine shows why: no power, no input, output full and more | Missing | F1.10 | None. Agent makes it (D310). |
-| Power symbol: powered and unpowered | Shows whether a machine has power, on the machine itself and as the dot at the left of the status panel above it | Missing | F1.10 | None |
-| Status bar on the left of each machine screen | Green bar, red tick while running | To check in game | F1.10 | Not a separate file. Check whether each screen texture holds it |
-| Linked-machine tabs (4 machines, active and inactive) | Change machines without leaving the screen | Ready to import | F1.10 | REPO guis/tabs/ (8 PNG). Not in the mod |
+| Power symbol: powered and unpowered | Shows whether a machine has power, on the machine itself and as the dot at the left of the status panel above it | Missing | F1.10 | None. 2 icons, 8 × 8. The unpowered icon has another shape, not only another colour. Agent makes it (D310). |
+| Status bar on the left of each machine screen | The green height is the stored energy. A red tick at the top shows that the machine runs | Missing | F1.10 | None. No screen texture holds it. Frame 8 px wide, nine-sliced to the screen height (8 × 222 on the Processor screen); green fill 3 px wide; red tick 3 × 2. Start values from the 2022 video. Agent makes it (D310). |
+| Status panel: frame, bar track and bar fill | The panel that floats above each machine | Missing | F1.10 | None. Frame 16 × 16 nine-slice (border 4); track 8 × 3 nine-slice; fill 4 × 3 tile; bars 40 × 3 in the panel (start value). Sequencer style. Agent makes it (D310). |
+| Hover box frame | The look-at box on machines, generators, feeders (F3.3) and dinosaurs (F2.0) | Missing | F1.10 | None. 16 × 16 nine-slice (border 4). Sequencer style, not the vanilla tooltip frame. Agent makes it (D310). |
+| Linked-machine tabs (4 machines, active and inactive) | Change machines without leaving the screen. A row along the top-left outside edge of the screen | Ready to import | F1.10 | REPO guis/tabs/ (8 PNG, active 28 × 23, inactive 28 × 20). Not in the mod. No new art |
 | Slider: track and handle, normal and highlighted | Every slider on a machine screen, for example the Edit-tab donor and gene sliders | Missing | F1.10 | None. Since the 26.2 port the sliders draw vanilla's `widget/slider` sprites. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
 | Dropdown arrows: up and down | The open and close arrows of the species and animal dropdowns | Missing | F1.10 | None. Since the 26.2 port they draw vanilla's `transferable_list` arrows. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
 | Button frame: normal, highlighted and inactive | Machine screen buttons, for example Begin and Cancel (with a green ready state) and the gene buttons | Missing | F1.10 | None. Code draws a plain border today. Shape: the 45° tab trapezoid of MOD/textures/gui/sequencer.png, or 45° cut corners, with no round ends. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
@@ -2131,7 +2140,7 @@ Not in Beta:
 
 - Sprites: syringes, tubes and labels (4): Syringe with dinosaur embryo; Test tube: Unidentified DNA look, Identified DNA look, Full DNA look.
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
-- Fossil pouch (1): Fossil pouch item.
+- Fossil pouch (1): Fossil pouch item (agent makes it, lead to confirm).
 
 **To import (3)**
 
@@ -2189,16 +2198,16 @@ Not in Beta:
 
 The pouch has 27 slots.
 
-- It picks up fossils by itself from any inventory slot and merges equal fossils.
-- The player can also put fossils in by hand.
-- Hoppers and the Fossil Processor can pull fossils out.
+- It picks up fossils and amber by itself from any inventory slot and merges equal fossils (same species, piece, quality and biome group).
+- The player can also put fossils and amber in by hand: in the pouch screen, or with a click on the pouch as on a bundle.
+- Use on a Fossil Processor moves the fossils into its input. No hopper reaches the pouch: it is an item.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Fossil pouch item | Collect fossils | Missing | F1.1 | None |
+| Fossil pouch item | Collect fossils | Missing | F1.1 | None. Agent makes it (D451, lead to confirm): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. `MOD/textures/item/fossil_pouch.png`. The row stays open for the artist to replace it |
 | Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | No art needed | F1.1 | The vanilla chest layout (proposal, lead decides). If the lead wants its own look, this row becomes Missing |
 
-**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite.
+**Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. An agent makes the fossil pouch sprite, and the artist may replace it. No hopper reaches the pouch. Pouch stacks keep biome groups apart.
 
 ---
 
@@ -2209,13 +2218,13 @@ Milestone: Fossil to egg (fresh drops and soft tissue: Dinosaurs, F2.1).
 
 **To make (18)**
 
-- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis; Generic foot; Generic spine; Quality looks: fragmented, poor, common, pristine (placeholder); Amber ore (placeholder).
-- Sprites: items (10): Fourth quality look for each piece; Generic pelvis item, 3 looks; Tyrannosaurus tooth: fossil item; Velociraptor toe claw: fossil item; Triceratops horn: fossil item; Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
+- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis (placeholder: T. rex pelvis art); Generic foot; Generic spine; Quality looks: the Poor look (agent makes it); Amber ore (placeholder; agent makes the layer).
+- Sprites: items (10): Fourth quality look for each piece (agent makes it); Generic pelvis item, 3 looks (placeholder: T. rex pelvis art); Tyrannosaurus tooth: fossil item; Velociraptor toe claw: fossil item; Triceratops horn: fossil item; Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
 
-**To import (15)**
+**To import (8)**
 
-- Skins, ore overlays (10): Generic arm; Generic leg; Generic ribcage; Generic tail; Generic neck; Skull: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
-- Sprites: items (5): Generic fossil pieces, 3 looks each; Skull items, 6 species; Amber; Fresh bone items; Pelvis item: Tyrannosaurus.
+- Skins, ore overlays (5): Skull: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
+- Sprites: items (3): Skull items, 6 species; Amber; Fresh bone items.
 
 **To fix (0)**
 
@@ -2230,29 +2239,29 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Special piece: Tyrannosaurus tooth | Special piece | Missing | F1.1 | None |
 | Special piece: Velociraptor toe claw | Special piece | Missing | F1.1 | None |
 | Special piece: Triceratops horn | Special piece | Missing | F1.1 | None |
-| Generic pelvis | Pelvis piece of every species except the T. rex. No species has a pelvis block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/pelvis.png is 0 bytes |
-| Generic foot | Foot piece. No species has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
+| Generic pelvis | Pelvis piece of every species except the T. rex | Placeholder | F1.1 | Stand-in by the lead's order (D446): the T. rex pelvis art, three looks, copied to `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/pelvis.png` (F1.1 makes the copies). An artist's generic pelvis replaces the three files |
+| Generic foot | Foot piece. No species other than the T. rex has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
 | Generic spine | Spine piece. No species has a spine block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common |
-| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Placeholder | F1.1 | Stand-in: 2 looks for skulls only. Fragmented and poor share one |
-| Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Art job: cut the amber flecks out of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16) into a see-through layer |
-| Generic arm | Other bones use generic art | Ready to import | F1.1 | REPO sprites/fossils_bones/_common (arm). Mod common/arm.png is T. rex art |
-| Generic leg | Other bones use generic art | Ready to import | F1.1 | REPO _common (leg). Mod file is T. rex art |
-| Generic ribcage | Other bones use generic art | Ready to import | F1.1 | REPO _common (ribcage). Mod file is Microceratus art |
-| Generic tail | Other bones use generic art | Ready to import | F1.1 | REPO _common (tail). Mod file is Microceratus art |
-| Generic neck | Every species has a neck piece | Ready to import | F1.1 | REPO _common (neck). Not in the mod |
+| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Missing | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450): a Poor overlay for every bone file, made by code in datagen, a recolour between the Fragmented and the Common looks, at `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks the Poor look in game |
+| Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Agent makes it (D452): the 77 amber pixels of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16); every pixel with r = g = b is transparent. `MOD/textures/block/fossil_overlay/amber/amber_ore_layer.png`, one layer for stone, deepslate and sandstone. It replaces `amber/amber.png` |
 | Skull: Velociraptor | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/velociraptor/ |
 | Skull: Dilophosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/dilophosaurus/ |
 | Skull: Triceratops | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/triceratops/. The mod triceratops/ files are T. rex copies |
 | Skull: Brachiosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/brachiosaurus/ |
 | Skull: Gallimimus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/gallimimus/ |
 | Skull: Tyrannosaurus | Special piece with species art | Done | F1.1 | tyrannosaurus_rex/ (fresh, fragmented, rex_skull) |
+| Generic arm | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal arm), byte-equal to REPO sprites/fossils_bones/_common |
+| Generic leg | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal leg, sickle-claw leg) and `common/quadruped/`, byte-equal to REPO _common |
+| Generic ribcage | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (ribcage), byte-equal to REPO _common |
+| Generic tail | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (tail). In the mod only |
+| Generic neck | Every species has a neck piece | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/generic/` (neck) and `common/sauropod/`, byte-equal to REPO _common |
 | Generic, trace and terracotta fossils | Not selected for Beta | Not in Beta | F1.1 | REPO blocks/fossils/textures/ |
 
 ### Sprites: items
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Missing | F1.1 | Artist to map 3 looks to 4 qualities |
+| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Missing | F1.1 | Agent makes it (D450): the fossil item draws the overlay file, so the Poor overlay of the "Quality looks" row is the Poor item sprite |
 | Tyrannosaurus tooth: fossil item | Special piece item | Missing | F1.1 | None |
 | Velociraptor toe claw: fossil item | Special piece item | Missing | F1.1 | None |
 | Triceratops horn: fossil item | Special piece item | Missing | F1.1 | None |
@@ -2261,12 +2270,12 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Triceratops horn: fresh drop | Special drop | Missing | F2.1 | None |
 | Triceratops teeth: fresh drop | Special drop | Missing | F2.1 | None |
 | Soft tissue | Remains give DNA | Missing | F2.1 | None |
-| Generic pelvis item, 3 looks (fresh, fossilized, fragmented) | Pelvis item of every species except the T. rex | Missing | F1.1 | The artist draws one generic set |
-| Generic fossil pieces, 3 looks each | Fossil items | Ready to import | F1.1 | REPO sprites/fossils_bones/_common (27 sprites: fresh, fragmented, fossilized) |
+| Generic pelvis item, 3 looks (fresh, fossilized, fragmented) | Pelvis item of every species except the T. rex | Placeholder | F1.1 | The item draws the overlay file: the T. rex pelvis stand-in of the "Generic pelvis" row (D446). The artist draws one generic set |
 | Skull items, 6 species | Special piece items | Ready to import | F1.1 | REPO sprites/fossils_bones/<species>/ |
 | Amber | Amber item | Ready to import | F1.1 | REPO sprites/amber/amber.png |
 | Fresh bone items | Drop from a dead dinosaur | Ready to import | F2.1 | Fresh sprites in REPO sprites/fossils_bones/ |
-| Pelvis item: Tyrannosaurus | T. rex pelvis item | Ready to import | F1.1 | REPO tyrannosaurus_pelvis.png |
+| Generic fossil pieces, 3 looks each | Fossil items | Done | F1.1 | The fossil item draws the overlay file: `MOD/textures/block/fossil_overlay/common/`, byte-equal to REPO sprites/fossils_bones/_common |
+| Pelvis item: Tyrannosaurus | T. rex pelvis item | Done | F1.1 | The fossil item draws the overlay file: `MOD/textures/block/fossil_overlay/tyrannosaurus_rex/{fresh,fragmented,fossilized}/tyrannosaurus_pelvis.png` |
 | Skeleton exhibits | After Beta | Not in Beta | F1.1 | REPO assets/skeletons |
 
 ---

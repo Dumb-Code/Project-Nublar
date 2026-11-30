@@ -591,6 +591,8 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - Four fields wait for their packages and are not in the M0.B00 files: `flee_list` (F2.6), `reach_band` (F2.4), `idle_weights` (F2.0) and `risk_behaviours` (F1.5, as TOML).
 - Each species file has a `carried_over` block. It holds the values of the 1.20.1 species config under their old keys, until the package that reads each value moves it.
 - A new animal starts at its full `max_health`.
+- An animal saves its day count, the hunger and thirst times of the current day, and its days without food and without water. After a relog or a chunk reload, it gets hungry and thirsty at the same times of day, and an unfed animal starves on the correct day.
+- An animal that dies of hunger or thirst gets health 0, so it stays dead after a load.
 
 **Per-species values:**
 
@@ -678,13 +680,15 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - A save with an old species id loads through a redirect.
 - A broken species file in a data pack logs a message that names the file, and its animals have the values of the built-in file.
 - A dinosaur keeps its day count and its dead state through a relog and a chunk reload: no extra day without food is counted, and a dead animal stays dead.
+- After a relog, a dinosaur gets hungry and thirsty at the same times of day as without the relog.
+- An unfed dinosaur starves on the correct day, through relogs and chunk reloads.
 - Unit test: `group_size_min` above `group_size_max` fails, and the log names file, field, value and rule.
 - Unit test: every codec field has a row in the species key table.
 - A summoned dinosaur with no record loads with the fallback record and one log line, on both loaders.
 - Unit test: the depth band split gives each period at least 1 layer and uses every layer.
 - With the fossil ore switch false, 100 new chunks hold no fossil ore. An older chunk keeps its ore.
 
-**Changed since last review:** `features.breeding` is the only feature switch. Personal-space radius replaces territory radius. Activity window replaces the nocturnal flag: the three carnivores are cathemeral. Brachiosaurus defends. Carnivores stand or retreat by threat. Clutches, hatch rates and growth days set. Per-species walk speed, run speed and walk-to-run switch are open fields.
+**Changed since last review:** `features.breeding` is the only feature switch. Personal-space radius replaces territory radius. Activity window replaces the nocturnal flag: the three carnivores are cathemeral. Brachiosaurus defends. Carnivores stand or retreat by threat. Clutches, hatch rates and growth days set. Per-species walk speed, run speed and walk-to-run switch are open fields. Three prey lists. A broken species file takes the mod's built-in file. The Processor run time is in the server file. An animal saves its day count, the day's hunger and thirst times and its days without food and water, and an animal that starves stays dead.
 
 ---
 ## M1. Fossil to egg
@@ -743,8 +747,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - **Depends on:** M0
 - **Spec:** feature specs F1.1
 - **Touches:**
-  - `J/worldgen/` (from M0.P0), `J/block/FossilBlock`, `J/api/fossil/`, `J/item/FossilItem` (new), `J/api/DNAData`, `J/api/FossilCollection` (remove), `J/api/loot/functions/*`
-  - `J/block/AmberBlock`, `J/item/AmberItem`, new `J/item/FossilPouchItem`, the test tube item
+  - `J/worldgen/` (from M0.P0), `J/block/FossilBlock`, `J/api/fossil/`, `J/item/FossilItem`, `J/api/dinosaur/DNAData`, `J/api/fossil/FossilCollection` (remove), `J/api/loot/functions/*`
+  - `J/block/AmberBlock`, `J/item/AmberItem`, new `J/item/pouch/FossilPouchItem`, the test tube item
   - biome modifiers in both loader modules, `F/datagen/ModWorldGenProvider` (now `neoforge`), loot providers, item textures
 
 **In game:** fossil ore generates in four forms in stone, sandstone and deepslate, and biome and depth decide the species. A mined fossil is an item that knows its species, piece, quality and biome, and shows its DNA percent.
@@ -754,7 +758,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - **Quality before mining.** Each block shows its quality before the player mines it.
 - **Varied overlay.** The overlay takes its tint from the host stone. Its tint strength, opacity and rotation change from block to block.
 - **Amber hides the species.** Amber ore drops amber that shows no species. The tube from an amber also hides its species until the Sequencer sequences it.
-- **Fossil pouch.** A fossil pouch collects fossils by itself.
+- **Pelvis for all.** Every species has a pelvis piece. Until an artist draws a generic pelvis, the five other species show the T. rex pelvis art.
+- **Fossil pouch.** A fossil pouch collects fossils by itself. The player also puts fossils in through its screen, or with a click on the pouch as on a bundle.
 - **DNA labels.** Every DNA tube shows its percent and its DNA state.
 
 #### Not in Beta
@@ -773,46 +778,50 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - One cluster is one species. A skeleton cluster is one animal.
   - Piece presence follows the piece weights of the fossil set.
   - The card's "quantity max" is the usual maximum. `fossils.over_max_chance` (default 0.05) lets a piece exceed it.
+  - The piece weights and maxima are start values: the T. rex card values by piece kind, for all six species. The card gives no value for the foot, the hand and the quadruped leg, so the task plan sets them (D445).
 - Rarity formula: ore rarity × period rarity × species share × piece share × quality share.
   - One pure class, `FossilRarity`.
-  - Its tests reproduce the design example: a pristine skull is about 1 in 200 T. rex ores.
+  - Its tests reproduce the design example of the card (skull 25 of 250, pristine 4 of 79): a pristine skull is about 1 in 200 T. rex ores.
+  - With the Beta fossil sets, a pristine skull is 1 in 273 T. rex ores, 1 in 205 for the Velociraptor, Gallimimus and Dilophosaurus, and 1 in 174 for the Triceratops and Brachiosaurus.
 - Biome percentages scale the amount per biome group.
   - A species never generates in an unlisted biome.
   - Biome groups are biome tags under `data/projectnublar/tags/worldgen/biome/`.
   - Each group also lists the matching common biome tag (`#c:is_*`) as an entry that is not required, so a biome from another mod joins the group. A narrower group lists the wider tag, not the same biomes again. Check each common tag name against 26.2 before use (D434, IF6).
+  - The tag `projectnublar:fossil_group/none` lists the biomes with no Beta fossils and wins over every group: jungle, savanna, snowy biomes (snowy taiga, grove, frozen river and the others), ocean and beach, stony shore, mushroom fields, deep dark, sulfur caves (D448).
   - Biome percentages per species and the biome group lists: spec F1.1 table.
 - Depth per species comes from `SpeciesData` (table below). The Dilophosaurus is the only Beta fossil in deepslate.
 - Species share: an equal share for each species valid at the place.
 - Period rarity: Cretaceous 2.95, Jurassic 2.8. The Dilophosaurus uses the Jurassic rarity, 2.8.
-- The T. rex has a pelvis piece with its own sprite. No generic pelvis sprite exists, so the other species have no pelvis piece until the artist draws one.
+- Every species has a pelvis piece, with weight 35 and maximum 1. The T. rex pelvis has its own sprite. The other five species share one pelvis sprite, which uses the T. rex pelvis art as a placeholder until the artist draws a generic pelvis (D446). Hand and foot stay T. rex only.
 - Every species has a tail piece. The shared tail overlay is `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/tail.png`.
 - Fossil blocks for all six Beta species, made in code: the host stone with the fossil overlay.
   - A species has a block only for each piece whose sprite exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. The species-to-piece table is in spec F1.1.
   - In a vein, each block rolls its own piece. A block whose piece has no block for the vein's species is skipped, and the stone stays.
   - A vein never needs every piece, and never takes another species.
+  - The Beta fossil sets name only pieces that have a block, so a Beta vein has no stone gap. The T. rex tooth joins its set when its sprite exists (D454).
 - Quality: a cluster rolls a base quality. Each block rolls near it with `fossils.quality_spread`.
   - 70 % base, 15 % one tier up, 15 % one tier down, clamped.
   - Quality is a block-state property.
-- Each quality has its own overlay texture. Fix the shared fragmented and poor art.
+- Each quality has its own overlay texture. An agent makes the Poor look by code in datagen, for every bone file: a recolour between the Fragmented and the Common looks. The lead checks it in game (D450).
   - Rename `sauroped_neck.png` to `sauropod_neck.png` in the sauropod `fossilized` and `fresh` folders. Today the common and pristine sauropod neck items show the missing texture (D434).
 - Host stones: stone, sandstone, deepslate. Deepslate features target deepslate depths.
 - The block stores its biome group as a block-state property, so the drop carries it.
-- Block layout (proposal, lead decides): one block per host stone and species.
+- Block layout: one block per host stone and species.
   - Piece, quality and biome group are properties.
-  - About 4,600 states in total.
+  - 18 blocks and 4,536 states in total (42 pieces × 4 qualities × 9 biome groups × 3 host stones).
 - Overlay looks from `Fossil Ore Aesthetics.docx`: tint from the host stone with a random strength of 0 to 90 %, and random rotation.
   - Each overlay has one of four opacity levels: 15, 43, 72 and 100 %.
   - Build the levels as weighted model variants.
   - The four levels and random rotation are in Beta.
-- Draw the overlay as a baked model with randomness from the position seed.
+- The levels and the rotation are weighted block-state variants, which vanilla picks by block position. The level textures are alpha-scaled copies of the overlay files, made in datagen. The tint strength comes from the block position in the block tint source. No custom model loader.
   - No block entity and no block-state property for the look.
 - A unit test counts the states per fossil block and the fossil block total.
-- Worldgen is thread safe with C2ME.
+- Worldgen is safe on worker threads.
   - Build lookup maps once on the main thread as immutable maps, published with one assignment.
   - Use only the generator's `RandomSource`.
   - Place blocks only inside the given region, with no drops and no entity spawns.
   - No lazy cache in a feature config. Keep features as data with codecs.
-- Placement reads the immutable maps, not the public static `HashMap`s in `FossilCollection.java:20-22` and `ProjectNublar.java:15`.
+- Placement reads one immutable table (`FossilTable`), built at each data pack load.
 - Fabric `BiomeModifications` and NeoForge biome modifiers both place the features.
 - One fossil pocket holds one species, stable across reloads.
   - Seed a random source from the world seed and the cell `(x >> 3, y >> 3, z >> 3)`.
@@ -838,31 +847,32 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Every fossil set has a neck piece. The Brachiosaurus has the sauropod neck. A skeleton cluster can hold a neck.
 - The fossil tooltip shows its DNA yield in percent.
   - The tube that the Processor makes from it shows that value times the filter multiplier (F1.3).
-- Drops come from loot tables. Remove the `getDrops` override.
+- Drops come from loot tables.
   - Fortune gives a chance of one tier up (`fossils.fortune_tier_up_chance`, +7.5 % per level).
   - Silk Touch drops the ore block.
 - DNA yield per quality in TOML: 5, 7.5, 10 and 30 %.
   - Special pieces (skull, tooth, claw) multiply it by `fossils.special_piece_yield_multiplier`, 1.5.
-- Fix the yield lookup in `DNAData.java:46-52`, with F1.5.
+- The special-piece multiplier joins the yield lookup in `DNAData.getDnaPercentage()`.
 - Item art: generic bone sprites per piece, shared across species.
   - Species sprites for the skull, the tooth and the claw.
   - The Art list rows give the file for each.
 - Translation keys for every piece and quality.
 - The creative tab holds every fossil item of every species and piece, in all four qualities, and amber.
-- The tag `projectnublar:special_pieces` marks special pieces for trades (F4.1). No recipe uses special pieces.
-- Remove the static maps of `FossilCollection`, the `COLLECTIONS.put` return bug and the empty-list `.get()` in `FossilItemFunction`.
+- A special piece is a property of the piece (`FossilPiece.special()`), for trades (F4.1). One fossil item holds every piece, so no item tag can mark one. No recipe uses special pieces.
+- Remove `FossilCollection` and its static map.
 
 #### Amber
 
 - Amber ore in the three host stones, placed by the fossil feature set with its own rarity.
-  - The block stores depth band and biome group.
+  - The block stores its depth band (the period band of the fossil column: Carboniferous, Jurassic or Cretaceous) and its biome group.
 - Amber ore look: each amber ore draws a see-through amber layer over its own host stone (stone, deepslate, sandstone).
   - The layer is the amber flecks cut out of REPO `blocks/amber_ore/textures/amber_ore.png` (Art list → Fossils and amber).
+  - An agent makes the cut. It keeps exactly the 77 amber pixels: every pixel with r = g = b becomes transparent. One layer serves the three host stones (D452).
   - It replaces the amber nugget sprite `fossil_overlay/amber/amber.png`.
 - The amber item carries only depth band and biome group. Its tooltip says "Unknown species".
 - The Fossil Processor accepts amber. Fix the `dna_percentage` tag check (with F1.3).
 - At run end, the Processor rolls the species and the yield (with F1.3).
-  - Species: from `amber_weight` of every species valid at that depth and biome.
+  - Species: from `amber_weight` of every species valid at that depth and biome. Every Beta species has the amber weight 0.05 (D447).
   - Yield: uniformly from 0 to `fossils.amber_max_yield` (default 80).
   - Amber has no quality tiers.
 - The amber tube stores the rolled species but stays Unidentified, and its tooltip hides the species.
@@ -874,10 +884,12 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - A fossil pouch item holds 27 slots.
   - Store the contents in the vanilla container contents component. No block entity, no tick.
 - Auto pickup: while the pouch is in any slot of the player's inventory, a picked-up fossil goes into the pouch first.
-  - It merges with equal stacks (same species, piece and quality).
+  - It merges with equal stacks (same species, piece, quality and biome group). Fossils of different biome groups stay in separate stacks (D449).
   - A full pouch passes the item to the normal inventory.
 - Amber also goes into the pouch.
-- Manual insert: the player can put fossils and amber into the pouch by hand, with a slot click or a drag (D145).
+- Manual insert: the player can put fossils and amber into the pouch by hand, in two ways (D145, D453):
+  - in the pouch screen, with a slot click, a shift click or a drag;
+  - with a click on the pouch item in any inventory while the cursor holds a fossil or amber, as with a vanilla bundle.
   - The pouch refuses every other item.
 - Take-out: the player opens the pouch with use and takes items out.
   - Use on a Fossil Processor with the pouch in hand moves its fossils into the Processor's input, as many as fit.
@@ -903,15 +915,21 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | --- | --- |
 | `fossils.over_max_chance` | 0.05 |
 | `fossils.quality_spread` | 70 / 15 / 15 % |
-| `fossils.yield.<quality>` | 5, 7.5, 10, 30 % |
+| `fossils.qualities.<quality>.dna_yield` | 5, 7.5, 10, 30 % |
 | `fossils.special_piece_yield_multiplier` | 1.5 |
 | `fossils.amber_max_yield` | 80 |
 | `fossils.fortune_tier_up_chance` | 0.075 per level |
-| `fossils.species_share` | equal for every valid species |
+| `fossils.periods.<name>.rarity` | Cretaceous 2.95, Jurassic 2.8 |
+| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 0.2, `small_cluster` 0.1, `skeleton_cluster` 0.05, `amber` 0.05 |
+| `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
+| `worldgen.amber_ore` | true |
+
+- The species share is a rule, not a key: an equal share for every valid species.
+- Ore rarity and vein size are start values. The M1 playtest tunes them (D444).
 
 #### Produces
 
-- `FossilBlock` with `QUALITY`, `BIOME_GROUP` and `PIECE` (`PIECE` follows the proposed block layout).
+- `FossilBlock` with `QUALITY`, `BIOME_GROUP` and `PIECE`.
 - `FossilSet` records in `data/projectnublar/fossil_sets/`.
 - `FossilRarity`.
 - `FossilItem` accessors `species()`, `piece()`, `quality()`, `biomeGroup()`.
@@ -921,7 +939,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 #### Recipe rows and art
 
 - **Recipe rows:** fossil pouch. This package adds the row from the approved recipe table.
-- **Art:** see Art list → Fossils and amber, Lab items (test tube states, fossil pouch). Not done until those rows are Done (no Placeholder, no To check).
+- **Art:** see Art list → Fossils and amber, Lab items (test tube states, fossil pouch). Agents make the Poor overlays, the amber ore layer and the fossil pouch sprite. The generic pelvis is a placeholder with the T. rex pelvis art. Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance
 
@@ -930,9 +948,9 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - The common and pristine sauropod neck items show their art (D434).
 - A debug count over a badlands column finds Dilophosaurus only from y −20 to 30, and no Beta fossil from y 31 to 34.
 - Unit tests: rarity shares, over-max chance, quality spread, piece selection never outside the set.
-- Unit test: states per fossil block and the block total match the layout (about 4,600 under the proposed layout).
-- A 200-chunk run with C2ME on Fabric has no crash and no region warning.
-- The same run with C2ME on NeoForge has no crash and no region warning (D423).
+- Unit test: states per fossil block and the block total match the layout (4,536).
+- Region test, with no other mod: a unit test proves that every vein position lies within 16 blocks of its origin, and a 200-chunk run on the dedicated server of each loader logs no far-chunk warning (D423).
+- Before the M1 playtest, an agent reports the fossil blocks per chunk of a test world (D444).
 - Visual check on both loaders: tint, opacity and rotation change per block, and the overlay shows the quality.
 - Unit tests: the same seed and cell give the same species. The cell pick never returns an invalid species.
 - Unit test: a vein block whose rolled piece has no block for the vein's species stays stone. No vein places a block of another species.
@@ -948,8 +966,11 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Pouch:
   - A player with a pouch in any inventory slot mines 40 fossils. They go into the pouch and merge.
   - A click puts a fossil or amber in and refuses any other item.
+  - A fossil or amber clicked on the pouch item in an inventory goes into the pouch (GameTest).
+  - Fossils of two biome groups stay in two pouch stacks (GameTest).
   - Use on a Fossil Processor with the pouch moves its fossils into the input.
   - A full pouch sends the rest to the inventory.
+- The lead approves the Poor look, the pouch sprite and the amber ore layer in game.
 - Each DNA item shows its state.
   - A tube from a fossil shows its species.
   - A tube from amber shows "Unidentified" and no species. The species shows only on the drive after sequencing.
@@ -957,11 +978,11 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 
 #### Today in the code
 
-- 910 fossil blocks exist for two species. Six species would make 3,000 to 3,600 (`FossilCollection.java:35-52`).
-- Every fossil gives 0 % DNA, because the yield lookup in `DNAData.java:46-52` is in comments.
+- Fossil blocks exist for the T. rex only: 27 blocks, one per host stone and piece. Fossils give the DNA yield of their quality.
+- Veins generate for the Cretaceous only, in every overworld biome. Nothing places amber ore.
 - Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite `fossil_overlay/amber/amber.png` on every face (`ModModelProvider.amberBlock`).
 
-**Changed since last review:** Biome groups take optional common biome tags, and a test fails on an empty group. Two sauropod neck textures get their right name (D434). No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Shared generic pelvis. Fortune +7.5 % per level. Four opacity levels in Beta. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer cut from the assets-repo ore texture.
+**Changed since last review:** Biome groups take optional common biome tags, and a test fails on an empty group. A tag keeps the biomes with no Beta fossils out of every group. Two sauropod neck textures get their right name (D434). No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Every species has a pelvis, with the T. rex art as a placeholder. No tooth in the T. rex set. Piece weights and maxima start at the T. rex card values. `amber_weight` 0.05 for all. Fortune +7.5 % per level. Four opacity levels in Beta. An agent makes the Poor look by code. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Pouch: bundle-style click, stacks by biome group, agent-made sprite. Ore rarity and vein size keys with start values. No C2ME runs: a region test of our own.
 
 ### F1.2: DNA from animals
 
@@ -1199,6 +1220,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - An iron filter lasts 150 runs, gold 250, diamond 500.
 - The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip.
 - With no power, the run pauses, the warning tab says "No power", and the machine smokes and goes dark. With no filter, the warning tab names the filter.
+- The glow regions of F1.10 light whenever the Processor has power, also while idle, and animate while it works. With no power they do not light.
 - No part of the model moves while it runs.
 - After the bone split, each build step shows only its placed part, and the full machine looks the same as before. The texture is unchanged.
 - Each state plays its own sound event. The loop stops when work stops.
@@ -1212,7 +1234,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - The Processor uses its water in steps. At a very short run time the tank can go below zero, or a paid run can stall. This package corrects it.
 - `1.20.1-ai` applies the filter as a cut, not a boost: tube DNA = yield × filter factor (iron 0.25, gold 0.5, diamond 1.0) × wear (1.0 new to 0.25 worn), floored to a whole percent. The lead's playtest of 2026-10-24 found the low tubes that this gives. The boost in "Numbers" (D257) replaces it.
 
-**Changed since last review:** Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots.
+**Changed since last review:** Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots. This package tests the powered glow.
 
 ### F1.4: Sequencer: sequencing and drives
 
@@ -1979,6 +2001,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
 - After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
 - The energy meter falls only while a print makes progress. With no power, the needle stops, the warning tab says "No power", and the machine smokes and goes dark.
+- The body lamps and the panel glow whenever the printer has power, also while idle, and animate while it prints. With no power they do not light.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
@@ -1990,7 +2013,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
 - No part of the printer moves. The lead's playtest of 2026-10-24 saw no animation. "In scope: animation (new)" holds the motion.
 
-**Changed since last review:** Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power.
+**Changed since last review:** Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
 ### F1.8: Incubator
 
 F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eggs, turns them with a robotic arm and incubates them with power and plant matter.
@@ -2435,6 +2458,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - A part shows as a bone of the current model. Where a part's cubes share a bone today (Processor, Egg Printer), the machine package splits them into bones first, with no art change.
 - [ ] One master block entity per machine.
   - Use on any part opens the master's screen.
+  - A machine with a part still missing opens no screen. A use shows "Add the <part> first" above the hotbar (D461).
   - Breaking any part drops the master's slots once, and the other parts become part items.
   - A part whose master is missing returns to its unassembled state.
 - [ ] Each part position has a small part block entity (D276).
@@ -2486,10 +2510,12 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 
 - [ ] Cross-machine tabs: a screen shows a tab for every machine on the same conduit or generator network (F1.11).
   - A tab switch keeps the screen open.
-  - Each machine package supplies its tab icon in an active and an inactive look.
-- [ ] Tab position (proposal, lead decides): a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs.
-- [ ] The green status bar on the left of every machine screen.
-  - Its meaning is not stated. Stored energy, with the red tick showing "running" (proposal, lead decides).
+  - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
+  - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457).
+- [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
+- [ ] The green status bar sits outside the left edge of every machine screen (D455).
+  - The green height is the stored energy. A red tick at the top shows that the machine runs.
+  - No art exists. An agent makes its sprites (D310).
 - [ ] Every machine screen darkens the world behind it, as vanilla screens do, and survives a window resize.
 - [ ] Shift-click works in every machine screen. A removed tube leaves the screen.
 - [ ] Nublar widget look (D289): sliders, dropdown arrows, buttons and text boxes on machine screens draw the mod's own sprites in the Sequencer style. This task makes the sprites (D310).
@@ -2521,6 +2547,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - Send it in one `ContainerData` slot while a menu is open.
   - Each machine package lists the bits that it raises.
 - [ ] Fault effect: a machine that stops for power puffs smoke (3 puffs over 20 ticks) and shows its dark model.
+  - The smoke is the vanilla `minecraft:large_smoke` particle (D463).
   - It puffs once when it starts again.
   - Each machine package supplies its dark model.
 - [ ] Hover box: a player who looks at a machine, generator or feeder for 5 ticks sees state, progress and fault ("Working 42 %").
@@ -2528,18 +2555,23 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - A network summary for generators comes from a 20-tick server cache.
   - The box is always on. A client switch hides it and sets its offset.
   - Looking at a machine also lists its installed upgrades.
+  - The box draws an agent-made frame sprite in the Sequencer style, not the vanilla tooltip frame (D310, D460).
 - [ ] Status display: a panel floats above each machine.
   - One progress bar per task: processing, sequencing, synthesis, printing. The Incubator has one bar per egg.
   - A powered or unpowered dot at the left of the panel.
+  - The panel draws an agent-made nine-slice frame sprite in the Sequencer style, not a code-drawn plate. The bars and the text sit on it. The bar track and the bar fill are sprites too (D310, D459).
   - The panel shows within `status_display.range` blocks of the player (client config, default 8).
-  - A client key and the client switch `status_display.enabled` turn the panels off and on. The switch changes only the view of that player.
+  - A client key and the client switch `status_display.enabled` turn the panels off and on. The switch changes only the view of that player. The key has no default binding (D464).
 - [ ] A power symbol shows whether a machine has power, with one look for powered and one for unpowered. The machine itself shows the same symbol as the panel dot.
+  - An agent makes the two icons (D310, D458). The unpowered icon has another shape, not only another colour (D354).
 - [ ] Machine sound helper: each machine registers its own sound events per state (start, working loop, finished, power-down, plus its own extras).
+  - The framework plays no shared sound of its own: no sound for a placed part, an installed upgrade, a power loss or a power return. The base part plays the normal block place sound (D462).
   - The server plays one-shot events on state edges.
   - The client plays the loop while the synced ACTIVE state is on.
   - No sound packet per tick.
   - Each machine package lists its events.
 - [ ] Fault order (D414): each issue bit has a class and a priority. The hover box and the status panel show the top one when several are set.
+  - The order: power (No power), then setup (Species missing, Wrong filter), then input (No input, No plant matter, No egg), then output (Output full).
 
 #### Sync rules
 
@@ -2574,7 +2606,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - The machine package states the measuring method in its task plan (D285), because F3 shows whole milliseconds.
 - [ ] Powered glow: on the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions are emissive: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
   - They light whenever the machine has power. They animate while the machine works.
-  - Each machine has one glow mask texture. Each machine package wires its mask.
+  - Each machine has one glow mask texture. Each machine package wires its mask and tests its glow. F1.10 syncs the powered flag and draws no glow layer.
   - The Processor model stays still. A texture animation is not model motion.
 
 #### Automation and test tools
@@ -2599,10 +2631,10 @@ Iron, gold and diamond computer chips. Iron, gold, diamond and netherite tank up
 | `power.run_cost_factor` | 1.05, 1.10, 1.15 (tiers 1, 2, 3) |
 | `power.machine_base_draw_fe_per_tick` | 20 (F1.11 power numbers) |
 | client `hover_box.enabled` | true |
-| client `hover_box.offset` | Set in the task plan |
+| client `hover_box.offset_x`, `hover_box.offset_y` | 8, 8 GUI pixels (start values) |
 | client `status_display.enabled` | true |
 | client `status_display.range` | 8 blocks |
-| machine renderer view distance | 48 blocks (start value) |
+| client `machines.renderer_view_distance` | 48 blocks (start value) |
 
 #### Produces
 
@@ -2615,9 +2647,9 @@ Iron, gold and diamond computer chips. Iron, gold, diamond and netherite tank up
 
 #### Art
 
-See Art list → Lab items (chip and tank upgrade sprites), Screens (GUI) (tab frame, warning tab icon). Not done until those rows are Done (no Placeholder, no To check). Each machine's own art (part sprites, dark model, idle-pose model, upgrade looks, tab icon) belongs to its machine package.
+See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts → GUI (linked-machine tabs, warning tab, widget sprites). Not done until those rows are Done (no Placeholder, no To check). Each machine's own art (part sprites, dark model, idle-pose model, upgrade looks) belongs to its machine package.
 
-- Art list → Machine shared parts → GUI: Power symbol, powered and unpowered.
+- Art list → Machine shared parts → GUI: Power symbol, powered and unpowered; status bar; status panel frame, bar track and bar fill; hover box frame. Agents make these sprites (D310).
 - Art list → the glow mask row of each machine (Processor, Sequencer, Egg Printer, Incubator).
 
 #### Acceptance
@@ -2630,7 +2662,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Screens (GUI) (tab f
 - A hopper or a third-party pipe on any part face reaches the master's inventory.
 - A generator or a conduit on any block of the test machine delivers energy, and the machine runs (D276).
 - With the status display on, each machine within 8 blocks shows its task progress, and the Incubator shows one bar per egg. A machine farther away shows no panel. The key and the client switch hide and show the panels for that player only.
-- A powered machine shows the powered symbol and lights its glow regions, also while idle. A working machine animates them. A machine with no power shows the unpowered symbol and no glow.
+- A powered machine shows the powered symbol. A machine with no power shows the unpowered symbol. The glow regions are tested by F1.3, F1.4, F1.7 and F1.8.
 - Each creative item places its machine with all parts and full stored energy. The max-upgraded item also holds every upgrade the machine takes, at its best tier, and the Processor holds a full water tank.
 - Tabs switch between two test machines that share a network id from a test network provider, and keep the screen open. A machine with another id shows no tab. The real conduit network test is in F1.11.
 - A gold chip over an iron chip gives the iron chip back.
@@ -2654,7 +2686,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Screens (GUI) (tab f
 - Every machine uses `ENTITYBLOCK_ANIMATED`.
 - In the lead's playtest of 2026-10-24 the machines caused visible lag.
 
-**Changed since last review:** A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308).
+**Changed since last review:** A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
 
 ### F1.11: Lab power
 
@@ -5471,6 +5503,7 @@ M3 lets the player keep animals behind powered fences that play like the origina
 - The T. rex breaks out only when a section is cut.
 - Every fence parity test passes.
 - A player joins a dedicated server of each loader (moved from the M0 gate; lead, 2026-11-29). There, `machine_chain_smoke` passes, a T. rex from an egg walks, and a fence powers and shocks. The server log has no client class error.
+- On that server, the server file sets `processor.base_run_time_ticks` to 200 and the client keeps its default files. The Processor's progress bar on the client fills in 10 seconds (D439).
 
 ### F3.1: Fences
 
@@ -6545,6 +6578,8 @@ BH.1 removes dead code and makes a large park run at full speed on a server.
 - Every custom NBT root has a `"version"` integer.
 - A save round-trip command (D391), operator level 2: `/projectnublar debug roundtrip` saves the dinosaur or machine that the player looks at, loads it into a fresh copy and saves again. It lists each field that changed (`key: old → new`; list order does not count). The lead runs it in game on each species and each machine.
 - Remove the dead `shaders/core/incubator_bed` shader files (D364). No code uses them, and their old GLSL form cannot compile on 26.2.
+- `ModTagProvider`'s leaves filter never matches, so leaf items are in `plant_matter` twice (once through `#minecraft:leaves`). Remove the duplicates.
+- `Dinosaur.detectNewDay` casts the clock to `int` before it divides. Divide first.
 
 #### Profiling
 
@@ -6666,7 +6701,7 @@ Each fast path has three switches. They apply to the part index, the column cach
 - The PR records the vertex-allocation result.
 - The four lab machines at work meet the machine gate of F1.10, measured against the same world without the machines on the developer's own PC (F3 integrated-server tick, median of three readings one minute apart).
 
-**Changed since last review:** An asset reference test, client checks for items, machine screens and species, and audit records for the cleanup pass. The config screen is Nublar's own, with no config library (D434). An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings, distance-band gaps and a particle switch that follows vanilla wait for the lead (D323, D326, D329).
+**Changed since last review:** An asset reference test, client checks for items, machine screens and species, and audit records for the cleanup pass. The config screen is Nublar's own, with no config library (D434). An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings, distance-band gaps and a particle switch that follows vanilla wait for the lead (D323, D326, D329). Two small faults found near the M0.B00 fixes: the plant matter leaves filter and the `int` cast of the day clock.
 
 ### BH.2: Balance playtest and release
 
@@ -7192,7 +7227,7 @@ These rows come from the rebuild of this plan by milestone, with the design requ
 | D81 | F1.9 | How often and how far does an egg wobble while it incubates? No source gives numbers, and the original had no egg wobble. | Answered 2026-10-12 (lead): about 4° side to side at a random moment every 30 to 90 s. The egg in the claw does not rock. Before the hatch, a 60 s shake in 3 stages of 20 s. Config values | Answered |
 | D82 | F1.9, F1.7 | Which of the five egg size classes does each species use? | Answered 2026-10-12 (lead), by asset repo model: Brachiosaurus `round`, Tyrannosaurus `tyrannosaurus`, Triceratops `tall_3`, Gallimimus `normal`, Velociraptor and Dilophosaurus `velociraptor`. A natural (bred) egg has the colours of its species on that model. The Egg Printer prints the model with the printed texture. Artist questions: Art list question 9 | Answered |
 | D83 | F1.1, F1.2, F1.4 | What do the DNA states Unidentified, Identified and Full mean, and what does the Identification Tag do? The design doc lists the states. The 2020 board names the tag with no rules. | Answered 2026-10-12 (lead): only an amber tube starts Unidentified, with its species hidden. A fossil tube and a DNA syringe show their species. A tag and an Unidentified tube in a crafting grid give the Identified tube, and the crafting uses up the tag. Synthesis output is Full. This replaces "the processor shows the amber species on the tube" (section 11.2). Answered 2026-10-13 (lead, Z-8): the lead removed the tag from Beta. "The amber tube does not receive a species ID, the contained DNA only gets identified once it gets sequenced." An amber tube stays Unidentified. The Sequencer names the species on the drive entry. No tag item, no tag recipe and no Identified tube recipe | Answered |
-| D84 | F1.1 | Fossil pouch: what does "combines fossils" mean, and how does the player take fossils out? | Answered 2026-10-12 (lead): the pouch merges equal fossils (same species, piece and quality). It works from any inventory slot. Use opens a 27-slot screen. Hoppers and the Fossil Processor can pull fossils out. Manual insert: D120 | Answered |
+| D84 | F1.1 | Fossil pouch: what does "combines fossils" mean, and how does the player take fossils out? | Answered 2026-10-12 (lead): the pouch merges equal fossils (same species, piece and quality). It works from any inventory slot. Use opens a 27-slot screen. Hoppers and the Fossil Processor can pull fossils out. Manual insert: D120. Answered 2026-11-30 (lead): no hopper reaches the pouch, because it is an item. Use of the pouch on a Fossil Processor moves its fossils into the input. Fossils of different biome groups stay in separate stacks (D449) | Answered |
 | D85 | F1.3, F1.4, F1.6, F1.7, F1.8 (hook in F1.10) | How does each upgrade change the look of its machine? Section 11.8 says that upgrades change the look. The current models are the target [lead 2026-10-12]. They have parts for the Processor tank tiers only. | Answered 2026-10-12 (lead): every upgrade changes the look, with no new part. Two upgrades use parts: the Processor tanks (`base_tanks` to `diamond_tanks`) and the Sequencer chips (the 4 chip cubes, F1.6). Incubator bulbs light the lamp cap (D80), and Sequencer dye stays. Every other upgrade gets a texture swap on an existing bone: Processor chips, Sequencer tanks, Egg Printer chips and Leveling Sensor, Incubator containers and plant tanks. The artist proposes each bone, and the lead approves it | Answered |
 | D86 | F3.3 | Feeder 1 is the Carnivore Feeder. Does Feeder 2 also ship, as a second look of the Carnivore Feeder or as its own block? Which of Feeders 3 and 4 is the Live-Bait Feeder (Feeder 3 has cage panels), and what is the other one? Ask the artist. | Answered 2026-10-12 (lead): each feeder is a block of its own. Feeder 1 is the Small Carnivore Feeder. Feeder 2 is the Large Carnivore Feeder, with more feeding spots. Feeders 5, 3, 4 and 6 are the Low, Medium, Tall and Very Tall Herbivore Feeders. The Live-Bait Feeder is Feeder 1 with a pole and a chain (new art). The Fish Feeder is not in Beta | Answered |
 | D87 | F2.2 | Are the T. rex "Big Eatie" and "Little Eatie" sets in Beta? Both sets are in the asset repo with no gender split (Art list → Tyrannosaurus). | Answered 2026-10-12 (lead): not in Beta | Answered |
@@ -7676,7 +7711,7 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 | --- | --- | --- | --- | --- |
 | D412 | M0.P2 | GeckoLib 5.5.5 and 5.5.6 add the partial tick to game time as a float (GeckoLib issue 912). Past about 58 hours of play on one world, the six block renderers animate in half-tick steps. 5.5.7 fixes it. Should both loaders pin 5.5.8, with `geckolib_fabric_version` removed and the F2.3 bone position listener checked again? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D413 | F1.10 | "One render box over the whole machine" names no source for the box. The geo models already carry visible bounds, and GeckoLib loads them without using them. Should one shared helper build the master's render box from them, as Oritech does, after one check of each value in Blockbench? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
-| D414 | F1.10 | Several issue bits can be set at once, and the fault mask gives them no order. Should each bit get a class and a priority, so the hover box and the status panel show the top one, as EnderIO does? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D414 | F1.10 | Several issue bits can be set at once, and the fault mask gives them no order. Should each bit get a class and a priority, so the hover box and the status panel show the top one, as EnderIO does? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted. Answered 2026-11-30 (lead): the order is power (No power), then setup (Species missing, Wrong filter), then input (No input, No plant matter, No egg), then output (Output full) | Answered |
 | D415 | F1.10, BH.1 | D285 leaves the method for gates that F3 cannot show to the task plan. Should machine, power-network and herd ticks each raise a JDK Flight Recorder event with a threshold, recorded by vanilla `/jfr start`, with no home-made timer? The task plan checks that an idle tick makes no garbage | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D416 | F2.3 | The tail springs step on the client tick, and the render blends them by the partial tick. Should head look, turn lean and breathing sway follow the same rule: read entity state once per client tick, keep the previous and current value, blend per frame? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D417 | BH.1 | BH.1 profiles with SmartBrainLib profiler sections and names no profiling tool. Should it name spark for the tick time per system? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
@@ -7685,7 +7720,7 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 | D420 | BH.1, F1.10 | Immersive Optimization 0.3.0 adds block-entity rules, off by default. The game-time rule names entities, not machines. Should BH.1 run a working Incubator with those rules on and the player 200 blocks away, and record whether the run ends on time? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D421 | BH.1 | AsyncParticles moves particle work off the main thread and has a 26.2 build. Should the BH.1 test matrix get an AsyncParticles row that runs the tech survey's spark storm check? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D422 | F1.11 | "Other mods' cables connect through Balm on each loader" names no cables. Should the test use Powah and AE2 on NeoForge, Tech Reborn on Fabric, and XNet on both? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
-| D423 | F1.1, BH.1 | The C2ME test and the C2ME matrix row are Fabric only. C2ME has a NeoForge 26.2 build. Should both run on NeoForge too? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D423 | F1.1, BH.1 | The C2ME test and the C2ME matrix row are Fabric only. C2ME has a NeoForge 26.2 build. Should both run on NeoForge too? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted. Answered 2026-11-30 (lead): F1.1 runs no C2ME test, by the rule of no checks with other mods. A region test of our own proves that the features write only inside their chunk region on each loader | Answered |
 | D424 | BH.1 | Sodium 0.9.4 is in beta for 26.2. Should the Sodium row run again once 0.9.4 is stable? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D425 | BH.2 | The Async mod ticks entities on worker threads and keeps listed types on the main thread. Should the pack guide say to add `projectnublar:*` to its `synchronizedEntities`? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D426 | F2.1, F2.3 | "A foot target out of reach moves the target, never stretches the leg" clamps at full reach, where a knee snaps straight. Should the leg IK ease the foot as the target nears full reach, like the soften ratio in ozz-animation's two-bone solver, with one ratio per species and one unit test? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
@@ -7704,6 +7739,43 @@ This row comes from the Ice and Fire CE and Jupiter review (`reports/Ice and Fir
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D434 | F1.1, F1.10, F2.1, F3.1, BH.1, BH.2, Release 2 | Ice and Fire CE ported to 26.1.2 and wrote an audit and regression tests. Its fault list found three faults in Nublar. Jupiter, its config library, can show a screen for Nublar's TOML files. Which results go into the plan, when are the faults fixed, and does Nublar use Jupiter? | Record only | Answered 2026-11-30 (lead): all accepted, as plan rows built with their packages, not as a fix now. Faults: machine screens close when the machine is gone or the player is 8 blocks away (F1.10), two sauropod neck textures get their right name (F1.1), wire geometry uses double maths (F3.1). Also: one act per click on any part, with the real click path in the test (F2.1); optional common biome tags in the biome groups (F1.1); four screen ideas for Nublar's own config screen (BH.1); flight stamina values as a Release 2 pointer. On Jupiter: "no new dependencies, only pull the code that would benefit Project Nublar". Nublar builds its own versions from the report's specifications. Technical defaults, taken without a question: the asset reference test, the client checks, the sync round-trip test, audit records (BH.1) and release jars without GameTests (BH.2) |
+
+### D435 and later: lead answers of 2026-11-30
+
+These rows come from the lead's answers of 2026-11-30 to the M0.B00 decisions list and to the task plans of the M0.B00 follow-up fixes, F1.1 and F1.10. Three older rows got an answer the same day: D84 (no hopper reaches the pouch), D414 (the fault order) and D423 (no C2ME test in F1.1).
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D435 | M0.B00 | Does a new animal start at full health? | Answered 2026-11-30 (lead): yes, at its full `max_health` | Answered |
+| D436 | M0.B00 | A species file in a data pack is broken. Which values do its animals take? | Answered 2026-11-30 (lead): the values of the mod's built-in file for that species. The log names the broken file | Answered |
+| D437 | F2.5 | A `/reload` that changes `group_size_max` does not reach existing herds. When is it fixed? | Answered 2026-11-30 (lead): with F2.5 | Answered |
+| D438 | M0.B00, F2.1, F2.4 | How does the species data list prey? | Answered 2026-11-30 (lead): three lists, `prey_preferences` (clade to weight), `avoids` and `never_attacks`. Built before F2.1 or F2.4 reads them | Answered |
+| D439 | M0.B00, F1.3 | Which config file holds the Processor run time? | Answered 2026-11-30 (lead): the server file, which the server sends to clients, so every progress bar is correct. A look at the bar on a real client joins the dedicated-server check of the M3 exit gate | Answered |
+| D440 | F1.3 | At a very short run time the Processor's water steps can take the tank below zero or stall a paid run. When is it fixed? | Answered 2026-11-30 (lead): with F1.3 | Answered |
+| D441 | M0.B00 | Does an animal keep its day count and its dead state through a save and a load? | Answered 2026-11-30 (lead): yes. An animal that dies of hunger or thirst gets health 0, so it stays dead | Answered |
+| D442 | M0.B00 | When do drive keys, saved entities and species-named blocks and items get redirects for a renamed species? | Answered 2026-11-30 (lead): when a species is renamed | Answered |
+| D443 | M0.B00 | Does an animal keep the day's hunger and thirst times and its days without food and water through a relog? | Answered 2026-11-30 (lead): yes. It gets hungry and thirsty at the same times of day, and an unfed animal starves on the correct day | Answered |
+| D444 | F1.1 | How many fossil veins per chunk, and how large? | Answered 2026-11-30 (lead): start values as config keys. Veins per chunk: single ore 0.2, small cluster 0.1, skeleton cluster 0.05, amber 0.05. Blocks per vein: 1, 4, 15 and 3. The M1 playtest tunes them. Before it, an agent reports the fossil blocks per chunk of a test world | Answered |
+| D445 | F1.1 | Which piece weights and maxima do the six fossil sets use? | Answered 2026-11-30 (lead): the T. rex card values for all six species, as start values | Answered |
+| D446 | F1.1 | Which species have a pelvis piece before the artist draws a generic pelvis? | Answered 2026-11-30 (lead): every species, with weight 35 and maximum 1. The five other species share one pelvis sprite with the T. rex pelvis art, a placeholder until the artist draws one (D233). Hand and foot stay T. rex only | Answered |
+| D447 | F1.1 | Which `amber_weight` does each species have? | Answered 2026-11-30 (lead): 0.05 for all six | Answered |
+| D448 | F1.1 | A common biome tag can bring a biome with no Beta fossils into a group. Which biomes stay out? | Answered 2026-11-30 (lead): the deep dark, sulfur caves, snowy taiga, frozen river and grove, with the other biomes that have no Beta fossils | Answered |
+| D449 | F1.1 | Do fossils of different biome groups share a pouch stack? | Answered 2026-11-30 (lead): no. They stay in separate stacks | Answered |
+| D450 | F1.1, Art list | Who makes the Poor quality look? | Answered 2026-11-30 (lead): an agent, by code from the existing art: a recolour between the Fragmented and the Common looks, for every bone file. The lead checks it in game | Answered |
+| D451 | F1.1, Art list | Who makes the fossil pouch sprite? | Answered 2026-11-30 (lead): "agent makes it" and "artist makes it". Read as: an agent makes a 16 × 16 sprite now, and the Art list row stays open for the artist to replace it. The lead still confirms this reading | Answered |
+| D452 | F1.1, Art list | How is the amber ore layer cut? | Answered 2026-11-30 (lead): an agent keeps exactly the 77 amber pixels of the REPO ore texture. Every pixel with r = g = b becomes transparent. One layer serves stone, deepslate and sandstone | Answered |
+| D453 | F1.1 | How does the player put fossils into the pouch by hand? | Answered 2026-11-30 (lead): both ways: in the pouch screen, and with a bundle-style click of a fossil or amber on the pouch item in an inventory | Answered |
+| D454 | F1.1 | The T. rex tooth has no sprite. Is it in the T. rex fossil set? | Answered 2026-11-30 (lead): no, until its sprite exists. T. rex veins have no stone gaps | Answered |
+| D455 | F1.10 | What does the green status bar show? | Answered 2026-11-30 (lead): the green height is the stored energy, and a red tick at the top shows that the machine runs. The bar sits outside the left edge of every machine screen. An agent makes its sprites (D310) | Answered |
+| D456 | F1.10 | Where do the linked-machine tabs sit? | Answered 2026-11-30 (lead): in a row along the top-left outside edge, in chain order, with the 8 tab sprites of REPO `guis/tabs/` | Answered |
+| D457 | F1.10 | What does the tab of a far linked machine do? | Answered 2026-11-30 (lead): a machine more than 8 blocks away has an inactive tab with the tooltip "Too far" | Answered |
+| D458 | F1.10 | Who makes the power symbol? | Answered 2026-11-30 (lead): an agent makes the two icons, powered and unpowered (D310) | Answered |
+| D459 | F1.10 | What does the status panel draw on? | Answered 2026-11-30 (lead): an agent-made nine-slice frame sprite in the Sequencer style, not a code-drawn plate. The bars and the text sit on it | Answered |
+| D460 | F1.10 | What frame does the hover box draw? | Answered 2026-11-30 (lead): an agent-made frame sprite in the Sequencer style, not the vanilla tooltip frame | Answered |
+| D461 | F1.10 | What does a use on an unfinished machine do? | Answered 2026-11-30 (lead): no screen opens. The player sees "Add the <part> first" above the hotbar | Answered |
+| D462 | F1.10 | Do the shared sounds part placed, upgrade installed, power lost and power back play? | Answered 2026-11-30 (lead): none plays in F1.10. The base part plays the normal block place sound | Answered |
+| D463 | F1.10 | Which particle is the fault smoke? | Answered 2026-11-30 (lead): the vanilla `minecraft:large_smoke` | Answered |
+| D464 | F1.10 | Which key shows and hides the status display? | Answered 2026-11-30 (lead): a client key with no default binding | Answered |
 
 ---
 
@@ -7822,3 +7894,4 @@ This row comes from the Ice and Fire CE and Jupiter review (`reports/Ice and Fir
 - **2026-11-29 (dust ground factors):** D410 answered. F2.3: loose ground starts at 1.5 times the dust and hard ground at 0.5. Both are start values with no source, set in playtest.
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
+- **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.

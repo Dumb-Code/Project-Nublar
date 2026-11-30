@@ -28,10 +28,10 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 #### At a glance
 
 - **Learn where to dig.** Each species lies in its own biome groups and depth band. Deserts and badlands hold the most ore. Below y 35 the player finds only the Dilophosaurus.
-- **See before you break.** The ore shows the bone piece and its quality before the player breaks it.
+- **See before you break.** The ore shows the bone piece and its quality before the player breaks it. Each of the four qualities has its own look.
 - **One fossil per break.** Fortune can raise the quality by one tier. Silk Touch drops the ore block.
 - **Amber hides its species.** The amber item and its tube show "Unknown species". The species shows only when the Sequencer sequences the tube.
-- **Fossil pouch.** The pouch collects fossils and amber by itself as the player mines.
+- **Fossil pouch.** The pouch collects fossils and amber by itself as the player mines. The player also puts them in through the pouch screen, or with a click on the pouch as on a bundle.
 
 #### Differences from the 2022 video
 
@@ -43,6 +43,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - Fossil ore generates in stone, sandstone and deepslate.
 - Four forms: single ore, small cluster, skeleton cluster, digsite deposit.
+- Veins per chunk and blocks per vein start at: single ore 0.2 and 1, small cluster 0.1 and 4, skeleton cluster 0.05 and 15, amber 0.05 and 3. These are config values. The M1 playtest tunes them.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
@@ -55,20 +56,21 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - A species has a block for a piece only when the sprite of that piece exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. Each new sprite adds its block.
 - In a vein, each block rolls its own piece. If the vein's species has no block for that piece, the game skips that block, and the stone stays.
 - A vein never needs every piece. A vein never takes another species.
+- In Beta every piece of a species' fossil set has a block, so no Beta vein has a gap.
 
 | Species | Body plan | Pieces with a block |
 | --- | --- | --- |
 | Tyrannosaurus | Biped | Skull, arm, leg, neck, ribcage, tail, foot, hand, pelvis |
-| Velociraptor | Biped with sickle claw | Skull, arm, sickle-claw leg, neck, ribcage, tail |
-| Gallimimus | Biped | Skull, arm, leg, neck, ribcage, tail |
-| Dilophosaurus | Biped | Skull, arm, leg, neck, ribcage, tail |
-| Triceratops | Quadruped | Skull, quadruped leg, neck, ribcage, tail |
-| Brachiosaurus | Sauropod | Skull, quadruped leg, sauropod neck, ribcage, tail |
+| Velociraptor | Biped with sickle claw | Skull, arm, sickle-claw leg, neck, ribcage, tail, pelvis |
+| Gallimimus | Biped | Skull, arm, leg, neck, ribcage, tail, pelvis |
+| Dilophosaurus | Biped | Skull, arm, leg, neck, ribcage, tail, pelvis |
+| Triceratops | Quadruped | Skull, quadruped leg, neck, ribcage, tail, pelvis |
+| Brachiosaurus | Sauropod | Skull, quadruped leg, sauropod neck, ribcage, tail, pelvis |
 
 - **Skulls:** each species has its own skull sprite in fresh, fragmented and fossilized looks: `assets/sprites/fossils_bones/<species>/<species>_{fresh,fragmented,fossilized}_skull.png`. The T. rex folder is spelled `tyranosaurus`.
-- **Shared pieces:** the biped arm, biped leg, biped sickle-claw leg, quadruped leg, neck, sauropod neck, ribcage and tail, each in three looks. They are in `assets/sprites/fossils_bones/_common/` and in the mod folder `textures/block/fossil_overlay/common/`. The shared tail is in the mod folder only.
+- **Shared pieces:** the biped arm, biped leg, biped sickle-claw leg, quadruped leg, neck, sauropod neck, ribcage, tail and pelvis, each in three looks. They are in `assets/sprites/fossils_bones/_common/` and in the mod folder `textures/block/fossil_overlay/common/`. The shared tail is in the mod folder only. The shared pelvis uses the T. rex pelvis art as a placeholder.
 - **T. rex pieces:** the skull, foot, hand and pelvis are T. rex art in three looks, in the mod. The T. rex uses the shared arm, leg, neck, ribcage and tail.
-- **No sprite yet:** a generic pelvis, foot and spine, the T. rex tooth, the Velociraptor toe claw and the Triceratops horn. No species has a block for these pieces until the sprite exists (Art list → Fossils and amber).
+- **No sprite yet:** a generic pelvis of its own (the placeholder stands in), a generic foot and spine, the T. rex tooth, the Velociraptor toe claw and the Triceratops horn. Except for the pelvis, no species has a block for these pieces until the sprite exists (Art list → Fossils and amber).
 
 #### Drops
 
@@ -83,7 +85,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - **Special pieces:** the skull, the tooth and the claw. They have species art and give 1.5 × the DNA of a bone of the same quality (config value).
   - Special pieces serve DNA and trades only. No recipe uses them.
   - Other bones use generic art.
-- **Pelvis:** the T. rex has a pelvis piece with its own art. No generic pelvis sprite exists, so the other species have no pelvis piece until the artist draws one.
+- **Pelvis:** every species has a pelvis piece. The T. rex pelvis has its own art. The other five share one pelvis sprite, the T. rex art for now, until the artist draws a generic pelvis.
 - **Neck:** every species has a neck piece. The Brachiosaurus neck is the sauropod neck. A skeleton cluster can hold a neck.
 
 | Quality | Weight | DNA yield |
@@ -94,15 +96,16 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 | Pristine | 4 | 30% |
 
 - All weights and yields are config values.
+- An agent makes the Poor look by code, from the Fragmented and Common looks. The lead checks it in game.
 
 #### Amber
 
-- **Ore look:** each amber ore shows its own host stone (stone, deepslate or sandstone) with a see-through amber layer on top. The layer holds the amber flecks of the assets-repo ore texture `amber_ore.png`.
+- **Ore look:** each amber ore shows its own host stone (stone, deepslate or sandstone) with a see-through amber layer on top. The layer holds the amber flecks of the assets-repo ore texture `amber_ore.png`. An agent cuts the layer: exactly the 77 amber pixels stay.
 - Amber ore drops an amber item. The item shows "Unknown species".
 - The tube that the Fossil Processor makes from amber also hides the species. Sequencing reveals the species on the drive entry (F1.4).
 - Beta has no Identification Tag.
 - Amber has a random DNA yield from 0 to 80%, and no quality.
-- The species rolls at the end of processing, from the species valid at its depth and biome.
+- The species rolls at the end of processing, from the species valid at its depth and biome. Every Beta species has the amber weight 0.05.
 
 #### DNA labels
 
@@ -114,7 +117,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 #### Rarity
 
 - Rarity = ore rarity × period rarity × species share × piece share × quality share.
-- Example: a pristine T. rex skull is about 1 in 200 T. rex ores.
+- Example: with the card's weights (skull 25 of 250), a pristine T. rex skull is about 1 in 200 T. rex ores. With the Beta set (25 of 345) it is 1 in 273.
 - Species share: an equal share for each species that is valid at that depth and biome.
 - Period rarity: Cretaceous 2.95, Jurassic 2.8. These are the example values of the periods table.
 - If no species is valid for a depth and biome, no fossil ore generates there.
@@ -135,20 +138,20 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 
 - The T. rex band, y 40 to 75, is fixed. The other Cretaceous bands spread around it by age: an older species lies deeper.
 - The Dilophosaurus is the only Beta fossil in deepslate. From y 30 to 35, no Beta fossil generates.
-- Biome groups use vanilla biomes. Biome tags let modded biomes join a group:
+- Biome groups list vanilla biomes, and each group also takes the matching common biome tag, so modded biomes join:
   - Desert: desert. Badlands: badlands, eroded badlands, wooded badlands. Plains: plains, sunflower plains.
   - Forest: forest, flower forest, birch forest, old growth birch forest, dark forest, pale garden.
   - Taiga: taiga, old growth pine taiga, old growth spruce taiga.
   - Hills: windswept hills, windswept gravelly hills, windswept forest, meadow, cherry grove, stony peaks.
   - Swamp: swamp, mangrove swamp. River: river. Caves: dripstone caves, lush caves.
-- No Beta fossils: jungle, savanna, snowy biomes, ocean and beach, stony shore, mushroom fields, deep dark.
+- No Beta fossils: jungle, savanna, snowy biomes (snowy taiga, grove, frozen river and the others), ocean and beach, stony shore, mushroom fields, deep dark, sulfur caves. These stay out also when a common tag lists them.
 
 #### Fossil pouch
 
 - 27 slots.
 - It picks up fossils and amber by itself from any inventory slot.
-- It merges equal fossils (same species, piece and quality) into one stack.
-- The player can put fossils and amber into the pouch by hand. The pouch refuses all other items.
+- It merges equal fossils (same species, piece, quality and biome group) into one stack. Fossils of different biome groups stay apart.
+- The player can put fossils and amber into the pouch by hand, in two ways: in the pouch screen, or by a click on the pouch item with the fossil on the cursor, as with a vanilla bundle. The pouch refuses all other items.
 - Use the pouch on a Fossil Processor to move its fossils into the Processor's input. Hoppers feed the Processor directly, not the pouch, because the pouch is an item and not a block.
 - **Screen:** a 3 × 9 grid like a vanilla chest (proposal, lead decides). The player takes fossils out and puts fossils in.
 
@@ -162,13 +165,13 @@ See Art list → Fossils and amber (ore overlays, fossil and amber sprites, pelv
 
 #### Today in the code
 
-- Fossil veins generate in stone at y 37 to 59 under every overworld biome. The deepslate vein never places (its height band is above the deepslate layer), the sandstone vein almost never places, and the fossil config's biome list is not read. Fossil blocks exist for two species, drops are broken, and fossils hold 0% DNA.
-- No pouch or DNA labels.
+- Fossil veins generate for the Cretaceous only, at y 40 to 56, under every overworld biome. Fossil blocks exist for the T. rex only. Fossils hold the DNA yield of their quality.
+- No pouch and no DNA state labels.
 - Amber ore blocks exist, but nothing places them in the world. Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite on every face.
 
 **Engineering:** backlog F1.1.
 
-**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer cut from the assets-repo ore texture.
+**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece, with the T. rex art as a placeholder for the other five. No tooth in the T. rex set. An agent makes the Poor look by code. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Amber weight 0.05 for all. Pouch: bundle-style click, stacks by biome group, agent-made sprite. Start values for veins per chunk and blocks per vein. Biomes with no Beta fossils stay out when a common tag lists them.
 
 ---
 
@@ -1207,6 +1210,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### Building
 
 - Each machine is built from crafted parts in a set order, by right-clicking each part onto the machine. Each placed part shows as a bone of the current model.
+- An unfinished machine opens no screen. A use shows "Add the <part> first" above the hotbar.
 - Orders per machine are in F1.3, F1.4, F1.7 and F1.8.
 - Part names follow the video: Base, Needle, Platform, Body (Egg Printer). They do not use the design doc's Chassis, Lid, Printer Frame and Dome.
 - **Creative items.** The Processor, the Sequencer, the Egg Printer and the Incubator each have two creative-only items. Each item places the whole machine.
@@ -1248,17 +1252,19 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### Screen
 
 - **Tabs.** Tabs link the screens of linked machines. Linked machines are all machines on one conduit or generator network. The screen stays open on a switch.
-- **Tab icons.** Bone (Processor), DNA (Sequencer), egg (Egg Printer), nest (Incubator). Each has an active and an inactive look.
-- **Tab position.** Not set. A row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (proposal, lead decides).
-- **Status bar.** The green bar on the left of every machine screen (video 1:07, 2:53, 11:38, 12:50). Its meaning is not stated. It shows stored energy, and the red tick shows "running" (proposal, lead decides).
+- **Tab icons.** Bone (Processor), DNA (Sequencer), egg (Egg Printer), nest (Incubator). Each has an active and an inactive look. The 8 tab sprites exist in the assets repo.
+- **Tab position.** A row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs.
+- **Far tab.** A linked machine more than 8 blocks away has an inactive tab with the tooltip "Too far".
+- **Status bar.** The green bar outside the left edge of every machine screen (video 1:07, 2:53, 11:38, 12:50). The green height is the stored energy. A red tick at the top shows that the machine runs.
 - **Vanilla behaviour.** The world behind darkens like vanilla screens. Screens survive a window resize. Shift-click works.
-- **Hover box.** Looking at a machine for a quarter second shows a small box near the crosshair, for example "Working 42 %" or the fault. It also lists the installed upgrades.
+- **Hover box.** Looking at a machine for a quarter second shows a small box near the crosshair, for example "Working 42 %" or the fault. It also lists the installed upgrades. The box has a Nublar frame in the Sequencer style, not the vanilla tooltip frame.
 - **Status display.** A panel floats above each machine.
   - It has one progress bar per task: processing, sequencing, synthesis, printing. The Incubator has one bar per egg.
   - A dot at the left of the panel shows powered or unpowered.
+  - The panel has a Nublar frame in the Sequencer style. The bars and the text sit on it.
   - The panel shows within 8 blocks of the player. The range is a client config value.
-  - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player.
-- **Power symbol.** The machine itself shows the same powered or unpowered symbol as the panel dot.
+  - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player. The key has no default binding.
+- **Power symbol.** The machine itself shows the same powered or unpowered symbol as the panel dot. The two icons differ in shape, not only in colour.
 - **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites in the Sequencer style: slanted cyan and dark-blue bars.
   - A button takes the 45° tab shape of the Sequencer frame, or 45° cut corners. No widget has round ends.
   - Until that art exists, sliders and dropdown arrows use the vanilla 26.2 sprites, and buttons and text boxes use plain code-drawn frames.
@@ -1267,7 +1273,8 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 - A stopped machine shows a warning tab with the reason: no power, no input, output full, wrong filter, no plant matter, no egg, species missing.
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
-- **Power loss.** 3 smoke puffs over 1 s and a dark model. One puff when it starts again.
+- **Several faults.** The hover box and the status panel show the first in this order: no power, then setup (species missing, wrong filter), then input (no input, no plant matter, no egg), then output full.
+- **Power loss.** 3 puffs of vanilla large smoke over 1 s and a dark model. One puff when it starts again.
 - The working look stops 3 s after work stops.
 - **Powered glow.** On the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions glow: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
   - They light whenever the machine has power. They animate while the machine works.
@@ -1285,12 +1292,12 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Sounds
 
-- Part placed, upgrade installed, power lost, power back (proposal, lead decides).
+- No shared machine sound: no sound for a placed part, an installed upgrade, a power loss or a power return. The base part plays the normal block place sound.
 - Tab switch: vanilla click.
 
 #### Art needed
 
-See Art list → Screens (GUI) (linked-machine tabs, pop-up slot dialog, status bar), Machine shared parts (power symbol), Lab items (machine part sprites), the Nublar widget kit (Machine shared parts), and the glow mask of each machine.
+See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, warning tab, status bar, power symbol, status panel, hover box frame, the Nublar widget kit), Lab items (machine part sprites), and the glow mask of each machine.
 
 #### Today in the code
 
@@ -1300,7 +1307,7 @@ See Art list → Screens (GUI) (linked-machine tabs, pop-up slot dialog, status 
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen.
+**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
 
 ---
 
