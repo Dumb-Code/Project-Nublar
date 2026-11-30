@@ -104,5 +104,5 @@ This page lists the ids only.
 
 - A TOML number outside its range becomes the nearest end of the range.
 - A TOML value of the wrong type becomes the default.
-- A broken species file is left out. The server log gets one error line that names the file.
+- A broken species file in a data pack takes the values of the mod's built-in file with the same name. A file that is not valid JSON is a broken file too. On each load, the server log gets one error line that names the broken file. A broken file with no built-in file is left out: only the `projectnublar` namespace has built-in files. A broken file is also left out when its built-in file fails too, or when another file for the same entity type loaded.
 - A species uses the fallback values only when no file for its entity type loaded. The first time the game reads that species after the load, the log gets one warning that names the species. The main fallback values are max health 200, attack damage 5, defense 2, speed 0.5, energy 200, hunger 100 and thirst 100, a group size of 1, active by day (diurnal), and no diet.

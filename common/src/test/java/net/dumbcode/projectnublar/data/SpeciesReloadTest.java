@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -27,13 +29,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link SpeciesReloadListener#decodeAll} and {@link SpeciesRegistry} (engineering backlog M0.B00
- * "Species data" and "Validation"): a broken species file is left out with one log line that
- * names it, the other files load, and a type with no record gets {@link SpeciesData#FALLBACK}.
- * The unit tests have only vanilla entity types, so the files name vanilla ones.
+ * "Species data" and "Validation"): a broken species file takes the mod's built-in file with the
+ * same id, or is left out when there is none, with one log line that names it; the other files
+ * load, and a type with no record gets {@link SpeciesData#FALLBACK}. The unit tests have only
+ * vanilla entity types, so the files name vanilla ones.
  */
 class SpeciesReloadTest {
     private static final Identifier COW_FILE = Constants.modLoc("cow");
     private static final Identifier SHEEP_FILE = Constants.modLoc("sheep");
+    private static final Identifier FIRST_COW_FILE = Constants.modLoc("a_cow");
+    private static final Identifier SECOND_COW_FILE = Constants.modLoc("b_cow");
 
     @BeforeAll
     static void bootstrap() {
@@ -48,11 +53,37 @@ class SpeciesReloadTest {
         return json;
     }
 
-    /** {@code files} decoded against the vanilla entity registry; each line goes to {@code log}. */
-    private static Map<EntityType<?>, SpeciesData> decode(Map<Identifier, JsonElement> files,
-                                                          List<String> log) {
-        return SpeciesReloadListener.decodeAll(files, BuiltInRegistries.ENTITY_TYPE::getOptional,
-                log::add);
+    /** A cow file that passes every check, with {@code clade} to tell it apart. */
+    private static JsonObject cowFile(String clade) {
+        JsonObject json = speciesFile("minecraft:cow");
+        json.addProperty("clade", clade);
+        return json;
+    }
+
+    /** A cow file that breaks a value rule: the group's minimum is above its maximum. */
+    private static JsonObject brokenCowFile() {
+        JsonObject json = speciesFile("minecraft:cow");
+        json.getAsJsonObject("group").addProperty("group_size_min", 7);
+        json.getAsJsonObject("group").addProperty("group_size_max", 3);
+        return json;
+    }
+
+    /** Built-in files that hold only {@code json}, under the file id {@code fileId}. */
+    private static Function<Identifier, Optional<JsonElement>> builtIn(Identifier fileId,
+                                                                       JsonElement json) {
+        return id -> id.equals(fileId) ? Optional.of(json) : Optional.empty();
+    }
+
+    /**
+     * {@code files} decoded against the vanilla entity registry, with {@code builtInFiles} as the
+     * mod's built-in files; each line goes to {@code log}.
+     */
+    private static Map<EntityType<?>, SpeciesData> decode(
+            Map<Identifier, JsonElement> files,
+            Function<Identifier, Optional<JsonElement>> builtInFiles,
+            List<String> log) {
+        return SpeciesReloadListener.decodeAll(files, builtInFiles,
+                BuiltInRegistries.ENTITY_TYPE::getOptional, log::add);
     }
 
     /** The one line of {@code log}, after a check that it starts with the left-out prefix. */
@@ -71,7 +102,8 @@ class SpeciesReloadTest {
         List<String> log = new ArrayList<>();
 
         Map<EntityType<?>, SpeciesData> loaded = decode(
-                Map.of(COW_FILE, speciesFile("minecraft:cow"), SHEEP_FILE, sheep), log);
+                Map.of(COW_FILE, speciesFile("minecraft:cow"), SHEEP_FILE, sheep),
+                id -> Optional.empty(), log);
 
         assertEquals(Set.of(EntityTypes.COW), loaded.keySet(), "the good file still loads");
         assertEquals(Identifier.withDefaultNamespace("cow"),
@@ -88,7 +120,8 @@ class SpeciesReloadTest {
         cow.getAsJsonObject("stats").addProperty("health_regen_ticks_per_halfheart", 15);
         List<String> log = new ArrayList<>();
 
-        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, cow), log);
+        Map<EntityType<?>, SpeciesData> loaded =
+                decode(Map.of(COW_FILE, cow), id -> Optional.empty(), log);
 
         assertEquals(Map.of(), loaded);
         String line = onlyLeftOutLine(log, COW_FILE);
@@ -100,7 +133,8 @@ class SpeciesReloadTest {
         List<String> log = new ArrayList<>();
 
         Map<EntityType<?>, SpeciesData> loaded = decode(
-                Map.of(COW_FILE, speciesFile("minecraft:not_an_entity")), log);
+                Map.of(COW_FILE, speciesFile("minecraft:not_an_entity")), id -> Optional.empty(),
+                log);
 
         assertEquals(Map.of(), loaded);
         String line = onlyLeftOutLine(log, COW_FILE);
@@ -117,7 +151,8 @@ class SpeciesReloadTest {
         cow.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("desert", 45.5);
         List<String> log = new ArrayList<>();
 
-        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, cow), log);
+        Map<EntityType<?>, SpeciesData> loaded =
+                decode(Map.of(COW_FILE, cow), id -> Optional.empty(), log);
 
         assertEquals(Map.of(), loaded);
         String line = onlyLeftOutLine(log, COW_FILE);
@@ -131,7 +166,8 @@ class SpeciesReloadTest {
         cow.getAsJsonObject("stats").addProperty("max_health", "35");
         List<String> log = new ArrayList<>();
 
-        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, cow), log);
+        Map<EntityType<?>, SpeciesData> loaded =
+                decode(Map.of(COW_FILE, cow), id -> Optional.empty(), log);
 
         assertEquals(Map.of(), loaded);
         String line = onlyLeftOutLine(log, COW_FILE);
@@ -145,7 +181,7 @@ class SpeciesReloadTest {
         cow.addProperty("clade", 5);
         List<String> log = new ArrayList<>();
 
-        decode(Map.of(COW_FILE, cow), log);
+        decode(Map.of(COW_FILE, cow), id -> Optional.empty(), log);
 
         String line = onlyLeftOutLine(log, COW_FILE);
         assertTrue(line.contains("clade: Not a string: 5"), line);
@@ -168,12 +204,110 @@ class SpeciesReloadTest {
         files.put(first, firstFile);
         List<String> log = new ArrayList<>();
 
-        Map<EntityType<?>, SpeciesData> loaded = decode(files, log);
+        Map<EntityType<?>, SpeciesData> loaded = decode(files, id -> Optional.empty(), log);
 
         assertEquals(Set.of(EntityTypes.COW), loaded.keySet());
         assertEquals(Optional.of("first"), loaded.get(EntityTypes.COW).clade());
         String line = onlyLeftOutLine(log, second);
         assertTrue(line.contains(first.toString()), line);
+    }
+
+    @Test
+    void aBrokenFileTakesTheBuiltInFile() {
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, brokenCowFile()),
+                builtIn(COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Set.of(EntityTypes.COW), loaded.keySet());
+        assertEquals(Optional.of("built_in"), loaded.get(EntityTypes.COW).clade());
+        assertEquals(1, log.size(), "one line per broken file: " + log);
+        String line = log.getFirst();
+        assertTrue(line.startsWith("Species file projectnublar:cow is broken: "), line);
+        assertTrue(line.contains("field=group.group_size_min value=7"), line);
+        assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
+    }
+
+    @Test
+    void aFileThatIsNotJsonTakesTheBuiltInFile() {
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, JsonNull.INSTANCE),
+                builtIn(COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Set.of(EntityTypes.COW), loaded.keySet());
+        assertEquals(Optional.of("built_in"), loaded.get(EntityTypes.COW).clade());
+        assertEquals(1, log.size(), "one line per broken file: " + log);
+    }
+
+    @Test
+    void aBrokenBuiltInFileLeavesTheFileOut() {
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, brokenCowFile()),
+                builtIn(COW_FILE, brokenCowFile()), log);
+
+        assertEquals(Map.of(), loaded);
+        String line = onlyLeftOutLine(log, COW_FILE);
+        assertTrue(line.contains("the mod's built-in file also failed: "), line);
+    }
+
+    @Test
+    void aBuiltInFileNeverReplacesAFileThatLoaded() {
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(
+                Map.of(FIRST_COW_FILE, cowFile("pack"), SECOND_COW_FILE, brokenCowFile()),
+                builtIn(SECOND_COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Optional.of("pack"), loaded.get(EntityTypes.COW).clade());
+        String line = onlyLeftOutLine(log, SECOND_COW_FILE);
+        assertTrue(line.contains(FIRST_COW_FILE.toString()), line);
+    }
+
+    /**
+     * The broken file comes first by file id. Its built-in file still must not take the type of
+     * the valid data pack file that comes after it.
+     */
+    @Test
+    void aBuiltInFileNeverTakesTheTypeOfALaterFile() {
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(
+                Map.of(FIRST_COW_FILE, brokenCowFile(), SECOND_COW_FILE, cowFile("pack")),
+                builtIn(FIRST_COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Optional.of("pack"), loaded.get(EntityTypes.COW).clade());
+        String line = onlyLeftOutLine(log, FIRST_COW_FILE);
+        assertTrue(line.contains(SECOND_COW_FILE.toString()), line);
+    }
+
+    /** Vanilla leaves out a file with a JSON syntax error; its listed id must still be broken. */
+    @Test
+    void aListedFileThatDidNotParseCountsAsBroken() {
+        Map<Identifier, JsonElement> unparsed =
+                SpeciesReloadListener.withUnreadableFiles(Map.of(), List.of(COW_FILE));
+        assertEquals(Map.of(COW_FILE, JsonNull.INSTANCE), unparsed);
+
+        JsonObject sheep = speciesFile("minecraft:sheep");
+        Map<Identifier, JsonElement> parsed = SpeciesReloadListener.withUnreadableFiles(
+                Map.of(SHEEP_FILE, sheep), List.of(SHEEP_FILE, COW_FILE));
+        assertSame(sheep, parsed.get(SHEEP_FILE));
+        assertEquals(JsonNull.INSTANCE, parsed.get(COW_FILE));
+    }
+
+    @Test
+    void theShippedBuiltInFileIsFound() {
+        Optional<JsonElement> velociraptor =
+                SpeciesReloadListener.builtInFile(Constants.modLoc("velociraptor"));
+
+        assertTrue(velociraptor.isPresent(), "the mod jar ships species/velociraptor.json");
+        assertEquals(35, velociraptor.get().getAsJsonObject().getAsJsonObject("stats")
+                .get("max_health").getAsInt());
+        assertEquals(Optional.empty(),
+                SpeciesReloadListener.builtInFile(Constants.modLoc("no_such_species")));
+        assertEquals(Optional.empty(), SpeciesReloadListener.builtInFile(
+                Identifier.fromNamespaceAndPath("otherpack", "velociraptor")));
     }
 
     @Test
