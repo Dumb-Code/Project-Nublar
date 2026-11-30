@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
+import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.network.NublarPayloads;
@@ -27,10 +28,10 @@ import net.neoforged.fml.config.ModConfig;
 
 /**
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
- * both sides and registers what NeoForge registers through its events: the config files, entity
- * attributes, the fossil veins, the serverbound payloads, the recipe sync and the wire-spool
- * repair, plus the Fabric-only Team Reborn Energy switch. The client entry point is
- * {@code ProjectNublarClientFabric}.
+ * both sides and registers what NeoForge registers through its events: the config files, the
+ * data-load condition type, entity attributes, the fossil veins, the serverbound payloads, the
+ * recipe sync and the wire-spool repair, plus the Fabric-only Team Reborn Energy switch. The
+ * client entry point is {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
 
@@ -58,6 +59,7 @@ public class ProjectNublarFabric implements ModInitializer {
                 NublarConfig.COMMON_SPEC, NublarConfig.COMMON_FILE);
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.SERVER,
                 NublarConfig.SERVER_SPEC, NublarConfig.SERVER_FILE);
+        FeatureEnabledCondition.register();
         EntityInit.attributeSuppliers.forEach(
                 p -> FabricDefaultAttributeRegistry.register(p.entityTypeSupplier().get(), p.factory().get().build()));
         FOSSIL_VEINS.forEach(vein -> BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_OVERWORLD),

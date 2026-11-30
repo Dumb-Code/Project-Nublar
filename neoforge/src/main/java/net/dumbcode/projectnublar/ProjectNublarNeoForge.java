@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar;
 
+import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
@@ -29,16 +30,18 @@ public class ProjectNublarNeoForge {
 
     /**
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
-     * themselves), registers SmartBrainLib's sensor types and the common and server config files,
-     * and adds the data generation listener.
+     * themselves), registers SmartBrainLib's sensor types, the data-load condition type and the
+     * common and server config files, and adds the data generation listener.
      *
-     * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client}, so the data
-     *                  generation listener is added to it
+     * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client} and the
+     *                  registry events, so the data generation listener and the condition type's
+     *                  deferred register attach to it
      * @param container this mod's container, which owns the config files
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
         SensorTypesInit.init();
+        FeatureEnabledCondition.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
                 NublarConfig.COMMON_FILE);
         container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,

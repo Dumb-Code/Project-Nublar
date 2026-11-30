@@ -60,6 +60,8 @@ public final class GameTestInit {
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",
                 () -> MachineGameTests::generatorOnPartFillsEachMachine);
+        TEST_FUNCTIONS.register("featureoffrecipedoesnotload",
+                () -> MachineGameTests::featureOffRecipeDoesNotLoad);
     }
 
     private GameTestInit() {

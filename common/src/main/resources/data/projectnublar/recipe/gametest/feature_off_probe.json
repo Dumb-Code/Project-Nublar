@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "projectnublar:feature_enabled",
+      "feature": "gametest_never"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "projectnublar:feature_enabled",
+      "feature": "gametest_never"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:barrier"
+  ],
+  "result": {
+    "id": "minecraft:barrier"
+  }
+}

@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
@@ -1023,12 +1024,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * At cooldown 0 the (gender == 1) partner with a mate attempts breeding; the counter then
-     * counts up to 2000 before resetting to 0.
+     * counts up to 2000 before resetting to 0. Does nothing while the breeding switch
+     * ({@link NublarFeatures#breeding()}) is off.
      *
      * <p>TODO(BUG): the initiator check uses {@code getDinoGender() == 1.0F} while other code
      * treats 2.0 as male and offspring can only roll gender 1.
      */
     private void tickBreedingCooldown() {
+        if (!NublarFeatures.breeding()) {
+            return;
+        }
         if(this.breedingCoolDown == 0){
             if(this.getDinoGender() == 1.0F && this.hasMate()) {
                 this.tryBreedWithMate();
@@ -1462,8 +1467,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.isMate(otherAnimal.getUUID());
     }
 
+    /** Only an adult can breed, and only while the breeding switch is on. */
     @Override
     public boolean canBreed() {
+        if (!NublarFeatures.breeding()) {
+            return false;
+        }
         return !this.isDinoBaby() && !this.isJuvanile() && !this.isSubAdult();
     }
 
@@ -1535,8 +1544,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return super.mobInteract(player, hand);
     }
 
+    /**
+     * Returns whether two dinosaurs can become mates: the breeding switch is on, both are living
+     * adults without a mate, and their genders differ.
+     *
+     * @param pDinosaur the dinosaur that looks for a mate
+     * @param pMate     the candidate mate
+     * @return {@code true} when the two can become mates
+     */
     public boolean canMateWith(Dinosaur pDinosaur, Dinosaur pMate){
-
+        if (!NublarFeatures.breeding()) {
+            return false;
+        }
         if(pDinosaur.isDinoBaby() || pMate.isDinoBaby()){
             return false;
         }if(pDinosaur.isJuvanile() || pMate.isJuvanile()){
