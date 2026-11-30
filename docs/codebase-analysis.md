@@ -200,7 +200,7 @@ Regressions on this branch:
 Bugs in the new worldgen:
 
 - The quality roll has no `break` (`J/worldgen/FossilFeature.java:208-215`) `[v]`. After the total decreases to zero, each later entry also matches. The last map entry always wins.
-- The rarity test is `nextDouble() < 1.0 / chance` (`FossilRarityFilter.java:34`). The default `chance` is 0.4 or 0.5 (`FossilsConfig.java:86-98`) `[v]`. The right side is 2 or more, so the test always passes. On 26.2, the test is `roll < chance` (`J/worldgen/FossilRolls.java:72`). With the defaults 0.4 and 0.5 in `NublarConfig`, 26.2 does not have this bug.
+- The rarity test is `nextDouble() < 1.0 / chance` (`FossilRarityFilter.java:34`). The default `chance` is 0.4 or 0.5 (`FossilsConfig.java:86-98`) `[v]`. The right side is 2 or more, so the test always passes. On 26.2, the test is `roll < chance` (`J/worldgen/FossilRolls.java:72`). 26.2 does not have this bug. A vein passes with the probability `rarity_mod`, which has the default 0.4 or 0.5.
 - The feature uses `new Random()` and not the worldgen random source.
 - The feature prints with `System.err.println` for each block (`FossilFeature.java:168`).
 - The default `biped` set lists `spine`. No registered piece has that name (`FossilsConfig.java:70`). On 26.2, the default `biped` set is `ribcage`, `bipedal_arm`, `bipedal_leg`, `tail` and `neck` (`J/config/NublarConfig.java:364`). The spec refuses a name that is not a piece.
@@ -282,7 +282,7 @@ The legacy branch `1.20.1` used these tools:
 - **Platform layer.** On 26.2, `J/platform/Services.java` loads `IPlatformHelper` and `PlatformNetwork` through `ServiceLoader`. `IPlatformHelper` covers the platform checks, the two menu types, `openMenu`, `insertEnergy`, the reload-listener registration and the entity data serializers.
 - **SmartBrainLib sensors.** On 26.2, `J/registry/SensorTypesInit.java:29` registers the three sensor types through SmartBrainLib's platform service (`SBLConstants.PLATFORM`). SmartBrainLib 2 has no `SBLLoader`. The sensor ids stay in the `smartbrainlib` namespace, as on 1.20.1.
 - **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 4 payloads. Three go from client to server. One goes from server to client: `SpeciesSyncPayload`. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types in one class. The client handler of `SpeciesSyncPayload` is in the client class of each loader.
-- **Packet names.** The packets are `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket` and `UpdateIncubatorPacket`.
+- **Packet names.** The client-to-server packets are `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket` and `UpdateIncubatorPacket`.
 - **Config.** On 26.2, `J/config/NublarConfig.java` defines two loader configs. `config/projectnublar-common.toml` has the type COMMON. `config/projectnublar-server.toml` has the type SERVER, and the server sends it to clients. [config-reference.md](config-reference.md) lists their keys. `J/config/NublarFeatures.java` holds the breeding switch. Datapack JSON is in `R/data/projectnublar/species/` and `R/data/projectnublar/diet/`. Datagen writes the gene data JSON to `G/data/minecraft/gene_data/`.
 - **Reload listeners.** On 26.2, three reload listeners in `J/data` read that JSON: gene data, diet and species. `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service.
 - **Mixins.** On 26.2, the mod has no mixins. M0.P2 removed every mixin and every mixin config.
