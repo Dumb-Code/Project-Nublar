@@ -21,12 +21,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.ExtraCodecs;
@@ -60,6 +62,11 @@ import org.jetbrains.annotations.Nullable;
  * listener lists the folder again to find it ({@link #withUnreadableFiles}), so the log has
  * vanilla's line and one line from this listener.
  *
+ * <p>A file that the loader skipped by its load conditions ({@code neoforge:conditions},
+ * {@code fabric:load_conditions}) is not broken. It is also missing from that map, but it parses
+ * as JSON, so this listener logs nothing for it and loads no built-in file because of it. Its
+ * species takes another file for its entity type, or the fallback of {@link SpeciesRegistry}.
+ *
  * <p>The listener reads no other listener's data, so the order in which a loader runs the
  * listeners does not matter. Vanilla scans the files on a worker thread and calls {@link #apply}
  * on the thread that drives the load; {@link SpeciesRegistry#replace} is safe from any thread.
@@ -84,11 +91,13 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             Map<Identifier, JsonElement> files,
             ResourceManager resourceManager,
             ProfilerFiller profiler) {
-        List<Identifier> listedFileIds = new ArrayList<>();
-        for (Identifier location : FILE_TO_ID.listMatchingResources(resourceManager).keySet()) {
-            listedFileIds.add(FILE_TO_ID.fileToId(location));
+        Map<Identifier, Resource> listedFiles = new HashMap<>();
+        for (Map.Entry<Identifier, Resource> entry
+                : FILE_TO_ID.listMatchingResources(resourceManager).entrySet()) {
+            listedFiles.put(FILE_TO_ID.fileToId(entry.getKey()), entry.getValue());
         }
-        Map<Identifier, JsonElement> allFiles = withUnreadableFiles(files, listedFileIds);
+        Map<Identifier, JsonElement> allFiles = withUnreadableFiles(files, listedFiles.keySet(),
+                fileId -> parsesAsJson(listedFiles.get(fileId)));
         Map<EntityType<?>, SpeciesData> loaded = decodeAll(allFiles,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
                 ERROR_LOG);
@@ -99,21 +108,38 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
 
     /**
      * Returns {@code files} plus {@link JsonNull#INSTANCE} for each listed file id that
-     * {@code files} does not hold: a file that vanilla could not parse as JSON. {@link #decodeAll}
-     * reports such an element as "the file is not a JSON object".
+     * {@code files} does not hold and that does not parse as JSON: a file that vanilla could not
+     * parse. {@link #decodeAll} reports such an element as "the file is not a JSON object". A
+     * listed file that parses but is not in {@code files} was skipped by its load conditions; it
+     * stays out.
      *
-     * @param files         the files that vanilla parsed, by file id
+     * @param files         the files that the loader's scan kept, by file id
      * @param listedFileIds the file ids of every file in the folder
+     * @param parsesAsJson  whether the file of a listed file id parses as JSON
      * @return the files with the unreadable ones added; unmodifiable
      */
     static Map<Identifier, JsonElement> withUnreadableFiles(
             Map<Identifier, JsonElement> files,
-            Collection<Identifier> listedFileIds) {
+            Collection<Identifier> listedFileIds,
+            Predicate<Identifier> parsesAsJson) {
         Map<Identifier, JsonElement> allFiles = new HashMap<>(files);
         for (Identifier fileId : listedFileIds) {
-            allFiles.putIfAbsent(fileId, JsonNull.INSTANCE);
+            if (!files.containsKey(fileId) && !parsesAsJson.test(fileId)) {
+                allFiles.put(fileId, JsonNull.INSTANCE);
+            }
         }
         return Map.copyOf(allFiles);
+    }
+
+    /** Returns whether {@code resource} parses as JSON with the parser of vanilla's scan. */
+    private static boolean parsesAsJson(Resource resource) {
+        try (Reader reader = resource.openAsReader()) {
+            StrictJsonParser.parse(reader);
+            return true;
+        } catch (IllegalArgumentException | IOException | JsonParseException _) {
+            // The same exceptions as vanilla's scan, which has logged this file's error already.
+            return false;
+        }
     }
 
     /**

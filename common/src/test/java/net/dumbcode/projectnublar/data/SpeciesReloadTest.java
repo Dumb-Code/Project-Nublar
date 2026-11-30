@@ -238,6 +238,10 @@ class SpeciesReloadTest {
         assertEquals(Set.of(EntityTypes.COW), loaded.keySet());
         assertEquals(Optional.of("built_in"), loaded.get(EntityTypes.COW).clade());
         assertEquals(1, log.size(), "one line per broken file: " + log);
+        String line = log.getFirst();
+        assertTrue(line.startsWith(
+                "Species file projectnublar:cow is broken: the file is not a JSON object"), line);
+        assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
     }
 
     @Test
@@ -285,15 +289,34 @@ class SpeciesReloadTest {
     /** Vanilla leaves out a file with a JSON syntax error; its listed id must still be broken. */
     @Test
     void aListedFileThatDidNotParseCountsAsBroken() {
-        Map<Identifier, JsonElement> unparsed =
-                SpeciesReloadListener.withUnreadableFiles(Map.of(), List.of(COW_FILE));
+        Map<Identifier, JsonElement> unparsed = SpeciesReloadListener.withUnreadableFiles(
+                Map.of(), List.of(COW_FILE), id -> false);
         assertEquals(Map.of(COW_FILE, JsonNull.INSTANCE), unparsed);
 
         JsonObject sheep = speciesFile("minecraft:sheep");
         Map<Identifier, JsonElement> parsed = SpeciesReloadListener.withUnreadableFiles(
-                Map.of(SHEEP_FILE, sheep), List.of(SHEEP_FILE, COW_FILE));
+                Map.of(SHEEP_FILE, sheep), List.of(SHEEP_FILE, COW_FILE), id -> false);
         assertSame(sheep, parsed.get(SHEEP_FILE));
         assertEquals(JsonNull.INSTANCE, parsed.get(COW_FILE));
+    }
+
+    /**
+     * A loader leaves out a file whose load conditions are not met ({@code neoforge:conditions},
+     * {@code fabric:load_conditions}). The file is valid JSON, so it is not broken: no line, and
+     * its built-in file does not load because of it.
+     */
+    @Test
+    void aListedFileSkippedByItsConditionsIsNotBroken() {
+        Map<Identifier, JsonElement> skipped = SpeciesReloadListener.withUnreadableFiles(
+                Map.of(), List.of(COW_FILE), id -> true);
+        assertEquals(Map.of(), skipped);
+
+        List<String> log = new ArrayList<>();
+        Map<EntityType<?>, SpeciesData> loaded =
+                decode(skipped, builtIn(COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Map.of(), loaded);
+        assertEquals(List.of(), log);
     }
 
     @Test
