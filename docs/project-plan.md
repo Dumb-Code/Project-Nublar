@@ -22,7 +22,7 @@ flowchart LR
 
 | Milestone | When it ends, the player can | Features | Art: done · to check · to import or export · missing | Status |
 | --- | --- | --- | --- | --- |
-| M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | In progress: M0.P0, M0.P1 and M0.P2 are merged. M0.B00 is in work (tasks 0 to 5, 8 and 9 of 12 done) |
+| M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | In progress: M0.P0, M0.P1 and M0.P2 are merged. M0.B00 is in work (tasks 0 to 6, 8 and 9 of 12 done) |
 | M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 49 · 13 · 32 · 112 | Not started |
 | M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 188 · 13 · 190 · 288 | Not started |
 | M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 23 · 35 | Not started |
