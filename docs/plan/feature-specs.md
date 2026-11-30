@@ -42,7 +42,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 #### Fossil ore
 
 - Fossil ore generates in stone, sandstone and deepslate.
-- Four forms: single ore, small cluster, skeleton cluster, digsite deposit.
+- Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
 - Veins per chunk and blocks per vein start at: single ore 0.2 and 1, small cluster 0.1 and 4, skeleton cluster 0.05 and 15, amber 0.05 and 3. These are config values. The M1 playtest tunes them.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
@@ -1294,6 +1294,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### Sounds
 
 - No shared machine sound: no sound for a placed part, an installed upgrade, a power loss or a power return. The base part plays the normal block place sound.
+- Each machine may get its own part-placed and upgrade-installed sounds from the artist, in its own package (D470). Until they exist, the normal block place sound plays.
 - Tab switch: vanilla click.
 
 #### Art needed

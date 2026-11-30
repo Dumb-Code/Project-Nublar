@@ -157,7 +157,7 @@ No single work package owns these inputs. The owner adds the test.
    - Fix: a feeder registry per level, a water sensor that runs only while thirsty, `onlyScanIf` gates, a start offset per sensor.
    - Test: 20 animals in one paddock keep the server tick under 25 ms on the reference setup. BH.1 Load B tests 100 dinosaurs at 20 ticks per second.
 7. **Tick skipping.** Far animals then recover stamina and lose needs too slowly.
-   - F2.4 owns needs and cooldowns. F2.5 owns herd queues and stall thresholds. Beta hardening owns the test matrix.
+   - F2.4 owns needs and cooldowns. F2.5 owns herd queues and stall thresholds. Beta hardening owns the far-animal tests.
    - Test: skip ticks of a far dinosaur. Its needs and cooldowns follow game time.
 8. **Colour layers.** 20 Gallimimus draw 23 model passes each and run at 26 to 28 fps.
    - Test: 20 Gallimimus on screen keep at least 30 fps on the minimum PC (Fast) and 60 fps on the recommended PC (Fancy).
@@ -777,8 +777,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 
 #### Worldgen
 
-- Four forms, each a configured feature: `single_ore`, `small_cluster`, `skeleton_cluster`, `digsite_deposit`.
-  - F4.1's structure places the last one.
+- Three forms, each a configured feature: `single_ore`, `small_cluster`, `skeleton_cluster`.
+  - F4.1 adds the fourth form, `digsite_deposit`, with its vein size, and its structure places it (D469).
 - One cluster is one species. A skeleton cluster is one animal.
   - Piece presence follows the piece weights of the fossil set.
   - The card's "quantity max" is the usual maximum. `fossils.over_max_chance` (default 0.05) lets a piece exceed it.
@@ -1206,7 +1206,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - **Recipe rows:** Fossil Processor base, body, lid and tanks (assembly part). Iron, gold and diamond filters. Test tube (3 per craft).
   - This package adds the rows from the approved recipe table.
   - Chips and tank upgrades are shared items of F1.10.
-- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon). Not done until those rows are Done (no Placeholder, no To check).
+- **Art:** see Art list → Fossil Processor, Lab items (filters, test tube, Processor part sprites), Screens (GUI) (Processor screen, tab icon), each species (Species icon (egg and DNA), D471). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance
 
@@ -6229,7 +6229,7 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 
 #### Scope: Digsite structures
 
-- [ ] Digsite structures (jigsaw): a rich deposit from F1.1's `digsite_deposit`, tents, loot chests, paleontologists and an iron golem.
+- [ ] Digsite structures (jigsaw): a rich deposit from the `digsite_deposit` form that F4.1 adds to the F1.1 fossil forms, with its vein size (D469), tents, loot chests, paleontologists and an iron golem.
   - Small to large. Larger is rarer.
   - A builder of the team makes the structure files. The 2020 builds are not used.
 - [ ] Data only, so `/locate` works with no code.
@@ -6674,13 +6674,7 @@ Each fast path has three switches. They apply to the part index, the column cach
   - Each machine screen opens with items in its slots, with a screenshot and no exception.
   - Each species spawns and ticks, with a screenshot. Today only the Velociraptor has such a test.
 - The cleanup pass keeps audit records (D434, IF7): a coverage table with one row per file (tool scan or hand read), one record per fault (trigger, cause, effect in game, steps, fix direction, evidence), and a list of the checks that were not run, in the PR.
-- Run the optimization-mod test matrix, one row per mod with a duty in section 12.2: Sodium, Iris, EntityCulling, ImmediatelyFast, Chloride, Lithium, Immersive Optimization, FerriteCore, C2ME (Fabric only), ScalableLux, Krypton, PacketFixer, Particle Core, Alternate Current, MoreCulling, LambDynamicLights (F4.2 headlights), and "Prefer Vulkan". A row runs only on a loader where the mod has a 26.2 build, and the PR lists the rows it skipped.
-  - [ ] Moonrise row, both loaders (D418): hit a tail part with a sword and with an arrow.
-  - [ ] ServerCore row with its activation range on (D419): run the far-paddock check below.
-  - [ ] AsyncParticles row (D421): run the tech survey's spark storm check.
-  - [ ] C2ME row on NeoForge too (D423).
-  - [ ] Run the Sodium row again once 0.9.4 is stable (D424).
-  - Three resource-pack mod rows (D363): Polytone (Nublar particles show, and a pack modifier on a `projectnublar:` particle takes effect), Continuity on Fabric (fossil blocks mesh right with its default connected-texture pack and Sodium face culling on), and EMF with ETF (dinosaurs and machines look unchanged).
+- No optimization-mod test matrix: no agent, tester or lead runs Nublar beside another mod (D472). Prove a third-party interface with a GameTest or a source check.
 
 #### Out of scope
 
@@ -6697,11 +6691,8 @@ Each fast path has three switches. They apply to the part index, the column cach
 #### Acceptance
 
 - `grep -rn "System.out\|System.err\|printStackTrace" common/src` returns nothing.
+- With the player 200 blocks away, needs, stamina and growth change at the normal rate, and a working Incubator ends its run on time.
 - The PR records the profile per system for the park, load A and load B.
-- With Immersive Optimization installed and the player 200 blocks away, needs and stamina change at the normal rate.
-- With ServerCore's activation range on and the player 200 blocks away, needs and growth still change at the normal rate (D419). Breeding stalls unless each Nublar species id is in ServerCore's `excluded-entity-types`. Record the result for the pack guide.
-- With Immersive Optimization's block-entity rules on and the player 200 blocks away, a working Incubator ends its run on time (D420). Record the result.
-- Every row of the optimization-mod matrix passes on both loaders.
 - The JSON parse test passes.
 - The asset reference test passes (D434).
 - The client item, screen and species checks pass on the Fabric client (D434).
@@ -6727,7 +6718,6 @@ BH.2 tunes the balance with outside players and publishes the Beta.
   - Change TOML defaults only.
   - Record each change and its reason in `docs/config-reference.md`.
 - [ ] Check the "about 50 minutes per dinosaur" and "about 6 fossils to 50 % DNA on an iron filter" targets. Report the values to the lead.
-- [ ] Run the optimization-mod matrix again before release, on the loaders that each mod supports.
 - [ ] Write the pack guide. For mods that skip far entities, keep Nublar's animals ticking: each species id in ServerCore's `excluded-entity-types`, `projectnublar` in DoesPotatoTick's `EntitiesOfTheModsThatWillAlwaysTick` and NoTick's `EntitiesModIDWhiteList` (D419). For the Async mod, `projectnublar:*` in `synchronizedEntities` (D425).
 - [ ] Decide whether one genome may fail incubation twice in a row (D432). At 27 % failure, two in a row come up about 1 time in 14.
 - [ ] Decide whether passive trust alone may tame (D433). By the D286 values it tames in about 200 minutes with no act from the player.
@@ -7796,6 +7786,10 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D466 | M0.B00, BH.1 | An animal that dies of thirst at dawn can also die of hunger in the same tick, with a second death message. `/data merge entity` on a live dinosaur drops its pending days-without counts. Fix which now? | Answered 2026-11-30 (lead): fix the second death message now, as a follow-up fix on the M1 branch. The `/data merge` case goes to the BH.1 cleanup list | Answered |
 | D467 | M0.B00 | An animal loads after several dawns have passed (a far chunk on a server). How many days without food and water does it count? | Answered 2026-11-30 (lead): one day, as built. Animals do not starve while no player is near | Answered |
 | D468 | M0.B00 | An animal loads on a later day and still holds the hunger and thirst times of the day it left. Do they fire? | Answered 2026-11-30 (lead): no. The new day drops them, as built | Answered |
+| D469 | F1.1, F4.1 | The digsite deposit, the fifth fossil form, has no vein size. Start at a guess of 40 in F1.1, or leave it to F4.1? | Answered 2026-11-30 (lead): leave it to F4.1. F1.1 builds three forms; F4.1 adds the digsite deposit form and its vein size | Answered |
+| D470 | F1.3, F1.4, F1.7, F1.8 | The Art list keeps the sounds "Part placed" and "Upgrade installed" as Missing rows of F1.10, but the framework plays no shared sound (D462). What happens to the rows? | Answered 2026-11-30 (lead): keep them for each machine. Each machine package may get its own two sounds from the artist. Until a sound exists, the normal block place sound plays | Answered |
+| D471 | F1.3 | The Art list rows "Species icon (egg and DNA)" name F1.1, but no plan builds them. Which package adds them? | Answered 2026-11-30 (lead): F1.3, the Fossil Processor, which makes the first DNA tube. It imports the ready icons; the missing ones wait for the artist | Answered |
+| D472 | BH.1, BH.2 | Does the rule of 2026-11-29 (no checks with other mods) also drop the agent-run optimization-mod test matrix of BH.1? | Answered 2026-11-30 (lead): drop the whole matrix. No agent, tester or lead runs Nublar beside another mod. This replaces the matrix rows of D363, D418, D419, D420, D421, D423 and D424 | Answered |
 
 ---
 
@@ -7915,4 +7909,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
-- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop.
+- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix.

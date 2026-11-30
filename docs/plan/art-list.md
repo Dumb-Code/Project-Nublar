@@ -354,7 +354,7 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop from a dead animal | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/tyrannosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.1 | MOD/textures/item/dino_overlay/ (T. rex file) |
+| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/ (T. rex file) |
 
 **Changed since last review:** Sleep is in Beta, so both genders need eyelids. Each species needs its own limp clip, below 30 % health. Startled is wanted for every species. JW-look, Big Eatie and Little Eatie sets are not in Beta.
 
@@ -585,7 +585,7 @@ REPO folder: dinosaurs/velociraptor/textures/_skins/sorna/<Female or Male>/. Non
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.1 | None in the mod or REPO dna_icons |
+| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.3 | None in the mod or REPO dna_icons |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/velociraptor/ |
 
@@ -826,7 +826,7 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.1 | REPO dna_icons (Dilophosaurus). Not in the mod |
+| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.3 | REPO dna_icons (Dilophosaurus). Not in the mod |
 
 ---
 
@@ -1023,7 +1023,7 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/triceratops/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.1 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
+| Species icon (egg and DNA) | Egg and tube show the species | Done | F1.3 | MOD/textures/item/dino_overlay/triceratops.png, from REPO sprites/dna_icons/triceratops_dna_icon.png |
 
 ---
 
@@ -1209,7 +1209,7 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.1 | REPO dna_icons (Brachiosaurus JP and Sorna) |
+| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.3 | REPO dna_icons (Brachiosaurus JP and Sorna) |
 
 ---
 
@@ -1384,7 +1384,7 @@ None is in the mod. REPO folder: dinosaurs/gallimimus/sounds/ (30 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.1 | None in the mod or REPO dna_icons |
+| Species icon (egg and DNA) | Egg and tube show the species | Missing | F1.3 | None in the mod or REPO dna_icons |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/gallimimus/ |
 
@@ -2119,8 +2119,8 @@ Milestone: Fossil to egg.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Part placed | Player adds a part to a machine | Missing | F1.10 | None |
-| Upgrade installed | Player right-clicks an upgrade onto a machine | Missing | F1.10 | None |
+| Part placed | Player adds a part to a machine | Missing | F1.3, F1.4, F1.7, F1.8 | None. Each machine may get its own sound from the artist (D470). Until it exists, the normal block place sound plays |
+| Upgrade installed | Player right-clicks an upgrade onto a machine | Missing | F1.3, F1.4, F1.7, F1.8 | None. Each machine may get its own sound from the artist (D470). Until it exists, the normal block place sound plays |
 
 ---
 
