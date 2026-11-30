@@ -40,7 +40,7 @@ Status words:
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
 **Rows the lead gives to an agent**
-- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451, lead to confirm).
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). An artist's file replaces the Poor overlays and the pouch sprite. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures of the four machines (D474).
 - These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
 
 **No stand-ins**
@@ -114,10 +114,10 @@ Status words:
 | Dinosaur effects | 0 | 1 | 0 | 0 | 32 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
-| Fossil Processor | 9 | 1 | 0 | 0 | 9 | 3 | 0 |
-| Sequencer | 8 | 4 | 1 | 0 | 22 | 1 | 0 |
-| Egg Printer | 8 | 1 | 0 | 0 | 14 | 2 | 0 |
-| Incubator | 8 | 6 | 1 | 0 | 14 | 2 | 0 |
+| Fossil Processor | 9 | 1 | 0 | 0 | 10 | 3 | 0 |
+| Sequencer | 8 | 4 | 1 | 0 | 23 | 1 | 0 |
+| Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
+| Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
 | Machine shared parts | 0 | 0 | 1 | 0 | 13 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 6 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
@@ -127,17 +127,17 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **25** | **173** | **73** | **471** | **42** | **1** |
+| **Total (without guns)** | **254** | **25** | **173** | **73** | **475** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1038 (guns not included).
-- **Work left:** 742 rows (471 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1042 (guns not included).
+- **Work left:** 746 rows (475 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 254.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460).
+**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). Part-placed and upgrade-installed sounds are per machine (D470).
 
 ## Questions for the artist and lead
 
@@ -1630,9 +1630,9 @@ Milestone: Fossil to egg.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (9)**
+**To make (10)**
 
-- Skins (2): Chip texture swap per chip tier; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
+- Skins (3): Chip texture swap per chip tier; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (2): Start; Fault: no water or worn filter.
 - Sprites (4): Processor base; Processor body; Processor lid; Processor tanks.
 - GUI (1): Empty-slot icon: fossil.
@@ -1668,6 +1668,7 @@ Base, drum and lid cap:
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | Missing | F1.3 | None in the mod or REPO |
+| Dark texture (no power) | The Processor goes dark when it loses power | Missing | F1.3 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations
@@ -1728,9 +1729,9 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (22)**
+**To make (23)**
 
-- Skins (4): Tank texture swap per tank tier; Dye mask (black parts take the dye colour); Lit monitor while powered; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
+- Skins (5): Tank texture swap per tank tier; Dye mask (black parts take the dye colour); Lit monitor while powered; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (3): Start; Done; Door open and close.
 - GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
@@ -1767,6 +1768,7 @@ Chip look per chip tier:
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
 | Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary` |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | Missing | F1.4 | None in the mod or REPO |
+| Dark texture (no power) | The Sequencer goes dark when it loses power | Missing | F1.4 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
 
 ### Animations
 
@@ -1859,9 +1861,9 @@ Milestone: Fossil to egg.
 - **Bone split:** a developer moves the needle and the cross-rail into bones of their own, with no art change.
 - **Platform room:** `Panel` has only 0.5 px of room below it, so it can lower 0.5 px at most.
 
-**To make (14)**
+**To make (15)**
 
-- Skins (5): Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
+- Skins (6): Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (4): Start; Done; Fault: broken egg; Lid open and close.
 - Sprites (4): Egg Printer base; Egg Printer needle; Egg Printer platform; Egg Printer body.
 - GUI (1): Upgrade slots: chip and Leveling Sensor.
@@ -1892,6 +1894,7 @@ Milestone: Fossil to egg.
 | --- | --- | --- | --- | --- |
 | Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps and the panel glow whenever the printer has power and animate while it prints | Missing | F1.7 | No emissive texture. The lamps and the panel are in the current texture |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | Missing | F1.7 | None in the mod or REPO |
+| Dark texture (no power) | The Egg Printer goes dark when it loses power | Missing | F1.7 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Leveling Sensor texture swap | Same | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | Missing | F1.7 | None. Code can also draw the egg model see-through: artist to say |
@@ -1975,9 +1978,9 @@ Milestone: Fossil to egg.
 - **REPO models:** incubator_02.bbmodel has the same arm groups, with the nest and the arm base still inside `body`. incubator_01.bbmodel and incubator_01.png are an older variant.
 - **No lift post:** the current model has no lift post and no separate lamp part. Code moves `cover` straight up.
 
-**To make (14)**
+**To make (15)**
 
-- Skins (7): Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
+- Skins (8): Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (5): Start; Lid up and down; Egg placed; Done; Fault: egg dies.
 - GUI (2): Bed tint: green and red; Upgrade slots: bulb, container and plant tank.
 
@@ -2022,6 +2025,7 @@ Arm link pivots:
 | Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | Missing | F1.8 | None |
 | Emissive lamp texture: hot bulb | Same. Light 15. Colour: red-orange (placeholder) | Missing | F1.8 | None |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | Missing | F1.8 | None in the mod or REPO |
+| Dark texture (no power) | The Incubator goes dark when it loses power | Missing | F1.8 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
 | Block texture | Machine look | Done | F1.8 | MOD/textures/block/incubator.png |
 
 ### Animations
@@ -2183,7 +2187,7 @@ Not in Beta:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Plant tank upgrades: iron, gold | Incubator plant tank | Missing | F1.8 | Items exist in code, no sprite |
-| Netherite tank upgrade | Sequencer tank 300% | Ready to import | F1.6 | REPO sprites/machine_upgrades/NetheriteTankUp |
+| Netherite tank upgrade | Sequencer tank 300% | Ready to import | F1.10 | REPO sprites/machine_upgrades/NetheriteTankUp. F1.10 registers the item and imports the sprite; F1.6 gives it its use |
 | Leveling sensor | Removes the broken-egg chance | Ready to import | F1.7 | REPO sprites/machine_upgrades/LevelingSensor.png |
 | Filters: iron, gold, diamond | Processor filter | Done | F1.3 | MOD/textures/item/iron_filter.png, gold_filter.png, diamond_filter.png |
 | Computer chips: iron, gold, diamond | Faster machine | Done | F1.10 | MOD/textures/item/*_computer_chip.png |
@@ -2242,7 +2246,7 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Generic pelvis | Pelvis piece of every species except the T. rex | Placeholder | F1.1 | Stand-in by the lead's order (D446): the T. rex pelvis art, three looks, copied to `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/pelvis.png` (F1.1 makes the copies). An artist's generic pelvis replaces the three files |
 | Generic foot | Foot piece. No species other than the T. rex has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
 | Generic spine | Spine piece. No species has a spine block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common |
-| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Missing | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450): a Poor overlay for every bone file, made by code in datagen, a recolour between the Fragmented and the Common looks, at `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks the Poor look in game |
+| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Missing | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450); an artist's Poor file replaces it (D473): a Poor overlay for every bone file, made by code in datagen, a recolour between the Fragmented and the Common looks, at `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks the Poor look in game |
 | Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Agent makes it (D452): the 77 amber pixels of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16); every pixel with r = g = b is transparent. `MOD/textures/block/fossil_overlay/amber/amber_ore_layer.png`, one layer for stone, deepslate and sandstone. It replaces `amber/amber.png` |
 | Skull: Velociraptor | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/velociraptor/ |
 | Skull: Dilophosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/dilophosaurus/ |

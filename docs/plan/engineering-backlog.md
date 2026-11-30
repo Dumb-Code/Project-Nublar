@@ -806,7 +806,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Quality: a cluster rolls a base quality. Each block rolls near it with `fossils.quality_spread`.
   - 70 % base, 15 % one tier up, 15 % one tier down, clamped.
   - Quality is a block-state property.
-- Each quality has its own overlay texture. An agent makes the Poor look by code in datagen, for every bone file: a recolour between the Fragmented and the Common looks. The lead checks it in game (D450).
+- Each quality has its own overlay texture. An agent makes the Poor look by code in datagen, for every bone file: a recolour between the Fragmented and the Common looks. The lead checks it in game (D450). An artist's Poor file replaces it (D473).
   - Rename `sauroped_neck.png` to `sauropod_neck.png` in the sauropod `fossilized` and `fresh` folders. Today the common and pristine sauropod neck items show the missing texture (D434).
 - Host stones: stone, sandstone, deepslate. Deepslate features target deepslate depths.
 - The block stores its biome group as a block-state property, so the drop carries it.
@@ -1168,7 +1168,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 - No animation. No part of the model moves.
 - The fault effect (smoke, dark model) and the idle static model use the F1.10 code.
-  - This package supplies the Processor's dark model and idle-pose model.
+  - This package supplies the Processor's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
 
 #### Sounds
 
@@ -1376,7 +1376,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - Screen: the helix grows with progress. The frame rings turn slowly, one turn per 20 s.
 - Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. It animates while the Sequencer works.
 - The fault effect and the idle static model use the F1.10 code.
-  - This package supplies the Sequencer's dark model and idle-pose model.
+  - This package supplies the Sequencer's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
 
 #### Sounds
 
@@ -1960,7 +1960,7 @@ Matches video 11:44-11:55.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints.
   - The emissive texture is an Art list row.
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark model and idle-pose model.
+- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
 
 #### In scope: sounds
 
@@ -2220,7 +2220,7 @@ Ticks count from the pick.
 
 ##### Fault and idle models
 
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark model and idle-pose model.
+- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
 
 #### Sounds
 
@@ -2526,7 +2526,8 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - No art exists. An agent makes its sprites (D310).
 - [ ] Every machine screen darkens the world behind it, as vanilla screens do, and survives a window resize.
 - [ ] Shift-click works in every machine screen. A removed tube leaves the screen.
-- [ ] Nublar widget look (D289): sliders, dropdown arrows, buttons and text boxes on machine screens draw the mod's own sprites in the Sequencer style. This task makes the sprites (D310).
+- [ ] Nublar widget look (D289): sliders, dropdown arrows, buttons, scroll bars and text boxes on machine screens draw the mod's own sprites in the Sequencer style. This task makes the sprites (D310).
+- [ ] Pop-up slot dialog: this package makes the nine-slice frame sprite (D310). F1.4 writes the dialog widget.
   - The sprites are nine-sliced in the mod's GUI sprites, like vanilla's widget sprites, so resource packs can restyle them.
   - The `nublar-gui` slider and dropdown widgets take a sprite set; until the art exists they keep the vanilla 26.2 sprites.
 - [ ] Text fit (D353): font packs can make text about a quarter wider.
@@ -2557,7 +2558,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - [ ] Fault effect: a machine that stops for power puffs smoke (3 puffs over 20 ticks) and shows its dark model.
   - The smoke is the vanilla `minecraft:large_smoke` particle (D463).
   - It puffs once when it starts again.
-  - Each machine package supplies its dark model.
+  - Each machine package supplies its dark texture. An agent makes it by darkening the machine's texture (D474).
 - [ ] Hover box: a player who looks at a machine, generator or feeder for 5 ticks sees state, progress and fault ("Working 42 %").
   - It reads synced fields only.
   - A network summary for generators comes from a 20-tick server cache.
@@ -7790,6 +7791,8 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D470 | F1.3, F1.4, F1.7, F1.8 | The Art list keeps the sounds "Part placed" and "Upgrade installed" as Missing rows of F1.10, but the framework plays no shared sound (D462). What happens to the rows? | Answered 2026-11-30 (lead): keep them for each machine. Each machine package may get its own two sounds from the artist. Until a sound exists, the normal block place sound plays | Answered |
 | D471 | F1.3 | The Art list rows "Species icon (egg and DNA)" name F1.1, but no plan builds them. Which package adds them? | Answered 2026-11-30 (lead): F1.3, the Fossil Processor, which makes the first DNA tube. It imports the ready icons; the missing ones wait for the artist | Answered |
 | D472 | BH.1, BH.2 | Does the rule of 2026-11-29 (no checks with other mods) also drop the agent-run optimization-mod test matrix of BH.1? | Answered 2026-11-30 (lead): drop the whole matrix. No agent, tester or lead runs Nublar beside another mod. This replaces the matrix rows of D363, D418, D419, D420, D421, D423 and D424 | Answered |
+| D473 | F1.1, Art list | An artist draws real Poor fossil files later. Do they replace the agent-made Poor look? | Answered 2026-11-30 (lead): yes. The Art list row stays open for the artist | Answered |
+| D474 | F1.3, F1.4, F1.7, F1.8, Art list | Each machine shows a dark texture with no power, but no Art list row asks for one. Who makes the four dark textures? | Answered 2026-11-30 (lead): an agent, by code from each machine's own texture: darker, with lamps and screens off. The lead checks each in game | Answered |
 
 ---
 
@@ -7909,4 +7912,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
-- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix.
+- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures.
