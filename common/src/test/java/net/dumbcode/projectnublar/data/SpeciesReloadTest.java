@@ -170,6 +170,23 @@ class SpeciesReloadTest {
         assertEquals(2, log.size(), "a new load logs the missing type once again: " + log);
     }
 
+    /**
+     * Before the first load (generation 0) a type has no record and nothing is logged: a client
+     * connected to a dedicated server never loads the server's data.
+     */
+    @Test
+    void nothingIsLoggedBeforeTheFirstLoad() {
+        List<String> log = new ArrayList<>();
+        SpeciesRegistry.Snapshot beforeFirstLoad = new SpeciesRegistry.Snapshot(Map.of(), 0);
+
+        assertSame(SpeciesData.FALLBACK, beforeFirstLoad.get(EntityTypes.COW, log::add));
+        assertEquals(List.of(), log);
+
+        SpeciesRegistry.Snapshot firstLoad = new SpeciesRegistry.Snapshot(Map.of(), 1);
+        assertSame(SpeciesData.FALLBACK, firstLoad.get(EntityTypes.COW, log::add));
+        assertEquals(1, log.size(), "after a load a missing type logs once: " + log);
+    }
+
     @Test
     void replaceRaisesTheGeneration() {
         int before = SpeciesRegistry.generation();

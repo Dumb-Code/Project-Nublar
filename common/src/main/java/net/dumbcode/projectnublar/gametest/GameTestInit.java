@@ -52,6 +52,12 @@ public final class GameTestInit {
                 () -> HerdGameTests::herdSkirtsWater);
         TEST_FUNCTIONS.register("scalefollowsgrowthstage",
                 () -> HerdGameTests::scaleFollowsGrowthStage);
+        TEST_FUNCTIONS.register("summoneddinosaurtakesspeciesstats",
+                () -> HerdGameTests::summonedDinosaurTakesSpeciesStats);
+        TEST_FUNCTIONS.register("specieschangereachesalivinganimal",
+                () -> HerdGameTests::speciesChangeReachesALivingAnimal);
+        TEST_FUNCTIONS.register("aspecieswithnorecordusesthefallback",
+                () -> HerdGameTests::aSpeciesWithNoRecordUsesTheFallback);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",

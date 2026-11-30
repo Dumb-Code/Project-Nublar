@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.util;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -248,23 +249,59 @@ public class DinoNeedsUtils {
         dinosaur.getEntityData().set(THIRST, newCurrentThirst);
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
     }
-    public static void setDinoBaseNeeds(Dinosaur dinosaur, DinoBehaviourData data){
-        dinosaur.getAttribute(Attributes.MAX_HEALTH).setBaseValue(data.maxHealth());
-  //      dinosaur.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(data.speed());
-        dinosaur.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(data.attackDamage());
-        dinosaur.getAttribute(Attributes.ARMOR).setBaseValue(data.resistance());
-     //   dinosaur.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(data.visionQuality());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_THIRST_NEED)).setBaseValue(100);
-        dinosaur.getAttribute(holder(AttributesInit.DINO_HUNGER_NEED)).setBaseValue(100);
-        dinosaur.getAttribute(holder(AttributesInit.DINO_ENERGY_NEED)).setBaseValue(data.maxStamina());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_SOCIAL_NEED)).setBaseValue(data.socialNeed());
-        dinosaur.getAttribute(holder(AttributesInit.TRUST_SCORE)).setBaseValue(data.trustThreshold());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_VISION)).setBaseValue(data.visionQuality());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_AGGRESSION)).setBaseValue(data.aggressionLevel());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_INTELLIGENCE)).setBaseValue(data.intelligence());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_FERTILITY)).setBaseValue(data.fertility());
-        dinosaur.getAttribute(holder(AttributesInit.DINO_IMMUNITY)).setBaseValue(data.immunity());
-        DinoNeedsUtils.setAggressionScoreFromStats(dinosaur);
+
+    /**
+     * Sets the attributes that {@code data} gives, each base value only where it differs:
+     * {@code MAX_HEALTH} from {@code stats.max_health}, {@code ATTACK_DAMAGE} from
+     * {@code attack_damage}, {@code ARMOR} from {@code defense}, the energy need from
+     * {@code energy}, and the social need, trust, vision, aggression, intelligence, fertility and
+     * immunity from the {@code carried_over} block. Hunger, thirst, speed and follow range keep
+     * their values (L6). Then the health is cut to the new maximum ({@link #clampedHealth}) and
+     * the aggression score follows the aggression attribute, as before.
+     *
+     * <p>Server only. The dinosaur calls it on its first server tick and after each data pack
+     * load or reload, not every tick.
+     *
+     * @param dino the animal
+     * @param data its species record
+     * @throws IllegalStateException if the animal lacks one of these attributes (its entity type
+     *                               was not given {@code Dinosaur.createAttributes()})
+     */
+    public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data) {
+        SpeciesData.Stats stats = data.stats();
+        SpeciesData.CarriedOver carriedOver = data.carriedOver();
+        setBaseValue(dino, Attributes.MAX_HEALTH, stats.maxHealth());
+        setBaseValue(dino, Attributes.ATTACK_DAMAGE, stats.attackDamage());
+        setBaseValue(dino, Attributes.ARMOR, stats.defense());
+        setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED), stats.energy());
+        setBaseValue(dino, holder(AttributesInit.DINO_SOCIAL_NEED), carriedOver.maxSocialNeed());
+        setBaseValue(dino, holder(AttributesInit.TRUST_SCORE), carriedOver.tamingTrustThreshold());
+        setBaseValue(dino, holder(AttributesInit.DINO_VISION), carriedOver.visionQuality());
+        setBaseValue(dino, holder(AttributesInit.DINO_AGGRESSION), carriedOver.aggressionLevel());
+        setBaseValue(dino, holder(AttributesInit.DINO_INTELLIGENCE), carriedOver.intelligence());
+        setBaseValue(dino, holder(AttributesInit.DINO_FERTILITY), carriedOver.fertilityChance());
+        setBaseValue(dino, holder(AttributesInit.DINO_IMMUNITY), carriedOver.immunity());
+        dino.setHealth((float) clampedHealth(dino.getHealth(), dino.getMaxHealth()));
+        setAggressionScoreFromStats(dino);
+    }
+
+    /**
+     * The health an animal keeps when its maximum health becomes {@code newMax}: the same, or the
+     * new maximum when the health was higher.
+     */
+    static double clampedHealth(double health, double newMax) {
+        return Math.min(health, newMax);
+    }
+
+    private static void setBaseValue(Dinosaur dino, Holder<Attribute> attribute, double value) {
+        AttributeInstance instance = dino.getAttribute(attribute);
+        if (instance == null) {
+            throw new IllegalStateException("Entity type " + EntityType.getKey(dino.getType())
+                    + " has no attribute " + attribute.getRegisteredName());
+        }
+        if (instance.getBaseValue() != value) {
+            instance.setBaseValue(value);
+        }
     }
 
     public static void tickStamina(Dinosaur dinosaur){

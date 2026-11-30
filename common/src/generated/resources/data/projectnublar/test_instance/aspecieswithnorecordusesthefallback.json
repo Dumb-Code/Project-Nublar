@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aspecieswithnorecordusesthefallback",
+  "function": "projectnublar:aspecieswithnorecordusesthefallback",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

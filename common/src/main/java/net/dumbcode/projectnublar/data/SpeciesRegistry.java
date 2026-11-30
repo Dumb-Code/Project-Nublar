@@ -44,7 +44,9 @@ public final class SpeciesRegistry {
     /**
      * Returns the species record of {@code type}: the one its species file gave in the last load,
      * or {@link SpeciesData#FALLBACK} when that load has none. The first call for a missing type
-     * after each load logs one warning that names the type. Safe to call every tick.
+     * after each load logs one warning that names the type. Before the first load (generation 0)
+     * every type gets the fallback and nothing is logged: a client connected to a dedicated
+     * server never loads the server's data. Safe to call every tick.
      *
      * @param type an entity type
      * @return the record; never null
@@ -59,18 +61,17 @@ public final class SpeciesRegistry {
      * {@code SpeciesReloadTest}.
      */
     static SpeciesData get(EntityType<?> type, Consumer<String> missingLog) {
-        Objects.requireNonNull(type, "type");
-        Snapshot snapshot = current;
-        SpeciesData data = snapshot.records.get(type);
-        if (data != null) {
-            return data;
-        }
-        // contains first: a lock-free read, so a repeat call for a missing type takes no bin lock.
-        if (!snapshot.reported.contains(type) && snapshot.reported.add(type)) {
-            missingLog.accept("Entity type " + EntityType.getKey(type)
-                    + " has no species record; it uses the fallback record");
-        }
-        return SpeciesData.FALLBACK;
+        return current.get(type, missingLog);
+    }
+
+    /**
+     * Returns the records of the current load, by entity type: an immutable map, without the
+     * fallback. For GameTests that {@link #replace} the records and must put them back.
+     *
+     * @return the loaded records; empty before the first load
+     */
+    public static Map<EntityType<?>, SpeciesData> records() {
+        return current.records;
     }
 
     /**
@@ -101,8 +102,9 @@ public final class SpeciesRegistry {
     /**
      * One load. The records and the generation never change; {@code reported} holds the missing
      * types already logged in this load, in a concurrent set, so a new load starts it empty.
+     * Package-private for {@code SpeciesReloadTest}, which builds one at generation 0.
      */
-    private static final class Snapshot {
+    static final class Snapshot {
         private final Map<EntityType<?>, SpeciesData> records;
         private final int generation;
         private final Set<EntityType<?>> reported = ConcurrentHashMap.newKeySet();
@@ -110,6 +112,26 @@ public final class SpeciesRegistry {
         Snapshot(Map<EntityType<?>, SpeciesData> records, int generation) {
             this.records = records;
             this.generation = generation;
+        }
+
+        /** The record of {@code type} in this load, as {@link SpeciesRegistry#get} returns it. */
+        SpeciesData get(EntityType<?> type, Consumer<String> missingLog) {
+            Objects.requireNonNull(type, "type");
+            SpeciesData data = this.records.get(type);
+            if (data != null) {
+                return data;
+            }
+            // Generation 0: no load has run here, so a missing record is no fault to report.
+            if (this.generation == 0) {
+                return SpeciesData.FALLBACK;
+            }
+            // contains first: a lock-free read, so a repeat call for a missing type takes no
+            // bin lock.
+            if (!this.reported.contains(type) && this.reported.add(type)) {
+                missingLog.accept("Entity type " + EntityType.getKey(type)
+                        + " has no species record; it uses the fallback record");
+            }
+            return SpeciesData.FALLBACK;
         }
     }
 

@@ -38,10 +38,13 @@ public class IncubatedEggItem extends DNADataItem {
             DinoBehaviourData behaviourData = BehaviourDataReloadListener.getBehaviourInfoForDino(entityType);
             Dinosaur dinosaur = (Dinosaur) entityType.spawn((ServerLevel) pContext.getLevel(), pContext.getClickedPos().above(), EntitySpawnReason.EVENT);
             dinosaur.setDinoData(dinoData);
+            // Its first server tick applies the species attributes. The needs code still reads
+            // the profile.
             dinosaur.setDinoBehaviour(behaviourData.toNBT(behaviourData));
-            DinoNeedsUtils.setDinoBaseNeeds(dinosaur,behaviourData);
             DinoNeedsUtils.setCurrentHunger(dinosaur,100.0F);
-            DinoNeedsUtils.setCurrentStamina(dinosaur,(float) behaviourData.maxStamina());
+            // Full stamina: the species' energy, which the first tick makes the energy maximum.
+            float energy = (float) dinosaur.getSpeciesData().stats().energy();
+            DinoNeedsUtils.setCurrentStamina(dinosaur, energy);
 
             pContext.getItemInHand().shrink(1);
             return InteractionResult.CONSUME;
