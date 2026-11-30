@@ -12,13 +12,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,7 +52,9 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final double STRAND_HEIGHT_TOLERANCE = 1E-6D;
     private static final int POST_HEIGHT = 3;
     private static final int STRANDS_PER_LAYER = 2;
+    private static final int AIM_SETTLE_TICKS = 2;
     private static final int POWER_SETTLE_TICKS = 20;
+    private static final double AIM_STANCE_Z = -2.5D;
     private static final int ATTACK_BUTTON = 0;
     private static final int USE_BUTTON = 1;
     private static final String LOW_SECURITY_POST =
@@ -94,25 +99,24 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
 
     private static void linkPosts(ClientGameTestContext context, TestSingleplayerContext world) {
         equipSpool(world);
+        // Fresh poles begin with a full-cube outline. Their first tick moves it off centre.
+        waitForAimUpdate(context, world);
         useSpoolOnPost(context, world, SOURCE_POST);
         useSpoolOnPost(context, world, OTHER_POST);
     }
 
     private static void cutWire(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:air");
-        world.getServer().runCommand(
-                "execute anchored eyes run tp @p 3.5 -60 -2.5 facing 3.5 -59.75 0.5");
+        Vec3 target = new Vec3(
+                CUT.getX() + 0.5D, CUT.getY() + CUT_STRAND_HEIGHT, CUT.getZ() + 0.5D);
+        Crosshair crosshair = aimAt(context, world, CUT, target);
         TestServerConnection connection = world.getConnection();
-        connection.waitForClientboundPackets();
-        context.waitTicks(2);
-        boolean aimed = context.computeOnClient(client ->
-                client.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(CUT));
         boolean hitLowestWire = world.getServer().computeOnServer(server ->
                 isAimedAtCut(BlockConnectableBase.getHitChunk(connection.getServerPlayer())));
-        if (!aimed || !hitLowestWire) {
-            throw new IllegalStateException("The crosshair could not target the lowest wire at "
-                    + CUT + " (client hit cell=" + aimed
-                    + ", server hit strand=" + hitLowestWire + ")");
+        if (!crosshair.hits(CUT, BlockInit.ELECTRIC_FENCE.get()) || !hitLowestWire) {
+            throw new IllegalStateException("A player could not target the lowest fence strand at "
+                    + CUT + " aiming at " + target + ". Server hit that strand: " + hitLowestWire
+                    + ". " + crosshair);
         }
         context.getInput().pressMouse(ATTACK_BUTTON);
         connection.waitForServerboundPackets();
@@ -160,25 +164,52 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
                                        BlockPos pos) {
         Vec3 target = world.getServer().computeOnServer(
                 server -> postTarget(server.overworld(), pos));
-        world.getServer().runCommand(String.format(Locale.ROOT,
-                "execute anchored eyes run tp @p %.3f -60 -2.5 facing %.3f %.3f %.3f",
-                target.x, target.x, target.y, target.z));
-        world.getConnection().waitForClientboundPackets();
-        context.waitTicks(2);
-        boolean aimed = context.computeOnClient(client ->
-                client.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(pos));
-        if (!aimed) {
-            throw new IllegalStateException("The client crosshair could not hit the fence post at "
-                    + pos + " for spool use, aimed at " + target);
+        Crosshair crosshair = aimAt(context, world, pos, target);
+        if (!crosshair.hits(pos, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())) {
+            throw new IllegalStateException("A player could not hit the fence post at " + pos
+                    + " for spool use while aiming at " + target + ". " + crosshair);
         }
         context.getInput().pressMouse(USE_BUTTON);
         world.getConnection().waitForServerboundPackets();
         context.waitTicks(2);
     }
 
+    private static Crosshair aimAt(ClientGameTestContext context, TestSingleplayerContext world,
+                                   BlockPos pos, Vec3 target) {
+        world.getServer().runCommand(String.format(Locale.ROOT,
+                "execute anchored eyes run tp @p %.3f %d %.3f facing %.3f %.3f %.3f",
+                target.x, pos.getY(), AIM_STANCE_Z, target.x, target.y, target.z));
+        waitForAimUpdate(context, world);
+        return context.computeOnClient(client -> readCrosshair(client, pos, target));
+    }
+
+    private static void waitForAimUpdate(ClientGameTestContext context,
+                                         TestSingleplayerContext world) {
+        world.getConnection().waitForClientboundPackets();
+        context.waitTicks(AIM_SETTLE_TICKS);
+    }
+
+    private static Crosshair readCrosshair(Minecraft client, BlockPos targetPos, Vec3 target) {
+        Vec3 eye = client.player.getEyePosition();
+        HitResult hit = client.hitResult;
+        BlockPos hitPos = hit instanceof BlockHitResult blockHit ? blockHit.getBlockPos() : null;
+        BlockState hitBlock = hitPos == null ? null : client.level.getBlockState(hitPos);
+        return new Crosshair(eye, client.player.getViewVector(1F), eye.distanceTo(target),
+                client.player.blockInteractionRange(), hit == null ? null : hit.getType(),
+                hit == null ? null : hit.getClass().getSimpleName(), hitPos, hitBlock,
+                client.level.getBlockState(targetPos));
+    }
+
     private static Vec3 postTarget(ServerLevel level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof BlockEntityElectricFencePole post)) {
-            throw new IllegalStateException("Missing fence post at " + pos);
+        BlockState state = level.getBlockState(pos);
+        if (!state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
+                || !(level.getBlockEntity(pos) instanceof BlockEntityElectricFencePole post)) {
+            throw new IllegalStateException("Expected a low-security fence post at " + pos
+                    + ", found " + state);
+        }
+        if (post.isShouldRefreshNextTick()) {
+            throw new IllegalStateException(
+                    "The fence post outline is still uninitialised at " + pos);
         }
         // The outline turns with the run and can sit off the block centre.
         return post.getCachedShape().bounds().getCenter().add(pos.getX(), pos.getY(), pos.getZ());
@@ -260,6 +291,16 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
 
     private enum CutState {
         CELL_MISSING, LOW_STRAND_OPEN, INTACT, UNEXPECTED
+    }
+
+    private record Crosshair(Vec3 eye, Vec3 look, double aimDistance, double blockReach,
+                             @Nullable HitResult.Type type, @Nullable String hitClass,
+                             @Nullable BlockPos hitPos, @Nullable BlockState hitBlock,
+                             BlockState targetBlock) {
+        private boolean hits(BlockPos pos, Block block) {
+            return type == HitResult.Type.BLOCK && pos.equals(hitPos)
+                    && hitBlock != null && hitBlock.is(block);
+        }
     }
 
     private enum Frame {
