@@ -215,8 +215,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Save keys of the days without food and without water: the memories
      * {@code DAYS_SINCE_LAST_FED} and {@code DAYS_SINCE_LAST_DRANK}, which have no codec, so an
-     * unfed animal starves on its day through a load. Written only while the memory is present.
-     * A missing key or a negative value loads as no count.
+     * unfed animal starves on its day through a load. Written while the memory is present, or
+     * before the first server tick while a loaded count waits for it; else not written. A missing
+     * key or a negative value loads as no count.
      */
     private static final String DAYS_WITHOUT_FOOD_KEY = "days_without_food";
     private static final String DAYS_WITHOUT_WATER_KEY = "days_without_water";
@@ -336,7 +337,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Server: the days without food and without water that the loaded data held
      * ({@link #DAYS_WITHOUT_FOOD_KEY}, {@link #DAYS_WITHOUT_WATER_KEY}), or {@link #NO_COUNT}. The
-     * first server tick sets the memories from them ({@link #restoreNeedCounts}). Not saved.
+     * first server tick sets the memories from them and clears them ({@link #restoreNeedCounts});
+     * a save before that tick writes them ({@link #saveNeedCount}).
      */
     private int loadedDaysWithoutFood = NO_COUNT;
     private int loadedDaysWithoutWater = NO_COUNT;
@@ -577,6 +579,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                     this.loadedDaysWithoutWater);
             this.daysSincelastDrink = this.loadedDaysWithoutWater;
         }
+        // Applied: from now on the memories alone hold the counts (saveNeedCount).
+        this.loadedDaysWithoutFood = NO_COUNT;
+        this.loadedDaysWithoutWater = NO_COUNT;
     }
 
     /**
@@ -766,9 +771,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         output.store(HUNGER_TIMES_KEY, NEED_TIMES_CODEC, this.hungerSchedule);
         output.store(THIRST_TIMES_KEY, NEED_TIMES_CODEC, this.thirstSchedule);
         this.saveNeedCount(output, DAYS_WITHOUT_FOOD_KEY,
-                MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get());
+                MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(), this.loadedDaysWithoutFood);
         this.saveNeedCount(output, DAYS_WITHOUT_WATER_KEY,
-                MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
+                MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(), this.loadedDaysWithoutWater);
         output.putFloat("social_bar", this.entityData.get(SOCIAL));
         output.putFloat("trust_threshold", this.entityData.get(TAMING_SCORE));
         output.putFloat("dino_vision", this.entityData.get(VISION));
@@ -851,11 +856,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     }
 
-    /** Saves the count of {@code memory} under {@code key}, only while the memory is present. */
-    private void saveNeedCount(ValueOutput output, String key, MemoryModuleType<Integer> memory) {
+    /**
+     * Saves the count of {@code memory} under {@code key} while the memory is present, else the
+     * count {@code loaded} that waits for the first server tick ({@link #restoreNeedCounts}): an
+     * animal in a chunk that is loaded but not ticking is saved before that tick. Writes nothing
+     * when there is neither.
+     */
+    private void saveNeedCount(ValueOutput output, String key, MemoryModuleType<Integer> memory,
+                               int loaded) {
         Integer days = BrainUtil.getMemory(this, memory);
         if (days != null) {
             output.putInt(key, days);
+        } else if (loaded != NO_COUNT) {
+            output.putInt(key, loaded);
         }
     }
 

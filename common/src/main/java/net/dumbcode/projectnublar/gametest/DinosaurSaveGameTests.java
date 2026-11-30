@@ -129,13 +129,14 @@ public final class DinosaurSaveGameTests {
     private static final BlockPos STARVING_POS = new BlockPos(18, FLOOR_Y, 6);
     private static final BlockPos DAY_BEFORE_POS = new BlockPos(6, FLOOR_Y, 18);
     private static final BlockPos DAYS_BEFORE_POS = new BlockPos(18, FLOOR_Y, 18);
-    /** needTimesAndCountsSurviveSaveAndLoad: where each of its six animals loads. */
+    /** needTimesAndCountsSurviveSaveAndLoad: where each of its seven animals loads. */
     private static final BlockPos KEPT_POS = new BlockPos(6, FLOOR_Y, 6);
     private static final BlockPos STARVES_AT_DAWN_POS = new BlockPos(12, FLOOR_Y, 6);
     private static final BlockPos DIES_OF_THIRST_AT_DAWN_POS = new BlockPos(18, FLOOR_Y, 6);
     private static final BlockPos FED_YESTERDAY_POS = new BlockPos(6, FLOOR_Y, 18);
     private static final BlockPos SAVED_BEFORE_THIS_FIX_POS = new BlockPos(12, FLOOR_Y, 18);
     private static final BlockPos BAD_VALUES_POS = new BlockPos(18, FLOOR_Y, 18);
+    private static final BlockPos RELOADED_BEFORE_FIRST_TICK_POS = new BlockPos(6, FLOOR_Y, 12);
 
     private DinosaurSaveGameTests() {
         throw new AssertionError("no instances");
@@ -261,7 +262,7 @@ public final class DinosaurSaveGameTests {
      * without food and water, and a load keeps them (the lead's answers 2 and 3 of 2026-11-30):
      * after a relog it gets hungry and thirsty at the same times of day, and an unfed animal
      * starves on its day. A Velociraptor is summoned on the morning of day 3, saved after its
-     * first tick and discarded. Six animals load from copies of that save without the UUID, the
+     * first tick and discarded. Seven animals load from copies of that save without the UUID, the
      * day count and the four need keys, each with only the keys named here:
      * <ul>
      * <li>{@code kept}: today's day, 2 days without food and 1 without water, hunger times 6000
@@ -275,7 +276,10 @@ public final class DinosaurSaveGameTests {
      * <li>{@code savedBeforeThisFix}: none of the five keys, as a save from before them or
      * {@code /summon}: it lives as before, and saves today's day;</li>
      * <li>{@code badValues}: today's day, a count of -5 and 500 hunger times: it lives, and saves
-     * no count and no hunger times.</li>
+     * no count and no hunger times;</li>
+     * <li>{@code reloadedBeforeFirstTick}: the keys of {@code kept}, saved again before its first
+     * tick, as a chunk that is loaded but not ticking saves it, and loaded from that save: the
+     * save holds the four values, and the animal ends as {@code kept} does.</li>
      * </ul>
      * Without the saved keys, {@code kept} saves none of the four values and
      * {@code starvesAtDawn} counts from 0, so it lives.
@@ -302,7 +306,9 @@ public final class DinosaurSaveGameTests {
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
                     NeedCopies loaded = copies[0];
-                    checkKept(helper, loaded.kept());
+                    checkKept(helper, loaded.kept(), "the kept copy");
+                    checkKept(helper, loaded.reloadedBeforeFirstTick(),
+                            "the copy reloaded before its first tick");
                     checkDead(helper, loaded.starvesAtDawn(),
                             "the Velociraptor one day from starving");
                     checkDead(helper, loaded.diesOfThirstAtDawn(),
@@ -314,7 +320,9 @@ public final class DinosaurSaveGameTests {
                 .thenSucceed();
     }
 
-    /** needTimesAndCountsSurviveSaveAndLoad: loads the six animals from copies of {@code bare}. */
+    /**
+     * needTimesAndCountsSurviveSaveAndLoad: loads the seven animals from copies of {@code bare}.
+     */
     private static NeedCopies loadNeedCopies(GameTestHelper helper, CompoundTag bare, int today,
                                              SpeciesData.CarriedOver needs) {
         int yesterday = today - ONE_DAY;
@@ -331,7 +339,24 @@ public final class DinosaurSaveGameTests {
                         FED_YESTERDAY_POS),
                 HerdGameTests.loadDinosaur(helper, type, bare.copy(), SAVED_BEFORE_THIS_FIX_POS),
                 HerdGameTests.loadDinosaur(helper, type, badValuesTag(bare, today),
-                        BAD_VALUES_POS));
+                        BAD_VALUES_POS),
+                reloadBeforeFirstTick(helper, keptTag(bare, today)));
+    }
+
+    /**
+     * needTimesAndCountsSurviveSaveAndLoad: loads {@code tag}, saves the animal again before its
+     * first tick, as a chunk that is loaded but not ticking saves it, checks that save and loads
+     * it once more.
+     */
+    private static Dinosaur reloadBeforeFirstTick(GameTestHelper helper, CompoundTag tag) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur unticked = HerdGameTests.loadDinosaur(helper, type, tag,
+                RELOADED_BEFORE_FIRST_TICK_POS);
+        CompoundTag saved = save(helper, unticked);
+        unticked.discard();
+        checkKeptSave(helper, saved, "the copy saved before its first tick");
+        return HerdGameTests.loadDinosaur(helper, type, copyOf(saved),
+                RELOADED_BEFORE_FIRST_TICK_POS);
     }
 
     /** needTimesAndCountsSurviveSaveAndLoad: the kept animal's data. */
@@ -377,30 +402,37 @@ public final class DinosaurSaveGameTests {
     }
 
     /**
-     * needTimesAndCountsSurviveSaveAndLoad: the kept animal has the saved counts as memories, and
-     * saves the same counts and times again.
+     * needTimesAndCountsSurviveSaveAndLoad: an animal loaded with the kept animal's keys has the
+     * saved counts as memories, and saves the same counts and times again.
      */
-    private static void checkKept(GameTestHelper helper, Dinosaur kept) {
+    private static void checkKept(GameTestHelper helper, Dinosaur kept, String who) {
         Integer food = BrainUtil.getMemory(kept, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get());
         Integer water = BrainUtil.getMemory(kept,
                 MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
         helper.assertTrue(food != null && food.intValue() == KEPT_DAYS_WITHOUT_FOOD,
-                "the kept copy's days without food are " + food);
+                who + "'s days without food are " + food);
         helper.assertTrue(water != null && water.intValue() == KEPT_DAYS_WITHOUT_WATER,
-                "the kept copy's days without water are " + water);
-        CompoundTag saved = save(helper, kept);
-        int savedFood = saved.getIntOr(DAYS_WITHOUT_FOOD_KEY, NO_COUNT);
-        int savedWater = saved.getIntOr(DAYS_WITHOUT_WATER_KEY, NO_COUNT);
-        helper.assertTrue(savedFood == KEPT_DAYS_WITHOUT_FOOD,
-                "the kept copy saved days_without_food " + savedFood);
-        helper.assertTrue(savedWater == KEPT_DAYS_WITHOUT_WATER,
-                "the kept copy saved days_without_water " + savedWater);
+                who + "'s days without water are " + water);
+        checkKeptSave(helper, save(helper, kept), who);
+    }
+
+    /**
+     * needTimesAndCountsSurviveSaveAndLoad: {@code saved} holds the kept animal's hunger and
+     * thirst times, then its days without food and water.
+     */
+    private static void checkKeptSave(GameTestHelper helper, CompoundTag saved, String who) {
         List<Long> hungerTimes = timesOf(saved, HUNGER_TIMES_KEY);
         List<Long> thirstTimes = timesOf(saved, THIRST_TIMES_KEY);
         helper.assertTrue(KEPT_HUNGER_TIMES.equals(hungerTimes),
-                "the kept copy saved hunger_times " + hungerTimes);
+                who + " saved hunger_times " + hungerTimes);
         helper.assertTrue(KEPT_THIRST_TIMES.equals(thirstTimes),
-                "the kept copy saved thirst_times " + thirstTimes);
+                who + " saved thirst_times " + thirstTimes);
+        int savedFood = saved.getIntOr(DAYS_WITHOUT_FOOD_KEY, NO_COUNT);
+        int savedWater = saved.getIntOr(DAYS_WITHOUT_WATER_KEY, NO_COUNT);
+        helper.assertTrue(savedFood == KEPT_DAYS_WITHOUT_FOOD,
+                who + " saved days_without_food " + savedFood);
+        helper.assertTrue(savedWater == KEPT_DAYS_WITHOUT_WATER,
+                who + " saved days_without_water " + savedWater);
     }
 
     /**
@@ -508,9 +540,9 @@ public final class DinosaurSaveGameTests {
                           Dinosaur daysBefore) {
     }
 
-    /** needTimesAndCountsSurviveSaveAndLoad: the six animals loaded from copies of one save. */
+    /** needTimesAndCountsSurviveSaveAndLoad: the seven animals loaded from copies of one save. */
     private record NeedCopies(Dinosaur kept, Dinosaur starvesAtDawn, Dinosaur diesOfThirstAtDawn,
                               Dinosaur fedYesterday, Dinosaur savedBeforeThisFix,
-                              Dinosaur badValues) {
+                              Dinosaur badValues, Dinosaur reloadedBeforeFirstTick) {
     }
 }
