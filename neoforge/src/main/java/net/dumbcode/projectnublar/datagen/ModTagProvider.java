@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 
+import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
@@ -40,7 +41,14 @@ public class ModTagProvider {
             populateTag(TagInit.BONE_MATTER, Items.BONE_MEAL);
             populateTag(TagInit.FEEDER_MEAT, Items.PORKCHOP,Items.BEEF,Items.CHICKEN,Items.MUTTON,Items.COOKED_PORKCHOP,Items.COOKED_BEEF,Items.COOKED_MUTTON,Items.COOKED_CHICKEN);
             tag(TagInit.PLANT_MATTER).addTag(ItemTags.LEAVES);
-            populateTag(TagInit.PLANT_MATTER, ComposterBlock.COMPOSTABLES.keySet().stream().filter(item -> !(item instanceof LeavesBlock)).toArray(ItemLike[]::new));
+            // COMPOSTABLES is a hash map of item objects, so its order changes from run to run.
+            // Sorted by the id text (namespace:path), two datagen runs write the same file.
+            // Identifier's own order is not used: it compares the path before the namespace.
+            populateTag(TagInit.PLANT_MATTER, ComposterBlock.COMPOSTABLES.keySet().stream()
+                    .filter(item -> !(item instanceof LeavesBlock))
+                    .sorted(Comparator.comparing(
+                            item -> BuiltInRegistries.ITEM.getKey(item.asItem()).toString()))
+                    .toArray(ItemLike[]::new));
 
         }
 
