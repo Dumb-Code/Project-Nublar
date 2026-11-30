@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar;
 
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
 import net.dumbcode.projectnublar.datagen.ModLangProvider;
@@ -29,17 +29,20 @@ public class ProjectNublarNeoForge {
 
     /**
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
-     * themselves), registers SmartBrainLib's sensor types and the fossils config, and adds the data
-     * generation listener.
+     * themselves), registers SmartBrainLib's sensor types and the common and server config files,
+     * and adds the data generation listener.
      *
      * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client}, so the data
      *                  generation listener is added to it
-     * @param container this mod's container, which owns the config
+     * @param container this mod's container, which owns the config files
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
         SensorTypesInit.init();
-        container.registerConfig(ModConfig.Type.COMMON, FossilsConfig.CONFIG_SPEC, "projectnublar-fossils.toml");
+        container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
+                NublarConfig.COMMON_FILE);
+        container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,
+                NublarConfig.SERVER_FILE);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
     }
 

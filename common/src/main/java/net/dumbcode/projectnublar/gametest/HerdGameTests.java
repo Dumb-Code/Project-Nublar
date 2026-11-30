@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.BehaviourDataReloadListener;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -728,8 +728,8 @@ public final class HerdGameTests {
      * set-up fails ({@link #restoringScaleSwitch}), and one tick before the 100-tick limit.
      */
     public static void scaleFollowsGrowthStage(GameTestHelper helper) {
-        FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
-        helper.runBeforeTestEnd(() -> FossilsConfig.USE_SCALE_ATTRIBUTE.set(true));
+        NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
+        helper.runBeforeTestEnd(() -> NublarConfig.USE_SCALE_ATTRIBUTE.set(true));
         restoringScaleSwitch(() -> {
             Dinosaur scaled = sizeZeroTyrannosaurus(helper, SCALE_ON_POS);
             float[] adult = new float[2]; // width, height
@@ -743,7 +743,7 @@ public final class HerdGameTests {
                     }))
                     .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
                         checkScaledBaby(helper, scaled, adult[0], adult[1]);
-                        FossilsConfig.USE_SCALE_ATTRIBUTE.set(false);
+                        NublarConfig.USE_SCALE_ATTRIBUTE.set(false);
                         unscaled[0] = sizeZeroTyrannosaurus(helper, SCALE_OFF_POS);
                     }))
                     .thenExecuteAfter(SCALE_SETTLE_TICKS, restoringScaleSwitch(() -> {
@@ -754,7 +754,7 @@ public final class HerdGameTests {
                         assertNear(helper, unscaled[0].getAgeScale(), VANILLA_BABY_AGE_SCALE,
                                 SCALE_TOLERANCE, "the baby's age scale (switch off)");
                         checkUnscaled(helper, unscaled[0], "baby");
-                        FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
+                        NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
                     }))
                     .thenSucceed();
         }).run();
@@ -804,7 +804,7 @@ public final class HerdGameTests {
             try {
                 step.run();
             } catch (RuntimeException e) {
-                FossilsConfig.USE_SCALE_ATTRIBUTE.set(true);
+                NublarConfig.USE_SCALE_ATTRIBUTE.set(true);
                 throw e;
             }
         };

@@ -11,7 +11,7 @@ import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -130,7 +130,7 @@ public class DNAData {
     /** A fossil sample yields the configured DNA of its quality; any other sample its own percentage. */
     public double getDnaPercentage() {
         if (quality != null) {
-            return FossilsConfig.getQuality(quality.getName()).dnaYield().get() / 100d;
+            return NublarConfig.getQuality(quality.getName()).dnaYield().get() / 100d;
         }
         return dnaPercentage;
     }

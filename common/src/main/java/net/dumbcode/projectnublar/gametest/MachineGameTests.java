@@ -84,7 +84,7 @@ public final class MachineGameTests {
     private static final String[] LEVEL_FIELDS = {"waterLevel", "boneMatterLevel", "sugarLevel", "plantMatterLevel"};
     /**
      * Fossils the chain needs for a full genome. A PRISTINE fossil yields 30 % DNA
-     * ({@code FossilsConfig} quality {@code pristine}, {@code dna_yield} 30). The diamond filter has
+     * ({@code NublarConfig} quality {@code pristine}, {@code dna_yield} 30). The diamond filter has
      * efficiency 1, scaled by its wear (0.75 x remaining durability + 0.25, rounded to 2 places), so the
      * tubes hold 0.30, 0.30, 0.30 and 0.29: 1.19, which the drive caps at 1. Three would give 0.90.
      */

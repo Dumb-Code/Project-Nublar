@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.util.FossilUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -67,7 +67,7 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         int width = 2 * (Mth.ceil(veinHalfLength) + boundingRadius);
         int height = 2 * (2 + boundingRadius);
         // The species is chosen by the depth of the vein origin, which the height placement keeps inside a period band
-        String period = FossilsConfig.getPeriod(blockpos.getY());
+        String period = NublarConfig.getPeriod(blockpos.getY());
 
         for(int x = minX; x <= minX + width; ++x) {
             for(int z = minZ; z <= minZ + width; ++z) {
@@ -131,7 +131,7 @@ public class FossilFeature extends Feature<FossilConfiguration> {
 
         // One quality and one species per vein
         Optional<Quality> quality = pickQuality(random);
-        Optional<Map.Entry<Identifier, FossilsConfig.SpeciesFossils>> species = pickSpecies(random, period);
+        Optional<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> species = pickSpecies(random, period);
         if (quality.isEmpty() || species.isEmpty() || !FossilCollection.COLLECTIONS.containsKey(species.get().getKey())) {
             return false;
         }
@@ -210,7 +210,7 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         List<Quality> qualities = List.of(Quality.values());
         Map<Quality, Integer> weights = new EnumMap<>(Quality.class);
         for (Quality quality : qualities) {
-            weights.put(quality, FossilsConfig.getQuality(quality.getName()).weight().get());
+            weights.put(quality, NublarConfig.getQuality(quality.getName()).weight().get());
         }
         int total = FossilRolls.totalWeight(qualities, weights::get);
         if (total <= 0) {
@@ -225,12 +225,12 @@ public class FossilFeature extends Feature<FossilConfiguration> {
      *
      * @return empty when no species has this period or their weights add up to 0
      */
-    static Optional<Map.Entry<Identifier, FossilsConfig.SpeciesFossils>> pickSpecies(RandomSource random, String period) {
-        List<Map.Entry<Identifier, FossilsConfig.SpeciesFossils>> candidates = FossilsConfig.getFossils().entrySet().stream()
+    static Optional<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> pickSpecies(RandomSource random, String period) {
+        List<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> candidates = NublarConfig.getFossils().entrySet().stream()
                 .filter(entry -> entry.getValue().getPeriods().get().contains(period))
                 .toList();
-        Map<Map.Entry<Identifier, FossilsConfig.SpeciesFossils>, Integer> weights = new HashMap<>();
-        for (Map.Entry<Identifier, FossilsConfig.SpeciesFossils> entry : candidates) {
+        Map<Map.Entry<Identifier, NublarConfig.SpeciesFossils>, Integer> weights = new HashMap<>();
+        for (Map.Entry<Identifier, NublarConfig.SpeciesFossils> entry : candidates) {
             weights.put(entry, entry.getValue().getWeight().get());
         }
         int total = FossilRolls.totalWeight(candidates, weights::get);

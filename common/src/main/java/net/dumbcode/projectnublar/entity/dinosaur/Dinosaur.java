@@ -8,7 +8,7 @@ import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
@@ -181,7 +181,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * The animal's size mode, fixed once per animal (D-g, P28): true when the {@code SCALE} attribute sets its model
      * and box size ({@link #updateScale}), false for today's boxes and the renderer's manual scale. The server
-     * reads {@link FossilsConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
+     * reads {@link NublarConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
      * server read this value, never the config, so both pick the same box and render path.
      */
     public static final EntityDataAccessor<Boolean> SCALE_MODE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
@@ -429,12 +429,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Server, the animal's first tick in the level. This is the add-to-level hook: on 26.2 common code has no
      * add-to-level method an entity can override (vanilla has none; NeoForge's {@code onAddedToLevel} is not visible
      * in common). An animal loaded with a saved mode keeps it ({@link #readAdditionalSaveData}); an undecided animal
-     * (a new spawn, or one saved before this port) takes {@link FossilsConfig#useScaleAttribute()} here once, and
+     * (a new spawn, or one saved before this port) takes {@link NublarConfig#useScaleAttribute()} here once, and
      * saves it. The config is never read again for this animal. Then the size is set for the mode.
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
-            this.entityData.set(SCALE_MODE, FossilsConfig.useScaleAttribute());
+            this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
             this.scaleModeFixed = true;
         }
         this.updateScale();
@@ -828,8 +828,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         feederSensor.setRadius(20);
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
         fenceProximinitySensor.detectionRadius(10.0);
-        // SmartBrainLib 2 scans blocks every 30 ticks by default; 20 is the 1.x rate this sensor always had.
-        fenceProximinitySensor.scanRate(20);
+        // SmartBrainLib 2 scans blocks every 30 ticks by default; the server file's 20 is the
+        // 1.x rate. The function runs at each scan, in the server brain tick, so it reads the
+        // server file only while a server runs; getSensors also runs on the client, where that
+        // file may be unloaded.
+        fenceProximinitySensor.scanRate(dinosaur -> NublarConfig.fenceSensorScanIntervalTicks());
         fenceProximinitySensor.setPredicate((dinosaur, block) -> block.getSecond().is(BlockInit.ELECTRIC_FENCE.get()) && DinoNeedsUtils.starving(dinosaur));
         NearestItemSensor<Dinosaur> foodItemSensor = new NearestItemSensor<>();
         foodItemSensor.setPredicate((dinosaur, item) -> dinosaur.canTargetFoodItem(item)) ;

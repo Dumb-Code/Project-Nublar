@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -27,7 +27,7 @@ import net.neoforged.fml.config.ModConfig;
 
 /**
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
- * both sides and registers what NeoForge registers through its events: the fossils config, entity
+ * both sides and registers what NeoForge registers through its events: the config files, entity
  * attributes, the fossil veins, the serverbound payloads, the recipe sync and the wire-spool
  * repair, plus the Fabric-only Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
@@ -51,9 +51,13 @@ public class ProjectNublarFabric implements ModInitializer {
     public void onInitialize() {
         ProjectNublar.init();
         SensorTypesInit.init();
-        // Before the config: Forge Config API Port fires the loading event inside register.
+        // Before the config: Forge Config API Port fires the loading event of the common file
+        // inside register. It loads the server file later, when a server starts.
         TeamRebornEnergySwitch.init();
-        ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.COMMON, FossilsConfig.CONFIG_SPEC, "projectnublar-fossils.toml");
+        ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.COMMON,
+                NublarConfig.COMMON_SPEC, NublarConfig.COMMON_FILE);
+        ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.SERVER,
+                NublarConfig.SERVER_SPEC, NublarConfig.SERVER_FILE);
         EntityInit.attributeSuppliers.forEach(
                 p -> FabricDefaultAttributeRegistry.register(p.entityTypeSupplier().get(), p.factory().get().build()));
         FOSSIL_VEINS.forEach(vein -> BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_OVERWORLD),

@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.util;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 
 /** Reads the fossil config into the shapes the fossil worldgen needs. */
 public final class FossilUtils {
@@ -14,9 +14,9 @@ public final class FossilUtils {
      * The piece weights of a species: the pieces of its set in config order, then its special
      * pieces in config order. A piece named twice keeps the later weight.
      */
-    public static LinkedHashMap<String, Integer> pieceWeights(FossilsConfig.SpeciesFossils species) {
+    public static LinkedHashMap<String, Integer> pieceWeights(NublarConfig.SpeciesFossils species) {
         LinkedHashMap<String, Integer> weights = new LinkedHashMap<>();
-        FossilsConfig.PieceSet set = FossilsConfig.getSet(species.getPieces().get());
+        NublarConfig.PieceSet set = NublarConfig.getSet(species.getPieces().get());
         if (set != null) {
             put(weights, set.pieces().get(), set.weights().get());
         }

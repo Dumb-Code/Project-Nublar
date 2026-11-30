@@ -67,7 +67,7 @@ public interface IPlatformHelper {
      * blocks are filled directly in common code.
      *
      * <p>NeoForge reads {@code Capabilities.Energy.BLOCK}. Fabric reads Team Reborn Energy's
-     * {@code EnergyStorage.SIDED} and returns 0 when {@code compat.team_reborn_energy_bridge} is
+     * {@code EnergyStorage.SIDED} and returns 0 when {@code power.team_reborn_energy_bridge} is
      * false or Team Reborn Energy is absent.
      *
      * @param level    the level of the receiving block

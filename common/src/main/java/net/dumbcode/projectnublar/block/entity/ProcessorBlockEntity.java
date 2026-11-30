@@ -8,6 +8,7 @@ import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.FilterItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -82,8 +83,8 @@ public class ProcessorBlockEntity extends SyncingContainerBlockEntity
     private static final String CHIP_UPGRADE_TAG = "chipUpgrade";
     private static final String ENERGY_TAG = "energy";
 
-    // Behavioral constants (values frozen).
-    private static final int DEFAULT_MAX_PROCESSING_TIME_TICKS = 20 * 60 * 4;
+    // Behavioral constants (values frozen). The run time with no chip is a config value:
+    // processor.base_run_time_ticks (NublarConfig#processorBaseRunTimeTicks).
     private static final int DEFAULT_MAX_FLUID_LEVEL = 2000;
     private static final int WATER_PER_BUCKET = 1000;
     /** Total fluid drained over one full processing run, spread per tick. */
@@ -358,9 +359,13 @@ public class ProcessorBlockEntity extends SyncingContainerBlockEntity
                 : ((TankItem) tankUpgrade.getItem()).getFluidAmount();
     }
 
+    /**
+     * The ticks one run takes: {@link NublarConfig#processorBaseRunTimeTicks()} with no chip, else
+     * the chip's own run time.
+     */
     public int getMaxProcessingTime() {
         return chipUpgrade.isEmpty()
-                ? DEFAULT_MAX_PROCESSING_TIME_TICKS
+                ? NublarConfig.processorBaseRunTimeTicks()
                 : ((ComputerChipItem) chipUpgrade.getItem()).getMaxProcessingTime();
     }
 

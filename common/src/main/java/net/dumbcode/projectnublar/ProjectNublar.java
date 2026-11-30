@@ -2,8 +2,6 @@ package net.dumbcode.projectnublar;
 
 import dev.architectury.registry.registries.RegistrarManager;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.data.NublarReloadListeners;
@@ -23,7 +21,6 @@ import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.PlacementModifierInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
-import net.minecraft.util.random.WeightedList;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -34,9 +31,6 @@ import org.apache.commons.lang3.StringUtils;
  * initialization) order and must not be changed.
  */
 public class ProjectNublar {
-    /** Period name, then biome name, then the weighted fossil ids; filled by the fossil config reload listener. */
-    public static Map<String, Map<String, WeightedList.Builder<String>>>
-            WEIGHTED_PERIOD_BIOME_FOSSIL_MAP = new HashMap<>();
 
     public static void init() {
         RegistrarManager registrarManager = RegistrarManager.get(Constants.MODID);
