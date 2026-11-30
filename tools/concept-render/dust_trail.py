@@ -15,7 +15,7 @@ The puff values in SPECIES are the F2.3 starting values from the 2026-11-03 conc
 How: an orthographic numpy rasteriser with a depth buffer, 3x supersampled then shrunk (Lanczos),
 two-light entity shading as vanilla mobs, a blurred contact shadow, ground blocks drawn by code (no
 vanilla textures). Box UV and axes follow Blockbench (x mirrored from Bedrock, up and down faces flipped).
-Cube rotations are applied; per-face UV is not (no species model uses it).
+Cube rotations are applied. Box UV and per-face UV are both read (the Tyrannosaurus uses per-face UV).
 
 Limits: a concept only. No leg IK (F2.1), so feet can hover where the clip lifts them; no fog, sky light
 or real block textures. Speed comes from how fast a planted foot slides back in the clip.
@@ -162,14 +162,22 @@ def cube_faces(cu):
     x0, x1 = -(ox + sx) - inf, -ox + inf
     y0, y1 = oy - inf, oy + sy + inf
     z0, z1 = oz - inf, oz + sz + inf
-    u, v = cu["uv"]
+    per_face = cu["uv"] if isinstance(cu["uv"], dict) else None
+    u, v = (0, 0) if per_face else cu["uv"]
     # Blockbench box UV: (u, v, width, height); negative = flipped.
     rects = {
         "east": (u, v + sz, sz, sy), "north": (u + sz, v + sz, sx, sy),
         "west": (u + sz + sx, v + sz, sz, sy), "south": (u + 2 * sz + sx, v + sz, sx, sy),
         "up": (u + sz + sx, v + sz, -sx, -sz), "down": (u + sz + 2 * sx, v, -sx, sz),
     }
-    if cu.get("mirror"):
+    if per_face:
+        # Bedrock per-face UV (uv, uv_size). It equals the box rects above, except that up and down
+        # are flipped on both axes. A face that the cube leaves out is not drawn.
+        rects = {}
+        for name, face in per_face.items():
+            (fu, fv), (fw, fh) = face["uv"], face["uv_size"]
+            rects[name] = (fu + fw, fv + fh, -fw, -fh) if name in ("up", "down") else (fu, fv, fw, fh)
+    elif cu.get("mirror"):
         rects = {k: (a + w, b, -w, h) for k, (a, b, w, h) in rects.items()}
         rects["east"], rects["west"] = rects["west"], rects["east"]
     geom = {
@@ -182,7 +190,7 @@ def cube_faces(cu):
     }
     corners = [np.array([x, y, z]) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
     faces = [(np.array(geom[f][0], float), np.array(geom[f][1], float), np.array(geom[f][2], float), rects[f])
-             for f in geom]
+             for f in geom if f in rects]
     if cu.get("rotation"):  # cube rotated on its own pivot (Brachiosaurus tail1)
         px, py, pz = cu.get("pivot", [0, 0, 0])
         piv = np.array([-px, py, pz], float)

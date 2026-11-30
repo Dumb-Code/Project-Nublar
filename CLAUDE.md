@@ -23,6 +23,12 @@ Rules:
 
 - Agents make only GUI sprites (D310), effect art (D330), joint-fix mock-ups on model copies (D332, into the mod only after the lead approves) and clips the lead gives them row by row (D331). Effect art is particle sprites, footprints, species texture overlays, and crops or recolours of existing art. Never make significant new art from scratch (models, item and block textures, new screen art) unasked. The Art list's "Agent makes it" rows plus the rows the lead assigns are the full list.
 
+## Concept renders and tool claims
+
+- Before a concept render, read the plan's values for that effect (`docs/plan/engineering-backlog.md`, `docs/plan/art-list.md`) and use them. Never invent a size, a spacing or a direction. If the plan gives no value, say that the value is a guess.
+- Before you say what a tool can or cannot do, check the local setup and the tool's documentation.
+- Existing art stays as real pixels: draw the mod's models, textures and screens from their files with code. A generated image redraws the art, so never say that it uses the real art.
+
 ## GUI design (nublar-gui)
 
 - Screens in `nublar-gui` are in-game Minecraft screens drawn in Java (`GuiGraphicsExtractor`, `AbstractWidget`), not HTML. From the `ui-ux-pro-max` skill, take palette, contrast, visual hierarchy, spacing and widget-state guidance (hover, focus, disabled). Ignore its web fonts, CSS and framework code.
