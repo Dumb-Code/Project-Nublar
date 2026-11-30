@@ -68,6 +68,8 @@ public final class GameTestInit {
                 () -> HerdGameTests::loadedDinosaurKeepsItsSavedHealth);
         TEST_FUNCTIONS.register("summoneddinosaurlivespastdawn",
                 () -> HerdGameTests::summonedDinosaurLivesPastDawn);
+        TEST_FUNCTIONS.register("summoneddinosaurlivespastdawnafteralateclock",
+                () -> HerdGameTests::summonedDinosaurLivesPastDawnAfterALateClock);
         TEST_FUNCTIONS.register("killedbeforeitsfirsttickstaysdead",
                 () -> HerdGameTests::killedBeforeItsFirstTickStaysDead);
         TEST_FUNCTIONS.register("eatstopswithoutadiet",

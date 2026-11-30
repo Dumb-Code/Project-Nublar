@@ -80,6 +80,7 @@ import java.util.Map;
  * <li>{@code spawneggdinosaurstartsatfullhealth}</li>
  * <li>{@code loadeddinosaurkeepsitssavedhealth}</li>
  * <li>{@code summoneddinosaurlivespastdawn}</li>
+ * <li>{@code summoneddinosaurlivespastdawnafteralateclock}</li>
  * <li>{@code killedbeforeitsfirsttickstaysdead}</li>
  * <li>{@code eatstopswithoutadiet}</li>
  * <li>{@code eatleavesfoodoutsideitsdiet}</li>
@@ -296,6 +297,12 @@ public final class HerdGameTests {
     private static final BlockPos NO_SAVED_HEALTH_POS = new BlockPos(16, FLOOR_Y, 12);
     /** summonedDinosaurLivesPastDawn: ticks for the animal's next tick to run the new-day path. */
     private static final int NEW_DAY_TICKS = 2;
+    /**
+     * summonedDinosaurLivesPastDawnAfterALateClock: a clock that an earlier test can leave, the
+     * night of world day 3 (3 x 24 000 + 13 000), later than every hunger and thirst time of a
+     * day animal (0 to 12 000).
+     */
+    private static final long LATE_CLOCK = 85_000L;
     /** {@link #hatch}: a full hunger or thirst bar, as {@code IncubatedEggItem} sets it. */
     private static final float FULL_BAR = 100F;
     /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
@@ -1529,8 +1536,17 @@ public final class HerdGameTests {
      * ({@link #loadDinosaur}): it keeps the hunger it was given and starts with a full thirst
      * bar, which the data does not name. The checks allow the need ticks that a world past its
      * first day runs on the animal's first ticks ({@link #FILLED_FRACTION}).
+     *
+     * <p>The test sets the clock to {@link #MORNING_DAY_TIME} of world day 0 (Task 9), because an
+     * earlier test can leave any time of any day. On a later day the summoned animal also runs a
+     * new day on its first tick, as its day count starts at 0. From day time 12 000 on, every
+     * hunger and thirst time of both new days is then due at once, and the need schedule ticks each
+     * due time on every tick until it removes it, one a tick: in the 4 ticks thirst fell by 16
+     * ticks of 100 / 3 / 5, more than the full bar. On day 0 only the test's new day runs, so at
+     * most 8 thirst ticks (53 of 100).
      */
     public static void summonedDinosaurLivesPastDawn(GameTestHelper helper) {
+        helper.setTime(MORNING_DAY_TIME);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur raptor = summon(helper, type, SPECIES_POS);
         CompoundTag hungry = new CompoundTag();
@@ -1555,6 +1571,18 @@ public final class HerdGameTests {
                             "the summoned Velociraptor's thirst is 0");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * {@link #summonedDinosaurLivesPastDawn} after an earlier test left the clock at
+     * {@link #LATE_CLOCK}. The GameTest server does not reset the clock between tests, and the
+     * clock also runs while a test waits for its chunks, so a test that does not set the clock
+     * runs at any time of any day. Before that test set its own clock it failed here: the summoned
+     * Velociraptor's thirst was 0 on tick 4 (Task 9).
+     */
+    public static void summonedDinosaurLivesPastDawnAfterALateClock(GameTestHelper helper) {
+        helper.setTime(LATE_CLOCK);
+        summonedDinosaurLivesPastDawn(helper);
     }
 
     /**
