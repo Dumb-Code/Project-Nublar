@@ -64,7 +64,7 @@ How to read the table:
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` (later M0.B00 task: the diet files take these names) | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
 | `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | planned: F1.1 |
-| `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band (later M0.B00 task) | planned: F1.1 |
+| `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | planned: F1.1 |
 | `depth_max` | `fossil` | whole number | Optional. A y level, may be negative | planned: F1.1 |
 | `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | planned: F1.1 |
 | `fossil_set` | `fossil` | string | Optional. The fossil piece set | planned: F1.1 |

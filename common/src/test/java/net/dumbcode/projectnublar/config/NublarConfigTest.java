@@ -6,10 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +32,10 @@ import org.junit.jupiter.api.Test;
 class NublarConfigTest {
 
     private static final double TOLERANCE = 1.0E-9;
+    private static final Path REFERENCE_IN_REPOSITORY = Path.of("docs", "config-reference.md");
+    private static final String TABLE_HEADER = "| Key | Default | Type | Section 11 ref | Added by |";
+    /** The key cell of a table row: the dotted path alone, in backticks. */
+    private static final Pattern KEY_CELL = Pattern.compile("^\\| `([a-z0-9_.]+)` \\|");
 
     @BeforeAll
     static void bootstrap() {
@@ -90,6 +104,36 @@ class NublarConfigTest {
         assertEquals(4800, correctedRunTime("fast"));
     }
 
+    /**
+     * The key paths come from the specs, not from a list in this test, so a new key without a row
+     * in {@code docs/config-reference.md} fails here.
+     */
+    @Test
+    void everyKeyHasARowInTheConfigReference() throws IOException {
+        Set<String> missingCommon = new TreeSet<>(keysOf(NublarConfig.COMMON_SPEC));
+        missingCommon.removeAll(rowKeys(NublarConfig.COMMON_FILE));
+        assertEquals(Set.of(), missingCommon,
+                "keys of " + NublarConfig.COMMON_FILE + " with no row in the config reference");
+
+        Set<String> missingServer = new TreeSet<>(keysOf(NublarConfig.SERVER_SPEC));
+        missingServer.removeAll(rowKeys(NublarConfig.SERVER_FILE));
+        assertEquals(Set.of(), missingServer,
+                "keys of " + NublarConfig.SERVER_FILE + " with no row in the config reference");
+    }
+
+    @Test
+    void everyRowOfTheConfigReferenceNamesARealKey() throws IOException {
+        Set<String> unknownCommon = new TreeSet<>(rowKeys(NublarConfig.COMMON_FILE));
+        unknownCommon.removeAll(keysOf(NublarConfig.COMMON_SPEC));
+        assertEquals(Set.of(), unknownCommon,
+                "rows of the " + NublarConfig.COMMON_FILE + " table that name no key");
+
+        Set<String> unknownServer = new TreeSet<>(rowKeys(NublarConfig.SERVER_FILE));
+        unknownServer.removeAll(keysOf(NublarConfig.SERVER_SPEC));
+        assertEquals(Set.of(), unknownServer,
+                "rows of the " + NublarConfig.SERVER_FILE + " table that name no key");
+    }
+
     @Test
     void unknownWorldgenSwitchIsOn() {
         assertTrue(NublarConfig.worldgenSwitch("no_such_switch"));
@@ -142,6 +186,52 @@ class NublarConfigTest {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             NublarConfig.SERVER_SPEC.acceptConfig(null);
         }
+    }
+
+    /** Every key of the spec as a dotted path, such as {@code scan.fence_sensor_interval_ticks}. */
+    private static Set<String> keysOf(ModConfigSpec spec) {
+        Set<String> keys = new TreeSet<>();
+        collectKeys(spec.getSpec(), "", keys);
+        return keys;
+    }
+
+    private static void collectKeys(UnmodifiableConfig section, String prefix, Set<String> keys) {
+        for (Map.Entry<String, Object> entry : section.valueMap().entrySet()) {
+            String path = prefix + entry.getKey();
+            if (entry.getValue() instanceof UnmodifiableConfig child) {
+                collectKeys(child, path + ".", keys);
+            } else {
+                keys.add(path);
+            }
+        }
+    }
+
+    /**
+     * The keys in the first column of the table under the heading of {@code fileName} in the
+     * config reference. The heading is {@code ## `config/<fileName>`}; the table ends at the first
+     * line that does not start with a bar.
+     */
+    private static Set<String> rowKeys(String fileName) throws IOException {
+        Path page = RepositoryFiles.resolve(REFERENCE_IN_REPOSITORY);
+        assertTrue(Files.isRegularFile(page), "no config reference at " + page);
+        List<String> lines = Files.readAllLines(page, StandardCharsets.UTF_8);
+        String heading = "## `config/" + fileName + "`";
+        int headingLine = lines.indexOf(heading);
+        assertTrue(headingLine >= 0, "the config reference has no heading " + heading);
+        int header = headingLine + 1;
+        while (header < lines.size() && !lines.get(header).equals(TABLE_HEADER)) {
+            header++;
+        }
+        assertTrue(header < lines.size(), "no table header " + TABLE_HEADER + " under " + heading);
+        Set<String> keys = new TreeSet<>();
+        // The line after the header is the separator line.
+        for (int i = header + 2; i < lines.size() && lines.get(i).startsWith("|"); i++) {
+            Matcher key = KEY_CELL.matcher(lines.get(i));
+            assertTrue(key.find(), "row " + (i + 1) + " has no key in backticks: " + lines.get(i));
+            keys.add(key.group(1));
+        }
+        assertFalse(keys.isEmpty(), "the table under " + heading + " has no row");
+        return keys;
     }
 
     private static Object commonDefault(String path) {

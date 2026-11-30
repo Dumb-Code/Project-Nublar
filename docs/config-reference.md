@@ -2,6 +2,10 @@
 
 This page lists every TOML config key of the mod, but not data pack values. The class `NublarConfig` defines both files with a `ModConfigSpec`, on both loaders.
 
+A unit test (`NublarConfigTest`) reads the keys from the specs and fails when a key has no row in the tables below, or when a row names no key.
+
+Server owners: see [For server owners](#for-server-owners) at the end of this page.
+
 The "Section 11 ref" column points to a subsection of [section 11 of the codebase analysis](codebase-analysis.md#11-design-decisions-for-beta). 11.1 is the fossils subsection.
 
 ## `config/projectnublar-common.toml`
@@ -64,3 +68,38 @@ Notes:
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
 - `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. No worldgen reads the bands yet (F1.1): the fossil veins still use `min_y` and `max_y`.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
+
+## For server owners
+
+### How far players see dinosaurs
+
+- A dinosaur is sent to a player when the player is within 10 chunks (160 blocks) of it. `EntityInit` sets 10 chunks for all six species. The view distance of the player also caps the range.
+- Each species file stores `tracking_range_chunks` (10 in all six files). The game does not read it yet. Package F2.1 will apply it. A change to the value has no effect today.
+- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller.
+
+### Entity ids for the entity distance settings of other mods
+
+Some mods have a setting that takes an entity id, for example Immersive Optimization, EntityViewDistance and Chloride. These are the Nublar ids:
+
+- `projectnublar:tyrannosaurus_rex`
+- `projectnublar:velociraptor`
+- `projectnublar:dilophosaurus`
+- `projectnublar:gallimimus`
+- `projectnublar:triceratops`
+- `projectnublar:brachiosaurus`
+
+This page lists the ids only.
+
+### Where each kind of setting lives
+
+| Kind | Where | When it applies |
+| --- | --- | --- |
+| Common settings | `config/projectnublar-common.toml` | After a restart. The server does not send this file to clients. |
+| Server settings | `config/projectnublar-server.toml` | The game loads it when a server starts. A copy in a world's `serverconfig` folder overrides it for that world. |
+| Species data | `data/<namespace>/species/<species>.json`, in a data pack | After `/reload`. The keys are in [the species data reference](species-data-reference.md). |
+
+### Wrong values
+
+- A TOML number outside its range becomes the nearest end of the range.
+- A TOML value of the wrong type becomes the default.
+- A broken species file is left out. The server log gets one error line that names the file. The species then uses the fallback values, and the log gets one warning that names the species.

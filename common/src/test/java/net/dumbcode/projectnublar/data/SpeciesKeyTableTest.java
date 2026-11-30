@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.data;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -20,6 +19,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import org.junit.jupiter.api.Test;
 
@@ -30,8 +30,6 @@ import org.junit.jupiter.api.Test;
  * keys come from the codecs, so a new or renamed key without its row fails here.
  */
 class SpeciesKeyTableTest {
-    /** The file at the repository root; the walk up from the working directory stops there. */
-    private static final String SETTINGS_FILE = "settings.gradle";
     private static final Path TABLE_IN_REPOSITORY = Path.of("docs", "species-data-reference.md");
     private static final String HEADER = "| Key | Block | Type | Rule | Read by |";
     private static final String ROOT_BLOCK = "root";
@@ -46,15 +44,9 @@ class SpeciesKeyTableTest {
     private static final int BLOCK_COLUMN = 1;
     private static final int READ_BY_COLUMN = 4;
 
-    /** The key table, found from the folder that holds {@value #SETTINGS_FILE}. */
+    /** The key table, found from the folder that holds {@code settings.gradle}. */
     private static Path table() {
-        Path start = Path.of("").toAbsolutePath();
-        for (Path folder = start; folder != null; folder = folder.getParent()) {
-            if (Files.isRegularFile(folder.resolve(SETTINGS_FILE))) {
-                return folder.resolve(TABLE_IN_REPOSITORY);
-            }
-        }
-        return fail("no " + SETTINGS_FILE + " in " + start + " or a folder above it");
+        return RepositoryFiles.resolve(TABLE_IN_REPOSITORY);
     }
 
     /** The trimmed cells of each row of the key table, in file order. */
