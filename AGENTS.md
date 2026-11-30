@@ -6,7 +6,7 @@ These are the lead's rules. They win over any task text.
 - Never delete a branch, local or remote.
 - Never touch `.claude/` or the root `CLAUDE.md`.
 - Never push and never merge. The lead does both.
-- The lead has accepted the Minecraft EULA: set `eula=true` in a local run folder when a server needs it. Never launch a headed client.
+- The lead has accepted the Minecraft EULA: set `eula=true` in a local run folder when a server needs it. Never launch a client for the lead's playtest (`runClient`) unless the lead says so now. Never drive the lead's mouse, keyboard or screen. The one headed run allowed is `./gradlew :fabric:runClientGameTest` when your task names it: it plays scripted tests inside the game.
 - Never edit `docs/plan/` or `tools/plan-tracker/`. Put plan and Art list changes in your report.
 - Gameplay changes are only the ones the task plan names.
 - Never write code, a test or a question for an animation clip that does not exist.

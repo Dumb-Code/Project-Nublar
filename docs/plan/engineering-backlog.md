@@ -177,6 +177,7 @@ This section is for a human developer and an AI agent. Follow the steps in seque
 
 - Milestones run in this order: M0, M1, M2, M3, M4, Beta hardening, Release 1.
 - Each milestone ends with a playtest gate. The next milestone starts when the lead accepts the gate.
+- Agents play each gate first. They write a Fabric client GameTest for every gate line that a script can check, run them, judge the screenshots and fix what fails. The tester then plays only what agents cannot judge (motion, sound, feel, the NeoForge client, multiplayer) and what the agents left open. The same applies to each work package's checks in game.
 - Inside a milestone, take work packages. A work package starts when every item in its `Depends on` is merged.
 - Inside a milestone, the work packages finish together: the gate tests them as one.
 
