@@ -42,7 +42,8 @@ class PROCESS_INFORMATION(ctypes.Structure):
 
 def main():
     workdir, log_file = sys.argv[1], sys.argv[2]
-    command = " ".join(sys.argv[3:])
+    # Quote the program, so a path with spaces works; /s makes cmd strip only the outer quotes.
+    command = " ".join([f'"{sys.argv[3]}"'] + sys.argv[4:])
     user32.CreateDesktopW.restype = wintypes.HANDLE
     user32.CreateDesktopW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p,
                                       wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
@@ -56,7 +57,7 @@ def main():
     startup.dwFlags = STARTF_USESHOWWINDOW
     startup.wShowWindow = SW_HIDE
     info = PROCESS_INFORMATION()
-    cmdline = ctypes.create_unicode_buffer(f'cmd.exe /d /c "{command} > "{log_file}" 2>&1"')
+    cmdline = ctypes.create_unicode_buffer(f'cmd.exe /d /s /c "{command} > "{log_file}" 2>&1"')
     kernel32.CreateProcessW.argtypes = [
         wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL,
         wintypes.DWORD, ctypes.c_void_p, wintypes.LPCWSTR, ctypes.POINTER(STARTUPINFOW),
