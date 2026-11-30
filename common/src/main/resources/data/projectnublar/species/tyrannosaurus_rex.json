@@ -1,0 +1,116 @@
+{
+  "_basis": "entity_type: the registered entity id. clade: Tyrannosaurus card (docs/codebase-analysis.md section 7.8).",
+  "entity_type": "projectnublar:tyrannosaurus_rex",
+  "clade": "tyrannosauridae",
+  "stats": {
+    "_basis": "Tyrannosaurus card (docs/codebase-analysis.md sections 7.8 and 11.16): every value. Hunger and thirst from the card, approved by the lead on 2026-10-12.",
+    "max_health": 155,
+    "health_regen_ticks_per_half_heart": 15,
+    "attack_damage": 16,
+    "defense": 12,
+    "speed": 0.5,
+    "energy": 203,
+    "hunger": 80,
+    "thirst": 70
+  },
+  "group": {
+    "_basis": "group_size_min and group_size_max: Tyrannosaurus card, section 11.16. dominance_weights: the constants of Dominance.java today.",
+    "group_size_min": 1,
+    "group_size_max": 2,
+    "dominance_weights": {
+      "age": 0.5,
+      "size": 0.3,
+      "aggression": 0.2
+    }
+  },
+  "breeding": {
+    "_basis": "egg_clutch_min and egg_clutch_max: the clutch draft, answered as D79. hatch_success: D79. lab_hatch_success: D147. incubation_minutes: backlog M0.B00, 30 for every Beta species.",
+    "egg_clutch_min": 12,
+    "egg_clutch_max": 24,
+    "hatch_success": 0.06,
+    "lab_hatch_success": 0.75,
+    "incubation_minutes": 30
+  },
+  "growth": {
+    "_basis": "growth_days: D154 (from the card). base_height_blocks: BOX_HEIGHT of TyrannosaurusRexEntity today, unchanged. height_range_min and height_range_max: Tyrannosaurus card. young_size_ratios: D155. gender_size_weights absent: the card gives no numbers.",
+    "growth_days": 45,
+    "base_height_blocks": 4.0,
+    "height_range_min": 3.78,
+    "height_range_max": 6.0,
+    "young_size_ratios": {
+      "hatchling": 0.08,
+      "infant": 0.32
+    }
+  },
+  "behaviour": {
+    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5).",
+    "activity_window": "cathemeral",
+    "sleep_windows": [
+      {"start": 16000, "end": 21000},
+      {"start": 7000, "end": 9000}
+    ],
+    "call_interval_ticks": 6000,
+    "stress_threshold": 50,
+    "flee_or_stand": "stands_or_retreats",
+    "personal_space_radius": 10,
+    "intelligence_rating_min": 3,
+    "intelligence_rating_max": 4,
+    "tracking_range_chunks": 10
+  },
+  "diet": {
+    "_basis": "diet: today's diet_id of the 1.20.1 species config, named after the species. prey_preferences: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), each row's weight as a fraction.",
+    "diet": "projectnublar:tyrannosaurus_rex",
+    "prey_preferences": {
+      "ceratopsia": 0.51,
+      "ornithomimosaurid": 0.51,
+      "ankylopollexia": 0.51,
+      "hypsilophodontidae": 0.38,
+      "pachycephalosaurid": 0.38,
+      "sauropodomorpha": 0.17,
+      "thyreophora": 0.17,
+      "pterosauromorpha": 0.17,
+      "compsognathidae": 0.17,
+      "paraves": 0.45,
+      "tetanurae": 0.45,
+      "spinosauridae": 0.8,
+      "allosauroidea": 0.8,
+      "abelisauroidea": 0.8,
+      "mosasauria": 0.8,
+      "tyrannosauridae": 0.95
+    }
+  },
+  "fossil": {
+    "_basis": "period, depth_min, depth_max and biomes: feature spec F1.1 table (docs/plan/feature-specs.md). fossil_set: today's TOML. amber_weight: Tyrannosaurus card.",
+    "period": "cretaceous",
+    "depth_min": 40,
+    "depth_max": 75,
+    "biomes": {
+      "desert": 75,
+      "badlands": 75,
+      "plains": 35,
+      "forest": 15,
+      "taiga": 15,
+      "hills": 8
+    },
+    "fossil_set": "biped",
+    "amber_weight": 0.05
+  },
+  "carried_over": {
+    "_basis": "The 1.20.1 tyrannosaurus_rex_config.json, unchanged, under its old keys (L4).",
+    "eat_rate_per_day": 5.0,
+    "drink_rate_per_day": 5.0,
+    "max_days_without_food": 7,
+    "max_days_without_water": 3,
+    "stamina_drain_per_second": 2.0,
+    "uncomfortable_threshold": 0.6,
+    "rage_threshold": 0.4,
+    "can_form_group": true,
+    "max_social_need": 50,
+    "taming_trust_threshold": 100.0,
+    "vision_quality": 100.0,
+    "aggression_level": 80.0,
+    "intelligence": 10.0,
+    "fertility_chance": 100.0,
+    "immunity": 10.0
+  }
+}
