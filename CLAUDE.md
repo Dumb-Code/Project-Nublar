@@ -46,7 +46,11 @@ To run or plan a package, follow .agents/skills/run-package/SKILL.md.
 - Keep plan status current. In the same turn as each task commit:
   - Tick that task's steps in its task plan under `docs/superpowers/plans/`.
   - Update the milestone Status cell in `docs/project-plan.md` (work packages merged, task count of the one in work).
-  - Set the same status on the shared claude.ai plan page.
+  - Update every claude.ai plan page. "The development plan doc" means the first one:
+    - "Project Nublar Development Plan" (board): the milestone columns and the Beta art table.
+    - "Project Nublar Plan Tasks" and "Project Nublar Art List" (dashboards): update `tools/plan-tracker/status.json`, run `python tools/plan-tracker/build_tasks.py <out>`, and upload the three JSON files.
+    - The plan tabs of "Project Nublar: Codebase Analysis": the roadmap status and any changed plan text.
+  - In the closing message, name each page that you updated by its title.
   - Commit the doc change locally, and say in the closing message that the plan docs and the shared page are current.
 - Put the rule above in every subagent brief and handoff that ends in a commit.
 
