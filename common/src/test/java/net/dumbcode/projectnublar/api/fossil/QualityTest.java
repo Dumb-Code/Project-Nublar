@@ -17,9 +17,9 @@ class QualityTest {
     }
 
     @Test
-    void artFoldersFollowTheBranchMapping() {
+    void eachQualityHasItsOwnArtFolder() {
         assertEquals("fragmented", Quality.FRAGMENTED.artFolder());
-        assertEquals("fragmented", Quality.POOR.artFolder());
+        assertEquals("poor", Quality.POOR.artFolder());
         assertEquals("fossilized", Quality.COMMON.artFolder());
         assertEquals("fresh", Quality.PRISTINE.artFolder());
     }

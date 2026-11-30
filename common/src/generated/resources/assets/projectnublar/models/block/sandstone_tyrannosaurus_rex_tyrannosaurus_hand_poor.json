@@ -2,6 +2,6 @@
   "parent": "projectnublar:block/fossil_base",
   "textures": {
     "0": "minecraft:block/sandstone",
-    "1": "projectnublar:block/fossil_overlay/tyrannosaurus_rex/fragmented/tyrannosaurus_hand"
+    "1": "projectnublar:block/fossil_overlay/tyrannosaurus_rex/poor/tyrannosaurus_hand"
   }
 }

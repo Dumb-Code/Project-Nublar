@@ -8,12 +8,12 @@ import org.jetbrains.annotations.Nullable;
  * How well a fossil is preserved. It is the {@code quality} block state of a fossil ore and it
  * sets the DNA yield of the mined fossil.
  *
- * <p>The overlay art has three folders for the four qualities: Fragmented and Poor share the
- * {@code fragmented} art.
+ * <p>Each quality has its own overlay folder. Poor shows the Common bone broken in two
+ * unless an artist supplies a replacement.
  */
 public enum Quality implements StringRepresentable {
     FRAGMENTED("fragmented", 1, ChatFormatting.GRAY, "fragmented"),
-    POOR("poor", 2, ChatFormatting.WHITE, "fragmented"),
+    POOR("poor", 2, ChatFormatting.WHITE, "poor"),
     COMMON("common", 3, ChatFormatting.GREEN, "fossilized"),
     PRISTINE("pristine", 4, ChatFormatting.DARK_PURPLE, "fresh");
 
@@ -29,14 +29,17 @@ public enum Quality implements StringRepresentable {
         this.artFolder = artFolder;
     }
 
+    /** Returns the saved quality name. */
     public String getName() {
         return name;
     }
 
+    /** Returns the quality's rank from Fragmented to Pristine. */
     public int getValue() {
         return value;
     }
 
+    /** Returns the text colour used for this quality. */
     public ChatFormatting getColor() {
         return color;
     }

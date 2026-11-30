@@ -2,6 +2,6 @@
   "parent": "projectnublar:block/fossil_base",
   "textures": {
     "0": "minecraft:block/stone",
-    "1": "projectnublar:block/fossil_overlay/common/biped/fragmented/bipedal_arm"
+    "1": "projectnublar:block/fossil_overlay/common/biped/poor/bipedal_arm"
   }
 }

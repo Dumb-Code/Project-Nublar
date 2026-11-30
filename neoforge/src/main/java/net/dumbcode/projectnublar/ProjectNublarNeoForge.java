@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
+import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
 import net.dumbcode.projectnublar.datagen.ModLangProvider;
 import net.dumbcode.projectnublar.datagen.ModLootTableProvider;
@@ -73,6 +74,7 @@ public class ProjectNublarNeoForge {
         event.createProvider(ModTagProvider.ItemTag::new);
         event.createProvider(ModTagProvider.EntityTypeTag::new);
         event.createProvider(ModModelProvider::new);
+        event.createProvider(ModFossilOverlayProvider::new);
         event.createProvider(ModLangProvider::new);
         event.createProvider(GeneDataProvider::new);
         event.createProvider(ModGameTestProvider::new);
