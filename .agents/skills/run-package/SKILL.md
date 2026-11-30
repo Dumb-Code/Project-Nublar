@@ -40,7 +40,7 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - Milestone: then run "Agent playtest" on the exit gate's lines before the tester plays the gate.
 
 ## Verify
-- Sonnet: both loaders, unit tests, GameTests, the dedicated server, and every client GameTest (`./gradlew :fabric:runClientGameTest --offline`).
+- Sonnet: both loaders, unit tests, GameTests, the dedicated server, and every client GameTest (on a hidden desktop, see "Agent playtest" → Run).
 
 ## Final reviews
 - Run `codex review --base <base branch>` as a background command.
@@ -55,7 +55,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec -m gpt-6.2-sol -c model_reasoning_effort="high"`. Lane 2 (Astra built): Opus, effort high.
   - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
 - Review the tests: a fresh Fable, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
-- Run: the orchestrator runs `./gradlew :fabric:runClientGameTest --offline` as a background command, one run at a time. A model is not needed to run it. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
+- Run: the orchestrator runs the client GameTests on a hidden Windows desktop, as a background command, one run at a time, so the game window never shows or takes focus: set `NUBLAR_DIR` to the repo or worktree folder, then `python tools/client-gametest/run_on_hidden_desktop.py <any folder> <log file> <absolute path of tools/client-gametest/run_client_gametest.cmd>`. The script runs `gradlew :fabric:runClientGameTest --offline --no-daemon`; `--no-daemon` matters, because a running Gradle daemon lives on the visible desktop. Never run `:fabric:runClientGameTest` directly on the lead's desktop. A model is not needed to run it. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
 - Judge: two judges look at every screenshot against its expectation, in one call per round each.
   - Fable, effort high: best published vision and screen-understanding scores of the candidates.
   - `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`: OpenAI's vision and computer-use model, and a second vendor, so the two judges fail differently.
@@ -66,7 +66,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - what agents cannot judge: motion, sound, feel and balance, the NeoForge client, multiplayer and the dedicated server;
   - judge splits, and lines still failing after five rounds.
   - Each line names the agent result and the screenshot folder.
-- Limits: client GameTests run on Fabric only. The game window takes focus when it opens, but the test never uses the lead's mouse, keyboard or screen. Never start the lead's own playtest client (`runClient`) without the lead's go, and never use computer use for a playtest.
+- Limits: client GameTests run on Fabric only. The game window never shows on the lead's screen and never takes focus (hidden desktop, see Run), and the test never uses the lead's mouse, keyboard or screen. Never start the lead's own playtest client (`runClient`) without the lead's go, and never use computer use for a playtest.
 
 ## Hand back
 - One decisions list for the lead, one decision per line. Never push or merge.
