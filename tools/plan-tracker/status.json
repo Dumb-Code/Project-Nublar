@@ -4,7 +4,7 @@
     "M0.P0": {"all": "Done", "note": "Merged 2026-10-25, PR Dumb-Code/Project-Nublar#66"},
     "M0.P1": {"all": "Done", "note": "Merged 2026-10-25, PR Dumb-Code/Project-Nublar#67"},
     "M0.P2": {"all": "Done", "note": "Merged 2026-11-29, PR Dumb-Code/Project-Nublar#71"},
-    "M0.B00": {"note": "On branch m0.b00/config-and-species-data. Task 7 and the final report of Task 11 are left"},
+    "M0.B00": {"note": "On branch m0.b00/config-and-species-data. All 12 tasks are done; final verification and the lead's in-game checks are left"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
@@ -13,7 +13,7 @@
     {"package": "M0.P1", "label": "T", "path": "docs/superpowers/plans/2026-10-24-m0.p1-repository-hygiene-and-ci.md", "default": "Done"},
     {"package": "M0.P2", "label": "T", "path": "docs/superpowers/plans/2026-10-25-m0.p2-port-to-26.2.md", "default": "Done"},
     {"package": "M0.B00", "label": "T", "path": "docs/superpowers/plans/2026-11-29-m0.b00-config-and-species-data.md", "default": "Done",
-     "ranges": [{"from": 7, "to": 7, "status": "To do"}, {"from": 11, "to": 11, "status": "In progress"}]},
+     "ranges": [{"from": 11, "to": 11, "status": "In progress"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
