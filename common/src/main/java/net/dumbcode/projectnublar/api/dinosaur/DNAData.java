@@ -12,7 +12,6 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.data.IdRedirects;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.registries.BuiltInRegistries;

@@ -239,18 +239,16 @@ class DinoDataCodecTest {
     }
 
     /**
-     * A saved entity type id (the base and each entity percentage's type) goes through the redirect
-     * table before the registry lookup, so a save with a renamed species' old id loads (L9). The
-     * shipped table is empty, so the test passes its own; unit tests have only the vanilla
-     * registries, so the test rename ends at a vanilla id.
+     * With a test table, the entity type id codec decodes an old id in the table as the entity type
+     * of its new id, and an id that is not in the table as the entity type of that id (L9).
      */
     @Test
     void aSavedIdGoesThroughTheRedirectTable() {
+        // Unit tests have only the vanilla registries, so the test rename ends at a vanilla id.
         String oldId = "projectnublar:old_cow";
         Map<Identifier, Identifier> table =
                 Map.of(Identifier.parse(oldId), Identifier.parse("minecraft:cow"));
-        Codec<EntityType<?>> entityTypeId =
-                DinoData.entityTypeId(saved -> table.getOrDefault(saved, saved));
+        Codec<EntityType<?>> entityTypeId = DinoData.entityTypeId(table);
         assertEquals(EntityTypes.COW,
                 entityTypeId.parse(NbtOps.INSTANCE, StringTag.valueOf(oldId)).getOrThrow());
         StringTag pig = StringTag.valueOf("minecraft:pig");

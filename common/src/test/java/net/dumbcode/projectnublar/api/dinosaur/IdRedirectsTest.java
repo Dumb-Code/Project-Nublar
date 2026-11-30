@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.data;
+package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

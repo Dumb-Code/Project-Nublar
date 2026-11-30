@@ -12,11 +12,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
-import net.dumbcode.projectnublar.data.IdRedirects;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -68,9 +66,9 @@ public class DinoData {
     /**
      * An entity type id as 1.20.1's toNBT wrote it and fromNBT read it: the write is {@code getKey},
      * so a null type writes the registry's default key (pig); an unknown id fails the read.
-     * The read passes the saved id through {@link IdRedirects#species(Identifier)} first.
+     * The read passes the saved id through the species redirects ({@link IdRedirects}) first.
      */
-    private static final Codec<EntityType<?>> ENTITY_TYPE_ID = entityTypeId(IdRedirects::species);
+    private static final Codec<EntityType<?>> ENTITY_TYPE_ID = entityTypeId(IdRedirects.SPECIES);
 
     /** One {@code entityPercentages} entry: {@code type}, {@code variant} when not null, {@code percentage}. */
     private static final Codec<Map.Entry<EntityInfo, Double>> ENTITY_PERCENTAGE = RecordCodecBuilder.create(
@@ -173,20 +171,25 @@ public class DinoData {
     }
 
     /**
-     * Builds the {@link #ENTITY_TYPE_ID} codec, which applies {@code redirect} to each saved id
-     * before the registry lookup. {@link #ENTITY_TYPE_ID} uses
-     * {@link IdRedirects#species(Identifier)}; a test passes a redirect of its own, as the shipped
-     * table is empty.
+     * Builds the {@link #ENTITY_TYPE_ID} codec, which passes each saved id through
+     * {@link IdRedirects#species(Identifier, Map)} with {@code table} before the registry lookup.
+     * {@link #ENTITY_TYPE_ID} uses the shipped table; a test passes a table of its own.
      */
-    static Codec<EntityType<?>> entityTypeId(UnaryOperator<Identifier> redirect) {
+    static Codec<EntityType<?>> entityTypeId(Map<Identifier, Identifier> table) {
         return Identifier.CODEC.comapFlatMap(
                 saved -> {
-                    Identifier id = redirect.apply(saved);
+                    Identifier id = IdRedirects.species(saved, table);
                     return BuiltInRegistries.ENTITY_TYPE.getOptional(id)
                             .<DataResult<EntityType<?>>>map(DataResult::success)
-                            .orElseGet(() -> DataResult.error(() -> "Unknown entity type: " + id));
+                            .orElseGet(() -> DataResult.error(() -> unknownTypeMessage(saved, id)));
                 },
                 type -> BuiltInRegistries.ENTITY_TYPE.getKey(type));
+    }
+
+    /** The decode error for an unregistered id; for a redirected id it also names the saved id. */
+    private static String unknownTypeMessage(Identifier saved, Identifier id) {
+        String message = "Unknown entity type: " + id;
+        return id.equals(saved) ? message : message + " (saved as " + saved + ")";
     }
 
     /**

@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.data;
+package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.Map;
 import java.util.Objects;
@@ -8,16 +8,19 @@ import net.minecraft.resources.Identifier;
  * Old id to new id for renamed species and genes, so that saved data with an old id still loads.
  *
  * <p>The saved-data codecs pass each saved species id and gene name through this class before
- * they look it up: the entity type ids of {@code DinoData} and {@code DNAData}, and the gene names
- * of {@code DinoData}. Both tables are empty at ship. A rename adds one entry, old id to new id, to
+ * they look it up: the entity type ids of {@link DinoData} and {@link DNAData}, and the gene names
+ * of {@link DinoData}. Both tables are empty at ship. A rename adds one entry, old id to new id, to
  * the table of its kind. A lookup takes one step, so a second rename of the same species or gene
  * also points the older entries at the newest id.
  *
  * <p>Immutable and thread-safe. No argument may be null.
  */
 public final class IdRedirects {
-    /** Saved species (entity type) id to the id it has now. */
-    private static final Map<Identifier, Identifier> SPECIES = Map.of();
+    /**
+     * Saved species (entity type) id to the id it has now. Package-private so that the entity type
+     * id codec of {@link DinoData} can pass it to {@link #species(Identifier, Map)}.
+     */
+    static final Map<Identifier, Identifier> SPECIES = Map.of();
 
     /** Saved gene name to the name it has now. */
     private static final Map<String, String> GENES = Map.of();
@@ -37,8 +40,8 @@ public final class IdRedirects {
     }
 
     /**
-     * Returns the current id of a saved species id in {@code table}; the test seam of
-     * {@link #species(Identifier)}.
+     * Returns the current id of a saved species id in {@code table}; {@link #species(Identifier)}
+     * passes {@link #SPECIES}, and a test passes a table of its own.
      *
      * @param saved the entity type id read from saved data
      * @param table old id to new id
