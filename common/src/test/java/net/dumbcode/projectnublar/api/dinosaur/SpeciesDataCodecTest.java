@@ -2,16 +2,20 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +24,7 @@ import org.junit.jupiter.api.Test;
  * note is not a field.
  */
 class SpeciesDataCodecTest {
+    private static final double DELTA = 1e-9;
 
     /**
      * A record with every key set, the optional ones included. The numbers are test values only,
@@ -106,5 +111,136 @@ class SpeciesDataCodecTest {
         assertTrue(cathemeral.inSleepWindow(20999L));
         assertFalse(cathemeral.inSleepWindow(21000L));
         assertFalse(cathemeral.inSleepWindow(4000L), "the shifted windows do not count");
+    }
+
+    /**
+     * {@link SpeciesData#BLOCK_CODECS} lists exactly the blocks of the root codec, so a new block
+     * cannot skip the unknown-key check. Compared as sets: the map has no order.
+     */
+    @Test
+    void theBlockListNamesEveryRootBlock() {
+        Set<String> rootObjects = new HashSet<>();
+        for (Map.Entry<String, JsonElement> entry : toJson(full()).entrySet()) {
+            if (entry.getValue().isJsonObject()) {
+                rootObjects.add(entry.getKey());
+            }
+        }
+        assertEquals(rootObjects, SpeciesData.BLOCK_CODECS.keySet());
+    }
+
+    /** {@code Codec.INT} would cut 45.5 to 45; a species file gets an error that names 45.5. */
+    @Test
+    void aFractionForAWholeNumberKeyFails() {
+        List<List<String>> wholeNumberKeys = List.of(
+                List.of("stats", "health_regen_ticks_per_half_heart"),
+                List.of("group", "group_size_min"),
+                List.of("breeding", "egg_clutch_max"),
+                List.of("breeding", "incubation_minutes"),
+                List.of("growth", "growth_days"),
+                List.of("behaviour", "call_interval_ticks"),
+                List.of("behaviour", "stress_threshold"),
+                List.of("behaviour", "tracking_range_chunks"),
+                List.of("fossil", "depth_min"),
+                List.of("carried_over", "max_days_without_water"));
+        for (List<String> path : wholeNumberKeys) {
+            JsonObject json = toJson(full());
+            json.getAsJsonObject(path.getFirst()).addProperty(path.getLast(), 45.5);
+            assertFractionFails(json, path.toString());
+        }
+        JsonObject biomes = toJson(full());
+        biomes.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("desert", 45.5);
+        assertFractionFails(biomes, "a biome percent");
+
+        JsonObject whole = toJson(full());
+        whole.getAsJsonObject("growth").addProperty("growth_days", 45.0);
+        assertEquals(45, parse(whole).getOrThrow().growth().growthDays(), "45.0 is whole");
+    }
+
+    private static void assertFractionFails(JsonObject json, String where) {
+        DataResult<SpeciesData> result = parse(json);
+        assertTrue(result.error().isPresent(), where + ": 45.5 must not load");
+        String message = result.error().orElseThrow().message();
+        assertTrue(message.contains("45.5"), where + ": " + message);
+    }
+
+    /** Fail fast: a null component throws in the constructor, not later in a reader. */
+    @Test
+    void aNullComponentFailsAtOnce() {
+        SpeciesData full = full();
+        assertThrows(NullPointerException.class, () -> new SpeciesData(null, full.clade(),
+                full.stats(), full.group(), full.breeding(), full.growth(), full.behaviour(),
+                full.diet(), full.fossil(), full.movement(), full.look(), full.carriedOver()));
+        assertThrows(NullPointerException.class, () -> new SpeciesData.Diet(null, Map.of()));
+        assertThrows(NullPointerException.class, () -> new SpeciesData.Fossil(null,
+                Optional.empty(), Optional.empty(), Map.of(), Optional.empty(), Optional.empty()));
+    }
+
+    /** The values of the fallback, one by one, so a swap of two positional arguments fails. */
+    @Test
+    void theFallbackHoldsItsBasisValues() {
+        SpeciesData fallback = SpeciesData.FALLBACK;
+        assertEquals(Identifier.withDefaultNamespace("pig"), fallback.entityType());
+        assertEquals(Optional.empty(), fallback.clade());
+
+        SpeciesData.Stats stats = fallback.stats();
+        assertEquals(200, stats.maxHealth(), DELTA);
+        assertEquals(Optional.empty(), stats.healthRegenTicksPerHalfHeart());
+        assertEquals(5, stats.attackDamage(), DELTA);
+        assertEquals(2, stats.defense(), DELTA);
+        assertEquals(0.5, stats.speed(), DELTA);
+        assertEquals(200, stats.energy(), DELTA);
+        assertEquals(100, stats.hunger(), DELTA);
+        assertEquals(100, stats.thirst(), DELTA);
+
+        SpeciesData.Group group = fallback.group();
+        assertEquals(1, group.groupSizeMin());
+        assertEquals(1, group.groupSizeMax());
+        assertEquals(0.5, group.dominanceWeights().age(), DELTA);
+        assertEquals(0.3, group.dominanceWeights().size(), DELTA);
+        assertEquals(0.2, group.dominanceWeights().aggression(), DELTA);
+
+        SpeciesData.Breeding breeding = fallback.breeding();
+        assertEquals(0, breeding.eggClutchMin());
+        assertEquals(0, breeding.eggClutchMax());
+        assertEquals(0, breeding.hatchSuccess(), DELTA);
+        assertEquals(0, breeding.labHatchSuccess(), DELTA);
+        assertEquals(30, breeding.incubationMinutes());
+
+        SpeciesData.Growth growth = fallback.growth();
+        assertEquals(45, growth.growthDays());
+        assertEquals(1.0, growth.baseHeightBlocks(), DELTA);
+        assertEquals(0.08, growth.youngSizeRatios().hatchling(), DELTA);
+        assertEquals(0.32, growth.youngSizeRatios().infant(), DELTA);
+
+        SpeciesData.Behaviour behaviour = fallback.behaviour();
+        assertEquals(ActivityWindow.DIURNAL, behaviour.activityWindow());
+        assertEquals(3000, behaviour.callIntervalTicks());
+        assertEquals(50, behaviour.stressThreshold());
+        assertEquals(SpeciesData.FleeOrStand.FLEES, behaviour.fleeOrStand());
+        assertEquals(5, behaviour.personalSpaceRadius(), DELTA);
+        assertEquals(1, behaviour.intelligenceRatingMin(), DELTA);
+        assertEquals(1, behaviour.intelligenceRatingMax(), DELTA);
+        assertEquals(10, behaviour.trackingRangeChunks());
+
+        assertEquals(Constants.modLoc("none"), fallback.diet().diet());
+        assertEquals("cretaceous", fallback.fossil().period());
+        assertEquals(Map.of(), fallback.fossil().biomes());
+
+        SpeciesData.CarriedOver carried = fallback.carriedOver();
+        assertFalse(carried.canFormGroup());
+        assertEquals(5.0, carried.eatRatePerDay(), DELTA);
+        assertEquals(5.0, carried.drinkRatePerDay(), DELTA);
+        assertEquals(7, carried.maxDaysWithoutFood());
+        assertEquals(3, carried.maxDaysWithoutWater());
+        assertEquals(2.0, carried.staminaDrainPerSecond(), DELTA);
+        assertEquals(0.6, carried.uncomfortableThreshold(), DELTA);
+        assertEquals(0.4, carried.rageThreshold(), DELTA);
+        assertEquals(50, carried.maxSocialNeed(), DELTA);
+        assertEquals(100, carried.tamingTrustThreshold(), DELTA);
+        assertEquals(100, carried.visionQuality(), DELTA);
+        assertEquals(80, carried.aggressionLevel(), DELTA);
+        assertEquals(10, carried.intelligence(), DELTA);
+        assertEquals(100, carried.fertilityChance(), DELTA);
+        assertEquals(10, carried.immunity(), DELTA);
     }
 }
