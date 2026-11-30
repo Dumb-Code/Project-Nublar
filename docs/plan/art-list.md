@@ -2199,7 +2199,7 @@ Not in Beta:
 The pouch has 27 slots.
 
 - It picks up fossils and amber by itself from any inventory slot and merges equal fossils (same species, piece, quality and biome group).
-- The player can also put fossils and amber in by hand: in the pouch screen, or with a click on the pouch as on a bundle.
+- The player can also put fossils and amber in by hand: in the pouch screen, or with a click on the pouch as on a bundle. A right click on the pouch takes one stack out.
 - Use on a Fossil Processor moves the fossils into its input. No hopper reaches the pouch: it is an item.
 
 | Asset | Used for | Status | Feature | Where / reference |

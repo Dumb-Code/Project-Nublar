@@ -31,7 +31,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - **See before you break.** The ore shows the bone piece and its quality before the player breaks it. Each of the four qualities has its own look.
 - **One fossil per break.** Fortune can raise the quality by one tier. Silk Touch drops the ore block.
 - **Amber hides its species.** The amber item and its tube show "Unknown species". The species shows only when the Sequencer sequences the tube.
-- **Fossil pouch.** The pouch collects fossils and amber by itself as the player mines. The player also puts them in through the pouch screen, or with a click on the pouch as on a bundle.
+- **Fossil pouch.** The pouch collects fossils and amber by itself as the player mines. The player also puts them in through the pouch screen, or with a click on the pouch as on a bundle. A right click on the pouch takes one stack out.
 
 #### Differences from the 2022 video
 
@@ -151,7 +151,8 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 - 27 slots.
 - It picks up fossils and amber by itself from any inventory slot.
 - It merges equal fossils (same species, piece, quality and biome group) into one stack. Fossils of different biome groups stay apart.
-- The player can put fossils and amber into the pouch by hand, in two ways: in the pouch screen, or by a click on the pouch item with the fossil on the cursor, as with a vanilla bundle. The pouch refuses all other items.
+- The player can put fossils and amber into the pouch by hand, in two ways: in the pouch screen, or by a left click on the pouch item with the fossil on the cursor, as with a vanilla bundle. The pouch refuses all other items.
+- The player takes fossils out in the pouch screen, or with a right click on the pouch item, which puts one stack on the cursor, as with a vanilla bundle.
 - Use the pouch on a Fossil Processor to move its fossils into the Processor's input. Hoppers feed the Processor directly, not the pouch, because the pouch is an item and not a block.
 - **Screen:** a 3 × 9 grid like a vanilla chest (proposal, lead decides). The player takes fossils out and puts fossils in.
 
@@ -171,7 +172,7 @@ See Art list → Fossils and amber (ore overlays, fossil and amber sprites, pelv
 
 **Engineering:** backlog F1.1.
 
-**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece, with the T. rex art as a placeholder for the other five. No tooth in the T. rex set. An agent makes the Poor look by code. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Amber weight 0.05 for all. Pouch: bundle-style click, stacks by biome group, agent-made sprite. Start values for veins per chunk and blocks per vein. Biomes with no Beta fossils stay out when a common tag lists them.
+**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece, with the T. rex art as a placeholder for the other five. No tooth in the T. rex set. An agent makes the Poor look by code. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Amber weight 0.05 for all. Pouch: bundle-style click, stacks by biome group, agent-made sprite. A right click on the pouch takes one stack out. Start values for veins per chunk and blocks per vein. Biomes with no Beta fossils stay out when a common tag lists them.
 
 ---
 

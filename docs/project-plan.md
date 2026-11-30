@@ -4,8 +4,8 @@ Mirror of the shared page tab "Beta and Release 1 project plan" (the master copy
 
 The Beta is a survival Jurassic Park mod for Minecraft 26.2 on Fabric and NeoForge. The player finds fossils, clones and edits six dinosaur species, and keeps them in a powered, fenced, fed park.
 
-- **Status:** no milestone is started. Nothing blocks M0.
-- **Largest gap:** art. 468 of the 1036 Beta art assets are missing or are placeholders. 279 more need importing, exporting, converting or checking in game.
+- **Status:** M0 is done, except the 8 follow-up fixes of M0.B00, which are in work on the M1 branch. M1 is in work.
+- **Largest gap:** art. 471 of the 1038 Beta art assets are missing or are placeholders. 271 more need importing, exporting, converting or checking in game.
 
 ## Roadmap
 
@@ -23,7 +23,7 @@ flowchart LR
 | Milestone | When it ends, the player can | Features | Art: done · to check · to import or export · missing | Status |
 | --- | --- | --- | --- | --- |
 | M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | In progress: M0.P0, M0.P1, M0.P2 and M0.B00 are merged (M0.B00: pull request Dumb-Code/Project-Nublar#72, 2026-11-30). The lead accepted the M0 exit gate on 2026-11-30. The 8 follow-up fixes of M0.B00 are in work on the M1 branch: 0 of 8 tasks are done |
-| M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 49 · 13 · 32 · 112 | In progress: the lead started M1 on 2026-11-30. The task plans for F1.10 (20 tasks) and F1.1 (18 tasks) are written. The build has not started |
+| M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 56 · 12 · 25 · 115 | In progress: the lead started M1 on 2026-11-30. The task plans for F1.10 (20 tasks) and F1.1 (18 tasks) are written. The build has not started |
 | M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 188 · 13 · 190 · 288 | Not started |
 | M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 23 · 35 | Not started |
 | M4 World and vehicles | Find digsites and traders, build and drive the Jeep, run Ford Explorer tours | Digsites and maps, vehicles, guns (blocked) | 1 · 0 · 8 · 33 | Not started |
@@ -31,7 +31,7 @@ flowchart LR
 | Release 1 | Plant a park, and clone four new species | Plants and wood sets, four species, their fossils | Not counted yet | Not started |
 
 - **To check:** the asset is in the mod, but nobody has checked it in game.
-- **Shared:** the 1036 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
+- **Shared:** the 1038 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
 - **Not counted:** 1 asset that waits on a lead decision, and the guns, which are blocked.
 
 ## Waiting on you

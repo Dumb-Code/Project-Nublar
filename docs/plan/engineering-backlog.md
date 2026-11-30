@@ -759,7 +759,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - **Varied overlay.** The overlay takes its tint from the host stone. Its tint strength, opacity and rotation change from block to block.
 - **Amber hides the species.** Amber ore drops amber that shows no species. The tube from an amber also hides its species until the Sequencer sequences it.
 - **Pelvis for all.** Every species has a pelvis piece. Until an artist draws a generic pelvis, the five other species show the T. rex pelvis art.
-- **Fossil pouch.** A fossil pouch collects fossils by itself. The player also puts fossils in through its screen, or with a click on the pouch as on a bundle.
+- **Fossil pouch.** A fossil pouch collects fossils by itself. The player also puts fossils in through its screen, or with a click on the pouch as on a bundle. A right click on the pouch takes one stack out.
 - **DNA labels.** Every DNA tube shows its percent and its DNA state.
 
 #### Not in Beta
@@ -889,10 +889,13 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Amber also goes into the pouch.
 - Manual insert: the player can put fossils and amber into the pouch by hand, in two ways (D145, D453):
   - in the pouch screen, with a slot click, a shift click or a drag;
-  - with a click on the pouch item in any inventory while the cursor holds a fossil or amber, as with a vanilla bundle.
+  - with a left click on the pouch item in any inventory while the cursor holds a fossil or amber, as with a vanilla bundle. What does not fit stays on the cursor.
   - The pouch refuses every other item.
-- Take-out: the player opens the pouch with use and takes items out.
-  - Use on a Fossil Processor with the pouch in hand moves its fossils into the Processor's input, as many as fit.
+- Take-out, in two ways (D453):
+  - the player opens the pouch with use and takes items out;
+  - a right click on the pouch item in any inventory, with an empty cursor, takes one whole stack out onto the cursor, as with a vanilla bundle. The pouch has no selected stack, so the stack of its last filled slot comes out.
+  - The pouch whose screen is open takes no click on its item.
+- Use on a Fossil Processor with the pouch in hand moves its fossils into the Processor's input, as many as fit.
   - Hoppers do not reach the pouch. It is an item, not a block. Hoppers feed the Processor directly.
 - The pickup hook is a loader event or a small mixin per loader. The task plan picks it.
   - The hook returns at its first line when the player has no pouch.
@@ -966,7 +969,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Pouch:
   - A player with a pouch in any inventory slot mines 40 fossils. They go into the pouch and merge.
   - A click puts a fossil or amber in and refuses any other item.
-  - A fossil or amber clicked on the pouch item in an inventory goes into the pouch (GameTest).
+  - A fossil or amber left-clicked on the pouch item in an inventory goes into the pouch (GameTest).
+  - A right click on the pouch item with an empty cursor puts one stack of the pouch on the cursor (GameTest).
   - Fossils of two biome groups stay in two pouch stacks (GameTest).
   - Use on a Fossil Processor with the pouch moves its fossils into the input.
   - A full pouch sends the rest to the inventory.
@@ -982,7 +986,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Veins generate for the Cretaceous only, in every overworld biome. Nothing places amber ore.
 - Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite `fossil_overlay/amber/amber.png` on every face (`ModModelProvider.amberBlock`).
 
-**Changed since last review:** Biome groups take optional common biome tags, and a test fails on an empty group. A tag keeps the biomes with no Beta fossils out of every group. Two sauropod neck textures get their right name (D434). No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Every species has a pelvis, with the T. rex art as a placeholder. No tooth in the T. rex set. Piece weights and maxima start at the T. rex card values. `amber_weight` 0.05 for all. Fortune +7.5 % per level. Four opacity levels in Beta. An agent makes the Poor look by code. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Pouch: bundle-style click, stacks by biome group, agent-made sprite. Ore rarity and vein size keys with start values. No C2ME runs: a region test of our own.
+**Changed since last review:** Biome groups take optional common biome tags, and a test fails on an empty group. A tag keeps the biomes with no Beta fossils out of every group. Two sauropod neck textures get their right name (D434). No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Every species has a pelvis, with the T. rex art as a placeholder. No tooth in the T. rex set. Piece weights and maxima start at the T. rex card values. `amber_weight` 0.05 for all. Fortune +7.5 % per level. Four opacity levels in Beta. An agent makes the Poor look by code. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Pouch: bundle-style click, stacks by biome group, agent-made sprite. A right click on the pouch takes one stack out (D453). Ore rarity and vein size keys with start values. No C2ME runs: a region test of our own.
 
 ### F1.2: DNA from animals
 
@@ -7764,7 +7768,7 @@ These rows come from the lead's answers of 2026-11-30 to the M0.B00 decisions li
 | D450 | F1.1, Art list | Who makes the Poor quality look? | Answered 2026-11-30 (lead): an agent, by code from the existing art: a recolour between the Fragmented and the Common looks, for every bone file. The lead checks it in game | Answered |
 | D451 | F1.1, Art list | Who makes the fossil pouch sprite? | Answered 2026-11-30 (lead): "agent makes it" and "artist makes it". Read as: an agent makes a 16 × 16 sprite now, and the Art list row stays open for the artist to replace it. The lead still confirms this reading | Answered |
 | D452 | F1.1, Art list | How is the amber ore layer cut? | Answered 2026-11-30 (lead): an agent keeps exactly the 77 amber pixels of the REPO ore texture. Every pixel with r = g = b becomes transparent. One layer serves stone, deepslate and sandstone | Answered |
-| D453 | F1.1 | How does the player put fossils into the pouch by hand? | Answered 2026-11-30 (lead): both ways: in the pouch screen, and with a bundle-style click of a fossil or amber on the pouch item in an inventory | Answered |
+| D453 | F1.1 | How does the player put fossils into the pouch by hand? | Answered 2026-11-30 (lead): both ways: in the pouch screen, and with a bundle-style click of a fossil or amber on the pouch item in an inventory. The bundle-style click also takes out: a right click on the pouch item takes one stack out onto the cursor, as a vanilla bundle does | Answered |
 | D454 | F1.1 | The T. rex tooth has no sprite. Is it in the T. rex fossil set? | Answered 2026-11-30 (lead): no, until its sprite exists. T. rex veins have no stone gaps | Answered |
 | D455 | F1.10 | What does the green status bar show? | Answered 2026-11-30 (lead): the green height is the stored energy, and a red tick at the top shows that the machine runs. The bar sits outside the left edge of every machine screen. An agent makes its sprites (D310) | Answered |
 | D456 | F1.10 | Where do the linked-machine tabs sit? | Answered 2026-11-30 (lead): in a row along the top-left outside edge, in chain order, with the 8 tab sprites of REPO `guis/tabs/` | Answered |
