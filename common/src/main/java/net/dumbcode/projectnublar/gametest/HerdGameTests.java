@@ -29,6 +29,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -74,7 +75,9 @@ import java.util.Map;
  * <li>{@code spawneggdinosaurstartsatfullhealth}</li>
  * <li>{@code loadeddinosaurkeepsitssavedhealth}</li>
  * <li>{@code summoneddinosaurlivespastdawn}</li>
+ * <li>{@code killedbeforeitsfirsttickstaysdead}</li>
  * <li>{@code eatstopswithoutadiet}</li>
+ * <li>{@code eatleavesfoodoutsideitsdiet}</li>
  * </ul>
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
@@ -292,16 +295,28 @@ public final class HerdGameTests {
     private static final float GIVEN_HEALTH = 30F;
     /** loadedDinosaurKeepsItsSavedHealth: a health above the Velociraptor's maximum, 35. */
     private static final float OVER_MAX_HEALTH = 500F;
+    /** loadedDinosaurKeepsItsSavedHealth: the shipped Velociraptor file's {@code max_health}. */
+    private static final double VELOCIRAPTOR_MAX_HEALTH = 35D;
     /** loadedDinosaurKeepsItsSavedHealth: the saved thirst of the starving animal. */
     private static final float STARVING_THIRST = 50F;
     private static final BlockPos GIVEN_HEALTH_POS = new BlockPos(8, FLOOR_Y, 6);
     private static final BlockPos OVER_MAX_HEALTH_POS = new BlockPos(16, FLOOR_Y, 6);
     private static final BlockPos STARVING_POS = new BlockPos(12, FLOOR_Y, 18);
-    /** eatStopsWithoutADiet: a hunger below the 75 % line, so the animal wants food. */
-    private static final float HUNGRY_BAR = 10F;
-    /** eatStopsWithoutADiet: the delay of the brain's {@code Eat} ({@code Dinosaur}). */
+    /**
+     * eatStopsWithoutADiet: a hunger below the 75 % line ({@code DinoNeedsUtils.WANTS_FOOD_BELOW}),
+     * so the animal wants food, but far from 0: in a world past its first day the need ticks of
+     * the test's ticks must not starve it.
+     */
+    private static final float HUNGRY_BAR = 50F;
+    /**
+     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: the delay of the brain's {@code Eat}
+     * ({@code Dinosaur}).
+     */
     private static final int EAT_DELAY_TICKS = 69;
-    /** eatStopsWithoutADiet: brain ticks with the food held, longer than the eat delay. */
+    /**
+     * eatStopsWithoutADiet and eatLeavesFoodOutsideItsDiet: ticks with the food held or the
+     * {@code Eat} running, longer than the eat delay.
+     */
     private static final int EAT_WATCH_TICKS = 80;
 
     private HerdGameTests() {
@@ -1354,7 +1369,8 @@ public final class HerdGameTests {
                             HEALTH_TOLERANCE, "the health of an animal loaded without one");
                     assertNear(helper, given.getHealth(), GIVEN_HEALTH, HEALTH_TOLERANCE,
                             "the health given above vanilla's default maximum");
-                    assertNear(helper, overMax.getHealth(), overMax.getMaxHealth(),
+                    // The file's value, not getMaxHealth(): a wrong maximum must fail here.
+                    assertNear(helper, overMax.getHealth(), VELOCIRAPTOR_MAX_HEALTH,
                             HEALTH_TOLERANCE, "the health given above the species maximum");
                     helper.assertTrue(DinoNeedsUtils.getCurrentHunger(starving) == 0F,
                             "the saved hunger of 0 was filled");
@@ -1451,6 +1467,36 @@ public final class HerdGameTests {
         helper.assertTrue(thirst >= maxThirst * FILLED_FRACTION,
                 "the thirst that /summon did not name is not full: " + thirst + " of "
                         + maxThirst);
+    }
+
+    /**
+     * A dinosaur killed before its first server tick stays dead. One is loaded from data that
+     * holds {@code Health} 10, as {@code /summon} with {@code {Health:10f}} loads it
+     * ({@link #loadDinosaur}); the other is made as {@code /summon} without data makes it
+     * ({@link #summon}), a fresh spawn that its first tick sets to full health. Both are killed
+     * as {@code /kill} kills them, in the tick they were made in. Their first tick must not set a
+     * health: after it, each is not alive and has health 0.
+     */
+    public static void killedBeforeItsFirstTickStaysDead(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur loaded = loadDinosaur(helper, type, healthOnly(SAVED_HEALTH), SAVED_HEALTH_POS);
+        Dinosaur summoned = summon(helper, type, NO_SAVED_HEALTH_POS);
+        loaded.kill(helper.getLevel());
+        summoned.kill(helper.getLevel());
+
+        helper.startSequence()
+                .thenExecuteAfter(SPECIES_SETTLE_TICKS, () -> {
+                    checkStaysDead(helper, loaded, "the loaded Velociraptor");
+                    checkStaysDead(helper, summoned, "the summoned Velociraptor");
+                })
+                .thenSucceed();
+    }
+
+    /** killedBeforeItsFirstTickStaysDead: the animal is not alive and has health 0. */
+    private static void checkStaysDead(GameTestHelper helper, Dinosaur animal, String who) {
+        helper.assertFalse(animal.isAlive(), who + " killed before its first tick is alive");
+        helper.assertTrue(animal.getHealth() == 0F,
+                who + " killed before its first tick has health " + animal.getHealth());
     }
 
     /**
@@ -1638,10 +1684,62 @@ public final class HerdGameTests {
     private static void checkFoodLeftThenRestore(GameTestHelper helper, Dinosaur animal,
                                                  ItemEntity food,
                                                  Map<EntityType<?>, SpeciesData> loaded) {
-        helper.assertTrue(animal.isAlive(), "the Gallimimus without a diet died");
+        // A starved animal gets die() directly: the dying pose, its health unchanged.
+        helper.assertTrue(animal.isAlive() && animal.getPose() != Pose.DYING,
+                "the Gallimimus without a diet died");
         helper.assertTrue(food.isAlive() && food.getItem().getCount() == 1,
                 "the animal without a diet ate the wheat");
         SpeciesRegistry.replace(loaded);
+    }
+
+    /**
+     * {@code Eat} uses the ground item up only when it feeds the animal. A Gallimimus, whose diet
+     * holds wheat but no meat, starts {@code Eat} on the wheat at its feet ({@code tryStart}, the
+     * path the brain runs). The item then becomes beef, as a data pack reload can take the food
+     * out of the diet during the eat delay. When the delay ends, the beef lies there whole. The
+     * test drives an {@code Eat} of its own, each tick, because the brain's {@code Eat} does not
+     * start on food outside the diet; a callback shows that the delayed action ran.
+     */
+    public static void eatLeavesFoodOutsideItsDiet(GameTestHelper helper) {
+        Dinosaur animal = helper.spawn(EntityInit.GALLIMIMUS.get(), SPECIES_POS);
+        ItemEntity food = helper.spawnItem(Items.WHEAT, SPECIES_POS);
+        Eat<Dinosaur> eat = new Eat<>(EAT_DELAY_TICKS);
+        boolean[] delayEnded = {false};
+        eat.whenActivating(_ -> {
+            delayEnded[0] = true;
+        });
+        ServerLevel level = helper.getLevel();
+        helper.onEachTick(() -> {
+            if (eat.getStatus() == Behavior.Status.RUNNING) {
+                eat.tickOrStop(level, animal, level.getGameTime());
+            }
+        });
+        helper.startSequence()
+                .thenExecuteAfter(SPECIES_SETTLE_TICKS,
+                        () -> startEatThenMakeTheFoodBeef(helper, animal, food, eat))
+                .thenExecuteAfter(EAT_WATCH_TICKS, () -> {
+                    helper.assertTrue(delayEnded[0], "Eat's delayed action did not run");
+                    helper.assertTrue(food.isAlive() && food.getItem().is(Items.BEEF)
+                                    && food.getItem().getCount() == 1,
+                            "Eat used up beef, which the Gallimimus does not eat");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * eatLeavesFoodOutsideItsDiet: with the wanted food and hunger memories set, {@code Eat}
+     * starts on the wheat, which the diet holds; then the item becomes beef, which it does not.
+     */
+    private static void startEatThenMakeTheFoodBeef(GameTestHelper helper, Dinosaur animal,
+                                                    ItemEntity food, Eat<Dinosaur> eat) {
+        helper.assertFalse(DinoNeedsUtils.inDiet(animal.getDinoDiet(),
+                Items.BEEF.getDescriptionId()), "the Gallimimus diet holds beef");
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
+        BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(eat.tryStart(level, animal, level.getGameTime()),
+                "Eat did not start on the wheat at the Gallimimus' feet");
+        food.setItem(new ItemStack(Items.BEEF));
     }
 
     /**

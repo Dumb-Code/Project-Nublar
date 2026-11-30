@@ -226,6 +226,28 @@ class SpeciesValidationTest {
     }
 
     /**
+     * The need ticks kill an animal once its days without food or water reach the maximum, so a
+     * maximum of 0 or below kills every animal of the species at its first need tick.
+     */
+    @Test
+    void aMaxDaysWithoutFoodOrWaterBelowOneFails() {
+        for (int days : new int[] {0, -1}) {
+            assertOneBreak(with("carried_over", "max_days_without_food", days),
+                    "carried_over.max_days_without_food", String.valueOf(days));
+            assertOneBreak(with("carried_over", "max_days_without_water", days),
+                    "carried_over.max_days_without_water", String.valueOf(days));
+        }
+    }
+
+    @Test
+    void aMaxDaysWithoutFoodOrWaterOfOnePasses() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "max_days_without_food", 1)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "max_days_without_water", 1)));
+    }
+
+    /**
      * Every number of the record is finite, wherever it sits, and a non-finite one breaks one
      * rule only. A file can hold {@code 1e400}, which reads as Infinity; NaN comes only from a
      * lenient reader or from code, so this test puts it in the parsed tree.

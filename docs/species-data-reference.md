@@ -70,8 +70,8 @@ How to read the table:
 | `amber_weight` | `fossil` | number | Optional | planned: F1.1 |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
-| `max_days_without_food` | `carried_over` | whole number | Required | `Dinosaur`; until F2.4 |
-| `max_days_without_water` | `carried_over` | whole number | Required | `Dinosaur`; until F2.4 |
+| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
+| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
 | `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.4 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.4 |

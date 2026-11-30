@@ -44,6 +44,11 @@ public final class SpeciesValidation {
     private static final double MAX_RATE_PER_DAY = 100;
     private static final String RATE_RULE = "above 0 and at most " + MAX_RATE_PER_DAY
             + " (a safety ceiling for the daily need schedule, not a balance value)";
+    /**
+     * The fewest days without food or water: the need ticks kill an animal when its days without
+     * reach the maximum, so a maximum of 0 kills it at its first need tick.
+     */
+    private static final int MIN_DAYS_WITHOUT_NEED = 1;
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");
@@ -118,7 +123,7 @@ public final class SpeciesValidation {
      * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
-     * most 100.
+     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1.
      *
      * @param data a decoded species file
      * @return the messages, empty when the record breaks no rule; unmodifiable
@@ -241,13 +246,19 @@ public final class SpeciesValidation {
 
     /**
      * The rates bound a loop and divide the need ticks ({@code DinoNeedsUtils.tickHunger},
-     * {@code tickThirst}): 0 divides by zero and a huge rate fills memory.
+     * {@code tickThirst}): 0 divides by zero and a huge rate fills memory. The same ticks kill an
+     * animal when its days without food or water reach the maximum days, so 0 kills every animal
+     * of the species at its first need tick.
      */
     private static void checkCarriedOver(SpeciesData.CarriedOver carriedOver, Breaks breaks) {
         breaks.aboveZeroAtMost("carried_over.eat_rate_per_day", carriedOver.eatRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
         breaks.aboveZeroAtMost("carried_over.drink_rate_per_day", carriedOver.drinkRatePerDay(),
                 MAX_RATE_PER_DAY, RATE_RULE);
+        breaks.atLeast("carried_over.max_days_without_food", carriedOver.maxDaysWithoutFood(),
+                MIN_DAYS_WITHOUT_NEED);
+        breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
+                MIN_DAYS_WITHOUT_NEED);
     }
 
     private static Set<String> keysOf(MapCodec<?> codec) {
@@ -292,6 +303,12 @@ public final class SpeciesValidation {
         void aboveZeroAtMost(String field, double value, double high, String rule) {
             if (Double.isFinite(value) && (value <= 0 || value > high)) {
                 add(field, value, rule);
+            }
+        }
+
+        void atLeast(String field, int value, int low) {
+            if (value < low) {
+                add(field, value, "at least " + low);
             }
         }
 

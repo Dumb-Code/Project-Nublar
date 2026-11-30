@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:killedbeforeitsfirsttickstaysdead",
+  "function": "projectnublar:killedbeforeitsfirsttickstaysdead",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

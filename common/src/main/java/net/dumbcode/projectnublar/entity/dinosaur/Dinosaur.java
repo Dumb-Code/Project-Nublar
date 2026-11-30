@@ -489,7 +489,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
      * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
      * Any other animal takes its saved health ({@link #savedHealth}), at most the species
-     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species.
+     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species
+     * ({@link #setStartingHealth}). An animal that died before this tick keeps its health.
      * Any animal's hunger, thirst and stamina that its data did not hold start full
      * ({@link #fillNeedBars}), unless an egg hatch set them ({@link #setStartingNeeds}):
      * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
@@ -502,11 +503,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         this.updateScale();
         this.refreshSpeciesAttributes();
-        if (this.freshSpawn || !this.healthFromSave) {
-            this.setHealth(this.getMaxHealth());
-        } else {
-            // setHealth cuts it to the species maximum; a real save ends with its saved health.
-            this.setHealth(this.savedHealth);
+        // Killed between its load or spawn and this tick (/summon, then /kill in the same tick):
+        // a health set here would give a dead animal health again, so isAlive() would hold.
+        if (!this.isDeadOrDying()) {
+            this.setStartingHealth();
         }
         // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
         if (!this.startingNeedsSet) {
@@ -515,13 +515,29 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
+     * The first tick's health: the species maximum for a new animal ({@link #freshSpawn}, or no
+     * {@link #healthFromSave}), else the saved health ({@link #savedHealth}), at most that
+     * maximum.
+     */
+    private void setStartingHealth() {
+        if (this.freshSpawn || !this.healthFromSave) {
+            this.setHealth(this.getMaxHealth());
+        } else {
+            // setHealth cuts it to the species maximum; a real save ends with its saved health.
+            this.setHealth(this.savedHealth);
+        }
+    }
+
+    /**
      * Fills need bars to their maximums: every bar after vanilla's spawn set-up
      * ({@link #freshSpawn}: a spawn egg's data is vanilla's own save of the fresh animal, so its
      * bars are not chosen, as with its health), else each bar that the loaded data did not hold,
-     * so {@code /summon} with data keeps the bars it sets. A real save, a dimension change and a
-     * structure load hold all three bars, so such an animal keeps them, a bar of 0 too. The
-     * stamina maximum is the species' {@code energy}, so this runs after
-     * {@link #refreshSpeciesAttributes}.
+     * so {@code /summon} with data keeps the bars it sets. A real save and a dimension change hold
+     * all three bars, so such an animal keeps them, a bar of 0 too. A structure template holds
+     * them as well, but one placed with entity finalising
+     * ({@code StructurePlaceSettings.setFinalizeEntities}) runs vanilla's spawn set-up after the
+     * load, so its animal counts as a fresh spawn and every bar is filled. The stamina maximum is
+     * the species' {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
      */
     private void fillNeedBars() {
         if (this.freshSpawn || !this.hungerFromSave) {
