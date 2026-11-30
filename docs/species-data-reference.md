@@ -62,12 +62,12 @@ How to read the table:
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
-| `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | planned: F1.1 |
-| `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | planned: F1.1 |
-| `depth_max` | `fossil` | whole number | Optional. A y level, may be negative | planned: F1.1 |
-| `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | planned: F1.1 |
-| `fossil_set` | `fossil` | string | Optional. The fossil piece set | planned: F1.1 |
-| `amber_weight` | `fossil` | number | Optional | planned: F1.1 |
+| `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | `FossilTable` |
+| `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
+| `depth_max` | `fossil` | whole number | Optional. A y level, may be negative | `FossilTable` |
+| `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | `FossilTable` |
+| `fossil_set` | `fossil` | string | Optional. The fossil piece set | `FossilTable` |
+| `amber_weight` | `fossil` | number | Optional | `FossilTable` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |

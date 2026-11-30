@@ -128,9 +128,10 @@ public final class SpeciesRegistry {
      */
     public static void replace(Map<EntityType<?>, SpeciesData> loaded) {
         Map<EntityType<?>, SpeciesData> copy = Map.copyOf(loaded);
-        Depths depths = new Depths(ownPairs(copy), periodBands());
+        Depths depths = new Depths(ownPairs(copy), loadPeriodBands());
         synchronized (REPLACE_LOCK) {
             current = new Snapshot(copy, depths, current.generation + 1);
+            FossilSetReloadListener.rebuildTable();
         }
     }
 
@@ -182,8 +183,13 @@ public final class SpeciesRegistry {
         return Map.copyOf(pairs);
     }
 
+    /** Returns the immutable period bands of the current load. */
+    public static Map<String, FossilDepthBands.Band> periodBands() {
+        return current.depths.byPeriod();
+    }
+
     /** The period bands of one load, as {@link #replace} documents. */
-    private static Map<String, FossilDepthBands.Band> periodBands() {
+    private static Map<String, FossilDepthBands.Band> loadPeriodBands() {
         if (!NublarConfig.COMMON_SPEC.isLoaded()) {
             return Map.of();
         }

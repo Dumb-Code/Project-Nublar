@@ -108,6 +108,15 @@ class ShippedSpeciesFilesTest {
     }
 
     @Test
+    void everySpeciesHasItsFossilSetAndAmberWeight() throws IOException {
+        for (String name : SPECIES) {
+            SpeciesData.Fossil fossil = species(name).fossil();
+            assertEquals(Constants.modLoc(name).toString(), fossil.fossilSet().orElseThrow(), name);
+            assertEquals(0.05, fossil.amberWeight().orElseThrow(), DELTA, name);
+        }
+    }
+
+    @Test
     void statsMatchTheWorkingValues() throws IOException {
         for (WorkingStats expected : WORKING_STATS) {
             SpeciesData data = species(expected.species());

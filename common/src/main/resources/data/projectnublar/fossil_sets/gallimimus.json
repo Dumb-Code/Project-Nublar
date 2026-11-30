@@ -1,0 +1,12 @@
+{
+  "_basis": "F1.1 G2 and G10. Starting weights and maxima follow the T. rex card by piece kind and the plan for foot, hand and quadruped leg. The lead set every pelvis to 35 / 1 and excluded the tooth.",
+  "pieces": [
+    {"piece": "gallimimus_skull", "weight": 25, "quantity_max": 1},
+    {"piece": "neck", "weight": 35, "quantity_max": 1},
+    {"piece": "bipedal_arm", "weight": 40, "quantity_max": 2},
+    {"piece": "ribcage", "weight": 35, "quantity_max": 1},
+    {"piece": "tail", "weight": 45, "quantity_max": 1},
+    {"piece": "bipedal_leg", "weight": 45, "quantity_max": 2},
+    {"piece": "pelvis", "weight": 35, "quantity_max": 1}
+  ]
+}

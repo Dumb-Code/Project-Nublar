@@ -60,7 +60,9 @@
     "prey_preferences": {}
   },
   "fossil": {
-    "_basis": "period, depth_min, depth_max and biomes: feature spec F1.1 table (docs/plan/feature-specs.md). fossil_set and amber_weight absent: no source names a value.",
+    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
+    "fossil_set": "projectnublar:velociraptor",
+    "amber_weight": 0.05,
     "period": "cretaceous",
     "depth_min": 45,
     "depth_max": 70,
