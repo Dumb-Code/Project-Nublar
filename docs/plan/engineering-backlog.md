@@ -777,6 +777,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Biome percentages scale the amount per biome group.
   - A species never generates in an unlisted biome.
   - Biome groups are biome tags under `data/projectnublar/tags/worldgen/biome/`.
+  - Each group also lists the matching common biome tag (`#c:is_*`) as an entry that is not required, so a biome from another mod joins the group. A narrower group lists the wider tag, not the same biomes again. Check each common tag name against 26.2 before use (D434, IF6).
   - Biome percentages per species and the biome group lists: spec F1.1 table.
 - Depth per species comes from `SpeciesData` (table below). The Dilophosaurus is the only Beta fossil in deepslate.
 - Species share: an equal share for each species valid at the place.
@@ -791,6 +792,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
   - 70 % base, 15 % one tier up, 15 % one tier down, clamped.
   - Quality is a block-state property.
 - Each quality has its own overlay texture. Fix the shared fragmented and poor art.
+  - Rename `sauroped_neck.png` to `sauropod_neck.png` in the sauropod `fossilized` and `fresh` folders. Today the common and pristine sauropod neck items show the missing texture (D434).
 - Host stones: stone, sandstone, deepslate. Deepslate features target deepslate depths.
 - The block stores its biome group as a block-state property, so the drop carries it.
 - Block layout (proposal, lead decides): one block per host stone and species.
@@ -922,6 +924,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 #### Acceptance
 
 - 100 chunks in a listed biome at the right depth give fossil blocks within 20 % of the config target. An unlisted biome gives zero (GameTest or a debug count removed before merge).
+- Data test: every biome group holds at least one biome (D434).
+- The common and pristine sauropod neck items show their art (D434).
 - A debug count over a badlands column finds Dilophosaurus only from y −20 to 30, and no Beta fossil from y 31 to 34.
 - Unit tests: rarity shares, over-max chance, quality spread, piece selection never outside the set.
 - Unit test: states per fossil block and the block total match the layout (about 4,600 under the proposed layout).
@@ -955,7 +959,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Every fossil gives 0 % DNA, because the yield lookup in `DNAData.java:46-52` is in comments.
 - Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite `fossil_overlay/amber/amber.png` on every face (`ModModelProvider.amberBlock`).
 
-**Changed since last review:** No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Shared generic pelvis. Fortune +7.5 % per level. Four opacity levels in Beta. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer cut from the assets-repo ore texture.
+**Changed since last review:** Biome groups take optional common biome tags, and a test fails on an empty group. Two sauropod neck textures get their right name (D434). No Identification Tag: only sequencing identifies amber DNA. Equal species share. Dilophosaurus uses the Jurassic rarity. Depths per species set. Shared generic pelvis. Fortune +7.5 % per level. Four opacity levels in Beta. No percent label on the tube icon. Fossil blocks for all six species, one per piece with a sprite. A vein block with no block for its piece stays stone. No species fallback for fossil ore. Amber ore shows its host stone with an amber layer cut from the assets-repo ore texture.
 
 ### F1.2: DNA from animals
 
@@ -2493,6 +2497,10 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - Each label is measured with `Font.width` when drawn. A label that still does not fit ends in "…" and shows its full text in a tooltip on hover.
   - Before Beta, check every machine screen once at 320 px with a wide font pack.
 - [ ] Colour plus shape (D354): no colour is the only cue on a screen. Each colour that means something also has an icon, a shape or a word, for example a mark on an isolated gene and a "!" on a failure. The screen task picks the marks.
+- [ ] A machine menu is valid only while its machine stands and the player is near (D434, Ice and Fire CE review IF1).
+  - Valid: the block entity at the menu's position is the one that opened the menu, and the player is within the vanilla container distance of 8 blocks.
+  - Today all five machine menus return true with no check. A screen stays open from any distance and after the block is broken.
+  - Each machine package applies the rule when its machine moves onto the framework.
 - [ ] One layout record per machine drives the menu, the screen, the item handler and any recipe viewer.
   - The record holds a name, a screen size (default 176 × 166), a slot list and the player inventory position.
   - A slot entry holds index, x, y, role, accept test, outside-insert and outside-extract flags and a side mask.
@@ -2630,6 +2638,8 @@ See Art list → Lab items (chip and tank upgrade sprites), Screens (GUI) (tab f
 - A machine with empty input slots runs no recipe lookup (a GameTest counts them).
 - Unit test: a recipe of 36,000 ticks syncs its progress as 0 to 1,000 with no wrap.
 - Unit test: in each layout record, entry i has index i, and the menu slot count equals the record.
+- GameTest: a machine screen closes when its block is broken, and when the player moves more than 8 blocks away (D434).
+- GameTest per machine block entity: fill it, write its update tag and load the tag into a fresh block entity. Every field that a screen or a renderer reads is equal (D434, IF5).
 - With turbo on, `machine_chain_smoke` finishes each job in 20 ticks.
 - A machine plays a start event on the work edge and stops its loop on the stop edge. No sound packet goes out while state is steady.
 - `machine_chain_smoke` passes on both loaders with the test machine. Each machine package repeats it after its machine moves onto the framework.
@@ -2641,7 +2651,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Screens (GUI) (tab f
 - Every machine uses `ENTITYBLOCK_ANIMATED`.
 - In the lead's playtest of 2026-10-24 the machines caused visible lag.
 
-**Changed since last review:** Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308).
+**Changed since last review:** A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308).
 
 ### F1.11: Lab power
 
@@ -3389,6 +3399,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - Carcass stages:
   - `CarcassEntity` is a plain entity with no AI, sized from the dead animal's box. It stores species, growth fraction and a meat pool that starts at species hunger × growth fraction.
   - Stage count = `clamp(floor(√(width × height)) × 2, 1, 10)`. Each player use takes one stage after a 10-tick gap and drops 1 to 2 raw meat plus the Looting level.
+  - A use on any part of the carcass reaches the carcass once. The client reports success at once on a valid click, so the other hand does not act too (D434, IF3).
   - A scavenger bite takes one share from the pool into the biter's hunger, with no item entity.
   - Mates share the carcass by the F2.0 feeding spots. The carcass box gives the edge. Within a group the higher dominance eats first, then the longest wait.
   - The last stage leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
@@ -3446,6 +3457,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - Parts never sit at 0, 0, 0.
 - [ ] NeoForge `PartEntity` and a Fabric part class with the MoreHitboxes-design mixin set.
   - IDs `parentId + i + 1` from a reserved block.
+  - A use or an attack on a part goes to the parent once. A name or a target display on a part shows the parent (D434, IF3).
   - Set part IDs before tracking starts. Never swap parts or IDs while tracked.
 - [ ] Damage multipliers: head ×1.5, neck ×1.25, torso ×1.0, legs ×1.0, tail ×0.5.
   - Parts filter environmental damage and forward the same `DamageSource`.
@@ -3585,6 +3597,8 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 
 - An arrow at a Brachiosaurus neck hits the neck part for ×1.25.
 - A creeper next to a T. rex tail damages it. A sweep across a tail reaches the animal.
+- Client GameTest: the real crosshair and the real use key on each part of a carcass take one stage per click, never two. A test that calls the interaction method directly does not count (D434).
+- Looking at a T. rex tail shows the T. rex, not the part (D434).
 - The head part follows a calling Gallimimus's raised head.
 - A Brachiosaurus tail bends the same way on server and client.
 - A T. rex on a slab path keeps both feet on the slabs.
@@ -3620,7 +3634,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - Every attack deals its damage 20 ticks after it starts, for all species, whatever the clip length (0.83 to 3.71 s) (`Dinosaur.java`, `AnimatableMeleeAttack(20)`).
 - Hits use one axis-aligned box per animal. Tails and neck tips cannot be hit.
 
-**Changed since last review:** The leg IK foot target keeps the clip's lift, and the kept solver gets reach and straight-leg guards as unit tests (D403). Leg IK keeps each joint within its bend budget, never stretches a leg, and pins the feet when the animal stops. Hit ticks come from a marker in each attack clip, and reach counts from the striking bone (D335). The bake also holds clip lengths and event ticks, and the shipped clips leave out bones that never move (D336). Leg IK keeps the CHAOS solver and planner with a new GeckoLib 5 bone writer, and leaves out the CHAOS tail (D334). A carcass lasts one in-game day. Only three species drop a special item, and only the T. rex drops teeth. Hatchlings use their own sounds. Mates share a carcass by feeding spots. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. They wade up to 0.55 of their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). The body leans to fit uneven ground on the server, and the torso, neck and tail parts follow it (D380). A block-top ground sampler replaces the IK raycasts (D381). Leg IK is full within 32 blocks, every other tick to 48, and a cheap ground shift to 64 (D393). Part C holds the body pose. A leg IK skip for animals out of view and a part-count gap wait for the lead (D326, D328).
+**Changed since last review:** A click on any part of a carcass or an animal acts once and is tested through the real click path, and a part shows its parent's name (D434). The leg IK foot target keeps the clip's lift, and the kept solver gets reach and straight-leg guards as unit tests (D403). Leg IK keeps each joint within its bend budget, never stretches a leg, and pins the feet when the animal stops. Hit ticks come from a marker in each attack clip, and reach counts from the striking bone (D335). The bake also holds clip lengths and event ticks, and the shipped clips leave out bones that never move (D336). Leg IK keeps the CHAOS solver and planner with a new GeckoLib 5 bone writer, and leaves out the CHAOS tail (D334). A carcass lasts one in-game day. Only three species drop a special item, and only the T. rex drops teeth. Hatchlings use their own sounds. Mates share a carcass by feeding spots. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. They wade up to 0.55 of their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). The body leans to fit uneven ground on the server, and the torso, neck and tail parts follow it (D380). A block-top ground sampler replaces the IK raycasts (D381). Leg IK is full within 32 blocks, every other tick to 48, and a cheap ground shift to 64 (D393). Part C holds the body pose. A leg IK skip for animals out of view and a part-count gap wait for the lead (D326, D328).
 
 ### F2.2: Appearance
 
@@ -5697,6 +5711,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
   - Today contact costs about 1,000 allocations per tick with 10 dinosaurs.
 - Wire renderers walk connections with no stream.
   - Today a 60-post paddock allocates about 1,800 objects per frame.
+- Wire geometry adds 0.5 as a double (`Connection.java:500,542`). Today a float add draws wires slightly off beyond about 8.4 million blocks from the origin (D434).
 
 #### Config (defaults)
 
@@ -5756,7 +5771,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - Low and high security wires each do ½ ♥ (F25).
 - `/projectnublar regenfence` runs at operator level 2, or the PR says why it is not needed (F28).
 
-**Changed since last review:** The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Only a Tyrannosaurus breaks fences, with no starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post.
+**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Only a Tyrannosaurus breaks fences, with no starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post.
 ### F3.2: Power grid
 
 F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 power network.
@@ -6595,12 +6610,21 @@ Each fast path has three switches. They apply to the part index, the column cach
   - The particle switch can follow vanilla instead (proposal, lead decides, D329). The vanilla Particles setting (All, Decreased, Minimal) already thins particles that spawn through `ClientLevel.addParticle`. Nublar particles then use that path, and the mod keeps only an off switch. Check this on 26.2.
 - One "Effects quality" preset, Low, Medium or High, sets the switches at once, and footprint life with them (D356). The single switches stay for fine control. Default High: all on. Low: particles reduced, screen shake off, short footprints; glow layers stay on. Medium: between them, set in the task plan (proposal, lead decides).
 - The config screen shows a cost label, low, medium or high, next to each effect switch, so a player knows what to turn off first (D356).
+  - The screen is Nublar's own, built with `nublar-gui`. Nublar adds no config library (D434).
+  - One entry screen has a local, a server and a client part. Each row has a Reset button. A badge names the side that a value belongs to. A greyed button says why it is off.
+  - If a later package lets an operator edit server values from the screen: send only the changed keys, limit the size, check each value on the server against the spec, and tell the client why a change failed.
 - It loads into static fields on load and on change. Renderers read the fields. F2.3's effects obey them.
 
 #### Tests and CI
 
 - A unit test parses every shipped JSON file.
 - Every work package has GameTests in common code. CI runs the GameTest server of both loaders.
+- A unit test follows every model, parent and texture reference of the mod's item definitions, models and blockstates, in `main` and in `generated`. It fails on a reference with no file and names both ends (D434, IF2).
+- Client GameTests run before each human playtest, through the hidden-desktop script (D434, IF4):
+  - Every mod item resolves a model in every display context.
+  - Each machine screen opens with items in its slots, with a screenshot and no exception.
+  - Each species spawns and ticks, with a screenshot. Today only the Velociraptor has such a test.
+- The cleanup pass keeps audit records (D434, IF7): a coverage table with one row per file (tool scan or hand read), one record per fault (trigger, cause, effect in game, steps, fix direction, evidence), and a list of the checks that were not run, in the PR.
 - Run the optimization-mod test matrix, one row per mod with a duty in section 12.2: Sodium, Iris, EntityCulling, ImmediatelyFast, Chloride, Lithium, Immersive Optimization, FerriteCore, C2ME (Fabric only), ScalableLux, Krypton, PacketFixer, Particle Core, Alternate Current, MoreCulling, LambDynamicLights (F4.2 headlights), and "Prefer Vulkan". A row runs only on a loader where the mod has a 26.2 build, and the PR lists the rows it skipped.
   - [ ] Moonrise row, both loaders (D418): hit a tail part with a sword and with an arrow.
   - [ ] ServerCore row with its activation range on (D419): run the far-paddock check below.
@@ -6630,12 +6654,14 @@ Each fast path has three switches. They apply to the part index, the column cach
 - With Immersive Optimization's block-entity rules on and the player 200 blocks away, a working Incubator ends its run on time (D420). Record the result.
 - Every row of the optimization-mod matrix passes on both loaders.
 - The JSON parse test passes.
+- The asset reference test passes (D434).
+- The client item, screen and species checks pass on the Fabric client (D434).
 - After a level unload, no per-level map holds an entry for that level.
 - With each compare switch on, the park profile logs no difference. With the break property set, the compare switch logs one.
 - The PR records the vertex-allocation result.
 - The four lab machines at work meet the machine gate of F1.10, measured against the same world without the machines on the developer's own PC (F3 integrated-server tick, median of three readings one minute apart).
 
-**Changed since last review:** An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings, distance-band gaps and a particle switch that follows vanilla wait for the lead (D323, D326, D329).
+**Changed since last review:** An asset reference test, client checks for items, machine screens and species, and audit records for the cleanup pass. The config screen is Nublar's own, with no config library (D434). An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings, distance-band gaps and a particle switch that follows vanilla wait for the lead (D323, D326, D329).
 
 ### BH.2: Balance playtest and release
 
@@ -6664,12 +6690,16 @@ BH.2 tunes the balance with outside players and publishes the Beta.
 - [ ] Complete `en_us`. Invite community translations after Beta.
 - [ ] Enable CurseForge and Modrinth publishing with real project ids.
   - A release workflow builds and uploads both jars from a tag.
+- [ ] The release jars carry no GameTest classes, test instances or test structures (D434).
+  - Move them to a source set that is compiled only on request, and check the jar content in the release workflow.
+  - Today the test instance files load as data on every server. So the move changes what a server loads: run the GameTest server on both loaders after it.
 - [ ] Update `docs/codebase-analysis.md` sections 1 and 4, or replace it with a short architecture overview and archive it.
 - [ ] Tag `v1.0.0-beta.1`.
 
 #### Acceptance
 
 - The Beta jars for both loaders are on CurseForge and Modrinth from the tag.
+- The Beta jars contain no GameTest class and no test instance or test structure file (D434).
 - Every Art list row for Beta is "Done".
 
 ---
@@ -6765,6 +6795,7 @@ These items are not in Beta (section 11.13) and not in Release 1. The lead assig
 
 - Pteranodon (the Release Plan says Release 2).
   - Once its clips exist (idle, walk, takeoff, flap, soar, land, dive, fall, air death), study JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392).
+  - A second reference then is the flight stamina of Ice and Fire CE: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - The tablet, the DNA server, hybrids, false eggs.
 - Gates, the overhanging fence, backup generators.
 - Trace and generic fossils, terracotta host stone, the drill extractor.
@@ -7661,6 +7692,14 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 | D432 | BH.2, F1.8 | The risk panel shows the incubation failure chance. At 27 %, two failures in a row come up about 1 time in 14, and players read shown odds as promises (Sid Meier, GDC 2010). Should BH.2 decide whether one genome may fail twice in a row? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted, as a BH.2 check | Answered |
 | D433 | BH.2, F2.6 | Passive trust is +1 per minute within 16 blocks and −10 per day (D286). That alone tames an animal in about 200 minutes with no act from the player. Should BH.2 decide whether standing nearby is enough to tame? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted, as a BH.2 check | Answered |
 
+### D434: Ice and Fire CE and Jupiter review of 2026-11-30
+
+This row comes from the Ice and Fire CE and Jupiter review (`reports/Ice and Fire CE and Jupiter review.md`).
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D434 | F1.1, F1.10, F2.1, F3.1, BH.1, BH.2, Release 2 | Ice and Fire CE ported to 26.1.2 and wrote an audit and regression tests. Its fault list found three faults in Nublar. Jupiter, its config library, can show a screen for Nublar's TOML files. Which results go into the plan, when are the faults fixed, and does Nublar use Jupiter? | Record only | Answered 2026-11-30 (lead): all accepted, as plan rows built with their packages, not as a fix now. Faults: machine screens close when the machine is gone or the player is 8 blocks away (F1.10), two sauropod neck textures get their right name (F1.1), wire geometry uses double maths (F3.1). Also: one act per click on any part, with the real click path in the test (F2.1); optional common biome tags in the biome groups (F1.1); four screen ideas for Nublar's own config screen (BH.1); flight stamina values as a Release 2 pointer. On Jupiter: "no new dependencies, only pull the code that would benefit Project Nublar". Nublar builds its own versions from the report's specifications. Technical defaults, taken without a question: the asset reference test, the client checks, the sync round-trip test, audit records (BH.1) and release jars without GameTests (BH.2) |
+
 ---
 
 ## Change log
@@ -7777,3 +7816,4 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 - **2026-11-29 (mod catalogue):** D412 to D433, all accepted. M0.P2 pins GeckoLib 5.5.8. F1.10: render box from the model's visible bounds, fault order. BH.1: Flight Recorder events, spark, four new matrix rows, two far-paddock checks. F2.1: soft leg-IK reach, no reliance on entity lookup order. F2.3: one input rule for code layers, an in-game check of smooth keyframes. F2.5: heredity takes vanilla's horse form with new spread tests, and a two-rule pack ring prototype. F2.0: a breeding line in the hover box. F1.11 and F1.1: real-cable and NeoForge C2ME tests. BH.2: the pack guide and two balance checks.
 - **2026-11-29 (dust ground factors):** D410 answered. F2.3: loose ground starts at 1.5 times the dust and hard ground at 0.5. Both are start values with no source, set in playtest.
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
+- **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.

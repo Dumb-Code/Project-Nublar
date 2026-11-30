@@ -1196,6 +1196,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - **Upgrade.** The player right-clicks upgrades onto a machine, or puts them in its upgrade slots, and the machine looks different.
 - **Tabs.** With machines linked, the player moves between their screens with tabs and never closes the window.
 - **Faults.** A stopped machine puffs smoke, goes dark and names the problem.
+- **Screens.** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434).
 
 #### Differences from the 2022 video
 
@@ -1299,7 +1300,7 @@ See Art list → Screens (GUI) (linked-machine tabs, pop-up slot dialog, status 
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen.
+**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen.
 
 ---
 
@@ -2348,6 +2349,7 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 #### Carcass and drops
 
 - A carcass lasts 1 in-game day (24,000 ticks), then it decays.
+- A right-click on any part of the carcass, head, leg or tail, harvests once per click. Looking at any part of a dinosaur or a carcass shows its name, never "part" (D434).
 - Drops: raw and cooked meat per species, fresh bones, tissue.
 - Special drops: only the named pieces, the Velociraptor toe claw, the Triceratops horn and the T. rex tooth. No other species drops teeth.
 - Each species has a death clip and a dead pose (see F2.3).
@@ -2484,7 +2486,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited.
+**Changed since last review:** A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited.
 
 ### F2.3 Animations, sounds and visual effects per species
 
