@@ -58,7 +58,7 @@
     "tracking_range_chunks": 10
   },
   "diet": {
-    "_basis": "diet: today's diet_id of the 1.20.1 species config, named after the species. prey_preferences: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), each row's weight as a fraction.",
+    "_basis": "diet: the diet file id of this species (the diet files take these ids in a later task); it replaces today's diet_id. prey_preferences: the prey table of the Tyrannosaurus card (docs/codebase-analysis.md section 7.8), each row's weight as a fraction. The weights carry no direction yet; on the card the rows are: highly preferred 0.51 (ceratopsia, ornithomimosaurid, ankylopollexia); somewhat preferred 0.38 (hypsilophodontidae, pachycephalosaurid); neutral 0.17 (sauropodomorpha, thyreophora, pterosauromorpha, compsognathidae); avoided 0.45 (paraves, tetanurae); highly avoided 0.8 (spinosauridae, allosauroidea, abelisauroidea, mosasauria); no-go 0.95 (tyrannosauridae). The lead decides the format before F2.1 or F2.4 reads the key.",
     "diet": "projectnublar:tyrannosaurus_rex",
     "prey_preferences": {
       "ceratopsia": 0.51,

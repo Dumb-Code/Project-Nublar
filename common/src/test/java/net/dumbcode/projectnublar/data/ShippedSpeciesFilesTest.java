@@ -44,7 +44,10 @@ class ShippedSpeciesFilesTest {
     private static final List<String> SPECIES = List.of("tyrannosaurus_rex", "velociraptor",
             "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
 
-    /** The M0.B00 table rows that this test pins: section 11.16 and the T. rex card (L3). */
+    /**
+     * The M0.B00 table rows that this test pins: the stats of section 11.16 and the T. rex card
+     * (L2), and the group caps (L3).
+     */
     private static final List<WorkingStats> WORKING_STATS = List.of(
             new WorkingStats("tyrannosaurus_rex", 155, 203, 2),
             new WorkingStats("velociraptor", 35, 149, 6),
@@ -55,9 +58,12 @@ class ShippedSpeciesFilesTest {
 
     /** Backlog M0.B00 table: the windows of a herbivore that the nocturnal gene shifts. */
     private static final Map<String, List<SleepWindow>> SHIFTED_WINDOWS = Map.of(
-            "gallimimus", List.of(new SleepWindow(17000, 21000), new SleepWindow(3500, 5000)),
-            "triceratops", List.of(new SleepWindow(18000, 22000), new SleepWindow(5000, 7000)),
-            "brachiosaurus", List.of(new SleepWindow(19000, 22000), new SleepWindow(9000, 10000)));
+            "gallimimus", List.of(new SleepWindow(17_000, 21_000), new SleepWindow(3500, 5000)),
+            "triceratops", List.of(new SleepWindow(18_000, 22_000), new SleepWindow(5000, 7000)),
+            "brachiosaurus",
+            List.of(new SleepWindow(19_000, 22_000), new SleepWindow(9000, 10_000)));
+    /** The decode error of a window that ends before it starts ({@link SleepWindow#CODEC}). */
+    private static final String BACKWARDS_WINDOW_ERROR = "A sleep window must start before it ends";
 
     private static JsonObject file(String species) throws IOException {
         InputStream stream = ShippedSpeciesFilesTest.class.getResourceAsStream(
@@ -114,22 +120,28 @@ class ShippedSpeciesFilesTest {
         }
     }
 
+    /** {@code object} has a {@code _basis} note that is a non-empty string. */
+    private static void assertBasis(JsonObject object, String where) {
+        JsonElement basis = object.get(BASIS_KEY);
+        assertNotNull(basis, where + " is missing");
+        assertTrue(basis.isJsonPrimitive() && basis.getAsJsonPrimitive().isString(),
+                where + " is not a string");
+        assertFalse(basis.getAsString().isBlank(), where + " is empty");
+    }
+
     @Test
     void everyBlockNamesItsBasis() throws IOException {
         for (String species : SPECIES) {
             JsonObject json = file(species);
+            // The root note names the source of entity_type and clade.
+            assertBasis(json, species + " root " + BASIS_KEY);
             int blocks = 0;
             for (String block : SpeciesData.BLOCK_CODECS.keySet()) {
-                if (!json.has(block)) {
-                    continue;
+                if (json.has(block)) {
+                    blocks++;
+                    assertBasis(json.getAsJsonObject(block),
+                            species + " " + block + "." + BASIS_KEY);
                 }
-                blocks++;
-                JsonElement basis = json.getAsJsonObject(block).get(BASIS_KEY);
-                String where = species + " " + block + "." + BASIS_KEY;
-                assertNotNull(basis, where + " is missing");
-                assertTrue(basis.isJsonPrimitive() && basis.getAsJsonPrimitive().isString(),
-                        where + " is not a string");
-                assertFalse(basis.getAsString().isBlank(), where + " is empty");
             }
             assertTrue(blocks > 0, species + " has no block");
         }
@@ -138,14 +150,14 @@ class ShippedSpeciesFilesTest {
     @Test
     void theSleepWindowsMatchTheBacklogTable() throws IOException {
         SpeciesData rex = species("tyrannosaurus_rex");
-        assertSleeps("tyrannosaurus_rex", rex, 16000, 21000);
+        assertSleeps("tyrannosaurus_rex", rex, 16_000, 21_000);
         assertSleeps("tyrannosaurus_rex", rex, 7000, 9000);
         SpeciesData raptor = species("velociraptor");
-        assertSleeps("velociraptor", raptor, 20000, 23000);
+        assertSleeps("velociraptor", raptor, 20_000, 23_000);
         assertSleeps("velociraptor", raptor, 6000, 8500);
         SpeciesData dilophosaurus = species("dilophosaurus");
         assertSleeps("dilophosaurus", dilophosaurus, 2000, 5000);
-        assertSleeps("dilophosaurus", dilophosaurus, 8000, 10000);
+        assertSleeps("dilophosaurus", dilophosaurus, 8000, 10_000);
         for (String carnivore : CARNIVORES) {
             SpeciesData.Behaviour behaviour = species(carnivore).behaviour();
             assertEquals(ActivityWindow.CATHEMERAL, behaviour.activityWindow(), carnivore);
@@ -156,9 +168,11 @@ class ShippedSpeciesFilesTest {
         for (String herbivore : HERBIVORES) {
             SpeciesData data = species(herbivore);
             assertEquals(ActivityWindow.DIURNAL, data.behaviour().activityWindow(), herbivore);
+            assertEquals(List.of(), data.behaviour().sleepWindows(),
+                    herbivore + ": a diurnal species has no sleep_windows of its own");
             // The window ends at 24,000, which is 0 of the next day: awake at dawn.
-            assertSleeps(herbivore, data, 16000, 24000);
-            assertFalse(data.inSleepWindow(12500L), herbivore + " is still awake after sunset");
+            assertSleeps(herbivore, data, 16_000, SleepWindow.DAY_TICKS);
+            assertFalse(data.inSleepWindow(12_500L), herbivore + " is still awake after sunset");
             assertEquals(SHIFTED_WINDOWS.get(herbivore), data.behaviour().shiftedSleepWindows(),
                     herbivore + " shifted_sleep_windows");
         }
@@ -167,9 +181,9 @@ class ShippedSpeciesFilesTest {
             assertFalse(species(species).inSleepWindow(1000L), species + " awake at 1,000");
         }
         // At 17,000 the T. rex sleeps; the Velociraptor's night sleep starts only at 20,000.
-        assertTrue(rex.inSleepWindow(17000L));
-        assertFalse(raptor.inSleepWindow(17000L));
-        assertTrue(rex.inSleepWindow(10L * SleepWindow.DAY_TICKS + 17000L), "on any day");
+        assertTrue(rex.inSleepWindow(17_000L));
+        assertFalse(raptor.inSleepWindow(17_000L));
+        assertTrue(rex.inSleepWindow(10L * SleepWindow.DAY_TICKS + 17_000L), "on any day");
     }
 
     @Test
@@ -178,8 +192,11 @@ class ShippedSpeciesFilesTest {
         JsonArray windows = JsonParser.parseString("[{\"start\": 21000, \"end\": 16000}]")
                 .getAsJsonArray();
         backwards.getAsJsonObject("behaviour").add("sleep_windows", windows);
-        assertTrue(SpeciesData.CODEC.parse(JsonOps.INSTANCE, backwards).error().isPresent(),
-                "a window that ends before it starts");
+        DataResult<SpeciesData> result = SpeciesData.CODEC.parse(JsonOps.INSTANCE, backwards);
+        assertTrue(result.error().isPresent(), "a window that ends before it starts");
+        String message = result.error().orElseThrow().message();
+        assertTrue(message.contains(BACKWARDS_WINDOW_ERROR),
+                "the error names the sleep window rule: " + message);
     }
 
     /** One species' pinned values of the M0.B00 table. */

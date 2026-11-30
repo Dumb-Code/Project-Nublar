@@ -30,7 +30,7 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of BrachiosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min, height_range_max and gender_size_weights absent: only a draft, no approved value.",
+    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of BrachiosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
     "growth_days": 57,
     "base_height_blocks": 12.43,
     "young_size_ratios": {
@@ -54,7 +54,7 @@
     "tracking_range_chunks": 10
   },
   "diet": {
-    "_basis": "diet: today's diet_id of the 1.20.1 species config, named after the species. prey_preferences empty: only the Tyrannosaurus card has a prey table.",
+    "_basis": "diet: the diet file id of this species (the diet files take these ids in a later task); it replaces today's diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",
     "diet": "projectnublar:brachiosaurus",
     "prey_preferences": {}
   },

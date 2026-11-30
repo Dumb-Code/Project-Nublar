@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.data;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -25,27 +26,42 @@ import org.junit.jupiter.api.Test;
 /**
  * The species key table, {@code docs/species-data-reference.md} (engineering backlog M0.B00: "The
  * package note keeps a table of species keys and the package that reads each"): every key of the
- * codec has a row, and every row names who reads the key. The keys come from the codecs, so a new
- * key without a row fails here.
+ * codec has a row, every row is a key of the codec, and every row names who reads the key. The
+ * keys come from the codecs, so a new or renamed key without its row fails here.
  */
 class SpeciesKeyTableTest {
-    /** The {@code common} test task runs in {@code common/build/test-run} (common/build.gradle). */
-    private static final Path PROJECT_DIR = Path.of("..", "..");
-    private static final Path TABLE = PROJECT_DIR.resolve(
-            Path.of("..", "docs", "species-data-reference.md"));
+    /** The file at the repository root; the walk up from the working directory stops there. */
+    private static final String SETTINGS_FILE = "settings.gradle";
+    private static final Path TABLE_IN_REPOSITORY = Path.of("docs", "species-data-reference.md");
     private static final String HEADER = "| Key | Block | Type | Rule | Read by |";
     private static final String ROOT_BLOCK = "root";
+    private static final Pattern CELL_SEPARATOR = Pattern.compile("\\|");
     /** A key cell: the key alone, in backticks. */
     private static final Pattern QUOTED_KEY = Pattern.compile("`([a-z0-9_]+)`");
+    /** A reader: a class name in backticks, "planned: F<n>.<n>" or "until F<n>.<n>". */
+    private static final Pattern READER = Pattern.compile(
+            "`[A-Z][A-Za-z0-9]*`|planned: F\\d+\\.\\d+|until F\\d+\\.\\d+");
     private static final int COLUMNS = 5;
     private static final int KEY_COLUMN = 0;
     private static final int BLOCK_COLUMN = 1;
     private static final int READ_BY_COLUMN = 4;
 
+    /** The key table, found from the folder that holds {@value #SETTINGS_FILE}. */
+    private static Path table() {
+        Path start = Path.of("").toAbsolutePath();
+        for (Path folder = start; folder != null; folder = folder.getParent()) {
+            if (Files.isRegularFile(folder.resolve(SETTINGS_FILE))) {
+                return folder.resolve(TABLE_IN_REPOSITORY);
+            }
+        }
+        return fail("no " + SETTINGS_FILE + " in " + start + " or a folder above it");
+    }
+
     /** The trimmed cells of each row of the key table, in file order. */
     private static List<List<String>> rows() throws IOException {
-        assertTrue(Files.isRegularFile(TABLE), "no key table at " + TABLE.toAbsolutePath());
-        List<String> lines = Files.readAllLines(TABLE, StandardCharsets.UTF_8);
+        Path table = table();
+        assertTrue(Files.isRegularFile(table), "no key table at " + table);
+        List<String> lines = Files.readAllLines(table, StandardCharsets.UTF_8);
         int header = lines.indexOf(HEADER);
         assertTrue(header >= 0, "the key table has no header line " + HEADER);
         List<List<String>> rows = new ArrayList<>();
@@ -55,11 +71,12 @@ class SpeciesKeyTableTest {
             assertEquals(COLUMNS, cells.size(), "row " + (i + 1) + ": " + lines.get(i));
             rows.add(cells);
         }
+        assertFalse(rows.isEmpty(), "the key table has no row");
         return rows;
     }
 
     private static List<String> cells(String row) {
-        String[] parts = row.split("\\|", -1);
+        String[] parts = CELL_SEPARATOR.split(row, -1);
         List<String> cells = new ArrayList<>();
         // parts[0] is before the first bar and the last part after the closing bar.
         for (int i = 1; i < parts.length - 1; i++) {
@@ -106,16 +123,28 @@ class SpeciesKeyTableTest {
         }
         Set<String> missing = new TreeSet<>(codecKeys());
         missing.removeAll(rowKeys);
-        assertEquals(Set.of(), missing, "codec keys with no row in " + TABLE);
+        assertEquals(Set.of(), missing, "codec keys with no row in the key table");
+    }
+
+    @Test
+    void everyRowIsACodecKey() throws IOException {
+        Set<String> codecKeys = codecKeys();
+        List<String> unknown = new ArrayList<>();
+        for (List<String> row : rows()) {
+            String key = rowKey(row).orElse(row.get(KEY_COLUMN) + " (not a key in backticks)");
+            if (!codecKeys.contains(key)) {
+                unknown.add(key);
+            }
+        }
+        assertEquals(List.of(), unknown, "key table rows that the codec does not know");
     }
 
     @Test
     void everyRowNamesAReader() throws IOException {
-        List<List<String>> rows = rows();
-        assertFalse(rows.isEmpty(), "the key table has no row");
-        for (List<String> row : rows) {
-            assertFalse(row.get(READ_BY_COLUMN).replace("`", "").isBlank(),
-                    row.get(BLOCK_COLUMN) + " " + row.get(KEY_COLUMN) + " names no reader");
+        for (List<String> row : rows()) {
+            assertTrue(READER.matcher(row.get(READ_BY_COLUMN)).find(),
+                    row.get(BLOCK_COLUMN) + " " + row.get(KEY_COLUMN)
+                            + " names no class, planned package or until package");
         }
     }
 }
