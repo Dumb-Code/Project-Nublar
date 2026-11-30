@@ -593,6 +593,9 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - A new animal starts at its full `max_health`.
 - An animal saves its day count, the hunger and thirst times of the current day, and its days without food and without water. After a relog or a chunk reload, it gets hungry and thirsty at the same times of day, and an unfed animal starves on the correct day.
 - An animal that dies of hunger or thirst gets health 0, so it stays dead after a load.
+  - An animal that dies of thirst and of hunger in the same tick dies once, with one death message (D466).
+- An animal that loads after more than one dawn has passed counts one day without food and water, not one per missed dawn. Animals do not starve while no player is near (D467).
+- An animal that loads on a later day drops the saved hunger and thirst times of the day it left, and gets the new day's times. The missed day gives no extra hunger or thirst on load (D468).
 
 **Per-species values:**
 
@@ -640,6 +643,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
   - Speeds inside a species-wide range.
   - `hatch_success` 0 to 1.
 - A broken file logs one line that names the file. Its species takes the values of the mod's built-in file.
+- On Fabric, a species file whose `fabric:load_conditions` are met loads like any other file. The load-condition key is not an unknown key (D465).
 - A summoned dinosaur with no species record loads with one fallback record. The log names the species once.
 - The package note keeps a table of species keys and the package that reads each. A key with no reader carries "planned: <wp-id>".
 
@@ -6584,6 +6588,7 @@ BH.1 removes dead code and makes a large park run at full speed on a server.
 - Remove the dead `shaders/core/incubator_bed` shader files (D364). No code uses them, and their old GLSL form cannot compile on 26.2.
 - `ModTagProvider`'s leaves filter never matches, so leaf items are in `plant_matter` twice (once through `#minecraft:leaves`). Remove the duplicates.
 - `Dinosaur.detectNewDay` casts the clock to `int` before it divides. Divide first.
+- `/data merge entity` on a live dinosaur drops its pending days-without-food and days-without-water counts until the next save and load. Keep the counts (D466).
 
 #### Profiling
 
@@ -7781,6 +7786,17 @@ These rows come from the lead's answers of 2026-11-30 to the M0.B00 decisions li
 | D463 | F1.10 | Which particle is the fault smoke? | Answered 2026-11-30 (lead): the vanilla `minecraft:large_smoke` | Answered |
 | D464 | F1.10 | Which key shows and hides the status display? | Answered 2026-11-30 (lead): a client key with no default binding | Answered |
 
+### D465 and later: open M1 decisions of 2026-11-30
+
+These rows come from the pass over every open M1 decision on 2026-11-30: the open questions of the three task plans, the bugs found near the M0.B00 follow-up fixes, the lines where the plan pages disagree, and the M0 gate playtest findings.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D465 | M0.B00 | On Fabric, a data pack species file whose `fabric:load_conditions` are met fails as an unknown key, so the pack does not apply. Fix it now or later? | Answered 2026-11-30 (lead): fix it now, as a follow-up fix on the M1 branch | Answered |
+| D466 | M0.B00, BH.1 | An animal that dies of thirst at dawn can also die of hunger in the same tick, with a second death message. `/data merge entity` on a live dinosaur drops its pending days-without counts. Fix which now? | Answered 2026-11-30 (lead): fix the second death message now, as a follow-up fix on the M1 branch. The `/data merge` case goes to the BH.1 cleanup list | Answered |
+| D467 | M0.B00 | An animal loads after several dawns have passed (a far chunk on a server). How many days without food and water does it count? | Answered 2026-11-30 (lead): one day, as built. Animals do not starve while no player is near | Answered |
+| D468 | M0.B00 | An animal loads on a later day and still holds the hunger and thirst times of the day it left. Do they fire? | Answered 2026-11-30 (lead): no. The new day drops them, as built | Answered |
+
 ---
 
 ## Change log
@@ -7899,3 +7915,4 @@ These rows come from the lead's answers of 2026-11-30 to the M0.B00 decisions li
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
+- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop.

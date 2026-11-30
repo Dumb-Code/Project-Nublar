@@ -1,6 +1,6 @@
 # Beta and Release 1 project plan
 
-Mirror of the shared page tab "Beta and Release 1 project plan" (the master copy). Updated 2026-10-19.
+Mirror of the shared page tab "Beta and Release 1 project plan" (the master copy). Updated 2026-11-30.
 
 The Beta is a survival Jurassic Park mod for Minecraft 26.2 on Fabric and NeoForge. The player finds fossils, clones and edits six dinosaur species, and keeps them in a powered, fenced, fed park.
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## Waiting on you
 
-Nothing blocks M0. No draft, reading or flag waits for you. The full lists are in the Feature specs and the Decisions register.
+Nothing blocks the M1 build. No draft, reading or flag waits for you. The full lists are in the Feature specs and the Decisions register.
 
 **Decisions that you parked**
 
