@@ -2,9 +2,13 @@ package net.dumbcode.projectnublar.network;
 
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -12,8 +16,9 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The mod's payloads, for the loader modules to register. Each loader registers every
- * {@link #SERVERBOUND} entry and runs its handler on the server thread. The mod has no
- * server-to-client payload today, so there is no clientbound list.
+ * {@link #SERVERBOUND} entry and runs its handler on the server thread, and registers every
+ * {@link #CLIENTBOUND} entry: the payload type on both sides, the handler in its client-only code,
+ * which runs it on the client thread.
  */
 public final class NublarPayloads {
 
@@ -31,12 +36,42 @@ public final class NublarPayloads {
             BiConsumer<T, ServerPlayer> handler) {
     }
 
+    /**
+     * One server-to-client payload: its id, its stream codec and the client-side handler. The
+     * handler is common code and names no client class, so a dedicated server can load it.
+     *
+     * @param type    the payload id
+     * @param codec   writes and reads the payload
+     * @param handler runs the payload on the client thread
+     * @param <T>     the payload record
+     */
+    public record ClientboundEntry<T extends CustomPacketPayload>(
+            CustomPacketPayload.Type<T> type,
+            StreamCodec<RegistryFriendlyByteBuf, T> codec,
+            Consumer<T> handler) {
+    }
+
     /** The client-to-server payloads, in the order the 1.20.1 code registered them. */
     public static final List<Entry<?>> SERVERBOUND = List.of(
             new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC, UpdateEditInfoPacket::handle),
             new Entry<>(UpdateIncubatorSlotPacket.TYPE, UpdateIncubatorSlotPacket.STREAM_CODEC, UpdateIncubatorSlotPacket::handle),
             new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle));
 
+    /** The server-to-client payloads. */
+    public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
+            new ClientboundEntry<>(SpeciesSyncPayload.TYPE, SpeciesSyncPayload.STREAM_CODEC,
+                    NublarPayloads::acceptSpeciesSync));
+
     private NublarPayloads() {
+    }
+
+    /**
+     * Keeps the server's breeding switch and species projection until the client leaves the
+     * server. It lives here, not on the payload, so that {@code network.s2c} does not depend on
+     * {@code data}, which builds the payload.
+     */
+    private static void acceptSpeciesSync(SpeciesSyncPayload payload) {
+        NublarFeatures.acceptServerValue(payload.breedingEnabled());
+        SpeciesRegistry.acceptProjections(payload.species());
     }
 }

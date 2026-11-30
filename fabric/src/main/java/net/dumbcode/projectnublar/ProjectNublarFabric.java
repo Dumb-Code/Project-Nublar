@@ -5,14 +5,17 @@ import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -29,8 +32,8 @@ import net.neoforged.fml.config.ModConfig;
 /**
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
- * data-load condition type, entity attributes, the fossil veins, the serverbound payloads, the
- * recipe sync and the wire-spool repair, plus the Fabric-only Team Reborn Energy switch. The
+ * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe and
+ * species sync and the wire-spool repair, plus the Fabric-only Team Reborn Energy switch. The
  * client entry point is {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
@@ -65,8 +68,12 @@ public class ProjectNublarFabric implements ModInitializer {
         FOSSIL_VEINS.forEach(vein -> BiomeModifications.addFeature(BiomeSelectors.tag(BiomeTags.IS_OVERWORLD),
                 GenerationStep.Decoration.UNDERGROUND_ORES, ResourceKey.create(Registries.PLACED_FEATURE, Constants.modLoc(vein))));
         NublarPayloads.SERVERBOUND.forEach(ProjectNublarFabric::registerServerbound);
+        NublarPayloads.CLIENTBOUND.forEach(ProjectNublarFabric::registerClientbound);
         // Fabric API syncs recipes by serializer, so only Nublar's crafting recipes travel to clients.
         RecipeSynchronization.synchronizeRecipeSerializer(RecipeInit.UNINCUBATED_EGG.get());
+        // Fires on the server thread for a joining player and, after /reload, once per player.
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) ->
+                Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload()));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
@@ -82,5 +89,14 @@ public class ProjectNublarFabric implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(entry.type(), entry.codec());
         ServerPlayNetworking.registerGlobalReceiver(entry.type(), (payload, context) ->
                 context.server().execute(() -> entry.handler().accept(payload, context.player())));
+    }
+
+    /**
+     * Registers one clientbound payload type. Its receiver is client-only, so
+     * {@code ProjectNublarClientFabric} registers that.
+     */
+    private static <T extends CustomPacketPayload> void registerClientbound(
+            NublarPayloads.ClientboundEntry<T> entry) {
+        PayloadTypeRegistry.clientboundPlay().register(entry.type(), entry.codec());
     }
 }

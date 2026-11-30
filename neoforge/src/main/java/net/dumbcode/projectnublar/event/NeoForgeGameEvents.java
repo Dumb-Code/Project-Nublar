@@ -2,7 +2,10 @@ package net.dumbcode.projectnublar.event;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -12,7 +15,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
- * data reload listeners, the recipe sync to clients and the wire-spool fence repair.
+ * data reload listeners, the recipe and species sync to clients and the wire-spool fence repair.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -42,6 +45,20 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void syncRecipes(OnDatapackSyncEvent event) {
         RecipeInit.SYNCED_TYPES.forEach(type -> event.sendRecipes(type.get()));
+    }
+
+    /**
+     * Sends the breeding switch and the species projection ({@link SpeciesRegistry#syncPayload()})
+     * to the joining player, or to all players after {@code /reload}. NeoForge posts the event on
+     * the server thread, after the data pack load.
+     *
+     * @param event the data pack sync event of the join or the reload
+     */
+    @SubscribeEvent
+    public static void syncSpecies(OnDatapackSyncEvent event) {
+        SpeciesSyncPayload payload = SpeciesRegistry.syncPayload();
+        event.getRelevantPlayers()
+                .forEach(player -> Services.NETWORK.sendToPlayer(player, payload));
     }
 
     /**
