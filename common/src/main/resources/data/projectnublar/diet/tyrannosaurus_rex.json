@@ -1,5 +1,4 @@
 {
-  "diet_id": "velociraptor_diet",
   "valid_food_items": {
     "item.minecraft.cooked_beef": 10.0,
     "item.minecraft.beef": 5.0,

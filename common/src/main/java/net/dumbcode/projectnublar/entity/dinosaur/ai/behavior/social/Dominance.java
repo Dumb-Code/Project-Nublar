@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.util.Mth;
@@ -15,15 +16,12 @@ import java.util.UUID;
  *   <li>size: the size gene, -100% .. +100%,</li>
  *   <li>aggression: the aggression gene, -100% .. +100%.</li>
  * </ul>
- * The result is in 0..1. Age carries the most weight: an animal at half growth or less, even with both
+ * Each input counts by its weight in the species file ({@code group.dominance_weights}); the
+ * weights sum to 1, so the result is in 0..1. With the shipped weights (age 0.5, size 0.3,
+ * aggression 0.2) age carries the most weight: an animal at half growth or less, even with both
  * genes at +100%, at most ties an unedited adult. A nearly grown animal with strong genes can lead.
- * The weights are constants here; B00 moves them to the species config.
  */
 public final class Dominance {
-
-    static final float AGE_WEIGHT = 0.5F;
-    static final float SIZE_WEIGHT = 0.3F;
-    static final float AGGRESSION_WEIGHT = 0.2F;
 
     /** Age in ticks of a fresh hatchling (vanilla {@code AgeableMob.BABY_START_AGE}). It must agree with B16. */
     private static final float HATCHLING_AGE = -24000F;
@@ -34,7 +32,7 @@ public final class Dominance {
     /** The dominance of a living animal. Server side only: the client does not know the real age. */
     public static float of(Dinosaur dinosaur) {
         float growth = 1F - Mth.clamp(dinosaur.getAge() / HATCHLING_AGE, 0F, 1F);
-        return compute(growth,
+        return compute(dinosaur.getSpeciesData().group().dominanceWeights(), growth,
                 dinosaur.getDinoData().getGeneValue(GeneInit.SIZE.get()),
                 dinosaur.getDinoData().getGeneValue(GeneInit.AGGRESSION.get()));
     }
@@ -42,14 +40,16 @@ public final class Dominance {
     /**
      * The pure rule, kept apart from the entity so a unit test can check it.
      *
+     * @param weights        the species' weight of each input
      * @param growth         0 (hatchling) to 1 (adult); values outside are clamped
      * @param sizeGene       size gene in percent, -100 to 100; values outside are clamped
      * @param aggressionGene aggression gene in percent, -100 to 100; values outside are clamped
      */
-    static float compute(float growth, double sizeGene, double aggressionGene) {
-        return AGE_WEIGHT * Mth.clamp(growth, 0F, 1F)
-                + SIZE_WEIGHT * percentToUnit(sizeGene)
-                + AGGRESSION_WEIGHT * percentToUnit(aggressionGene);
+    static float compute(SpeciesData.DominanceWeights weights, float growth, double sizeGene,
+                         double aggressionGene) {
+        return (float) (weights.age() * Mth.clamp(growth, 0F, 1F)
+                + weights.size() * percentToUnit(sizeGene)
+                + weights.aggression() * percentToUnit(aggressionGene));
     }
 
     /**
@@ -60,7 +60,7 @@ public final class Dominance {
         return dominance > otherDominance || (dominance == otherDominance && id.compareTo(otherId) < 0);
     }
 
-    private static float percentToUnit(double percent) {
-        return (float) Mth.clamp((percent + 100D) / 200D, 0D, 1D);
+    private static double percentToUnit(double percent) {
+        return Mth.clamp((percent + 100D) / 200D, 0D, 1D);
     }
 }

@@ -46,7 +46,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
             DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
         }
         // In its sleep window (backlog F2.0) the animal sleeps on; outside it, the rest ends once it is rested.
-        if (!dinosaur.getDinoBehaviour().inSleepWindow(dinosaur.level().getOverworldClockTime())
+        if (!dinosaur.getSpeciesData().inSleepWindow(dinosaur.level().getOverworldClockTime())
                 && DinoNeedsUtils.getCurrentStamina(dinosaur) >= DinoNeedsUtils.getMaxStamina(dinosaur)) {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
         }

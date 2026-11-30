@@ -44,7 +44,7 @@ class DinosaurSyncedDataOrderTest {
     /** The synced values in the order {@link Dinosaur} defines them. A method, so the class loads after the bootstrap. */
     private static List<EntityDataAccessor<?>> order() {
         return List.of(
-                Dinosaur.DINO_DATA, Dinosaur.DINO_BEHAVIOUR, Dinosaur.DINO_FAMILY_UUID, Dinosaur.DINO_MATE,
+                Dinosaur.DINO_DATA, Dinosaur.DINO_FAMILY_UUID, Dinosaur.DINO_MATE,
                 Dinosaur.BABY_DATA_ID, Dinosaur.JUVENILE_DATA_ID, Dinosaur.SUB_ADULT_DATA_ID, Dinosaur.ADULT_DATA_ID,
                 Dinosaur.SHOULD_TICK_STAMINA, Dinosaur.GROUP_LEADER, Dinosaur.DINOSAUR_HEAD_POS, Dinosaur.ONE_SHOT,
                 Dinosaur.HERD_TRAVELS, Dinosaur.SCALE_MODE,

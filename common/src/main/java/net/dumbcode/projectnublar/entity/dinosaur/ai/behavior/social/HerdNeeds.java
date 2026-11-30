@@ -74,7 +74,8 @@ public final class HerdNeeds {
     /** {@link #sleepsNow} for an animal: besides tiredness, the start test of {@code Rest}. */
     public static boolean sleepsNow(Dinosaur dinosaur) {
         DinoGroup group = GroupManager.groupOf(dinosaur);
-        return sleepsNow(dinosaur.getDinoBehaviour().inSleepWindow(dinosaur.level().getOverworldClockTime()),
+        long dayTime = dinosaur.level().getOverworldClockTime();
+        return sleepsNow(dinosaur.getSpeciesData().inSleepWindow(dayTime),
                 isRising(dinosaur), dinosaur.onGround() && !dinosaur.isInWater(),
                 DinoNeedsUtils.isDehydratedOrStarving(dinosaur), group != null && group.state() == HerdState.TRAVEL);
     }
@@ -108,7 +109,7 @@ public final class HerdNeeds {
         if (!isTravellingFollower(dinosaur, GroupManager.groupOf(dinosaur))) {
             return true;
         }
-        double threshold = dinosaur.getDinoBehaviour().rageThreshold();
+        double threshold = dinosaur.getSpeciesData().carriedOver().rageThreshold();
         return isCritical(DinoNeedsUtils.getCurrentThirst(dinosaur), DinoNeedsUtils.getMaxThirst(dinosaur), threshold)
                 || isCritical(DinoNeedsUtils.getCurrentHunger(dinosaur), DinoNeedsUtils.getMaxHunger(dinosaur), threshold);
     }
@@ -149,7 +150,8 @@ public final class HerdNeeds {
                 || group.pause() == JourneyPolicy.Pause.REST) {
             return true;
         }
-        double threshold = dinosaur.getDinoBehaviour().rageThreshold() * CRITICAL_STAMINA_FACTOR;
+        double threshold =
+                dinosaur.getSpeciesData().carriedOver().rageThreshold() * CRITICAL_STAMINA_FACTOR;
         return isCritical(DinoNeedsUtils.getCurrentStamina(dinosaur), DinoNeedsUtils.getMaxStamina(dinosaur), threshold);
     }
 

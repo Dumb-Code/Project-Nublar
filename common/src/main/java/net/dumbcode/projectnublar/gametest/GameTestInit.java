@@ -62,6 +62,8 @@ public final class GameTestInit {
                 () -> HerdGameTests::spawnEggDinosaurStartsAtFullHealth);
         TEST_FUNCTIONS.register("loadeddinosaurkeepsitssavedhealth",
                 () -> HerdGameTests::loadedDinosaurKeepsItsSavedHealth);
+        TEST_FUNCTIONS.register("summoneddinosaurlivespastdawn",
+                () -> HerdGameTests::summonedDinosaurLivesPastDawn);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",

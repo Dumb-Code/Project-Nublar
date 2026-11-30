@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:summoneddinosaurlivespastdawn",
+  "function": "projectnublar:summoneddinosaurlivespastdawn",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

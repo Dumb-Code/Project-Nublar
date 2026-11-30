@@ -1,13 +1,10 @@
 package net.dumbcode.projectnublar.item;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.data.BehaviourDataReloadListener;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
-import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -20,6 +17,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 
 public class IncubatedEggItem extends DNADataItem {
+    /** The hunger bar of a hatchling: full. */
+    private static final float HATCH_HUNGER = 100.0F;
+    /** The thirst bar of a hatchling: full, the synced default it had before. */
+    private static final float HATCH_THIRST = 100.0F;
+
     public IncubatedEggItem(Properties properties) {
         super(properties);
     }
@@ -35,16 +37,13 @@ public class IncubatedEggItem extends DNADataItem {
         DinoData dinoData = DinoData.fromStack(pContext.getItemInHand());
         if (dinoData != null) {
             EntityType<?> entityType = dinoData.getBaseDino();
-            DinoBehaviourData behaviourData = BehaviourDataReloadListener.getBehaviourInfoForDino(entityType);
             Dinosaur dinosaur = (Dinosaur) entityType.spawn((ServerLevel) pContext.getLevel(), pContext.getClickedPos().above(), EntitySpawnReason.EVENT);
             dinosaur.setDinoData(dinoData);
-            // Its first server tick applies the species attributes. The needs code still reads
-            // the profile.
-            dinosaur.setDinoBehaviour(behaviourData.toNBT(behaviourData));
-            DinoNeedsUtils.setCurrentHunger(dinosaur,100.0F);
-            // Full stamina: the species' energy, which the first tick makes the energy maximum.
+            // Its first server tick applies the species record and keeps these bars: a full
+            // hunger and thirst bar, and full stamina, the species' energy, which that tick makes
+            // the energy maximum.
             float energy = (float) dinosaur.getSpeciesData().stats().energy();
-            DinoNeedsUtils.setCurrentStamina(dinosaur, energy);
+            dinosaur.setStartingNeeds(HATCH_HUNGER, HATCH_THIRST, energy);
 
             pContext.getItemInHand().shrink(1);
             return InteractionResult.CONSUME;

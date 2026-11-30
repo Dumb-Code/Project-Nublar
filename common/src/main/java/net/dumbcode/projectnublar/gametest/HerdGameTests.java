@@ -1,10 +1,8 @@
 package net.dumbcode.projectnublar.gametest;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.data.BehaviourDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
@@ -21,11 +19,13 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -70,6 +70,7 @@ import java.util.Map;
  * <li>{@code aspecieswithnorecordusesthefallback}</li>
  * <li>{@code spawneggdinosaurstartsatfullhealth}</li>
  * <li>{@code loadeddinosaurkeepsitssavedhealth}</li>
+ * <li>{@code summoneddinosaurlivespastdawn}</li>
  * </ul>
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
@@ -264,6 +265,10 @@ public final class HerdGameTests {
     private static final String STAMINA_BAR_KEY = "stamina_bar";
     private static final BlockPos SAVED_HEALTH_POS = new BlockPos(8, FLOOR_Y, 12);
     private static final BlockPos NO_SAVED_HEALTH_POS = new BlockPos(16, FLOOR_Y, 12);
+    /** summonedDinosaurLivesPastDawn: ticks for the animal's next tick to run the new-day path. */
+    private static final int NEW_DAY_TICKS = 2;
+    /** {@link #hatch}: a full hunger or thirst bar, as {@code IncubatedEggItem} sets it. */
+    private static final float FULL_BAR = 100F;
 
     private HerdGameTests() {
     }
@@ -1202,9 +1207,9 @@ public final class HerdGameTests {
     }
 
     /**
-     * Spawns an adult the way {@code IncubatedEggItem} hatches one: genetics, the old behaviour
-     * profile, a full hunger bar and stamina at the species' {@code energy}. Its first server tick
-     * applies its species stats.
+     * Spawns an adult the way {@code IncubatedEggItem} hatches one: genetics, then its starting
+     * need bars, full hunger and thirst and stamina at the species' {@code energy}. Its first
+     * server tick applies its species stats and keeps those bars.
      */
     private static Dinosaur hatch(GameTestHelper helper, EntityType<? extends Dinosaur> type, BlockPos pos,
                                   double aggressionGene) {
@@ -1215,11 +1220,8 @@ public final class HerdGameTests {
         data.setGeneValue(GeneInit.GENDER.get(), 1D);
         data.setGeneValue(GeneInit.AGGRESSION.get(), aggressionGene);
         dinosaur.setDinoData(data);
-        DinoBehaviourData behaviour = BehaviourDataReloadListener.getBehaviourInfoForDino(type);
-        dinosaur.setDinoBehaviour(behaviour.toNBT(behaviour));
-        DinoNeedsUtils.setCurrentHunger(dinosaur, 100F);
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
-        DinoNeedsUtils.setCurrentStamina(dinosaur, energy);
+        dinosaur.setStartingNeeds(FULL_BAR, FULL_BAR, energy);
         return dinosaur;
     }
 
@@ -1322,6 +1324,54 @@ public final class HerdGameTests {
     private static Entity placed(Entity entity, Vec3 at) {
         entity.snapTo(at.x, at.y, at.z, 0F, 0F);
         return entity;
+    }
+
+    /**
+     * A dinosaur made as {@code /summon} makes one lives through its next new day (the tester
+     * report of rounds 6 and 7: a summoned animal starved at the next dawn). {@code /summon}
+     * loads the animal through its entity type alone, from a tag that holds only its id, so no
+     * need bar and no species profile is saved, and then runs vanilla's spawn set-up
+     * ({@link #summon}). After its first server tick the test runs the new-day path once, which
+     * ticks hunger and thirst against the species' days without food and water: the animal must
+     * still live, with a diet from its species file and with hunger and thirst above 0.
+     */
+    public static void summonedDinosaurLivesPastDawn(GameTestHelper helper) {
+        Dinosaur raptor = summon(helper, EntityInit.VELOCIRAPTOR.get(), SPECIES_POS);
+
+        helper.startSequence()
+                .thenExecuteAfter(SPECIES_SETTLE_TICKS, () -> raptor.isNewDay = true)
+                .thenExecuteAfter(NEW_DAY_TICKS, () -> {
+                    helper.assertFalse(raptor.isNewDay, "the new-day path did not run");
+                    // A starved animal gets die() directly: the dying pose, its health unchanged.
+                    helper.assertTrue(raptor.isAlive() && raptor.getPose() != Pose.DYING,
+                            "the summoned Velociraptor died on its new day");
+                    helper.assertTrue(raptor.getDinoDiet() != null,
+                            "the summoned Velociraptor has no diet");
+                    helper.assertTrue(DinoNeedsUtils.getCurrentHunger(raptor) > 0F,
+                            "the summoned Velociraptor's hunger is 0");
+                    helper.assertTrue(DinoNeedsUtils.getCurrentThirst(raptor) > 0F,
+                            "the summoned Velociraptor's thirst is 0");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Makes a {@code type} dinosaur at {@code pos} as {@code /summon} without data does
+     * ({@code SummonCommand.createEntity}): a load from a tag with no data, then vanilla's spawn
+     * set-up, then the add to the level.
+     */
+    private static Dinosaur summon(GameTestHelper helper, EntityType<? extends Dinosaur> type,
+                                   BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(pos));
+        Entity entity = EntityType.loadEntityRecursive(type, new CompoundTag(), level,
+                EntitySpawnReason.COMMAND, created -> placed(created, at));
+        helper.assertTrue(entity instanceof Dinosaur, "no dinosaur summoned");
+        Dinosaur dinosaur = (Dinosaur) entity;
+        dinosaur.finalizeSpawn(level, level.getCurrentDifficultyAt(dinosaur.blockPosition()),
+                EntitySpawnReason.COMMAND, null);
+        level.addFreshEntity(dinosaur);
+        return dinosaur;
     }
 
     /**

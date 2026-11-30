@@ -173,8 +173,21 @@ public class DinoNeedsUtils {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get());
         }
     }
-    public static boolean isThirsty(Dinosaur dinosaur){return dinosaur.getEntityData().get(THIRST) < DinoNeedsUtils.getMaxThirst(dinosaur) * dinosaur.getDinoBehaviour().uncomfortableThreshold();}
-    public static boolean isTired(Dinosaur dinosaur){return dinosaur.getEntityData().get(STAMINA) < DinoNeedsUtils.getMaxStamina(dinosaur) * dinosaur.getDinoBehaviour().rageThreshold();}
+    /**
+     * Whether the thirst bar is below the species' {@code uncomfortable_threshold} share of its
+     * maximum.
+     */
+    public static boolean isThirsty(Dinosaur dinosaur) {
+        double threshold = dinosaur.getSpeciesData().carriedOver().uncomfortableThreshold();
+        return getCurrentThirst(dinosaur) < getMaxThirst(dinosaur) * threshold;
+    }
+
+    /** Whether the stamina bar is below the species' {@code rage_threshold} share of its max. */
+    public static boolean isTired(Dinosaur dinosaur) {
+        double threshold = dinosaur.getSpeciesData().carriedOver().rageThreshold();
+        return getCurrentStamina(dinosaur) < getMaxStamina(dinosaur) * threshold;
+    }
+
     public static boolean isSociallyLow(Dinosaur dinosaur){return dinosaur.getEntityData().get(SOCIAL) == 0.0F;}
 
     public static boolean allNeedsAtZero(Dinosaur dinosaur){
@@ -200,9 +213,18 @@ public class DinoNeedsUtils {
     public static float getCurrentSocial(Dinosaur dinosaur){return dinosaur.getEntityData().get(SOCIAL);}
     public static float getCurrentStamina(Dinosaur dinosaur){return dinosaur.getEntityData().get(STAMINA);}
 
+    /**
+     * One hunger tick: the bar drops by 100 / {@code starvationTime}, split over the species'
+     * {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
+     * {@code starvationTime} days without food or the bar is empty.
+     *
+     * @param dinosaur          the animal
+     * @param timeSinceLastMeal days since it last ate
+     * @param starvationTime    the species' {@code max_days_without_food}
+     */
     public static void tickHunger(Dinosaur dinosaur, int timeSinceLastMeal, int starvationTime){
         float currentHunger = dinosaur.getEntityData().get(HUNGER);
-        double eatRate = dinosaur.getDinoBehaviour().eatRate();
+        double eatRate = dinosaur.getSpeciesData().carriedOver().eatRatePerDay();
         double stomachCapacity = 100D;
 
         int days = timeSinceLastMeal;
@@ -228,9 +250,19 @@ public class DinoNeedsUtils {
         // Wants food only below the 75 % line, not after every tick (before Task 40 every tick set it, at 97 % too).
         updateHungryFlag(dinosaur);
     }
+
+    /**
+     * One thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the species'
+     * {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
+     * {@code dehydrationTime} days without water or the bar is empty.
+     *
+     * @param dinosaur           the animal
+     * @param timeSinceLastDrink days since it last drank
+     * @param dehydrationTime    the species' {@code max_days_without_water}
+     */
     public static void tickThirst(Dinosaur dinosaur, int timeSinceLastDrink, int dehydrationTime){
         float currentThirst = dinosaur.getEntityData().get(THIRST);
-        double drinkRate = dinosaur.getDinoBehaviour().drinkRate();
+        double drinkRate = dinosaur.getSpeciesData().carriedOver().drinkRatePerDay();
         double stomachCapacity = 100D;
         int days = timeSinceLastDrink;
         int maxDays = dehydrationTime;
@@ -306,10 +338,17 @@ public class DinoNeedsUtils {
         }
     }
 
+    /**
+     * One stamina tick: the bar drops by the species' {@code stamina_drain_per_second}, scaled for
+     * a walk or a run ({@link RunGait#staminaDrain}), and stops at 0.
+     *
+     * @param dinosaur the animal
+     */
     public static void tickStamina(Dinosaur dinosaur){
         float currentStamina = dinosaur.getEntityData().get(STAMINA);
         // P13b (ruling Q3): a walk drains 0.75 of the species' drain, a run twice it (as before).
-        float staminaDecrease = (float) RunGait.staminaDrain(dinosaur.getDinoBehaviour().staminaDrain(), dinosaur.isRunning());
+        double drainPerSecond = dinosaur.getSpeciesData().carriedOver().staminaDrainPerSecond();
+        float staminaDecrease = (float) RunGait.staminaDrain(drainPerSecond, dinosaur.isRunning());
         float newCurrentValue;
 
         newCurrentValue = currentStamina - staminaDecrease;
