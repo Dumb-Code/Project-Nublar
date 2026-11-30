@@ -79,6 +79,9 @@ class NublarConfigTest {
         assertQuality("pristine", 4, 30.0);
 
         assertEquals(true, commonDefault("power.team_reborn_energy_bridge"));
+        assertEquals(List.of(1.05, 1.10, 1.15), commonDefault("power.run_cost_factor"));
+        assertEquals(20, commonDefault("power.machine_base_draw_fe_per_tick"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.machine_base_draw_fe_per_tick", 0, 10_000);
         assertEquals(true, commonDefault("size.use_scale_attribute"));
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
     }
@@ -214,6 +217,50 @@ class NublarConfigTest {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             NublarConfig.SERVER_SPEC.acceptConfig(null);
         }
+    }
+
+    /** One factor per upgrade tier 1 to 3, each 1.0 to 2.0; a broken list takes the default. */
+    @Test
+    void theRunCostFactorHoldsThreeFactorsFromOneToTwo() {
+        String key = "power.run_cost_factor";
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(1.05, 3.0, 1.15)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(1.2, 1.4)));
+        assertEquals(List.of(1.05, 1.10, 1.15),
+                correctedCommon(key, List.of(1.2, 1.4, 1.6, 1.8)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(0.99, 1.4, 1.6)));
+        assertEquals(List.of(1.05, 1.10, 1.15),
+                correctedCommon(key, List.of(1.2, Double.NaN, 1.6)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, "fast"));
+        assertEquals(List.of(1.0, 1.5, 2.0), correctedCommon(key, List.of(1.0, 1.5, 2.0)));
+        // TOML reads "[1, 2, 2]" as whole numbers; they are factors too.
+        assertEquals(List.of(1, 2, 2), correctedCommon(key, List.of(1, 2, 2)));
+    }
+
+    @Test
+    void theRunCostFactorFollowsTheTier() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("power.run_cost_factor", List.of(1.2, 1.4, 1.6));
+        common.set("power.machine_base_draw_fe_per_tick", 30);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            assertEquals(1.0, NublarConfig.runCostFactor(0), TOLERANCE);
+            assertEquals(1.2, NublarConfig.runCostFactor(1), TOLERANCE);
+            assertEquals(1.4, NublarConfig.runCostFactor(2), TOLERANCE);
+            assertEquals(1.6, NublarConfig.runCostFactor(3), TOLERANCE);
+            assertEquals(1.6, NublarConfig.runCostFactor(4), TOLERANCE);
+            assertThrows(IllegalArgumentException.class, () -> NublarConfig.runCostFactor(-1));
+            assertEquals(30, NublarConfig.machineBaseDrawFePerTick());
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    /** Runs the load-time correction on a common file whose {@code path} is {@code value}. */
+    private static Object correctedCommon(String path, Object value) {
+        CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
+        config.set(path, value);
+        NublarConfig.COMMON_SPEC.correct(config);
+        return config.get(path);
     }
 
     /** Every key of the spec as a dotted path, such as {@code scan.fence_sensor_interval_ticks}. */

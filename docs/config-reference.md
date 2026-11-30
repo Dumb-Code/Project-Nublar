@@ -44,6 +44,8 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
+| `power.run_cost_factor` | `[1.05, 1.10, 1.15]` | list of 3 numbers, each 1.0..2.0 | 11.8 | F1.10 |
+| `power.machine_base_draw_fe_per_tick` | `20` | int, 0..10000 | 11.8 | F1.10 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 
@@ -69,6 +71,7 @@ Notes:
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
 - `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. No worldgen reads the bands yet (F1.1): the fossil veins still use `min_y` and `max_y`.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
+- `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` set the power draw of the lab machines on the shared machine framework (F1.10). A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. A faster chip or bulb tier draws base draw × speed × factor, rounded to whole FE, where the speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. An idle machine draws nothing. No lab machine is on the framework yet (each moves in its own package, F1.3 to F1.8), so the two keys have no effect in game yet.
 
 ## For server owners
 

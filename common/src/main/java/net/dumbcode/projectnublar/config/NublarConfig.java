@@ -172,6 +172,38 @@ public final class NublarConfig {
         return common.teamRebornEnergyBridge.getAsBoolean();
     }
 
+    /**
+     * The run-cost factor of an upgrade tier ({@code power.run_cost_factor}). The draw of a faster
+     * chip or bulb tier is multiplied by it, so with the defaults each run costs 5, 10 or 15 %
+     * more energy (D141). Tier 0, the base tier, does not read the file.
+     *
+     * @param tier the highest upgrade tier that raises the run cost; 0 for none
+     * @return 1.0 for tier 0; the file value of tiers 1 to 3, 1.0 to 2.0; the tier 3 value for a
+     *         higher tier
+     * @throws IllegalArgumentException if {@code tier} is below 0
+     */
+    public static double runCostFactor(int tier) {
+        if (tier < 0) {
+            throw new IllegalArgumentException("upgrade tier " + tier + " is below 0");
+        }
+        if (tier == 0) {
+            return 1.0;
+        }
+        // The load-time correction keeps exactly 3 factors (Common.isRunCostFactorList).
+        return common.runCostFactor.get().get(Math.min(tier, Common.RUN_COST_TIERS) - 1)
+                .doubleValue();
+    }
+
+    /**
+     * The energy that a framework machine draws per working tick at its base tier
+     * ({@code power.machine_base_draw_fe_per_tick}), unless its package sets its own draw.
+     *
+     * @return the draw in FE per tick, 0 to 10,000
+     */
+    public static int machineBaseDrawFePerTick() {
+        return common.machineBaseDrawFePerTick.getAsInt();
+    }
+
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
     public static boolean useScaleAttribute() {
         return USE_SCALE_ATTRIBUTE.getAsBoolean();
@@ -280,6 +312,11 @@ public final class NublarConfig {
 
     /** The values of the common file; the static block builds the one instance. */
     private static final class Common {
+        /** The upgrade tiers with a factor in {@code power.run_cost_factor}, 1 to 3. */
+        private static final int RUN_COST_TIERS = 3;
+        private static final double RUN_COST_FACTOR_MIN = 1.0;
+        private static final double RUN_COST_FACTOR_MAX = 2.0;
+
         private final ModConfigSpec.BooleanValue breeding;
         private final Map<Identifier, SpeciesFossils> fossils;
         private final Map<String, PieceSet> sets;
@@ -292,6 +329,9 @@ public final class NublarConfig {
         private final Map<String, PeriodDepth> periods;
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
+        /** Numbers, not doubles: TOML reads a whole number such as {@code 2} as an integer. */
+        private final ModConfigSpec.ConfigValue<List<? extends Number>> runCostFactor;
+        private final ModConfigSpec.IntValue machineBaseDrawFePerTick;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
@@ -325,6 +365,19 @@ public final class NublarConfig {
                             "generator does not push energy into Team Reborn Energy",
                             "blocks. NeoForge ignores this key.")
                     .define("team_reborn_energy_bridge", true);
+            runCostFactor = builder
+                    .comment("The run-cost factor of upgrade tiers 1, 2 and 3. A chip or bulb",
+                            "tier that makes a machine faster draws base draw x speed x",
+                            "factor FE per tick, so each run costs this much more energy.",
+                            "Three numbers, each 1.0 to 2.0; a list that breaks this rule",
+                            "takes the default.")
+                    .<List<? extends Number>>define("run_cost_factor", List.of(1.05, 1.10, 1.15),
+                            Common::isRunCostFactorList);
+            machineBaseDrawFePerTick = builder
+                    .comment("The energy in FE that a lab machine draws per working tick at",
+                            "its base tier, unless the machine sets its own draw. An idle",
+                            "machine draws nothing.")
+                    .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
             builder.pop();
 
             builder.push("size");
@@ -342,6 +395,29 @@ public final class NublarConfig {
                             "generated before keep their fossil ore.")
                     .define(FOSSIL_ORE_SWITCH, true));
             builder.pop();
+        }
+
+        /**
+         * Whether a {@code power.run_cost_factor} value holds one factor from 1.0 to 2.0 for each
+         * of the tiers 1 to 3. One test of the whole list, not {@code defineList}: the list
+         * correction there removes a bad factor and keeps the shorter list, so tier 2 would read
+         * the tier 3 factor until the next start. Here a bad list takes the default at once.
+         */
+        private static boolean isRunCostFactorList(Object saved) {
+            if (!(saved instanceof List<?> factors) || factors.size() != RUN_COST_TIERS) {
+                return false;
+            }
+            for (Object factor : factors) {
+                if (!(factor instanceof Number number)) {
+                    return false;
+                }
+                double value = number.doubleValue();
+                // Written as "not inside" so that NaN fails too.
+                if (!(value >= RUN_COST_FACTOR_MIN && value <= RUN_COST_FACTOR_MAX)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static Map<Identifier, SpeciesFossils> defineSpecies(
