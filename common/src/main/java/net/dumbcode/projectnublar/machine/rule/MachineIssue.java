@@ -39,7 +39,7 @@ public enum MachineIssue {
     SPECIES_MISSING(6, IssueClass.SETUP, 1);
 
     /** The issues by priority, the top one first. */
-    private static final MachineIssue[] BY_PRIORITY = byPriority();
+    private static final MachineIssue[] issuesByPriority = byPriority();
 
     private final int bit;
     private final IssueClass issueClass;
@@ -87,7 +87,7 @@ public enum MachineIssue {
      * @return the top issue, or {@code null} when no issue bit is set
      */
     public static @Nullable MachineIssue top(int mask) {
-        for (MachineIssue issue : BY_PRIORITY) {
+        for (MachineIssue issue : issuesByPriority) {
             if ((mask & (1 << issue.bit)) != 0) {
                 return issue;
             }
@@ -103,8 +103,8 @@ public enum MachineIssue {
      * @return the set issues, the top one first; an unmodifiable list, empty when none is set
      */
     public static List<MachineIssue> inOrder(int mask) {
-        List<MachineIssue> issues = new ArrayList<>(BY_PRIORITY.length);
-        for (MachineIssue issue : BY_PRIORITY) {
+        List<MachineIssue> issues = new ArrayList<>(issuesByPriority.length);
+        for (MachineIssue issue : issuesByPriority) {
             if ((mask & (1 << issue.bit)) != 0) {
                 issues.add(issue);
             }

@@ -397,29 +397,6 @@ public final class NublarConfig {
             builder.pop();
         }
 
-        /**
-         * Whether a {@code power.run_cost_factor} value holds one factor from 1.0 to 2.0 for each
-         * of the tiers 1 to 3. One test of the whole list, not {@code defineList}: the list
-         * correction there removes a bad factor and keeps the shorter list, so tier 2 would read
-         * the tier 3 factor until the next start. Here a bad list takes the default at once.
-         */
-        private static boolean isRunCostFactorList(Object saved) {
-            if (!(saved instanceof List<?> factors) || factors.size() != RUN_COST_TIERS) {
-                return false;
-            }
-            for (Object factor : factors) {
-                if (!(factor instanceof Number number)) {
-                    return false;
-                }
-                double value = number.doubleValue();
-                // Written as "not inside" so that NaN fails too.
-                if (!(value >= RUN_COST_FACTOR_MIN && value <= RUN_COST_FACTOR_MAX)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         private static Map<Identifier, SpeciesFossils> defineSpecies(
                 ModConfigSpec.Builder builder) {
             Map<Identifier, SpeciesFossils> species = new LinkedHashMap<>();
@@ -515,6 +492,30 @@ public final class NublarConfig {
                     builder.defineInRange("dna_yield", dnaYield, 0, 100));
             builder.pop();
             return weights;
+        }
+
+        /**
+         * Whether a {@code power.run_cost_factor} value holds one factor from 1.0 to 2.0 for each
+         * of the tiers 1 to 3. One test of the whole list, not {@code defineList}: the list test
+         * of {@code defineList} does not check the size, so a short list passes at every load
+         * and is never corrected, and tier 3 then has no factor. Here a bad list takes the
+         * default.
+         */
+        private static boolean isRunCostFactorList(Object saved) {
+            if (!(saved instanceof List<?> factors) || factors.size() != RUN_COST_TIERS) {
+                return false;
+            }
+            for (Object factor : factors) {
+                if (!(factor instanceof Number number)) {
+                    return false;
+                }
+                double value = number.doubleValue();
+                // Written as "not inside" so that NaN fails too.
+                if (!(value >= RUN_COST_FACTOR_MIN && value <= RUN_COST_FACTOR_MAX)) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
