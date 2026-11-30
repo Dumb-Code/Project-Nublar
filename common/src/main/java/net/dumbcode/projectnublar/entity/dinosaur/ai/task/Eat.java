@@ -48,7 +48,10 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
         return dinosaur.distanceToSqr(foodItem) <= 5;
     }
 
-    /** Eats the item; nothing happens when a reload took the diet away during the delay. */
+    /**
+     * Eats the item: feeds the animal and uses one item up. Nothing happens when a reload took
+     * the diet, or this food out of it, away during the delay.
+     */
     @Override
     protected void doDelayedAction(E dinosaur) {
         DinoDietData diet = dinosaur.getDinoDiet();
@@ -59,8 +62,8 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
         //Check to prevent bug where air sometimes ends up in the feed method.
         if (DinoNeedsUtils.inDiet(diet, foodItemstack.getItem().getDescriptionId())) {
             DinoNeedsUtils.feed(dinosaur, foodItemstack.getItem().getDescriptionId());
+            foodItemstack.shrink(1);
         }
-        foodItemstack.shrink(1);
     }
 
     @Override

@@ -36,6 +36,14 @@ public final class SpeciesValidation {
     private static final double MAX_CHANCE = 1;
     private static final double WEIGHT_SUM = 1;
     private static final double WEIGHT_SUM_TOLERANCE = 0.001;
+    private static final double MAX_WEIGHT = 1;
+    /**
+     * The highest eat or drink rate per day. A safety ceiling, not a balance value: each dawn
+     * {@code Dinosaur.processNewDay} adds one schedule entry per unit of rate for every animal.
+     */
+    private static final double MAX_RATE_PER_DAY = 100;
+    private static final String RATE_RULE = "above 0 and at most " + MAX_RATE_PER_DAY
+            + " (a safety ceiling for the daily need schedule, not a balance value)";
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");
@@ -104,23 +112,58 @@ public final class SpeciesValidation {
     /**
      * Returns one message per value rule that {@code data} breaks, in the form
      * {@code field=<key> value=<value> rule=<rule>}, the key as {@code <block>.<key>}. The rules:
-     * each {@code _min} at most its {@code _max} (group size, clutch, height range, depth,
+     * every number is finite (no NaN or infinity, at any level; such a number breaks only this
+     * rule); each {@code _min} at most its {@code _max} (group size, clutch, height range, depth,
      * intelligence rating); base height and height range 0.01 to 15 blocks; no negative stat;
      * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
-     * a cathemeral species has {@code sleep_windows}; the dominance weights sum to 1 (to 0.001).
+     * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
+     * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
+     * most 100.
      *
      * @param data a decoded species file
      * @return the messages, empty when the record breaks no rule; unmodifiable
      */
     public static List<String> ruleBreaks(SpeciesData data) {
         Breaks breaks = new Breaks();
+        checkFinite(data, breaks);
         checkStats(data.stats(), breaks);
         checkGroup(data.group(), breaks);
         checkBreeding(data.breeding(), breaks);
         checkGrowth(data.growth(), breaks);
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
+        checkCarriedOver(data.carriedOver(), breaks);
         return breaks.messages();
+    }
+
+    /**
+     * Names every number of the record that is not finite. It walks the record's own species
+     * file form, so a new key of any block, map or list is checked with no change here.
+     */
+    private static void checkFinite(SpeciesData data, Breaks breaks) {
+        JsonElement file = SpeciesData.CODEC.encodeStart(JsonOps.INSTANCE, data)
+                .getOrThrow(message -> new IllegalStateException(
+                        "A species record does not encode: " + message));
+        addNotFinite("", file, breaks);
+    }
+
+    private static void addNotFinite(String path, JsonElement element, Breaks breaks) {
+        if (element.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+                String key = entry.getKey();
+                addNotFinite(path.isEmpty() ? key : path + "." + key, entry.getValue(), breaks);
+            }
+        } else if (element.isJsonArray()) {
+            JsonArray entries = element.getAsJsonArray();
+            for (int i = 0; i < entries.size(); i++) {
+                addNotFinite(path + "[" + i + "]", entries.get(i), breaks);
+            }
+        } else if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()) {
+            double value = element.getAsDouble();
+            if (!Double.isFinite(value)) {
+                breaks.add(path, value, "a finite number");
+            }
+        }
     }
 
     private static void checkStats(SpeciesData.Stats stats, Breaks breaks) {
@@ -139,8 +182,12 @@ public final class SpeciesValidation {
         breaks.minNotAboveMax("group.group_size_min", group.groupSizeMin(),
                 "group.group_size_max", group.groupSizeMax());
         SpeciesData.DominanceWeights weights = group.dominanceWeights();
+        // Each weight alone in 0 to 1, so Dominance.compute keeps its 0 to 1 result.
+        breaks.within("group.dominance_weights.age", weights.age(), 0, MAX_WEIGHT);
+        breaks.within("group.dominance_weights.size", weights.size(), 0, MAX_WEIGHT);
+        breaks.within("group.dominance_weights.aggression", weights.aggression(), 0, MAX_WEIGHT);
         double sum = weights.age() + weights.size() + weights.aggression();
-        if (Math.abs(sum - WEIGHT_SUM) > WEIGHT_SUM_TOLERANCE) {
+        if (Double.isFinite(sum) && Math.abs(sum - WEIGHT_SUM) > WEIGHT_SUM_TOLERANCE) {
             breaks.add("group.dominance_weights", sum,
                     "age, size and aggression sum to 1 (to " + WEIGHT_SUM_TOLERANCE + ")");
         }
@@ -192,6 +239,17 @@ public final class SpeciesValidation {
         }
     }
 
+    /**
+     * The rates bound a loop and divide the need ticks ({@code DinoNeedsUtils.tickHunger},
+     * {@code tickThirst}): 0 divides by zero and a huge rate fills memory.
+     */
+    private static void checkCarriedOver(SpeciesData.CarriedOver carriedOver, Breaks breaks) {
+        breaks.aboveZeroAtMost("carried_over.eat_rate_per_day", carriedOver.eatRatePerDay(),
+                MAX_RATE_PER_DAY, RATE_RULE);
+        breaks.aboveZeroAtMost("carried_over.drink_rate_per_day", carriedOver.drinkRatePerDay(),
+                MAX_RATE_PER_DAY, RATE_RULE);
+    }
+
     private static Set<String> keysOf(MapCodec<?> codec) {
         return codec.keys(JsonOps.INSTANCE).map(JsonElement::getAsString)
                 .collect(Collectors.toUnmodifiableSet());
@@ -208,7 +266,10 @@ public final class SpeciesValidation {
         return Map.copyOf(keys);
     }
 
-    /** Collects the rule-break messages of one record. Not thread-safe; one per call. */
+    /**
+     * Collects the rule-break messages of one record. Not thread-safe; one per call. The range
+     * rules skip a number that is not finite: {@link #checkFinite} names it once.
+     */
     private static final class Breaks {
         private final List<String> messages = new ArrayList<>();
 
@@ -217,19 +278,26 @@ public final class SpeciesValidation {
         }
 
         void notNegative(String field, Number value) {
-            if (value.doubleValue() < 0) {
+            if (Double.isFinite(value.doubleValue()) && value.doubleValue() < 0) {
                 add(field, value, "not negative");
             }
         }
 
         void within(String field, double value, double low, double high) {
-            if (value < low || value > high) {
+            if (Double.isFinite(value) && (value < low || value > high)) {
                 add(field, value, "within " + low + " to " + high);
             }
         }
 
+        void aboveZeroAtMost(String field, double value, double high, String rule) {
+            if (Double.isFinite(value) && (value <= 0 || value > high)) {
+                add(field, value, rule);
+            }
+        }
+
         void minNotAboveMax(String minField, Number min, String maxField, Number max) {
-            if (min.doubleValue() > max.doubleValue()) {
+            if (Double.isFinite(min.doubleValue()) && Double.isFinite(max.doubleValue())
+                    && min.doubleValue() > max.doubleValue()) {
                 add(minField, min, "at most " + maxField + " (" + max + ")");
             }
         }

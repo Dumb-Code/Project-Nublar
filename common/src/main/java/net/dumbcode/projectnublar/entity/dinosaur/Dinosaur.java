@@ -267,6 +267,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private boolean healthFromSave;
     /**
+     * Server: the {@link LivingEntity#TAG_HEALTH} value of the loaded data, read as vanilla
+     * reads it but not cut: vanilla's load cuts it to the maximum the data's attributes give, 20
+     * for {@code /summon} with data that holds no attributes, before the first tick sets the
+     * species maximum. That tick sets the health from this value ({@link #onFirstServerTick}).
+     * Meaningful only while {@link #healthFromSave} is set. Not saved.
+     */
+    private float savedHealth;
+    /**
      * Server: vanilla's spawn set-up ran for this animal ({@link #finalizeSpawn}): an egg hatch, a
      * spawn egg, {@code /summon} without data. It runs before an item's entity data is loaded in,
      * and not for a chunk load or {@code /summon} with data. Such an animal starts at full health
@@ -280,8 +288,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean startingNeedsSet;
     /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
-     * and the others). A new animal keeps a bar that data gave it, as {@code /summon} with data
-     * does, and starts the other bars full ({@link #fillNeedBars}). Not saved.
+     * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
+     * data, and fills the bars it did not give ({@link #fillNeedBars}). The exception is an
+     * animal that vanilla's spawn set-up ran for ({@link #freshSpawn}, a spawn egg): its data is
+     * vanilla's own save of the fresh animal, so every bar is filled. Not saved.
      */
     private boolean hungerFromSave;
     private boolean thirstFromSave;
@@ -478,9 +488,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal
      * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
      * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
-     * Its hunger, thirst and stamina start full too ({@link #fillNeedBars}), unless an egg hatch
-     * set them ({@link #setStartingNeeds}): {@code /summon} loads an animal with no saved bars,
-     * which read as 0, and it starved at its first new day.
+     * Any other animal takes its saved health ({@link #savedHealth}), at most the species
+     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species.
+     * Any animal's hunger, thirst and stamina that its data did not hold start full
+     * ({@link #fillNeedBars}), unless an egg hatch set them ({@link #setStartingNeeds}):
+     * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
+     * first new day.
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
@@ -491,18 +504,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.refreshSpeciesAttributes();
         if (this.freshSpawn || !this.healthFromSave) {
             this.setHealth(this.getMaxHealth());
-            if (!this.startingNeedsSet) {
-                this.fillNeedBars();
-            }
+        } else {
+            // setHealth cuts it to the species maximum; a real save ends with its saved health.
+            this.setHealth(this.savedHealth);
+        }
+        // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
+        if (!this.startingNeedsSet) {
+            this.fillNeedBars();
         }
     }
 
     /**
-     * Fills the need bars of a new animal to their maximums: every bar after vanilla's spawn
-     * set-up ({@link #freshSpawn}: a spawn egg's data is vanilla's own save of the fresh animal,
-     * so its bars are not chosen, as with its health), else only the bars its loaded data did
-     * not hold, so {@code /summon} with data keeps the bars it sets. The stamina maximum is the
-     * species' {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
+     * Fills need bars to their maximums: every bar after vanilla's spawn set-up
+     * ({@link #freshSpawn}: a spawn egg's data is vanilla's own save of the fresh animal, so its
+     * bars are not chosen, as with its health), else each bar that the loaded data did not hold,
+     * so {@code /summon} with data keeps the bars it sets. A real save, a dimension change and a
+     * structure load hold all three bars, so such an animal keeps them, a bar of 0 too. The
+     * stamina maximum is the species' {@code energy}, so this runs after
+     * {@link #refreshSpeciesAttributes}.
      */
     private void fillNeedBars() {
         if (this.freshSpawn || !this.hungerFromSave) {
@@ -695,6 +714,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.healthFromSave = input.read(LivingEntity.TAG_HEALTH, Codec.FLOAT).isPresent();
+        this.savedHealth = input.getFloatOr(LivingEntity.TAG_HEALTH, 0F);
         entityData.set(DINO_DATA, input.read("dino_data", DinoData.CODEC).orElseGet(DinoData::new));
         // The species record replaced the "behaviour_profile" of older saves: that key is ignored.
         this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
@@ -765,8 +785,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Server: sets the need bars this new animal starts with, as an egg hatch does. Its first
-     * server tick keeps them; without this call it fills the three bars
-     * ({@link #onFirstServerTick}). Call it before that tick.
+     * server tick keeps them; without this call it fills the bars that its data did not hold
+     * ({@link #fillNeedBars}). Call it before that tick.
      *
      * @param hunger  the hunger bar
      * @param thirst  the thirst bar

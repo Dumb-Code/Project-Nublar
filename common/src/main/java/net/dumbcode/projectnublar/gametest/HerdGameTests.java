@@ -11,8 +11,10 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdSpacing
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.HerdState;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.LeaderJourney;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Eat;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -29,6 +31,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.TypedEntityData;
@@ -71,6 +74,7 @@ import java.util.Map;
  * <li>{@code spawneggdinosaurstartsatfullhealth}</li>
  * <li>{@code loadeddinosaurkeepsitssavedhealth}</li>
  * <li>{@code summoneddinosaurlivespastdawn}</li>
+ * <li>{@code eatstopswithoutadiet}</li>
  * </ul>
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
@@ -271,14 +275,34 @@ public final class HerdGameTests {
     private static final float FULL_BAR = 100F;
     /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
     private static final String HUNGER_BAR_KEY = "hunger_bar";
-    /** summonedDinosaurLivesPastDawn: the low hunger that {@code /summon} with data gives. */
-    private static final float SUMMONED_HUNGER = 5F;
+    /** summonedDinosaurLivesPastDawn: the hunger that {@code /summon} with data gives. */
+    private static final float SUMMONED_HUNGER = 50F;
     /**
-     * summonedDinosaurLivesPastDawn: a filled bar is at least this share of its maximum. One
-     * new-day tick takes 100 / 3 / 5, about 6.7, of a 100-point thirst bar.
+     * A filled bar is at least this share of its maximum when the test checks it, in any world.
+     * In a world past its first day the first tick runs a new day, and the need schedule then
+     * ticks every entry that is already due (four a day, one removed per tick): within three
+     * ticks thirst can lose 10 ticks of 100 / 3 / 5, about 67 of a 100-point bar. A bar that was
+     * not filled stays at 0.
      */
-    private static final float FILLED_FRACTION = 0.9F;
+    private static final float FILLED_FRACTION = 0.3F;
     private static final BlockPos SUMMONED_WITH_DATA_POS = new BlockPos(6, FLOOR_Y, 12);
+    /** The save keys of a dinosaur's thirst bar ({@code Dinosaur.addAdditionalSaveData}). */
+    private static final String THIRST_BAR_KEY = "thirst_bar";
+    /** loadedDinosaurKeepsItsSavedHealth: a health above 20, vanilla's default maximum. */
+    private static final float GIVEN_HEALTH = 30F;
+    /** loadedDinosaurKeepsItsSavedHealth: a health above the Velociraptor's maximum, 35. */
+    private static final float OVER_MAX_HEALTH = 500F;
+    /** loadedDinosaurKeepsItsSavedHealth: the saved thirst of the starving animal. */
+    private static final float STARVING_THIRST = 50F;
+    private static final BlockPos GIVEN_HEALTH_POS = new BlockPos(8, FLOOR_Y, 6);
+    private static final BlockPos OVER_MAX_HEALTH_POS = new BlockPos(16, FLOOR_Y, 6);
+    private static final BlockPos STARVING_POS = new BlockPos(12, FLOOR_Y, 18);
+    /** eatStopsWithoutADiet: a hunger below the 75 % line, so the animal wants food. */
+    private static final float HUNGRY_BAR = 10F;
+    /** eatStopsWithoutADiet: the delay of the brain's {@code Eat} ({@code Dinosaur}). */
+    private static final int EAT_DELAY_TICKS = 69;
+    /** eatStopsWithoutADiet: brain ticks with the food held, longer than the eat delay. */
+    private static final int EAT_WATCH_TICKS = 80;
 
     private HerdGameTests() {
     }
@@ -1295,8 +1319,11 @@ public final class HerdGameTests {
 
     /**
      * A dinosaur loaded from saved data with {@code Health} 10 keeps that health, and its saved
-     * stamina 300 is cut to the species' {@code energy}, the new maximum; one loaded without a
-     * saved health starts at full health. Both go through the vanilla load path
+     * stamina 300 is cut to the species' {@code energy}, the new maximum; its hunger and thirst,
+     * which the data does not hold, start full. One loaded without a saved health starts at full
+     * health. A health of 30, above vanilla's default maximum of 20, stays 30; a health of 500
+     * becomes the Velociraptor's maximum, 35. A starving animal whose data holds every bar keeps
+     * them, its hunger at 0 too. All go through the vanilla load path
      * ({@code EntityType.loadEntityRecursive}), as a chunk load or {@code /summon} with data does.
      */
     public static void loadedDinosaurKeepsItsSavedHealth(GameTestHelper helper) {
@@ -1306,6 +1333,14 @@ public final class HerdGameTests {
         saved.putFloat(STAMINA_BAR_KEY, SAVED_STAMINA);
         Dinosaur loaded = loadDinosaur(helper, type, saved, SAVED_HEALTH_POS);
         Dinosaur unsaved = loadDinosaur(helper, type, new CompoundTag(), NO_SAVED_HEALTH_POS);
+        Dinosaur given = loadDinosaur(helper, type, healthOnly(GIVEN_HEALTH), GIVEN_HEALTH_POS);
+        Dinosaur overMax = loadDinosaur(helper, type, healthOnly(OVER_MAX_HEALTH),
+                OVER_MAX_HEALTH_POS);
+        CompoundTag starvingData = healthOnly(SAVED_HEALTH);
+        starvingData.putFloat(HUNGER_BAR_KEY, 0F);
+        starvingData.putFloat(THIRST_BAR_KEY, STARVING_THIRST);
+        starvingData.putFloat(STAMINA_BAR_KEY, FULL_BAR);
+        Dinosaur starving = loadDinosaur(helper, type, starvingData, STARVING_POS);
         double energy = SpeciesRegistry.get(type).stats().energy();
 
         helper.startSequence()
@@ -1314,10 +1349,36 @@ public final class HerdGameTests {
                             "the loaded animal's health");
                     assertNear(helper, DinoNeedsUtils.getCurrentStamina(loaded), energy,
                             HEALTH_TOLERANCE, "the loaded animal's stamina");
+                    checkFilled(helper, loaded, "the loaded animal");
                     assertNear(helper, unsaved.getHealth(), unsaved.getMaxHealth(),
                             HEALTH_TOLERANCE, "the health of an animal loaded without one");
+                    assertNear(helper, given.getHealth(), GIVEN_HEALTH, HEALTH_TOLERANCE,
+                            "the health given above vanilla's default maximum");
+                    assertNear(helper, overMax.getHealth(), overMax.getMaxHealth(),
+                            HEALTH_TOLERANCE, "the health given above the species maximum");
+                    helper.assertTrue(DinoNeedsUtils.getCurrentHunger(starving) == 0F,
+                            "the saved hunger of 0 was filled");
+                    helper.assertTrue(DinoNeedsUtils.getCurrentThirst(starving) <= STARVING_THIRST,
+                            "the saved thirst was filled");
                 })
                 .thenSucceed();
+    }
+
+    /** Saved data that holds only a health. */
+    private static CompoundTag healthOnly(float health) {
+        CompoundTag data = new CompoundTag();
+        data.putFloat(LivingEntity.TAG_HEALTH, health);
+        return data;
+    }
+
+    /** The hunger and thirst bars, which the animal's data did not hold, were filled. */
+    private static void checkFilled(GameTestHelper helper, Dinosaur animal, String who) {
+        float hunger = DinoNeedsUtils.getCurrentHunger(animal);
+        float thirst = DinoNeedsUtils.getCurrentThirst(animal);
+        helper.assertTrue(hunger >= DinoNeedsUtils.getMaxHunger(animal) * FILLED_FRACTION,
+                who + "'s hunger is not full: " + hunger);
+        helper.assertTrue(thirst >= DinoNeedsUtils.getMaxThirst(animal) * FILLED_FRACTION,
+                who + "'s thirst is not full: " + thirst);
     }
 
     /** Loads a {@code type} dinosaur from {@code tag} as vanilla loads one, at {@code pos}. */
@@ -1345,10 +1406,10 @@ public final class HerdGameTests {
      * ticks hunger and thirst against the species' days without food and water: the animal must
      * still live, with a diet from its species file and with hunger and thirst above 0.
      *
-     * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 5f}}
+     * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 50f}}
      * ({@link #loadDinosaur}): it keeps the hunger it was given and starts with a full thirst
-     * bar, which the data does not name. The checks allow one new-day tick, which a world past
-     * its first day runs on the animal's first tick.
+     * bar, which the data does not name. The checks allow the need ticks that a world past its
+     * first day runs on the animal's first ticks ({@link #FILLED_FRACTION}).
      */
     public static void summonedDinosaurLivesPastDawn(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -1379,7 +1440,7 @@ public final class HerdGameTests {
 
     /**
      * summonedDinosaurLivesPastDawn: the animal summoned with {@code hunger_bar} kept that
-     * hunger (at most one new-day tick lower, and alive), and its thirst bar was filled.
+     * hunger (no higher, and above 0 after any need ticks), and its thirst bar was filled.
      */
     private static void checkGivenBars(GameTestHelper helper, Dinosaur given) {
         float hunger = DinoNeedsUtils.getCurrentHunger(given);
@@ -1388,7 +1449,8 @@ public final class HerdGameTests {
         float thirst = DinoNeedsUtils.getCurrentThirst(given);
         float maxThirst = DinoNeedsUtils.getMaxThirst(given);
         helper.assertTrue(thirst >= maxThirst * FILLED_FRACTION,
-                "the thirst that /summon did not name is not full: " + thirst + " of " + maxThirst);
+                "the thirst that /summon did not name is not full: " + thirst + " of "
+                        + maxThirst);
     }
 
     /**
@@ -1502,6 +1564,83 @@ public final class HerdGameTests {
         helper.assertTrue(raptor.isAlive(), "the Velociraptor without a record died");
         assertNear(helper, raptor.getMaxHealth(), FALLBACK_MAX_HEALTH, HEALTH_TOLERANCE,
                 "the max health without a record");
+        SpeciesRegistry.replace(loaded);
+    }
+
+    /**
+     * {@code Eat} on an animal with no diet: a data pack reload can take a live animal's diet
+     * away while it still holds a wanted food item. With the Gallimimus record left out, a new
+     * Gallimimus has the fallback record, whose diet {@code projectnublar:none} names no diet
+     * file. It is hungry and holds the wheat at its feet as its wanted item. {@code Eat}'s own
+     * start check ({@code tryStart}, the path the brain runs) returns false and does not throw;
+     * without its guard it threw, which in a brain tick is a server crash. The brain then ticks
+     * {@link #EAT_WATCH_TICKS} with the memory held, past the eat delay, and the wheat is not
+     * eaten. The test replaces the species records and puts them back as
+     * {@link #aSpeciesWithNoRecordUsesTheFallback} does.
+     */
+    public static void eatStopsWithoutADiet(GameTestHelper helper) {
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        try {
+            Map<EntityType<?>, SpeciesData> withoutType = new HashMap<>(loaded);
+            withoutType.remove(type);
+            SpeciesRegistry.replace(withoutType);
+            Dinosaur animal = helper.spawn(type, SPECIES_POS);
+            animal.setStartingNeeds(HUNGRY_BAR, FULL_BAR, FULL_BAR);
+            ItemEntity food = helper.spawnItem(Items.WHEAT, SPECIES_POS);
+            boolean[] holdFood = {false};
+            // The food-item sensor drops the memory for an animal with no diet; hold it each tick.
+            helper.onEachTick(() -> {
+                if (holdFood[0] && food.isAlive()) {
+                    BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+                }
+            });
+            helper.startSequence()
+                    .thenExecuteAfter(SPECIES_SETTLE_TICKS, restoringSpecies(loaded, () -> {
+                        checkEatDoesNotStart(helper, animal, food);
+                        holdFood[0] = true;
+                    }))
+                    .thenExecuteAfter(EAT_WATCH_TICKS, restoringSpecies(loaded,
+                            () -> checkFoodLeftThenRestore(helper, animal, food, loaded)))
+                    .thenSucceed();
+        } catch (RuntimeException e) {
+            // An Error skips this restore; runBeforeTestEnd still restores at the time limit.
+            SpeciesRegistry.replace(loaded);
+            throw e;
+        }
+    }
+
+    /**
+     * eatStopsWithoutADiet: with the wanted food and hunger memories set, {@code Eat}'s start
+     * check returns false. A throw fails the test; the wanted food memory goes first, so the
+     * brain does not throw the same way in its next tick.
+     */
+    private static void checkEatDoesNotStart(GameTestHelper helper, Dinosaur animal,
+                                             ItemEntity food) {
+        helper.assertTrue(animal.getDinoDiet() == null, "the animal without a record has a diet");
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
+        BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, food);
+        ServerLevel level = helper.getLevel();
+        boolean started;
+        try {
+            started = new Eat<Dinosaur>(EAT_DELAY_TICKS).tryStart(level, animal,
+                    level.getGameTime());
+        } catch (RuntimeException e) {
+            BrainUtil.clearMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+            helper.fail("Eat's start check threw for an animal with no diet: " + e);
+            return;
+        }
+        helper.assertFalse(started, "Eat started for an animal with no diet");
+    }
+
+    /** eatStopsWithoutADiet: the animal lives and the wheat lies there whole; restore. */
+    private static void checkFoodLeftThenRestore(GameTestHelper helper, Dinosaur animal,
+                                                 ItemEntity food,
+                                                 Map<EntityType<?>, SpeciesData> loaded) {
+        helper.assertTrue(animal.isAlive(), "the Gallimimus without a diet died");
+        helper.assertTrue(food.isAlive() && food.getItem().getCount() == 1,
+                "the animal without a diet ate the wheat");
         SpeciesRegistry.replace(loaded);
     }
 

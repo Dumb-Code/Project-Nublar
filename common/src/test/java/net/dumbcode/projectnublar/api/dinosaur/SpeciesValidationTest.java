@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.util.List;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -180,6 +181,64 @@ class SpeciesValidationTest {
         assertEquals(1, breaks.size(), breaks.toString());
         assertTrue(breaks.getFirst().startsWith("field=group.dominance_weights value=1.1"),
                 breaks.getFirst());
+    }
+
+    /**
+     * Each weight on its own stays in 0 to 1, so {@code Dominance.compute} keeps its 0 to 1
+     * result: age 2, size -1 and aggression 0 sum to 1 but break the rule twice.
+     */
+    @Test
+    void eachDominanceWeightIsWithinZeroToOne() {
+        SpeciesData data = edited(json -> {
+            JsonObject weights = json.getAsJsonObject("group").getAsJsonObject("dominance_weights");
+            weights.addProperty("age", 2.0);
+            weights.addProperty("size", -1.0);
+            weights.addProperty("aggression", 0.0);
+        });
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(2, breaks.size(), breaks.toString());
+        assertTrue(breaks.contains("field=group.dominance_weights.age value=2.0"
+                + " rule=within 0.0 to 1.0"), breaks.toString());
+        assertTrue(breaks.contains("field=group.dominance_weights.size value=-1.0"
+                + " rule=within 0.0 to 1.0"), breaks.toString());
+    }
+
+    /**
+     * The daily schedule makes one entry per unit of rate per animal each dawn, and the need
+     * ticks divide by the rate: 0, a negative rate and 1e9 each fail, for both rates.
+     */
+    @Test
+    void anEatOrDrinkRateOutsideItsSafetyRangeFails() {
+        for (double rate : new double[] {0D, -1D, 1e9D}) {
+            assertOneBreak(with("carried_over", "eat_rate_per_day", rate),
+                    "carried_over.eat_rate_per_day", String.valueOf(rate));
+            assertOneBreak(with("carried_over", "drink_rate_per_day", rate),
+                    "carried_over.drink_rate_per_day", String.valueOf(rate));
+        }
+    }
+
+    @Test
+    void aRateAboveZeroUpTo100Passes() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "eat_rate_per_day", 100.0)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "drink_rate_per_day", 0.5)));
+    }
+
+    /**
+     * Every number of the record is finite, wherever it sits, and a non-finite one breaks one
+     * rule only. A file can hold {@code 1e400}, which reads as Infinity; NaN comes only from a
+     * lenient reader or from code, so this test puts it in the parsed tree.
+     */
+    @Test
+    void aNumberThatIsNotFiniteFailsOnce() {
+        SpeciesData infinite = edited(json -> json.getAsJsonObject("carried_over")
+                .add("eat_rate_per_day", JsonParser.parseString("1e400")));
+        assertOneBreak(infinite, "carried_over.eat_rate_per_day", "Infinity");
+        assertOneBreak(with("stats", "speed", Double.NaN), "stats.speed", "NaN");
+        SpeciesData nanPrey = edited(json -> json.getAsJsonObject("diet")
+                .getAsJsonObject("prey_preferences").addProperty("ceratopsidae", Double.NaN));
+        assertOneBreak(nanPrey, "diet.prey_preferences.ceratopsidae", "NaN");
     }
 
     @Test

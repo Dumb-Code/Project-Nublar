@@ -1,12 +1,8 @@
 package net.dumbcode.projectnublar.data;
 
-import com.google.common.reflect.TypeToken;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
-import java.lang.reflect.Type;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,10 +29,8 @@ import net.minecraft.util.profiling.ProfilerFiller;
  */
 public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final String FOLDER_PATH = "diet";
     private static final String VALID_FOOD_ITEMS_KEY = "valid_food_items";
-    private static final Type FOOD_MAP_TYPE = new TypeToken<Map<String, Double>>() {}.getType();
 
     /**
      * The diets of the last load, by file id; empty before the first load and on a client of a
@@ -93,11 +87,22 @@ public class DietReloadListener extends SimpleJsonResourceReloadListener<JsonEle
      * {@code DietReloadListenerTest}.
      *
      * @throws JsonSyntaxException if the file has no {@code valid_food_items} object, or a food
-     *                             value is not a number; {@link #apply} then skips the file
+     *                             value is not a finite number (JSON null, a string,
+     *                             {@code 1e400}); {@link #apply} then skips the file
      */
     static DinoDietData parseDietData(Identifier fileId, JsonObject jsonObject) {
         JsonObject foods = GsonHelper.getAsJsonObject(jsonObject, VALID_FOOD_ITEMS_KEY);
-        Map<String, Double> foodMap = GSON.fromJson(foods, FOOD_MAP_TYPE);
-        return new DinoDietData(fileId.toString(), foodMap);
+        Map<String, Double> foodMap = HashMap.newHashMap(foods.size());
+        for (Map.Entry<String, JsonElement> food : foods.entrySet()) {
+            JsonElement value = food.getValue();
+            boolean number = value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
+            double hunger = number ? value.getAsDouble() : Double.NaN;
+            if (!Double.isFinite(hunger)) {
+                throw new JsonSyntaxException("Diet " + fileId + ": food " + food.getKey()
+                        + " has no finite hunger value: " + value);
+            }
+            foodMap.put(food.getKey(), hunger);
+        }
+        return new DinoDietData(fileId.toString(), Map.copyOf(foodMap));
     }
 }

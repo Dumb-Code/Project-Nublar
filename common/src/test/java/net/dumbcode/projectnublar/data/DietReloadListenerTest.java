@@ -41,6 +41,23 @@ class DietReloadListenerTest {
         assertEquals(5.0D, diet.foodMap().get("item.minecraft.beef"), 1e-9);
     }
 
+    /**
+     * A food with no number (JSON null) or a number that is not finite ({@code 1e400} reads as
+     * Infinity) is an error: {@code DinoNeedsUtils.feed} unboxes the value.
+     */
+    @Test
+    void aFoodWithoutAFiniteValueIsAnError() {
+        for (String value : new String[] {"null", "1e400"}) {
+            JsonObject json = JsonParser.parseString(
+                    "{\"valid_food_items\": {\"item.minecraft.beef\": " + value + "}}")
+                    .getAsJsonObject();
+            JsonSyntaxException error = assertThrows(JsonSyntaxException.class,
+                    () -> DietReloadListener.parseDietData(VELOCIRAPTOR, json), value);
+            assertTrue(error.getMessage().contains("item.minecraft.beef"),
+                    "the error names the food: " + error.getMessage());
+        }
+    }
+
     @Test
     void aDietFileWithoutFoodsIsAnError() {
         JsonObject noFoods = JsonParser.parseString("{}").getAsJsonObject();

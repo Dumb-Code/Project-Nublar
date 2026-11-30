@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `biomes` and `prey_preferences` are names that you choose, so they are not checked. A value that breaks a rule also stops the file from loading.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `biomes` and `prey_preferences` are names that you choose, so they are not checked. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -29,7 +29,7 @@ How to read the table:
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
 | `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
-| `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. The three sum to 1 (to 0.001) | `Dominance` |
+| `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
 | `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.5 |
 | `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.5 |
 | `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.5 |
@@ -68,8 +68,8 @@ How to read the table:
 | `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | planned: F1.1 |
 | `fossil_set` | `fossil` | string | Optional. The fossil piece set | planned: F1.1 |
 | `amber_weight` | `fossil` | number | Optional | planned: F1.1 |
-| `eat_rate_per_day` | `carried_over` | number | Required | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
-| `drink_rate_per_day` | `carried_over` | number | Required | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
+| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
+| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `max_days_without_food` | `carried_over` | whole number | Required | `Dinosaur`; until F2.4 |
 | `max_days_without_water` | `carried_over` | whole number | Required | `Dinosaur`; until F2.4 |
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
