@@ -8,8 +8,10 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,12 +20,14 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
- * the Sequencer's picture-in-picture renderer and the item model properties of the fossil and the
- * test tube. FML loads this class on the physical client only
- * ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that names client classes.
+ * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
+ * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
+ * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
+ * names client classes.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
@@ -82,6 +86,22 @@ public final class NeoForgeClientEvents {
     public static void registerSelectItemModelProperties(RegisterSelectItemModelPropertyEvent event) {
         event.register(FossilTextureProperty.ID, FossilTextureProperty.TYPE);
         event.register(TestTubeOverlayProperty.ID, TestTubeOverlayProperty.TYPE);
+    }
+
+    /**
+     * Registers the client handler of every {@link NublarPayloads#CLIENTBOUND} payload, whose type
+     * {@code NeoForgeModEvents} registered. NeoForge runs each handler on the client thread.
+     *
+     * @param event the client payload handler registration event
+     */
+    @SubscribeEvent
+    public static void registerPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        NublarPayloads.CLIENTBOUND.forEach(entry -> registerClientHandler(event, entry));
+    }
+
+    private static <T extends CustomPacketPayload> void registerClientHandler(
+            RegisterClientPayloadHandlersEvent event, NublarPayloads.ClientboundEntry<T> entry) {
+        event.register(entry.type(), (payload, context) -> entry.handler().accept(payload));
     }
 
     /**

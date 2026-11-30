@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -71,10 +72,11 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends DelayedBehaviour<E> {
      */
     @Override
     protected void doDelayedAction(E dinosaur) {
-        if (this.feeder == null || dinosaur.getDinoDiet() == null) {
+        DinoDietData dinoDiet = dinosaur.getDinoDiet();
+        if (this.feeder == null || dinoDiet == null) {
             return;
         }
-        Map<String, Double> diet = dinosaur.getDinoDiet().foodMap();
+        Map<String, Double> diet = dinoDiet.foodMap();
         for (int slot = 0; slot < this.feeder.getContainerSize(); slot++) {
             ItemStack stack = this.feeder.getItem(slot);
             if (stack.isEmpty() || !diet.containsKey(stack.getItem().getDescriptionId())) {

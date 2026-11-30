@@ -2,9 +2,11 @@ package net.dumbcode.projectnublar.block.entity;
 
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -150,12 +152,14 @@ public class DinosaurFeederBlockEntity extends SyncingContainerBlockEntity imple
 
     /** Whether a slot holds food in this animal's diet (meat for a meat-eater; never for a plant-eater). */
     public boolean holdsFoodFor(Dinosaur dinosaur) {
-        if (dinosaur.getDinoDiet() == null) {
+        DinoDietData diet = dinosaur.getDinoDiet();
+        if (diet == null) {
             return false;
         }
         for (int slot = 0; slot < getContainerSize(); slot++) {
             ItemStack stack = getItem(slot);
-            if (!stack.isEmpty() && dinosaur.getDinoDiet().foodMap().containsKey(stack.getItem().getDescriptionId())) {
+            if (!stack.isEmpty()
+                    && DinoNeedsUtils.inDiet(diet, stack.getItem().getDescriptionId())) {
                 return true;
             }
         }

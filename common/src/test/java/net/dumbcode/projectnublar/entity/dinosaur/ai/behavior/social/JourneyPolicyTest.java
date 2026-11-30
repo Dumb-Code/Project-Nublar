@@ -1,10 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import java.util.List;
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData.ActivityWindow;
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData.SleepWindow;
-import net.minecraft.nbt.CompoundTag;
+import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -442,24 +441,32 @@ class JourneyPolicyTest {
 
     // --- P13a: journeys pause, sleep window, start rule, need detours, logs ---
 
-    /** A behaviour profile with only its sleep data, as an animal saves it. */
-    private static DinoBehaviourData sleepsIn(ActivityWindow activityWindow, SleepWindow... sleepWindows) {
-        CompoundTag tag = new CompoundTag();
-        tag.store(DinoBehaviourData.ACTIVITY_WINDOW_KEY, ActivityWindow.CODEC, activityWindow);
-        tag.store(DinoBehaviourData.SLEEP_WINDOWS_KEY, SleepWindow.CODEC.listOf(), List.of(sleepWindows));
-        return DinoBehaviourData.fromNBT(tag);
+    /** The fallback species record with only its sleep data changed. */
+    private static SpeciesData sleepsIn(ActivityWindow activityWindow,
+                                        SleepWindow... sleepWindows) {
+        SpeciesData base = SpeciesData.FALLBACK;
+        SpeciesData.Behaviour old = base.behaviour();
+        SpeciesData.Behaviour behaviour = new SpeciesData.Behaviour(activityWindow,
+                List.of(sleepWindows), old.shiftedSleepWindows(), old.callIntervalTicks(),
+                old.stressThreshold(), old.fleeOrStand(), old.personalSpaceRadius(),
+                old.intelligenceRatingMin(), old.intelligenceRatingMax(), old.defaultSpecialGene(),
+                old.trackingRangeChunks(), old.followRange(), old.viewConeDegrees(),
+                old.attackReach());
+        return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
+                base.breeding(), base.growth(), behaviour, base.diet(), base.fossil(),
+                base.movement(), base.look(), base.carriedOver());
     }
 
     @Test
     void restHoursAreTheSpeciesSleepWindow() {
         // Task 32: the herd lies down in the leader's sleep window (was: the night for a day animal, the day for a
         // nocturnal one, so the three carnivores lay down all day).
-        DinoBehaviourData herbivore = sleepsIn(ActivityWindow.DIURNAL);
+        SpeciesData herbivore = sleepsIn(ActivityWindow.DIURNAL);
         assertFalse(JourneyPolicy.restHours(13000L, herbivore), "after sunset, before its window");
         assertTrue(JourneyPolicy.restHours(16000L, herbivore));
         assertFalse(JourneyPolicy.restHours(24000L + 1000L, herbivore), "the next morning");
 
-        DinoBehaviourData rex = sleepsIn(ActivityWindow.CATHEMERAL,
+        SpeciesData rex = sleepsIn(ActivityWindow.CATHEMERAL,
                 new SleepWindow(16000, 21000), new SleepWindow(7000, 9000));
         assertFalse(JourneyPolicy.restHours(1000L, rex), "awake in the morning: the herd roams");
         assertTrue(JourneyPolicy.restHours(8000L, rex), "its midday sleep");

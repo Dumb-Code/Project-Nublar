@@ -43,13 +43,14 @@ loom {
 // Server GameTests from the main source set (the test instances are in common's generated data).
 // Loom adds the run `runGameTest` (in build/run/gameTest) and makes `check` depend on it,
 // so `build` runs it.
-// The mod has no client GameTests. With them off, Loom makes no client test run and no EULA file.
+// Client GameTests (package clientgametest, entrypoint fabric-client-gametest) run in a headed
+// client through `runClientGameTest`; they take screenshots for an agent or a person to check.
 fabricApi {
     configureTests {
         createSourceSet = false
         modId = mod_id
         enableGameTests = true
-        enableClientGameTests = false
+        enableClientGameTests = true
     }
 }
 

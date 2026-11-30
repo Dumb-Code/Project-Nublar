@@ -37,6 +37,8 @@ import java.util.stream.Collectors;
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
  * runs alone, as every test did on 1.20.1. The machine tests share {@code minecraft:default}. The
  * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
+ * The nine species tests also each have an environment of their own: three replace the static
+ * species records that every dinosaur reads, and the other six check the loaded ones.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -61,6 +63,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             environment("scale_switch");
 
     private static final int SETUP_TICKS = 0;
+    /**
+     * The time limit of each species test: its steps end within 4 ticks, those of
+     * {@code eatstopswithoutadiet} and {@code eatleavesfoodoutsideitsdiet} within 82; the limit
+     * is the scale test's 100.
+     */
+    private static final int SPECIES_TEST_TICKS = 100;
 
     private static final List<TestEntry> TESTS = List.of(
             herdTest("fivegallimimusformoneherdledbythestrongest", HerdGameTests.ARENA, 600),
@@ -77,10 +85,20 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             optionalHerdTest("memberneverenterslowgap", HerdGameTests.LOWGAP, 3500),
             optionalHerdTest("herdskirtswater", HerdGameTests.SHORE, 3400),
             new TestEntry("scalefollowsgrowthstage", HerdGameTests.ARENA, 100, SCALE_SWITCH, true),
+            speciesTest("summoneddinosaurtakesspeciesstats"),
+            speciesTest("specieschangereachesalivinganimal"),
+            speciesTest("aspecieswithnorecordusesthefallback"),
+            speciesTest("spawneggdinosaurstartsatfullhealth"),
+            speciesTest("loadeddinosaurkeepsitssavedhealth"),
+            speciesTest("summoneddinosaurlivespastdawn"),
+            speciesTest("killedbeforeitsfirsttickstaysdead"),
+            speciesTest("eatstopswithoutadiet"),
+            speciesTest("eatleavesfoodoutsideitsdiet"),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),
-            machineTest("generatoronpartfillseachmachine", 200));
+            machineTest("generatoronpartfillseachmachine", 200),
+            machineTest("loadconditionfollowsfeatureswitch", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)
@@ -159,6 +177,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static TestEntry optionalHerdTest(String id, String template, int maxTicks) {
         return new TestEntry(id, template, maxTicks, environment(id), false);
+    }
+
+    /**
+     * A required species test in the herd arena, in an empty environment of its own, named after
+     * the test, with a time limit of {@link #SPECIES_TEST_TICKS}.
+     */
+    private static TestEntry speciesTest(String id) {
+        return new TestEntry(id, HerdGameTests.ARENA, SPECIES_TEST_TICKS, environment(id), true);
     }
 
     /** A required machine test in the herd arena and {@code minecraft:default}. */

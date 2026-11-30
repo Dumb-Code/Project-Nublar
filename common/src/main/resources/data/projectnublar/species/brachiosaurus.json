@@ -1,0 +1,95 @@
+{
+  "_basis": "entity_type: the registered entity id. clade absent: no source names it.",
+  "entity_type": "projectnublar:brachiosaurus",
+  "stats": {
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart absent: the 11.16 draft is not approved.",
+    "max_health": 300,
+    "attack_damage": 12,
+    "defense": 10,
+    "speed": 0.25,
+    "energy": 244,
+    "hunger": 160,
+    "thirst": 140
+  },
+  "group": {
+    "_basis": "group_size_min and group_size_max: section 11.16. dominance_weights: the constants of Dominance.java today.",
+    "group_size_min": 3,
+    "group_size_max": 5,
+    "dominance_weights": {
+      "age": 0.5,
+      "size": 0.3,
+      "aggression": 0.2
+    }
+  },
+  "breeding": {
+    "_basis": "egg_clutch_min and egg_clutch_max: the clutch draft, answered as D79. hatch_success: D79. lab_hatch_success: D147. incubation_minutes: backlog M0.B00, 30 for every Beta species.",
+    "egg_clutch_min": 15,
+    "egg_clutch_max": 30,
+    "hatch_success": 0.06,
+    "lab_hatch_success": 0.75,
+    "incubation_minutes": 30
+  },
+  "growth": {
+    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of BrachiosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "growth_days": 57,
+    "base_height_blocks": 12.43,
+    "young_size_ratios": {
+      "hatchling": 0.08,
+      "infant": 0.32
+    }
+  },
+  "behaviour": {
+    "_basis": "activity_window: D97; a diurnal species has no sleep_windows of its own. shifted_sleep_windows: backlog M0.B00 table. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). tracking_range_chunks: today's value (L10). follow_range, view_cone_degrees and attack_reach absent: no value yet (L5).",
+    "activity_window": "diurnal",
+    "shifted_sleep_windows": [
+      {"start": 19000, "end": 22000},
+      {"start": 9000, "end": 10000}
+    ],
+    "call_interval_ticks": 3000,
+    "stress_threshold": 50,
+    "flee_or_stand": "defends",
+    "personal_space_radius": 10,
+    "intelligence_rating_min": 0.5,
+    "intelligence_rating_max": 1,
+    "tracking_range_chunks": 10
+  },
+  "diet": {
+    "_basis": "diet: the id of this species' diet file, data/projectnublar/diet/brachiosaurus.json; it replaces the 1.20.1 diet_id. prey_preferences empty: only the Tyrannosaurus card has a prey table.",
+    "diet": "projectnublar:brachiosaurus",
+    "prey_preferences": {}
+  },
+  "fossil": {
+    "_basis": "period, depth_min, depth_max and biomes: feature spec F1.1 table (docs/plan/feature-specs.md). fossil_set and amber_weight absent: no source names a value.",
+    "period": "jurassic",
+    "depth_min": 35,
+    "depth_max": 55,
+    "biomes": {
+      "desert": 35,
+      "badlands": 75,
+      "plains": 35,
+      "forest": 15,
+      "hills": 15,
+      "swamp": 8,
+      "river": 15,
+      "caves": 8
+    }
+  },
+  "carried_over": {
+    "_basis": "The 1.20.1 brachiosaurus_config.json, unchanged, under its old keys (L4).",
+    "eat_rate_per_day": 5.0,
+    "drink_rate_per_day": 5.0,
+    "max_days_without_food": 7,
+    "max_days_without_water": 3,
+    "stamina_drain_per_second": 2.0,
+    "uncomfortable_threshold": 0.6,
+    "rage_threshold": 0.4,
+    "can_form_group": true,
+    "max_social_need": 50,
+    "taming_trust_threshold": 100.0,
+    "vision_quality": 100.0,
+    "aggression_level": 80.0,
+    "intelligence": 10.0,
+    "fertility_chance": 100.0,
+    "immunity": 10.0
+  }
+}

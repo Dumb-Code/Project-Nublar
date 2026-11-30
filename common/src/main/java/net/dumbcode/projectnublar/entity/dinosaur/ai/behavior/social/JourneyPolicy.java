@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
@@ -425,11 +425,12 @@ final class JourneyPolicy {
     }
 
     /**
-     * {@code true} in the species' rest hours: its sleep window ({@link DinoBehaviourData#inSleepWindow}, backlog
-     * F2.0 "Sleep windows"), the hours in which {@code Rest} does not end at full stamina.
+     * {@code true} in the species' rest hours: its sleep window
+     * ({@link SpeciesData#inSleepWindow}, backlog F2.0 "Sleep windows"), the hours in which
+     * {@code Rest} does not end at full stamina.
      */
-    static boolean restHours(long dayTime, DinoBehaviourData behaviour) {
-        return behaviour.inSleepWindow(dayTime);
+    static boolean restHours(long dayTime, SpeciesData species) {
+        return species.inSleepWindow(dayTime);
     }
 
     /** P13a rulings Q2 and Q3: a roaming journey may start only outside the rest hours and with enough stamina. */

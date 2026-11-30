@@ -16,13 +16,13 @@ flowchart LR
 
 - Work runs left to right.
 - Each milestone finishes all of its features together: screens, animations, sounds, recipes and art.
-- A gate follows each step. The port must build and run on both loaders. Each milestone ends with a playtest that decides whether the next one starts.
+- A gate follows each step. The port must build and run on both loaders. Each milestone ends with a playtest that decides whether the next one starts. Agents play it first with scripted client tests and fix what they find; the tester then plays what only a person can judge.
 
 ## Milestones
 
 | Milestone | When it ends, the player can | Features | Art: done · to check · to import or export · missing | Status |
 | --- | --- | --- | --- | --- |
-| M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | Not started |
+| M0 Port and foundation | Play the current mod on 26.2, on both loaders | Branch merge, CI, port to 26.2, config and species data | Not applicable | In progress: M0.P0, M0.P1 and M0.P2 are merged. M0.B00 is built, reviewed and verified on its branch; its acceptance checks passed on headless servers on both loaders; pull request Dumb-Code/Project-Nublar#72 is open. The lead accepted the M0 exit gate on 2026-11-30, after the agent playtest. M1 starts when the lead starts it |
 | M1 Fossil to egg | Find fossils and amber, extract and edit DNA, print and incubate an egg, and hatch a baby | Fossils and amber, DNA from animals, Fossil Processor, Sequencer (sequencing, editing, synthesis), Egg Printer, Incubator, eggs and hatching, machine building, lab power, lab recipes | 49 · 13 · 32 · 112 | Not started |
 | M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 188 · 13 · 190 · 288 | Not started |
 | M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 23 · 35 | Not started |

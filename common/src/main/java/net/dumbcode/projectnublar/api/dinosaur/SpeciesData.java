@@ -1,0 +1,803 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.StringRepresentable;
+
+/**
+ * One species file, {@code data/projectnublar/species/<species>.json} (engineering backlog M0.B00
+ * "Species data"). The keys sit in blocks, one record each, because a record codec takes at most
+ * 16 fields. Each block of a file carries a {@code _basis} note that names the source of its
+ * values. The codec skips notes and every other key it does not know;
+ * {@link SpeciesValidation#unknownKeys} names those keys and {@link SpeciesValidation#ruleBreaks}
+ * checks the value rules.
+ *
+ * <p>Immutable: the compact constructors copy every list and map. A null component throws a
+ * {@link NullPointerException} in the constructor; an absent optional key is
+ * {@link Optional#empty()}. Every whole-number key rejects a fraction: {@code 45.5} is a decode
+ * error, not 45.
+ *
+ * @param entityType  {@code entity_type}: the entity type the file describes
+ * @param clade       {@code clade}: the species' clade, the key of other species'
+ *                    {@code prey_preferences}
+ * @param stats       the {@code stats} block
+ * @param group       the {@code group} block
+ * @param breeding    the {@code breeding} block
+ * @param growth      the {@code growth} block
+ * @param behaviour   the {@code behaviour} block
+ * @param diet        the {@code diet} block
+ * @param fossil      the {@code fossil} block
+ * @param movement    the {@code movement} block; {@link Movement#NONE} when the file has none
+ * @param look        the {@code look} block; {@link Look#NONE} when the file has none
+ * @param carriedOver the {@code carried_over} block
+ */
+public record SpeciesData(
+        Identifier entityType,
+        Optional<String> clade,
+        Stats stats,
+        Group group,
+        Breeding breeding,
+        Growth growth,
+        Behaviour behaviour,
+        Diet diet,
+        Fossil fossil,
+        Movement movement,
+        Look look,
+        CarriedOver carriedOver) {
+    private static final String STATS_KEY = "stats";
+    private static final String GROUP_KEY = "group";
+    private static final String BREEDING_KEY = "breeding";
+    private static final String GROWTH_KEY = "growth";
+    private static final String BEHAVIOUR_KEY = "behaviour";
+    private static final String DIET_KEY = "diet";
+    private static final String FOSSIL_KEY = "fossil";
+    private static final String MOVEMENT_KEY = "movement";
+    private static final String LOOK_KEY = "look";
+    private static final String CARRIED_OVER_KEY = "carried_over";
+    private static final String ENTITY_TYPE_KEY = "entity_type";
+    private static final String CLADE_KEY = "clade";
+
+    /**
+     * The keys at the root of a species file. A decode error starts with the block or root key it
+     * comes from, such as {@code stats: } or {@code entity_type: }; a missing required block is
+     * named by the error itself.
+     */
+    public static final MapCodec<SpeciesData> MAP_CODEC = RecordCodecBuilder.mapCodec(
+            instance -> instance.group(
+                    placed(ENTITY_TYPE_KEY, Identifier.CODEC).fieldOf(ENTITY_TYPE_KEY)
+                            .forGetter(SpeciesData::entityType),
+                    placed(CLADE_KEY, Codec.STRING).optionalFieldOf(CLADE_KEY)
+                            .forGetter(SpeciesData::clade),
+                    placed(STATS_KEY, Stats.CODEC).fieldOf(STATS_KEY)
+                            .forGetter(SpeciesData::stats),
+                    placed(GROUP_KEY, Group.CODEC).fieldOf(GROUP_KEY)
+                            .forGetter(SpeciesData::group),
+                    placed(BREEDING_KEY, Breeding.CODEC).fieldOf(BREEDING_KEY)
+                            .forGetter(SpeciesData::breeding),
+                    placed(GROWTH_KEY, Growth.CODEC).fieldOf(GROWTH_KEY)
+                            .forGetter(SpeciesData::growth),
+                    placed(BEHAVIOUR_KEY, Behaviour.CODEC).fieldOf(BEHAVIOUR_KEY)
+                            .forGetter(SpeciesData::behaviour),
+                    placed(DIET_KEY, Diet.CODEC).fieldOf(DIET_KEY)
+                            .forGetter(SpeciesData::diet),
+                    placed(FOSSIL_KEY, Fossil.CODEC).fieldOf(FOSSIL_KEY)
+                            .forGetter(SpeciesData::fossil),
+                    placed(MOVEMENT_KEY, Movement.CODEC)
+                            .optionalFieldOf(MOVEMENT_KEY, Movement.NONE)
+                            .forGetter(SpeciesData::movement),
+                    placed(LOOK_KEY, Look.CODEC).optionalFieldOf(LOOK_KEY, Look.NONE)
+                            .forGetter(SpeciesData::look),
+                    placed(CARRIED_OVER_KEY, CarriedOver.CODEC).fieldOf(CARRIED_OVER_KEY)
+                            .forGetter(SpeciesData::carriedOver)
+            ).apply(instance, SpeciesData::new));
+
+    /** A whole species file. */
+    public static final Codec<SpeciesData> CODEC = MAP_CODEC.codec();
+
+    /**
+     * Each block's key at the root of a species file, with the codec of the keys inside it. The
+     * one list of blocks: {@link SpeciesValidation#unknownKeys} reads the known keys from it. Its
+     * iteration order is unspecified.
+     */
+    public static final Map<String, MapCodec<?>> BLOCK_CODECS = Map.of(
+            STATS_KEY, Stats.MAP_CODEC,
+            GROUP_KEY, Group.MAP_CODEC,
+            BREEDING_KEY, Breeding.MAP_CODEC,
+            GROWTH_KEY, Growth.MAP_CODEC,
+            BEHAVIOUR_KEY, Behaviour.MAP_CODEC,
+            DIET_KEY, Diet.MAP_CODEC,
+            FOSSIL_KEY, Fossil.MAP_CODEC,
+            MOVEMENT_KEY, Movement.MAP_CODEC,
+            LOOK_KEY, Look.MAP_CODEC,
+            CARRIED_OVER_KEY, CarriedOver.MAP_CODEC);
+
+    /**
+     * Each record nested in a block, by its path {@code <block>.<key>}, with the codec of its keys:
+     * an object, or each entry of a list. The one list of nested records:
+     * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
+     * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
+     * it. Its iteration order is unspecified.
+     */
+    static final Map<String, MapCodec<?>> NESTED_CODECS = Map.of(
+            GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC,
+            GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC,
+            GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC,
+            BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC,
+            BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC,
+            LOOK_KEY + ".variants", Variant.MAP_CODEC);
+
+    /**
+     * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
+     * (group size 1 to 1), with no diet ({@code projectnublar:none}).
+     *
+     * <p>Basis, the 1.20.1 common values: stats max health 200, attack damage 5, defense 2,
+     * energy 200, hunger 100, thirst 100, speed 0.5; {@code carried_over} the values that all six
+     * 1.20.1 species configs share (eat and drink rate 5 per day, 7 days without food, 3 without
+     * water, stamina drain 2 per second, uncomfortable 0.6, rage 0.4, social need 50, taming
+     * trust 100, vision 100, aggression 80, intelligence 10, fertility 100, immunity 10), except
+     * {@code can_form_group} false.
+     *
+     * <p>Inert placeholders for the other required keys: nothing reads these keys yet, so the
+     * values only have to pass the rules. Dominance weights age 0.5, size 0.3, aggression 0.2;
+     * clutch 0 to 0; both hatch rates 0;
+     * incubation 30 minutes; growth 45 days; base height 1.0 block; young size ratios 0.08 and
+     * 0.32; call interval 3,000 ticks; stress threshold 50; flees; personal space 5 blocks;
+     * intelligence rating 1 to 1; tracking range 10 chunks; period cretaceous; no biomes. Every
+     * optional key is absent, and the record breaks no {@link SpeciesValidation} rule.
+     */
+    public static final SpeciesData FALLBACK = new SpeciesData(
+            Identifier.withDefaultNamespace("pig"),
+            Optional.empty(),
+            new Stats(200, Optional.empty(), 5, 2, 0.5, 200, 100, 100),
+            new Group(1, 1, new DominanceWeights(0.5, 0.3, 0.2)),
+            new Breeding(0, 0, 0, 0, 30),
+            new Growth(45, 1.0, Optional.empty(), Optional.empty(),
+                    new YoungSizeRatios(0.08, 0.32), Optional.empty()),
+            new Behaviour(ActivityWindow.DIURNAL, List.of(), List.of(), 3000, 50, FleeOrStand.FLEES,
+                    5, 1, 1, Optional.empty(), 10, Optional.empty(), Optional.empty(),
+                    Optional.empty()),
+            new Diet(Constants.modLoc("none"), Map.of()),
+            new Fossil("cretaceous", Optional.empty(), Optional.empty(), Map.of(), Optional.empty(),
+                    Optional.empty()),
+            Movement.NONE,
+            Look.NONE,
+            new CarriedOver(5.0, 5.0, 7, 3, 2.0, 0.6, 0.4, false, 50, 100, 100, 80, 10, 100, 10));
+
+    /** Checks every component; the record holds no collection of its own. */
+    public SpeciesData {
+        Objects.requireNonNull(entityType, "entityType");
+        Objects.requireNonNull(clade, "clade");
+        Objects.requireNonNull(stats, "stats");
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(breeding, "breeding");
+        Objects.requireNonNull(growth, "growth");
+        Objects.requireNonNull(behaviour, "behaviour");
+        Objects.requireNonNull(diet, "diet");
+        Objects.requireNonNull(fossil, "fossil");
+        Objects.requireNonNull(movement, "movement");
+        Objects.requireNonNull(look, "look");
+        Objects.requireNonNull(carriedOver, "carriedOver");
+    }
+
+    /**
+     * Returns {@code true} while the species sleeps at this day time (engineering backlog F2.0
+     * "Sleep windows"): diurnal 16,000 to 24,000, nocturnal 4,000 to 12,000, cathemeral its own
+     * {@code sleep_windows}. {@code Rest} lets an animal sleep on at full stamina only inside it,
+     * and a herd lies down for it.
+     *
+     * @param dayTime the overworld clock; any day, only the time of day counts
+     */
+    public boolean inSleepWindow(long dayTime) {
+        int dayTick = Math.floorMod(dayTime, SleepWindow.DAY_TICKS);
+        return switch (this.behaviour.activityWindow()) {
+            case DIURNAL -> SleepWindow.DIURNAL.contains(dayTick);
+            case NOCTURNAL -> SleepWindow.NOCTURNAL.contains(dayTick);
+            case CATHEMERAL -> inAny(this.behaviour.sleepWindows(), dayTick);
+        };
+    }
+
+    /** A plain loop: the herd code asks every tick, for every leader and resting animal. */
+    private static boolean inAny(List<SleepWindow> windows, int dayTick) {
+        for (SleepWindow window : windows) {
+            if (window.contains(dayTick)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code codec} with {@code place} and a colon before each decode error, so that the
+     * one log line of a broken file names the block or root key that failed, as in
+     * {@code stats: Not a number: "35"}: the codec's own message names only the value. Encoding
+     * is unchanged.
+     */
+    private static <A> Codec<A> placed(String place, Codec<A> codec) {
+        Decoder<A> decoder = new Decoder<>() {
+            @Override
+            public <T> DataResult<Pair<A, T>> decode(DynamicOps<T> ops, T input) {
+                return codec.decode(ops, input).mapError(message -> place + ": " + message);
+            }
+        };
+        return Codec.of(codec, decoder, place);
+    }
+
+    /**
+     * The {@code stats} block: the species' base stats. None is negative.
+     *
+     * @param maxHealth                    {@code max_health}
+     * @param healthRegenTicksPerHalfHeart {@code health_regen_ticks_per_half_heart}: ticks to heal
+     *                                     half a heart; absent when the species has no value yet
+     * @param attackDamage                 {@code attack_damage}
+     * @param defense                      {@code defense}
+     * @param speed                        {@code speed}: 0.05 to 2.0 for every species
+     * @param energy                       {@code energy}
+     * @param hunger                       {@code hunger}
+     * @param thirst                       {@code thirst}
+     */
+    public record Stats(
+            double maxHealth,
+            Optional<Integer> healthRegenTicksPerHalfHeart,
+            double attackDamage,
+            double defense,
+            double speed,
+            double energy,
+            double hunger,
+            double thirst) {
+        /** The keys of the {@code stats} block. */
+        public static final MapCodec<Stats> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("max_health").forGetter(Stats::maxHealth),
+                        WholeNumber.CODEC.optionalFieldOf("health_regen_ticks_per_half_heart")
+                                .forGetter(Stats::healthRegenTicksPerHalfHeart),
+                        Codec.DOUBLE.fieldOf("attack_damage").forGetter(Stats::attackDamage),
+                        Codec.DOUBLE.fieldOf("defense").forGetter(Stats::defense),
+                        Codec.DOUBLE.fieldOf("speed").forGetter(Stats::speed),
+                        Codec.DOUBLE.fieldOf("energy").forGetter(Stats::energy),
+                        Codec.DOUBLE.fieldOf("hunger").forGetter(Stats::hunger),
+                        Codec.DOUBLE.fieldOf("thirst").forGetter(Stats::thirst)
+                ).apply(instance, Stats::new));
+
+        /** The {@code stats} block as a JSON object. */
+        public static final Codec<Stats> CODEC = MAP_CODEC.codec();
+
+        /** Checks the optional regen rate. */
+        public Stats {
+            Objects.requireNonNull(healthRegenTicksPerHalfHeart, "healthRegenTicksPerHalfHeart");
+        }
+    }
+
+    /**
+     * The {@code group} block: herd or pack size and who leads it.
+     *
+     * @param groupSizeMin     {@code group_size_min}: the smallest group, in animals
+     * @param groupSizeMax     {@code group_size_max}: the largest group, in animals
+     * @param dominanceWeights {@code dominance_weights}
+     */
+    public record Group(int groupSizeMin, int groupSizeMax, DominanceWeights dominanceWeights) {
+        /** The keys of the {@code group} block. */
+        public static final MapCodec<Group> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        WholeNumber.CODEC.fieldOf("group_size_min")
+                                .forGetter(Group::groupSizeMin),
+                        WholeNumber.CODEC.fieldOf("group_size_max")
+                                .forGetter(Group::groupSizeMax),
+                        DominanceWeights.CODEC.fieldOf("dominance_weights")
+                                .forGetter(Group::dominanceWeights)
+                ).apply(instance, Group::new));
+
+        /** The {@code group} block as a JSON object. */
+        public static final Codec<Group> CODEC = MAP_CODEC.codec();
+
+        /** Checks the weights. */
+        public Group {
+            Objects.requireNonNull(dominanceWeights, "dominanceWeights");
+        }
+    }
+
+    /**
+     * How much each trait counts toward an animal's dominance in its group; the three sum to 1.
+     *
+     * @param age        {@code age}: the weight of growth
+     * @param size       {@code size}: the weight of body size
+     * @param aggression {@code aggression}: the weight of the aggression gene
+     */
+    public record DominanceWeights(double age, double size, double aggression) {
+        /**
+         * The keys of the {@code dominance_weights} object, for {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<DominanceWeights> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("age").forGetter(DominanceWeights::age),
+                        Codec.DOUBLE.fieldOf("size").forGetter(DominanceWeights::size),
+                        Codec.DOUBLE.fieldOf("aggression").forGetter(DominanceWeights::aggression)
+                ).apply(instance, DominanceWeights::new));
+
+        /** The {@code dominance_weights} object. */
+        public static final Codec<DominanceWeights> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code breeding} block: eggs and hatching.
+     *
+     * @param eggClutchMin      {@code egg_clutch_min}: the fewest eggs in a clutch
+     * @param eggClutchMax      {@code egg_clutch_max}: the most eggs in a clutch
+     * @param hatchSuccess      {@code hatch_success}: the chance, 0 to 1, that a nest egg hatches
+     * @param labHatchSuccess   {@code lab_hatch_success}: the chance, 0 to 1, that a lab egg
+     *                          hatches
+     * @param incubationMinutes {@code incubation_minutes}: the incubation time, in minutes
+     */
+    public record Breeding(
+            int eggClutchMin,
+            int eggClutchMax,
+            double hatchSuccess,
+            double labHatchSuccess,
+            int incubationMinutes) {
+        /** The keys of the {@code breeding} block. */
+        public static final MapCodec<Breeding> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        WholeNumber.CODEC.fieldOf("egg_clutch_min")
+                                .forGetter(Breeding::eggClutchMin),
+                        WholeNumber.CODEC.fieldOf("egg_clutch_max")
+                                .forGetter(Breeding::eggClutchMax),
+                        Codec.DOUBLE.fieldOf("hatch_success").forGetter(Breeding::hatchSuccess),
+                        Codec.DOUBLE.fieldOf("lab_hatch_success")
+                                .forGetter(Breeding::labHatchSuccess),
+                        WholeNumber.CODEC.fieldOf("incubation_minutes")
+                                .forGetter(Breeding::incubationMinutes)
+                ).apply(instance, Breeding::new));
+
+        /** The {@code breeding} block as a JSON object. */
+        public static final Codec<Breeding> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code growth} block: adult size and how the young grow to it.
+     *
+     * @param growthDays        {@code growth_days}: in-game days from hatch to full size
+     * @param baseHeightBlocks  {@code base_height_blocks}: the adult body height
+     * @param heightRangeMin    {@code height_range_min}: the lowest adult height, in blocks
+     * @param heightRangeMax    {@code height_range_max}: the highest adult height, in blocks
+     * @param youngSizeRatios   {@code young_size_ratios}
+     * @param genderSizeWeights {@code gender_size_weights}
+     */
+    public record Growth(
+            int growthDays,
+            double baseHeightBlocks,
+            Optional<Double> heightRangeMin,
+            Optional<Double> heightRangeMax,
+            YoungSizeRatios youngSizeRatios,
+            Optional<GenderSizeWeights> genderSizeWeights) {
+        /** The keys of the {@code growth} block. */
+        public static final MapCodec<Growth> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        WholeNumber.CODEC.fieldOf("growth_days").forGetter(Growth::growthDays),
+                        Codec.DOUBLE.fieldOf("base_height_blocks")
+                                .forGetter(Growth::baseHeightBlocks),
+                        Codec.DOUBLE.optionalFieldOf("height_range_min")
+                                .forGetter(Growth::heightRangeMin),
+                        Codec.DOUBLE.optionalFieldOf("height_range_max")
+                                .forGetter(Growth::heightRangeMax),
+                        YoungSizeRatios.CODEC.fieldOf("young_size_ratios")
+                                .forGetter(Growth::youngSizeRatios),
+                        GenderSizeWeights.CODEC.optionalFieldOf("gender_size_weights")
+                                .forGetter(Growth::genderSizeWeights)
+                ).apply(instance, Growth::new));
+
+        /** The {@code growth} block as a JSON object. */
+        public static final Codec<Growth> CODEC = MAP_CODEC.codec();
+
+        /** Checks every reference component. */
+        public Growth {
+            Objects.requireNonNull(heightRangeMin, "heightRangeMin");
+            Objects.requireNonNull(heightRangeMax, "heightRangeMax");
+            Objects.requireNonNull(youngSizeRatios, "youngSizeRatios");
+            Objects.requireNonNull(genderSizeWeights, "genderSizeWeights");
+        }
+    }
+
+    /**
+     * The height of a young animal as a fraction of the adult height.
+     *
+     * @param hatchling {@code hatchling}: the fraction at hatch
+     * @param infant    {@code infant}: the fraction as an infant
+     */
+    public record YoungSizeRatios(double hatchling, double infant) {
+        /**
+         * The keys of the {@code young_size_ratios} object, for {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<YoungSizeRatios> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("hatchling").forGetter(YoungSizeRatios::hatchling),
+                        Codec.DOUBLE.fieldOf("infant").forGetter(YoungSizeRatios::infant)
+                ).apply(instance, YoungSizeRatios::new));
+
+        /** The {@code young_size_ratios} object. */
+        public static final Codec<YoungSizeRatios> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The size weight of each gender.
+     *
+     * @param male   {@code male}
+     * @param female {@code female}
+     */
+    public record GenderSizeWeights(double male, double female) {
+        /**
+         * The keys of the {@code gender_size_weights} object, for
+         * {@link SpeciesData#NESTED_CODECS}.
+         */
+        static final MapCodec<GenderSizeWeights> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("male").forGetter(GenderSizeWeights::male),
+                        Codec.DOUBLE.fieldOf("female").forGetter(GenderSizeWeights::female)
+                ).apply(instance, GenderSizeWeights::new));
+
+        /** The {@code gender_size_weights} object. */
+        public static final Codec<GenderSizeWeights> CODEC = MAP_CODEC.codec();
+    }
+
+    /**
+     * The {@code behaviour} block: sleep, calls, stress, threat response and senses.
+     *
+     * @param activityWindow        {@code activity_window}
+     * @param sleepWindows          {@code sleep_windows}: a cathemeral species' own windows;
+     *                              empty when the key is absent
+     * @param shiftedSleepWindows   {@code shifted_sleep_windows}: the windows of a herbivore that
+     *                              the nocturnal gene shifts; empty when the key is absent
+     * @param callIntervalTicks     {@code call_interval_ticks}: ticks between two calls
+     * @param stressThreshold       {@code stress_threshold}
+     * @param fleeOrStand           {@code flee_or_stand}
+     * @param personalSpaceRadius   {@code personal_space_radius}: in blocks
+     * @param intelligenceRatingMin {@code intelligence_rating_min}
+     * @param intelligenceRatingMax {@code intelligence_rating_max}
+     * @param defaultSpecialGene    {@code default_special_gene}: the gene every animal carries
+     *                              from hatch
+     * @param trackingRangeChunks   {@code tracking_range_chunks}
+     * @param followRange           {@code follow_range}: in blocks
+     * @param viewConeDegrees       {@code view_cone_degrees}
+     * @param attackReach           {@code attack_reach}: in blocks, for the hit tick
+     */
+    public record Behaviour(
+            ActivityWindow activityWindow,
+            List<SleepWindow> sleepWindows,
+            List<SleepWindow> shiftedSleepWindows,
+            int callIntervalTicks,
+            int stressThreshold,
+            FleeOrStand fleeOrStand,
+            double personalSpaceRadius,
+            double intelligenceRatingMin,
+            double intelligenceRatingMax,
+            Optional<String> defaultSpecialGene,
+            int trackingRangeChunks,
+            Optional<Double> followRange,
+            Optional<Double> viewConeDegrees,
+            Optional<Double> attackReach) {
+        /** The keys of the {@code behaviour} block. */
+        public static final MapCodec<Behaviour> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        ActivityWindow.CODEC.fieldOf("activity_window")
+                                .forGetter(Behaviour::activityWindow),
+                        SleepWindow.CODEC.listOf().optionalFieldOf("sleep_windows", List.of())
+                                .forGetter(Behaviour::sleepWindows),
+                        SleepWindow.CODEC.listOf()
+                                .optionalFieldOf("shifted_sleep_windows", List.of())
+                                .forGetter(Behaviour::shiftedSleepWindows),
+                        WholeNumber.CODEC.fieldOf("call_interval_ticks")
+                                .forGetter(Behaviour::callIntervalTicks),
+                        WholeNumber.CODEC.fieldOf("stress_threshold")
+                                .forGetter(Behaviour::stressThreshold),
+                        FleeOrStand.CODEC.fieldOf("flee_or_stand")
+                                .forGetter(Behaviour::fleeOrStand),
+                        Codec.DOUBLE.fieldOf("personal_space_radius")
+                                .forGetter(Behaviour::personalSpaceRadius),
+                        Codec.DOUBLE.fieldOf("intelligence_rating_min")
+                                .forGetter(Behaviour::intelligenceRatingMin),
+                        Codec.DOUBLE.fieldOf("intelligence_rating_max")
+                                .forGetter(Behaviour::intelligenceRatingMax),
+                        Codec.STRING.optionalFieldOf("default_special_gene")
+                                .forGetter(Behaviour::defaultSpecialGene),
+                        WholeNumber.CODEC.fieldOf("tracking_range_chunks")
+                                .forGetter(Behaviour::trackingRangeChunks),
+                        Codec.DOUBLE.optionalFieldOf("follow_range")
+                                .forGetter(Behaviour::followRange),
+                        Codec.DOUBLE.optionalFieldOf("view_cone_degrees")
+                                .forGetter(Behaviour::viewConeDegrees),
+                        Codec.DOUBLE.optionalFieldOf("attack_reach")
+                                .forGetter(Behaviour::attackReach)
+                ).apply(instance, Behaviour::new));
+
+        /** The {@code behaviour} block as a JSON object. */
+        public static final Codec<Behaviour> CODEC = MAP_CODEC.codec();
+
+        /** Checks every reference component and copies both window lists. */
+        public Behaviour {
+            Objects.requireNonNull(activityWindow, "activityWindow");
+            sleepWindows = List.copyOf(Objects.requireNonNull(sleepWindows, "sleepWindows"));
+            shiftedSleepWindows = List.copyOf(
+                    Objects.requireNonNull(shiftedSleepWindows, "shiftedSleepWindows"));
+            Objects.requireNonNull(fleeOrStand, "fleeOrStand");
+            Objects.requireNonNull(defaultSpecialGene, "defaultSpecialGene");
+            Objects.requireNonNull(followRange, "followRange");
+            Objects.requireNonNull(viewConeDegrees, "viewConeDegrees");
+            Objects.requireNonNull(attackReach, "attackReach");
+        }
+    }
+
+    /** What an animal does when a threat comes near (backlog M0.B00 table, D13, D50). */
+    public enum FleeOrStand implements StringRepresentable {
+        /** It runs away. */
+        FLEES("flees"),
+        /** It holds its ground. */
+        STANDS("stands"),
+        /** It stands or retreats by threat and group size. */
+        STANDS_OR_RETREATS("stands_or_retreats"),
+        /** It stands and fights back, with a warning first. */
+        DEFENDS("defends");
+
+        /** The species file form: the lower-case name. */
+        public static final Codec<FleeOrStand> CODEC =
+                StringRepresentable.fromEnum(FleeOrStand::values);
+
+        private final String name;
+
+        FleeOrStand(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return this.name;
+        }
+    }
+
+    /**
+     * The {@code movement} block, optional: gait speeds in blocks per second.
+     *
+     * @param walkSpeed            {@code walk_speed}
+     * @param runSpeed             {@code run_speed}
+     * @param walkToRunSwitchSpeed {@code walk_to_run_switch_speed}: the speed at which the walk
+     *                             becomes a run
+     */
+    public record Movement(
+            Optional<Double> walkSpeed,
+            Optional<Double> runSpeed,
+            Optional<Double> walkToRunSwitchSpeed) {
+        /** A file with no {@code movement} block: every speed absent. */
+        public static final Movement NONE = new Movement(Optional.empty(), Optional.empty(),
+                Optional.empty());
+
+        /** The keys of the {@code movement} block. */
+        public static final MapCodec<Movement> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.optionalFieldOf("walk_speed").forGetter(Movement::walkSpeed),
+                        Codec.DOUBLE.optionalFieldOf("run_speed").forGetter(Movement::runSpeed),
+                        Codec.DOUBLE.optionalFieldOf("walk_to_run_switch_speed")
+                                .forGetter(Movement::walkToRunSwitchSpeed)
+                ).apply(instance, Movement::new));
+
+        /** The {@code movement} block as a JSON object. */
+        public static final Codec<Movement> CODEC = MAP_CODEC.codec();
+
+        /** Checks every speed. */
+        public Movement {
+            Objects.requireNonNull(walkSpeed, "walkSpeed");
+            Objects.requireNonNull(runSpeed, "runSpeed");
+            Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
+        }
+    }
+
+    /**
+     * The {@code look} block, optional: the egg model and the colour variants.
+     *
+     * @param eggModel {@code egg_model}: the species' egg model
+     * @param variants {@code variants}; empty when the key is absent
+     */
+    public record Look(Optional<Identifier> eggModel, List<Variant> variants) {
+        /** A file with no {@code look} block: no egg model, no variant. */
+        public static final Look NONE = new Look(Optional.empty(), List.of());
+
+        /** The keys of the {@code look} block. */
+        public static final MapCodec<Look> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Identifier.CODEC.optionalFieldOf("egg_model").forGetter(Look::eggModel),
+                        Variant.CODEC.listOf().optionalFieldOf("variants", List.of())
+                                .forGetter(Look::variants)
+                ).apply(instance, Look::new));
+
+        /** The {@code look} block as a JSON object. */
+        public static final Codec<Look> CODEC = MAP_CODEC.codec();
+
+        /** Checks the egg model and copies the variant list. */
+        public Look {
+            Objects.requireNonNull(eggModel, "eggModel");
+            variants = List.copyOf(Objects.requireNonNull(variants, "variants"));
+        }
+    }
+
+    /**
+     * One colour variant of the species.
+     *
+     * @param id         {@code id}: the variant's name
+     * @param biomeGroup {@code biome_group}: the biome group the variant belongs to
+     * @param textureSet {@code texture_set}: the textures the variant draws with
+     */
+    public record Variant(String id, String biomeGroup, String textureSet) {
+        /** The keys of one {@code variants} entry, for {@link SpeciesData#NESTED_CODECS}. */
+        static final MapCodec<Variant> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.STRING.fieldOf("id").forGetter(Variant::id),
+                        Codec.STRING.fieldOf("biome_group").forGetter(Variant::biomeGroup),
+                        Codec.STRING.fieldOf("texture_set").forGetter(Variant::textureSet)
+                ).apply(instance, Variant::new));
+
+        /** One entry of the {@code variants} list. */
+        public static final Codec<Variant> CODEC = MAP_CODEC.codec();
+
+        /** Checks every component. */
+        public Variant {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(biomeGroup, "biomeGroup");
+            Objects.requireNonNull(textureSet, "textureSet");
+        }
+    }
+
+    /**
+     * The {@code diet} block: what the species eats and hunts.
+     *
+     * @param diet            {@code diet}: the diet id
+     * @param preyPreferences {@code prey_preferences}: prey clade to weight; empty when the key is
+     *                        absent
+     */
+    public record Diet(Identifier diet, Map<String, Double> preyPreferences) {
+        /** The keys of the {@code diet} block. */
+        public static final MapCodec<Diet> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Identifier.CODEC.fieldOf("diet").forGetter(Diet::diet),
+                        Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)
+                                .optionalFieldOf("prey_preferences", Map.of())
+                                .forGetter(Diet::preyPreferences)
+                ).apply(instance, Diet::new));
+
+        /** The {@code diet} block as a JSON object. */
+        public static final Codec<Diet> CODEC = MAP_CODEC.codec();
+
+        /** Checks the diet id and copies the prey map. */
+        public Diet {
+            Objects.requireNonNull(diet, "diet");
+            preyPreferences = Map.copyOf(
+                    Objects.requireNonNull(preyPreferences, "preyPreferences"));
+        }
+    }
+
+    /**
+     * The {@code fossil} block: where the species' fossils generate.
+     *
+     * @param period      {@code period}: the geological period, a key of the
+     *                    {@code fossils.periods} config
+     * @param depthMin    {@code depth_min}: the lowest fossil y; absent with {@code depthMax} for
+     *                    the period's band
+     * @param depthMax    {@code depth_max}: the highest fossil y
+     * @param biomes      {@code biomes}: biome group to the species' share of fossil ore there, in
+     *                    percent
+     * @param fossilSet   {@code fossil_set}: the fossil piece set
+     * @param amberWeight {@code amber_weight}
+     */
+    public record Fossil(
+            String period,
+            Optional<Integer> depthMin,
+            Optional<Integer> depthMax,
+            Map<String, Integer> biomes,
+            Optional<String> fossilSet,
+            Optional<Double> amberWeight) {
+        /** The keys of the {@code fossil} block. */
+        public static final MapCodec<Fossil> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.STRING.fieldOf("period").forGetter(Fossil::period),
+                        WholeNumber.CODEC.optionalFieldOf("depth_min")
+                                .forGetter(Fossil::depthMin),
+                        WholeNumber.CODEC.optionalFieldOf("depth_max")
+                                .forGetter(Fossil::depthMax),
+                        Codec.unboundedMap(Codec.STRING, WholeNumber.CODEC).fieldOf("biomes")
+                                .forGetter(Fossil::biomes),
+                        Codec.STRING.optionalFieldOf("fossil_set").forGetter(Fossil::fossilSet),
+                        Codec.DOUBLE.optionalFieldOf("amber_weight").forGetter(Fossil::amberWeight)
+                ).apply(instance, Fossil::new));
+
+        /** The {@code fossil} block as a JSON object. */
+        public static final Codec<Fossil> CODEC = MAP_CODEC.codec();
+
+        /** Checks every reference component and copies the biome map. */
+        public Fossil {
+            Objects.requireNonNull(period, "period");
+            Objects.requireNonNull(depthMin, "depthMin");
+            Objects.requireNonNull(depthMax, "depthMax");
+            biomes = Map.copyOf(Objects.requireNonNull(biomes, "biomes"));
+            Objects.requireNonNull(fossilSet, "fossilSet");
+            Objects.requireNonNull(amberWeight, "amberWeight");
+        }
+    }
+
+    /**
+     * The {@code carried_over} block: values of the 1.20.1 species configs, under their old keys
+     * and unchanged, until later packages replace them.
+     *
+     * @param eatRatePerDay         {@code eat_rate_per_day}
+     * @param drinkRatePerDay       {@code drink_rate_per_day}
+     * @param maxDaysWithoutFood    {@code max_days_without_food}
+     * @param maxDaysWithoutWater   {@code max_days_without_water}
+     * @param staminaDrainPerSecond {@code stamina_drain_per_second}
+     * @param uncomfortableThreshold {@code uncomfortable_threshold}
+     * @param rageThreshold         {@code rage_threshold}
+     * @param canFormGroup          {@code can_form_group}
+     * @param maxSocialNeed         {@code max_social_need}
+     * @param tamingTrustThreshold  {@code taming_trust_threshold}
+     * @param visionQuality         {@code vision_quality}
+     * @param aggressionLevel       {@code aggression_level}
+     * @param intelligence          {@code intelligence}
+     * @param fertilityChance       {@code fertility_chance}
+     * @param immunity              {@code immunity}
+     */
+    public record CarriedOver(
+            double eatRatePerDay,
+            double drinkRatePerDay,
+            int maxDaysWithoutFood,
+            int maxDaysWithoutWater,
+            double staminaDrainPerSecond,
+            double uncomfortableThreshold,
+            double rageThreshold,
+            boolean canFormGroup,
+            double maxSocialNeed,
+            double tamingTrustThreshold,
+            double visionQuality,
+            double aggressionLevel,
+            double intelligence,
+            double fertilityChance,
+            double immunity) {
+        /** The keys of the {@code carried_over} block. */
+        public static final MapCodec<CarriedOver> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        Codec.DOUBLE.fieldOf("eat_rate_per_day")
+                                .forGetter(CarriedOver::eatRatePerDay),
+                        Codec.DOUBLE.fieldOf("drink_rate_per_day")
+                                .forGetter(CarriedOver::drinkRatePerDay),
+                        WholeNumber.CODEC.fieldOf("max_days_without_food")
+                                .forGetter(CarriedOver::maxDaysWithoutFood),
+                        WholeNumber.CODEC.fieldOf("max_days_without_water")
+                                .forGetter(CarriedOver::maxDaysWithoutWater),
+                        Codec.DOUBLE.fieldOf("stamina_drain_per_second")
+                                .forGetter(CarriedOver::staminaDrainPerSecond),
+                        Codec.DOUBLE.fieldOf("uncomfortable_threshold")
+                                .forGetter(CarriedOver::uncomfortableThreshold),
+                        Codec.DOUBLE.fieldOf("rage_threshold")
+                                .forGetter(CarriedOver::rageThreshold),
+                        Codec.BOOL.fieldOf("can_form_group").forGetter(CarriedOver::canFormGroup),
+                        Codec.DOUBLE.fieldOf("max_social_need")
+                                .forGetter(CarriedOver::maxSocialNeed),
+                        Codec.DOUBLE.fieldOf("taming_trust_threshold")
+                                .forGetter(CarriedOver::tamingTrustThreshold),
+                        Codec.DOUBLE.fieldOf("vision_quality")
+                                .forGetter(CarriedOver::visionQuality),
+                        Codec.DOUBLE.fieldOf("aggression_level")
+                                .forGetter(CarriedOver::aggressionLevel),
+                        Codec.DOUBLE.fieldOf("intelligence").forGetter(CarriedOver::intelligence),
+                        Codec.DOUBLE.fieldOf("fertility_chance")
+                                .forGetter(CarriedOver::fertilityChance),
+                        Codec.DOUBLE.fieldOf("immunity").forGetter(CarriedOver::immunity)
+                ).apply(instance, CarriedOver::new));
+
+        /** The {@code carried_over} block as a JSON object. */
+        public static final Codec<CarriedOver> CODEC = MAP_CODEC.codec();
+    }
+}

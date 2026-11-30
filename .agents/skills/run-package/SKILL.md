@@ -1,0 +1,81 @@
+---
+name: run-package
+description: Run or plan one Project Nublar work package. Use when the lead says "run <package>" or "plan <package>".
+---
+
+# Run a package
+
+Use superpowers:subagent-driven-development. These rules add to it. The lead's standing rules win over this file.
+
+## Models and efforts
+- Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
+- Opus: effort xhigh. Fable and Sonnet: effort high.
+- Codex takes its model and effort from .codex/config.toml, except where a line here names `-m` and `-c model_reasoning_effort`.
+- Agent playtest roles are picked by published strengths (research of 2026-11-30), not by vendor. See "Agent playtest".
+- On the first package, read /tasks once and confirm each subagent shows the effort named here.
+- Use only the Claude and ChatGPT subscriptions. Never use an API key or paid credits.
+
+## Start
+- Read only this package's section of docs/plan/engineering-backlog.md and of the feature specs.
+- Sonnet runs the full suite on the starting commit and files what already fails.
+
+## Plan
+- Fable writes the task plan. Stop once for the lead's go. For "plan <package>", stop here.
+
+## Build each task
+- Lane 1 package: an Opus subagent builds it.
+- Lane 2 package: run `codex exec "<implementer prompt>"` as a background command and wait for it to exit. Its last message is the implementer's report.
+- Before every `codex` command, set `TEMP` and `TMP` to a small folder outside `AppData\Local\Temp` (on the lead's PC: `%USERPROFILE%\.cache\codex-tmp`), and set `JAVA_HOME` to the JDK 25 root. With a large Temp folder the Codex sandbox setup stalls and no command starts.
+- Codex compiles in its sandbox only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root. Both are in the lead's user Codex config, not in this repository.
+- Routine tasks (recipes, language lines, generated data): Sonnet in lane 1, `codex exec -m gpt-6.2-sol` in lane 2.
+- Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
+- A fresh Opus subagent reviews every task.
+- Fixes go back to the builder. For Codex: `codex exec resume --last "<findings>"`.
+- Five fix rounds at most. Then record a ruling in the ledger and go on.
+
+## Art and side work
+- Art: for an agent-made art row, put what there is to look at in one folder: client GameTest screenshots (see "Agent playtest"), and still frames of the clip previews, cut with ffmpeg once the lead has agreed to it. A fresh Opus subagent looks at them. Its notes join the one fix pass. With nothing to look at, send the row to the lead's check in game. Motion and sound are the lead's to check.
+- Side work: while waiting for the lead, give Sonnet the next item of the side list on its own branch. A fresh Opus reviews it. Add it to the next decisions list.
+- Milestone: before a milestone gate, an Opus subagent scans the specs, the backlog and the Art list for lines that disagree, and adds them to the decisions list.
+- Milestone: then run "Agent playtest" on the exit gate's lines before the tester plays the gate.
+
+## Verify
+- Sonnet: both loaders, unit tests, GameTests, the dedicated server, and every client GameTest (on a hidden desktop, see "Agent playtest" → Run).
+
+## Final reviews
+- Run `codex review --base <base branch>` as a background command.
+- Fable reviews the whole branch.
+- Put both lists into one fix pass. A finding counts only if it names an unmet acceptance line or real breakage.
+
+## Agent playtest
+Agents play first, so the lead's time in game goes to what only a person can judge. Run it after the final reviews of every package that has a check in game, and before every milestone gate.
+- Lines: every acceptance line or gate line that says "in game", "the lead checks" or "a tester", plus every agent-made art row.
+- Write: one Fabric client GameTest per line, in `fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/`, named for the line, listed under `fabric-client-gametest` in `fabric.mod.json`. `VelociraptorClientGameTest` is the pattern.
+  - Each test checks the game state in code (counts, values, block states) and saves screenshots. Its Javadoc says, per screenshot, what a correct picture shows.
+  - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec -m gpt-6.2-sol -c model_reasoning_effort="high"`. Lane 2 (Astra built): Opus, effort high.
+  - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
+- Review the tests: a fresh Fable, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
+- Run: the orchestrator runs the client GameTests on a hidden Windows desktop, as a background command, one run at a time, so the game window never shows or takes focus: set `NUBLAR_DIR` to the repo or worktree folder, then `python tools/client-gametest/run_on_hidden_desktop.py <any folder> <log file> <absolute path of tools/client-gametest/run_client_gametest.cmd>`. The script runs `gradlew :fabric:runClientGameTest --offline --no-daemon`; `--no-daemon` matters, because a running Gradle daemon lives on the visible desktop. Never run `:fabric:runClientGameTest` directly on the lead's desktop. A model is not needed to run it. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
+- Judge: two judges look at every screenshot against its expectation, in one call per round each.
+  - Fable, effort high: best published vision and screen-understanding scores of the candidates.
+  - `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`: OpenAI's vision and computer-use model, and a second vendor, so the two judges fail differently.
+  - Each judge names the part of the picture that it judged. A picture passes only when both pass it. A split goes to the lead's list as "judges disagree".
+  - The writer never judges its own tests.
+- Fix: failed tests and failed pictures go to the builder, as in "Build each task". Rerun the failed tests after each fix. Five rounds at most, then the line goes to the lead's list.
+- Hand to the lead: the in-game list holds only
+  - what agents cannot judge: motion, sound, feel and balance, the NeoForge client, multiplayer and the dedicated server;
+  - judge splits, and lines still failing after five rounds.
+  - Each line names the agent result and the screenshot folder.
+- Limits: client GameTests run on Fabric only. The game window never shows on the lead's screen and never takes focus (hidden desktop, see Run), and the test never uses the lead's mouse, keyboard or screen. Never start the lead's own playtest client (`runClient`) without the lead's go, and never use computer use for a playtest.
+
+## Hand back
+- One decisions list for the lead, one decision per line. Never push or merge.
+
+## When a call fails or a model hits its limit
+- Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: Fable judges alone, and every picture line also goes to the lead.
+- If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
+- Name the fallback in the decisions list.
+
+## Lanes
+- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.5, F2.0, F2.4, F3.2, F3.1, F4.2, BH.1
+- Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.2, F2.1B, F2.1C, F2.3, F2.7, F2.6, F3.3, F3.4, F4.1, BH.2

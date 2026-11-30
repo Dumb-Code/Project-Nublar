@@ -21,6 +21,9 @@
         ],
         "client": [
             "net.dumbcode.projectnublar.ProjectNublarClientFabric"
+        ],
+        "fabric-client-gametest": [
+            "net.dumbcode.projectnublar.clientgametest.VelociraptorClientGameTest"
         ]
     },
     "depends": {

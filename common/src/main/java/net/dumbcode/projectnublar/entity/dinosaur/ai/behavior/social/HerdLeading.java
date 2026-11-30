@@ -260,7 +260,8 @@ public final class HerdLeading {
      * @return {@code true} while the journey is paused this tick
      */
     private static boolean paused(ServerLevel level, Dinosaur leader, DinoGroup group, long now) {
-        boolean restHours = JourneyPolicy.restHours(level.getOverworldClockTime(), leader.getDinoBehaviour());
+        boolean restHours =
+                JourneyPolicy.restHours(level.getOverworldClockTime(), leader.getSpeciesData());
         boolean down = HerdNeeds.isDown(leader);
         if (restHours && !down && leader.onGround() && !leader.isInWater()) {
             // Ruling Q2: the leader lies down for its sleep window; Rest starts on a later brain tick.

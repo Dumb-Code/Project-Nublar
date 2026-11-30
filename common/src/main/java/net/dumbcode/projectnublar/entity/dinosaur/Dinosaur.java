@@ -1,15 +1,18 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
-import net.dumbcode.projectnublar.api.dinosaur.DinoBehaviourData;
+import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.DeathMessageHandler;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
@@ -31,7 +34,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -39,6 +41,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -57,6 +60,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -110,9 +114,9 @@ import com.geckolib.util.GeckoLibUtil;
 import java.util.*;
 
 /**
- * Base class of every dinosaur entity: genetics ({@link DinoData}), datapack behaviour profile,
- * needs (hunger/thirst/stamina/social), breeding, growth stages, multipart support, and the
- * SmartBrainLib brain definition.
+ * Base class of every dinosaur entity: genetics ({@link DinoData}), the species record of its
+ * data pack ({@link SpeciesData}), needs (hunger/thirst/stamina/social), breeding, growth
+ * stages, multipart support, and the SmartBrainLib brain definition.
  *
  * <p>SmartBrainLib 2 builds and ticks the brain; nothing here ticks it. Its mixin runs the brain once per
  * tick, right after {@link #customServerAiStep}.
@@ -158,7 +162,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     // must give each value the same number. Do not move or reorder them; add a new value only after the last one.
     // DinosaurSyncedDataOrderTest pins this order.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
-    public static EntityDataAccessor<CompoundTag> DINO_BEHAVIOUR = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.COMPOUND_TAG);
 
     public static EntityDataAccessor<Optional<UUID>> DINO_FAMILY_UUID = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.OPTIONAL_UUID);
     public static EntityDataAccessor<Optional<UUID>> DINO_MATE = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.OPTIONAL_UUID);
@@ -181,7 +184,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * The animal's size mode, fixed once per animal (D-g, P28): true when the {@code SCALE} attribute sets its model
      * and box size ({@link #updateScale}), false for today's boxes and the renderer's manual scale. The server
-     * reads {@link FossilsConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
+     * reads {@link NublarConfig#useScaleAttribute()} once for a new animal and saves the mode with it; client and
      * server read this value, never the config, so both pick the same box and render path.
      */
     public static final EntityDataAccessor<Boolean> SCALE_MODE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
@@ -190,6 +193,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * and an animal loaded without it is undecided until its first server tick (P66).
      */
     private static final String SCALE_MODE_KEY = "scale_mode";
+    /** Save keys of the need bars {@link #HUNGER}, {@link #THIRST} and {@link #STAMINA}. */
+    private static final String HUNGER_BAR_KEY = "hunger_bar";
+    private static final String THIRST_BAR_KEY = "thirst_bar";
+    private static final String STAMINA_BAR_KEY = "stamina_bar";
 
     // Need bars and scores (in DinoNeedsUtils until 26.2, in the same order).
     public static final EntityDataAccessor<Float> HUNGER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
@@ -240,8 +247,55 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     /** Server: the one-shot animation triggers (fix P10). */
     private final DinoOneShots oneShots = new DinoOneShots(this);
-    protected @Nullable DinoBehaviourData cachedBehaviourData;
-    private DinoDietData dietData;
+    /**
+     * {@link #getSpeciesData()}: the cached record and the {@link SpeciesRegistry#generation()}
+     * it was read at.
+     */
+    private @Nullable SpeciesData speciesData;
+    private int speciesDataGeneration;
+    /**
+     * Server: the generation of the record that set the attributes
+     * ({@link #refreshSpeciesAttributes}).
+     */
+    private int speciesAttributesGeneration;
+    /**
+     * Server: the animal was loaded with vanilla's saved health ({@link LivingEntity#TAG_HEALTH}).
+     * Every save has the key, so a chunk load, a dimension change and {@code /summon} with data
+     * that holds a health set it. An animal spawned from an item with entity data (a spawn egg)
+     * sets it too: vanilla saves the fresh animal, merges the item's data in and loads that, so
+     * the key holds the default health. {@link #freshSpawn} tells that animal apart. Not saved.
+     */
+    private boolean healthFromSave;
+    /**
+     * Server: the {@link LivingEntity#TAG_HEALTH} value of the loaded data, read as vanilla
+     * reads it but not cut: vanilla's load cuts it to the maximum the data's attributes give, 20
+     * for {@code /summon} with data that holds no attributes, before the first tick sets the
+     * species maximum. That tick sets the health from this value ({@link #onFirstServerTick}).
+     * Meaningful only while {@link #healthFromSave} is set. Not saved.
+     */
+    private float savedHealth;
+    /**
+     * Server: vanilla's spawn set-up ran for this animal ({@link #finalizeSpawn}): an egg hatch, a
+     * spawn egg, {@code /summon} without data. It runs before an item's entity data is loaded in,
+     * and not for a chunk load or {@code /summon} with data. Such an animal starts at full health
+     * whatever health the data gave it. Not saved.
+     */
+    private boolean freshSpawn;
+    /**
+     * Server: an egg hatch set this new animal's need bars ({@link #setStartingNeeds}), so its
+     * first server tick keeps them instead of filling them. Not saved.
+     */
+    private boolean startingNeedsSet;
+    /**
+     * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
+     * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
+     * data, and fills the bars it did not give ({@link #fillNeedBars}). The exception is an
+     * animal that vanilla's spawn set-up ran for ({@link #freshSpawn}, a spawn egg): its data is
+     * vanilla's own save of the fresh animal, so every bar is filled. Not saved.
+     */
+    private boolean hungerFromSave;
+    private boolean thirstFromSave;
+    private boolean staminaFromSave;
     public  DinosaurPart head;
     public @Nullable Vec3 headBonePos;
     private int staminaDrainTick;
@@ -429,15 +483,97 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Server, the animal's first tick in the level. This is the add-to-level hook: on 26.2 common code has no
      * add-to-level method an entity can override (vanilla has none; NeoForge's {@code onAddedToLevel} is not visible
      * in common). An animal loaded with a saved mode keeps it ({@link #readAdditionalSaveData}); an undecided animal
-     * (a new spawn, or one saved before this port) takes {@link FossilsConfig#useScaleAttribute()} here once, and
-     * saves it. The config is never read again for this animal. Then the size is set for the mode.
+     * (a new spawn, or one saved before this port) takes {@link NublarConfig#useScaleAttribute()} here once, and
+     * saves it. The config is never read again for this animal. Then the size is set for the mode,
+     * and the attributes of the species record ({@link #refreshSpeciesAttributes}). A new animal
+     * then starts at full health: one that vanilla's spawn set-up ran for ({@link #freshSpawn}),
+     * or one not loaded with a saved health ({@link #healthFromSave}; a breed, a GameTest spawn).
+     * Any other animal takes its saved health ({@link #savedHealth}), at most the species
+     * maximum: {@code /summon} with a health of 30 keeps 30 on a 35-health species
+     * ({@link #setStartingHealth}). An animal that died before this tick keeps its health.
+     * Any animal's hunger, thirst and stamina that its data did not hold start full
+     * ({@link #fillNeedBars}), unless an egg hatch set them ({@link #setStartingNeeds}):
+     * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
+     * first new day.
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
-            this.entityData.set(SCALE_MODE, FossilsConfig.useScaleAttribute());
+            this.entityData.set(SCALE_MODE, NublarConfig.useScaleAttribute());
             this.scaleModeFixed = true;
         }
         this.updateScale();
+        this.refreshSpeciesAttributes();
+        // Killed between its load or spawn and this tick (/summon, then /kill in the same tick):
+        // a health set here would give a dead animal health again, so isAlive() would hold.
+        if (!this.isDeadOrDying()) {
+            this.setStartingHealth();
+        }
+        // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
+        if (!this.startingNeedsSet) {
+            this.fillNeedBars();
+        }
+    }
+
+    /**
+     * The first tick's health: the species maximum for a new animal ({@link #freshSpawn}, or no
+     * {@link #healthFromSave}), else the saved health ({@link #savedHealth}), at most that
+     * maximum.
+     */
+    private void setStartingHealth() {
+        if (this.freshSpawn || !this.healthFromSave) {
+            this.setHealth(this.getMaxHealth());
+        } else {
+            // setHealth cuts it to the species maximum; a real save ends with its saved health.
+            this.setHealth(this.savedHealth);
+        }
+    }
+
+    /**
+     * Fills need bars to their maximums: every bar after vanilla's spawn set-up
+     * ({@link #freshSpawn}: a spawn egg's data is vanilla's own save of the fresh animal, so its
+     * bars are not chosen, as with its health), else each bar that the loaded data did not hold,
+     * so {@code /summon} with data keeps the bars it sets. A real save and a dimension change hold
+     * all three bars, so such an animal keeps them, a bar of 0 too. A structure template holds
+     * them as well, but one placed with entity finalising
+     * ({@code StructurePlaceSettings.setFinalizeEntities}) runs vanilla's spawn set-up after the
+     * load, so its animal counts as a fresh spawn and every bar is filled. The stamina maximum is
+     * the species' {@code energy}, so this runs after {@link #refreshSpeciesAttributes}.
+     */
+    private void fillNeedBars() {
+        if (this.freshSpawn || !this.hungerFromSave) {
+            DinoNeedsUtils.setCurrentHunger(this, DinoNeedsUtils.getMaxHunger(this));
+        }
+        if (this.freshSpawn || !this.thirstFromSave) {
+            DinoNeedsUtils.setCurrentThirst(this, DinoNeedsUtils.getMaxThirst(this));
+        }
+        if (this.freshSpawn || !this.staminaFromSave) {
+            DinoNeedsUtils.setCurrentStamina(this, DinoNeedsUtils.getMaxStamina(this));
+        }
+    }
+
+    /**
+     * Notes that vanilla's spawn set-up runs for this animal ({@link #freshSpawn}), then runs it.
+     * {@code EntityType.create} calls this before it loads an item's entity data into the animal.
+     */
+    @Override
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level,
+                                                  DifficultyInstance difficulty,
+                                                  EntitySpawnReason spawnReason,
+                                                  @Nullable SpawnGroupData groupData) {
+        this.freshSpawn = true;
+        return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+    }
+
+    /**
+     * Server: sets the attributes of the current species record
+     * ({@link DinoNeedsUtils#applySpeciesAttributes}, which also cuts the health to a lower
+     * maximum) and keeps the generation they came from, so that the tick sees the next data pack
+     * reload. Runs on the first server tick and after each reload.
+     */
+    private void refreshSpeciesAttributes() {
+        SpeciesData data = this.getSpeciesData();
+        this.speciesAttributesGeneration = this.speciesDataGeneration;
+        DinoNeedsUtils.applySpeciesAttributes(this, data);
     }
 
     /**
@@ -457,25 +593,56 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(DINO_DATA);
     }
 
-    public DinoBehaviourData getDinoBehaviour(){
-        if(this.cachedBehaviourData == null){
-            this.cachedBehaviourData = DinoBehaviourData.fromNBT(this.entityData.get(DINO_BEHAVIOUR));
+    /**
+     * Returns this animal's species record, {@link SpeciesRegistry#get} for its type, read again
+     * only after a data pack load or reload (a new {@link SpeciesRegistry#generation()}). Never
+     * null: a species with no record gets the fallback. Between reloads it is two field reads and
+     * an int compare, with no allocation, so tick code may call it.
+     *
+     * <p>Server only: on a client this returns the fallback or a stale local load. Only a local
+     * data pack load fills the records, so a client of a dedicated server never has the server's
+     * records; client code must not decide anything from them.
+     *
+     * @return the species record of the current load
+     */
+    public SpeciesData getSpeciesData() {
+        // The generation first: read after the record, a reload between the two reads would keep
+        // the old record under the new generation until the next reload.
+        int generation = SpeciesRegistry.generation();
+        SpeciesData data = this.speciesData;
+        if (data == null || this.speciesDataGeneration != generation) {
+            data = SpeciesRegistry.get(this.getType());
+            this.speciesData = data;
+            this.speciesDataGeneration = generation;
         }
-        return this.cachedBehaviourData;
+        return data;
     }
 
-    public DinoDietData getDinoDiet(){
-        if(this.dietData == null){
-            this.dietData = DietReloadListener.getDietInfoForType(this.getDinoBehaviour().dietID());
-        }
-        return this.dietData;
+    /**
+     * Returns the diet that this animal's species record names ({@code diet.diet}), from the
+     * diets of the last data pack load. Null when no diet file has that id, such as the fallback
+     * record's {@code projectnublar:none}. Then the animal eats nothing: {@link #isFood},
+     * {@link #wantsToPickUp} and {@link #canTargetFoodItem} are false. One map look-up, with no
+     * allocation, so tick code may call it.
+     *
+     * <p>Server only, as {@link #getSpeciesData()} is: a client has no diets of a dedicated
+     * server, and its species record is the fallback or a stale local load.
+     *
+     * @return the diet, or null
+     */
+    public @Nullable DinoDietData getDinoDiet() {
+        return DietReloadListener.getDietInfoForType(this.getSpeciesData().diet().diet());
+    }
+
+    /** Whether {@code stack} is in this animal's diet ({@link #getDinoDiet}); false without one. */
+    private boolean isInDiet(ItemStack stack) {
+        return DinoNeedsUtils.inDiet(this.getDinoDiet(), stack.getItem().getDescriptionId());
     }
     //DATA SYNC
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DINO_DATA, new DinoData());
-        builder.define(DINO_BEHAVIOUR, new CompoundTag());
         builder.define(DINO_FAMILY_UUID, Optional.empty());
         builder.define(DINO_MATE, Optional.empty());
 
@@ -527,11 +694,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SaveVersion.write(output);
         super.addAdditionalSaveData(output);
         output.store("dino_data", DinoData.CODEC, this.getDinoData());
-        // The behaviour profile stays a CompoundTag (Task 2); stored through the tag codec.
-        output.store("behaviour_profile", CompoundTag.CODEC, this.entityData.get(DINO_BEHAVIOUR));
-        output.putFloat("hunger_bar", this.entityData.get(HUNGER));
-        output.putFloat("thirst_bar", this.entityData.get(THIRST));
-        output.putFloat("stamina_bar", this.entityData.get(STAMINA));
+        output.putFloat(HUNGER_BAR_KEY, this.entityData.get(HUNGER));
+        output.putFloat(THIRST_BAR_KEY, this.entityData.get(THIRST));
+        output.putFloat(STAMINA_BAR_KEY, this.entityData.get(STAMINA));
         output.putFloat("social_bar", this.entityData.get(SOCIAL));
         output.putFloat("trust_threshold", this.entityData.get(TAMING_SCORE));
         output.putFloat("dino_vision", this.entityData.get(VISION));
@@ -564,11 +729,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
+        this.healthFromSave = input.read(LivingEntity.TAG_HEALTH, Codec.FLOAT).isPresent();
+        this.savedHealth = input.getFloatOr(LivingEntity.TAG_HEALTH, 0F);
         entityData.set(DINO_DATA, input.read("dino_data", DinoData.CODEC).orElseGet(DinoData::new));
-        this.entityData.set(DINO_BEHAVIOUR, input.read("behaviour_profile", CompoundTag.CODEC).orElseGet(CompoundTag::new));
-        this.entityData.set(HUNGER, input.getFloatOr("hunger_bar", 0F));
-        this.entityData.set(THIRST, input.getFloatOr("thirst_bar", 0F));
-        this.entityData.set(STAMINA, input.getFloatOr("stamina_bar", 0F));
+        // The species record replaced the "behaviour_profile" of older saves: that key is ignored.
+        this.hungerFromSave = input.read(HUNGER_BAR_KEY, Codec.FLOAT).isPresent();
+        this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
+        this.staminaFromSave = input.read(STAMINA_BAR_KEY, Codec.FLOAT).isPresent();
+        this.entityData.set(HUNGER, input.getFloatOr(HUNGER_BAR_KEY, 0F));
+        this.entityData.set(THIRST, input.getFloatOr(THIRST_BAR_KEY, 0F));
+        this.entityData.set(STAMINA, input.getFloatOr(STAMINA_BAR_KEY, 0F));
         this.entityData.set(SOCIAL, input.getFloatOr("social_bar", 0F));
         // TODO(BUG): all four age flags are read from "baby_age_boolean"; the dedicated
         // juvenile/sub_adult/adult keys are written in addAdditionalSaveData but never read.
@@ -629,8 +799,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
-    public void setDinoBehaviour(CompoundTag behaviourData){
-        this.entityData.set(DINO_BEHAVIOUR, behaviourData);
+    /**
+     * Server: sets the need bars this new animal starts with, as an egg hatch does. Its first
+     * server tick keeps them; without this call it fills the bars that its data did not hold
+     * ({@link #fillNeedBars}). Call it before that tick.
+     *
+     * @param hunger  the hunger bar
+     * @param thirst  the thirst bar
+     * @param stamina the stamina bar; the first tick cuts it to the species' {@code energy}
+     */
+    public void setStartingNeeds(float hunger, float thirst, float stamina) {
+        DinoNeedsUtils.setCurrentHunger(this, hunger);
+        DinoNeedsUtils.setCurrentThirst(this, thirst);
+        DinoNeedsUtils.setCurrentStamina(this, stamina);
+        this.startingNeedsSet = true;
     }
 
     //TARGETING BOOLEANS FOR BRAIN
@@ -647,8 +829,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(this.isSleeping()){
             return false;
         }
-        DinoDietData validfood = DietReloadListener.getDietInfoForType(this.getDinoBehaviour().dietID());
-        return validfood.foodMap().containsKey(stack.getItem().getDescriptionId());
+        return this.isInDiet(stack);
     }
 
     // TODO(BUG): always applies a generic damage source, discarding the real source (attacker,
@@ -703,16 +884,21 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(target.getItem().is(Items.AIR)){
             return false;
         }
-        if(this.getDinoDiet() == null){
-            return false;
-        }
-        return this.getDinoDiet().foodMap().containsKey(target.getItem().getItem().getDescriptionId());
+        return this.isInDiet(target.getItem());
     }
 
+    /**
+     * Whether {@code stack} is in this animal's diet; false for an animal with no diet. On a
+     * client always false, the neutral answer, so the server decides: the client has no species
+     * data of a dedicated server ({@link #getDinoDiet}). No client code calls it today
+     * ({@link #mobInteract} returns before it on a client).
+     */
     @Override
     public boolean isFood(ItemStack stack) {
-        DinoDietData validfood = DietReloadListener.getDietInfoForType(this.getDinoBehaviour().dietID());
-        return validfood.foodMap().containsKey(stack.getItem().getDescriptionId());
+        if (this.level().isClientSide()) {
+            return false;
+        }
+        return this.isInDiet(stack);
     }
 
     @Override
@@ -828,8 +1014,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         feederSensor.setRadius(20);
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
         fenceProximinitySensor.detectionRadius(10.0);
-        // SmartBrainLib 2 scans blocks every 30 ticks by default; 20 is the 1.x rate this sensor always had.
-        fenceProximinitySensor.scanRate(20);
+        // SmartBrainLib 2 scans blocks every 30 ticks by default; the server file's 20 is the
+        // 1.x rate. The function runs at each scan, in the server brain tick, so it reads the
+        // server file only while a server runs; getSensors also runs on the client, where that
+        // file may be unloaded.
+        fenceProximinitySensor.scanRate(dinosaur -> NublarConfig.fenceSensorScanIntervalTicks());
         fenceProximinitySensor.setPredicate((dinosaur, block) -> block.getSecond().is(BlockInit.ELECTRIC_FENCE.get()) && DinoNeedsUtils.starving(dinosaur));
         NearestItemSensor<Dinosaur> foodItemSensor = new NearestItemSensor<>();
         foodItemSensor.setPredicate((dinosaur, item) -> dinosaur.canTargetFoodItem(item)) ;
@@ -932,12 +1121,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The server-side tick is a fixed sequence of steps; the call order below matches the
-     * original inline code exactly and must not change.
+     * original inline code exactly and must not change. Before them, on the server: the
+     * first-tick set-up ({@link #onFirstServerTick}), or the species attributes again after a
+     * data pack reload.
      */
     @Override
     public void tick() {
-        if (this.firstTick && !this.level().isClientSide()) {
-            this.onFirstServerTick();
+        if (!this.level().isClientSide()) {
+            if (this.firstTick) {
+                this.onFirstServerTick();
+            } else if (this.speciesAttributesGeneration != SpeciesRegistry.generation()) {
+                // A data pack load or reload since the last tick; else this is one int compare.
+                this.refreshSpeciesAttributes();
+            }
         }
         super.tick();
 
@@ -1020,12 +1216,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * At cooldown 0 the (gender == 1) partner with a mate attempts breeding; the counter then
-     * counts up to 2000 before resetting to 0.
+     * counts up to 2000 before resetting to 0. Does nothing while the breeding switch
+     * ({@link NublarFeatures#breeding()}) is off.
      *
      * <p>TODO(BUG): the initiator check uses {@code getDinoGender() == 1.0F} while other code
      * treats 2.0 as male and offspring can only roll gender 1.
      */
     private void tickBreedingCooldown() {
+        if (!NublarFeatures.breeding()) {
+            return;
+        }
         if(this.breedingCoolDown == 0){
             if(this.getDinoGender() == 1.0F && this.hasMate()) {
                 this.tryBreedWithMate();
@@ -1104,14 +1304,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         BrainUtil.setMemory(this,MemoryModuleTypeInit.MEAL_COUNTER.get(), 0);
         BrainUtil.setMemory(this, MemoryModuleTypeInit.DRANK_TODAY.get(), false);
         BrainUtil.setMemory(this, MemoryModuleTypeInit.EATEN_TODAY.get(), false);
-        DinoNeedsUtils.tickThirst(this,this.daysSincelastDrink,this.getDinoBehaviour().dehydrationLimit());
-        DinoNeedsUtils.tickHunger(this,this.daysSincelastAte,this.getDinoBehaviour().starvationLimit());
+        SpeciesData species = this.getSpeciesData();
+        SpeciesData.CarriedOver needs = species.carriedOver();
+        DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, needs.maxDaysWithoutWater());
+        DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, needs.maxDaysWithoutFood());
 
         long activeStart;
         long activeEnd;
 
         // A cathemeral species keeps the day schedule; only a nocturnal one eats and drinks by night.
-        if(this.getDinoBehaviour().activityWindow() == DinoBehaviourData.ActivityWindow.NOCTURNAL){
+        if(species.behaviour().activityWindow() == ActivityWindow.NOCTURNAL){
             activeStart = NOCTURNAL_ACTIVE_START;
             activeEnd = NOCTURNAL_ACTIVE_END;
         } else {
@@ -1120,11 +1322,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         Random random = new Random();
 
-        for (int i = 0; i < this.getDinoBehaviour().eatRate() - 1; i++) {
+        for (int i = 0; i < needs.eatRatePerDay() - 1; i++) {
             long hungerTime = random.nextInt((int)activeStart,(int) activeEnd);
             hungerSchedule.add(hungerTime);
         }
-        for (int i = 0; i < this.getDinoBehaviour().drinkRate() - 1; i++) {
+        for (int i = 0; i < needs.drinkRatePerDay() - 1; i++) {
             long thirstTime = random.nextInt((int)activeStart,(int) activeEnd);
             thirstSchedule.add(thirstTime);
         }
@@ -1138,11 +1340,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(!thirstSchedule.isEmpty()) {
             int toRemove = -1;
             int i = 0;
+            int maxDaysWithoutWater = this.getSpeciesData().carriedOver().maxDaysWithoutWater();
 
             for (long thirstTime : thirstSchedule) {
                 if (this.level().getOverworldClockTime() % DAY_LENGTH >= thirstTime) {
                     toRemove = i;
-                    DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, this.getDinoBehaviour().dehydrationLimit());
+                    DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, maxDaysWithoutWater);
                 }
                 i++;
             }
@@ -1156,11 +1359,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(!hungerSchedule.isEmpty()) {
             int toRemove = -1;
             int i = 0;
+            int maxDaysWithoutFood = this.getSpeciesData().carriedOver().maxDaysWithoutFood();
 
             for (long hungerTime : hungerSchedule) {
                 if (this.level().getOverworldClockTime() % DAY_LENGTH >= hungerTime) {
                     toRemove = i;
-                    DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, this.getDinoBehaviour().starvationLimit());
+                    DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, maxDaysWithoutFood);
                 }
                 i++;
             }
@@ -1325,8 +1529,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 // same gender value.
                 babyData.setGeneValue(GeneInit.GENDER.get(), random.nextInt(1,2));
                 dinosaur.setDinoData(babyData);
-                DinoNeedsUtils.setDinoBaseNeeds(dinosaur, mother.getDinoBehaviour());
-                dinosaur.setDinoBehaviour(mother.getDinoBehaviour().toNBT(mother.getDinoBehaviour()));
+                // Its first server tick applies the species record and fills its need bars.
                 dinosaur.setBaby(true);
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
@@ -1459,8 +1662,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.isMate(otherAnimal.getUUID());
     }
 
+    /** Only an adult can breed, and only while the breeding switch is on. */
     @Override
     public boolean canBreed() {
+        if (!NublarFeatures.breeding()) {
+            return false;
+        }
         return !this.isDinoBaby() && !this.isJuvanile() && !this.isSubAdult();
     }
 
@@ -1532,8 +1739,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return super.mobInteract(player, hand);
     }
 
+    /**
+     * Returns whether two dinosaurs can become mates: the breeding switch is on, both are living
+     * adults without a mate, and their genders differ.
+     *
+     * @param pDinosaur the dinosaur that looks for a mate
+     * @param pMate     the candidate mate
+     * @return {@code true} when the two can become mates
+     */
     public boolean canMateWith(Dinosaur pDinosaur, Dinosaur pMate){
-
+        if (!NublarFeatures.breeding()) {
+            return false;
+        }
         if(pDinosaur.isDinoBaby() || pMate.isDinoBaby()){
             return false;
         }if(pDinosaur.isJuvanile() || pMate.isJuvanile()){

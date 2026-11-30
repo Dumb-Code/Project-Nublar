@@ -1,0 +1,96 @@
+# Species data reference
+
+Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
+
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `biomes` and `prey_preferences` are names that you choose, so they are not checked. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+
+How to read the table:
+
+- Block "root" means the key is at the top of the file, outside a block.
+- "Whole number" rejects a fraction: `45.5` is an error, not 45.
+- "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
+- "planned: <package>" means no code reads the key yet. That work package adds the reader.
+- A `carried_over` key keeps a 1.20.1 value under its old name. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
+- The blocks `movement` and `look` are optional, and no Beta file has them yet.
+
+## Keys
+
+| Key | Block | Type | Rule | Read by |
+| --- | --- | --- | --- | --- |
+| `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
+| `clade` | root | string | Optional. The key of other species' `prey_preferences` | planned: F2.1 |
+| `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
+| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart | planned: F2.1, F2.4 |
+| `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
+| `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
+| `speed` | `stats` | number | Required. 0.05 to 2.0 | planned: F2.1, F2.4 |
+| `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
+| `hunger` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
+| `thirst` | `stats` | number | Required. Not negative | planned: F2.1, F2.4 |
+| `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.5 |
+| `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
+| `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
+| `egg_clutch_min` | `breeding` | whole number | Required. At most `egg_clutch_max` | planned: F2.5 |
+| `egg_clutch_max` | `breeding` | whole number | Required | planned: F2.5 |
+| `hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a nest egg hatches | planned: F2.5 |
+| `lab_hatch_success` | `breeding` | number | Required. 0 to 1. The chance that a lab egg hatches | planned: F1.9 |
+| `incubation_minutes` | `breeding` | whole number | Required. In minutes | planned: F1.9 |
+| `growth_days` | `growth` | whole number | Required. In-game days from hatch to full size | planned: F2.1 |
+| `base_height_blocks` | `growth` | number | Required. 0.01 to 15. The adult height, in blocks | planned: F2.1, F2.2 |
+| `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max` | planned: F2.1 |
+| `height_range_max` | `growth` | number | Optional. 0.01 to 15 | planned: F2.1 |
+| `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height | planned: F2.1 |
+| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional | planned: F2.1 |
+| `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
+| `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
+| `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.0 |
+| `call_interval_ticks` | `behaviour` | whole number | Required. Ticks between two calls | planned: F2.0 |
+| `stress_threshold` | `behaviour` | whole number | Required | planned: F2.4 |
+| `flee_or_stand` | `behaviour` | one of `flees`, `stands`, `stands_or_retreats`, `defends` | Required | planned: F2.6 |
+| `personal_space_radius` | `behaviour` | number | Required. In blocks | planned: F2.6 |
+| `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.6 |
+| `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.6 |
+| `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.7 |
+| `tracking_range_chunks` | `behaviour` | whole number | Required. In chunks | planned: F2.1 |
+| `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.6 |
+| `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.6 |
+| `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.6 |
+| `walk_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
+| `run_speed` | `movement` | number | Optional. In blocks per second | planned: F2.3 |
+| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.3 |
+| `egg_model` | `look` | id | Optional. The species' egg model | planned: F1.9 |
+| `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
+| `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
+| `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
+| `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | planned: F1.1 |
+| `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | planned: F1.1 |
+| `depth_max` | `fossil` | whole number | Optional. A y level, may be negative | planned: F1.1 |
+| `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | planned: F1.1 |
+| `fossil_set` | `fossil` | string | Optional. The fossil piece set | planned: F1.1 |
+| `amber_weight` | `fossil` | number | Optional | planned: F1.1 |
+| `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
+| `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
+| `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
+| `max_days_without_water` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
+| `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`; until F2.4 |
+| `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.4 |
+| `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until F2.5 |
+| `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.4 |
+| `taming_trust_threshold` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
+| `vision_quality` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
+| `aggression_level` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
+| `intelligence` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
+| `fertility_chance` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
+| `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
+
+## Keys that are not in the files yet
+
+These keys are in the backlog, but no format is settled. The codec does not know them, so a file that has one does not load.
+
+| Key | Status |
+| --- | --- |
+| `flee_list` | Not in the codec; added by F2.6 |
+| `reach_band` | Not in the codec; added by F2.4 |
+| `idle_weights` | Not in the codec; added by F2.0 |
+| `risk_behaviours` | Not in the codec; added by F1.5, in the TOML config, because it is the same for every species |

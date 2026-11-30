@@ -9,10 +9,14 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.recipe.v1.sync.ClientRecipeSynchronizedEvent;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
@@ -20,6 +24,7 @@ import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
@@ -31,8 +36,9 @@ import net.minecraft.world.item.crafting.RecipeType;
  * {@code NeoForgeClientEvents} and {@code NeoForgeClientGameEvents} register: the entity and block
  * entity renderers, the menu screens, the colour layers and gene widgets,
  * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
- * the fossil and the test tube, and the hooks that fill and clear the client recipe store. It is
- * the one class of the Fabric module that names client classes.
+ * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
+ * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
+ * and species projection. It is the one class of the Fabric module that names client classes.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -55,7 +61,28 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
         ClientRecipeSynchronizedEvent.EVENT.register((client, recipes) -> storeRecipes(recipes));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientRecipeStore.clear());
+        NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
+    }
+
+    /**
+     * Registers the receiver of one clientbound payload, whose type {@code ProjectNublarFabric}
+     * registered. Fabric API calls it on the client thread.
+     */
+    private static <T extends CustomPacketPayload> void registerClientReceiver(
+            NublarPayloads.ClientboundEntry<T> entry) {
+        ClientPlayNetworking.registerGlobalReceiver(entry.type(),
+                (payload, context) -> entry.handler().accept(payload));
+    }
+
+    /**
+     * Forgets what the server sent when the client leaves it: the recipes, the breeding switch and
+     * the species projection, so the next world loads with its own values.
+     */
+    private static void forgetServerData() {
+        ClientRecipeStore.clear();
+        NublarFeatures.clearServerValue();
+        SpeciesRegistry.clearProjections();
     }
 
     /**

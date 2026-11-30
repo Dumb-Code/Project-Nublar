@@ -52,6 +52,24 @@ public final class GameTestInit {
                 () -> HerdGameTests::herdSkirtsWater);
         TEST_FUNCTIONS.register("scalefollowsgrowthstage",
                 () -> HerdGameTests::scaleFollowsGrowthStage);
+        TEST_FUNCTIONS.register("summoneddinosaurtakesspeciesstats",
+                () -> HerdGameTests::summonedDinosaurTakesSpeciesStats);
+        TEST_FUNCTIONS.register("specieschangereachesalivinganimal",
+                () -> HerdGameTests::speciesChangeReachesALivingAnimal);
+        TEST_FUNCTIONS.register("aspecieswithnorecordusesthefallback",
+                () -> HerdGameTests::aSpeciesWithNoRecordUsesTheFallback);
+        TEST_FUNCTIONS.register("spawneggdinosaurstartsatfullhealth",
+                () -> HerdGameTests::spawnEggDinosaurStartsAtFullHealth);
+        TEST_FUNCTIONS.register("loadeddinosaurkeepsitssavedhealth",
+                () -> HerdGameTests::loadedDinosaurKeepsItsSavedHealth);
+        TEST_FUNCTIONS.register("summoneddinosaurlivespastdawn",
+                () -> HerdGameTests::summonedDinosaurLivesPastDawn);
+        TEST_FUNCTIONS.register("killedbeforeitsfirsttickstaysdead",
+                () -> HerdGameTests::killedBeforeItsFirstTickStaysDead);
+        TEST_FUNCTIONS.register("eatstopswithoutadiet",
+                () -> HerdGameTests::eatStopsWithoutADiet);
+        TEST_FUNCTIONS.register("eatleavesfoodoutsideitsdiet",
+                () -> HerdGameTests::eatLeavesFoodOutsideItsDiet);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
@@ -60,6 +78,8 @@ public final class GameTestInit {
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",
                 () -> MachineGameTests::generatorOnPartFillsEachMachine);
+        TEST_FUNCTIONS.register("loadconditionfollowsfeatureswitch",
+                () -> MachineGameTests::loadConditionFollowsFeatureSwitch);
     }
 
     private GameTestInit() {

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar;
 
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
 import net.dumbcode.projectnublar.datagen.ModLangProvider;
@@ -21,25 +22,31 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * The NeoForge entry point. FML constructs it once; the event listeners live in
  * {@code NeoForgeModEvents}, {@code NeoForgeGameEvents}, {@code NeoForgeClientEvents},
  * {@code NeoForgeClientGameEvents} and {@code NeoForgeMachineEnergy} (the energy lookup at every
- * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. The data
- * generation listener is the one listener added here.
+ * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. Only two
+ * things are added to the mod bus here: the data generation listener and the deferred register of
+ * the load condition type ({@code FeatureEnabledCondition}).
  */
 @Mod(Constants.MODID)
 public class ProjectNublarNeoForge {
 
     /**
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
-     * themselves), registers SmartBrainLib's sensor types and the fossils config, and adds the data
-     * generation listener.
+     * themselves), registers SmartBrainLib's sensor types, the data-load condition type and the
+     * common and server config files, and adds the data generation listener.
      *
-     * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client}, so the data
-     *                  generation listener is added to it
-     * @param container this mod's container, which owns the config
+     * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client} and the
+     *                  registry events, so the data generation listener and the condition type's
+     *                  deferred register attach to it
+     * @param container this mod's container, which owns the config files
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
         SensorTypesInit.init();
-        container.registerConfig(ModConfig.Type.COMMON, FossilsConfig.CONFIG_SPEC, "projectnublar-fossils.toml");
+        FeatureEnabledCondition.register(modBus);
+        container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,
+                NublarConfig.COMMON_FILE);
+        container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,
+                NublarConfig.SERVER_FILE);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
     }
 

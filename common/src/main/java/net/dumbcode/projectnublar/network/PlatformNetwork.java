@@ -20,11 +20,11 @@ public interface PlatformNetwork {
     void sendToServer(CustomPacketPayload payload);
 
     /**
-     * Sends {@code payload} from the server to one player. No payload uses it today; it is here
-     * for the planned incubator sync packet.
+     * Sends {@code payload} from the server to one player. Server only. The loaders send the
+     * species sync this way, when a player joins and after {@code /reload}.
      *
      * @param player  the player who receives it
-     * @param payload the payload to send
+     * @param payload a payload of {@link NublarPayloads#CLIENTBOUND}
      */
     void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
 }

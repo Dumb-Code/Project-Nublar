@@ -90,7 +90,7 @@ public class FabricPlatformHelper implements IPlatformHelper {
     /**
      * Inserts through the block's Team Reborn Energy {@code EnergyStorage.SIDED} storage on
      * {@code side}, in an outer transaction that commits only when {@code simulate} is false.
-     * Returns 0 when {@code compat.team_reborn_energy_bridge} was false at game start (the value
+     * Returns 0 when {@code power.team_reborn_energy_bridge} was false at game start (the value
      * {@link TeamRebornEnergySwitch} read): the bridge is off in both directions.
      */
     @Override

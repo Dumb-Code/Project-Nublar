@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
  * <p>The id formulas of {@link #blockId}, {@link #itemId} and the amber blocks are registry
  * contracts.
  *
- * @param period the geological period the species generates in, as named in {@code FossilsConfig}
+ * @param period the geological period the species generates in, as named in {@code NublarConfig}
  */
 public record FossilCollection(
         Identifier entityType,

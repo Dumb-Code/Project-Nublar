@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -33,25 +34,36 @@ public class Eat<E extends Dinosaur> extends DelayedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
+    /**
+     * Starts only for food of the animal's diet within reach. An animal with no diet does not
+     * start: a data pack reload can take the diet away while the wanted-item memory remains.
+     */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         foodItem = BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-
-        if(dinosaur.getDinoDiet().foodMap().containsKey(foodItem.getItem().getItem().getDescriptionId())){
-            return dinosaur.distanceToSqr(foodItem) <= 5;
-        } else return false;
+        String food = foodItem.getItem().getItem().getDescriptionId();
+        if (!DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), food)) {
+            return false;
+        }
+        return dinosaur.distanceToSqr(foodItem) <= 5;
     }
 
+    /**
+     * Eats the item: feeds the animal and uses one item up. Nothing happens when a reload took
+     * the diet, or this food out of it, away during the delay.
+     */
     @Override
     protected void doDelayedAction(E dinosaur) {
-       if(foodItem != null) {
-           ItemStack foodItemstack = foodItem.getItem();
-           //Check to prevent bug where air sometimes ends up in the feed method.
-           if(dinosaur.getDinoDiet().foodMap().containsKey(foodItemstack.getItem().getDescriptionId())) {
-               DinoNeedsUtils.feed(dinosaur, foodItemstack.getItem().getDescriptionId());
-           }
-           foodItemstack.shrink(1);
-       }
+        DinoDietData diet = dinosaur.getDinoDiet();
+        if (foodItem == null || diet == null) {
+            return;
+        }
+        ItemStack foodItemstack = foodItem.getItem();
+        //Check to prevent bug where air sometimes ends up in the feed method.
+        if (DinoNeedsUtils.inDiet(diet, foodItemstack.getItem().getDescriptionId())) {
+            DinoNeedsUtils.feed(dinosaur, foodItemstack.getItem().getDescriptionId());
+            foodItemstack.shrink(1);
+        }
     }
 
     @Override

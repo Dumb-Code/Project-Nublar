@@ -120,13 +120,17 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static boolean canBeGrouped(Dinosaur dinosaur) {
         return dinosaur.isAlive() && !dinosaur.isDinoBaby() && !dinosaur.isTame()
-                && dinosaur.getDinoBehaviour().canFormGroup();
+                && dinosaur.getSpeciesData().carriedOver().canFormGroup();
     }
 
-    /** Species {@code group_size}, scaled by the herd or pack size gene (-100% .. +100%). At least 2. */
+    /**
+     * Species {@code group_size_max} (lead decision L3), scaled by the herd or pack size gene
+     * (-100% .. +100%). At least 2.
+     */
     private static int capacity(Dinosaur founder) {
         Genes.Gene gene = founder instanceof CarnivoreDinosaur ? GeneInit.PACK_SIZE.get() : GeneInit.HERD_SIZE.get();
         double scale = 1D + founder.getDinoData().getGeneValue(gene) / 100D;
-        return Math.max(2, (int) Math.round(founder.getDinoBehaviour().groupSize() * scale));
+        int groupSizeMax = founder.getSpeciesData().group().groupSizeMax();
+        return Math.max(2, (int) Math.round(groupSizeMax * scale));
     }
 }

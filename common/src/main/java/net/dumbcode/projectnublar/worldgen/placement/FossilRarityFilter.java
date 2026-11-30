@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.worldgen.placement;
 
 import com.mojang.serialization.MapCodec;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.PlacementModifierInit;
 import net.dumbcode.projectnublar.worldgen.FossilRolls;
 import net.minecraft.core.BlockPos;
@@ -30,7 +30,7 @@ public class FossilRarityFilter extends PlacementFilter {
 
     @Override
     protected boolean shouldPlace(PlacementContext placementContext, RandomSource randomSource, BlockPos blockPos) {
-        return FossilRolls.passesRarity(FossilsConfig.rarityModifier(period), randomSource.nextDouble());
+        return FossilRolls.passesRarity(NublarConfig.rarityModifier(period), randomSource.nextDouble());
     }
 
     @Override

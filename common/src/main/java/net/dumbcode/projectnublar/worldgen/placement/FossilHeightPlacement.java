@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.worldgen.placement;
 
 import com.mojang.serialization.MapCodec;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.PlacementModifierInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.ExtraCodecs;
@@ -34,7 +34,7 @@ public class FossilHeightPlacement extends PlacementModifier {
     @Override
     public Stream<BlockPos> getPositions(PlacementContext context, RandomSource random, BlockPos pos) {
         UniformHeight height = UniformHeight.of(
-                VerticalAnchor.absolute(FossilsConfig.minY(period)), VerticalAnchor.absolute(FossilsConfig.maxY(period)));
+                VerticalAnchor.absolute(NublarConfig.minY(period)), VerticalAnchor.absolute(NublarConfig.maxY(period)));
         return Stream.of(pos.atY(height.sample(random, context)));
     }
 

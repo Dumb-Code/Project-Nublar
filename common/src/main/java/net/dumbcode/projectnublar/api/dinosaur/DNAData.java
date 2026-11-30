@@ -11,7 +11,7 @@ import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -54,9 +54,11 @@ public class DNAData {
     /**
      * {@code entityType} as 1.20.1's saveToNBT and loadFromNBT had it: both use the defaulted entity
      * registry, so a null type writes the default key (pig), and a missing or unknown id reads as pig.
+     * A saved id passes through {@link IdRedirects#species(Identifier)} before the lookup.
      */
     private static final MapCodec<EntityType<?>> ENTITY_TYPE_FIELD = Identifier.CODEC.optionalFieldOf(ENTITY_TYPE_KEY).xmap(
-            saved -> BuiltInRegistries.ENTITY_TYPE.getValue(saved.orElse(null)),
+            saved -> BuiltInRegistries.ENTITY_TYPE.getValue(
+                    saved.map(IdRedirects::species).orElse(null)),
             entityType -> Optional.of(BuiltInRegistries.ENTITY_TYPE.getKey(entityType)));
 
     /**
@@ -130,7 +132,7 @@ public class DNAData {
     /** A fossil sample yields the configured DNA of its quality; any other sample its own percentage. */
     public double getDnaPercentage() {
         if (quality != null) {
-            return FossilsConfig.getQuality(quality.getName()).dnaYield().get() / 100d;
+            return NublarConfig.getQuality(quality.getName()).dnaYield().get() / 100d;
         }
         return dnaPercentage;
     }

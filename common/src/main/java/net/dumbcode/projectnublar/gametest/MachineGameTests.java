@@ -14,26 +14,33 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,7 +51,8 @@ import java.util.function.Supplier;
 
 /**
  * GameTests for the machines: the Sequencer's synthesis start ("Begin"), the energy that reaches
- * it from a creative generator, and the machine chain from a fossil to an incubated egg. The
+ * it from a creative generator, and the machine chain from a fossil to an incubated egg; plus one
+ * check of the data load condition of the feature switch. The
  * Sequencer is a 2 x 2 x 2 multiblock, and only its core block (rows, columns and depth all 0) has
  * the block entity that stores energy; the first two tests put the generator against that core
  * block, and {@code generatoronpartfillseachmachine} checks that a generator and the loader energy
@@ -62,6 +70,8 @@ import java.util.function.Supplier;
  * incubated egg.</li>
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
  * four machines; each machine must fill up.</li>
+ * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
+ * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * </ul>
  * The Sequencer tests and {@code machinechainsmoke} log their readings with the prefix
  * {@code [machinetest]}; {@code generatoronpartfillseachmachine} puts its readings in its failure
@@ -84,7 +94,7 @@ public final class MachineGameTests {
     private static final String[] LEVEL_FIELDS = {"waterLevel", "boneMatterLevel", "sugarLevel", "plantMatterLevel"};
     /**
      * Fossils the chain needs for a full genome. A PRISTINE fossil yields 30 % DNA
-     * ({@code FossilsConfig} quality {@code pristine}, {@code dna_yield} 30). The diamond filter has
+     * ({@code NublarConfig} quality {@code pristine}, {@code dna_yield} 30). The diamond filter has
      * efficiency 1, scaled by its wear (0.75 x remaining durability + 0.25, rounded to 2 places), so the
      * tubes hold 0.30, 0.30, 0.30 and 0.29: 1.19, which the drive caps at 1. Three would give 0.90.
      */
@@ -95,6 +105,12 @@ public final class MachineGameTests {
     /** The Incubator's first egg slot (container slots 0 to 8 hold eggs, 9 holds plant matter). */
     private static final int EGG_SLOT = 0;
     private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
+    /** The recipe probe of {@link #loadConditionFollowsFeatureSwitch}; its switch never exists. */
+    private static final Identifier FEATURE_OFF_PROBE_RECIPE =
+            Constants.modLoc("gametest/feature_off_probe");
+    /** The loot table probe of {@link #loadConditionFollowsFeatureSwitch}; it names breeding. */
+    private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
+            Constants.modLoc("gametest/feature_on_probe");
     /** The four machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. */
     private static final List<Supplier<Block>> MACHINES = List.of(BlockInit.PROCESSOR,
             BlockInit.SEQUENCER, BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
@@ -181,6 +197,59 @@ public final class MachineGameTests {
             }
             helper.assertTrue(failures.isEmpty(), "at a non-core block, " + failures);
         });
+    }
+
+    /**
+     * The load condition {@code projectnublar:feature_enabled} follows the feature switch on this
+     * loader. Both probe files carry the condition under both loaders' keys,
+     * {@code neoforge:conditions} and {@code fabric:load_conditions}:
+     * <ul>
+     * <li>the recipe {@code projectnublar:gametest/feature_off_probe} names the switch
+     * {@code gametest_never}, which does not exist, so it must not load;</li>
+     * <li>the loot table {@code projectnublar:gametest/feature_on_probe} names {@code breeding},
+     * so it must load exactly when {@link NublarFeatures#breeding()} is on in the test server
+     * (the default of {@code features.breeding} is on). With the switch on, its load also shows
+     * that the other loader's key does not stop a file from loading;</li>
+     * <li>the unconditioned recipe {@code projectnublar:unincubated_egg} must load, so that the
+     * absent probe means "skipped", not "no recipes".</li>
+     * </ul>
+     * One probe alone is not enough. When a loader cannot parse the condition, NeoForge drops the
+     * file and Fabric loads it. A missing NeoForge condition type therefore fails the loot table
+     * check, and a missing Fabric type fails the recipe check.
+     * <p>
+     * The probes are hand-written in the main resources, not datagen output: NeoForge's data
+     * providers write only {@code neoforge:conditions} and cannot add the Fabric key. The recipe
+     * turns a barrier into a barrier and the loot table has no pools, so neither gives a survival
+     * player anything.
+     * <p>
+     * <b>Time limit</b> 20 ticks: the check runs when the test starts.
+     */
+    public static void loadConditionFollowsFeatureSwitch(GameTestHelper helper) {
+        helper.succeedIf(() -> assertFeatureProbes(helper));
+    }
+
+    private static void assertFeatureProbes(GameTestHelper helper) {
+        RecipeManager recipes = helper.getLevel().recipeAccess();
+        HolderLookup.RegistryLookup<LootTable> lootTables = helper.getLevel().getServer()
+                .reloadableRegistries().lookup().lookupOrThrow(Registries.LOOT_TABLE);
+        helper.assertTrue(recipes.byKey(recipeKey(UNINCUBATED_EGG_RECIPE)).isPresent(),
+                "no " + UNINCUBATED_EGG_RECIPE + " recipe, so no recipe loaded");
+        helper.assertTrue(recipes.byKey(recipeKey(FEATURE_OFF_PROBE_RECIPE)).isEmpty(),
+                FEATURE_OFF_PROBE_RECIPE + " loaded, but its feature switch does not exist");
+        boolean breeding = NublarFeatures.breeding();
+        helper.assertTrue(
+                lootTables.get(lootTableKey(FEATURE_ON_PROBE_LOOT_TABLE)).isPresent() == breeding,
+                FEATURE_ON_PROBE_LOOT_TABLE + (breeding
+                        ? " did not load, but breeding is on and should let it load"
+                        : " loaded, but breeding is off and should keep it out"));
+    }
+
+    private static ResourceKey<Recipe<?>> recipeKey(Identifier id) {
+        return ResourceKey.create(Registries.RECIPE, id);
+    }
+
+    private static ResourceKey<LootTable> lootTableKey(Identifier id) {
+        return ResourceKey.create(Registries.LOOT_TABLE, id);
     }
 
     private static EnergyStorage energyOf(GameTestHelper helper, BlockEntity core) {

@@ -1,46 +1,108 @@
 # Config reference
 
-This page lists every TOML config key that the mod reads, but not data pack values.
+This page lists every TOML config key of the mod, but not data pack values. The class `NublarConfig` defines both files with a `ModConfigSpec`, on both loaders.
+
+A unit test (`NublarConfigTest`) reads the keys from the specs and fails when a key has no row in the tables below, or when a row names no key.
+
+Server owners: see [For server owners](#for-server-owners) at the end of this page.
 
 The "Section 11 ref" column points to a subsection of [section 11 of the codebase analysis](codebase-analysis.md#11-design-decisions-for-beta). 11.1 is the fossils subsection.
 
-## `config/projectnublar-fossils.toml`
-
-The class `FossilsConfig` defines this file with a `ModConfigSpec`, on both loaders.
+## `config/projectnublar-common.toml`
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
-| `fossils.tyrannosaurus_rex.pieces` | `"biped"` | string | 11.1 | M0.P0 |
-| `fossils.tyrannosaurus_rex.special_pieces` | `["tyrannosaurus_skull", "tyrannosaurus_foot", "tyrannosaurus_hand", "tyrannosaurus_pelvis"]` | list of piece names | 11.1 | M0.P0 |
-| `fossils.tyrannosaurus_rex.special_weights` | `[1, 2, 2, 1]` | list of int | 11.1 | M0.P0 |
-| `fossils.tyrannosaurus_rex.weight` | `1` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.tyrannosaurus_rex.periods` | `["cretaceous"]` | list of string | 11.1 | M0.P0 |
-| `fossils.tyrannosaurus_rex.biomes` | `["minecraft:desert", "minecraft:forest"]` | list of string (stored, not read) | 11.1 | M0.P0 |
-| `sets.biped.pieces` | `["ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"]` | list of piece names | 11.1 | M0.P0 |
-| `sets.biped.weights` | `[1, 2, 2, 1, 1]` | list of int | 11.1 | M0.P0 |
-| `periods.carboniferous.min_y` | `2` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.carboniferous.max_y` | `20` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.carboniferous.rarity_mod` | `0.5` | double, 0..1 | 11.1 | M0.P0 |
-| `periods.jurassic.min_y` | `-12` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.jurassic.max_y` | `10` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.jurassic.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
-| `periods.cretaceous.min_y` | `40` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.cretaceous.max_y` | `56` | int, -64..255 | 11.1 | M0.P0 |
-| `periods.cretaceous.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
-| `qualities.fragmented.weight` | `40` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
-| `qualities.poor.weight` | `20` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
-| `qualities.common.weight` | `15` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
-| `qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
-| `compat.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
+| `features.breeding` | `true` | boolean | 11.10 | M0.B00 |
+| `fossils.column_bottom_y` | `-20` | int, -64..319 | 11.1 | M0.B00 |
+| `fossils.column_top_y` | `75` | int, -64..319 | 11.1 | M0.B00 |
+| `fossils.species.tyrannosaurus_rex.pieces` | `"biped"` | string | 11.1 | M0.P0 |
+| `fossils.species.tyrannosaurus_rex.special_pieces` | `["tyrannosaurus_skull", "tyrannosaurus_foot", "tyrannosaurus_hand", "tyrannosaurus_pelvis"]` | list of piece names | 11.1 | M0.P0 |
+| `fossils.species.tyrannosaurus_rex.special_weights` | `[1, 2, 2, 1]` | list of int | 11.1 | M0.P0 |
+| `fossils.species.tyrannosaurus_rex.weight` | `1` | int, 0..2147483647 | 11.1 | M0.P0 |
+| `fossils.species.tyrannosaurus_rex.periods` | `["cretaceous"]` | list of string | 11.1 | M0.P0 |
+| `fossils.species.tyrannosaurus_rex.biomes` | `["minecraft:desert", "minecraft:forest"]` | list of string (stored, not read) | 11.1 | M0.P0 |
+| `fossils.sets.biped.pieces` | `["ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"]` | list of piece names | 11.1 | M0.P0 |
+| `fossils.sets.biped.weights` | `[1, 2, 2, 1, 1]` | list of int | 11.1 | M0.P0 |
+| `fossils.periods.carboniferous.min_y` | `2` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.carboniferous.max_y` | `20` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.carboniferous.rarity_mod` | `0.5` | double, 0..1 | 11.1 | M0.P0 |
+| `fossils.periods.carboniferous.length_my` | `60` | int, 1..1000 | 11.1 | M0.B00 |
+| `fossils.periods.jurassic.min_y` | `-12` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.jurassic.max_y` | `10` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.jurassic.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
+| `fossils.periods.jurassic.length_my` | `56` | int, 1..1000 | 11.1 | M0.B00 |
+| `fossils.periods.cretaceous.min_y` | `40` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.cretaceous.max_y` | `56` | int, -64..255 | 11.1 | M0.P0 |
+| `fossils.periods.cretaceous.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
+| `fossils.periods.cretaceous.length_my` | `79` | int, 1..1000 | 11.1 | M0.B00 |
+| `fossils.qualities.fragmented.weight` | `40` | int, 0..2147483647 | 11.1 | M0.P0 |
+| `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.poor.weight` | `20` | int, 0..2147483647 | 11.1 | M0.P0 |
+| `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.common.weight` | `15` | int, 0..2147483647 | 11.1 | M0.P0 |
+| `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
+| `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
+| `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
+| `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
+| `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
+
+## `config/projectnublar-server.toml`
+
+| Key | Default | Type | Section 11 ref | Added by |
+| --- | --- | --- | --- | --- |
+| `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
 
 Notes:
 
 - Only Cretaceous veins exist. With the default bands, the Carboniferous and Jurassic bands have no effect yet. A species `periods` entry other than `cretaceous` also has no effect yet.
-- The file is a COMMON config. The server does not sync it to clients.
-- `compat.team_reborn_energy_bridge` applies on Fabric only. NeoForge ignores it. The game reads it at game start. When it is `false`, Nublar blocks exchange no energy with Team Reborn Energy blocks.
+- The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
+- The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A copy in a world's `serverconfig` folder overrides it for that world.
+- A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
+- `power.team_reborn_energy_bridge` applies on Fabric only. NeoForge ignores it. The game reads it at game start. When it is `false`, Nublar blocks exchange no energy with Team Reborn Energy blocks. Before M0.B00 this key was `compat.team_reborn_energy_bridge`.
 - `size.use_scale_attribute`: when it is `true`, the scale attribute sets each dinosaur's size and its corrected base hitbox. It is on by default (lead, 2026-10-27). The game reads it once for each dinosaur, on the animal's first server tick, and saves the mode with the animal. A change applies to animals that spawn after the change. It also applies to animals saved before this port, which have no stored mode. An animal that has a stored mode keeps it.
+- `processor.base_run_time_ticks` is the run time of a Processor with no computer chip. A chip sets its own run time and ignores this key. The highest value is 32767 because the Processor screen gets the run time as a 16-bit number. A larger value would show a wrong progress arrow and a wrong time left.
+- `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.
+- `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
+- `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
+- `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. No worldgen reads the bands yet (F1.1): the fossil veins still use `min_y` and `max_y`.
+- Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
+
+## For server owners
+
+### How far the server sends dinosaurs
+
+- The tracking range is how far the server sends a dinosaur to a player. It is not how far the player sees it: the client stops drawing an entity at a distance that grows with the entity's hitbox and with the Entity Distance video setting. Vanilla draws an entity up to 64 blocks for each block of its average hitbox size (the mean of its width, height and depth), times the render distance divided by 8 (at least 1, at most 2.5), times the Entity Distance setting. So a small or young dinosaur can be inside the tracking range but too far away to be drawn.
+- A dinosaur is sent to a player when the player is within 10 chunks (160 blocks) of it. `EntityInit` sets 10 chunks for all six species. The view distance of the player also caps the range, and `view-distance` in `server.properties` caps the view distance of every player.
+- Each species file stores `tracking_range_chunks` (10 in all six files). The game does not read it yet. Package F2.1 will apply it. A change to the value has no effect today.
+- On a dedicated server, the vanilla property `entity-broadcast-range-percentage` in `server.properties` scales the range of all entities, dinosaurs included. The default is `100`, which changes nothing. The game clamps the value to 10 to 1000. With `50`, a dinosaur is sent from 5 chunks away. With `200`, it is sent from 20 chunks away, or from the view distance of the player if that is smaller. At the default `view-distance` of 10, a value above `100` changes nothing.
+- In single-player and on a LAN host, the host's Entity Distance video setting scales the range instead, for every player of that world.
+
+### Entity ids for the entity distance settings of other mods
+
+Some mods have a setting that takes an entity id, for example Immersive Optimization, EntityViewDistance and Chloride. These are the Nublar ids:
+
+- `projectnublar:tyrannosaurus_rex`
+- `projectnublar:velociraptor`
+- `projectnublar:dilophosaurus`
+- `projectnublar:gallimimus`
+- `projectnublar:triceratops`
+- `projectnublar:brachiosaurus`
+
+This page lists the ids only.
+
+### Where each kind of setting lives
+
+| Kind | Where | When it applies |
+| --- | --- | --- |
+| Common settings | `config/projectnublar-common.toml` | A restart always applies a change. Some keys apply sooner. The server does not send this file to clients. |
+| Server settings | `config/projectnublar-server.toml` | The game loads it when a server starts. A copy in a world's `serverconfig` folder overrides it for that world. |
+| Species data | `data/<namespace>/species/<species>.json`, in a data pack | After `/reload`. The keys are in [the species data reference](species-data-reference.md). |
+
+### Wrong values
+
+- A TOML number outside its range becomes the nearest end of the range.
+- A TOML value of the wrong type becomes the default.
+- A broken species file is left out. The server log gets one error line that names the file.
+- A species uses the fallback values only when no file for its entity type loaded. The first time the game reads that species after the load, the log gets one warning that names the species. The main fallback values are max health 200, attack damage 5, defense 2, speed 0.5, energy 200, hunger 100 and thirst 100, a group size of 1, active by day (diurnal), and no diet.

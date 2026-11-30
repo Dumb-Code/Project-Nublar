@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.energy;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
-import net.dumbcode.projectnublar.config.FossilsConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,9 +16,9 @@ import org.jetbrains.annotations.Nullable;
 import team.reborn.energy.api.EnergyStorage;
 
 /**
- * The Fabric switch for {@code compat.team_reborn_energy_bridge}, and the Team Reborn Energy
- * provider at every block of a machine. The value is read once, when the fossils config loads at
- * game start.
+ * The Fabric switch for {@code power.team_reborn_energy_bridge}, and the Team Reborn Energy
+ * provider at every block of a machine. The value is read once, when the common config file loads
+ * at game start.
  *
  * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
  * Nublar storage block to other mods. Balm finds the storage through the block entity, and of a
@@ -49,7 +49,7 @@ public final class TeamRebornEnergySwitch {
     private static boolean bridgeEnabled = true;
 
     /**
-     * Subscribes to the loading of the fossils config. Call it before the config is registered:
+     * Subscribes to the loading of the common config file. Call it before the file is registered:
      * Forge Config API Port loads a common config, and fires its loading event, inside
      * {@code ConfigRegistry.register}. The blocks and block entity types must be registered
      * already.
@@ -59,15 +59,16 @@ public final class TeamRebornEnergySwitch {
     }
 
     /**
-     * Reads the switch at the first load of the fossils config and registers the providers that
-     * it calls for (see the class Javadoc). Later loads and other configs change nothing.
+     * Reads the switch at the first load of the common config file and registers the providers
+     * that it calls for (see the class Javadoc). Later loads and other files, the server file
+     * included, change nothing.
      */
     private static void onConfigLoading(ModConfig config) {
-        if (loaded || config.getSpec() != FossilsConfig.CONFIG_SPEC) {
+        if (loaded || config.getSpec() != NublarConfig.COMMON_SPEC) {
             return;
         }
         loaded = true;
-        bridgeEnabled = FossilsConfig.teamRebornEnergyBridge();
+        bridgeEnabled = NublarConfig.teamRebornEnergyBridge();
         Block[] machines = {
                 BlockInit.PROCESSOR.get(),
                 BlockInit.SEQUENCER.get(),
@@ -89,7 +90,7 @@ public final class TeamRebornEnergySwitch {
     /**
      * Whether Nublar blocks exchange energy with Team Reborn Energy, as read at game start.
      *
-     * @return the value of {@code compat.team_reborn_energy_bridge} at the first config load;
+     * @return the value of {@code power.team_reborn_energy_bridge} at the first config load;
      *         {@code true} before that load
      */
     public static boolean bridgeEnabled() {

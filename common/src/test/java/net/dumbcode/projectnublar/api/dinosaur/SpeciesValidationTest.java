@@ -1,0 +1,276 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.List;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@link SpeciesValidation} names a key typo and each broken value rule of engineering backlog
+ * M0.B00 "Validation", one message per rule in the form
+ * {@code field=<key> value=<value> rule=<rule>}.
+ */
+class SpeciesValidationTest {
+
+    /** {@link SpeciesDataCodecTest#full()} with {@code edit} applied to its species file form. */
+    private static SpeciesData edited(Consumer<JsonObject> edit) {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        edit.accept(json);
+        return SpeciesDataCodecTest.parse(json).getOrThrow();
+    }
+
+    /** {@link SpeciesDataCodecTest#full()} with {@code block.key} set to {@code value}. */
+    private static SpeciesData with(String block, String key, Number value) {
+        return edited(json -> json.getAsJsonObject(block).addProperty(key, value));
+    }
+
+    /** Asserts exactly one rule break, on {@code field}, that shows {@code value}. */
+    private static void assertOneBreak(SpeciesData data, String field, String value) {
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(1, breaks.size(), "one broken rule: " + breaks);
+        String message = breaks.getFirst();
+        assertTrue(message.contains("field=" + field + " "), message);
+        assertTrue(message.contains("value=" + value + " "), message);
+        assertTrue(message.contains("rule="), message);
+    }
+
+    @Test
+    void aKeyTypoIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject stats = json.getAsJsonObject("stats");
+        stats.add("max_helth", stats.remove("max_health"));
+        json.addProperty("entity_typo", "minecraft:pig");
+        List<String> unknown = SpeciesValidation.unknownKeys(json);
+        assertTrue(unknown.contains("stats.max_helth"), unknown.toString());
+        assertTrue(unknown.contains("entity_typo"), unknown.toString());
+        assertEquals(2, unknown.size(), unknown.toString());
+    }
+
+    @Test
+    void anExtraKeyInTheDominanceWeightsIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("group").getAsJsonObject("dominance_weights")
+                .addProperty("rank", 0.1);
+
+        assertEquals(List.of("group.dominance_weights.rank"), SpeciesValidation.unknownKeys(json));
+    }
+
+    /** A list entry is named by its index, counted from 0. */
+    @Test
+    void anExtraKeyInASleepWindowEntryIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("behaviour").getAsJsonArray("sleep_windows").get(1)
+                .getAsJsonObject().addProperty("nap", true);
+
+        assertEquals(List.of("behaviour.sleep_windows[1].nap"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    /** The other nested records: young size ratios, gender weights, shifted windows, variants. */
+    @Test
+    void anExtraKeyInEveryOtherNestedRecordIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject growth = json.getAsJsonObject("growth");
+        growth.getAsJsonObject("young_size_ratios").addProperty("x", 1);
+        growth.getAsJsonObject("gender_size_weights").addProperty("other", 1);
+        json.getAsJsonObject("behaviour").getAsJsonArray("shifted_sleep_windows").get(0)
+                .getAsJsonObject().addProperty("shift", 1);
+        json.getAsJsonObject("look").getAsJsonArray("variants").get(0).getAsJsonObject()
+                .addProperty("colour", "red");
+
+        assertEquals(List.of("growth.young_size_ratios.x", "growth.gender_size_weights.other",
+                        "behaviour.shifted_sleep_windows[0].shift", "look.variants[0].colour"),
+                SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void aNoteInANestedRecordStaysAllowed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("group").getAsJsonObject("dominance_weights")
+                .addProperty("_note", "the constants of Dominance.java");
+        json.getAsJsonObject("behaviour").getAsJsonArray("sleep_windows").get(0)
+                .getAsJsonObject().addProperty("_note", "the night sleep");
+
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    /** {@code fossil.biomes} and {@code diet.prey_preferences} are maps: their keys are data. */
+    @Test
+    void theFreeFormMapsTakeAnyKey() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.getAsJsonObject("fossil").getAsJsonObject("biomes").addProperty("swamp", 5);
+        json.getAsJsonObject("diet").getAsJsonObject("prey_preferences")
+                .addProperty("sauropoda", 0.2);
+
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void groupMinAboveMaxFails() {
+        assertOneBreak(edited(json -> {
+            json.getAsJsonObject("group").addProperty("group_size_min", 7);
+            json.getAsJsonObject("group").addProperty("group_size_max", 3);
+        }), "group.group_size_min", "7");
+    }
+
+    /** Clutch, height range, depth and intelligence rating: the other four pairs. */
+    @Test
+    void everyOtherMinAboveItsMaxFails() {
+        SpeciesData data = edited(json -> {
+            json.getAsJsonObject("breeding").addProperty("egg_clutch_min", 30);
+            json.getAsJsonObject("growth").addProperty("height_range_min", 7.0);
+            json.getAsJsonObject("fossil").addProperty("depth_min", 80);
+            json.getAsJsonObject("behaviour").addProperty("intelligence_rating_min", 5.0);
+        });
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(4, breaks.size(), breaks.toString());
+        List<String> fields = List.of("breeding.egg_clutch_min", "growth.height_range_min",
+                "fossil.depth_min", "behaviour.intelligence_rating_min");
+        for (String field : fields) {
+            String prefix = "field=" + field + " ";
+            assertTrue(breaks.stream().anyMatch(message -> message.startsWith(prefix)),
+                    field + " in " + breaks);
+        }
+    }
+
+    @Test
+    void hatchSuccessAboveOneFails() {
+        assertOneBreak(with("breeding", "hatch_success", 1.5), "breeding.hatch_success", "1.5");
+        assertOneBreak(with("breeding", "lab_hatch_success", 1.2),
+                "breeding.lab_hatch_success", "1.2");
+    }
+
+    @Test
+    void aNegativeStatFails() {
+        assertOneBreak(with("stats", "attack_damage", -1.0), "stats.attack_damage", "-1.0");
+    }
+
+    @Test
+    void aSpeedOutsideTheSpeciesRangeFails() {
+        assertOneBreak(with("stats", "speed", 2.5), "stats.speed", "2.5");
+        assertOneBreak(with("stats", "speed", 0.01), "stats.speed", "0.01");
+    }
+
+    @Test
+    void aSizeAbove15Fails() {
+        assertOneBreak(with("growth", "base_height_blocks", 15.5),
+                "growth.base_height_blocks", "15.5");
+    }
+
+    @Test
+    void aCathemeralSpeciesNeedsWindows() {
+        assertOneBreak(edited(json -> json.getAsJsonObject("behaviour").remove("sleep_windows")),
+                "behaviour.sleep_windows", "empty");
+    }
+
+    @Test
+    void aDepthPairNeedsBothEnds() {
+        assertOneBreak(edited(json -> json.getAsJsonObject("fossil").remove("depth_max")),
+                "fossil.depth_max", "absent");
+    }
+
+    @Test
+    void theDominanceWeightsSumToOne() {
+        SpeciesData data = edited(json -> json.getAsJsonObject("group")
+                .getAsJsonObject("dominance_weights").addProperty("aggression", 0.3));
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(1, breaks.size(), breaks.toString());
+        assertTrue(breaks.getFirst().startsWith("field=group.dominance_weights value=1.1"),
+                breaks.getFirst());
+    }
+
+    /**
+     * Each weight on its own stays in 0 to 1, so {@code Dominance.compute} keeps its 0 to 1
+     * result: age 2, size -1 and aggression 0 sum to 1 but break the rule twice.
+     */
+    @Test
+    void eachDominanceWeightIsWithinZeroToOne() {
+        SpeciesData data = edited(json -> {
+            JsonObject weights = json.getAsJsonObject("group").getAsJsonObject("dominance_weights");
+            weights.addProperty("age", 2.0);
+            weights.addProperty("size", -1.0);
+            weights.addProperty("aggression", 0.0);
+        });
+        List<String> breaks = SpeciesValidation.ruleBreaks(data);
+        assertEquals(2, breaks.size(), breaks.toString());
+        assertTrue(breaks.contains("field=group.dominance_weights.age value=2.0"
+                + " rule=within 0.0 to 1.0"), breaks.toString());
+        assertTrue(breaks.contains("field=group.dominance_weights.size value=-1.0"
+                + " rule=within 0.0 to 1.0"), breaks.toString());
+    }
+
+    /**
+     * The daily schedule makes one entry per unit of rate per animal each dawn, and the need
+     * ticks divide by the rate: 0, a negative rate and 1e9 each fail, for both rates.
+     */
+    @Test
+    void anEatOrDrinkRateOutsideItsSafetyRangeFails() {
+        for (double rate : new double[] {0D, -1D, 1e9D}) {
+            assertOneBreak(with("carried_over", "eat_rate_per_day", rate),
+                    "carried_over.eat_rate_per_day", String.valueOf(rate));
+            assertOneBreak(with("carried_over", "drink_rate_per_day", rate),
+                    "carried_over.drink_rate_per_day", String.valueOf(rate));
+        }
+    }
+
+    @Test
+    void aRateAboveZeroUpTo100Passes() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "eat_rate_per_day", 100.0)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "drink_rate_per_day", 0.5)));
+    }
+
+    /**
+     * The need ticks kill an animal once its days without food or water reach the maximum, so a
+     * maximum of 0 or below kills every animal of the species at its first need tick.
+     */
+    @Test
+    void aMaxDaysWithoutFoodOrWaterBelowOneFails() {
+        for (int days : new int[] {0, -1}) {
+            assertOneBreak(with("carried_over", "max_days_without_food", days),
+                    "carried_over.max_days_without_food", String.valueOf(days));
+            assertOneBreak(with("carried_over", "max_days_without_water", days),
+                    "carried_over.max_days_without_water", String.valueOf(days));
+        }
+    }
+
+    @Test
+    void aMaxDaysWithoutFoodOrWaterOfOnePasses() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "max_days_without_food", 1)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                with("carried_over", "max_days_without_water", 1)));
+    }
+
+    /**
+     * Every number of the record is finite, wherever it sits, and a non-finite one breaks one
+     * rule only. A file can hold {@code 1e400}, which reads as Infinity; NaN comes only from a
+     * lenient reader or from code, so this test puts it in the parsed tree.
+     */
+    @Test
+    void aNumberThatIsNotFiniteFailsOnce() {
+        SpeciesData infinite = edited(json -> json.getAsJsonObject("carried_over")
+                .add("eat_rate_per_day", JsonParser.parseString("1e400")));
+        assertOneBreak(infinite, "carried_over.eat_rate_per_day", "Infinity");
+        assertOneBreak(with("stats", "speed", Double.NaN), "stats.speed", "NaN");
+        SpeciesData nanPrey = edited(json -> json.getAsJsonObject("diet")
+                .getAsJsonObject("prey_preferences").addProperty("ceratopsidae", Double.NaN));
+        assertOneBreak(nanPrey, "diet.prey_preferences.ceratopsidae", "NaN");
+    }
+
+    @Test
+    void aValidRecordHasNoBreaks() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(SpeciesDataCodecTest.full()));
+    }
+
+    /** A dinosaur with no species record loads with the fallback, so it must pass the rules too. */
+    @Test
+    void theFallbackHasNoBreaks() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(SpeciesData.FALLBACK));
+    }
+}

@@ -1,8 +1,0 @@
-{
-  "diet_id": "gallimimus_diet",
-  "valid_food_items": {
-    "item.minecraft.wheat": 10.0,
-    "item.minecraft.apple": 10.0
-    }
-
-}

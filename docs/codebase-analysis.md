@@ -2923,7 +2923,7 @@ Points for gameplay:
 
 ## 12. Reference mod surveys
 
-Three surveys read other mods for patterns that Nublar can use. A fourth survey checked animation tools and references (12.4). A fifth read a visual and sound overhaul pack and the three client mods that it uses (12.5). Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
+Three surveys read other mods for patterns that Nublar can use. A fourth survey checked animation tools and references (12.4). A fifth read a visual and sound overhaul pack and the three client mods that it uses (12.5). A sixth read an animation library (12.6). A seventh returned to one creature mod after its port to 26.1.2 and read its config library (12.7). Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
 
 The surveys use the same labels as the reports:
 
@@ -3243,6 +3243,31 @@ The main results:
 | 4 | The leg IK foot target keeps the clip's lift, and the kept solver gets guard tests | F2.1 part B | A lifted foot clears a step, and no knee flips at full stretch |
 | 5 | A layer weight returns through its fade when a clip ends early | F2.3 | Head look eases back in after a roar that was cut short |
 | 6 | The glow pass draws only lit quads, if the client profile asks for it | BH.1 | Nothing to see; the glow pass costs less |
+
+### 12.7 Ice and Fire CE and Jupiter review (2026-11-30)
+
+Full report: [Ice and Fire CE and Jupiter review](../reports/Ice%20and%20Fire%20CE%20and%20Jupiter%20review.md).
+
+The review read Ice and Fire CE's master branch at 820ce75 (Minecraft 26.1.2) and Jupiter's main branch at 1d4dfc2 (v2.4.3). Survey 12.1 read Ice and Fire CE at an older commit. This review covers only the 57 commits since, the 26.1.2 port audit and its regression tests, the systems that 12.1 skipped, and the Jupiter config library.
+
+The main results:
+
+- The fault list of the 26.1.2 port was checked against Nublar's code. Three faults are in Nublar and not in the plan: the five machine menus never close, two sauropod neck fossil items point at a missing texture, and the fence wire geometry uses float maths on block coordinates.
+- Nublar does not have the other fault classes of that port: GUI blit calls, text with alpha 0, old post-effect files, missing client recipes.
+- Nublar has one client GameTest. Ice and Fire CE has 6 client tests and 35 server tests, compiled only on request and kept out of the release jar.
+- Jupiter is no replacement for Nublar's TOML configs. Its generated screen for Nublar's files drops number ranges and cannot edit the two fossil piece lists. Nublar's own config screen takes four ideas from it.
+- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 2 Pteranodon.
+- The report gives specifications IF1 to IF7. The lead took every change on 2026-11-30 (D434). The faults are fixed with their packages. Nublar adds no config library: "no new dependencies, only pull the code that would benefit Project Nublar".
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | Machine menus check the block and the distance | Machine packages, BH.1 | A machine screen closes when the machine is broken or the player walks away |
+| 2 | Rename two textures and test every asset reference | F1.1, BH.1 | No fossil item shows the missing texture |
+| 3 | One act per click on any part, tested through the real click path | F2.1 | A right-click on a carcass's tail harvests once |
+| 4 | Client checks for item icons, machine screens and each species | BH.1 | A blank screen or purple icon is found before the lead plays |
+| 5 | Biome groups take optional common tags, and a test fails on an empty group | F1.1 | A biome from another mod joins the right fossil group |
 
 ---
 

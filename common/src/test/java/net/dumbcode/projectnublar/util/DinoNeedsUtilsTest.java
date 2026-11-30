@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.util;
 
+import java.util.Map;
+import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,12 +9,29 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The hunger lines and the days-without-water count. The lead's lines (2026-10-27): an animal wants food below 75 %
- * hunger and stops eating above 90 %, on a 100-point bar.
+ * The hunger lines, the days-without-water count and the diet test. The lead's lines
+ * (2026-10-27): an animal wants food below 75 % hunger and stops eating above 90 %, on a
+ * 100-point bar.
  */
 class DinoNeedsUtilsTest {
 
     private static final float MAX_HUNGER = 100F;
+    private static final String BEEF = "item.minecraft.beef";
+    private static final String WHEAT = "item.minecraft.wheat";
+
+    @Test
+    void anAnimalWithoutADietEatsNothing() {
+        // A reload can take a live animal's diet away (a removed diet file, or the fallback
+        // record): Eat must stop, not throw in the brain tick.
+        assertFalse(DinoNeedsUtils.inDiet(null, BEEF));
+    }
+
+    @Test
+    void anAnimalEatsOnlyTheFoodOfItsDiet() {
+        DinoDietData carnivore = new DinoDietData("projectnublar:velociraptor", Map.of(BEEF, 5.0D));
+        assertTrue(DinoNeedsUtils.inDiet(carnivore, BEEF));
+        assertFalse(DinoNeedsUtils.inDiet(carnivore, WHEAT));
+    }
 
     @Test
     void anAnimalWantsFoodBelowTheLowLine() {
