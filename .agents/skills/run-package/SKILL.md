@@ -27,7 +27,7 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - Lane 2 package: run `codex exec "<implementer prompt>"` as a background command and wait for it to exit. Its last message is the implementer's report.
 - Before every `codex` command, set `TEMP` and `TMP` to a small folder outside `AppData\Local\Temp` (on the lead's PC: `%USERPROFILE%\.cache\codex-tmp`), and set `JAVA_HOME` to the JDK 25 root. With a large Temp folder the Codex sandbox setup stalls and no command starts.
 - Codex compiles in its sandbox only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root. Both are in the lead's user Codex config, not in this repository.
-- Routine tasks (recipes, language lines, generated data): Sonnet in lane 1, `codex exec -m gpt-6.2-sol` in lane 2.
+- Routine tasks (recipes, language lines, generated data, docs): Opus in lane 1, `codex exec -m gpt-6.2-sol` in lane 2. Sonnet never writes a task: it researches and runs suites.
 - Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
 - A fresh Opus subagent reviews every task.
 - Fixes go back to the builder. For Codex: `codex exec resume --last "<findings>"`.
@@ -35,7 +35,7 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 
 ## Art and side work
 - Art: for an agent-made art row, put what there is to look at in one folder: client GameTest screenshots (see "Agent playtest"), and still frames of the clip previews, cut with ffmpeg once the lead has agreed to it. A fresh Opus subagent looks at them. Its notes join the one fix pass. With nothing to look at, send the row to the lead's check in game. Motion and sound are the lead's to check.
-- Side work: while waiting for the lead, give Sonnet the next item of the side list on its own branch. A fresh Opus reviews it. Add it to the next decisions list.
+- Side work: while waiting for the lead, give an Opus subagent the next item of the side list on its own branch. A fresh Opus reviews it. Add it to the next decisions list.
 - Milestone: before a milestone gate, an Opus subagent scans the specs, the backlog and the Art list for lines that disagree, and adds them to the decisions list.
 - Milestone: then run "Agent playtest" on the exit gate's lines before the tester plays the gate.
 

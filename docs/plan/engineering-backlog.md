@@ -534,14 +534,13 @@ Check on that day the current stable versions. Write them with dates and URLs in
 
 **In game:** no new gameplay. A server owner changes a balance number in one TOML file or a species value in a data pack, and the change applies on both loaders. `/reload` applies species changes. A disabled system costs nothing per tick, and old worlds still load.
 
-- **Today in the code:** every dinosaur's stamina maximum is 0 because of a key mismatch. This package removes both keys.
-
 #### In scope: config files
 
 - Three TOML configs: common, server, client.
 - `config/projectnublar-common.toml` holds every global balance number unless a package names the server or client file.
   - Sections: `features`, `fossils`, `processor`, `sequencer`, `editing`, `incubation`, `power`, `fences`, `needs`, `breeding`, `vehicles`, `ai`, `detection`, `vanilla`, `worldgen`.
 - The server config holds scan intervals, size caps and fast-path switches (BH.1). Scan intervals and size caps live there from day one.
+- `processor.base_run_time_ticks` is in the server config, so every client gets the server's value and the progress bar is correct.
 - The client config holds the hover-box switch (F1.10) and the low-effects switches (BH.1, F2.3).
 - Forge Config API Port loads TOML on Fabric. NeoForge's config loads it on NeoForge. `J/config/NublarConfig` wraps both with typed getters.
 
@@ -559,7 +558,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 
 - `J/api/dinosaur/SpeciesData` loads from `data/projectnublar/species/<species>.json` through one reload listener on both loaders.
 - `SpeciesData` replaces `config/dinosaurs/*_config.json` and `DinoBehaviourData`. Remove `default_stamina` and `default_energy_capacity`.
-- Id redirects for renamed species and genes, so old saves load.
+- Id redirects for renamed species and genes, so old saves load. The redirects cover DNA items and living animals. Drive keys, saved entities and species-named blocks and items get redirects when a species is renamed.
 - The join sync sends the client only a projection of species data: size, name, variants.
 
 **Fields:**
@@ -569,7 +568,8 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - walk speed, run speed and the walk-to-run switch speed, in blocks per second (F2.3): value open, lead decides
 - `group_size_min`/`max`, `egg_clutch_min`/`max`, `hatch_success` (nest), `lab_hatch_success` (lab egg), `growth_days`
 - `base_height_blocks`, `height_range_min`/`max`, `gender_size_weights`, `incubation_minutes` (30 for every species in Beta)
-- `diet` tag id, `prey_preferences` (clade to weight)
+- `diet` tag id
+- three prey lists: `prey_preferences` (clade to weight), `avoids` (clades) and `never_attacks` (clades). A clade is in one list at most.
 - `fossil_set` id, `amber_weight`, `biomes` (biome tag to percent), `period`, optional `depth_min`/`max`. A species with no depth pair takes a default band from `period`.
 - `egg_model`: the asset repo egg model of the species (F1.9)
 - `variants` (F2.2)
@@ -588,6 +588,9 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - `risk_behaviours`: stress threshold −20, activity window flipped, group-averse (maximum group 1), aggression +30 %.
 - a tracking range in chunks (proposal, lead decides): 8 for Gallimimus, Velociraptor, Dilophosaurus. 10 for Tyrannosaurus, Triceratops. 12 for Brachiosaurus. All use 10 today.
 - `attack_reach` in blocks, for the hit tick
+- Four fields wait for their packages and are not in the M0.B00 files: `flee_list` (F2.6), `reach_band` (F2.4), `idle_weights` (F2.0) and `risk_behaviours` (F1.5, as TOML).
+- Each species file has a `carried_over` block. It holds the values of the 1.20.1 species config under their old keys, until the package that reads each value moves it.
+- A new animal starts at its full `max_health`.
 
 **Per-species values:**
 
@@ -630,13 +633,11 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - An unknown field or a value that breaks a value rule fails loudly at load. The log names the file, the field, the value and the rule.
 - Value rules after the codec decode:
   - Each `_min` ≤ its `_max`.
-  - Eye height ≤ body height.
   - Sizes 0.01 to 15 blocks.
   - No negative stat.
   - Speeds inside a species-wide range.
   - `hatch_success` 0 to 1.
-- A broken file logs one line, and the game leaves that species out.
-- A load error names the bad file. Today the message prints `{}` because of string concatenation with SLF4J placeholders (`BehaviourDataReloadListener.java:107,112`).
+- A broken file logs one line that names the file. Its species takes the values of the mod's built-in file.
 - A summoned dinosaur with no species record loads with one fallback record. The log names the species once.
 - The package note keeps a table of species keys and the package that reads each. A key with no reader carries "planned: <wp-id>".
 
@@ -675,7 +676,8 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - `grep -r "DinoBehaviourData" common/src` returns nothing.
 - A recipe with the data-load condition does not load while its switch is false, on both loaders.
 - A save with an old species id loads through a redirect.
-- A broken species file logs a message that names the file.
+- A broken species file in a data pack logs a message that names the file, and its animals have the values of the built-in file.
+- A dinosaur keeps its day count and its dead state through a relog and a chunk reload: no extra day without food is counted, and a dead animal stays dead.
 - Unit test: `group_size_min` above `group_size_max` fails, and the log names file, field, value and rule.
 - Unit test: every codec field has a row in the species key table.
 - A summoned dinosaur with no record loads with the fallback record and one log line, on both loaders.
@@ -1207,6 +1209,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 - The base, drum and lid cap are cubes of the root bone `FossilProcessor`.
 - All three filters have a durability of 100.
+- The Processor uses its water in steps. At a very short run time the tank can go below zero, or a paid run can stall. This package corrects it.
 - `1.20.1-ai` applies the filter as a cut, not a boost: tube DNA = yield × filter factor (iron 0.25, gold 0.5, diamond 1.0) × wear (1.0 new to 0.25 worn), floored to a whole percent. The lead's playtest of 2026-10-24 found the low tubes that this gives. The boost in "Numbers" (D257) replaces it.
 
 **Changed since last review:** Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots.
@@ -4710,6 +4713,8 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - **Calls.** Dinosaurs call to warn, gather and threaten.
 - **Pack hunts.** A Velociraptor pack picks one prey, surrounds it and attacks together.
 - **Nests.** A calm pair builds a nest from local blocks and lays eggs. Adults guard the nest and the young.
+
+- **Today in the code:** a herd's capacity is set when the herd forms. A `/reload` that changes `group_size_max` does not reach existing herds. This package corrects it.
 
 #### Not in Beta
 
