@@ -74,6 +74,8 @@ public final class GameTestInit {
                 () -> DinosaurSaveGameTests::dayCountSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("starveddinosaurstaysdeadaftersaveandload",
                 () -> DinosaurSaveGameTests::starvedDinosaurStaysDeadAfterSaveAndLoad);
+        TEST_FUNCTIONS.register("needtimesandcountssurvivesaveandload",
+                () -> DinosaurSaveGameTests::needTimesAndCountsSurviveSaveAndLoad);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",

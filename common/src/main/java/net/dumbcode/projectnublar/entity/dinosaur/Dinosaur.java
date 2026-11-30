@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
@@ -203,6 +204,36 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * without it (saved before this key, or from {@code /summon}) reads day 0, as before the key.
      */
     private static final String DAY_COUNT_KEY = "day_count";
+    /**
+     * Save keys of {@link #hungerSchedule} and {@link #thirstSchedule}: the times of day, in
+     * ticks, of the hunger and thirst ticks left today, so after a load on the same day the animal
+     * gets hungry and thirsty at the same times. Written always, also when empty. A missing list,
+     * or one that {@link #NEED_TIMES_CODEC} refuses, loads as empty.
+     */
+    private static final String HUNGER_TIMES_KEY = "hunger_times";
+    private static final String THIRST_TIMES_KEY = "thirst_times";
+    /**
+     * Save keys of the days without food and without water: the memories
+     * {@code DAYS_SINCE_LAST_FED} and {@code DAYS_SINCE_LAST_DRANK}, which have no codec, so an
+     * unfed animal starves on its day through a load. Written only while the memory is present.
+     * A missing key or a negative value loads as no count.
+     */
+    private static final String DAYS_WITHOUT_FOOD_KEY = "days_without_food";
+    private static final String DAYS_WITHOUT_WATER_KEY = "days_without_water";
+    /**
+     * The most hunger or thirst times a save may hold: a species eats and drinks at most 100
+     * times a day, and its day has one time less than that.
+     */
+    private static final int MAX_NEED_TIMES = 100;
+    /** {@link #loadedDaysWithoutFood} or {@link #loadedDaysWithoutWater} with no count loaded. */
+    private static final int NO_COUNT = -1;
+    /**
+     * Codec of {@link #HUNGER_TIMES_KEY} and {@link #THIRST_TIMES_KEY}: a list of at most
+     * {@link #MAX_NEED_TIMES} times of day, each from 0 to {@link #DAY_LENGTH} - 1. It refuses a
+     * longer list, or one with a time outside a day, as a whole: such a list gives no times.
+     */
+    private static final Codec<List<Long>> NEED_TIMES_CODEC =
+            Codec.LONG.listOf().validate(Dinosaur::checkNeedTimes);
 
     // Need bars and scores (in DinoNeedsUtils until 26.2, in the same order).
     public static final EntityDataAccessor<Float> HUNGER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
@@ -302,6 +333,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private boolean hungerFromSave;
     private boolean thirstFromSave;
     private boolean staminaFromSave;
+    /**
+     * Server: the days without food and without water that the loaded data held
+     * ({@link #DAYS_WITHOUT_FOOD_KEY}, {@link #DAYS_WITHOUT_WATER_KEY}), or {@link #NO_COUNT}. The
+     * first server tick sets the memories from them ({@link #restoreNeedCounts}). Not saved.
+     */
+    private int loadedDaysWithoutFood = NO_COUNT;
+    private int loadedDaysWithoutWater = NO_COUNT;
     public  DinosaurPart head;
     public @Nullable Vec3 headBonePos;
     private int staminaDrainTick;
@@ -500,7 +538,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * Any animal's hunger, thirst and stamina that its data did not hold start full
      * ({@link #fillNeedBars}), unless an egg hatch set them ({@link #setStartingNeeds}):
      * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
-     * first new day.
+     * first new day. Last, the days without food and water that the loaded data held become the
+     * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
+     * them.
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
@@ -517,6 +557,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
         if (!this.startingNeedsSet) {
             this.fillNeedBars();
+        }
+        this.restoreNeedCounts();
+    }
+
+    /**
+     * Sets each count of days without food or water that the loaded data held
+     * ({@link #loadedDaysWithoutFood}, {@link #loadedDaysWithoutWater}): its memory, which the new
+     * day counts on from, and its field, which the hunger and thirst ticks of the day read.
+     */
+    private void restoreNeedCounts() {
+        if (this.loadedDaysWithoutFood != NO_COUNT) {
+            BrainUtil.setMemory(this, MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get(),
+                    this.loadedDaysWithoutFood);
+            this.daysSincelastAte = this.loadedDaysWithoutFood;
+        }
+        if (this.loadedDaysWithoutWater != NO_COUNT) {
+            BrainUtil.setMemory(this, MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get(),
+                    this.loadedDaysWithoutWater);
+            this.daysSincelastDrink = this.loadedDaysWithoutWater;
         }
     }
 
@@ -704,6 +763,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         output.putFloat(THIRST_BAR_KEY, this.entityData.get(THIRST));
         output.putFloat(STAMINA_BAR_KEY, this.entityData.get(STAMINA));
         output.putInt(DAY_COUNT_KEY, this.cachedDayTime);
+        output.store(HUNGER_TIMES_KEY, NEED_TIMES_CODEC, this.hungerSchedule);
+        output.store(THIRST_TIMES_KEY, NEED_TIMES_CODEC, this.thirstSchedule);
+        this.saveNeedCount(output, DAYS_WITHOUT_FOOD_KEY,
+                MemoryModuleTypeInit.DAYS_SINCE_LAST_FED.get());
+        this.saveNeedCount(output, DAYS_WITHOUT_WATER_KEY,
+                MemoryModuleTypeInit.DAYS_SINCE_LAST_DRANK.get());
         output.putFloat("social_bar", this.entityData.get(SOCIAL));
         output.putFloat("trust_threshold", this.entityData.get(TAMING_SCORE));
         output.putFloat("dino_vision", this.entityData.get(VISION));
@@ -748,6 +813,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(STAMINA, input.getFloatOr(STAMINA_BAR_KEY, 0F));
         // One new day runs at the first tick if the world day differs, however many dawns passed.
         this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, 0);
+        readNeedTimes(input, HUNGER_TIMES_KEY, this.hungerSchedule);
+        readNeedTimes(input, THIRST_TIMES_KEY, this.thirstSchedule);
+        this.loadedDaysWithoutFood = readNeedCount(input, DAYS_WITHOUT_FOOD_KEY);
+        this.loadedDaysWithoutWater = readNeedCount(input, DAYS_WITHOUT_WATER_KEY);
         this.entityData.set(SOCIAL, input.getFloatOr("social_bar", 0F));
         // TODO(BUG): all four age flags are read from "baby_age_boolean"; the dedicated
         // juvenile/sub_adult/adult keys are written in addAdditionalSaveData but never read.
@@ -780,6 +849,46 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(DINO_MATE, input.read("mate_uuid", UUIDUtil.CODEC));
         this.entityData.set(DINO_FAMILY_UUID, input.read("family_uuid", UUIDUtil.CODEC));
 
+    }
+
+    /** Saves the count of {@code memory} under {@code key}, only while the memory is present. */
+    private void saveNeedCount(ValueOutput output, String key, MemoryModuleType<Integer> memory) {
+        Integer days = BrainUtil.getMemory(this, memory);
+        if (days != null) {
+            output.putInt(key, days);
+        }
+    }
+
+    /**
+     * Replaces the content of {@code times} with the list under {@code key}: empty when the key
+     * is missing or {@link #NEED_TIMES_CODEC} refuses the list.
+     */
+    private static void readNeedTimes(ValueInput input, String key, List<Long> times) {
+        times.clear();
+        input.read(key, NEED_TIMES_CODEC).ifPresent(times::addAll);
+    }
+
+    /** The count under {@code key}, or {@link #NO_COUNT} for a missing key or a negative value. */
+    private static int readNeedCount(ValueInput input, String key) {
+        int days = input.getIntOr(key, NO_COUNT);
+        return days < 0 ? NO_COUNT : days;
+    }
+
+    /**
+     * Accepts need times that a save may hold ({@link #NEED_TIMES_CODEC}): at most
+     * {@link #MAX_NEED_TIMES} of them, each a time of day from 0 to {@link #DAY_LENGTH} - 1.
+     */
+    private static DataResult<List<Long>> checkNeedTimes(List<Long> times) {
+        if (times.size() > MAX_NEED_TIMES) {
+            return DataResult.error(() -> times.size() + " need times, more than "
+                    + MAX_NEED_TIMES);
+        }
+        for (long time : times) {
+            if (time < 0 || time >= DAY_LENGTH) {
+                return DataResult.error(() -> "need time " + time + " is not a time of day");
+            }
+        }
+        return DataResult.success(times);
     }
 
     public void setHeadPositon(Vec3 worldPos){
@@ -1289,7 +1398,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Day rollover: bumps the days-without-food/water counters, resets the daily memories,
      * applies one hunger/thirst tick, and rolls a fresh random hunger/thirst schedule inside the
-     * species' active hours.
+     * species' active hours. The new schedule replaces any times left from an earlier day, as a
+     * save loaded on a later day holds them; an animal that ticked all day used its times before
+     * dawn.
      */
     private void processNewDay() {
         boolean eatenToday = Boolean.TRUE.equals(BrainUtil.getMemory(this, MemoryModuleTypeInit.EATEN_TODAY.get()));
@@ -1331,6 +1442,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         Random random = new Random();
 
+        hungerSchedule.clear();
+        thirstSchedule.clear();
         for (int i = 0; i < needs.eatRatePerDay() - 1; i++) {
             long hungerTime = random.nextInt((int)activeStart,(int) activeEnd);
             hungerSchedule.add(hungerTime);
