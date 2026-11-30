@@ -1,0 +1,279 @@
+package net.dumbcode.projectnublar.machine;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import net.dumbcode.projectnublar.machine.layout.MachineLayout;
+import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.machine.layout.SlotRole;
+import net.minecraft.core.Vec3i;
+
+/**
+ * Everything the framework needs to know about one machine: its footprint, its parts, its slot
+ * layout, its upgrade slots, its energy buffer, the issues it can raise and its sounds.
+ * <p>
+ * Build one only with {@link #builder(String)}. Later framework tasks add components with
+ * defaults, so a direct call of the canonical constructor breaks when they do. The constructor
+ * checks the same rules either way.
+ * <p>
+ * The footprint is {@code rows} high, {@code columns} wide and {@code depth} deep. Cell 0 is the
+ * master; cell {@code (d * columns + c) * rows + r} is {@code r} rows up, {@code c} columns to the
+ * counter-clockwise side of the facing and {@code d} cells to the back.
+ *
+ * @param name             the machine's name; its block id is {@code <name>}
+ * @param rows             the footprint height in blocks
+ * @param columns          the footprint width in blocks
+ * @param depth            the footprint depth in blocks
+ * @param parts            the parts in placing order; part 0 places the machine
+ * @param layout           the slot layout
+ * @param upgrades         the upgrade slots
+ * @param energyCapacityFe the energy buffer size in FE
+ * @param raisedIssues     the issue bits that this machine can raise, one bit per
+ *                         {@code MachineIssue}
+ * @param sounds           the work loop sounds
+ */
+public record MachineDefinition(String name, int rows, int columns, int depth,
+        List<MachinePart> parts, MachineLayout layout, List<UpgradeSlot> upgrades,
+        int energyCapacityFe, int raisedIssues, MachineSounds sounds) {
+    /** The most parts a machine can have; the master block state holds one bit per part. */
+    public static final int MAX_PARTS = 5;
+    /** The most cells a footprint can have; a part block state holds the cell index. */
+    public static final int MAX_CELLS = 12;
+    /** The most upgrade slots a machine can have. */
+    public static final int MAX_UPGRADES = 3;
+
+    /**
+     * Copies the lists and checks the rules.
+     *
+     * @throws IllegalArgumentException that names the machine, when it does not have 1 to 5
+     *                                  parts, part 0 needs a part, a part needs a part that is
+     *                                  not before it, the footprint is not 1 to 12 cells, it has
+     *                                  more than 3 upgrade slots, an upgrade slot is not an
+     *                                  {@code ENVIRONMENT} entry of the layout, or the energy
+     *                                  buffer is below 0
+     */
+    public MachineDefinition {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(layout, "layout");
+        Objects.requireNonNull(sounds, "sounds");
+        parts = List.copyOf(parts);
+        upgrades = List.copyOf(upgrades);
+        checkFootprint(name, rows, columns, depth);
+        checkParts(name, parts);
+        checkUpgrades(name, upgrades, layout);
+        if (energyCapacityFe < 0) {
+            throw new IllegalArgumentException(
+                    "machine " + name + ": energy buffer " + energyCapacityFe + " FE is below 0");
+        }
+    }
+
+    /**
+     * Starts a definition with a 1 × 1 × 1 footprint, no parts, an empty layout of the same name,
+     * no upgrade slots, no energy buffer, no issues and no sounds.
+     *
+     * @param name the machine's name
+     * @return a new builder
+     */
+    public static Builder builder(String name) {
+        return new Builder(name);
+    }
+
+    private static void checkFootprint(String name, int rows, int columns, int depth) {
+        long cells = (long) rows * columns * depth;
+        if (rows < 1 || columns < 1 || depth < 1 || cells > MAX_CELLS) {
+            throw new IllegalArgumentException("machine " + name + ": footprint " + rows + " x "
+                    + columns + " x " + depth + "; a machine has 1 to " + MAX_CELLS + " cells");
+        }
+    }
+
+    private static void checkParts(String name, List<MachinePart> parts) {
+        if (parts.isEmpty() || parts.size() > MAX_PARTS) {
+            throw new IllegalArgumentException("machine " + name + ": " + parts.size()
+                    + " parts; a machine has 1 to " + MAX_PARTS);
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            MachinePart part = parts.get(i);
+            int earlierParts = (1 << i) - 1;
+            if ((part.requiresMask() & ~earlierParts) != 0) {
+                throw new IllegalArgumentException("machine " + name + ": part " + i + " ("
+                        + part.name() + ") needs parts "
+                        + Integer.toBinaryString(part.requiresMask())
+                        + "; a part needs only parts with a lower index, and part 0 needs none");
+            }
+        }
+    }
+
+    private static void checkUpgrades(String name, List<UpgradeSlot> upgrades,
+            MachineLayout layout) {
+        if (upgrades.size() > MAX_UPGRADES) {
+            throw new IllegalArgumentException("machine " + name + ": " + upgrades.size()
+                    + " upgrade slots; a machine has at most " + MAX_UPGRADES);
+        }
+        List<SlotEntry> slots = layout.slots();
+        for (UpgradeSlot upgrade : upgrades) {
+            int slot = upgrade.slot();
+            boolean inLayout = slot >= 0 && slot < slots.size();
+            if (!inLayout || slots.get(slot).role() != SlotRole.ENVIRONMENT) {
+                throw new IllegalArgumentException("machine " + name + ": upgrade "
+                        + upgrade.name() + " uses slot " + slot + ", which is not an "
+                        + SlotRole.ENVIRONMENT + " entry of layout " + layout.name());
+            }
+        }
+    }
+
+    /** Returns the number of cells in the footprint: {@code rows * columns * depth}. */
+    public int cellCount() {
+        return this.rows * this.columns * this.depth;
+    }
+
+    /**
+     * Returns where a cell sits from the master, in cells, for any facing: x counts columns to
+     * the counter-clockwise side of the facing, y counts rows up and z counts cells to the back.
+     *
+     * @param cell the cell index, from 0 (the master) to {@code cellCount() - 1}
+     * @return the cell's offset; {@link Vec3i#ZERO} for cell 0
+     * @throws IndexOutOfBoundsException when the cell is not in the footprint
+     */
+    public Vec3i cellOffset(int cell) {
+        Objects.checkIndex(cell, cellCount());
+        int row = cell % this.rows;
+        int column = (cell / this.rows) % this.columns;
+        int back = cell / (this.rows * this.columns);
+        return new Vec3i(column, row, back);
+    }
+
+    /** Returns the parts mask of a finished machine: one set bit per part. */
+    public int fullPartsMask() {
+        return (1 << this.parts.size()) - 1;
+    }
+
+    /** Builds a {@link MachineDefinition}. A builder can build more than one definition. */
+    public static final class Builder {
+        private final String name;
+        private final List<MachinePart> parts = new ArrayList<>();
+        private final List<UpgradeSlot> upgrades = new ArrayList<>();
+        private int rows = 1;
+        private int columns = 1;
+        private int depth = 1;
+        private MachineLayout layout;
+        private int energyCapacityFe;
+        private int raisedIssues;
+        private MachineSounds sounds = MachineSounds.NONE;
+
+        private Builder(String name) {
+            this.name = Objects.requireNonNull(name, "name");
+            this.layout = MachineLayout.builder(name).build();
+        }
+
+        /**
+         * Sets the footprint height.
+         *
+         * @param rows the height in blocks
+         * @return this builder
+         */
+        public Builder rows(int rows) {
+            this.rows = rows;
+            return this;
+        }
+
+        /**
+         * Sets the footprint width.
+         *
+         * @param columns the width in blocks
+         * @return this builder
+         */
+        public Builder columns(int columns) {
+            this.columns = columns;
+            return this;
+        }
+
+        /**
+         * Sets the footprint depth.
+         *
+         * @param depth the depth in blocks
+         * @return this builder
+         */
+        public Builder depth(int depth) {
+            this.depth = depth;
+            return this;
+        }
+
+        /**
+         * Adds the next part. The first part added is part 0.
+         *
+         * @param part the part
+         * @return this builder
+         */
+        public Builder part(MachinePart part) {
+            this.parts.add(Objects.requireNonNull(part, "part"));
+            return this;
+        }
+
+        /**
+         * Sets the slot layout.
+         *
+         * @param layout the layout
+         * @return this builder
+         */
+        public Builder layout(MachineLayout layout) {
+            this.layout = Objects.requireNonNull(layout, "layout");
+            return this;
+        }
+
+        /**
+         * Adds an upgrade slot.
+         *
+         * @param upgrade the upgrade slot
+         * @return this builder
+         */
+        public Builder upgrade(UpgradeSlot upgrade) {
+            this.upgrades.add(Objects.requireNonNull(upgrade, "upgrade"));
+            return this;
+        }
+
+        /**
+         * Sets the energy buffer size.
+         *
+         * @param energyCapacityFe the size in FE
+         * @return this builder
+         */
+        public Builder energyCapacityFe(int energyCapacityFe) {
+            this.energyCapacityFe = energyCapacityFe;
+            return this;
+        }
+
+        /**
+         * Sets the issue bits that this machine can raise.
+         *
+         * @param raisedIssues one bit per {@code MachineIssue}
+         * @return this builder
+         */
+        public Builder raisedIssues(int raisedIssues) {
+            this.raisedIssues = raisedIssues;
+            return this;
+        }
+
+        /**
+         * Sets the work loop sounds.
+         *
+         * @param sounds the sounds
+         * @return this builder
+         */
+        public Builder sounds(MachineSounds sounds) {
+            this.sounds = Objects.requireNonNull(sounds, "sounds");
+            return this;
+        }
+
+        /**
+         * Builds the definition.
+         *
+         * @return the definition
+         * @throws IllegalArgumentException when a rule of the record is broken
+         */
+        public MachineDefinition build() {
+            return new MachineDefinition(this.name, this.rows, this.columns, this.depth,
+                    this.parts, this.layout, this.upgrades, this.energyCapacityFe,
+                    this.raisedIssues, this.sounds);
+        }
+    }
+}
