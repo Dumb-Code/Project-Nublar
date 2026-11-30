@@ -1892,7 +1892,7 @@ Matches video 11:12-11:33.
 
 Matches video 11:38-12:33.
 
-- [ ] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left.
+- [ ] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left. The small marks at the top-left of the screen art stay as painted (D479).
 - [ ] Left column: a slim bone-meal gauge that fills as bone meal goes in, the bone meal slot, the syringe slot.
 - [ ] Centre: a large egg picture with progress lines.
 - [ ] Right column: the egg output and the empty syringe output.
@@ -2519,7 +2519,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - [ ] Cross-machine tabs: a screen shows a tab for every machine on the same conduit or generator network (F1.11).
   - A tab switch keeps the screen open.
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
-  - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457).
+  - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
 - [ ] Tab position: a row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs (D456).
 - [ ] The green status bar sits outside the left edge of every machine screen (D455).
   - The green height is the stored energy. A red tick at the top shows that the machine runs.
@@ -2571,7 +2571,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - The panel draws an agent-made nine-slice frame sprite in the Sequencer style, not a code-drawn plate. The bars and the text sit on it. The bar track and the bar fill are sprites too (D310, D459).
   - The panel shows within `status_display.range` blocks of the player (client config, default 8).
   - A client key and the client switch `status_display.enabled` turn the panels off and on. The switch changes only the view of that player. The key has no default binding (D464).
-- [ ] A power symbol shows whether a machine has power, with one look for powered and one for unpowered. The machine itself shows the same symbol as the panel dot.
+- [ ] A power symbol shows whether a machine has power, with one look for powered and one for unpowered. It shows as the dot on the status panel only, not on the machine body (D476).
   - An agent makes the two icons (D310, D458). The unpowered icon has another shape, not only another colour (D354).
 - [ ] Machine sound helper: each machine registers its own sound events per state (start, working loop, finished, power-down, plus its own extras).
   - The framework plays no shared sound of its own: no sound for a placed part, an installed upgrade, a power loss or a power return. The base part plays the normal block place sound (D462).
@@ -4822,6 +4822,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - **Fit box:** the larger of hitbox and visible model width and height, times growth scale, margin 0 per side (Gallimimus 1.25 wide). Model length is not in it.
 - **Hitbox:** Gallimimus 1.2 × 2.6. Others unchanged. Part A replaces the box with the 0.80 × 2.39 movement box.
 - A member outside the area walks to its spot at 1.2.
+- **On arrival:** at the end of a journey, the members close up to their slot spacing around the leader (D478).
 
 ##### Paths and stuck
 
@@ -5094,6 +5095,7 @@ GameTests on both loaders, in common code.
 
 - A dinosaur of whole-number width advances through every node.
 - A Gallimimus walks under a 3-high canopy.
+- After a journey ends, every member of a five-animal Gallimimus herd stands at its slot spacing around the leader, within a margin the task plan sets (D478).
 - A Brachiosaurus that turns round in a pen steps through the turn. No species spins on the spot with still legs (D346).
 - A 20-animal herd passes a 2-wide corridor in single file and regroups.
 - A growing animal next to a fence never clips into it.
@@ -5788,6 +5790,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - A redstone signal cuts a section, and a Tyrannosaurus near it breaks it.
 - A dedicated server runs the paddock with no client class errors.
 - A wire stays visible while its span is on screen and both posts are off screen.
+- A wire row shows its two strands and no diagonal line between them, in every cell (M0 gate playtest finding 1, D477). The task finds the cause and compares the look with the 1.12.2 fence.
 - A still paddock of 60 posts submits no block-entity renders per frame.
 - A player who walks up to a paddock sees every wire and every broken wire.
 - `grep -r "allNeedsAtZero" common/src` returns nothing. A starving Velociraptor with prey outside does not walk to the fence.
@@ -7793,6 +7796,11 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D472 | BH.1, BH.2 | Does the rule of 2026-11-29 (no checks with other mods) also drop the agent-run optimization-mod test matrix of BH.1? | Answered 2026-11-30 (lead): drop the whole matrix. No agent, tester or lead runs Nublar beside another mod. This replaces the matrix rows of D363, D418, D419, D420, D421, D423 and D424 | Answered |
 | D473 | F1.1, Art list | An artist draws real Poor fossil files later. Do they replace the agent-made Poor look? | Answered 2026-11-30 (lead): yes. The Art list row stays open for the artist | Answered |
 | D474 | F1.3, F1.4, F1.7, F1.8, Art list | Each machine shows a dark texture with no power, but no Art list row asks for one. Who makes the four dark textures? | Answered 2026-11-30 (lead): an agent, by code from each machine's own texture: darker, with lamps and screens off. The lead checks each in game | Answered |
+| D475 | F1.10 | A far tab differs from a closed tab only by a grey tint, against D354 (no colour is the only cue). Does it need more? | Answered 2026-11-30 (lead), from mock-ups: the far tab is grey and sits 3 px lower than the other tabs. No new art | Answered |
+| D476 | F1.10 | Does the power symbol also show on the machine body, and where? | Answered 2026-11-30 (lead), from mock-ups: no. It shows as the status panel dot only | Answered |
+| D477 | F3.1 | M0 gate playtest finding 1: each fence wire row shows a diagonal line between its two strands. Where does the fix go? | Answered 2026-11-30 (lead), from the playtest picture: F3.1 | Answered |
+| D478 | F2.5 | M0 gate playtest finding 6: the rear animals of an arrived herd stop 6 to 11 blocks behind the leader. Should the herd close up? | Answered 2026-11-30 (lead), from the playtest picture: yes. On arrival the members close up to their slot spacing | Answered |
+| D479 | F1.7 | M0 gate playtest finding 8: small marks at the top-left of the Egg Printer screen art, and no title. What happens? | Answered 2026-11-30 (lead), from the playtest picture: keep the marks | Answered |
 
 ---
 
@@ -7912,4 +7920,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
-- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures.
+- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks.

@@ -1255,7 +1255,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - **Tabs.** Tabs link the screens of linked machines. Linked machines are all machines on one conduit or generator network. The screen stays open on a switch.
 - **Tab icons.** Bone (Processor), DNA (Sequencer), egg (Egg Printer), nest (Incubator). Each has an active and an inactive look. The 8 tab sprites exist in the assets repo.
 - **Tab position.** A row of tabs along the top-left outside edge, in chain order, like vanilla creative tabs.
-- **Far tab.** A linked machine more than 8 blocks away has an inactive tab with the tooltip "Too far".
+- **Far tab.** A linked machine more than 8 blocks away has an inactive tab with the tooltip "Too far". The tab is grey and sits a little lower than the other tabs, so colour is not the only cue.
 - **Status bar.** The green bar outside the left edge of every machine screen (video 1:07, 2:53, 11:38, 12:50). The green height is the stored energy. A red tick at the top shows that the machine runs.
 - **Vanilla behaviour.** The world behind darkens like vanilla screens. Screens survive a window resize. Shift-click works.
 - **Hover box.** Looking at a machine for a quarter second shows a small box near the crosshair, for example "Working 42 %" or the fault. It also lists the installed upgrades. The box has a Nublar frame in the Sequencer style, not the vanilla tooltip frame.
@@ -1265,7 +1265,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
   - The panel has a Nublar frame in the Sequencer style. The bars and the text sit on it.
   - The panel shows within 8 blocks of the player. The range is a client config value.
   - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player. The key has no default binding.
-- **Power symbol.** The machine itself shows the same powered or unpowered symbol as the panel dot. The two icons differ in shape, not only in colour.
+- **Power symbol.** The status panel above the machine shows a powered or unpowered dot. The machine body shows no symbol. The two icons differ in shape, not only in colour.
 - **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites in the Sequencer style: slanted cyan and dark-blue bars.
   - A button takes the 45° tab shape of the Sequencer frame, or 45° cut corners. No widget has round ends.
   - Until that art exists, sliders and dropdown arrows use the vanilla 26.2 sprites, and buttons and text boxes use plain code-drawn frames.
