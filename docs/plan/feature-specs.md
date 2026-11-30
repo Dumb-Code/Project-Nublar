@@ -96,7 +96,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 | Pristine | 4 | 30% |
 
 - All weights and yields are config values.
-- An agent makes the Poor look by code, from the Fragmented and Common looks. The lead checks it in game.
+- An agent makes the Poor look by code: the Common bone broken in two, with the stone showing through the break. The lead checks it in game.
 
 #### Amber
 
