@@ -1398,8 +1398,8 @@ public final class HerdGameTests {
     }
 
     /** Loads a {@code type} dinosaur from {@code tag} as vanilla loads one, at {@code pos}. */
-    private static Dinosaur loadDinosaur(GameTestHelper helper, EntityType<? extends Dinosaur> type,
-                                         CompoundTag tag, BlockPos pos) {
+    static Dinosaur loadDinosaur(GameTestHelper helper, EntityType<? extends Dinosaur> type,
+                                 CompoundTag tag, BlockPos pos) {
         Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(pos));
         Entity entity = EntityType.loadEntityRecursive(type, tag, helper.getLevel(),
                 EntitySpawnReason.LOAD, created -> placed(created, at));
@@ -1504,8 +1504,8 @@ public final class HerdGameTests {
      * ({@code SummonCommand.createEntity}): a load from a tag with no data, then vanilla's spawn
      * set-up, then the add to the level.
      */
-    private static Dinosaur summon(GameTestHelper helper, EntityType<? extends Dinosaur> type,
-                                   BlockPos pos) {
+    static Dinosaur summon(GameTestHelper helper, EntityType<? extends Dinosaur> type,
+                           BlockPos pos) {
         ServerLevel level = helper.getLevel();
         Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(pos));
         Entity entity = EntityType.loadEntityRecursive(type, new CompoundTag(), level,

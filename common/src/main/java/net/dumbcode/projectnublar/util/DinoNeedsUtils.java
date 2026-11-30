@@ -221,7 +221,7 @@ public class DinoNeedsUtils {
     /**
      * Applies one hunger tick: the bar drops by 100 / {@code starvationTime}, split over the
      * species' {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code starvationTime} days without food or the bar is empty.
+     * {@code starvationTime} days without food or the bar is empty: its health goes to 0.
      *
      * @param dinosaur          the animal
      * @param timeSinceLastMeal days since it last ate
@@ -236,7 +236,7 @@ public class DinoNeedsUtils {
         int maxDays = starvationTime;
 
         if( (days >= maxDays) || (currentHunger <= 0)){
-            dinosaur.die(dinosaur.damageSources().starve());
+            dieOfNeed(dinosaur);
             return;
         }
 
@@ -259,7 +259,7 @@ public class DinoNeedsUtils {
     /**
      * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the
      * species' {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code dehydrationTime} days without water or the bar is empty.
+     * {@code dehydrationTime} days without water or the bar is empty: its health goes to 0.
      *
      * @param dinosaur           the animal
      * @param timeSinceLastDrink days since it last drank
@@ -273,7 +273,7 @@ public class DinoNeedsUtils {
         int maxDays = dehydrationTime;
 
         if( (days >= maxDays) || (currentThirst <= 0)){
-            dinosaur.die(dinosaur.damageSources().starve());
+            dieOfNeed(dinosaur);
             return;
         }
         double dailyThirstDecrease = (stomachCapacity / maxDays);
@@ -285,6 +285,16 @@ public class DinoNeedsUtils {
 
         dinosaur.getEntityData().set(THIRST, newCurrentThirst);
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+    }
+
+    /**
+     * Kills the animal of hunger or thirst. Its health goes to 0 first, as for an animal killed by
+     * damage (the lead, 2026-11-30): {@code die} alone leaves the health, and vanilla saves the
+     * health but not the dead flag, so without the health of 0 the animal loads alive again.
+     */
+    private static void dieOfNeed(Dinosaur dinosaur) {
+        dinosaur.setHealth(0F);
+        dinosaur.die(dinosaur.damageSources().starve());
     }
 
     /**

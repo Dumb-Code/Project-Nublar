@@ -197,6 +197,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final String HUNGER_BAR_KEY = "hunger_bar";
     private static final String THIRST_BAR_KEY = "thirst_bar";
     private static final String STAMINA_BAR_KEY = "stamina_bar";
+    /**
+     * Save key of {@link #cachedDayTime}, the world day of the animal's last new-day check, so a
+     * load runs a new day only when a dawn passed since the save. Written always. An animal loaded
+     * without it (saved before this key, or from {@code /summon}) reads day 0, as before the key.
+     */
+    private static final String DAY_COUNT_KEY = "day_count";
 
     // Need bars and scores (in DinoNeedsUtils until 26.2, in the same order).
     public static final EntityDataAccessor<Float> HUNGER = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.FLOAT);
@@ -697,6 +703,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         output.putFloat(HUNGER_BAR_KEY, this.entityData.get(HUNGER));
         output.putFloat(THIRST_BAR_KEY, this.entityData.get(THIRST));
         output.putFloat(STAMINA_BAR_KEY, this.entityData.get(STAMINA));
+        output.putInt(DAY_COUNT_KEY, this.cachedDayTime);
         output.putFloat("social_bar", this.entityData.get(SOCIAL));
         output.putFloat("trust_threshold", this.entityData.get(TAMING_SCORE));
         output.putFloat("dino_vision", this.entityData.get(VISION));
@@ -739,6 +746,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(HUNGER, input.getFloatOr(HUNGER_BAR_KEY, 0F));
         this.entityData.set(THIRST, input.getFloatOr(THIRST_BAR_KEY, 0F));
         this.entityData.set(STAMINA, input.getFloatOr(STAMINA_BAR_KEY, 0F));
+        // One new day runs at the first tick if the world day differs, however many dawns passed.
+        this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, 0);
         this.entityData.set(SOCIAL, input.getFloatOr("social_bar", 0F));
         // TODO(BUG): all four age flags are read from "baby_age_boolean"; the dedicated
         // juvenile/sub_adult/adult keys are written in addAdditionalSaveData but never read.

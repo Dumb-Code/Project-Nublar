@@ -70,6 +70,10 @@ public final class GameTestInit {
                 () -> HerdGameTests::eatStopsWithoutADiet);
         TEST_FUNCTIONS.register("eatleavesfoodoutsideitsdiet",
                 () -> HerdGameTests::eatLeavesFoodOutsideItsDiet);
+        TEST_FUNCTIONS.register("daycountsurvivessaveandload",
+                () -> DinosaurSaveGameTests::dayCountSurvivesSaveAndLoad);
+        TEST_FUNCTIONS.register("starveddinosaurstaysdeadaftersaveandload",
+                () -> DinosaurSaveGameTests::starvedDinosaurStaysDeadAfterSaveAndLoad);
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
