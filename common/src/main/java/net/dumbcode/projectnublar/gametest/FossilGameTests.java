@@ -50,7 +50,9 @@ public final class FossilGameTests {
     private static void assertGroup(GameTestHelper helper, Registry<Biome> biomes,
                                     @Nullable BiomeGroup expected, String... names) {
         for (String name : names) {
-            var biome = biomes.get(Identifier.withDefaultNamespace(name)).orElseThrow();
+            Identifier id = Identifier.withDefaultNamespace(name);
+            var biome = biomes.get(id).orElseThrow(
+                    () -> new IllegalStateException("Missing biome " + id));
             BiomeGroup actual = BiomeGroup.of(biome);
             helper.assertTrue(actual == expected,
                     name + ": expected " + expected + ", got " + actual);

@@ -98,29 +98,31 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider lookup) {
             tag(BiomeGroup.DESERT.tag()).add(Biomes.DESERT).addOptionalTag(Tags.Biomes.IS_DESERT);
-            tag(BiomeGroup.BADLANDS.tag()).add(Biomes.BADLANDS, Biomes.ERODED_BADLANDS,
-                    Biomes.WOODED_BADLANDS).addOptionalTag(Tags.Biomes.IS_BADLANDS);
-            tag(BiomeGroup.PLAINS.tag()).add(Biomes.PLAINS, Biomes.SUNFLOWER_PLAINS)
+            tag(BiomeGroup.BADLANDS.tag()).add(Biomes.BADLANDS).add(Biomes.ERODED_BADLANDS)
+                    .add(Biomes.WOODED_BADLANDS).addOptionalTag(Tags.Biomes.IS_BADLANDS);
+            tag(BiomeGroup.PLAINS.tag()).add(Biomes.PLAINS).add(Biomes.SUNFLOWER_PLAINS)
                     .addOptionalTag(Tags.Biomes.IS_PLAINS);
-            tag(BiomeGroup.FOREST.tag()).add(Biomes.FOREST, Biomes.FLOWER_FOREST,
-                    Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.DARK_FOREST,
-                    Biomes.PALE_GARDEN).addOptionalTag(Tags.Biomes.IS_FOREST);
-            tag(BiomeGroup.TAIGA.tag()).add(Biomes.TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA,
-                    Biomes.OLD_GROWTH_SPRUCE_TAIGA).addOptionalTag(Tags.Biomes.IS_TAIGA);
-            tag(BiomeGroup.HILLS.tag()).add(Biomes.WINDSWEPT_HILLS, Biomes.WINDSWEPT_GRAVELLY_HILLS,
-                    Biomes.WINDSWEPT_FOREST, Biomes.MEADOW, Biomes.CHERRY_GROVE, Biomes.STONY_PEAKS)
+            tag(BiomeGroup.FOREST.tag()).add(Biomes.FOREST).add(Biomes.FLOWER_FOREST)
+                    .add(Biomes.BIRCH_FOREST).add(Biomes.OLD_GROWTH_BIRCH_FOREST)
+                    .add(Biomes.DARK_FOREST).add(Biomes.PALE_GARDEN)
+                    .addOptionalTag(Tags.Biomes.IS_FOREST);
+            tag(BiomeGroup.TAIGA.tag()).add(Biomes.TAIGA).add(Biomes.OLD_GROWTH_PINE_TAIGA)
+                    .add(Biomes.OLD_GROWTH_SPRUCE_TAIGA).addOptionalTag(Tags.Biomes.IS_TAIGA);
+            tag(BiomeGroup.HILLS.tag()).add(Biomes.WINDSWEPT_HILLS)
+                    .add(Biomes.WINDSWEPT_GRAVELLY_HILLS).add(Biomes.WINDSWEPT_FOREST)
+                    .add(Biomes.MEADOW).add(Biomes.CHERRY_GROVE).add(Biomes.STONY_PEAKS)
                     .addOptionalTag(Tags.Biomes.IS_HILL);
-            tag(BiomeGroup.SWAMP.tag()).add(Biomes.SWAMP, Biomes.MANGROVE_SWAMP)
+            tag(BiomeGroup.SWAMP.tag()).add(Biomes.SWAMP).add(Biomes.MANGROVE_SWAMP)
                     .addOptionalTag(Tags.Biomes.IS_SWAMP);
             tag(BiomeGroup.RIVER.tag()).add(Biomes.RIVER).addOptionalTag(Tags.Biomes.IS_RIVER);
-            tag(BiomeGroup.CAVES.tag()).add(Biomes.DRIPSTONE_CAVES, Biomes.LUSH_CAVES)
+            tag(BiomeGroup.CAVES.tag()).add(Biomes.DRIPSTONE_CAVES).add(Biomes.LUSH_CAVES)
                     .addOptionalTag(Tags.Biomes.IS_CAVE);
             tag(BiomeGroup.NONE).addTag(BiomeTags.IS_JUNGLE).addTag(BiomeTags.IS_SAVANNA)
                     .addTag(BiomeTags.IS_OCEAN).addTag(BiomeTags.IS_BEACH)
-                    .add(Biomes.SNOWY_PLAINS, Biomes.ICE_SPIKES, Biomes.SNOWY_TAIGA, Biomes.GROVE,
-                            Biomes.SNOWY_SLOPES, Biomes.JAGGED_PEAKS, Biomes.FROZEN_PEAKS,
-                            Biomes.FROZEN_RIVER, Biomes.STONY_SHORE, Biomes.MUSHROOM_FIELDS,
-                            Biomes.DEEP_DARK, Biomes.SULFUR_CAVES)
+                    .add(Biomes.SNOWY_PLAINS).add(Biomes.ICE_SPIKES).add(Biomes.SNOWY_TAIGA)
+                    .add(Biomes.GROVE).add(Biomes.SNOWY_SLOPES).add(Biomes.JAGGED_PEAKS)
+                    .add(Biomes.FROZEN_PEAKS).add(Biomes.FROZEN_RIVER).add(Biomes.STONY_SHORE)
+                    .add(Biomes.MUSHROOM_FIELDS).add(Biomes.DEEP_DARK).add(Biomes.SULFUR_CAVES)
                     .addOptionalTag(Tags.Biomes.IS_SNOWY);
         }
     }

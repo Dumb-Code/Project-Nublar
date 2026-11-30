@@ -97,13 +97,18 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("daycountsurvivessaveandload"),
             speciesTest("starveddinosaurstaysdeadaftersaveandload"),
             speciesTest("needtimesandcountssurvivesaveandload"),
-            defaultTest("sequencersynthstartswithgeneratoroncore", 200),
-            defaultTest("sequencercorereceivesenergy", 200),
-            defaultTest("machinechainsmoke", 450),
-            defaultTest("generatoronpartfillseachmachine", 200),
-            defaultTest("loadconditionfollowsfeatureswitch", 20),
-            defaultTest("everybiomegroupholdsabiome", 20),
-            defaultTest("vanillabiomesresolvetothespecgroups", 20));
+            fossilTest("everybiomegroupholdsabiome", 20),
+            fossilTest("vanillabiomesresolvetothespecgroups", 20),
+            machineTest("sequencersynthstartswithgeneratoroncore", 200),
+            machineTest("sequencercorereceivesenergy", 200),
+            machineTest("machinechainsmoke", 450),
+            machineTest("generatoronpartfillseachmachine", 200),
+            machineTest("loadconditionfollowsfeatureswitch", 20));
+
+    private static TestEntry fossilTest(String id, int maxTicks) {
+        return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
+                true);
+    }
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)
@@ -192,8 +197,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         return new TestEntry(id, HerdGameTests.ARENA, SPECIES_TEST_TICKS, environment(id), true);
     }
 
-    /** A required test in the herd arena and {@code minecraft:default}. */
-    private static TestEntry defaultTest(String id, int maxTicks) {
+    /** A required machine test in the herd arena and {@code minecraft:default}. */
+    private static TestEntry machineTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
                 true);
     }
