@@ -3,14 +3,17 @@ package net.dumbcode.projectnublar.worldgen.placement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -56,5 +59,33 @@ class ConfigSwitchPlacementTest {
     @Test
     void aTrueSwitchKeepsThePosition() {
         assertEquals(List.of(ORIGIN), ConfigSwitchPlacement.positions(true, ORIGIN).toList());
+    }
+
+    @Test
+    void theFossilOreSwitchOffInTheFileGivesNoPositions() {
+        assertEquals(List.of(), positionsWithFossilOre(false));
+    }
+
+    @Test
+    void theFossilOreSwitchOnInTheFileKeepsThePosition() {
+        assertEquals(List.of(ORIGIN), positionsWithFossilOre(true));
+    }
+
+    /**
+     * The positions of the fossil ore modifier with {@code worldgen.fossil_ore} at {@code on} in
+     * a loaded common file. The modifier reads neither the context nor the random source, so the
+     * context is null: a real one needs a level.
+     */
+    private static List<BlockPos> positionsWithFossilOre(boolean on) {
+        CommentedConfig file = CommentedConfig.inMemory();
+        NublarConfig.COMMON_SPEC.correct(file);
+        file.set("worldgen." + NublarConfig.FOSSIL_ORE_SWITCH, on);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(file));
+        try {
+            return ConfigSwitchPlacement.of(NublarConfig.FOSSIL_ORE_SWITCH)
+                    .getPositions(null, RandomSource.create(0L), ORIGIN).toList();
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
     }
 }

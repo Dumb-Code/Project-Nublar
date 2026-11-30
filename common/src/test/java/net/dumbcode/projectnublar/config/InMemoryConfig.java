@@ -5,11 +5,11 @@ import net.neoforged.fml.config.IConfigSpec;
 
 /**
  * A loaded config file held in memory, for {@code ModConfigSpec.acceptConfig} in tests; saving
- * does nothing.
+ * does nothing. Public for the tests of other packages that load the common file.
  *
  * @param config the file's values
  */
-record InMemoryConfig(CommentedConfig config) implements IConfigSpec.ILoadedConfig {
+public record InMemoryConfig(CommentedConfig config) implements IConfigSpec.ILoadedConfig {
 
     @Override
     public void save() {

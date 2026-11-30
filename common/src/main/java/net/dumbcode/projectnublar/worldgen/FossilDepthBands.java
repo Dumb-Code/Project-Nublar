@@ -26,10 +26,11 @@ public final class FossilDepthBands {
      * by period length. The bands touch with no gap and no overlap, so every layer belongs to
      * exactly one band; the oldest period is at the bottom and the youngest on top.
      *
-     * <p>Each period first gets 1 layer. The rest of the layers are split by largest remainder:
-     * each period gets the whole part of its share (rest × length ÷ total length), and the layers
-     * still left go one each to the periods with the largest fractional parts; on a tie the older
-     * period comes first.
+     * <p>The layers are split by largest remainder: each period gets the whole part of its share
+     * of the column (layers × length ÷ total length), and the layers still left go one each to
+     * the periods with the largest fractional parts; on a tie the older period comes first.
+     * Then each period with no layer, oldest first, takes 1 layer from the period that has the
+     * most layers at that moment; on a tie the older period gives it.
      *
      * @param bottomY            the lowest layer of the column
      * @param topY               the highest layer of the column
@@ -85,37 +86,56 @@ public final class FossilDepthBands {
     }
 
     /**
-     * Returns the layers of each period: 1 each, plus a largest-remainder share of the rest. Long
-     * arithmetic: rest × length stays below 2^63 for every pair of {@code int} y values and
-     * {@code int} lengths.
+     * Returns the layers of each period, as {@link #split} documents. Long arithmetic: layers ×
+     * length stays below 2^63 for every pair of {@code int} y values and {@code int} lengths.
      */
     private static long[] layerCounts(long layers, long[] lengths) {
         long totalLength = 0;
         for (long length : lengths) {
             totalLength += length;
         }
-        long rest = layers - lengths.length;
         long[] sizes = new long[lengths.length];
         long[] remainders = new long[lengths.length];
-        long left = rest;
+        long left = layers;
         for (int i = 0; i < lengths.length; i++) {
-            long share = rest * lengths[i];
-            sizes[i] = 1 + share / totalLength;
+            long share = layers * lengths[i];
+            sizes[i] = share / totalLength;
             remainders[i] = share % totalLength;
-            left -= share / totalLength;
+            left -= sizes[i];
         }
         // Fewer layers are left than there are periods, since each fractional part is below 1.
         for (; left > 0; left--) {
-            int largest = 0;
-            for (int i = 1; i < remainders.length; i++) {
-                if (remainders[i] > remainders[largest]) {
-                    largest = i;
-                }
-            }
+            int largest = indexOfLargest(remainders);
             sizes[largest]++;
             remainders[largest] = -1;
         }
+        giveEmptyPeriodsOneLayer(sizes);
         return sizes;
+    }
+
+    /**
+     * Gives each period with no layer, oldest first, 1 layer from the period with the most. The
+     * column has at least one layer per period, so while one period has none another has at
+     * least 2, and the giver keeps at least 1.
+     */
+    private static void giveEmptyPeriodsOneLayer(long[] sizes) {
+        for (int i = 0; i < sizes.length; i++) {
+            if (sizes[i] == 0) {
+                sizes[indexOfLargest(sizes)]--;
+                sizes[i] = 1;
+            }
+        }
+    }
+
+    /** The index of the largest value; on a tie the lowest index, the older period. */
+    private static int indexOfLargest(long[] values) {
+        int largest = 0;
+        for (int i = 1; i < values.length; i++) {
+            if (values[i] > values[largest]) {
+                largest = i;
+            }
+        }
+        return largest;
     }
 
     /**

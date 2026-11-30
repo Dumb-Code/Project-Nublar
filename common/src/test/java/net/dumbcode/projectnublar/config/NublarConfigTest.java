@@ -9,6 +9,7 @@ import com.electronwill.nightconfig.core.CommentedConfig;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
@@ -94,17 +95,22 @@ class NublarConfigTest {
         assertTrue(NublarConfig.worldgenSwitch("no_such_switch"));
     }
 
-    /** Worldgen asks once per chunk, so a typo in a switch name must not log once per chunk. */
+    /**
+     * Worldgen asks once per chunk, so a typo in a switch name must not log once per chunk. The
+     * names are new on each run: the set of logged names lasts as long as the JVM.
+     */
     @Test
     void anUnknownWorldgenSwitchWarnsOncePerName() {
+        String typo = "fossil_ore_typo_" + UUID.randomUUID();
+        String otherTypo = "amber_ore_typo_" + UUID.randomUUID();
         List<String> log = new ArrayList<>();
 
-        assertTrue(NublarConfig.worldgenSwitch("fossil_ore_typo", log::add));
-        assertTrue(NublarConfig.worldgenSwitch("fossil_ore_typo", log::add));
+        assertTrue(NublarConfig.worldgenSwitch(typo, log::add));
+        assertTrue(NublarConfig.worldgenSwitch(typo, log::add));
         assertEquals(1, log.size(), "one line per unknown name: " + log);
-        assertTrue(log.getFirst().contains("fossil_ore_typo"), log.getFirst());
+        assertTrue(log.getFirst().contains(typo), log.getFirst());
 
-        NublarConfig.worldgenSwitch("amber_ore_typo", log::add);
+        NublarConfig.worldgenSwitch(otherTypo, log::add);
         assertEquals(2, log.size(), "another unknown name logs its own line: " + log);
     }
 

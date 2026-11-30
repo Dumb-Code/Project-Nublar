@@ -92,48 +92,72 @@ public final class SpeciesRegistry {
      * {@link #generation()} by one, and each missing type logs once again. For
      * {@link SpeciesReloadListener} and GameTests.
      *
-     * <p>The same load holds the period bands of {@link #fossilDepth}: the fossil column of the
-     * common file, split once here. The load has no band while the common file is not loaded,
-     * which happens only in unit tests (every loader loads it at game start, before the first
-     * data pack load), or, after one error line, when the column has fewer layers than periods.
+     * <p>The same load holds the depths of {@link #fossilDepth}, built once here: each record's
+     * own depth pair, and the period bands of the fossil column of the common file. The load has
+     * no period band while the common file is not loaded, which happens only in unit tests (every
+     * loader loads it at game start, before the first data pack load), or, after one error line,
+     * when the column has fewer layers than periods.
      *
      * @param loaded the records of one load, by entity type; the registry keeps its own copy
-     * @throws NullPointerException if {@code loaded}, one of its keys or one of its values is null
+     * @throws NullPointerException     if {@code loaded}, one of its keys or one of its values is
+     *                                  null
+     * @throws IllegalArgumentException if a record has {@code depth_min} above {@code depth_max},
+     *                                  which no loaded species file has; the current load stays
      */
     public static void replace(Map<EntityType<?>, SpeciesData> loaded) {
         Map<EntityType<?>, SpeciesData> copy = Map.copyOf(loaded);
-        Map<String, FossilDepthBands.Band> bands = periodBands();
+        Depths depths = new Depths(ownPairs(copy), periodBands());
         synchronized (REPLACE_LOCK) {
-            current = new Snapshot(copy, bands, current.generation + 1);
+            current = new Snapshot(copy, depths, current.generation + 1);
         }
     }
 
     /**
      * Returns the fossil depth of {@code type}'s species (engineering backlog M0.B00 "Fossil
      * depth"): the record's own {@code depth_min} to {@code depth_max} when it has both, else the
-     * band of its {@code period} in the current load (see {@link #replace}). A type with no record
-     * uses {@link SpeciesData#FALLBACK}, as {@link #get} does, but logs nothing. No worldgen reads
-     * it yet (F1.1): today's veins keep {@code fossils.periods.<name>.min_y} and {@code max_y}.
+     * band of its {@code period} in the current load (see {@link #replace}). A record with one end
+     * only (no loaded file has one) counts as no pair. A type with no record uses
+     * {@link SpeciesData#FALLBACK}, as {@link #get} does, but logs nothing. No worldgen reads it
+     * yet (F1.1): today's veins keep {@code fossils.periods.<name>.min_y} and {@code max_y}.
      *
      * <p>Empty when the record has no pair and its period has no band: no
      * {@code fossils.periods.<period>.length_my} key exists for that period, or the load has no
-     * band. The species then has no fossil depth. Safe on any thread; reads one load only.
+     * band. The species then has no fossil depth. Safe on any thread; reads one load only, and
+     * builds no band.
      *
      * @param type an entity type
      * @return the band, or empty when the species has none
-     * @throws IllegalArgumentException if the record's own {@code depth_min} is above its
-     *                                  {@code depth_max}, which no loaded species file has
      */
     public static Optional<FossilDepthBands.Band> fossilDepth(EntityType<?> type) {
         Objects.requireNonNull(type, "type");
         Snapshot snapshot = current;
-        SpeciesData.Fossil fossil =
-                snapshot.records.getOrDefault(type, SpeciesData.FALLBACK).fossil();
-        if (fossil.depthMin().isPresent() && fossil.depthMax().isPresent()) {
-            return Optional.of(new FossilDepthBands.Band(fossil.depthMin().orElseThrow(),
-                    fossil.depthMax().orElseThrow()));
+        FossilDepthBands.Band own = snapshot.depths.byType().get(type);
+        if (own != null) {
+            return Optional.of(own);
         }
-        return Optional.ofNullable(snapshot.bands.get(fossil.period()));
+        String period = snapshot.records.getOrDefault(type, SpeciesData.FALLBACK).fossil().period();
+        return Optional.ofNullable(snapshot.depths.byPeriod().get(period));
+    }
+
+    /** The own depth pair of each record that has both ends, as {@link #replace} documents. */
+    private static Map<EntityType<?>, FossilDepthBands.Band> ownPairs(
+            Map<EntityType<?>, SpeciesData> records) {
+        Map<EntityType<?>, FossilDepthBands.Band> pairs = new HashMap<>();
+        for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
+            SpeciesData.Fossil fossil = entry.getValue().fossil();
+            if (fossil.depthMin().isEmpty() || fossil.depthMax().isEmpty()) {
+                continue;
+            }
+            int depthMin = fossil.depthMin().orElseThrow();
+            int depthMax = fossil.depthMax().orElseThrow();
+            if (depthMin > depthMax) {
+                throw new IllegalArgumentException("The species record of "
+                        + EntityType.getKey(entry.getKey()) + " has depth_min " + depthMin
+                        + " above depth_max " + depthMax);
+            }
+            pairs.put(entry.getKey(), new FossilDepthBands.Band(depthMin, depthMax));
+        }
+        return Map.copyOf(pairs);
     }
 
     /** The period bands of one load, as {@link #replace} documents. */
@@ -154,26 +178,34 @@ public final class SpeciesRegistry {
     }
 
     /**
-     * One load. The records, the period bands and the generation never change; {@code reported}
-     * holds the missing types already logged in this load, in a concurrent set, so a new load
-     * starts it empty. Package-private for {@code SpeciesReloadTest}, which builds one at
-     * generation 0.
+     * The fossil depths of one load, as {@link #replace} builds them. Immutable.
+     *
+     * @param byType   each record's own depth pair, for the records that have both ends
+     * @param byPeriod the band of each period in the fossil column
+     */
+    private record Depths(Map<EntityType<?>, FossilDepthBands.Band> byType,
+                          Map<String, FossilDepthBands.Band> byPeriod) {
+    }
+
+    /**
+     * One load. The records, the depths and the generation never change; {@code reported} holds
+     * the missing types already logged in this load, in a concurrent set, so a new load starts it
+     * empty. Package-private for {@code SpeciesReloadTest}, which builds one at generation 0.
      */
     static final class Snapshot {
         private final Map<EntityType<?>, SpeciesData> records;
-        private final Map<String, FossilDepthBands.Band> bands;
+        private final Depths depths;
         private final int generation;
         private final Set<EntityType<?>> reported = ConcurrentHashMap.newKeySet();
 
-        /** A load with no period band, as before the first load or in a test. */
+        /** A load with no fossil depth, as before the first load or in a test. */
         Snapshot(Map<EntityType<?>, SpeciesData> records, int generation) {
-            this(records, Map.of(), generation);
+            this(records, new Depths(Map.of(), Map.of()), generation);
         }
 
-        Snapshot(Map<EntityType<?>, SpeciesData> records, Map<String, FossilDepthBands.Band> bands,
-                 int generation) {
+        Snapshot(Map<EntityType<?>, SpeciesData> records, Depths depths, int generation) {
             this.records = records;
-            this.bands = bands;
+            this.depths = depths;
             this.generation = generation;
         }
 

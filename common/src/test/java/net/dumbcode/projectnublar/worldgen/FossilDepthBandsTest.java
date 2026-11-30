@@ -12,11 +12,11 @@ import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
 import net.minecraft.world.entity.EntityTypes;
-import net.neoforged.fml.config.IConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -68,14 +68,79 @@ class FossilDepthBandsTest {
         assertTrue(bands.get("cretaceous").minY() > bands.get("jurassic").maxY());
     }
 
+    /**
+     * The shares are 0.01, 4.995 and 4.995: largest remainder gives 0, 5, 5, and the tiny period
+     * takes 1 layer from the larger of the two equal ones, the older.
+     */
     @Test
     void aTinyPeriodStillGetsOneLayer() {
         Map<String, Band> bands = FossilDepthBands.split(0, 9, List.of(
                 Map.entry("tiny", 1), Map.entry("long_a", 500), Map.entry("long_b", 500)));
 
-        assertEquals(1, size(bands.get("tiny")));
-        assertEquals(10, size(bands.get("tiny")) + size(bands.get("long_a"))
-                + size(bands.get("long_b")));
+        assertEquals(new Band(0, 0), bands.get("tiny"));
+        assertEquals(new Band(1, 4), bands.get("long_a"));
+        assertEquals(new Band(5, 9), bands.get("long_b"));
+    }
+
+    /** Shares that are whole numbers come out exactly: 1, 1 and 8 of 10 layers. */
+    @Test
+    void wholeSharesComeOutExactly() {
+        Map<String, Band> bands = FossilDepthBands.split(0, 9, List.of(
+                Map.entry("first", 1), Map.entry("second", 1), Map.entry("third", 8)));
+
+        assertEquals(new Band(0, 0), bands.get("first"));
+        assertEquals(new Band(1, 1), bands.get("second"));
+        assertEquals(new Band(2, 9), bands.get("third"));
+    }
+
+    /** Lengths 1 and 4 over 10 layers: 2 and 8, the share of the whole column. */
+    @Test
+    void theShareIsOfTheWholeColumn() {
+        Map<String, Band> bands = FossilDepthBands.split(0, 9,
+                List.of(Map.entry("short", 1), Map.entry("long", 4)));
+
+        assertEquals(new Band(0, 1), bands.get("short"));
+        assertEquals(new Band(2, 9), bands.get("long"));
+    }
+
+    /**
+     * The shares are 3.99, 0.004, 0.004 and 0.004 of 4 layers: largest remainder gives 4, 0, 0
+     * and 0, and the long period gives 1 layer to each of the others. It ends below its whole
+     * share.
+     */
+    @Test
+    void theLargestPeriodGivesALayerToEachPeriodWithNone() {
+        Map<String, Band> bands = FossilDepthBands.split(0, 3, List.of(Map.entry("long", 999),
+                Map.entry("a", 1), Map.entry("b", 1), Map.entry("c", 1)));
+
+        assertEquals(new Band(0, 0), bands.get("long"));
+        assertEquals(new Band(1, 1), bands.get("a"));
+        assertEquals(new Band(2, 2), bands.get("b"));
+        assertEquals(new Band(3, 3), bands.get("c"));
+    }
+
+    /**
+     * The shares are 0.1, 1.97 and 3.93 of 6 layers: largest remainder gives 0, 2 and 4, and the
+     * empty period takes its layer from the period with the most (4), not from the next one.
+     */
+    @Test
+    void anEmptyPeriodTakesItsLayerFromThePeriodWithTheMost() {
+        Map<String, Band> bands = FossilDepthBands.split(0, 5, List.of(Map.entry("short", 1),
+                Map.entry("middle", 20), Map.entry("long", 40)));
+
+        assertEquals(new Band(0, 0), bands.get("short"));
+        assertEquals(new Band(1, 2), bands.get("middle"));
+        assertEquals(new Band(3, 5), bands.get("long"));
+    }
+
+    /** The bands that {@code docs/config-reference.md} gives for the default column. */
+    @Test
+    void theDefaultColumnGivesTheDocumentedBands() {
+        Map<String, Band> bands = FossilDepthBands.split(-20, 75, DEFAULT_PERIODS);
+
+        assertEquals(new Band(-20, 8), bands.get("carboniferous"));
+        assertEquals(new Band(9, 36), bands.get("jurassic"));
+        assertEquals(new Band(37, 75), bands.get("cretaceous"));
     }
 
     @Test
@@ -99,8 +164,10 @@ class FossilDepthBandsTest {
 
     /**
      * Columns of every height from one layer per period to 60 layers, at odd bottoms, with
-     * uneven, equal and extreme lengths: the bands cover the column once, oldest at the bottom,
-     * and each band is 1 layer plus the whole part of its share of the rest, or one more.
+     * uneven, equal and extreme lengths: the bands cover the column once, oldest at the bottom.
+     * A period whose share of the column (layers × length ÷ total) has a whole part of 0 gets
+     * exactly 1 layer. When no share rounds down to 0, each band is the whole part or one more;
+     * else a band can also be smaller, by the layers it gave to the periods that had none.
      */
     @Test
     void everyLayerIsUsedOnceForEveryColumnThatFits() {
@@ -124,18 +191,26 @@ class FossilDepthBandsTest {
                                          List<Map.Entry<String, Integer>> periods) {
         Map<String, Band> bands = FossilDepthBands.split(bottomY, topY, periods);
         String where = "y " + bottomY + " to " + topY + " " + periods + ": " + bands;
-        long rest = (long) topY - bottomY + 1 - periods.size();
+        long layers = (long) topY - bottomY + 1;
         long totalLength = 0;
         for (Map.Entry<String, Integer> period : periods) {
             totalLength += period.getValue();
+        }
+        boolean anyShareRoundsToZero = false;
+        for (Map.Entry<String, Integer> period : periods) {
+            anyShareRoundsToZero |= layers * period.getValue() / totalLength == 0;
         }
         int nextY = bottomY;
         for (Map.Entry<String, Integer> period : periods) {
             Band band = bands.get(period.getKey());
             assertEquals(nextY, band.minY(), where);
-            long wholeShare = rest * period.getValue() / totalLength;
-            long extra = size(band) - 1 - wholeShare;
-            assertTrue(extra == 0 || extra == 1, where);
+            long wholeShare = layers * period.getValue() / totalLength;
+            if (wholeShare == 0) {
+                assertEquals(1, size(band), where);
+            } else {
+                assertTrue(size(band) <= wholeShare + 1, where);
+                assertTrue(anyShareRoundsToZero || size(band) >= wholeShare, where);
+            }
             nextY = band.maxY() + 1;
         }
         assertEquals(topY + 1, nextY, where);
@@ -151,24 +226,42 @@ class FossilDepthBandsTest {
 
     @Test
     void aSpeciesKeepsItsOwnDepthPair() {
-        SpeciesRegistry.replace(Map.of(EntityTypes.COW,
-                withFossil(new SpeciesData.Fossil("jurassic", Optional.of(-5), Optional.of(30),
-                        Map.of(), Optional.empty(), Optional.empty()))));
+        SpeciesRegistry.replace(Map.of(EntityTypes.COW, withPair("jurassic", -5, 30)));
 
         assertEquals(Optional.of(new Band(-5, 30)), SpeciesRegistry.fossilDepth(EntityTypes.COW));
     }
 
     /**
+     * A reversed pair is a caller's error, found in {@code replace} on the loading thread, not in
+     * a worldgen call; the load before it stays current.
+     */
+    @Test
+    void aReversedOwnPairFailsInReplaceAndKeepsTheLoad() {
+        SpeciesRegistry.replace(Map.of(EntityTypes.COW, withPair("jurassic", -5, 30)));
+        int generation = SpeciesRegistry.generation();
+
+        assertThrows(IllegalArgumentException.class, () -> SpeciesRegistry.replace(
+                Map.of(EntityTypes.COW, withPair("jurassic", 30, -5))));
+
+        assertEquals(generation, SpeciesRegistry.generation());
+        assertEquals(Optional.of(new Band(-5, 30)), SpeciesRegistry.fossilDepth(EntityTypes.COW));
+    }
+
+    /**
      * With the defaults the split is Carboniferous -20 to 8, Jurassic 9 to 36, Cretaceous 37 to
-     * 75. A type with no record takes the fallback record's period, Cretaceous.
+     * 75. A type with no record takes the fallback record's period, Cretaceous. A pair with one
+     * end only (no loaded file has one) counts as no pair.
      */
     @Test
     void aSpeciesWithOnlyAPeriodTakesItsPeriodsBand() {
-        loadCommonDefaults();
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(commonDefaults()));
         try {
             SpeciesRegistry.replace(Map.of(
                     EntityTypes.COW, withPeriod("jurassic"),
-                    EntityTypes.SHEEP, withPeriod("triassic")));
+                    EntityTypes.SHEEP, withPeriod("triassic"),
+                    EntityTypes.CHICKEN, withFossil(new SpeciesData.Fossil("carboniferous",
+                            Optional.of(0), Optional.empty(), Map.of(), Optional.empty(),
+                            Optional.empty()))));
 
             assertEquals(Optional.of(new Band(9, 36)),
                     SpeciesRegistry.fossilDepth(EntityTypes.COW));
@@ -176,6 +269,8 @@ class FossilDepthBandsTest {
                     SpeciesRegistry.fossilDepth(EntityTypes.PIG));
             assertEquals(Optional.empty(), SpeciesRegistry.fossilDepth(EntityTypes.SHEEP),
                     "a period with no length has no band");
+            assertEquals(Optional.of(new Band(-20, 8)),
+                    SpeciesRegistry.fossilDepth(EntityTypes.CHICKEN));
         } finally {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
         }
@@ -195,7 +290,7 @@ class FossilDepthBandsTest {
         CommentedConfig file = commonDefaults();
         file.set("fossils.column_bottom_y", 10);
         file.set("fossils.column_top_y", 11);
-        NublarConfig.COMMON_SPEC.acceptConfig(loaded(file));
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(file));
         try {
             SpeciesRegistry.replace(Map.of(EntityTypes.COW, withPeriod("jurassic")));
 
@@ -208,6 +303,11 @@ class FossilDepthBandsTest {
     private static SpeciesData withPeriod(String period) {
         return withFossil(new SpeciesData.Fossil(period, Optional.empty(), Optional.empty(),
                 Map.of(), Optional.empty(), Optional.empty()));
+    }
+
+    private static SpeciesData withPair(String period, int depthMin, int depthMax) {
+        return withFossil(new SpeciesData.Fossil(period, Optional.of(depthMin),
+                Optional.of(depthMax), Map.of(), Optional.empty(), Optional.empty()));
     }
 
     /** The fallback record with {@code fossil} as its fossil block. */
@@ -223,24 +323,5 @@ class FossilDepthBandsTest {
         CommentedConfig file = CommentedConfig.inMemory();
         NublarConfig.COMMON_SPEC.correct(file);
         return file;
-    }
-
-    private static void loadCommonDefaults() {
-        NublarConfig.COMMON_SPEC.acceptConfig(loaded(commonDefaults()));
-    }
-
-    /** {@code file} as a loaded file; saving does nothing, as the file has no disk copy. */
-    private static IConfigSpec.ILoadedConfig loaded(CommentedConfig file) {
-        return new IConfigSpec.ILoadedConfig() {
-            @Override
-            public CommentedConfig config() {
-                return file;
-            }
-
-            @Override
-            public void save() {
-                // Nothing to write: the test file has no disk copy.
-            }
-        };
     }
 }
