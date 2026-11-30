@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
  *
- * <p>The fossil values are the defaults of the {@code fossils-1.20.1} branch and are not tuned yet.
+ * <p>The ore rarity and vein size defaults are starting values for the M1 playtest.
  */
 public final class NublarConfig {
 
@@ -58,6 +58,9 @@ public final class NublarConfig {
      * {@link #worldgenSwitch} takes and that the fossil vein placed features name.
      */
     public static final String FOSSIL_ORE_SWITCH = "fossil_ore";
+
+    /** The name of the worldgen switch for amber ore in new chunks. */
+    public static final String AMBER_ORE_SWITCH = "amber_ore";
 
     /**
      * The default of {@code processor.base_run_time_ticks}, 4 minutes; an {@code int}, so the
@@ -131,6 +134,59 @@ public final class NublarConfig {
      */
     public static @Nullable QualityWeights getQuality(String quality) {
         return common.qualities.get(quality);
+    }
+
+    /** Chance to exceed a skeleton piece's maximum count. */
+    public static double fossilOverMaxChance() {
+        return common.fossilOverMaxChance.getAsDouble();
+    }
+
+    /** Weight for keeping the vein's base quality. */
+    public static double qualitySpreadSame() {
+        return common.qualitySpreadSame.getAsDouble();
+    }
+
+    /** Weight for raising the vein's base quality by one tier. */
+    public static double qualitySpreadUp() {
+        return common.qualitySpreadUp.getAsDouble();
+    }
+
+    /** Weight for lowering the vein's base quality by one tier. */
+    public static double qualitySpreadDown() {
+        return common.qualitySpreadDown.getAsDouble();
+    }
+
+    /** DNA yield multiplier for a special fossil piece. */
+    public static double specialPieceYieldMultiplier() {
+        return common.specialPieceYieldMultiplier.getAsDouble();
+    }
+
+    /** Maximum DNA yield from amber, as a percentage of a genome. */
+    public static double amberMaxYieldPercent() {
+        return common.amberMaxYieldPercent.getAsDouble();
+    }
+
+    /** Chance per Fortune level to raise fossil quality by one tier. */
+    public static double fortuneTierUpChancePerLevel() {
+        return common.fortuneTierUpChancePerLevel.getAsDouble();
+    }
+
+    /** Returns the period's multiplier on veins per chunk, or zero for an unknown period. */
+    public static double periodRarity(String period) {
+        ModConfigSpec.DoubleValue rarity = common.periodRarities.get(period);
+        return rarity == null ? 0.0 : rarity.getAsDouble();
+    }
+
+    /** Returns veins per chunk before period and biome scaling, or zero for an unknown key. */
+    public static double oreRarity(String key) {
+        OreSettings ore = common.ores.get(key);
+        return ore == null ? 0.0 : ore.rarity().getAsDouble();
+    }
+
+    /** Returns the vein size in blocks, or zero for an unknown key. Zero places nothing. */
+    public static int veinSize(String key) {
+        OreSettings ore = common.ores.get(key);
+        return ore == null ? 0 : ore.size().getAsInt();
     }
 
     /** The first period whose depth band holds this y, in file order, or {@code "unknown"}. */
@@ -278,6 +334,9 @@ public final class NublarConfig {
         return server.fenceSensorScanIntervalTicks.getAsInt();
     }
 
+    private record OreSettings(ModConfigSpec.DoubleValue rarity, ModConfigSpec.IntValue size) {
+    }
+
     /** The values of the common file; the static block builds the one instance. */
     private static final class Common {
         private final ModConfigSpec.BooleanValue breeding;
@@ -285,6 +344,15 @@ public final class NublarConfig {
         private final Map<String, PieceSet> sets;
         private final ModConfigSpec.IntValue columnBottomY;
         private final ModConfigSpec.IntValue columnTopY;
+        private final ModConfigSpec.DoubleValue fossilOverMaxChance;
+        private final ModConfigSpec.DoubleValue qualitySpreadSame;
+        private final ModConfigSpec.DoubleValue qualitySpreadUp;
+        private final ModConfigSpec.DoubleValue qualitySpreadDown;
+        private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
+        private final ModConfigSpec.DoubleValue amberMaxYieldPercent;
+        private final ModConfigSpec.DoubleValue fortuneTierUpChancePerLevel;
+        private final Map<String, ModConfigSpec.DoubleValue> periodRarities;
+        private final Map<String, OreSettings> ores;
         /**
          * Oldest first, the order {@link NublarConfig#periodLengthsOldestFirst} keeps. Also the
          * order in which {@link NublarConfig#getPeriod} tests the bands: the first match wins.
@@ -315,6 +383,36 @@ public final class NublarConfig {
             sets = defineSets(builder);
             periods = definePeriods(builder);
             qualities = defineQualities(builder);
+            fossilOverMaxChance = builder
+                    .comment("Chance to exceed a skeleton piece's maximum count.")
+                    .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
+            qualitySpreadSame = builder
+                    .comment("Weight for keeping the vein's base quality.")
+                    .defineInRange("quality_spread.same", 0.70, 0.0, 1.0);
+            qualitySpreadUp = builder
+                    .comment("Weight for raising the vein's base quality by one tier.")
+                    .defineInRange("quality_spread.up", 0.15, 0.0, 1.0);
+            qualitySpreadDown = builder
+                    .comment("Weight for lowering the vein's base quality by one tier.")
+                    .defineInRange("quality_spread.down", 0.15, 0.0, 1.0);
+            specialPieceYieldMultiplier = builder
+                    .comment("DNA yield multiplier for a special fossil piece.")
+                    .defineInRange("special_piece_yield_multiplier", 1.5, 0.0, 10.0);
+            amberMaxYieldPercent = builder
+                    .comment("Maximum DNA yield from amber, as a percentage of a genome.")
+                    .defineInRange("amber_max_yield", 80.0, 0.0, 100.0);
+            fortuneTierUpChancePerLevel = builder
+                    .comment("Chance per Fortune level to raise fossil quality by one tier.")
+                    .defineInRange("fortune_tier_up_chance", 0.075, 0.0, 1.0);
+            periodRarities = Map.ofEntries(
+                    definePeriodRarity(builder, "carboniferous", 0.5),
+                    definePeriodRarity(builder, "jurassic", 2.8),
+                    definePeriodRarity(builder, "cretaceous", 2.95));
+            ores = Map.ofEntries(
+                    defineOre(builder, "single_ore", 0.2, 1),
+                    defineOre(builder, "small_cluster", 0.1, 4),
+                    defineOre(builder, "skeleton_cluster", 0.05, 15),
+                    defineOre(builder, "amber", 0.05, 3));
             builder.pop();
 
             builder.push("power");
@@ -340,8 +438,26 @@ public final class NublarConfig {
             worldgenSwitches = Map.of(FOSSIL_ORE_SWITCH, builder
                     .comment("Whether fossil ore generates in new chunks. Chunks that",
                             "generated before keep their fossil ore.")
-                    .define(FOSSIL_ORE_SWITCH, true));
+                    .define(FOSSIL_ORE_SWITCH, true), AMBER_ORE_SWITCH, builder
+                    .comment("Whether amber ore generates in new chunks.")
+                    .define(AMBER_ORE_SWITCH, true));
             builder.pop();
+        }
+
+        private static Map.Entry<String, ModConfigSpec.DoubleValue> definePeriodRarity(
+                ModConfigSpec.Builder builder, String period, double rarity) {
+            return Map.entry(period, builder
+                    .comment("Multiplier on veins per chunk for this period.")
+                    .defineInRange("periods." + period + ".rarity", rarity, 0.0, 100.0));
+        }
+
+        private static Map.Entry<String, OreSettings> defineOre(ModConfigSpec.Builder builder,
+                String key, double rarity, int size) {
+            return Map.entry(key, new OreSettings(
+                    builder.comment("Veins per chunk before period rarity and biome percentage.")
+                            .defineInRange("ore_rarity." + key, rarity, 0.0, 64.0),
+                    builder.comment("Vein size in blocks. Zero places nothing.")
+                            .defineInRange("vein_size." + key, size, 0, 64)));
         }
 
         private static Map<Identifier, SpeciesFossils> defineSpecies(

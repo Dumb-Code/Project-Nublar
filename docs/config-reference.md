@@ -43,9 +43,28 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.over_max_chance` | `0.05` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.same` | `0.70` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.up` | `0.15` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.down` | `0.15` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
+| `fossils.amber_max_yield` | `80.0` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.fortune_tier_up_chance` | `0.075` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.periods.cretaceous.rarity` | `2.95` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.periods.jurassic.rarity` | `2.8` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.periods.carboniferous.rarity` | `0.5` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.ore_rarity.single_ore` | `0.2` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.small_cluster` | `0.1` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.skeleton_cluster` | `0.05` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.amber` | `0.05` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.single_ore` | `1` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.small_cluster` | `4` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.amber` | `3` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
+| `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
 
 ## `config/projectnublar-server.toml`
 
@@ -68,6 +87,8 @@ Notes:
 - `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
 - `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. No worldgen reads the bands yet (F1.1): the fossil veins still use `min_y` and `max_y`.
+- `worldgen.amber_ore` applies to new chunks only.
+- `fossils.ore_rarity` sets the number of veins per chunk before the period rarity and biome percentage apply. `fossils.vein_size` sets the vanilla ore size in blocks. A size of 0 places nothing.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 
 ## For server owners
