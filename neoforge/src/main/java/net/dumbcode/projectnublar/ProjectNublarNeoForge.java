@@ -22,8 +22,9 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
  * The NeoForge entry point. FML constructs it once; the event listeners live in
  * {@code NeoForgeModEvents}, {@code NeoForgeGameEvents}, {@code NeoForgeClientEvents},
  * {@code NeoForgeClientGameEvents} and {@code NeoForgeMachineEnergy} (the energy lookup at every
- * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. The data
- * generation listener is the one listener added here.
+ * block of a machine), which FML finds by their {@code @EventBusSubscriber} annotation. Only two
+ * things are added to the mod bus here: the data generation listener and the deferred register of
+ * the load condition type ({@code FeatureEnabledCondition}).
  */
 @Mod(Constants.MODID)
 public class ProjectNublarNeoForge {

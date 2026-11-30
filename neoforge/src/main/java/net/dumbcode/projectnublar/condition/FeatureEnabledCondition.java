@@ -37,7 +37,7 @@ public record FeatureEnabledCondition(String feature) implements ICondition {
             DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, Constants.MODID);
 
     static {
-        CONDITION_CODECS.register("feature_enabled", () -> CODEC);
+        CONDITION_CODECS.register(NublarFeatures.LOAD_CONDITION_PATH, () -> CODEC);
     }
 
     /**

@@ -81,7 +81,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),
             machineTest("generatoronpartfillseachmachine", 200),
-            machineTest("featureoffrecipedoesnotload", 20));
+            machineTest("loadconditionfollowsfeatureswitch", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)

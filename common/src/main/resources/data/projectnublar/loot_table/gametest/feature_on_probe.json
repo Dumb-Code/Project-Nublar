@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "projectnublar:feature_enabled",
+      "feature": "breeding"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "projectnublar:feature_enabled",
+      "feature": "breeding"
+    }
+  ],
+  "type": "minecraft:generic"
+}

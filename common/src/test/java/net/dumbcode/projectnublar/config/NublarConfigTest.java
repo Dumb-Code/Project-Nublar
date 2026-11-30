@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -155,13 +154,5 @@ class NublarConfigTest {
         config.set("processor.base_run_time_ticks", value);
         NublarConfig.COMMON_SPEC.correct(config);
         return config.get("processor.base_run_time_ticks");
-    }
-
-    /** A loaded file held in memory; saving does nothing. */
-    private record InMemoryConfig(CommentedConfig config) implements IConfigSpec.ILoadedConfig {
-        @Override
-        public void save() {
-            // Nothing to write: the test file has no disk copy.
-        }
     }
 }

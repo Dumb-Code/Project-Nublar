@@ -13,8 +13,18 @@ import java.util.Objects;
  * <p>Thread-safe: the getters can run on the data-pack reload worker threads, because both
  * loaders test their load conditions there; {@link #acceptServerValue} and
  * {@link #clearServerValue} run on the client thread.
+ *
+ * <p>The values are static, so an integrated server reads the same server value as its client.
+ * The client must therefore call {@link #clearServerValue} when it leaves a server; else a world
+ * that it opens next loads its data with the old server's value.
  */
 public final class NublarFeatures {
+
+    /**
+     * The path of the load condition id {@code projectnublar:feature_enabled}, which both loaders
+     * register; its {@code test} calls {@link #isEnabled(String)}.
+     */
+    public static final String LOAD_CONDITION_PATH = "feature_enabled";
 
     private static final String BREEDING = "breeding";
 
@@ -58,6 +68,7 @@ public final class NublarFeatures {
      *
      * @param name the switch name, for example {@code breeding}
      * @return {@link #breeding()} for {@code breeding}; {@code false} for any other name
+     * @throws NullPointerException  if {@code name} is {@code null}
      * @throws IllegalStateException if the name is {@code breeding} and the file value is needed
      *                               before the loader loads the common file
      */
@@ -82,6 +93,11 @@ public final class NublarFeatures {
     /** Removes the server's value, for example when the client leaves the server. */
     public static void clearServerValue() {
         serverBreeding = Switch.UNKNOWN;
+    }
+
+    /** Forgets the cached file value, so the next call reads the file again; for tests only. */
+    static void resetFileValue() {
+        fileBreeding = Switch.UNKNOWN;
     }
 
     /** One switch value, or no value yet. */

@@ -35,8 +35,8 @@ public record FeatureEnabledCondition(String feature) implements ResourceConditi
                     .apply(instance, FeatureEnabledCondition::new));
 
     /** The condition type, {@code projectnublar:feature_enabled}. */
-    public static final ResourceConditionType<FeatureEnabledCondition> TYPE =
-            ResourceConditionType.create(Constants.modLoc("feature_enabled"), CODEC);
+    public static final ResourceConditionType<FeatureEnabledCondition> TYPE = ResourceConditionType
+            .create(Constants.modLoc(NublarFeatures.LOAD_CONDITION_PATH), CODEC);
 
     /**
      * Creates the condition.
