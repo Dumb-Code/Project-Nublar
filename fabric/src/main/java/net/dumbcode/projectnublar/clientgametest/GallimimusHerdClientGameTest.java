@@ -13,13 +13,19 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Camera;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /**
  * Five Gallimimus forming a herd and crossing a flat field. The initial animals and one eastward
@@ -28,17 +34,18 @@ import org.jetbrains.annotations.Nullable;
  * Autonomous journey start is not played by this test.
  *
  * <ul>
- * <li>{@code m0_herd_formed.png} shows five Gallimimus clustered around the white start stripe in
- * the middle of the frame, with their feet on the grass.</li>
- * <li>{@code m0_herd_part_way.png} shows the five animals between the white start and yellow
- * finish stripes, with the orange halfway stripe near the centre of the herd.</li>
- * <li>{@code m0_herd_arrived.png} shows the five animals gathered at the yellow stripe in the
- * middle of the frame, with the orange stripe to the west (right).</li>
+ * <li>{@code m0_herd_formed.png} shows five Gallimimus viewed from above near the white start
+ * stripe, with their feet on the grass. A crown above one animal identifies the herd's leader.</li>
+ * <li>{@code m0_herd_part_way.png} shows five separate Gallimimus viewed from above around
+ * the orange halfway stripe.</li>
+ * <li>{@code m0_herd_arrived.png} shows five countable Gallimimus within
+ * {@value #MEMBER_GOAL_RADIUS} blocks of the midpoint of the yellow finish stripe, with the
+ * orange stripe farther west toward the start.</li>
  * </ul>
  *
  * <p>Budget at 20 ticks per second: 600 ticks to form and 1,100 ticks to travel and regroup
  * (85 seconds total), plus brief waits for the client to show each checkpoint. Each screenshot
- * requires five live Gallimimus within 32 blocks of the client camera.
+ * requires five live Gallimimus within {@value #CAMERA_RADIUS} blocks and in the camera's view.
  */
 public final class GallimimusHerdClientGameTest implements FabricClientGameTest {
     private static final List<BlockPos> STARTS = List.of(
@@ -49,11 +56,18 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
     // The server test's travel estimate gives about 840 ticks over 31 blocks. Allow 31% more.
     private static final int TRAVEL_TICKS = 1100;
     private static final int SAMPLE_TICKS = 5;
+    // The server refreshes the client's leader crown every 20 ticks.
+    private static final int LEADER_CROWN_SETTLE_TICKS = 22;
     private static final double HALFWAY_X = 20.5D;
     private static final double MIN_CENTRE_TRAVEL_BLOCKS = 22D;
     private static final double CENTRE_GOAL_RADIUS = 6D;
     private static final double MEMBER_GOAL_RADIUS = 12D;
     private static final double CAMERA_RADIUS = 32D;
+    private static final double CAMERA_HEIGHT = 12D;
+    private static final double CAMERA_BACK = 6D;
+    private static final double CAMERA_SIDE_OFFSET = 2D;
+    private static final double CROWN_TOP_OFFSET = 1.1D;
+    private static final float FRAME_EDGE = 0.95F;
     private static final double ORIGIN_TOLERANCE = 1E-6D;
     private static final float FULL_NEED_BAR = 100F;
 
@@ -63,7 +77,9 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
             return;
         }
         try (TestSingleplayerContext world = context.worldBuilder()
-                .setUseConsistentSettings(true).create()) {
+                .setUseConsistentSettings(true)
+                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .create()) {
             buildField(world);
             long formationStart = world.getServer().computeOnServer(
                     server -> spawnHerd(server.overworld()));
@@ -72,7 +88,10 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
                     observation -> hasHerdCentre(observation.herdCentre()),
                     "Five live Gallimimus never formed one herd with a single leader and centre"));
             Vec3 startingCentre = requireHerdCentre(formed);
-            capture(context, world, formed, new View("5.5", "m0_herd_formed"));
+            context.waitTicks(LEADER_CROWN_SETTLE_TICKS);
+            Observation formedPicture = world.getServer().computeOnServer(
+                    server -> observe(server.overworld()));
+            capture(context, world, formedPicture, View.FORMED);
             long journeyStart = world.getServer().computeOnServer(
                     server -> startJourney(server.overworld()));
 
@@ -81,25 +100,26 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
                     observation -> observation.state() == HerdState.TRAVEL
                             && observation.memberCentre().x >= HALFWAY_X,
                     "The herd never crossed the halfway stripe in TRAVEL"));
-            capture(context, world, halfway, new View("20.5", "m0_herd_part_way"));
+            capture(context, world, halfway, View.PART_WAY);
             Observation arrived = await(context, world, new Checkpoint(travelDeadline,
                     observation -> hasArrived(formed, startingCentre, observation),
                     "The herd did not travel 22 blocks and regroup at the yellow finish stripe"));
-            capture(context, world, arrived, new View("36.5", "m0_herd_arrived"));
+            capture(context, world, arrived, View.ARRIVED);
         }
     }
 
     private static void buildField(TestSingleplayerContext world) {
-        world.getServer().runCommand("gamemode creative @p");
         world.getServer().runCommand("tp @p 5.5 -60 -12.5");
         world.getConnection().waitForChunksDownload();
         world.getServer().runCommand("time set noon");
         world.getServer().runCommand("fill 5 -61 0 5 -61 12 white_concrete");
         world.getServer().runCommand("fill 20 -61 0 20 -61 12 orange_concrete");
         world.getServer().runCommand("fill 36 -61 0 36 -61 12 yellow_concrete");
-        world.getServer().runCommand("setblock 5 -55 -13 glass");
-        world.getServer().runCommand("setblock 20 -55 -13 glass");
-        world.getServer().runCommand("setblock 36 -55 -13 glass");
+    }
+
+    private static void enableCameraFlight(ServerPlayer player) {
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
     }
 
     private static long spawnHerd(ServerLevel level) {
@@ -211,35 +231,67 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
                                 Observation observation, View view) {
         Vec3 centre = observation.memberCentre();
         world.getServer().runCommand(String.format(Locale.ROOT,
-                "execute anchored eyes run tp @p %s -54 -12.5 facing %.2f -59 %.2f",
-                view.cameraX(), centre.x, centre.z));
-        world.getConnection().waitForClientboundPackets();
-        world.getConnection().waitForChunksRender();
+                "execute anchored eyes run tp @p %.2f %.2f %.2f facing %.2f %.2f %.2f",
+                centre.x + CAMERA_SIDE_OFFSET, GOAL.y + CAMERA_HEIGHT, centre.z - CAMERA_BACK,
+                centre.x, GOAL.y + 1D, centre.z));
+        TestServerConnection connection = world.getConnection();
+        world.getServer().runOnServer(server -> enableCameraFlight(connection.getServerPlayer()));
+        connection.waitForClientboundPackets();
+        connection.waitForChunksRender();
         context.waitTicks(2);
-        world.getConnection().waitForClientboundEntityUpdates(EntityInit.GALLIMIMUS.get());
+        connection.waitForClientboundEntityUpdates(EntityInit.GALLIMIMUS.get());
         context.runOnClient(client -> checkClientHerd(client.level.entitiesForRendering(),
-                client.player.getEyePosition(), view.screenshot()));
-        context.takeScreenshot(view.screenshot());
+                client.gameRenderer.mainCamera(), view));
+        context.takeScreenshot(view.screenshot);
     }
 
-    private static void checkClientHerd(Iterable<Entity> entities, Vec3 camera, String screenshot) {
+    private static void checkClientHerd(Iterable<Entity> entities, Camera camera, View view) {
+        Matrix4f viewProjection = camera.getViewRotationProjectionMatrix(new Matrix4f());
         int count = 0;
+        int leaders = 0;
         for (Entity entity : entities) {
-            if (entity.getType() != EntityInit.GALLIMIMUS.get()) {
-                continue;
+            if (entity.getType() == EntityInit.GALLIMIMUS.get()) {
+                Dinosaur animal = (Dinosaur) entity;
+                checkFramedAnimal(animal, camera.position(), viewProjection, view.screenshot);
+                count++;
+                if (animal.isGroupLeader()) {
+                    leaders++;
+                }
             }
-            double distance = entity.position().distanceTo(camera);
-            if (!entity.isAlive() || distance > CAMERA_RADIUS) {
-                throw new IllegalStateException(screenshot + " needs every Gallimimus alive within "
-                        + CAMERA_RADIUS + " blocks of the camera. Found one at " + entity.position()
-                        + ", distance=" + distance + ", alive=" + entity.isAlive());
-            }
-            count++;
         }
         if (count != STARTS.size()) {
             throw new IllegalStateException(
-                    screenshot + " expected five client Gallimimus, found " + count);
+                    view.screenshot + " expected five client Gallimimus, found " + count);
         }
+        if (view == View.FORMED && leaders != 1) {
+            throw new IllegalStateException("Expected exactly one client leader crown, found "
+                    + leaders + " in " + view.screenshot);
+        }
+    }
+
+    private static void checkFramedAnimal(Dinosaur animal, Vec3 camera, Matrix4f viewProjection,
+                                          String screenshot) {
+        Vec3 feet = animal.position().subtract(camera);
+        double distance = animal.position().distanceTo(camera);
+        if (!animal.isAlive() || distance > CAMERA_RADIUS) {
+            throw new IllegalStateException(screenshot + " needs every Gallimimus alive within "
+                    + CAMERA_RADIUS + " blocks of the camera. Found one at " + animal.position()
+                    + ", distance=" + distance + ", alive=" + animal.isAlive());
+        }
+        double crown = animal.isGroupLeader() ? CROWN_TOP_OFFSET : 0D;
+        Vec3 top = feet.add(0D, animal.getBbHeight() + crown, 0D);
+        if (!insideView(feet, viewProjection) || !insideView(top, viewProjection)) {
+            throw new IllegalStateException(screenshot + " would clip the Gallimimus at "
+                    + animal.position() + " from camera " + camera);
+        }
+    }
+
+    private static boolean insideView(Vec3 point, Matrix4f viewProjection) {
+        // The camera matrix rotates and projects positions relative to the camera.
+        Vector4f clip = new Vector4f((float) point.x, (float) point.y, (float) point.z, 1F)
+                .mul(viewProjection);
+        return clip.w > 0F && Math.abs(clip.x) <= FRAME_EDGE * clip.w
+                && Math.abs(clip.y) <= FRAME_EDGE * clip.w;
     }
 
     private record Checkpoint(long deadlineTick, Predicate<Observation> reached, String failure) {
@@ -249,6 +301,15 @@ public final class GallimimusHerdClientGameTest implements FabricClientGameTest 
                                Vec3 memberCentre, double farthestFromGoal) {
     }
 
-    private record View(String cameraX, String screenshot) {
+    private enum View {
+        FORMED("m0_herd_formed"),
+        PART_WAY("m0_herd_part_way"),
+        ARRIVED("m0_herd_arrived");
+
+        private final String screenshot;
+
+        View(String screenshot) {
+            this.screenshot = screenshot;
+        }
     }
 }

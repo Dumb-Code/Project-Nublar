@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import com.mojang.blaze3d.platform.Window;
 import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
@@ -30,6 +31,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -61,13 +63,18 @@ import net.minecraft.world.phys.Vec3;
  * in the gauge on the left, a fossil in the input and a partly filled central progress arrow.</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
  * the T. rex sample at 100% in the list on the left.</li>
+ * <li>{@code m0_lab_sequencer_synthesis.png} shows the Sequencer's Synthesis tab with the
+ * finished DNA tube in the output square right of the arrow at the bottom of the panel.</li>
  * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel centred on screen, with bone
  * meal in the left gauge and a partially drawn egg silhouette in the middle.</li>
+ * <li>{@code m0_lab_egg_printer_done.png} shows the finished artificial egg in the upper
+ * output slot on the right, with the returned syringe in the slot below.</li>
  * <li>{@code m0_lab_incubator.png} shows one egg near the centre of the Incubator's bed in the
- * upper half of the panel, with the green plant-matter bar below it.</li>
+ * upper half of the panel, with the green plant-matter bar below it. The screen's only bar
+ * measures plant matter. The code check proves incubation progress.</li>
  * <li>{@code m0_lab_hatched_t_rex.png} shows a fully textured T. rex model from snout to tail
- * beside the white hatching pad. The M0 egg produces an adult-sized animal. Baby hatching is
- * part of F1.9.</li>
+ * standing on the white hatching pad and filling about half the frame's width. The M0 egg
+ * produces an adult-sized animal. Baby hatching is part of F1.9.</li>
  * </ul>
  *
  * <p>About 28 minutes of wall-clock time at 20 ticks per second. The base Processor run is
@@ -90,6 +97,12 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int INCUBATION_PREVIEW_STEPS = 25;
     private static final int INCUBATION_TOTAL_STEPS = 101;
     private static final int M0_HATCH_GROWTH_STAGE = 4;
+    // The Synthesis tab hitbox in SequencerScreen, relative to the 351 x 199 panel.
+    private static final int SEQUENCER_PANEL_WIDTH = 351;
+    private static final int SEQUENCER_PANEL_HEIGHT = 199;
+    private static final int SYNTHESIS_TAB_X = 305;
+    private static final int SYNTHESIS_TAB_Y = 10;
+    private static final int LEFT_MOUSE_BUTTON = 0;
     private static final double FULL_GENOME_PERCENT = 100D;
     private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
 
@@ -99,13 +112,13 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             return;
         }
         try (TestSingleplayerContext world = context.worldBuilder()
-                .setUseConsistentSettings(true).create()) {
-            world.getServer().runCommand("gamemode creative @p");
+                .setUseConsistentSettings(true)
+                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .create()) {
             world.getServer().runCommand("tp @p 4.5 -60 -3.5");
             world.getConnection().waitForChunksDownload();
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fill 35 -61 -1 37 -61 1 white_concrete");
-            world.getServer().runCommand("setblock 42 -58 -14 glass");
             Machines machines = world.getServer().computeOnServer(
                     server -> buildLab(server.overworld()));
 
@@ -233,6 +246,38 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         world.getServer().runOnServer(server -> requireRexData(
                 sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT),
                 "Sequencer synthesis output"));
+        captureSynthesizedTube(context, world);
+    }
+
+    private static void captureSynthesizedTube(ClientGameTestContext context,
+                                               TestSingleplayerContext world) {
+        openMachine(context, world, SEQUENCER);
+        ScreenPoint cursor = context.computeOnClient(
+                client -> synthesisTabCursor(client.gui.screen(), client.getWindow()));
+        context.getInput().setCursorPos(cursor.x(), cursor.y());
+        context.getInput().pressMouse(LEFT_MOUSE_BUTTON);
+        world.getConnection().waitForServerboundPackets();
+        world.getConnection().waitForClientboundPackets();
+        context.waitTicks(2);
+        captureReadout(context, new MachineView("m0_lab_sequencer_synthesis",
+                screen -> screen instanceof SequencerScreen sequencerScreen
+                        && showsRexTube(sequencerScreen.getMenu())));
+        closeMachine(context, world);
+    }
+
+    private static ScreenPoint synthesisTabCursor(Screen screen, Window window) {
+        require(screen instanceof SequencerScreen, "Expected the Sequencer screen for synthesis");
+        int guiX = (screen.width - SEQUENCER_PANEL_WIDTH) / 2 + SYNTHESIS_TAB_X;
+        int guiY = (screen.height - SEQUENCER_PANEL_HEIGHT) / 2 + SYNTHESIS_TAB_Y;
+        return new ScreenPoint(
+                (double) guiX * window.getScreenWidth() / window.getGuiScaledWidth(),
+                (double) guiY * window.getScreenHeight() / window.getGuiScaledHeight());
+    }
+
+    private static boolean showsRexTube(SequencerMenu menu) {
+        ItemStack stack = menu.dnaTestTubeOutputDisplaySlot.getItem();
+        return menu.dnaTestTubeOutputDisplaySlot.isActive()
+                && stack.is(ItemInit.TEST_TUBE_ITEM.get()) && hasRexData(stack);
     }
 
     private static void sequenceVials(ClientGameTestContext context, TestSingleplayerContext world,
@@ -344,6 +389,16 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                         && printer.getItem(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
                                 .is(ItemInit.SYRINGE.get()),
                 "Egg Printer did not print an intact artificial egg and return an empty syringe"));
+        captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer_done",
+                screen -> screen instanceof EggPrinterScreen printerScreen
+                        && showsPrintedEgg(printerScreen)));
+    }
+
+    private static boolean showsPrintedEgg(EggPrinterScreen screen) {
+        return screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_EGG_OUTPUT)
+                .getItem().is(ItemInit.ARTIFICIAL_EGG.get())
+                && screen.getMenu().getSlot(EggPrinterBlockEntity.SLOT_SYRINGE_OUTPUT)
+                        .getItem().is(ItemInit.SYRINGE.get());
     }
 
     private static int loadPrinter(EggPrinterBlockEntity printer) {
@@ -434,13 +489,17 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
 
     private static void captureHatchedRex(ClientGameTestContext context,
                                           TestSingleplayerContext world) {
-        world.getServer().runCommand("execute anchored eyes run tp @p 42.5 -57 -13.5 facing entity"
-                + " @e[type=projectnublar:tyrannosaurus_rex,limit=1,sort=nearest] eyes");
+        world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:air");
+        world.getServer().runCommand("execute at"
+                + " @e[type=projectnublar:tyrannosaurus_rex,limit=1,sort=nearest]"
+                + " anchored eyes run tp @p ~2.5 -60 ~-5.5 facing ~ ~1.4 ~");
         waitForCamera(context, world);
         world.getConnection().waitForClientboundEntityUpdates(EntityInit.TYRANNOSAURUS_REX.get());
         boolean tracked = context.computeOnClient(client -> hasClientRex(
                 client.level.entitiesForRendering()));
         require(tracked, "The hatched T. rex did not reach the client for its screenshot");
+        require(context.computeOnClient(client -> client.player.getMainHandItem().isEmpty()),
+                "The player's hand must be empty for the T. rex picture");
         context.takeScreenshot("m0_lab_hatched_t_rex");
     }
 
@@ -454,9 +513,12 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static void requireRexData(ItemStack stack, String stage) {
+        require(hasRexData(stack), stage + " lacked T. rex data (found " + stack + ")");
+    }
+
+    private static boolean hasRexData(ItemStack stack) {
         DinoData data = DinoData.fromStack(stack);
-        require(data != null && data.getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get(),
-                stage + " lacked T. rex data (found " + stack + ")");
+        return data != null && data.getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get();
     }
 
     private static void captureMachine(ClientGameTestContext context, TestSingleplayerContext world,
@@ -480,6 +542,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         boolean hasReadout = context.computeOnClient(
                 client -> view.readout().test(client.gui.screen()));
         require(hasReadout, view.screenshot() + " could not show the expected machine readout");
+        context.getInput().setCursorPos(2D, 2D);
+        context.waitTicks(1);
         context.takeScreenshot(view.screenshot());
     }
 
@@ -512,6 +576,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private record MachineView(String screenshot, Predicate<Screen> readout) {
+    }
+
+    private record ScreenPoint(double x, double y) {
     }
 
     private record Machines(ProcessorBlockEntity processor, SequencerBlockEntity sequencer,

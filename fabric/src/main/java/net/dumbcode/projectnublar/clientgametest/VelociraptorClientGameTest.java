@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -20,10 +21,11 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
         if (!ClientGameTestSelection.shouldRun(VelociraptorClientGameTest.class)) {
             return;
         }
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+        // Creative, so a raptor that attacks cannot kill the player and end the scene early.
+        try (TestSingleplayerContext world = context.worldBuilder()
+                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .create()) {
             world.getConnection().waitForChunksRender();
-            // Creative, so a raptor that attacks cannot kill the player and end the scene early.
-            world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand(
                     "execute as @p at @s run summon projectnublar:velociraptor ^ ^ ^5");
             world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());

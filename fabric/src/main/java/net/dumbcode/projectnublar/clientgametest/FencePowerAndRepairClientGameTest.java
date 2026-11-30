@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -31,8 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  * <li>{@code m0_fence_unpowered.png} shows two low-security posts framing six continuous strands
  * across the middle.</li>
- * <li>{@code m0_fence_powered.png} shows the same six strands intact and the creative generator
- * beside the post on the right.</li>
+ * <li>{@code m0_fence_powered.png} shows the same six strands and a block placed beside the
+ * right post. The Creative Generator has no texture at M0 and shows the magenta-and-black
+ * checker pattern. The code checks prove power. The posts look the same in both states.</li>
  * <li>{@code m0_fence_wire_broken.png} shows a one-cell gap through both strands of the bottom
  * row at the horizontal centre of the run. The upper two rows remain continuous.</li>
  * <li>{@code m0_fence_wire_repaired.png} shows both bottom strands filling that same gap and all
@@ -66,7 +68,9 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             return;
         }
         try (TestSingleplayerContext world = context.worldBuilder()
-                .setUseConsistentSettings(true).create()) {
+                .setUseConsistentSettings(true)
+                .adjustSettings(settings -> settings.setGameMode(SelectedGameMode.CREATIVE))
+                .create()) {
             stringFence(context, world);
             checkIntact(world, Power.UNPOWERED);
             capture(context, world, Frame.UNPOWERED);
@@ -88,7 +92,6 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     }
 
     private static void stringFence(ClientGameTestContext context, TestSingleplayerContext world) {
-        world.getServer().runCommand("gamemode creative @p");
         world.getServer().runCommand("tp @p 3.5 -60 -2.5 facing 3.5 -59 0.5");
         world.getConnection().waitForChunksDownload();
         world.getServer().runCommand("time set 13000");
@@ -260,12 +263,16 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
 
     private static void capture(ClientGameTestContext context, TestSingleplayerContext world,
                                 Frame frame) {
+        world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:air");
         world.getServer().runCommand(
                 "execute anchored eyes run tp @p 3.5 -60 -6.5 facing 3.5 -58.5 0.5");
         world.getConnection().waitForClientboundPackets();
         world.getConnection().waitForChunksRender();
         context.waitTicks(2);
         context.runOnClient(client -> {
+            if (!client.player.getMainHandItem().isEmpty()) {
+                throw new IllegalStateException("The player's hand must be empty for " + frame);
+            }
             checkPost(client.level, SOURCE_POST.above(POST_HEIGHT - 1), frame.power);
             checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), frame.power);
             checkWireForFrame(client.level, frame);
