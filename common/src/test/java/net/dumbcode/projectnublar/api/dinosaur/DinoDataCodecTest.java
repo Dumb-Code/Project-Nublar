@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.mojang.serialization.Codec;
 import io.netty.buffer.Unpooled;
+import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -13,8 +15,11 @@ import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -231,6 +236,26 @@ class DinoDataCodecTest {
         assertEquals(25, decoded.getEntityPercentage(new DinoData.EntityInfo(EntityTypes.PIG, null)));
         assertEquals(30, decoded.getEntityPercentage(new DinoData.EntityInfo(EntityTypes.CAT, "minecraft:tabby")));
         assertEquals(2, decoded.getEntityPercentages().size());
+    }
+
+    /**
+     * A saved entity type id (the base and each entity percentage's type) goes through the redirect
+     * table before the registry lookup, so a save with a renamed species' old id loads (L9). The
+     * shipped table is empty, so the test passes its own; unit tests have only the vanilla
+     * registries, so the test rename ends at a vanilla id.
+     */
+    @Test
+    void aSavedIdGoesThroughTheRedirectTable() {
+        String oldId = "projectnublar:old_cow";
+        Map<Identifier, Identifier> table =
+                Map.of(Identifier.parse(oldId), Identifier.parse("minecraft:cow"));
+        Codec<EntityType<?>> entityTypeId =
+                DinoData.entityTypeId(saved -> table.getOrDefault(saved, saved));
+        assertEquals(EntityTypes.COW,
+                entityTypeId.parse(NbtOps.INSTANCE, StringTag.valueOf(oldId)).getOrThrow());
+        StringTag pig = StringTag.valueOf("minecraft:pig");
+        assertEquals(EntityTypes.PIG, entityTypeId.parse(NbtOps.INSTANCE, pig).getOrThrow(),
+                "an id that is not in the table");
     }
 
     /**

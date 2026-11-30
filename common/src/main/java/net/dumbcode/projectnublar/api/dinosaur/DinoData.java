@@ -12,9 +12,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
+import net.dumbcode.projectnublar.data.IdRedirects;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -66,12 +68,9 @@ public class DinoData {
     /**
      * An entity type id as 1.20.1's toNBT wrote it and fromNBT read it: the write is {@code getKey},
      * so a null type writes the registry's default key (pig); an unknown id fails the read.
+     * The read passes the saved id through {@link IdRedirects#species(Identifier)} first.
      */
-    private static final Codec<EntityType<?>> ENTITY_TYPE_ID = Identifier.CODEC.comapFlatMap(
-            id -> BuiltInRegistries.ENTITY_TYPE.getOptional(id)
-                    .<DataResult<EntityType<?>>>map(DataResult::success)
-                    .orElseGet(() -> DataResult.error(() -> "Unknown entity type: " + id)),
-            type -> BuiltInRegistries.ENTITY_TYPE.getKey(type));
+    private static final Codec<EntityType<?>> ENTITY_TYPE_ID = entityTypeId(IdRedirects::species);
 
     /** One {@code entityPercentages} entry: {@code type}, {@code variant} when not null, {@code percentage}. */
     private static final Codec<Map.Entry<EntityInfo, Double>> ENTITY_PERCENTAGE = RecordCodecBuilder.create(
@@ -103,15 +102,16 @@ public class DinoData {
                     });
 
     /**
-     * {@code genes}: gene name to value. A name resolves through {@link Genes#byName} as in 1.20.1's fromNBT;
-     * an unknown name is dropped (ruling P129).
+     * {@code genes}: gene name to value. A name passes through {@link IdRedirects#gene}, then
+     * resolves through {@link Genes#byName} as in 1.20.1's fromNBT; an unknown name is dropped
+     * (ruling P129).
      */
     private static final MapCodec<Map<Genes.Gene, Double>> GENES_FIELD =
             Codec.unboundedMap(Codec.STRING, Codec.DOUBLE).optionalFieldOf(GENES_KEY, Map.of()).xmap(
                     names -> {
                         Map<Genes.Gene, Double> genes = new HashMap<>();
                         names.forEach((name, value) -> {
-                            Genes.Gene gene = Genes.byName(name);
+                            Genes.Gene gene = Genes.byName(IdRedirects.gene(name));
                             if (gene != null) {
                                 genes.put(gene, value);
                             }
@@ -170,6 +170,23 @@ public class DinoData {
         this.baseDino = baseDino;
         this.incubationProgress = incubationProgress;
         this.incubationTimeLeft = incubationTimeLeft;
+    }
+
+    /**
+     * Builds the {@link #ENTITY_TYPE_ID} codec, which applies {@code redirect} to each saved id
+     * before the registry lookup. {@link #ENTITY_TYPE_ID} uses
+     * {@link IdRedirects#species(Identifier)}; a test passes a redirect of its own, as the shipped
+     * table is empty.
+     */
+    static Codec<EntityType<?>> entityTypeId(UnaryOperator<Identifier> redirect) {
+        return Identifier.CODEC.comapFlatMap(
+                saved -> {
+                    Identifier id = redirect.apply(saved);
+                    return BuiltInRegistries.ENTITY_TYPE.getOptional(id)
+                            .<DataResult<EntityType<?>>>map(DataResult::success)
+                            .orElseGet(() -> DataResult.error(() -> "Unknown entity type: " + id));
+                },
+                type -> BuiltInRegistries.ENTITY_TYPE.getKey(type));
     }
 
     /**
