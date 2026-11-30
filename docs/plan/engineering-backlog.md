@@ -1892,7 +1892,7 @@ Matches video 11:12-11:33.
 
 Matches video 11:38-12:33.
 
-- [ ] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left. The small marks at the top-left of the screen art stay as painted (D479).
+- [ ] Screen art: the current `textures/gui/egg_printer.png`, `bonemeal_bar.png` and `egg.png`. The status bar on the left. The small painted marks at the top-left of the screen art are its title and stay. The screen draws no text title (D479).
 - [ ] Left column: a slim bone-meal gauge that fills as bone meal goes in, the bone meal slot, the syringe slot.
 - [ ] Centre: a large egg picture with progress lines.
 - [ ] Right column: the egg output and the empty syringe output.
@@ -7800,7 +7800,7 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D476 | F1.10 | Does the power symbol also show on the machine body, and where? | Answered 2026-11-30 (lead), from mock-ups: no. It shows as the status panel dot only | Answered |
 | D477 | F3.1 | M0 gate playtest finding 1: each fence wire row shows a diagonal line between its two strands. Where does the fix go? | Answered 2026-11-30 (lead), from the playtest picture: F3.1 | Answered |
 | D478 | F2.5 | M0 gate playtest finding 6: the rear animals of an arrived herd stop 6 to 11 blocks behind the leader. Should the herd close up? | Answered 2026-11-30 (lead), from the playtest picture: yes. On arrival the members close up to their slot spacing | Answered |
-| D479 | F1.7 | M0 gate playtest finding 8: small marks at the top-left of the Egg Printer screen art, and no title. What happens? | Answered 2026-11-30 (lead), from the playtest picture: keep the marks | Answered |
+| D479 | F1.7 | M0 gate playtest finding 8: small marks at the top-left of the Egg Printer screen art, and no title. What happens? | Answered 2026-11-30 (lead), from the playtest picture: keep the marks. They are the screen's title; no text title is drawn | Answered |
 
 ---
 
