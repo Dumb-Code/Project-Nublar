@@ -132,6 +132,14 @@ public final class GameTestInit {
                 () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
         TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
                 () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
+        TEST_FUNCTIONS.register("thepouchrefusesotheritems",
+                () -> FossilGameTests::thePouchRefusesOtherItems);
+        TEST_FUNCTIONS.register("fossilsoftwobiomegroupsstayapart",
+                () -> FossilGameTests::fossilsOfTwoBiomeGroupsStayApart);
+        TEST_FUNCTIONS.register("thepouchkeepsitscontents",
+                () -> FossilGameTests::thePouchKeepsItsContents);
+        TEST_FUNCTIONS.register("theopenpouchcannotmove",
+                () -> FossilGameTests::theOpenPouchCannotMove);
     }
 
     private GameTestInit() {

@@ -92,6 +92,7 @@ public class CreativeTabInit {
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".misc"))
                             .icon(() -> new ItemStack(ItemInit.IRON_FILTER.get()))
                             .displayItems((itemDisplayParameters, output) -> {
+                                output.accept(ItemInit.FOSSIL_POUCH.get());
                                 output.accept(ItemInit.IRON_FILTER.get());
                                 output.accept(ItemInit.GOLD_FILTER.get());
                                 output.accept(ItemInit.DIAMOND_FILTER.get());

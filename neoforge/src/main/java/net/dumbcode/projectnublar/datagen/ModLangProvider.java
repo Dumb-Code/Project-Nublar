@@ -64,6 +64,7 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
+        add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
         add("tooltip.projectnublar.unknown_species", "Unknown species");
         for (var entity : EntityInit.ENTITIES) {

@@ -20,6 +20,8 @@ import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
+import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -48,6 +50,8 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -73,6 +77,116 @@ import org.jetbrains.annotations.Nullable;
 public final class FossilGameTests {
     private FossilGameTests() {
         throw new AssertionError("No instances");
+    }
+
+    /** Checks item and screen insertion against the same fossil and amber filter. */
+    public static void thePouchRefusesOtherItems(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        player.getInventory().setItem(0, pouch);
+        var menu = new FossilPouchMenu(1, player.getInventory(), 0);
+        var stick = new ItemStack(Items.STICK);
+        var secondPouch = pouch.copy();
+        helper.assertTrue(FossilPouchItem.insert(pouch, stick) == 0 && stick.getCount() == 1
+                        && FossilPouchItem.insert(pouch, secondPouch) == 0
+                        && secondPouch.getCount() == 1, "Pouch consumed a refused item");
+        var slot = menu.getSlot(0);
+        helper.assertTrue(!slot.mayPlace(stick) && !slot.mayPlace(secondPouch)
+                        && slot.mayPlace(pouchSkulls(1, BiomeGroup.DESERT))
+                        && slot.mayPlace(new ItemStack(ItemInit.AMBER_ITEM.get())),
+                "Wrong pouch slot filter");
+        player.getInventory().setItem(9, stick);
+        helper.assertTrue(menu.quickMoveStack(player, 27).isEmpty(), "Shift-click moved a stick");
+        menu.setCarried(pouchSkulls(2, BiomeGroup.DESERT));
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(FossilPouchItem.contents(pouch).getFirst().getCount() == 2
+                        && menu.getCarried().isEmpty(), "Click did not save the fossils");
+        menu.quickMoveStack(player, 0);
+        helper.assertTrue(FossilPouchItem.contents(pouch).getFirst().isEmpty(),
+                "Shift-click did not remove the fossils");
+        // Vanilla moves outward from the last hotbar slot. Shift the same stack back.
+        menu.clicked(menu.slots.size() - 1, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertTrue(FossilPouchItem.contents(pouch).getFirst().getCount() == 2,
+                "Shift-click did not return the fossils");
+        menu.setCarried(new ItemStack(ItemInit.AMBER_ITEM.get(), 4));
+        menu.clicked(FossilPouchMenu.SLOT_CLICKED_OUTSIDE, 0, ContainerInput.QUICK_CRAFT, player);
+        menu.clicked(1, 1, ContainerInput.QUICK_CRAFT, player);
+        menu.clicked(2, 1, ContainerInput.QUICK_CRAFT, player);
+        menu.clicked(FossilPouchMenu.SLOT_CLICKED_OUTSIDE, 2, ContainerInput.QUICK_CRAFT, player);
+        var slots = FossilPouchItem.contents(pouch);
+        helper.assertTrue(menu.getCarried().isEmpty()
+                        && slots.get(1).getCount() == 2 && slots.get(2).getCount() == 2,
+                "Drag did not save the two amber stacks");
+        helper.succeed();
+    }
+
+    /** Checks equal skulls merge only within their original biome group. */
+    public static void fossilsOfTwoBiomeGroupsStayApart(GameTestHelper helper) {
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        FossilPouchItem.insert(pouch, pouchSkulls(5, BiomeGroup.DESERT));
+        FossilPouchItem.insert(pouch, pouchSkulls(5, BiomeGroup.BADLANDS));
+        var slots = FossilPouchItem.contents(pouch);
+        helper.assertTrue(ItemStack.matches(slots.get(0), pouchSkulls(5, BiomeGroup.DESERT))
+                        && ItemStack.matches(slots.get(1), pouchSkulls(5, BiomeGroup.BADLANDS)),
+                "Skulls from two groups should occupy two slots");
+        FossilPouchItem.insert(pouch, pouchSkulls(5, BiomeGroup.DESERT));
+        slots = FossilPouchItem.contents(pouch);
+        helper.assertTrue(ItemStack.matches(slots.get(0), pouchSkulls(10, BiomeGroup.DESERT))
+                        && ItemStack.matches(slots.get(1), pouchSkulls(5, BiomeGroup.BADLANDS)),
+                "Only the desert stack should grow");
+        helper.succeed();
+    }
+
+    /** Checks the copied vanilla container component preserves both stacks and their positions. */
+    public static void thePouchKeepsItsContents(GameTestHelper helper) {
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
+        FossilPouchItem.insert(pouch, pouchSkulls(10, BiomeGroup.DESERT));
+        FossilPouchItem.insert(pouch, amber.copy());
+        var slots = FossilPouchItem.contents(pouch.copy());
+        helper.assertTrue(slots.size() == 27
+                        && ItemStack.matches(slots.getFirst(), pouchSkulls(10, BiomeGroup.DESERT))
+                        && ItemStack.matches(slots.get(1), amber), "Copy lost pouch contents");
+        slots.getFirst().shrink(1);
+        helper.assertTrue(FossilPouchItem.contents(pouch).getFirst().getCount() == 10,
+                "Contents exposed mutable component stacks");
+        helper.succeed();
+    }
+
+    /** Checks clicks on either endpoint of a swap cannot move the open pouch. */
+    public static void theOpenPouchCannotMove(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Inventory inventory = player.getInventory();
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        FossilPouchItem.insert(pouch, pouchSkulls(5, BiomeGroup.DESERT));
+        var before = pouch.copy();
+        inventory.setItem(0, pouch);
+        var menu = new FossilPouchMenu(1, inventory, 0);
+        int hotbar = 27 + 27;
+        menu.clicked(hotbar, 0, ContainerInput.PICKUP, player);
+        menu.clicked(hotbar, 1, ContainerInput.SWAP, player);
+        menu.clicked(0, 0, ContainerInput.SWAP, player);
+        // A regular inventory slot accepts a pouch, so the swap source must also be locked.
+        menu.clicked(27, 0, ContainerInput.SWAP, player);
+        menu.clicked(hotbar, Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+        menu.clicked(hotbar, 1, ContainerInput.THROW, player);
+        helper.assertTrue(inventory.getItem(0) == pouch && menu.getCarried().isEmpty()
+                        && ItemStack.matches(before, pouch), "Click moved or changed open pouch");
+        inventory.setItem(0, pouch.copy());
+        helper.assertTrue(!menu.stillValid(player), "Menu accepted a different identical pouch");
+        inventory.setItem(0, ItemStack.EMPTY);
+        inventory.setItem(Inventory.SLOT_OFFHAND, pouch);
+        helper.assertTrue(!menu.stillValid(player), "Menu survived removal of the original pouch");
+        var offhand = new FossilPouchMenu(2, inventory, Inventory.SLOT_OFFHAND);
+        offhand.clicked(27, Inventory.SLOT_OFFHAND, ContainerInput.SWAP, player);
+        helper.assertTrue(inventory.getItem(Inventory.SLOT_OFFHAND) == pouch
+                        && ItemStack.matches(before, pouch), "Swap moved the open offhand pouch");
+        helper.succeed();
+    }
+
+    private static ItemStack pouchSkulls(int count, BiomeGroup group) {
+        return FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
+                FossilPiece.TYRANNOSAURUS_SKULL, Quality.COMMON, group).copyWithCount(count);
     }
 
     /** Checks that the server loaded at least one biome into each fossil group. */

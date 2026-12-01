@@ -200,6 +200,7 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected Stream<? extends Holder<Item>> getKnownItems() {
         Set<Item> withoutDefinition = Set.of(
+                ItemInit.FOSSIL_POUCH.get(), // sprite: Task 16
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DEV_SSD.get(),
