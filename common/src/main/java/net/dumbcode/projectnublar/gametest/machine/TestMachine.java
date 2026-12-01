@@ -1,0 +1,77 @@
+package net.dumbcode.projectnublar.gametest.machine;
+
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.UpgradeSlot;
+import net.dumbcode.projectnublar.machine.layout.MachineLayout;
+import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.machine.layout.SlotRole;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.shapes.Shapes;
+
+/**
+ * The definition of the GameTest-only test machine ({@code projectnublar:gametest_machine}, T7):
+ * 2 rows, 1 column and 1 deep; the {@code base} part on the master cell and the {@code top} part
+ * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
+ * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
+ * 4,000 FE. These are fixture values, not game balance; the slot positions are the vanilla
+ * furnace's.
+ * <p>
+ * Nothing here touches a registry when the class loads, so unit tests can read the layout.
+ */
+public final class TestMachine {
+    /** The machine's name and block id. */
+    public static final String NAME = "gametest_machine";
+    /** The index of the {@code base} part. */
+    public static final int BASE = 0;
+    /** The index of the {@code top} part. */
+    public static final int TOP = 1;
+    /** The input slot: cobblestone only. */
+    public static final int SLOT_INPUT = 0;
+    /** The output slot. */
+    public static final int SLOT_OUTPUT = 1;
+    /** The computer chip upgrade slot. */
+    public static final int SLOT_CHIP = 2;
+    /** The tank upgrade slot. */
+    public static final int SLOT_TANK = 3;
+    /** The energy buffer in FE, a fixture value. */
+    public static final int ENERGY_CAPACITY_FE = 4_000;
+
+    /** The chip upgrade slot, on layout entry {@link #SLOT_CHIP}. */
+    public static final UpgradeSlot CHIP_SLOT =
+            new UpgradeSlot("chip", SLOT_CHIP, UpgradeKind.CHIP);
+    /** The tank upgrade slot, on layout entry {@link #SLOT_TANK}. */
+    public static final UpgradeSlot TANK_SLOT =
+            new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
+
+    /**
+     * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
+     * only its own kind of upgrade.
+     */
+    public static final MachineLayout LAYOUT = MachineLayout.builder(NAME)
+            .slot(new SlotEntry(SLOT_INPUT, 56, 17, SlotRole.INPUT,
+                    stack -> stack.is(Items.COBBLESTONE), true, false, SlotEntry.ALL_SIDES))
+            .slot(new SlotEntry(SLOT_OUTPUT, 116, 35, SlotRole.OUTPUT,
+                    stack -> true, false, true, SlotEntry.ALL_SIDES))
+            .slot(new SlotEntry(SLOT_CHIP, 56, 53, SlotRole.ENVIRONMENT,
+                    CHIP_SLOT::accepts, false, false, SlotEntry.ALL_SIDES))
+            .slot(new SlotEntry(SLOT_TANK, 8, 53, SlotRole.ENVIRONMENT,
+                    TANK_SLOT::accepts, false, false, SlotEntry.ALL_SIDES))
+            .build();
+
+    /** The test machine's definition. */
+    public static final MachineDefinition DEFINITION = MachineDefinition.builder(NAME)
+            .rows(2)
+            .part(new MachinePart("base", "base", 0, Shapes.box(0, 0, 0, 1, 1, 1)))
+            .part(new MachinePart("top", "top", 1 << BASE, Shapes.box(0, 1, 0, 1, 2, 1)))
+            .layout(LAYOUT)
+            .upgrade(CHIP_SLOT)
+            .upgrade(TANK_SLOT)
+            .energyCapacityFe(ENERGY_CAPACITY_FE)
+            .build();
+
+    private TestMachine() {
+        throw new AssertionError("No instances");
+    }
+}

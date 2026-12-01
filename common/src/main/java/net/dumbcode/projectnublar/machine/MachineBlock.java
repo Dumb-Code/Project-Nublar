@@ -1,0 +1,312 @@
+package net.dumbcode.projectnublar.machine;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The master cell of a framework machine: cell 0 of the footprint, which holds the machine's block
+ * entity. The block state holds the placed parts ({@link #PARTS}), so every client knows the
+ * machine's shape and look without a block entity packet. The other cells are
+ * {@link MachinePartBlock}s.
+ * <p>
+ * A use on the master cell, or on any part cell, goes to the master: a part item of this machine
+ * places its part; on an unfinished machine any other use shows "Add the &lt;part&gt; first" above
+ * the hotbar and opens nothing.
+ * <p>
+ * Removing any cell removes the whole machine once: the master's slots drop in its block entity's
+ * {@code preRemoveSideEffects} (vanilla's container drop), the placed parts drop through
+ * {@link #getDrops} (so a creative break drops none), and the other cells become air with no drop
+ * and no break particles. The machine gives no comparator signal.
+ */
+public class MachineBlock extends BaseEntityBlock {
+    /** The direction the machine's front faces; columns go to its counter-clockwise side. */
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** The placed parts, one bit per part index; part 0 places the machine, so bit 0 is set. */
+    public static final IntegerProperty PARTS =
+            IntegerProperty.create("parts", 1, (1 << MachineDefinition.MAX_PARTS) - 1);
+    /** True while the block entity renderer draws the machine; false when the block model does. */
+    public static final BooleanProperty ANIMATED = BooleanProperty.create("animated");
+    /** The message that names the part a player must place first; its argument is the part. */
+    public static final String PART_FIRST_KEY = "message.projectnublar.machine.part_first";
+
+    /**
+     * Gives the registered master block of a machine name, so the codec of this block type
+     * writes only the name.
+     */
+    private static final MapCodec<MachineBlock> CODEC = Codec.STRING.fieldOf("machine")
+            .flatXmap(MachineBlock::byName, block -> DataResult.success(block.definition.name()));
+    /** The number of horizontal facings, the facings a machine can have. */
+    private static final int FACINGS = 4;
+    /** The flags of the first teardown pass: tell clients, but update no neighbour yet. */
+    private static final int SILENT_REMOVAL_FLAGS =
+            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private final MachineDefinition definition;
+    private final MachineShapes shapes;
+    private final Supplier<? extends MachineRegistration<?>> registration;
+    /** Each cell's offset from the master, turned to each facing, at {@link #offsetIndex}. */
+    private final Vec3i[] cellOffsets;
+
+    /**
+     * Makes the master block of one machine; {@link MachineRegistration#register} calls this.
+     *
+     * @param properties   the block properties, with the block's registry key
+     * @param definition   the machine's definition
+     * @param shapes       the machine's shape cache, shared with its part block
+     * @param registration gives the machine's registration once registering is done
+     */
+    public MachineBlock(Properties properties, MachineDefinition definition, MachineShapes shapes,
+            Supplier<? extends MachineRegistration<?>> registration) {
+        super(properties);
+        this.definition = Objects.requireNonNull(definition, "definition");
+        this.shapes = Objects.requireNonNull(shapes, "shapes");
+        this.registration = Objects.requireNonNull(registration, "registration");
+        this.cellOffsets = turnedCellOffsets(definition);
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH)
+                .setValue(PARTS, 1)
+                .setValue(ANIMATED, true));
+    }
+
+    /** Returns the machine's definition. */
+    public MachineDefinition definition() {
+        return this.definition;
+    }
+
+    /** Returns the machine's registration: its blocks, block entity types and part items. */
+    public MachineRegistration<?> registration() {
+        return this.registration.get();
+    }
+
+    /**
+     * Finds the master cell of the machine that a cell belongs to. It never loads a chunk: a
+     * master cell in an unloaded chunk counts as missing.
+     *
+     * @param level the level, or any block getter
+     * @param pos   the cell's position
+     * @param state the block state at {@code pos}
+     * @return {@code pos} for a master cell; for a part cell, its master cell when that cell holds
+     *         this machine's master with the same facing; else null
+     */
+    public static @Nullable BlockPos findMaster(BlockGetter level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof MachineBlock) {
+            return pos;
+        }
+        if (state.getBlock() instanceof MachinePartBlock part
+                && part.findMasterState(level, pos, state) != null) {
+            return part.masterPos(state, pos);
+        }
+        return null;
+    }
+
+    /**
+     * Returns where a cell of a machine stands.
+     *
+     * @param masterPos the master cell
+     * @param facing    the machine's facing
+     * @param cell      the cell index, from 0 to the definition's {@code cellCount() - 1}
+     */
+    BlockPos cellPos(BlockPos masterPos, Direction facing, int cell) {
+        return masterPos.offset(this.cellOffsets[offsetIndex(this.definition, facing, cell)]);
+    }
+
+    /**
+     * Returns each cell's offset from the master, turned to each facing: x counts columns to the
+     * counter-clockwise side of the facing and z counts cells to the back, as
+     * {@link MachineDefinition#cellOffset} says.
+     */
+    static Vec3i[] turnedCellOffsets(MachineDefinition definition) {
+        int cellCount = definition.cellCount();
+        Vec3i[] offsets = new Vec3i[FACINGS * cellCount];
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            Direction side = facing.getCounterClockWise();
+            Direction back = facing.getOpposite();
+            for (int cell = 0; cell < cellCount; cell++) {
+                Vec3i offset = definition.cellOffset(cell);
+                offsets[offsetIndex(definition, facing, cell)] = new Vec3i(
+                        side.getStepX() * offset.getX() + back.getStepX() * offset.getZ(),
+                        offset.getY(),
+                        side.getStepZ() * offset.getX() + back.getStepZ() * offset.getZ());
+            }
+        }
+        return offsets;
+    }
+
+    /** Returns where a facing's cell sits in the array of {@link #turnedCellOffsets}. */
+    static int offsetIndex(MachineDefinition definition, Direction facing, int cell) {
+        return facing.get2DDataValue() * definition.cellCount() + cell;
+    }
+
+    @Override
+    protected MapCodec<MachineBlock> codec() {
+        return CODEC;
+    }
+
+    private static DataResult<MachineBlock> byName(String name) {
+        MachineRegistration<?> machine = MachineDefinitions.get(name);
+        return machine == null
+                ? DataResult.error(() -> "no framework machine named " + name)
+                : DataResult.success(machine.block().get());
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, PARTS, ANIMATED);
+    }
+
+    @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return registration().masterType().get().create(pos, state);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos,
+            CollisionContext context) {
+        return this.shapes.cellShape(state.getValue(PARTS), state.getValue(FACING), 0);
+    }
+
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
+            BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return useOnMaster(stack, state, level, player);
+    }
+
+    /**
+     * Handles a use on any cell of this machine, with the master's state. A part item of this
+     * machine passes, so the item's own {@code useOn} places its part. On an unfinished machine
+     * any other use shows the first missing part above the hotbar and ends the use. A finished
+     * machine asks for the empty-hand use.
+     *
+     * @param stack       the used stack
+     * @param masterState the master's block state
+     * @param level       the level
+     * @param player      the player
+     * @return {@code PASS} for a part item of this machine; {@code SUCCESS} on an unfinished
+     *         machine; else {@code TRY_WITH_EMPTY_HAND}
+     */
+    InteractionResult useOnMaster(ItemStack stack, BlockState masterState, Level level,
+            Player player) {
+        if (stack.getItem() instanceof MachinePartItem item && item.machine() == this) {
+            return InteractionResult.PASS;
+        }
+        int placed = masterState.getValue(PARTS);
+        if (!MachineAssembly.isComplete(placed, this.definition.parts().size())) {
+            if (!level.isClientSide()) {
+                sendPartFirst(player,
+                        MachineAssembly.firstMissing(placed, this.definition.fullPartsMask()));
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
+    }
+
+    /**
+     * Shows "Add the &lt;part&gt; first" above the player's hotbar.
+     *
+     * @param player the player
+     * @param part   the index of the part to name
+     */
+    void sendPartFirst(Player player, int part) {
+        MachinePartItem item = registration().partItems().get(part).get();
+        player.sendOverlayMessage(Component.translatable(PART_FIRST_KEY,
+                Component.translatable(item.getDescriptionId())));
+    }
+
+    /**
+     * Returns one part item per placed part. Bits of {@link #PARTS} beyond the definition's parts
+     * drop nothing.
+     */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<Supplier<MachinePartItem>> items = registration().partItems();
+        int placed = state.getValue(PARTS);
+        List<ItemStack> drops = new ArrayList<>(items.size());
+        for (int part = 0; part < items.size(); part++) {
+            if ((placed & (1 << part)) != 0) {
+                drops.add(new ItemStack(items.get(part).get()));
+            }
+        }
+        return drops;
+    }
+
+    /**
+     * Removes the part cells of the machine after the master cell is removed. No comparator update
+     * goes out: the machine gives no comparator signal.
+     */
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
+            boolean movedByPiston) {
+        removePartCells(level, pos, state.getValue(FACING));
+    }
+
+    /**
+     * Sets every part cell of the machine whose master stood at {@code masterPos} to air, with no
+     * drop and no break particles. A cell is removed only when it is this machine's part block and
+     * its master position is {@code masterPos}, so a neighbouring machine keeps its cells, and a
+     * cell in an unloaded chunk stays (it removes itself when it next updates).
+     * <p>
+     * The first pass sets the cells to air and updates no neighbour, so no cell sees its master
+     * gone while it still stands and removes itself with break particles. The second pass sends
+     * the neighbour and shape updates that the first pass held back.
+     */
+    private void removePartCells(ServerLevel level, BlockPos masterPos, Direction facing) {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int cellCount = this.definition.cellCount();
+        int removed = 0;
+        for (int cell = 1; cell < cellCount; cell++) {
+            BlockPos cellPos = cellPos(masterPos, facing, cell);
+            if (level.isLoaded(cellPos)
+                    && isPartOf(level.getBlockState(cellPos), cellPos, masterPos)) {
+                level.setBlock(cellPos, air, SILENT_REMOVAL_FLAGS);
+                removed |= 1 << cell;
+            }
+        }
+        Block partBlock = registration().partBlock().get();
+        for (int cell = 1; cell < cellCount; cell++) {
+            if ((removed & (1 << cell)) != 0) {
+                BlockPos cellPos = cellPos(masterPos, facing, cell);
+                level.updateNeighborsAt(cellPos, partBlock);
+                air.updateNeighbourShapes(level, cellPos, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    private boolean isPartOf(BlockState cellState, BlockPos cellPos, BlockPos masterPos) {
+        return cellState.getBlock() instanceof MachinePartBlock part
+                && part.definition() == this.definition
+                && part.isInFootprint(cellState)
+                && part.masterPos(cellState, cellPos).equals(masterPos);
+    }
+}

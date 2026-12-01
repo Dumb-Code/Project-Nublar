@@ -9,6 +9,8 @@ import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -161,6 +163,8 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code high_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code coal_generator}: had no block state on 1.20.1 either, and the port adds no art.</li>
      *   <li>{@code creative_generator}: had no block state on 1.20.1 either, and the port adds no art.</li>
+     *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
+     *       in the main resources (the test machine, T7).</li>
      * </ul>
      */
     @Override
@@ -170,7 +174,9 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.COAL_GENERATOR.get(),
-                BlockInit.CREATIVE_GENERATOR.get());
+                BlockInit.CREATIVE_GENERATOR.get(),
+                TestMachineInit.MACHINE.block().get(),
+                TestMachineInit.MACHINE.partBlock().get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
     }
 
@@ -191,6 +197,8 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
      *   <li>{@code coal_generator}: no item model; the block has no model either.</li>
      *   <li>{@code creative_generator}: no item model; the block has no model either.</li>
+     *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
+     *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      * </ul>
      */
     @Override
@@ -206,7 +214,9 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 BlockInit.COAL_GENERATOR.get().asItem(),
-                BlockInit.CREATIVE_GENERATOR.get().asItem());
+                BlockInit.CREATIVE_GENERATOR.get().asItem(),
+                TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
+                TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
     }
 

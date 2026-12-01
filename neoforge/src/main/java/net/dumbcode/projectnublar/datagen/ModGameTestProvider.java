@@ -101,7 +101,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),
             machineTest("generatoronpartfillseachmachine", 200),
-            machineTest("loadconditionfollowsfeatureswitch", 20));
+            machineTest("loadconditionfollowsfeatureswitch", 20),
+            machineTest("partsplaceonlyinorder", 20),
+            machineTest("breakinganypartdropsslotsonceandparts", 20),
+            machineTest("creativebreakdropsslotsbutnoparts", 20),
+            machineTest("orphanpartremovesitself", 20),
+            machineTest("brokenmachinepartsbuildanother", 20),
+            machineTest("breakingonemachineleavesitsneighbour", 20),
+            machineTest("machinegivesnocomparatorsignal", 40),
+            machineTest("asavedpartsvaluebeyondthedefinitionloads", 20),
+            machineTest("asavedslotcountthatdiffersloadsandresizes", 20),
+            machineTest("apartcelloutsidethefootprintisafullcube", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)

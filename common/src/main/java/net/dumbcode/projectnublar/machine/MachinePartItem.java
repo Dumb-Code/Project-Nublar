@@ -1,0 +1,155 @@
+package net.dumbcode.projectnublar.machine;
+
+import java.util.Objects;
+import java.util.function.Supplier;
+import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+/**
+ * The item of one machine part. Part 0 places the machine: a use on the top face of a block puts
+ * the master and every part cell above it, if every cell is free. Any other part goes on when used
+ * on any cell of its machine, once the parts that it needs are placed; else the use fails and
+ * names the first missing part above the hotbar.
+ * <p>
+ * Part 0 plays the block's place sound; a later part plays none (G10). In creative mode the stack
+ * keeps its count.
+ */
+public class MachinePartItem extends Item {
+    private final Supplier<MachineBlock> machine;
+    private final int part;
+
+    /**
+     * Makes the item of one part.
+     *
+     * @param properties the item properties, with the item's registry key
+     * @param machine    gives the machine's master block once it is registered
+     * @param part       the part's index in the definition, from 0
+     * @throws IllegalArgumentException when {@code part} is below 0
+     */
+    public MachinePartItem(Properties properties, Supplier<MachineBlock> machine, int part) {
+        super(properties);
+        if (part < 0) {
+            throw new IllegalArgumentException("part index " + part + " is below 0");
+        }
+        this.machine = Objects.requireNonNull(machine, "machine");
+        this.part = part;
+    }
+
+    /** Returns the master block of this part's machine. */
+    public MachineBlock machine() {
+        return this.machine.get();
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        return this.part == 0 ? placeMachine(context) : addPart(context);
+    }
+
+    /**
+     * Places the master and the part cells, as {@code MultiBlockItem.placeBlock} places a
+     * multiblock: only on a top face, and only when every cell can be replaced. The machine faces
+     * the player.
+     */
+    private InteractionResult placeMachine(UseOnContext context) {
+        if (context.getClickedFace() != Direction.UP) {
+            return InteractionResult.FAIL;
+        }
+        BlockPlaceContext place = new BlockPlaceContext(context);
+        MachineBlock master = machine();
+        Level level = context.getLevel();
+        BlockPos masterPos = place.getClickedPos();
+        Direction facing = place.getHorizontalDirection().getOpposite();
+        BlockState masterState = master.defaultBlockState().setValue(MachineBlock.FACING, facing);
+        if (!canPlace(level, master, masterPos, facing)
+                || !level.isUnobstructed(masterState, masterPos, collisionContext(context))) {
+            return InteractionResult.FAIL;
+        }
+        if (!level.isClientSide()) {
+            // The master first: a part cell placed before it would find no master and leave.
+            level.setBlock(masterPos, masterState, Block.UPDATE_ALL_IMMEDIATE);
+            BlockState cellState = master.registration().partBlock().get().defaultBlockState()
+                    .setValue(MachinePartBlock.FACING, facing);
+            for (int cell = 1; cell < master.definition().cellCount(); cell++) {
+                level.setBlock(master.cellPos(masterPos, facing, cell),
+                        cellState.setValue(MachinePartBlock.CELL, cell),
+                        Block.UPDATE_ALL_IMMEDIATE);
+            }
+            playPlaceSound(level, masterPos, masterState);
+            level.gameEvent(GameEvent.BLOCK_PLACE, masterPos,
+                    GameEvent.Context.of(context.getPlayer(), masterState));
+            context.getItemInHand().consume(1, context.getPlayer());
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Returns true when every cell is inside the world and can be replaced. */
+    private static boolean canPlace(Level level, MachineBlock master, BlockPos masterPos,
+            Direction facing) {
+        for (int cell = 0; cell < master.definition().cellCount(); cell++) {
+            BlockPos cellPos = master.cellPos(masterPos, facing, cell);
+            if (!level.isInValidBounds(cellPos) || !level.getBlockState(cellPos).canBeReplaced()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static CollisionContext collisionContext(UseOnContext context) {
+        Player player = context.getPlayer();
+        return player == null ? CollisionContext.empty() : CollisionContext.placementContext(player);
+    }
+
+    /** Plays the block's place sound to every player, with vanilla {@code BlockItem}'s volume. */
+    private static void playPlaceSound(Level level, BlockPos pos, BlockState state) {
+        SoundType sound = state.getSoundType();
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS,
+                (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+    }
+
+    /**
+     * Adds this part to the machine of the used cell, when the part is not placed yet and every
+     * part that it needs is.
+     */
+    private InteractionResult addPart(UseOnContext context) {
+        Level level = context.getLevel();
+        BlockPos clicked = context.getClickedPos();
+        BlockPos masterPos = MachineBlock.findMaster(level, clicked, level.getBlockState(clicked));
+        MachineBlock master = machine();
+        if (masterPos == null) {
+            return InteractionResult.PASS;
+        }
+        BlockState masterState = level.getBlockState(masterPos);
+        if (masterState.getBlock() != master) {
+            return InteractionResult.PASS;
+        }
+        int placed = masterState.getValue(MachineBlock.PARTS);
+        int requires = master.definition().parts().get(this.part).requiresMask();
+        if (!MachineAssembly.canPlace(placed, this.part, requires)) {
+            int missing = MachineAssembly.firstMissing(placed, requires);
+            Player player = context.getPlayer();
+            if (missing >= 0 && player != null && !level.isClientSide()) {
+                master.sendPartFirst(player, missing);
+            }
+            return InteractionResult.FAIL;
+        }
+        if (!level.isClientSide()) {
+            level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS,
+                    placed | (1 << this.part)), Block.UPDATE_ALL);
+            context.getItemInHand().consume(1, context.getPlayer());
+        }
+        return InteractionResult.SUCCESS;
+    }
+}

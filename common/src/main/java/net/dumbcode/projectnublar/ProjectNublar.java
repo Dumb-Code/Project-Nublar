@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.data.NublarReloadListeners;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.CreativeTabInit;
@@ -43,6 +44,7 @@ public class ProjectNublar {
         FeatureInit.loadClass();
         PlacementModifierInit.loadClass();
         MenuTypeInit.loadClass();
+        TestMachineInit.loadClass();
         CreativeTabInit.loadClass();
         DataSerializerInit.loadClass();
         RecipeInit.loadClass();

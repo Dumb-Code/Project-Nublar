@@ -5,6 +5,10 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -98,6 +102,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        addMachineFramework();
     }
 
     /**
@@ -137,5 +142,18 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /**
+     * The shared machine framework's texts: the "add the part first" message and the names of the
+     * GameTest-only test machine's blocks and part items.
+     */
+    private void addMachineFramework() {
+        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
+        MachineRegistration<?> testMachine = TestMachineInit.MACHINE;
+        addBlock(testMachine.block(), "Test Machine");
+        addBlock(testMachine.partBlock(), "Test Machine Part");
+        addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
+        addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
     }
 }

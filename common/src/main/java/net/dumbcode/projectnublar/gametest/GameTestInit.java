@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -86,6 +87,26 @@ public final class GameTestInit {
                 () -> MachineGameTests::generatorOnPartFillsEachMachine);
         TEST_FUNCTIONS.register("loadconditionfollowsfeatureswitch",
                 () -> MachineGameTests::loadConditionFollowsFeatureSwitch);
+        TEST_FUNCTIONS.register("partsplaceonlyinorder",
+                () -> MachineFrameworkGameTests::partsPlaceOnlyInOrder);
+        TEST_FUNCTIONS.register("breakinganypartdropsslotsonceandparts",
+                () -> MachineFrameworkGameTests::breakingAnyPartDropsSlotsOnceAndParts);
+        TEST_FUNCTIONS.register("creativebreakdropsslotsbutnoparts",
+                () -> MachineFrameworkGameTests::creativeBreakDropsSlotsButNoParts);
+        TEST_FUNCTIONS.register("orphanpartremovesitself",
+                () -> MachineFrameworkGameTests::orphanPartRemovesItself);
+        TEST_FUNCTIONS.register("brokenmachinepartsbuildanother",
+                () -> MachineFrameworkGameTests::brokenMachinePartsBuildAnother);
+        TEST_FUNCTIONS.register("breakingonemachineleavesitsneighbour",
+                () -> MachineFrameworkGameTests::breakingOneMachineLeavesItsNeighbour);
+        TEST_FUNCTIONS.register("machinegivesnocomparatorsignal",
+                () -> MachineFrameworkGameTests::machineGivesNoComparatorSignal);
+        TEST_FUNCTIONS.register("asavedpartsvaluebeyondthedefinitionloads",
+                () -> MachineFrameworkGameTests::aSavedPartsValueBeyondTheDefinitionLoads);
+        TEST_FUNCTIONS.register("asavedslotcountthatdiffersloadsandresizes",
+                () -> MachineFrameworkGameTests::aSavedSlotCountThatDiffersLoadsAndResizes);
+        TEST_FUNCTIONS.register("apartcelloutsidethefootprintisafullcube",
+                () -> MachineFrameworkGameTests::aPartCellOutsideTheFootprintIsAFullCube);
     }
 
     private GameTestInit() {

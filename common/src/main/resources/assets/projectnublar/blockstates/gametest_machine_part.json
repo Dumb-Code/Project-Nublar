@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "projectnublar:block/gametest_machine_empty"
+    }
+  }
+}
