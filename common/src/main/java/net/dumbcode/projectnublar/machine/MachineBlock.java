@@ -8,13 +8,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -43,7 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A use on the master cell, or on any part cell, goes to the master: a part item of this machine
  * places its part; on an unfinished machine any other use shows "Add the &lt;part&gt; first" above
- * the hotbar and opens nothing.
+ * the hotbar and opens nothing; on a finished machine any other use opens the machine's menu
+ * ({@link MachineMenu}).
  * <p>
  * Removing any cell removes the whole machine once: the master's slots drop in its block entity's
  * {@code preRemoveSideEffects} (vanilla's container drop), the placed parts drop through
@@ -200,36 +204,88 @@ public class MachineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return useOnMaster(stack, state, level, player);
+        return useOnMaster(hand, state, level, player);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            Player player, BlockHitResult hit) {
+        return openOnMaster(state, level, pos, player);
     }
 
     /**
      * Handles a use on any cell of this machine, with the master's state. A part item of this
      * machine passes, so the item's own {@code useOn} places its part. On an unfinished machine
-     * any other use shows the first missing part above the hotbar and ends the use. A finished
-     * machine asks for the empty-hand use.
+     * the main hand also passes when the off hand holds a part item of this machine, so the off
+     * hand gets its turn; any other use shows the first missing part above the hotbar and ends
+     * the use (D461). A finished machine asks for the empty-hand use, which opens the menu.
      *
-     * @param stack       the used stack
+     * @param hand        the hand that uses its stack
      * @param masterState the master's block state
      * @param level       the level
      * @param player      the player
-     * @return {@code PASS} for a part item of this machine; {@code SUCCESS} on an unfinished
-     *         machine; else {@code TRY_WITH_EMPTY_HAND}
+     * @return {@code PASS} for a part item of this machine, or for the main hand with a part item
+     *         of this machine in the off hand; {@code SUCCESS} on an unfinished machine; else
+     *         {@code TRY_WITH_EMPTY_HAND}
      */
-    InteractionResult useOnMaster(ItemStack stack, BlockState masterState, Level level,
+    InteractionResult useOnMaster(InteractionHand hand, BlockState masterState, Level level,
             Player player) {
-        if (stack.getItem() instanceof MachinePartItem item && item.machine() == this) {
+        if (isPartItem(player.getItemInHand(hand))) {
             return InteractionResult.PASS;
         }
-        int placed = masterState.getValue(PARTS);
-        if (!MachineAssembly.isComplete(placed, this.definition.parts().size())) {
-            if (!level.isClientSide()) {
-                sendPartFirst(player,
-                        MachineAssembly.firstMissing(placed, this.definition.fullPartsMask()));
-            }
-            return InteractionResult.SUCCESS;
+        if (isAssembled(masterState)) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (hand == InteractionHand.MAIN_HAND && isPartItem(player.getOffhandItem())) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide()) {
+            sendPartFirst(player, MachineAssembly.firstMissing(masterState.getValue(PARTS),
+                    this.definition.fullPartsMask()));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * Opens the machine's menu for the player, after an empty-hand use on any cell of a finished
+     * machine (D461: an unfinished machine opens nothing). The server opens it through
+     * {@code Services.PLATFORM.openMenu} with the master's position, which the client menu reads.
+     *
+     * @param masterState the master's block state
+     * @param level       the level
+     * @param masterPos   the master cell
+     * @param player      the player
+     * @return {@code SUCCESS} on a finished machine; else {@code PASS}
+     */
+    InteractionResult openOnMaster(BlockState masterState, Level level, BlockPos masterPos,
+            Player player) {
+        if (!isAssembled(masterState)) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer serverPlayer
+                && level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine) {
+            Services.PLATFORM.openMenu(serverPlayer, machine, masterPos);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    private boolean isPartItem(ItemStack stack) {
+        return stack.getItem() instanceof MachinePartItem item && item.machine() == this;
+    }
+
+    private boolean isAssembled(BlockState masterState) {
+        return MachineAssembly.isComplete(masterState.getValue(PARTS),
+                this.definition.parts().size());
+    }
+
+    /**
+     * Returns no menu provider. The machine's menu opens only with the master's position
+     * ({@link #openOnMaster}); vanilla's spectator use would open it without one, which the
+     * client menu cannot read.
+     */
+    @Override
+    protected @Nullable MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+        return null;
     }
 
     /**

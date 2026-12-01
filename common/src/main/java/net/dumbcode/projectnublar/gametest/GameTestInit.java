@@ -107,6 +107,20 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aSavedSlotCountThatDiffersLoadsAndResizes);
         TEST_FUNCTIONS.register("apartcelloutsidethefootprintisafullcube",
                 () -> MachineFrameworkGameTests::aPartCellOutsideTheFootprintIsAFullCube);
+        TEST_FUNCTIONS.register("useonanypartopensthemasterscreen",
+                () -> MachineFrameworkGameTests::useOnAnyPartOpensTheMasterScreen);
+        TEST_FUNCTIONS.register("unfinishedmachineopensnoscreen",
+                () -> MachineFrameworkGameTests::unfinishedMachineOpensNoScreen);
+        TEST_FUNCTIONS.register("offhandpartgoesonanunfinishedmachine",
+                () -> MachineFrameworkGameTests::offHandPartGoesOnAnUnfinishedMachine);
+        TEST_FUNCTIONS.register("screencloseswhenblockbreaksorplayerleaves",
+                () -> MachineFrameworkGameTests::screenClosesWhenBlockBreaksOrPlayerLeaves);
+        TEST_FUNCTIONS.register("twoplayersonemachine",
+                () -> MachineFrameworkGameTests::twoPlayersOneMachine);
+        TEST_FUNCTIONS.register("shiftclickmovestotherightslots",
+                () -> MachineFrameworkGameTests::shiftClickMovesToTheRightSlots);
+        TEST_FUNCTIONS.register("menuslotcountequalsthelayout",
+                () -> MachineFrameworkGameTests::menuSlotCountEqualsTheLayout);
     }
 
     private GameTestInit() {

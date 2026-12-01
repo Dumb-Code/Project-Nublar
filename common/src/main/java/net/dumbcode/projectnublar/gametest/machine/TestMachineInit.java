@@ -1,9 +1,12 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import dev.architectury.registry.registries.DeferredRegister;
+import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -24,10 +27,18 @@ public final class TestMachineInit {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Constants.MODID, Registries.BLOCK_ENTITY_TYPE);
 
+    /** The test machine's menu type. */
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Constants.MODID, Registries.MENU);
+
     /** The test machine's registry objects. */
     public static final MachineRegistration<TestMachineBlockEntity> MACHINE =
             MachineRegistration.register(BLOCKS, ITEMS, BLOCK_ENTITIES, TestMachine.DEFINITION,
                     TestMachineBlockEntity::new);
+    /** The test machine's menu type, id {@code gametest_machine}. */
+    public static final DeferredSupplier<MenuType<TestMachineMenu>> MENU =
+            MENUS.register(TestMachine.NAME,
+                    () -> Services.PLATFORM.createPositionedMenuType(TestMachineMenu::new));
 
     private TestMachineInit() {
         throw new AssertionError("No instances");
@@ -38,5 +49,6 @@ public final class TestMachineInit {
         BLOCKS.register();
         ITEMS.register();
         BLOCK_ENTITIES.register();
+        MENUS.register();
     }
 }

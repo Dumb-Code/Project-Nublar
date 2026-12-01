@@ -1,5 +1,8 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
@@ -7,14 +10,24 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,6 +43,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the shared machine framework, run on the two-part test machine
@@ -45,10 +59,15 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * {@code ServerPlayerGameMode.destroyBlock}, the path of a player's left click, so the survival
  * and creative drop rules are the game's own.
  * <p>
+ * The menu tests use menu players ({@code makeMenuPlayer}): mock server players with a connection
+ * that keeps the packets sent to them, in no level. A test ticks such a player itself with
+ * {@code ServerPlayer.tick()}, which runs the game's own check of the open menu
+ * ({@code stillValid}) and closes a menu that fails it.
+ * <p>
  * <b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 ticks, as
  * {@code loadconditionfollowsfeatureswitch} has, for the tests whose checks all run in their first
- * tick; 40 for {@code machinegivesnocomparatorsignal}, which reads the comparator after
- * 10 ticks.
+ * tick (the menu tests tick their players themselves); 40 for
+ * {@code machinegivesnocomparatorsignal}, which reads the comparator after 10 ticks.
  */
 public final class MachineFrameworkGameTests {
     /** The first layer above the arena floor; the floor is at y 0. */
@@ -61,6 +80,18 @@ public final class MachineFrameworkGameTests {
     private static final int CELL_OUTSIDE_THE_FOOTPRINT = 5;
     /** The neighbour update depth of a normal block update. */
     private static final int UPDATE_LIMIT = 512;
+    /** How far from a machine a menu player stands when it is made, in blocks. */
+    private static final int START_BLOCKS = 2;
+    /** A distance inside the vanilla container distance, in blocks (D434). */
+    private static final int NEAR_BLOCKS = 6;
+    /** A distance beyond the vanilla container distance, in blocks (D434). */
+    private static final int FAR_BLOCKS = 12;
+    /** The hotbar slots of a player inventory, inventory slots 0 to 8. */
+    private static final int HOTBAR_SLOTS = 9;
+    /** The main inventory slots of a player inventory, inventory slots 9 to 35. */
+    private static final int MAIN_INVENTORY_SLOTS = 27;
+    /** The player inventory slots that a machine menu adds after its machine slots. */
+    private static final int PLAYER_INVENTORY_SLOTS = MAIN_INVENTORY_SLOTS + HOTBAR_SLOTS;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -328,23 +359,237 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * An empty-hand use on the upper cell of an assembled machine, by one player, and on its
+     * master cell, by another, opens the test machine's menu on the master's block entity for
+     * each. The master offers no menu to vanilla's spectator use, which would open the menu
+     * without the master's position.
+     */
+    public static void useOnAnyPartOpensTheMasterScreen(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+
+        for (BlockPos cell : List.of(master.above(), master)) {
+            ServerPlayer player = makeMenuPlayer(helper, master);
+            use(helper, player, cell, Direction.NORTH);
+            assertMenuOpen(helper, player, machine);
+        }
+        BlockPos absolute = helper.absolutePos(master);
+        helper.assertTrue(
+                helper.getBlockState(master).getMenuProvider(helper.getLevel(), absolute) == null,
+                "the master offers a menu provider to the spectator use");
+        helper.succeed();
+    }
+
+    /**
+     * D461: with only the base placed, an empty-hand use on either cell opens no menu and shows
+     * "Add the top first" above the hotbar. An empty-hand use that reaches a cell's
+     * {@code useWithoutItem} directly opens no menu either.
+     */
+    public static void unfinishedMachineOpensNoScreen(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+
+        for (BlockPos cell : List.of(master, master.above())) {
+            use(helper, player, cell, Direction.NORTH);
+            assertMenuClosed(helper, player,
+                    "after a use on " + cell + " of a machine with no top");
+            helper.getBlockState(cell).useWithoutItem(helper.getLevel(), player,
+                    hitOn(helper, cell, Direction.NORTH));
+            assertMenuClosed(helper, player,
+                    "after the empty-hand use of " + cell + " of a machine with no top");
+        }
+        helper.assertValueEqual(partFirstMessages(player, topItem()), 2,
+                "\"Add the top first\" messages after two uses");
+        helper.succeed();
+    }
+
+    /**
+     * D461 with the off hand: with only the base placed, a player whose main hand is empty and
+     * whose off hand holds two tops uses the master cell with both hands, as the client does. The
+     * top goes on from the off hand, and no "Add the top first" message shows.
+     */
+    public static void offHandPartGoesOnAnUnfinishedMachine(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(topItem(), 2));
+
+        useWithBothHands(helper, player, master, Direction.UP);
+
+        assertParts(helper, master, 3);
+        helper.assertValueEqual(player.getOffhandItem().getCount(), 1,
+                "top items left in the off hand");
+        helper.assertValueEqual(partFirstMessages(player, topItem()), 0,
+                "\"Add the top first\" messages");
+        helper.succeed();
+    }
+
+    /**
+     * D434: a menu stays valid only while its machine stands and its player is near. A player
+     * opens a machine and the machine is broken: after the player's next tick the menu is
+     * closed. The player opens a second machine and stands 6 blocks from it: the menu stays open
+     * through a tick. At 12 blocks the next tick closes it.
+     */
+    public static void screenClosesWhenBlockBreaksOrPlayerLeaves(GameTestHelper helper) {
+        BlockPos broken = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos leftBehind = new BlockPos(9, FLOOR_Y, 3);
+        TestMachineBlockEntity first = assemble(helper, broken);
+        TestMachineBlockEntity second = assemble(helper, leftBehind);
+        ServerPlayer player = makeMenuPlayer(helper, broken);
+
+        use(helper, player, broken, Direction.NORTH);
+        assertMenuOpen(helper, player, first);
+        breakAs(helper, GameType.SURVIVAL, broken);
+        player.tick();
+        assertMenuClosed(helper, player, "a tick after its machine broke");
+
+        standAt(helper, player, leftBehind, NEAR_BLOCKS);
+        use(helper, player, leftBehind, Direction.NORTH);
+        player.tick();
+        assertMenuOpen(helper, player, second);
+        standAt(helper, player, leftBehind, FAR_BLOCKS);
+        player.tick();
+        assertMenuClosed(helper, player, "a tick after the player went 12 blocks away");
+        helper.succeed();
+    }
+
+    /**
+     * Review Focus 2: two players have the menu of one machine open, which holds 5 cobblestone. A
+     * third player breaks the machine. After their next tick both menus are closed, and the
+     * machine dropped 5 cobblestone, once, and its two parts.
+     */
+    public static void twoPlayersOneMachine(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        fillInput(machine, 5);
+        ServerPlayer first = makeMenuPlayer(helper, master);
+        ServerPlayer second = makeMenuPlayer(helper, master);
+        use(helper, first, master.above(), Direction.NORTH);
+        use(helper, second, master, Direction.NORTH);
+        assertMenuOpen(helper, first, machine);
+        assertMenuOpen(helper, second, machine);
+
+        breakAs(helper, GameType.SURVIVAL, master);
+        first.tick();
+        second.tick();
+
+        assertMenuClosed(helper, first, "for the first player after the machine broke");
+        assertMenuClosed(helper, second, "for the second player after the machine broke");
+        assertDrops(helper, master, 5, 1, 1);
+        helper.succeed();
+    }
+
+    /**
+     * Review Focus 3: shift-click puts a stack into the first machine slot that takes it, takes a
+     * machine slot's stack into the player inventory, loses nothing and ends. 60 cobblestone from
+     * the hotbar go to slot 0. Of 10 more, only 4 fit: slot 0 holds 64 and the hotbar keeps 6. A
+     * stick in the main inventory stays where it is, and the call returns an empty stack. With 3
+     * stone in the output slot, a stone from the main inventory stays where it is too (an
+     * extract-only slot takes nothing, also not the same item). The 3 stone then go from the
+     * output slot to the player inventory, and the slot is empty.
+     */
+    public static void shiftClickMovesToTheRightSlots(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        Inventory inventory = player.getInventory();
+        int firstMainSlot = TestMachine.LAYOUT.slots().size();
+        int firstHotbarSlot = firstMainSlot + MAIN_INVENTORY_SLOTS;
+
+        inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 60));
+        menu.clicked(firstHotbarSlot, 0, ContainerInput.QUICK_MOVE, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 60,
+                "slot 0 after a shift-click of 60 cobblestone");
+        helper.assertTrue(inventory.getItem(0).isEmpty(),
+                "the hotbar still holds " + inventory.getItem(0));
+
+        inventory.setItem(0, new ItemStack(Items.COBBLESTONE, 10));
+        menu.clicked(firstHotbarSlot, 0, ContainerInput.QUICK_MOVE, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 64,
+                "slot 0 after a shift-click of 10 more cobblestone");
+        assertStack(helper, inventory.getItem(0), Items.COBBLESTONE, 6,
+                "the hotbar after a shift-click of 10 cobblestone into room for 4");
+
+        // Inventory slot 9, the first of the main inventory, is menu slot firstMainSlot.
+        inventory.setItem(HOTBAR_SLOTS, new ItemStack(Items.STICK));
+        ItemStack stickResult = menu.quickMoveStack(player, firstMainSlot);
+        helper.assertTrue(stickResult.isEmpty(),
+                "a shift-click of a stick returned " + stickResult);
+        assertStack(helper, inventory.getItem(HOTBAR_SLOTS), Items.STICK, 1,
+                "the stick's inventory slot after its shift-click");
+
+        machine.setItem(TestMachine.SLOT_OUTPUT, new ItemStack(Items.STONE, 3));
+        inventory.setItem(HOTBAR_SLOTS + 1, new ItemStack(Items.STONE));
+        ItemStack stoneResult = menu.quickMoveStack(player, firstMainSlot + 1);
+        helper.assertTrue(stoneResult.isEmpty(),
+                "a shift-click of a stone returned " + stoneResult);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 3,
+                "the output slot after a shift-click of stone from the player inventory");
+        menu.clicked(TestMachine.SLOT_OUTPUT, 0, ContainerInput.QUICK_MOVE, player);
+        helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
+                "the output slot after its shift-click holds "
+                        + machine.getItem(TestMachine.SLOT_OUTPUT));
+        helper.assertValueEqual(inventory.countItem(Items.STONE), 4,
+                "stone in the player inventory after the output's shift-click");
+        helper.succeed();
+    }
+
+    /** The open menu has one slot per layout entry plus the 36 slots of the player inventory. */
+    public static void menuSlotCountEqualsTheLayout(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        helper.assertValueEqual(menu.slots.size(),
+                TestMachine.LAYOUT.slots().size() + PLAYER_INVENTORY_SLOTS,
+                "slots of the test machine's menu");
+        helper.succeed();
+    }
+
+    /**
      * Uses the player's main hand item on a block as {@code ServerPlayerGameMode.useItemOn} does
      * for a player who does not sneak: the block's {@code useItemOn}, then its
      * {@code useWithoutItem} when it asks for an empty hand, then the item's {@code useOn}.
      */
     private static InteractionResult use(GameTestHelper helper, Player player, BlockPos pos,
             Direction face) {
-        BlockPos absolute = helper.absolutePos(pos);
-        Vec3 hitPoint = Vec3.atCenterOf(absolute).relative(face, 0.5);
-        BlockHitResult hit = new BlockHitResult(hitPoint, face, absolute, false);
-        BlockState state = helper.getBlockState(pos);
-        ItemStack stack = player.getMainHandItem();
-        InteractionResult result = state.useItemOn(stack, helper.getLevel(), player,
-                InteractionHand.MAIN_HAND, hit);
+        return useHand(helper, player, InteractionHand.MAIN_HAND, hitOn(helper, pos, face));
+    }
+
+    /**
+     * Uses the main hand, then the off hand when the main hand's use neither succeeded nor
+     * failed, as the client does for a click on a block.
+     */
+    private static void useWithBothHands(GameTestHelper helper, Player player, BlockPos pos,
+            Direction face) {
+        BlockHitResult hit = hitOn(helper, pos, face);
+        for (InteractionHand hand : InteractionHand.values()) {
+            InteractionResult result = useHand(helper, player, hand, hit);
+            if (result.consumesAction() || result instanceof InteractionResult.Fail) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Uses one hand's item on the hit block as {@code ServerPlayerGameMode.useItemOn} does for a
+     * player who does not sneak; only the main hand gets the block's {@code useWithoutItem}.
+     */
+    private static InteractionResult useHand(GameTestHelper helper, Player player,
+            InteractionHand hand, BlockHitResult hit) {
+        BlockState state = helper.getLevel().getBlockState(hit.getBlockPos());
+        ItemStack stack = player.getItemInHand(hand);
+        InteractionResult result = state.useItemOn(stack, helper.getLevel(), player, hand, hit);
         if (result.consumesAction()) {
             return result;
         }
-        if (result instanceof InteractionResult.TryEmptyHandInteraction) {
+        if (result instanceof InteractionResult.TryEmptyHandInteraction
+                && hand == InteractionHand.MAIN_HAND) {
             InteractionResult withoutItem = state.useWithoutItem(helper.getLevel(), player, hit);
             if (withoutItem.consumesAction()) {
                 return withoutItem;
@@ -353,7 +598,91 @@ public final class MachineFrameworkGameTests {
         if (stack.isEmpty()) {
             return InteractionResult.PASS;
         }
-        return stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        return stack.useOn(new UseOnContext(player, hand, hit));
+    }
+
+    /** Returns a hit on the middle of the given face of a block. */
+    private static BlockHitResult hitOn(GameTestHelper helper, BlockPos pos, Direction face) {
+        BlockPos absolute = helper.absolutePos(pos);
+        Vec3 hitPoint = Vec3.atCenterOf(absolute).relative(face, 0.5);
+        return new BlockHitResult(hitPoint, face, absolute, false);
+    }
+
+    /**
+     * Makes a survival mock server player that can have a menu open, standing 2 blocks from the
+     * cell {@code near}. {@code GameTestHelper}'s mock server player has no connection, and
+     * opening or closing a menu or showing a message sends a packet; this player's connection
+     * keeps the packets instead ({@link RecordingPacketListener}). The player is in no level and
+     * no player list, so it ticks only when a test calls its {@code tick()}, which runs the
+     * game's own check of the open menu.
+     */
+    private static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
+        ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        // The listener's constructor sets itself as the player's connection.
+        new RecordingPacketListener(helper.getLevel().getServer(), player);
+        standAt(helper, player, near, START_BLOCKS);
+        return player;
+    }
+
+    /** Puts the player on the floor, {@code blocks} blocks south of the cell's centre. */
+    private static void standAt(GameTestHelper helper, Player player, BlockPos cell, int blocks) {
+        Vec3 centre = Vec3.atBottomCenterOf(helper.absolutePos(cell));
+        player.snapTo(centre.x, centre.y, centre.z + blocks);
+    }
+
+    private static TestMachineMenu assertMenuOpen(GameTestHelper helper, Player player,
+            TestMachineBlockEntity machine) {
+        if (!(player.containerMenu instanceof TestMachineMenu menu)) {
+            throw helper.assertionException(Component.literal("the player's open menu is "
+                    + player.containerMenu + ", not the test machine's"));
+        }
+        helper.assertTrue(menu.machine() == machine, "the open menu belongs to the machine at "
+                + menu.machine().getBlockPos() + ", not to the master at "
+                + machine.getBlockPos());
+        return menu;
+    }
+
+    private static void assertMenuClosed(GameTestHelper helper, Player player, String when) {
+        helper.assertTrue(player.containerMenu == player.inventoryMenu,
+                "the menu " + player.containerMenu + " is still open " + when);
+    }
+
+    private static void assertStack(GameTestHelper helper, ItemStack stack, Item item, int count,
+            String what) {
+        helper.assertTrue(stack.is(item) && stack.getCount() == count,
+                what + " holds " + stack + ", not " + count + " " + item);
+    }
+
+    /**
+     * Counts the "Add the &lt;part&gt; first" messages above the hotbar that a menu player got
+     * and that name {@code part}.
+     */
+    private static int partFirstMessages(ServerPlayer player, Item part) {
+        int count = 0;
+        for (Packet<?> packet : ((RecordingPacketListener) player.connection).sent()) {
+            if (packet instanceof ClientboundSystemChatPacket chat && chat.overlay()
+                    && isPartFirst(chat.content(), part)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isPartFirst(Component message, Item part) {
+        return message.getContents() instanceof TranslatableContents text
+                && text.getKey().equals(MachineBlock.PART_FIRST_KEY)
+                && text.getArgs().length == 1
+                && text.getArgs()[0] instanceof Component name
+                && name.getContents() instanceof TranslatableContents partName
+                && partName.getKey().equals(part.getDescriptionId());
+    }
+
+    /** Places only the base of a test machine, with its master at {@code master}. */
+    private static void placeBase(GameTestHelper helper, BlockPos master) {
+        Player builder = helper.makeMockPlayer(GameType.SURVIVAL);
+        builder.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(baseItem()));
+        use(helper, builder, master.below(), Direction.UP);
+        assertParts(helper, master, 1);
     }
 
     /**
@@ -437,5 +766,38 @@ public final class MachineFrameworkGameTests {
 
     private static Item topItem() {
         return TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get();
+    }
+
+    /**
+     * The connection of a menu player: it keeps every packet sent to its player instead of
+     * sending it, so no loader checks the packet's channel. Its connection still has an embedded
+     * netty channel, as in {@code GameTestHelper.makeMockServerPlayerInLevel}, because NeoForge
+     * reads the channel's attributes before it sends menu data.
+     */
+    private static final class RecordingPacketListener extends ServerGamePacketListenerImpl {
+        private final List<Packet<?>> sent = new ArrayList<>();
+
+        /** Makes the listener; the super constructor sets it as the player's connection. */
+        RecordingPacketListener(MinecraftServer server, ServerPlayer player) {
+            super(server, embeddedConnection(), player,
+                    CommonListenerCookie.createInitial(player.getGameProfile(), false));
+        }
+
+        private static Connection embeddedConnection() {
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            // The channel's activation hands itself to the connection.
+            new EmbeddedChannel(connection);
+            return connection;
+        }
+
+        /** Keeps the packet. {@code send(Packet)} ends here too. */
+        @Override
+        public void send(Packet<?> packet, @Nullable ChannelFutureListener listener) {
+            this.sent.add(packet);
+        }
+
+        List<Packet<?>> sent() {
+            return this.sent;
+        }
     }
 }

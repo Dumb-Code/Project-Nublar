@@ -88,6 +88,17 @@ public class FabricPlatformHelper implements IPlatformHelper {
     }
 
     /**
+     * Creates an extended menu type that reads the position with {@link BlockPos#STREAM_CODEC};
+     * Fabric API refuses to open it with a plain menu provider, so it opens only through
+     * {@link #openMenu}.
+     */
+    @Override
+    public <M extends AbstractContainerMenu> MenuType<M> createPositionedMenuType(
+            PositionedMenuFactory<M> factory) {
+        return new ExtendedMenuType<>(factory::create, BlockPos.STREAM_CODEC);
+    }
+
+    /**
      * Inserts through the block's Team Reborn Energy {@code EnergyStorage.SIDED} storage on
      * {@code side}, in an outer transaction that commits only when {@code simulate} is false.
      * Returns 0 when {@code power.team_reborn_energy_bridge} was false at game start (the value

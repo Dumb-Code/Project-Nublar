@@ -12,19 +12,19 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The block entity of a framework machine's master cell: the one block entity that holds the
- * machine's state. A machine package subclasses it and keeps its own data through
- * {@link #saveMachine} and {@link #loadMachine}.
+ * machine's state. A machine package subclasses it, keeps its own data through
+ * {@link #saveMachine} and {@link #loadMachine}, and makes its menu in {@link #createMenu}.
  * <p>
  * The inventory has one slot per entry of the definition's layout. The save holds the slot count,
  * so a save made with another layout loads, fits the layout ({@code MachineLayout.fit}) and logs
@@ -42,6 +42,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     private final MachineDefinition definition;
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
+    private final ContainerData menuData = new SimpleContainerData(MachineMenu.DATA_FIRST_TASK);
     private NonNullList<ItemStack> items;
 
     /**
@@ -98,10 +99,27 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return getBlockState().getBlock().getName();
     }
 
-    /** Returns no menu: this framework stage has no machine screen, so nothing opens. */
+    /**
+     * Makes the server menu of this machine, a {@link MachineMenu} of the machine's menu type.
+     * The menu opens through a use on any cell of the finished machine.
+     *
+     * @param containerId the menu id
+     * @param inventory   the inventory of the player who opens the menu
+     * @return the menu
+     */
     @Override
-    protected @Nullable AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
-        return null;
+    protected abstract MachineMenu createMenu(int containerId, Inventory inventory);
+
+    /**
+     * Returns the values that an open menu sends to the client, at the {@code DATA_} indices of
+     * {@link MachineMenu}: issues, flags, energy per-mille, then one per-mille value per task.
+     * The server menu reads it; the client menu keeps what the server sends. All values are 0,
+     * and there is no task value, until the machine has issues, flags, energy and tasks.
+     *
+     * @return the menu data; game-thread only
+     */
+    public ContainerData menuData() {
+        return this.menuData;
     }
 
     /** Writes the slot count, the slots, then the subclass's data ({@link #saveMachine}). */

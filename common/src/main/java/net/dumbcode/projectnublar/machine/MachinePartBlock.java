@@ -41,8 +41,9 @@ import org.jetbrains.annotations.Nullable;
  * and finds its master from them. It has no item and no loot table; its shape follows the parts
  * that the master's block state holds, so it is dynamic.
  * <p>
- * A use goes to the master ({@link MachineBlock}). Removing this cell removes the master, and the
- * master removes the other cells. A cell whose master is gone (a command or a world edit removed
+ * A use, with an item or with an empty hand, goes to the master ({@link MachineBlock}), so it
+ * also opens the master's menu. Removing this cell removes the master, and the master removes the
+ * other cells. A cell whose master is gone (a command or a world edit removed
  * it) removes itself, with no drop, at its next shape update or use. A cell with no master, or a
  * cell index outside its machine's footprint, has a full cube shape.
  */
@@ -185,12 +186,31 @@ public class MachinePartBlock extends BaseEntityBlock {
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         BlockState master = findMasterState(level, pos, state);
         if (master == null) {
-            if (!level.isClientSide()) {
-                level.destroyBlock(pos, false, player);
-            }
-            return InteractionResult.SUCCESS;
+            return removeOrphan(level, pos, player);
         }
-        return ((MachineBlock) master.getBlock()).useOnMaster(stack, master, level, player);
+        return ((MachineBlock) master.getBlock()).useOnMaster(hand, master, level, player);
+    }
+
+    /**
+     * Opens the master's menu: vanilla calls this cell's own empty-hand use, so it forwards it. A
+     * cell with no master removes itself instead (T2).
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            Player player, BlockHitResult hit) {
+        BlockState master = findMasterState(level, pos, state);
+        if (master == null) {
+            return removeOrphan(level, pos, player);
+        }
+        return ((MachineBlock) master.getBlock()).openOnMaster(master, level,
+                masterPos(state, pos), player);
+    }
+
+    private static InteractionResult removeOrphan(Level level, BlockPos pos, Player player) {
+        if (!level.isClientSide()) {
+            level.destroyBlock(pos, false, player);
+        }
+        return InteractionResult.SUCCESS;
     }
 
     /**
