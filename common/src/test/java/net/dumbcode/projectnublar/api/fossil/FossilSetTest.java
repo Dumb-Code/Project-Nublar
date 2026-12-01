@@ -32,6 +32,25 @@ class FossilSetTest {
     }
 
     @Test
+    void fabricConditionsAreAcceptedOnlyAtTheRoot() {
+        assertRootCondition("fabric:load_conditions");
+    }
+
+    @Test
+    void neoForgeConditionsAreAcceptedOnlyAtTheRoot() {
+        assertRootCondition("neoforge:conditions");
+    }
+
+    private static void assertRootCondition(String key) {
+        JsonObject json = JsonParser.parseString(FILE).getAsJsonObject();
+        json.add(key, JsonParser.parseString("[]"));
+        assertEquals(35, FossilSet.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().totalWeight());
+        json.getAsJsonArray("pieces").get(0).getAsJsonObject().add(key, json.remove(key));
+        assertTrue(FossilSet.CODEC.parse(JsonOps.INSTANCE, json).error().orElseThrow()
+                .message().contains(key));
+    }
+
+    @Test
     void aKeyTypoFails() {
         JsonObject json = JsonParser.parseString(FILE).getAsJsonObject();
         json.addProperty("peices", 1);

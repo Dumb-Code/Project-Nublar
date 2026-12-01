@@ -34,7 +34,8 @@ public record FossilSet(List<Entry> pieces) {
             .xmap(FossilSet::new, FossilSet::pieces).codec();
 
     /** The file codec. Underscore-prefixed notes are allowed on the set and its pieces. */
-    public static final Codec<FossilSet> CODEC = strictObject(SET_FIELDS, Set.of("pieces"));
+    public static final Codec<FossilSet> CODEC = strictObject(SET_FIELDS,
+            Set.of("pieces", "fabric:load_conditions", "neoforge:conditions"));
 
     /** Copies the entries in file order. */
     public FossilSet {

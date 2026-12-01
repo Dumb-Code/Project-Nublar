@@ -16,7 +16,7 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import org.jetbrains.annotations.Nullable;
 
-/** Stateless amber generation. Each host records its own layer and the vein's biome group. */
+/** Stateless amber generation. Each host records its own layer and biome group. */
 public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
     /** Creates the amber feature with an empty data configuration. */
     public AmberOreFeature() {
@@ -30,17 +30,17 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
         var table = FossilTable.current();
         var band = table.depthBandAt(origin.getY());
         return group != null && band != null && placeVein(context.level(), context.random(),
-                origin, group, band, table);
+                origin, band, table);
     }
 
     /** Places a vein in the supplied depth band without consulting global species data. */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
-                           BiomeGroup group, DepthBand band) {
-        return placeVein(level, random, origin, group, band, null);
+                           DepthBand band) {
+        return placeVein(level, random, origin, band, null);
     }
 
     private boolean placeVein(WorldGenLevel level, RandomSource random, BlockPos origin,
-                              BiomeGroup group, DepthBand band, @Nullable FossilTable table) {
+                              DepthBand band, @Nullable FossilTable table) {
         if (level.isOutsideBuildHeight(origin)) {
             return false;
         }
@@ -54,6 +54,10 @@ public final class AmberOreFeature extends Feature<NoneFeatureConfiguration> {
             var layer = table == null ? band : table.depthBandAt(pos.getY());
             var host = FossilBase.hostOf(level.getBlockState(pos));
             if (host != null && layer != null) {
+                var group = BiomeGroup.of(level.getBiome(pos));
+                if (group == null) {
+                    continue;
+                }
                 var state = FossilBlocks.amber(host).defaultBlockState()
                         .setValue(AmberOreBlock.DEPTH_BAND, layer)
                         .setValue(AmberOreBlock.BIOME_GROUP, group);

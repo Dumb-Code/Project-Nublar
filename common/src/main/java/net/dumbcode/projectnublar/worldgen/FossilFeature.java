@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import org.jetbrains.annotations.Nullable;
 
 /** Stateless fossil generation from one snapshot and one species per vein. */
 public final class FossilFeature extends Feature<FossilConfiguration> {
@@ -48,27 +49,49 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         if (size <= 0 || level.isOutsideBuildHeight(origin)) {
             return false;
         }
-        var species = SpeciesSelector.pick(level.getSeed(), origin, group, table);
+        var species = pickAccepted(level.getSeed(), origin, group, table, random);
         if (species == null) {
             return false;
         }
+        var quality = VeinQuality.pick(random);
+        return quality != null && placeBlocks(level, random, origin, group, species, config,
+                size, quality);
+    }
+
+    private static @Nullable FossilTable.Entry pickAccepted(long seed, BlockPos origin,
+            BiomeGroup group, FossilTable table, RandomSource random) {
+        var species = SpeciesSelector.pick(seed, origin, group, table);
+        if (species == null) {
+            return null;
+        }
         double chance = FossilRarity.veinChance(species.periodRarity(), table.maxPeriodRarity(),
                 species.biomePercent().get(group));
-        if (random.nextDouble() >= chance) {
-            return false;
+        return random.nextDouble() < chance ? species : null;
+    }
+
+    private record VeinQuality(Quality base, double same, double up, double down) {
+        private static @Nullable VeinQuality pick(RandomSource random) {
+            var base = QualitySpread.base(
+                    q -> NublarConfig.getQuality(q.getName()).weight().getAsInt(), random);
+            double same = NublarConfig.qualitySpreadSame();
+            double up = NublarConfig.qualitySpreadUp();
+            double down = NublarConfig.qualitySpreadDown();
+            if (base == null || same + up + down == 0) {
+                return null;
+            }
+            return new VeinQuality(base, same, up, down);
         }
 
-        Quality base = QualitySpread.base(
-                quality -> NublarConfig.getQuality(quality.getName()).weight().getAsInt(), random);
-        if (base == null) {
-            return false;
+        private Quality forBlock(FossilForm form, RandomSource random) {
+            return form == FossilForm.SINGLE_ORE ? base
+                    : QualitySpread.near(base, random.nextDouble(), same, up, down);
         }
-        double same = NublarConfig.qualitySpreadSame();
-        double up = NublarConfig.qualitySpreadUp();
-        double down = NublarConfig.qualitySpreadDown();
-        if (same + up + down == 0) {
-            return false;
-        }
+    }
+
+    private static boolean placeBlocks(WorldGenLevel level, RandomSource random, BlockPos origin,
+            BiomeGroup group, FossilTable.Entry species, FossilConfiguration config, int size,
+            VeinQuality quality) {
+        var form = config.form();
         var set = species.set();
         int total = set.totalWeight();
         if (total <= 0) {
@@ -83,17 +106,22 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         boolean placed = false;
         for (int i = 0; i < limit; i++) {
             var pos = positions.get(i);
-            if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)) {
+            if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)
+                    || pos.getY() < species.depth().minY() || pos.getY() > species.depth().maxY()) {
                 continue;
             }
             var host = FossilBase.hostOf(level.getBlockState(pos));
             if (host == null) {
                 continue;
             }
+            var destination = BiomeGroup.of(level.getBiome(pos));
+            if (destination == null || species.biomePercent().getOrDefault(destination, 0) <= 0) {
+                continue;
+            }
             var piece = form.skeleton() ? plan.get(i) : FossilRolls.pickWeighted(
                     random.nextInt(total), set.pieces(), FossilSet.Entry::weight);
-            var quality = QualitySpread.near(base, random.nextDouble(), same, up, down);
-            var state = FossilBlocks.state(species.species(), host, piece.piece(), quality, group);
+            var state = FossilBlocks.state(species.species(), host, piece.piece(),
+                    quality.forBlock(form, random), group);
             if (state != null && (adjacent == null || random.nextFloat() >= discard
                     || !isAdjacentToAir(adjacent, pos))) {
                 placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);

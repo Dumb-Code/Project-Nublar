@@ -84,7 +84,7 @@ How to read the table:
 | `fertility_chance` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
 
-The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object lists its group. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
+The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object gives the amber's group a positive percentage. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
 
 ## Fossil set files
 

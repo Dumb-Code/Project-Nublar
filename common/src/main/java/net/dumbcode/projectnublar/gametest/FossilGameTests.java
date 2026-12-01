@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.QualitySpread;
 import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
@@ -25,6 +27,7 @@ import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.ProcessorBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
@@ -42,10 +45,16 @@ import net.dumbcode.projectnublar.registry.FeatureInit;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.commands.FillBiomeCommand;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -53,7 +62,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.SlotAccess;
@@ -421,8 +432,9 @@ public final class FossilGameTests {
     /** Checks a full pouch passes a fossil to the normal inventory. */
     public static void aFullPouchSendsTheRestToTheInventory(GameTestHelper helper) {
         var full = pouchSkulls(64, BiomeGroup.DESERT);
-        var player = playerWithPouch(helper);
-        var pouch = player.getMainHandItem();
+        var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, pouch);
         for (int i = 0; i < FossilPouchItem.SLOTS; i++) {
             FossilPouchItem.insert(pouch, full.copy());
         }
@@ -466,6 +478,17 @@ public final class FossilGameTests {
         helper.assertTrue(!split.isRemoved() && ItemStack.matches(split.getItem(),
                         amber.copyWithCount(2)) && hasContents(pouch, slots),
                 "Expected two amber to remain on the ground with a full inventory");
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(63));
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        player.getInventory().setItem(1, amber.copyWithCount(63));
+        int before = player.getStats().getValue(Stats.ITEM_PICKED_UP, amber.getItem());
+        split = pickupEntity(player, amber.copy());
+        split.playerTouch(player);
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
+        int credit = player.getStats().getValue(Stats.ITEM_PICKED_UP, amber.getItem()) - before;
+        helper.assertTrue(split.getItem().getCount() == 1 && hasContents(pouch, slots)
+                        && player.getInventory().getItem(1).getCount() == 64 && credit == 1,
+                "Expected one amber in each location and one pickup credit, got " + credit);
         helper.succeed();
     }
 
@@ -545,7 +568,39 @@ public final class FossilGameTests {
                         && processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty()
                         && hasContents(amberOnly.getMainHandItem(), List.of(amber)),
                 "An empty Processor input must refuse amber");
+        checkOpenPouchTransfer(helper, processor, part, skulls);
         helper.succeed();
+    }
+
+    private static void checkOpenPouchTransfer(GameTestHelper helper,
+            ProcessorBlockEntity processor, BlockPos part, ItemStack skulls) {
+        var level = helper.getLevel();
+        var owner = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        // Menu packets stay in memory. Logging the mock in would also trigger species sync.
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        var channel = new EmbeddedChannel(connection);
+        try {
+            new ServerGamePacketListenerImpl(level.getServer(), connection, owner,
+                    CommonListenerCookie.createInitial(owner.getGameProfile(), false));
+            var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+            FossilPouchItem.insert(pouch, skulls.copy());
+            owner.setItemInHand(InteractionHand.MAIN_HAND, pouch);
+            pouch.getItem().use(level, owner, InteractionHand.MAIN_HAND);
+            helper.assertTrue(owner.containerMenu instanceof FossilPouchMenu,
+                    "Expected open pouch");
+            FossilPouchItem.tryEmptyInto(level, owner, InteractionHand.MAIN_HAND, part);
+            if (!(owner.containerMenu instanceof FossilPouchMenu)) {
+                pouch.getItem().use(level, owner, InteractionHand.MAIN_HAND);
+            }
+            var menu = (FossilPouchMenu) owner.containerMenu;
+            int moved = menu.insert(skulls.copyWithCount(1));
+            int input = processor.getItem(ProcessorBlockEntity.SLOT_INPUT).getCount();
+            helper.assertTrue(moved == 1 && input == skulls.getCount()
+                            && hasContents(pouch, List.of(skulls.copyWithCount(1))),
+                    "Expected the starting skulls in the Processor and one new skull in the pouch");
+        } finally {
+            channel.finishAndReleaseAll();
+        }
     }
 
     private static boolean hasContents(ItemStack pouch, List<ItemStack> expected) {
@@ -673,7 +728,8 @@ public final class FossilGameTests {
                         && ore.piece().getPossibleValues()
                         .equals(SpeciesPieces.of(species)), "Wrong pieces for " + ore);
                 var defaults = ore.defaultBlockState();
-                helper.assertTrue(defaults.getValue(ore.piece()) == SpeciesPieces.of(species).getFirst()
+                helper.assertTrue(defaults.getValue(ore.piece())
+                                == SpeciesPieces.of(species).getFirst()
                                 && defaults.getValue(FossilBlock.QUALITY) == Quality.COMMON
                                 && defaults.getValue(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT,
                         "Wrong default state for " + ore);
@@ -776,8 +832,17 @@ public final class FossilGameTests {
         silk.enchant(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
         var fortune = new ItemStack(Items.IRON_PICKAXE);
         fortune.enchant(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
+        var level = helper.getLevel();
+        var random = RandomSource.create(0);
         for (Quality quality : Quality.values()) {
             var ore = rexOre(FossilPiece.TYRANNOSAURUS_SKULL, quality);
+            var loot = level.getServer().reloadableRegistries()
+                    .getLootTable(ore.getBlock().getLootTable().orElseThrow());
+            var params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.BLOCK_STATE, ore)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withParameter(LootContextParams.TOOL, fortune)
+                    .create(LootContextParamSets.BLOCK);
             int raised = 0;
             for (int roll = 0; roll < 200; roll++) {
                 Quality normal = checkSkullDrop(helper, mineFossil(helper, ore, pick));
@@ -790,7 +855,10 @@ public final class FossilGameTests {
                                 && copied.get(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT
                                 && copied.get(FossilBlock.QUALITY) == quality,
                         "Silk Touch lost the skull state: " + copied);
-                Quality result = checkSkullDrop(helper, mineFossil(helper, ore, fortune));
+                var drops = loot.getRandomItems(params, random);
+                helper.assertTrue(drops.size() == 1 && drops.getFirst().getCount() == 1,
+                        "Fortune should drop exactly one skull, got " + drops);
+                Quality result = checkSkullDrop(helper, drops.getFirst());
                 helper.assertTrue(result == quality || result == quality.up(),
                         "Fortune changed " + quality + " to " + result);
                 if (result != quality) {
@@ -940,9 +1008,24 @@ public final class FossilGameTests {
         private final RandomSource random = RandomSource.create(0);
 
         Slab(GameTestHelper helper) {
+            this(helper, Biomes.DESERT);
+        }
+
+        Slab(GameTestHelper helper, ResourceKey<Biome> biome) {
             this.helper = helper;
             start = helper.absolutePos(new BlockPos(2, 2, 2));
+            // The block biome lookup can sample a neighboring four-block biome cell.
+            int pad = QuartPos.SIZE;
+            fillBiome(start.offset(-pad, -pad, -pad), start.offset(15 + pad, 7 + pad, 15 + pad),
+                    biome);
             fill(Blocks.STONE);
+        }
+
+        void fillBiome(BlockPos from, BlockPos to, ResourceKey<Biome> biome) {
+            var level = helper.getLevel();
+            var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+            var filled = FillBiomeCommand.fill(level, from, to, biomes.getOrThrow(biome));
+            helper.assertTrue(filled.right().isEmpty(), "Could not fill biome " + biome);
         }
 
         BlockPos center() {
@@ -1010,13 +1093,32 @@ public final class FossilGameTests {
         }
         int count = slab.fossils().size();
         helper.assertTrue(count >= 600 && count <= 900, "Expected 750 ± 20%, got " + count);
+        assertSingleOreKeepsBaseQuality(helper, slab);
         helper.succeed();
+    }
+
+    private static void assertSingleOreKeepsBaseQuality(GameTestHelper helper, Slab slab) {
+        var table = slab.table(100);
+        var expected = RandomSource.create(0);
+        for (int seed = 0; seed < 200; seed++) {
+            expected.setSeed(seed);
+            expected.nextDouble(); // Accept the vein before drawing its base quality.
+            var base = QualitySpread.base(
+                    q -> NublarConfig.getQuality(q.getName()).weight().getAsInt(), expected);
+            var origin = slab.center();
+            helper.getLevel().setBlock(origin, Blocks.STONE.defaultBlockState(),
+                    Block.UPDATE_CLIENTS);
+            slab.random.setSeed(seed);
+            helper.assertTrue(slab.place(FossilForm.SINGLE_ORE, origin, BiomeGroup.DESERT, table)
+                            && helper.getLevel().getBlockState(origin)
+                                    .getValue(FossilBlock.QUALITY) == base,
+                    "Single ore changed its base quality for seed " + seed);
+        }
     }
 
     /** Checks the configured feature's biome lookup and an unlisted group in an injected table. */
     public static void noFossilOreInAnUnlistedBiome(GameTestHelper helper) {
-        var slab = new Slab(helper);
-        helper.setBiome(Biomes.THE_VOID);
+        var slab = new Slab(helper, Biomes.THE_VOID);
         var level = helper.getLevel();
         var single = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE)
                 .getValueOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE,
@@ -1030,6 +1132,19 @@ public final class FossilGameTests {
             slab.place(FossilForm.SINGLE_ORE, pos, BiomeGroup.SWAMP, table);
         }
         helper.assertTrue(slab.fossils().isEmpty(), "Found fossil in an unlisted biome");
+        slab.fillBiome(slab.start.offset(8, 0, 0), slab.start.offset(15, 7, 15), Biomes.DESERT);
+        for (var origin : slab.positions()) {
+            if (BiomeGroup.of(level.getBiome(origin)) == BiomeGroup.DESERT) {
+                slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, table);
+            }
+        }
+        helper.assertTrue(!slab.fossils().isEmpty(), "Expected fossils on the desert side");
+        for (var pos : slab.positions()) {
+            if (BiomeGroup.of(level.getBiome(pos)) == null) {
+                helper.assertTrue(level.getBlockState(pos).is(Blocks.STONE),
+                        "Desert fossil vein crossed into the void at " + pos);
+            }
+        }
         helper.succeed();
     }
 
@@ -1071,7 +1186,8 @@ public final class FossilGameTests {
         var record = SpeciesRegistry.get(EntityInit.TYRANNOSAURUS_REX.get());
         var loaded = FossilTable.build(List.of(record), Map.of(entry.species(), mixed),
                 Map.of(), ignored -> 1, diagnostics::add);
-        helper.assertTrue(diagnostics.size() == 1 && diagnostics.getFirst().contains(missing.piece())
+        helper.assertTrue(diagnostics.size() == 1
+                        && diagnostics.getFirst().contains(missing.piece())
                         && diagnostics.getFirst().contains(entry.species().toString()),
                 "Expected one set/piece warning, got " + diagnostics);
         helper.assertTrue(loaded.species().getFirst().set().totalWeight() == 100,
@@ -1172,7 +1288,7 @@ public final class FossilGameTests {
 
     /** Checks rows of air, dirt and stone, alternate hosts and the saved biome group. */
     public static void aVeinWritesOnlyHostStone(GameTestHelper helper) {
-        var slab = new Slab(helper);
+        var slab = new Slab(helper, Biomes.RIVER);
         var entry = slab.entry("tyrannosaurus_rex", 100);
         var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(),
                 1, Map.of(BiomeGroup.RIVER, 100), entry.set(), 0)), Map.of(), 1);
@@ -1189,8 +1305,9 @@ public final class FossilGameTests {
                 slab.place(FossilForm.SINGLE_ORE, pos, BiomeGroup.RIVER, table);
                 BlockState state = level.getBlockState(pos);
                 if (host == base.getBlock()) {
-                    helper.assertTrue(state.is(FossilBlocks.fossil(entry.species(), base)) && state.getValue(FossilBlock.BIOME_GROUP)
-                            == BiomeGroup.RIVER, "Wrong fossil host or biome at " + pos);
+                    helper.assertTrue(state.is(FossilBlocks.fossil(entry.species(), base))
+                                    && state.getValue(FossilBlock.BIOME_GROUP) == BiomeGroup.RIVER,
+                            "Wrong fossil host or biome at " + pos);
                 } else {
                     helper.assertTrue(state.is(host), "Changed a non-host at " + pos);
                 }
@@ -1210,34 +1327,80 @@ public final class FossilGameTests {
             slab.place(FossilForm.SINGLE_ORE, slab.position(i), BiomeGroup.DESERT, table);
         }
         helper.assertTrue(slab.fossils().isEmpty(), "Found ore outside its species' depth");
+        var origin = slab.center();
+        var edge = slab.entry("tyrannosaurus_rex", 100, new Band(slab.start.getY(), origin.getY()));
+        var edgeTable = new FossilTable(List.of(edge), Map.of(), 1);
+        for (int i = 0; i < 20; i++) {
+            helper.getLevel().setBlock(origin, Blocks.STONE.defaultBlockState(),
+                    Block.UPDATE_CLIENTS);
+            helper.assertTrue(slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT,
+                    edgeTable), "Expected ore at the top of the band's inclusive range");
+        }
+        for (var pos : slab.positions()) {
+            if (pos.getY() > origin.getY()) {
+                helper.assertTrue(helper.getLevel().getBlockState(pos).is(Blocks.STONE),
+                        "Vein crossed its species' upper depth at " + pos);
+            }
+        }
         helper.succeed();
     }
 
     /** Checks each host-specific amber state and both origin properties. */
     public static void amberOreStoresDepthBandAndBiomeGroup(GameTestHelper helper) {
-        var slab = new Slab(helper);
+        var slab = new Slab(helper, Biomes.RIVER);
         var level = helper.getLevel();
         for (FossilBase base : FossilBase.values()) {
             slab.fill(base.getBlock());
             boolean placed = false;
             for (int i = 0; i < 200 && !placed; i++) {
                 placed = FeatureInit.AMBER_ORE.get().tryVein(level, slab.random, slab.center(),
-                        BiomeGroup.RIVER, DepthBand.JURASSIC);
+                        DepthBand.JURASSIC);
             }
             int count = 0;
             for (var pos : slab.positions()) {
                 var state = level.getBlockState(pos);
                 if (!state.is(base.getBlock())) {
                     helper.assertTrue(state.is(FossilBlocks.amber(base))
-                                    && state.getValue(AmberOreBlock.DEPTH_BAND) == DepthBand.JURASSIC
-                                    && state.getValue(AmberOreBlock.BIOME_GROUP) == BiomeGroup.RIVER,
+                                    && state.getValue(AmberOreBlock.DEPTH_BAND)
+                                            == DepthBand.JURASSIC
+                                    && state.getValue(AmberOreBlock.BIOME_GROUP)
+                                            == BiomeGroup.RIVER,
                             "Wrong amber state at " + pos);
                     count++;
                 }
             }
             helper.assertTrue(count > 0, "Expected amber in " + base);
         }
+        checkAmberBoundary(helper, slab, Biomes.DESERT);
+        checkAmberBoundary(helper, slab, Biomes.THE_VOID);
         helper.succeed();
+    }
+
+    private static void checkAmberBoundary(GameTestHelper helper, Slab slab,
+                                          ResourceKey<Biome> neighbor) {
+        var level = helper.getLevel();
+        slab.fillBiome(slab.start.offset(8, 0, 0), slab.start.offset(15, 7, 15), neighbor);
+        slab.fill(Blocks.STONE);
+        slab.random.setSeed(0);
+        for (var pos : slab.positions()) {
+            if (BiomeGroup.of(level.getBiome(pos)) == BiomeGroup.RIVER) {
+                FeatureInit.AMBER_ORE.get().tryVein(level, slab.random, pos, DepthBand.JURASSIC);
+            }
+        }
+        int crossed = 0;
+        for (var pos : slab.positions()) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof AmberOreBlock) {
+                var group = BiomeGroup.of(level.getBiome(pos));
+                helper.assertTrue(state.getValue(AmberOreBlock.BIOME_GROUP) == group,
+                        "Wrong amber biome at " + pos + ", expected " + group);
+                if (group == BiomeGroup.DESERT) {
+                    crossed++;
+                }
+            }
+        }
+        helper.assertTrue(neighbor != Biomes.DESERT || crossed > 0,
+                "Expected a river vein to reach the desert");
     }
 
     private static void checkPlainFossil(GameTestHelper helper, ItemStack stack) {

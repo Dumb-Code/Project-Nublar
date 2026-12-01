@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -55,6 +56,10 @@ public final class FossilPouchItem extends Item {
         }
         if (!level.isClientSide() && level.getBlockEntity(MultiBlock.getCorePos(state, pos))
                 instanceof ProcessorBlockEntity processor) {
+            if (player.containerMenu instanceof FossilPouchMenu
+                    && player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.closeContainer();
+            }
             fillProcessor(pouch, processor);
         }
         return true;

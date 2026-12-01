@@ -49,7 +49,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A creative flat-world lab that turns four pristine T. rex skull fossils into a living T. rex.
+ * A creative flat-world lab that turns three pristine T. rex skull fossils into a living T. rex.
  * The client opens each machine, submits the genome edit and Begin through the Sequencer
  * menu, and uses the incubated egg through block interaction.
  *
@@ -76,7 +76,7 @@ import net.minecraft.world.phys.Vec3;
  * produces an adult-sized animal. Baby hatching is part of F1.9.</li>
  * </ul>
  *
- * <p>About 28 minutes of wall-clock time at 20 ticks per second. The base Processor run is
+ * <p>About 27 minutes of wall-clock time at 20 ticks per second. The base Processor run is
  * 4,800 ticks per fossil.
  * The diamond chip uses 1,200 per fossil, the gold synthesis chip uses 4,800, the diamond print
  * chip uses 4,800 and the hot bulb needs 180 ticks per percent for 101 incubation steps.
@@ -88,7 +88,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final BlockPos PRINTER = new BlockPos(20, -60, 0);
     private static final BlockPos INCUBATOR = new BlockPos(28, -60, 0);
     private static final BlockPos HATCH_PAD = new BlockPos(36, -61, 0);
-    private static final int FOSSIL_COUNT = 4;
+    // A pristine skull is a special piece: 30% × 1.5 = 45% per vial. Three vials fill the genome.
+    private static final int FOSSIL_COUNT = 3;
     private static final int MATTER_COUNT = 16;
     private static final int EGG_SLOT = 0;
     private static final int PROCESSOR_PREVIEW_TICKS = 300;
@@ -200,8 +201,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 new ItemStack(ItemInit.DIAMOND_FILTER.get()));
         processor.setItem(ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
                 new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
-        // One bucket fills immediately. Queue a second so all four 250 mB runs have water
-        // left at the last run's completion check.
+        // One bucket fills immediately. The second keeps water available through the last check.
         processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         processor.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE,
@@ -226,14 +226,15 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 count += stack.getCount();
             }
         }
-        require(count == FOSSIL_COUNT, "Expected four fossil DNA vials, found " + count);
+        require(count == FOSSIL_COUNT, "Expected " + FOSSIL_COUNT + " fossil DNA vials, found "
+                + count);
     }
 
     private static void sequenceAndSynthesize(ClientGameTestContext context,
                                               TestSingleplayerContext world, Machines machines,
                                               String storageName) {
         SequencerBlockEntity sequencer = machines.sequencer();
-        sequenceVials(context, world, machines);
+        sequenceVials(context, world, machines, storageName);
         openMachine(context, world, SEQUENCER);
         captureReadout(context, new MachineView("m0_lab_sequencer",
                 screen -> screen instanceof SequencerScreen sequencerScreen
@@ -280,7 +281,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static void sequenceVials(ClientGameTestContext context, TestSingleplayerContext world,
-                                      Machines machines) {
+                                      Machines machines, String storageName) {
         SequencerBlockEntity sequencer = machines.sequencer();
         int ticksPerVial = world.getServer().computeOnServer(server -> loadSequencer(sequencer));
         int sequencedVials = 0;
@@ -289,15 +290,22 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             sequencedVials += count;
             context.waitTicks(count * ticksPerVial + 2);
             int expectedVials = sequencedVials;
-            world.getServer().runOnServer(server -> checkSequencedVials(sequencer, expectedVials));
+            world.getServer().runOnServer(
+                    server -> checkSequencedVials(sequencer, expectedVials, storageName));
         }
     }
 
-    private static void checkSequencedVials(SequencerBlockEntity sequencer, int expectedVials) {
+    private static void checkSequencedVials(SequencerBlockEntity sequencer, int expectedVials,
+                                            String storageName) {
         int output = sequencer.getItem(SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT).getCount();
-        require(output == expectedVials
-                        && sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT).isEmpty(),
-                "Sequencer did not finish " + expectedVials + " DNA vials. Empty vials: " + output);
+        if (output != expectedVials || !sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
+                .isEmpty()) {
+            var drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
+            var sample = DiskStorage.fromStack(drive).get(storageName);
+            double percent = sample == null ? 0D : sample.getDnaPercentage() * FULL_GENOME_PERCENT;
+            throw new IllegalStateException("Sequencer did not finish " + expectedVials
+                    + " DNA vials. Empty vials: " + output + ". Stored DNA: " + percent + "%");
+        }
     }
 
     private static int loadSequencer(SequencerBlockEntity sequencer) {

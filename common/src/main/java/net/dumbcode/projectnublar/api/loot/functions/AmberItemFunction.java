@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
@@ -45,16 +46,20 @@ public final class AmberItemFunction extends LootItemConditionalFunction {
         if (!state.hasProperty(AmberOreBlock.DEPTH_BAND)
                 || !state.hasProperty(AmberOreBlock.BIOME_GROUP)) {
             var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-            if (warnedBlocks.add(id)) {
-                Constants.LOG.warn("Skipping amber origin for {} (missing depth_band or "
-                        + "biome_group)", id);
-            }
+            warnMissingOrigin(id, block -> Constants.LOG.warn(
+                    "Skipping amber origin for {} (missing depth_band or biome_group)", block));
             return stack;
         }
         stack.set(DataComponentInit.AMBER_ORIGIN.get(), new AmberOrigin(
                 state.getValue(AmberOreBlock.DEPTH_BAND),
                 state.getValue(AmberOreBlock.BIOME_GROUP)));
         return stack;
+    }
+
+    static void warnMissingOrigin(Identifier block, Consumer<Identifier> warn) {
+        if (warnedBlocks.add(block)) {
+            warn.accept(block);
+        }
     }
 
     @Override

@@ -440,6 +440,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
         private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
 
+        // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
             builder.push("fossils");
             qualities = Map.ofEntries(
@@ -473,21 +474,29 @@ public final class NublarConfig {
 
         private static Map.Entry<String, QualityWeights> defineYield(ModConfigSpec.Builder builder,
                 String quality, double defaultYield) {
-            var dnaYield = builder.defineInRange("qualities." + quality + ".dna_yield",
-                    defaultYield, 0.0, 100.0);
+            var dnaYield = builder
+                    .comment("Base DNA yield for this quality, from 0 to 100 percent of a genome.")
+                    .defineInRange("qualities." + quality + ".dna_yield", defaultYield, 0.0, 100.0);
             return Map.entry(quality, new QualityWeights(common.qualityWeights.get(quality),
                     dnaYield));
         }
     }
 
-    /**
-     * The generation weight and DNA yield of one quality, under {@code fossils.qualities.<name>}.
-     *
-     * @param weight   the generation weight of the quality
-     * @param dnaYield the DNA yield, as a percentage of a full genome
-     */
-    public record QualityWeights(ModConfigSpec.IntValue weight,
-                                 ModConfigSpec.DoubleValue dnaYield) {
+    /** The generation weight and DNA yield under {@code fossils.qualities.<name>}. */
+    public static final class QualityWeights {
+        private final ModConfigSpec.IntValue weight;
+        private final ModConfigSpec.DoubleValue dnaYield;
+
+        private QualityWeights(ModConfigSpec.IntValue weight, ModConfigSpec.DoubleValue dnaYield) {
+            this.weight = weight;
+            this.dnaYield = dnaYield;
+        }
+
+        /** Returns the common config weight for generation. */
+        public ModConfigSpec.IntValue weight() {
+            return weight;
+        }
+
         /** Returns the synced DNA yield, or its default before the server file loads. */
         public double yieldPercent() {
             return serverYield(dnaYield);

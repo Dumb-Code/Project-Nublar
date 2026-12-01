@@ -21,9 +21,12 @@ public final class FossilPouchPickup {
         for (int slot = 0; slot < inventory.getContainerSize() && !picked.isEmpty(); slot++) {
             var pouch = inventory.getItem(slot);
             if (pouch.is(ItemInit.FOSSIL_POUCH.get())) {
-                moved += player.containerMenu instanceof FossilPouchMenu menu
-                        && menu.pouchSlot() == slot
-                        ? menu.insert(picked) : FossilPouchItem.insert(pouch, picked);
+                if (player.containerMenu instanceof FossilPouchMenu menu
+                        && menu.pouchSlot() == slot) {
+                    moved += menu.insert(picked);
+                } else {
+                    moved += FossilPouchItem.insert(pouch, picked);
+                }
             }
         }
         if (moved > 0) {

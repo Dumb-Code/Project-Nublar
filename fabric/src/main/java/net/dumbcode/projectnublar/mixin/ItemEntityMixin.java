@@ -18,9 +18,9 @@ abstract class ItemEntityMixin {
                     + "add(Lnet/minecraft/world/item/ItemStack;)Z"))
     private boolean projectnublar$collect(Inventory inventory, ItemStack picked,
             Operation<Boolean> original) {
-        int before = picked.getCount();
         var player = inventory.player;
-        if (FossilPouchPickup.collect(player, picked) == 0) {
+        int moved = FossilPouchPickup.collect(player, picked);
+        if (moved == 0) {
             return original.call(inventory, picked);
         }
         if (!picked.isEmpty()) {
@@ -30,7 +30,6 @@ abstract class ItemEntityMixin {
             return true; // Vanilla completes the pickup with its original count.
         }
         // Both stores filled up. Vanilla's success branch would credit the whole ground stack.
-        int moved = before - picked.getCount();
         var entity = (ItemEntity) (Object) this;
         player.take(entity, moved);
         player.awardStat(Stats.ITEM_PICKED_UP.get(picked.getItem()), moved);
