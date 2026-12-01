@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -75,11 +76,15 @@ public class ProjectNublarFabric implements ModInitializer {
         // Fires on the server thread for a joining player and, after /reload, once per player.
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) ->
                 Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload()));
-        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
-                WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())) {
+                return InteractionResult.SUCCESS;
+            }
+            return WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
                         ? InteractionResult.FAIL
-                        : InteractionResult.PASS);
+                        : InteractionResult.PASS;
+        });
     }
 
     /**

@@ -5,6 +5,7 @@
     "name": "${mod_name}",
     "description": "${description}",
     "accessWidener": "projectnublar.accesswidener",
+    "mixins": ["projectnublar.fabric.mixins.json"],
     "authors": [
         "${mod_author}"
     ],

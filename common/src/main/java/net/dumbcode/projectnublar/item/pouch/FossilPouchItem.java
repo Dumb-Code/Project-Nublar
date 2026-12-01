@@ -1,10 +1,15 @@
 package net.dumbcode.projectnublar.item.pouch;
 
 import java.util.List;
+import net.dumbcode.projectnublar.block.ProcessorBlock;
+import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
@@ -34,7 +39,57 @@ public final class FossilPouchItem extends Item {
                 || stack.getItem() == ItemInit.AMBER_ITEM.get();
     }
 
-    /** Moves accepted items into the pouch, shrinking the input by the count returned. */
+    /** Handles a pouch click on any Processor part, transferring compatible fossils on the server. */
+    public static boolean tryEmptyInto(Level level, Player player, InteractionHand hand,
+            BlockPos pos) {
+        var pouch = player.getItemInHand(hand);
+        if (!pouch.is(ItemInit.FOSSIL_POUCH.get())) {
+            return false;
+        }
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ProcessorBlock)) {
+            return false;
+        }
+        if (!level.isClientSide() && level.getBlockEntity(MultiBlock.getCorePos(state, pos))
+                instanceof ProcessorBlockEntity processor) {
+            fillProcessor(pouch, processor);
+        }
+        return true;
+    }
+
+    private static void fillProcessor(ItemStack pouch, Container processor) {
+        int slot = ProcessorBlockEntity.SLOT_INPUT;
+        var input = processor.getItem(slot);
+        int count = input.getCount();
+        var slots = contents(pouch);
+        for (var stack : slots) {
+            // The Processor menu filters fossils; its Container also permits amber.
+            if (!stack.is(ItemInit.FOSSIL_ITEM.get()) || !processor.canPlaceItem(slot, stack)
+                    || (!input.isEmpty() && !ItemStack.isSameItemSameComponents(input, stack))) {
+                continue;
+            }
+            int limit = processor.getMaxStackSize(stack);
+            int moved = Math.min(stack.getCount(), limit - count);
+            if (moved <= 0) {
+                break;
+            }
+            count += moved;
+            input = stack.copyWithCount(count);
+            stack.shrink(moved);
+            if (count == limit) {
+                break;
+            }
+        }
+        if (count != processor.getItem(slot).getCount()) {
+            processor.setItem(slot, input);
+            pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        }
+    }
+
+    /**
+     * Moves accepted items into the pouch, shrinking the input by the count returned.
+     * For an open pouch, use {@link FossilPouchMenu#insert} so its next write keeps the pickup.
+     */
     public static int insert(ItemStack pouch, ItemStack stack) {
         if (!accepts(stack) || pouch.getItem() != ItemInit.FOSSIL_POUCH.get()) {
             return 0;

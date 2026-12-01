@@ -158,6 +158,18 @@ public final class GameTestInit {
                 () -> FossilGameTests::takeOutAndInsertLoseNothing);
         TEST_FUNCTIONS.register("theopenpouchtakesnoclick",
                 () -> FossilGameTests::theOpenPouchTakesNoClick);
+        TEST_FUNCTIONS.register("thepouchcollectspickedupfossils",
+                () -> FossilGameTests::thePouchCollectsPickedUpFossils);
+        TEST_FUNCTIONS.register("apickupdelayisrespected",
+                () -> FossilGameTests::aPickupDelayIsRespected);
+        TEST_FUNCTIONS.register("otheritemsgototheinventory",
+                () -> FossilGameTests::otherItemsGoToTheInventory);
+        TEST_FUNCTIONS.register("afullpouchsendstheresttotheinventory",
+                () -> FossilGameTests::aFullPouchSendsTheRestToTheInventory);
+        TEST_FUNCTIONS.register("apickupwhilethepouchscreenisopenisnotlost",
+                () -> FossilGameTests::aPickupWhileThePouchScreenIsOpenIsNotLost);
+        TEST_FUNCTIONS.register("thepouchemptiesintotheprocessor",
+                () -> FossilGameTests::thePouchEmptiesIntoTheProcessor);
     }
 
     private GameTestInit() {

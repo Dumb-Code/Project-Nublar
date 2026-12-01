@@ -3,14 +3,21 @@ package net.dumbcode.projectnublar.event;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.RecipeInit;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.TriState;
+import net.minecraft.world.InteractionResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -62,16 +69,51 @@ public final class NeoForgeGameEvents {
     }
 
     /**
-     * Cancels the click when a wire spool repaired a fence wire (see {@link WireSpoolRepair}).
+     * Handles pouch use on a Processor and wire-spool repair of a fence wire.
      *
      * @param event the player's right click on a block
      */
     @SubscribeEvent
     public static void repairWire(PlayerInteractEvent.RightClickBlock event) {
+        if (FossilPouchItem.tryEmptyInto(event.getLevel(), event.getEntity(), event.getHand(),
+                event.getPos())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            return;
+        }
         if (WireSpoolRepair.tryRepair(event.getLevel(), event.getEntity(), event.getHand(), event.getPos(),
                 event.getFace(), event.getItemStack())) {
             event.setCanceled(true);
         }
+    }
+
+    /** Routes a permitted server-side pickup through pouches before normal inventory insertion. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void collectFossils(ItemEntityPickupEvent.Pre event) {
+        var entity = event.getItemEntity();
+        var picked = entity.getItem();
+        if (!FossilPouchItem.accepts(picked) || event.canPickup().isFalse()
+                || entity.hasPickUpDelay()) {
+            return;
+        }
+        var player = event.getPlayer();
+        var target = entity.getTarget();
+        if (target != null && !target.equals(player.getUUID())) {
+            return;
+        }
+        var item = picked.getItem();
+        int moved = FossilPouchPickup.collect(player, picked);
+        if (moved == 0) {
+            return;
+        }
+        player.take(entity, moved);
+        if (picked.isEmpty()) {
+            event.setCanPickup(TriState.FALSE);
+            entity.discard();
+            picked.setCount(moved);
+        }
+        player.awardStat(Stats.ITEM_PICKED_UP.get(item), moved);
+        player.onItemPickup(entity);
     }
 
     private NeoForgeGameEvents() {

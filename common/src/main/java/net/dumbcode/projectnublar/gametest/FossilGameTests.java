@@ -21,9 +21,13 @@ import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.block.ProcessorBlock;
+import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -52,6 +56,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
@@ -328,6 +333,177 @@ public final class FossilGameTests {
         menu.clicked(lockedSlot, 1, ContainerInput.PICKUP, player);
         helper.assertTrue(inventory.getItem(0) == pouch && ItemStack.matches(before, pouch)
                         && menu.getCarried().isEmpty(), "Right click took amber from open pouch");
+        helper.succeed();
+    }
+
+    /** Checks forty individual pickups merge by fossil data in a non-hotbar pouch. */
+    public static void thePouchCollectsPickedUpFossils(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        player.getInventory().setItem(20, pouch);
+        var skulls = pouchSkulls(25, BiomeGroup.DESERT);
+        var necks = FossilItem.create(EntityInit.VELOCIRAPTOR.getId(), FossilPiece.NECK,
+                Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(15);
+        for (var stack : List.of(skulls, necks)) {
+            for (int i = 0; i < stack.getCount(); i++) {
+                var entity = pickupEntity(player, stack.copyWithCount(1));
+                entity.playerTouch(player);
+                helper.assertTrue(entity.isRemoved(), "Collected fossil remained on the ground");
+            }
+        }
+        helper.assertTrue(hasContents(pouch, List.of(skulls, necks))
+                        && player.getInventory().countItem(ItemInit.FOSSIL_ITEM.get()) == 0,
+                "Expected 25 skulls and 15 necks in the pouch and no loose fossils");
+        helper.succeed();
+    }
+
+    /** Checks both the pickup delay and the designated recipient before collection. */
+    public static void aPickupDelayIsRespected(GameTestHelper helper) {
+        var player = playerWithPouch(helper);
+        var fossil = pouchSkulls(1, BiomeGroup.DESERT);
+        var entity = pickupEntity(player, fossil.copy());
+        entity.setPickUpDelay(40);
+        entity.playerTouch(player);
+        helper.assertTrue(!entity.isRemoved() && ItemStack.matches(entity.getItem(), fossil),
+                "Collected a fossil during its pickup delay");
+        entity.setNoPickUpDelay();
+        entity.setTarget(helper.makeMockPlayer(GameType.SURVIVAL).getUUID());
+        entity.playerTouch(player);
+        helper.assertTrue(!entity.isRemoved() && ItemStack.matches(entity.getItem(), fossil)
+                        && hasContents(player.getMainHandItem(), List.of())
+                        && player.getInventory().countItem(fossil.getItem()) == 0,
+                "Collected a fossil reserved for another player");
+        helper.succeed();
+    }
+
+    /** Checks an ordinary pickup reaches the player's inventory with an empty pouch. */
+    public static void otherItemsGoToTheInventory(GameTestHelper helper) {
+        var player = playerWithPouch(helper);
+        var entity = pickupEntity(player, new ItemStack(Items.STICK));
+        entity.playerTouch(player);
+        helper.assertTrue(entity.isRemoved() && player.getInventory().countItem(Items.STICK) == 1
+                        && hasContents(player.getMainHandItem(), List.of()),
+                "A pouch interfered with a stick pickup");
+        helper.succeed();
+    }
+
+    /** Checks a full pouch passes a fossil to the normal inventory. */
+    public static void aFullPouchSendsTheRestToTheInventory(GameTestHelper helper) {
+        var full = pouchSkulls(64, BiomeGroup.DESERT);
+        var player = playerWithPouch(helper);
+        var pouch = player.getMainHandItem();
+        for (int i = 0; i < FossilPouchItem.SLOTS; i++) {
+            FossilPouchItem.insert(pouch, full.copy());
+        }
+        var entity = pickupEntity(player, full.copyWithCount(1));
+        entity.playerTouch(player);
+        helper.assertTrue(entity.isRemoved() && player.getInventory().countItem(full.getItem()) == 1
+                        && hasContents(pouch, Collections.nCopies(FossilPouchItem.SLOTS, full)),
+                "Expected one loose fossil beside the full pouch");
+
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
+        var slots = new ArrayList<>(Collections.nCopies(FossilPouchItem.SLOTS, full));
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(63));
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        var spare = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        player.getInventory().setItem(Inventory.SLOT_OFFHAND, spare);
+        var split = pickupEntity(player, amber.copy());
+        split.playerTouch(player);
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
+        helper.assertTrue(split.isRemoved() && hasContents(pouch, slots)
+                        && hasContents(spare, List.of(amber.copyWithCount(2)))
+                        && player.getInventory().countItem(amber.getItem()) == 0,
+                "Expected the first pouch to take one amber and the offhand pouch to take two");
+
+        player.getInventory().setItem(Inventory.SLOT_OFFHAND, ItemStack.EMPTY);
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(63));
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        split = pickupEntity(player, amber.copy());
+        split.playerTouch(player);
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
+        helper.assertTrue(split.isRemoved() && hasContents(pouch, slots)
+                        && player.getInventory().countItem(amber.getItem()) == 2,
+                "Expected the two remaining amber in normal inventory");
+        for (int slot = 1; slot < Inventory.INVENTORY_SIZE; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.STICK, 64));
+        }
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(63));
+        pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        split = pickupEntity(player, amber.copy());
+        split.playerTouch(player);
+        slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
+        helper.assertTrue(!split.isRemoved() && ItemStack.matches(split.getItem(),
+                        amber.copyWithCount(2)) && hasContents(pouch, slots),
+                "Expected two amber to remain on the ground with a full inventory");
+        helper.succeed();
+    }
+
+    /** Checks the live menu and its component agree after a fossil pickup. */
+    public static void aPickupWhileThePouchScreenIsOpenIsNotLost(GameTestHelper helper) {
+        var player = playerWithPouch(helper);
+        var menu = new FossilPouchMenu(1, player.getInventory(), 0);
+        player.containerMenu = menu;
+        var fossil = pouchSkulls(1, BiomeGroup.DESERT);
+        var entity = pickupEntity(player, fossil.copy());
+        entity.playerTouch(player);
+        helper.assertTrue(entity.isRemoved() && ItemStack.matches(menu.getSlot(0).getItem(), fossil)
+                        && hasContents(player.getMainHandItem(), List.of(fossil))
+                        && player.getInventory().countItem(fossil.getItem()) == 0,
+                "Open menu and pouch must both contain the single picked-up fossil");
+        helper.succeed();
+    }
+
+    private static ItemEntity pickupEntity(Player player, ItemStack stack) {
+        var entity = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(),
+                stack);
+        entity.setNoPickUpDelay();
+        return entity;
+    }
+
+    /** Checks using a pouch on a Processor part fills only its compatible input stack. */
+    public static void thePouchEmptiesIntoTheProcessor(GameTestHelper helper) {
+        var core = new BlockPos(5, 1, 4);
+        var block = (ProcessorBlock) BlockInit.PROCESSOR.get();
+        var state = block.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
+        var footprint = block.getFootprint(core, state);
+        for (int row = 0; row < footprint.getYsize(); row++) {
+            for (int column = 0; column < footprint.getXsize(); column++) {
+                for (int depth = 0; depth < footprint.getZsize(); depth++) {
+                    helper.setBlock(core.above(row).west(column).south(depth),
+                            state.setValue(MultiBlock.ROWS, row).setValue(MultiBlock.COLUMNS, column)
+                                    .setValue(MultiBlock.DEPTH, depth));
+                }
+            }
+        }
+        var processor = helper.getBlockEntity(core, ProcessorBlockEntity.class);
+        var skulls = pouchSkulls(10, BiomeGroup.DESERT);
+        var necks = FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(), FossilPiece.NECK,
+                Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(5);
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
+        var player = playerWithPouch(helper, skulls, necks, amber);
+        var stone = core.east();
+        helper.setBlock(stone, Blocks.STONE);
+        helper.assertTrue(!FossilPouchItem.tryEmptyInto(helper.getLevel(), player,
+                InteractionHand.MAIN_HAND, helper.absolutePos(stone)), "Pouch consumed stone use");
+        helper.assertTrue(FossilPouchItem.tryEmptyInto(helper.getLevel(), player,
+                InteractionHand.MAIN_HAND, helper.absolutePos(core.above())), "Missed Processor");
+        helper.assertTrue(ItemStack.matches(processor.getItem(ProcessorBlockEntity.SLOT_INPUT), skulls)
+                        && hasContents(player.getMainHandItem(), List.of(ItemStack.EMPTY, necks, amber)),
+                "Expected ten skulls in the input, with five necks and three amber in the pouch");
+        processor.setItem(ProcessorBlockEntity.SLOT_INPUT, necks.copyWithCount(63));
+        var part = helper.absolutePos(core.above());
+        FossilPouchItem.tryEmptyInto(helper.getLevel(), player, InteractionHand.MAIN_HAND, part);
+        helper.assertTrue(ItemStack.matches(processor.getItem(ProcessorBlockEntity.SLOT_INPUT),
+                        necks.copyWithCount(64)) && hasContents(player.getMainHandItem(),
+                        List.of(ItemStack.EMPTY, necks.copyWithCount(4), amber)),
+                "Expected only one matching neck to fit beside 63 necks");
+        processor.setItem(ProcessorBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+        var amberOnly = playerWithPouch(helper, amber);
+        helper.assertTrue(FossilPouchItem.tryEmptyInto(helper.getLevel(), amberOnly,
+                        InteractionHand.MAIN_HAND, part)
+                        && processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty()
+                        && hasContents(amberOnly.getMainHandItem(), List.of(amber)),
+                "An empty Processor input must refuse amber");
         helper.succeed();
     }
 
