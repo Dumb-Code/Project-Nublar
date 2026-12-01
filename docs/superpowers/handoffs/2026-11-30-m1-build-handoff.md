@@ -52,7 +52,7 @@ The session went further than planning: the lead approved the plans and told the
 | Place | Branch | Tip | Holds |
 | --- | --- | --- | --- |
 | Main checkout `C:\Users\kgumm\Documents\Minecraft Modding\Project-Nublar` | `m1/fossil-to-egg` | the commit of this file | M0.B00 (merged), decisions D435 to D482 in the plan docs, the M0 gate client GameTests, the 12 follow-up fixes, the three task plans |
-| `.claude/worktrees/f1.10` | `f1.10/shared-machine-framework` | `4022522` plus uncommitted Task 7 work | F1.10 Tasks 1 to 6 |
+| `.claude/worktrees/f1.10` | `f1.10/shared-machine-framework` | `7403a86` | F1.10 Tasks 1 to 6, and Task 7 built but not reviewed |
 | `.claude/worktrees/f1.1` | `f1.1/fossils-and-amber` | `d090362` | F1.1 Tasks 1 to 13 |
 
 - Base of everything: `integration/1.20.1` at `08bef11` (the merge of PR 72). `m1/fossil-to-egg` is about 52 commits ahead of it, all local.
@@ -92,6 +92,7 @@ Follow-up fixes:
 | 4 | `61cfbe0`, `c5f160c` | Master and part blocks, part-by-part assembly, the test machine |
 | 5 | `8f6ba84` | Machine menu from the layout record, valid only near a standing machine |
 | 6 | `4022522` | Items, energy and fluid enter a machine through any block |
+| 7 | `7403a86` | Work loop, power draw, lookup cache (not reviewed) |
 
 ### Commits on `f1.1/fossils-and-amber`
 
@@ -128,8 +129,8 @@ Plan: `docs/superpowers/plans/2026-11-30-m0.b00-follow-up-fixes.md` (it has all 
 Plan: `docs/superpowers/plans/2026-11-30-f1.10-shared-machine-framework.md` (20 tasks).
 
 - Complete: Tasks 1 to 6. Last counts: 673 unit tests, 54 required GameTests per loader.
-- **In flight at the pause: the Task 7 builder** (tasks, work loop, power draw, lookup cache). The worktree had 8 modified files and no `task-7-report.md`.
-- Next: Tasks 8 to 20.
+- **Task 7 (tasks, work loop, power draw, lookup cache) is built and committed (`7403a86`, base `4022522`) but NOT reviewed.** Its builder finished after the pause: 676 unit tests, 58 required GameTests per loader. Its report is `task-7-report.md`. The reviewer must judge two additions (task progress saved under `task_progress`; an energy change only marks the chunk for saving and no longer runs the full `setChanged()`), two game-facing defaults the lead has not set (a run whose input is taken out keeps its progress, as the old Processor does, where a vanilla furnace resets; a machine with only some parts placed still works if a hopper fills it), and the index rule for Task 9 (`tier(int upgradeSlot)` takes an index into `definition().upgrades()`, not a layout index; `onUpgradeChanged` takes the same).
+- Next: review Task 7, then Tasks 8 to 20.
 
 ### F1.1 fossils and amber
 
@@ -149,7 +150,7 @@ Read the three ledgers (section 12) before anything else. Then, in this order:
 
 1. **Check what the two in-flight agents left.**
    - Fix folder: is there a `verify.md`? Read it. If not, the verify run was cut: run it again (section 6).
-   - F1.10 worktree: `git status` and `git log -3`. If Task 7 was committed and `task-7-report.md` exists, review it. If the worktree is dirty with no report, the builder was cut mid-task: read the diff, and ask the lead before discarding anything.
+   - F1.10 worktree: Task 7 is committed (`7403a86`). Review it first (section 4).
 2. **Run the one fix wave for the follow-up fixes** (one Opus builder, main checkout, nothing else building there):
    - C1 (Codex P1): after a same-day reload a thirsty dinosaur can ignore water until dawn. Saving `day_count` removed the extra dawn tick that used to set the `IS_THIRSTY` memory again; that memory has no codec, and `SetWalkTargetToWaterSource` and `Drink` need it. The builder checks this against the code first, because Fable did not see it. If real: keep the pending thirsty state (and hungry, if the same holds) across a load without charging a tick, with a test of a thirsty animal whose schedule is empty.
    - C3 (P2): on NeoForge a species override whose conditions block fails to decode is treated as "skipped by conditions" and the species gets the generic fallback. A decode error is a broken file.
