@@ -312,10 +312,9 @@ public final class HerdGameTests {
     private static final float SUMMONED_HUNGER = 50F;
     /**
      * A filled bar is at least this share of its maximum when the test checks it, in any world.
-     * In a world past its first day the first tick runs a new day, and the need schedule then
-     * ticks every entry that is already due (four a day, one removed per tick): within three
-     * ticks thirst can lose 10 ticks of 100 / 3 / 5, about 67 of a 100-point bar. A bar that was
-     * not filled stays at 0.
+     * In a world past its first day the first tick runs a new day, which takes one hunger and one
+     * thirst tick; a forced new day takes one more, and a time that falls due in the test's few
+     * ticks one more. A bar that was not filled stays at 0.
      */
     private static final float FILLED_FRACTION = 0.3F;
     private static final BlockPos SUMMONED_WITH_DATA_POS = new BlockPos(6, FLOOR_Y, 12);
@@ -1551,15 +1550,30 @@ public final class HerdGameTests {
      * first day runs on the animal's first ticks ({@link #FILLED_FRACTION}).
      *
      * <p>The test sets the clock to {@link #MORNING_DAY_TIME} of world day 0 (Task 9), because an
-     * earlier test can leave any time of any day. On a later day the summoned animal also runs a
-     * new day on its first tick, as its day count starts at 0. From day time 12 000 on, every
-     * hunger and thirst time of both new days is then due at once, and the need schedule ticks each
-     * due time on every tick until it removes it, one a tick: in the 4 ticks thirst fell by 16
-     * ticks of 100 / 3 / 5, more than the full bar. On day 0 only the test's new day runs, so at
-     * most 8 thirst ticks (53 of 100).
+     * earlier test can leave any time of any day.
+     * {@link #summonedDinosaurLivesPastDawnAfterALateClock} runs the same steps on a later day.
      */
     public static void summonedDinosaurLivesPastDawn(GameTestHelper helper) {
-        helper.setTime(MORNING_DAY_TIME);
+        summonedDinosaurLivesPastDawnAt(helper, MORNING_DAY_TIME);
+    }
+
+    /**
+     * {@link #summonedDinosaurLivesPastDawn} on the evening of world day 3 ({@link #LATE_CLOCK}),
+     * a clock that an earlier test can leave: the GameTest server does not reset the clock
+     * between tests, and the clock also runs while a test waits for its chunks. On a later day
+     * the summoned animal also runs a new day on its first tick, as its day count starts at 0.
+     * Each new day takes one thirst tick and drops the day's thirst times that are already past
+     * (Task 11). Before that, every time of both new days was due at once, and the need schedule
+     * ticked each due time on every tick until it removed it, one a tick: in 4 ticks thirst fell
+     * by 16 ticks of 100 / 3 / 5, more than the full bar (Task 9).
+     */
+    public static void summonedDinosaurLivesPastDawnAfterALateClock(GameTestHelper helper) {
+        summonedDinosaurLivesPastDawnAt(helper, LATE_CLOCK);
+    }
+
+    /** The steps of {@link #summonedDinosaurLivesPastDawn}, with the clock set to {@code clock}. */
+    private static void summonedDinosaurLivesPastDawnAt(GameTestHelper helper, long clock) {
+        helper.setTime(clock);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur raptor = summon(helper, type, SPECIES_POS);
         CompoundTag hungry = new CompoundTag();
@@ -1584,18 +1598,6 @@ public final class HerdGameTests {
                             "the summoned Velociraptor's thirst is 0");
                 })
                 .thenSucceed();
-    }
-
-    /**
-     * {@link #summonedDinosaurLivesPastDawn} after an earlier test left the clock at
-     * {@link #LATE_CLOCK}. The GameTest server does not reset the clock between tests, and the
-     * clock also runs while a test waits for its chunks, so a test that does not set the clock
-     * runs at any time of any day. Before that test set its own clock it failed here: the summoned
-     * Velociraptor's thirst was 0 on tick 4 (Task 9).
-     */
-    public static void summonedDinosaurLivesPastDawnAfterALateClock(GameTestHelper helper) {
-        helper.setTime(LATE_CLOCK);
-        summonedDinosaurLivesPastDawn(helper);
     }
 
     /**

@@ -1413,8 +1413,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * applies one hunger/thirst tick, and rolls a fresh random hunger/thirst schedule inside the
      * species' active hours. The new schedule replaces any times left from an earlier day, as a
      * save loaded on a later day holds them; an animal that ticked all day used its times before
-     * dawn. An animal that dies of thirst or hunger here gets no further step: no hunger tick
-     * after a thirst death, and no new times (the lead's decision D466).
+     * dawn. Only the new times still ahead of the time of day are kept, so an animal whose new
+     * day runs late in the day (the first tick after a summon or a hatch, or a load on a later
+     * day) gets the day's remaining ticks, not its earlier ones at once. An animal that dies of
+     * thirst or hunger here gets no further step: no hunger tick after a thirst death, and no new
+     * times (the lead's decision D466).
      */
     private void processNewDay() {
         boolean eatenToday = Boolean.TRUE.equals(BrainUtil.getMemory(this, MemoryModuleTypeInit.EATEN_TODAY.get()));
@@ -1459,16 +1462,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             activeEnd = DIURNAL_ACTIVE_END;
         }
         Random random = new Random();
+        // A time already past is drawn but not kept: an animal whose new day runs late (it
+        // appeared or loaded then) gets no burst of the day's earlier ticks. At dawn the time of
+        // day is 0, so an animal that lives through the day keeps every time.
+        long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
 
         hungerSchedule.clear();
         thirstSchedule.clear();
         for (int i = 0; i < needs.eatRatePerDay() - 1; i++) {
             long hungerTime = random.nextInt((int)activeStart,(int) activeEnd);
-            hungerSchedule.add(hungerTime);
+            if (hungerTime >= timeOfDay) {
+                hungerSchedule.add(hungerTime);
+            }
         }
         for (int i = 0; i < needs.drinkRatePerDay() - 1; i++) {
             long thirstTime = random.nextInt((int)activeStart,(int) activeEnd);
-            thirstSchedule.add(thirstTime);
+            if (thirstTime >= timeOfDay) {
+                thirstSchedule.add(thirstTime);
+            }
         }
     }
 
