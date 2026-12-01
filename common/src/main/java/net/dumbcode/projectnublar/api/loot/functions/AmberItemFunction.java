@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -36,6 +37,12 @@ public final class AmberItemFunction extends LootItemConditionalFunction {
     @Override
     protected ItemStack run(ItemStack stack, LootContext context) {
         var state = context.getParameter(LootContextParams.BLOCK_STATE);
+        if (!state.hasProperty(AmberOreBlock.DEPTH_BAND)
+                || !state.hasProperty(AmberOreBlock.BIOME_GROUP)) {
+            Constants.LOG.warn("Skipping amber origin for {} (missing depth_band or biome_group)",
+                    state);
+            return stack;
+        }
         stack.set(DataComponentInit.AMBER_ORIGIN.get(), new AmberOrigin(
                 state.getValue(AmberOreBlock.DEPTH_BAND),
                 state.getValue(AmberOreBlock.BIOME_GROUP)));

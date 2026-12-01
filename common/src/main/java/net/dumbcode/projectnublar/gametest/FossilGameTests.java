@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
@@ -9,6 +10,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
+import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -34,7 +36,12 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -92,6 +99,7 @@ public final class FossilGameTests {
         helper.assertTrue(origin.equals(amber.get(DataComponentInit.AMBER_ORIGIN.get())),
                 "Amber lost its Jurassic river origin");
         helper.assertTrue(!amber.has(DataComponentInit.DNA_DATA.get()), "Amber already has DNA");
+        assertStoneLeavesAmberUnchanged(helper, amber, pick);
 
         pick.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(Enchantments.SILK_TOUCH), 1);
@@ -103,6 +111,20 @@ public final class FossilGameTests {
                         && state.get(AmberOreBlock.BIOME_GROUP) == BiomeGroup.RIVER,
                 "Silk Touch lost the ore's depth band or biome group");
         helper.succeed();
+    }
+
+    private static void assertStoneLeavesAmberUnchanged(GameTestHelper helper, ItemStack amber,
+                                                       ItemStack pick) {
+        var params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.BLOCK_STATE, Blocks.STONE.defaultBlockState())
+                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.TOOL, pick)
+                .create(LootContextParamSets.BLOCK);
+        var context = new LootContext.Builder(params).create(Optional.empty());
+        ItemStack before = amber.copy();
+        ItemStack result = AmberItemFunction.amberItem().build().apply(amber, context);
+        helper.assertTrue(result == amber && ItemStack.matches(result, before),
+                "Applying the amber loot function to ordinary stone changed the stack");
     }
 
     /** Checks every normal tooltip line of mined amber, including the item's name. */

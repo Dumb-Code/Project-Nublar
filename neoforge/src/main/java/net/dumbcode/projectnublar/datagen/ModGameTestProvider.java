@@ -99,16 +99,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("needtimesandcountssurvivesaveandload"),
             fossilTest("everybiomegroupholdsabiome", 20),
             fossilTest("vanillabiomesresolvetothespecgroups", 20),
-            machineTest("sequencersynthstartswithgeneratoroncore", 200),
-            machineTest("sequencercorereceivesenergy", 200),
-            machineTest("machinechainsmoke", 450),
-            machineTest("generatoronpartfillseachmachine", 200),
-            machineTest("loadconditionfollowsfeatureswitch", 20),
             fossilTest("amberoredropsamberwithitsorigin", 20),
             fossilTest("ambertooltiphidesthespecies", 20),
             fossilTest("everyspecieshasablockforitspiecesonly", 20),
             fossilTest("silktouchdropstheorewithitsstate", 20),
-            fossilTest("aminedoregivesitsfossil", 20));
+            fossilTest("aminedoregivesitsfossil", 20),
+            machineTest("sequencersynthstartswithgeneratoroncore", 200),
+            machineTest("sequencercorereceivesenergy", 200),
+            machineTest("machinechainsmoke", 450),
+            machineTest("generatoronpartfillseachmachine", 200),
+            machineTest("loadconditionfollowsfeatureswitch", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
