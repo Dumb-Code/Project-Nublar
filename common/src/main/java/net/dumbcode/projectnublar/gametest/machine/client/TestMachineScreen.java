@@ -38,8 +38,9 @@ public final class TestMachineScreen extends MachineScreen<TestMachineMenu> {
     /** The slot frame is 18 px square, 1 px outside the 16 px item. */
     private static final int SLOT_FRAME_SIZE = 18;
 
-    /** The progress label's place, right of the chip slot and above the inventory label. */
+    /** The progress label's left edge, right of the chip slot (start value). */
     private static final int PROGRESS_X = 78;
+    /** The progress label's top edge, above the inventory label (start value). */
     private static final int PROGRESS_Y = 58;
     /** The width of "Working 100 %" in the vanilla font. */
     private static final int PROGRESS_VANILLA_WIDTH = 69;

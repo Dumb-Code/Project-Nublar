@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.machine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
@@ -77,8 +76,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     /** The warning tab's top edge below the screen's top edge (start value). */
     private static final int WARNING_TAB_TOP = 20;
 
-    /** The width of a text in this screen's font, for {@link TextFit}. */
-    private final ToIntFunction<String> textWidth = text -> this.font.width(text);
+    /** The cut texts of the labels that do not fit, measured in this screen's font. */
+    private final TextFit.CutCache cutLabels = new TextFit.CutCache(text -> this.font.width(text));
     private int lastMouseX;
     private int lastMouseY;
     private @Nullable StatusBarWidget statusBar;
@@ -114,6 +113,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     @Override
     protected void init() {
         super.init();
+        // A resource reload lays the screen out again and can change the font, so cut again.
+        this.cutLabels.clear();
         this.statusBar = addRenderableWidget(new StatusBarWidget(
                 this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight,
                 MachineSprites.STATUS_BAR, MachineSprites.STATUS_BAR_FILL,
@@ -232,8 +233,10 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * Draws a label that fits its box (D353). The text is measured with {@code Font.width} each
      * time. A text that fits is drawn as it is. A text that does not fit is cut to end in "…"
      * ({@link TextFit#fit}), and the full text shows as a tooltip while the mouse is on the box.
-     * A cut label loses the text's own style and makes its cut text each frame; only a font pack
-     * that draws text wider than the box makes a cut.
+     * A cut happens when a wide font pack or a long translation makes the text wider than the
+     * box. The cut text is made once per text object and box width and kept until the screen is
+     * laid out again, so pass the same {@code Component} object each frame. A cut label loses the
+     * text's own style.
      * <p>
      * The position is relative to the screen's top-left corner, as in {@code extractLabels},
      * where the game has moved the drawing origin to that corner; call it from there.
@@ -252,8 +255,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             graphics.text(this.font, text, x, y, colour, false);
             return;
         }
-        graphics.text(this.font, TextFit.fit(text.getString(), maxWidth, this.textWidth), x, y,
-                colour, false);
+        graphics.text(this.font, this.cutLabels.fit(text, maxWidth), x, y, colour, false);
         if (isHovering(x, y, maxWidth, this.font.lineHeight, this.lastMouseX, this.lastMouseY)) {
             graphics.setTooltipForNextFrame(this.font, text, this.lastMouseX, this.lastMouseY);
         }
@@ -285,11 +287,14 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     private static final class WarningTab extends AbstractWidget {
         /** The height of the tab, the sprite's own height. */
         private static final int HEIGHT = 20;
-        /** The room between the tab's edges and its text: the sprite's nine-slice border. */
+        /**
+         * The room between the tab's edges and its text: the sprite's nine-slice border (start
+         * value).
+         */
         private static final int PADDING = 4;
-        /** The room between the "!" and the issue's words. */
+        /** The room between the "!" and the issue's words (start value). */
         private static final int MARK_GAP = 3;
-        /** The text's top below the tab's top, so the 8 px glyphs sit in the middle. */
+        /** The text's top below the tab's top, so 8 px glyphs sit in the middle (start value). */
         private static final int TEXT_TOP = 6;
         /** The mark of a fault (D354). */
         private static final String MARK = "!";
