@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -49,6 +50,11 @@ import net.minecraft.world.item.ItemStack;
  * "Unidentified Test Tube", then the lines "Unknown species", "34.5% DNA" and "Unidentified".
  * The word Velociraptor appears nowhere.</li>
  * </ul>
+ *
+ * <p>Golden templates (round 2, both judges passed): after each picture the test compares the
+ * tooltip box, inside its rounded corners, with {@code templates/f1_1_tooltip_fossil_box},
+ * {@code f1_1_tooltip_fossil_tube_box} or {@code f1_1_tooltip_unidentified_tube_box}. The
+ * blurred world and the item, which stands on the world, are left out.
  */
 public final class DnaLabelClientGameTest implements FabricClientGameTest {
     /** The T. rex tube of the plan's GameTest {@code aFossilTubeShowsSpeciesPercentAndState}. */
@@ -61,6 +67,15 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
     private static final String DNA_PERCENT = "tooltip.projectnublar.dna_percent";
     private static final String DNA_YIELD = "tooltip.projectnublar.dna_yield";
     private static final String UNIDENTIFIED_TUBE = "item.projectnublar.test_tube_unidentified";
+    /** The window size of the round-2 pictures the golden templates were cut from. */
+    private static final int TEMPLATE_WINDOW_WIDTH = 854;
+    private static final int TEMPLATE_WINDOW_HEIGHT = 480;
+    private static final Template FOSSIL_BOX =
+            new Template("f1_1_tooltip_fossil_box", 12, 194, 412, 132);
+    private static final Template FOSSIL_TUBE_BOX =
+            new Template("f1_1_tooltip_fossil_tube_box", 460, 194, 320, 92);
+    private static final Template AMBER_TUBE_BOX =
+            new Template("f1_1_tooltip_unidentified_tube_box", 460, 194, 234, 92);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -76,17 +91,17 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
             ItemStack fossil = FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
                     FossilPiece.TYRANNOSAURUS_SKULL, Quality.COMMON, BiomeGroup.DESERT);
             context.runOnClient(client -> checkFossil(client, fossil));
-            show(context, fossil, "f1_1_tooltip_fossil");
+            show(context, fossil, "f1_1_tooltip_fossil", FOSSIL_BOX);
 
             ItemStack fossilTube = tube(EntityInit.TYRANNOSAURUS_REX.get(), DnaSource.FOSSIL,
                     DnaState.IDENTIFIED);
             context.runOnClient(client -> checkFossilTube(client, fossilTube));
-            show(context, fossilTube, "f1_1_tooltip_fossil_tube");
+            show(context, fossilTube, "f1_1_tooltip_fossil_tube", FOSSIL_TUBE_BOX);
 
             ItemStack amberTube = tube(EntityInit.VELOCIRAPTOR.get(), DnaSource.AMBER,
                     DnaState.UNIDENTIFIED);
             context.runOnClient(client -> checkAmberTube(client, amberTube));
-            show(context, amberTube, "f1_1_tooltip_unidentified_tube");
+            show(context, amberTube, "f1_1_tooltip_unidentified_tube", AMBER_TUBE_BOX);
         }
     }
 
@@ -176,13 +191,31 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
         return Component.translatable(key).getString();
     }
 
-    private static void show(ClientGameTestContext context, ItemStack stack, String screenshot) {
+    private static void show(ClientGameTestContext context, ItemStack stack, String screenshot,
+                             Template box) {
         context.runOnClient(client -> client.gui.setScreen(new TooltipStage(stack)));
         context.waitForScreen(TooltipStage.class);
         context.getInput().setCursorPos(2D, 2D);
         context.waitTicks(2);
         ClientGameTestScreenshots.capture(context, screenshot);
+        assertTemplate(context, box);
         context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    /**
+     * Compares one part of the screen with its golden template, a crop of a picture both judges
+     * passed. The template is {@code templates/<name>.png} in the mod resources; it is the size of
+     * the region, and the default comparison allows a mean squared difference of 0.005.
+     */
+    private static void assertTemplate(ClientGameTestContext context, Template template) {
+        boolean sameWindow = context.computeOnClient(
+                client -> client.getWindow().getWidth() == TEMPLATE_WINDOW_WIDTH
+                        && client.getWindow().getHeight() == TEMPLATE_WINDOW_HEIGHT);
+        require(sameWindow, "The window is not " + TEMPLATE_WINDOW_WIDTH + " by "
+                + TEMPLATE_WINDOW_HEIGHT + ", the size the template " + template.name()
+                + " was cut from");
+        context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(template.name())
+                .withRegion(template.x(), template.y(), template.width(), template.height()));
     }
 
     private static void require(boolean passed, String message) {
@@ -217,5 +250,9 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
         public boolean isPauseScreen() {
             return false;
         }
+    }
+
+    /** A golden template and the screenshot region, in window pixels, that it covers. */
+    private record Template(String name, int x, int y, int width, int height) {
     }
 }

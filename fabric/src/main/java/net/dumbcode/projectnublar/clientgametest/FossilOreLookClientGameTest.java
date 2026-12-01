@@ -50,10 +50,12 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <ul>
  * <li>{@code f1_1_ore_sixteen_equal.png} shows a 4 by 4 wall of stone T. rex skull ores, all of
- * one state (Common). Each block shows the grey stone texture under a pale skull overlay. The
- * overlay is at a different strength on different blocks (some nearly invisible, some bold) and
- * is turned by different amounts (the skull points different ways). No block shows the magenta
- * and black missing texture. Stone does not tint, so all overlays are white-grey.</li>
+ * one state (Common). Each block shows the grey stone texture under the Common T. rex skull
+ * overlay, which is red-brown and tan in its own art file. The overlay is at a different strength
+ * on different blocks and is turned by different amounts (the skull points different ways). A
+ * block at the faintest level (15 %) looks nearly blank, with only a trace of the skull; a block
+ * at 100 % shows the bold red-brown skull. No block shows the magenta and black missing texture.
+ * Stone does not tint, so the overlays keep the colours of the art file.</li>
  * <li>{@code f1_1_ore_quality_grid.png} shows a wall 14 blocks wide and 3 high. The top row is
  * stone, the middle row sandstone, the bottom row deepslate; each row shows its own host
  * texture. Left to right are three groups of four blocks with one empty column between them:

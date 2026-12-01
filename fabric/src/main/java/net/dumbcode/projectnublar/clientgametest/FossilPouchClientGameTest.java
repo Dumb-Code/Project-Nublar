@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
@@ -89,6 +90,12 @@ import org.jetbrains.annotations.Nullable;
  * sprite sits at the same size and style as the vanilla items beside it and shows no magenta and
  * black missing texture.</li>
  * </ul>
+ *
+ * <p>Golden templates (round 2, both judges passed): after its picture, the pouch screen compares
+ * its upper part (title and pouch slots) and its lower part (inventory and hotbar) with
+ * {@code templates/f1_1_pouch_screen_pouch} and {@code f1_1_pouch_screen_inventory}. The world
+ * around the screen is left out. The inventory picture shows the player model and the world and
+ * stays with the judges.
  */
 public final class FossilPouchClientGameTest implements FabricClientGameTest {
     /** 40 mined fossils, split as in the plan's GameTest thePouchCollectsPickedUpFossils. */
@@ -117,6 +124,13 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
     private static final Identifier TYRANNOSAURUS = Constants.modLoc("tyrannosaurus_rex");
     private static final Identifier VELOCIRAPTOR = Constants.modLoc("velociraptor");
     private static final Identifier POUCH_SPRITE = Constants.modLoc("item/fossil_pouch");
+    /** The window size of the round-2 pictures the golden templates were cut from. */
+    private static final int TEMPLATE_WINDOW_WIDTH = 854;
+    private static final int TEMPLATE_WINDOW_HEIGHT = 480;
+    private static final Template POUCH_PART =
+            new Template("f1_1_pouch_screen_pouch", 252, 64, 348, 152);
+    private static final Template INVENTORY_PART =
+            new Template("f1_1_pouch_screen_inventory", 254, 218, 344, 192);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -296,6 +310,8 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
 
         moveCursorAway(context);
         ClientGameTestScreenshots.capture(context, "f1_1_pouch_screen");
+        assertTemplate(context, POUCH_PART);
+        assertTemplate(context, INVENTORY_PART);
         closeScreen(context, world);
     }
 
@@ -547,6 +563,22 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
         context.waitTicks(1);
     }
 
+    /**
+     * Compares one part of the screen with its golden template, a crop of a picture both judges
+     * passed. The template is {@code templates/<name>.png} in the mod resources; it is the size of
+     * the region, and the default comparison allows a mean squared difference of 0.005.
+     */
+    private static void assertTemplate(ClientGameTestContext context, Template template) {
+        boolean sameWindow = context.computeOnClient(
+                client -> client.getWindow().getWidth() == TEMPLATE_WINDOW_WIDTH
+                        && client.getWindow().getHeight() == TEMPLATE_WINDOW_HEIGHT);
+        require(sameWindow, "The window is not " + TEMPLATE_WINDOW_WIDTH + " by "
+                + TEMPLATE_WINDOW_HEIGHT + ", the size the template " + template.name()
+                + " was cut from");
+        context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(template.name())
+                .withRegion(template.x(), template.y(), template.width(), template.height()));
+    }
+
     private static void require(boolean passed, String message) {
         if (!passed) {
             throw new IllegalStateException(message);
@@ -560,5 +592,9 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
 
     /** A slot of the open menu, by its area and its index in that area's container. */
     private record MenuSlot(Area area, int slot) {
+    }
+
+    /** A golden template and the screenshot region, in window pixels, that it covers. */
+    private record Template(String name, int x, int y, int width, int height) {
     }
 }
