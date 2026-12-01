@@ -42,12 +42,10 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     private static final String TANK_TAG = "tank";
     /** The language key of the task's name. */
     private static final String TASK_NAME_KEY = "task.projectnublar.gametest_machine.stone";
-    /** The index of the chip in the definition's upgrade slots ({@code TestMachine.CHIP_SLOT}). */
-    private static final int CHIP_UPGRADE = 0;
+    /** The run time with a tier 2 chip, a fixture value. */
+    public static final int TIER_2_RUN_TIME_TICKS = 100;
     /** The run time with a tier 1 chip. */
     private static final int TIER_1_RUN_TIME_TICKS = 150;
-    /** The run time with a tier 2 chip. */
-    private static final int TIER_2_RUN_TIME_TICKS = 100;
     /** The run time with a chip of tier 3 or higher. */
     private static final int TIER_3_RUN_TIME_TICKS = 50;
 
@@ -56,6 +54,7 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** The recipe lookup, made once so that a rules check allocates nothing. */
     private final Function<Item, Item> recipeLookup = this::findRecipe;
     private int lookupCalls;
+    private int upgradeChanges;
 
     /**
      * Makes the block entity; the test machine's block entity type calls this.
@@ -99,6 +98,25 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
         return this.lookupCalls;
     }
 
+    /**
+     * Returns the chip tier that the machine shows: the synced {@code tier} of its chip slot. The
+     * test machine has no art, so this value stands for its look (Task 9's acceptance line).
+     */
+    public int shownChipTier() {
+        return tier(TestMachine.CHIP_UPGRADE);
+    }
+
+    /** Returns how many times the upgrade hook ran on this block entity. A GameTest reads it. */
+    public int upgradeChanges() {
+        return this.upgradeChanges;
+    }
+
+    /** Counts the call; the test machine has no look to change. */
+    @Override
+    protected void onUpgradeChanged(int upgradeSlot, int oldTier, int newTier) {
+        this.upgradeChanges++;
+    }
+
     /** Returns the result of the item in slot 0, or null when the slot is empty or has none. */
     private @Nullable Item result() {
         ItemStack input = getItem(TestMachine.SLOT_INPUT);
@@ -131,7 +149,7 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
 
         @Override
         protected int runTimeTicks() {
-            return switch (tier(CHIP_UPGRADE)) {
+            return switch (tier(TestMachine.CHIP_UPGRADE)) {
                 case 0 -> BASE_RUN_TIME_TICKS;
                 case 1 -> TIER_1_RUN_TIME_TICKS;
                 case 2 -> TIER_2_RUN_TIME_TICKS;

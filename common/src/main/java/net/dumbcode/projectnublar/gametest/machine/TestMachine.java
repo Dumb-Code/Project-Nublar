@@ -38,6 +38,9 @@ public final class TestMachine {
     /** The energy buffer in FE, a fixture value. */
     public static final int ENERGY_CAPACITY_FE = 4_000;
 
+    /** The index of the chip slot in the definition's upgrade slots, for {@code tier}. */
+    public static final int CHIP_UPGRADE = 0;
+
     /** The chip upgrade slot, on layout entry {@link #SLOT_CHIP}. */
     public static final UpgradeSlot CHIP_SLOT =
             new UpgradeSlot("chip", SLOT_CHIP, UpgradeKind.CHIP);

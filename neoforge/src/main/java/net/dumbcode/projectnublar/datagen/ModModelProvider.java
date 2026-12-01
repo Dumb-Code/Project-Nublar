@@ -152,6 +152,10 @@ public class ModModelProvider extends ModelProvider {
         // The Carnivore Feeder's item uses its hand-written model models/item/carnivore_feeder_one.json.
         Item feeder = BlockInit.CARNIVORE_FEEDER_ONE.get().asItem();
         itemModels.itemModelOutput.accept(feeder, ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(feeder)));
+
+        // The shared machine framework's netherite tank upgrade (T5).
+        itemModels.generateFlatItem(ItemInit.NETHERITE_TANK_UPGRADE.get(),
+                ModelTemplates.FLAT_ITEM);
     }
 
     /**

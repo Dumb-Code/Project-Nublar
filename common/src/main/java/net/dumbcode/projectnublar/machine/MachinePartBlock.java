@@ -216,7 +216,8 @@ public class MachinePartBlock extends BaseEntityBlock {
         if (master == null) {
             return useWithNoMaster(state, level, pos, player);
         }
-        return ((MachineBlock) master.getBlock()).useOnMaster(hand, master, level, player);
+        return ((MachineBlock) master.getBlock()).useOnMaster(hand, master, level,
+                masterPos(state, pos), player);
     }
 
     /**

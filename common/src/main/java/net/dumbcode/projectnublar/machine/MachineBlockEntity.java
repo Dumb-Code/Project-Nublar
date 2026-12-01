@@ -36,8 +36,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -91,6 +93,12 @@ import org.jetbrains.annotations.Nullable;
  * works out the progress from the clock and its game time ({@link #progressFraction}). An open
  * menu gets the values that its screen shows through {@link #menuData}. The server decides every
  * edge from the values it reads, never from a count of change callbacks.
+ * <p>
+ * <b>Upgrades.</b> Each {@link UpgradeSlot} of the definition holds one upgrade item, which a
+ * player puts in through its menu slot or with a use on the machine ({@link #installUpgrade}).
+ * Both paths end in {@link #setChanged}, which updates the slot's tier ({@link #tier}) and calls
+ * {@link #onUpgradeChanged} when the tier changes. Upgrade slots are numbered by their index in
+ * {@code definition().upgrades()}, never by their layout slot.
  * <p>
  * Game-thread only, as every block entity.
  */
@@ -514,6 +522,39 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.tiers[Objects.checkIndex(upgradeSlot, this.tiers.length)];
     }
 
+    /**
+     * Puts one item of the player's held stack into the first upgrade slot that takes it: a slot
+     * whose kind matches ({@link UpgradeSlot#accepts}) and whose layout entry lets the item in
+     * ({@link #canPlaceItem}), the same test as its menu slot. The slot's old item goes back to
+     * the player's inventory, or drops at the player when the inventory is full. The slot change
+     * goes through {@code setItem}, so a tier change calls {@link #onUpgradeChanged}. On the
+     * client it changes nothing, so the client's use agrees with the server's.
+     *
+     * @param player the player who uses the stack
+     * @param hand   the hand that holds the stack
+     * @return true when an upgrade slot takes the stack; false, with no change, when none does
+     */
+    public boolean installUpgrade(Player player, InteractionHand hand) {
+        return UpgradeInstaller.install(this, player, hand);
+    }
+
+    /**
+     * Called on the server when the tier of an upgrade slot changes: an upgrade goes in, comes
+     * out or is swapped for another tier, through any path (a menu slot, a use with
+     * {@link #installUpgrade}, a shift-click, code that calls {@code setItem}). By then the base
+     * has updated {@link #tier}, asked for a rules check and marked the sync dirty. It is not
+     * called when a machine loads, nor on the client, where the synced {@link #tier} changes
+     * instead. The hook for looks: a machine package changes what its model shows here, such as
+     * a block state. The base does nothing here.
+     *
+     * @param upgradeSlot the index of the upgrade slot in {@code definition().upgrades()}, not a
+     *                    layout slot index (the same index as {@link #tier})
+     * @param oldTier     the tier before the change; 0 for no upgrade
+     * @param newTier     the tier now; 0 for no upgrade
+     */
+    protected void onUpgradeChanged(int upgradeSlot, int oldTier, int newTier) {
+    }
+
     /** Returns the tier of the item in an upgrade slot's layout slot, 0 for none. */
     private int tierInSlot(UpgradeSlot upgrade) {
         ItemStack stack = getItem(upgrade.slot());
@@ -619,9 +660,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Marks the block entity changed, as vanilla does, and asks the work loop to check the rules
      * ({@link #markRulesDirty}). On the server it also updates the upgrade tiers and checks the
-     * slots that show in the world; a change of either marks the sync dirty. Every slot change
-     * ends here: {@code setItem}, {@code removeItem}, a menu slot's {@code setChanged} (a partial
-     * shift-click out of a slot calls only that), a hopper and the loaders' item wrappers. A
+     * slots that show in the world; a change of either marks the sync dirty, and a tier change
+     * calls {@link #onUpgradeChanged}. Every slot change ends here: {@code setItem},
+     * {@code removeItem}, a menu slot's {@code setChanged} (a partial shift-click out of a slot
+     * calls only that), a hopper and the loaders' item wrappers. A
      * change in place of a stack that a subclass holds must call it too. A change of the energy
      * buffer does not come here.
      */
@@ -646,17 +688,26 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Updates the synced upgrade tiers and the copies of the slots that show in the world; a
-     * change of either marks the sync dirty.
+     * change of either marks the sync dirty. A tier change also asks for a rules check (the run
+     * time and the draw follow the tier) and calls {@link #onUpgradeChanged}.
      */
     private void refreshSyncedSlots() {
         List<UpgradeSlot> upgrades = this.definition.upgrades();
         for (int i = 0; i < upgrades.size(); i++) {
             int tier = tierInSlot(upgrades.get(i));
-            if (tier != this.tiers[i]) {
+            int oldTier = this.tiers[i];
+            if (tier != oldTier) {
                 this.tiers[i] = tier;
+                markRulesDirty();
                 markSyncDirty();
+                onUpgradeChanged(i, oldTier, tier);
             }
         }
+        refreshShownStacks();
+    }
+
+    /** Updates the copies of the slots that show in the world; a change marks the sync dirty. */
+    private void refreshShownStacks() {
         for (int slot = 0; slot < this.shownStacks.length; slot++) {
             ItemStack stack = this.items.get(slot);
             if (slotShowsInWorld(slot) && !ItemStack.matches(stack, this.shownStacks[slot])) {
@@ -959,7 +1010,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             all.get(i).loadProgress(progress[i]);
         }
         loadMachine(input);
-        refreshSyncedSlots();
+        // A load is not an upgrade change: take the tiers without the hook.
+        List<UpgradeSlot> upgrades = this.definition.upgrades();
+        for (int i = 0; i < upgrades.size(); i++) {
+            this.tiers[i] = tierInSlot(upgrades.get(i));
+        }
+        refreshShownStacks();
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
             this.clocks[i] = new RunClock(0L, task.progressTicks(), task.currentRunTimeTicks(),

@@ -133,6 +133,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("updatetagroundtripkeepseveryrenderedfield", 140),
             machineTest("menuprogressispermille", 140),
             machineTest("updatetagholdsnoslots", 20),
+            machineTest("goldchipoverironreturnstheironchip", 20),
+            machineTest("slotandrightclickgivethesametierandlook", 40),
+            machineTest("afasterchipdrawsmore", 40),
+            machineTest("shiftclickmovesonechiponly", 20),
+            machineTest("upgradeslotrefusesotheritems", 20),
+            machineTest("takingtheupgradeoutreturnstobasetier", 260),
+            machineTest("afullinventorydropstheoldupgrade", 20),
             machineTest("apartcelloutsidethefootprintisafullcube", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()

@@ -47,7 +47,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A use on the master cell, or on any part cell, goes to the master: a part item of this machine
  * places its part; on an unfinished machine any other use shows "Add the &lt;part&gt; first" above
- * the hotbar and opens nothing; on a finished machine any other use opens the machine's menu
+ * the hotbar and opens nothing; on a finished machine an upgrade item that an upgrade slot takes
+ * goes in ({@code MachineBlockEntity.installUpgrade}), and any other use opens the machine's menu
  * ({@link MachineMenu}).
  * <p>
  * Removing any cell removes the whole machine once: the master's slots drop in its block entity's
@@ -195,7 +196,7 @@ public class MachineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return useOnMaster(hand, state, level, player);
+        return useOnMaster(hand, state, level, pos, player);
     }
 
     @Override
@@ -209,23 +210,29 @@ public class MachineBlock extends BaseEntityBlock {
      * machine passes, so the item's own {@code useOn} places its part. On an unfinished machine
      * the main hand also passes when the off hand holds a part item of this machine, so the off
      * hand gets its turn; any other use shows the first missing part above the hotbar and ends
-     * the use (D461). A finished machine asks for the empty-hand use, which opens the menu.
+     * the use (D461). On a finished machine an upgrade that an upgrade slot takes goes in, the
+     * slot's old upgrade goes back to the player, and the use ends; any other stack asks for the
+     * empty-hand use, which opens the menu.
      *
      * @param hand        the hand that uses its stack
      * @param masterState the master's block state
      * @param level       the level
+     * @param masterPos   the master cell
      * @param player      the player
      * @return {@code PASS} for a part item of this machine, or for the main hand with a part item
-     *         of this machine in the off hand; {@code SUCCESS} on an unfinished machine; else
-     *         {@code TRY_WITH_EMPTY_HAND}
+     *         of this machine in the off hand; {@code SUCCESS} on an unfinished machine and for an
+     *         upgrade that goes in; else {@code TRY_WITH_EMPTY_HAND}
      */
     InteractionResult useOnMaster(InteractionHand hand, BlockState masterState, Level level,
-            Player player) {
+            BlockPos masterPos, Player player) {
         if (isPartItem(player.getItemInHand(hand))) {
             return InteractionResult.PASS;
         }
         if (isAssembled(masterState)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+            return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
+                    && machine.installUpgrade(player, hand)
+                    ? InteractionResult.SUCCESS
+                    : InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (hand == InteractionHand.MAIN_HAND && isPartItem(player.getOffhandItem())) {
             return InteractionResult.PASS;

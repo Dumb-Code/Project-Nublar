@@ -49,6 +49,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -105,7 +106,10 @@ import org.jetbrains.annotations.Nullable;
  * {@code updatetagroundtripkeepseveryrenderedfield} (about 80 + 5 ticks) and
  * {@code menuprogressispermille} (100 ticks); 300 for {@code activelookendssixtyticksafterwork}
  * (about 200 + 61 ticks) and 320 for {@code workingmachinesyncsonedgesonly} (about 5 + 200 + 65
- * ticks).
+ * ticks). The upgrade tests: 20 for those that check in their first tick; 40 for
+ * {@code slotandrightclickgivethesametierandlook} and {@code afasterchipdrawsmore}, which wait
+ * for the first working tick; 260 for {@code takingtheupgradeoutreturnstobasetier} (about 2 +
+ * 200 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -167,6 +171,10 @@ public final class MachineFrameworkGameTests {
     private static final int ROUND_TRIP_PROGRESS_TICKS = 80;
     /** The buffer at the start of {@code menuProgressIsPerMille}, in FE. */
     private static final int MENU_TEST_ENERGY_FE = 3_000;
+    /** The test machine's chip in its definition's upgrade slots, the argument of {@code tier}. */
+    private static final int CHIP_UPGRADE = TestMachine.CHIP_UPGRADE;
+    /** The test machine's run time with a gold chip, tier 2. */
+    private static final int GOLD_RUN_TIME_TICKS = TestMachineBlockEntity.TIER_2_RUN_TIME_TICKS;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -560,11 +568,12 @@ public final class MachineFrameworkGameTests {
     /**
      * Review Focus 3: shift-click puts a stack into the first machine slot that takes it, takes a
      * machine slot's stack into the player inventory, loses nothing and ends. 60 cobblestone from
-     * the hotbar go to slot 0. Of 10 more, only 4 fit: slot 0 holds 64 and the hotbar keeps 6. A
-     * stick in the main inventory stays where it is, and the call returns an empty stack. With 3
-     * stone in the output slot, a stone from the main inventory stays where it is too (an
-     * extract-only slot takes nothing, also not the same item). The 3 stone then go from the
-     * output slot to the player inventory, and the slot is empty.
+     * the hotbar go to slot 0. Of 10 more, only 4 fit: slot 0 holds 64 and the hotbar keeps 6. An
+     * iron chip from the hotbar goes to slot 2, the chip slot. A stick in the main inventory stays
+     * where it is, and the call returns an empty stack. With 3 stone in the output slot, a stone
+     * from the main inventory stays where it is too (an extract-only slot takes nothing, also not
+     * the same item). The 3 stone then go from the output slot to the player inventory, and the
+     * slot is empty.
      */
     public static void shiftClickMovesToTheRightSlots(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -589,6 +598,13 @@ public final class MachineFrameworkGameTests {
                 "slot 0 after a shift-click of 10 more cobblestone");
         assertStack(helper, inventory.getItem(0), Items.COBBLESTONE, 6,
                 "the hotbar after a shift-click of 10 cobblestone into room for 4");
+
+        inventory.setItem(1, new ItemStack(ironChip()));
+        menu.clicked(firstHotbarSlot + 1, 0, ContainerInput.QUICK_MOVE, player);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1,
+                "slot 2 after a shift-click of an iron chip");
+        helper.assertTrue(inventory.getItem(1).isEmpty(),
+                "the iron chip's hotbar slot still holds " + inventory.getItem(1));
 
         // Inventory slot 9, the first of the main inventory, is menu slot firstMainSlot.
         inventory.setItem(HOTBAR_SLOTS, new ItemStack(Items.STICK));
@@ -1069,6 +1085,235 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * Acceptance, "a gold chip over an iron chip gives the iron chip back": a player installs an
+     * iron chip by a use on the master, then uses a gold chip. Slot 2 holds the gold chip, the
+     * player's hand is empty and the player's inventory holds exactly one iron chip.
+     */
+    public static void goldChipOverIronReturnsTheIronChip(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        Inventory inventory = player.getInventory();
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ironChip()));
+        use(helper, player, master, Direction.NORTH);
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1,
+                "slot 2 after the use with an iron chip");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(goldChip()));
+        use(helper, player, master, Direction.NORTH);
+
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
+                "slot 2 after the use with a gold chip");
+        helper.assertValueEqual(inventory.countItem(ironChip()), 1,
+                "iron chips in the player's inventory");
+        helper.assertValueEqual(inventory.countItem(goldChip()), 0,
+                "gold chips in the player's inventory");
+        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) with a gold chip");
+        helper.succeed();
+    }
+
+    /**
+     * Acceptance, "an upgrade in its screen slot gives the same tier and look": machine A gets a
+     * gold chip by a use, machine B by a click on menu slot 2. Each calls its upgrade hook once,
+     * and both have {@code tier(0) == 2}. A block entity loaded from each one's update tag shows
+     * chip tier 2. With one cobblestone and a full buffer each, both draw the same power while
+     * they work.
+     */
+    public static void slotAndRightClickGiveTheSameTierAndLook(GameTestHelper helper) {
+        BlockPos masterA = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos masterB = new BlockPos(7, FLOOR_Y, 3);
+        TestMachineBlockEntity byUse = assemble(helper, masterA);
+        TestMachineBlockEntity bySlot = assemble(helper, masterB);
+        ServerPlayer user = makeMenuPlayer(helper, masterA);
+        user.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(goldChip()));
+        use(helper, user, masterA, Direction.NORTH);
+        ServerPlayer clicker = makeMenuPlayer(helper, masterB);
+        use(helper, clicker, masterB, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, clicker, bySlot);
+        menu.setCarried(new ItemStack(goldChip()));
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.PICKUP, clicker);
+
+        for (TestMachineBlockEntity machine : List.of(byUse, bySlot)) {
+            String which = machine == byUse ? "the machine with a used chip"
+                    : "the machine with a clicked chip";
+            assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
+                    "slot 2 of " + which);
+            helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) of " + which);
+            helper.assertValueEqual(machine.upgradeChanges(), 1, "upgrade hook calls of " + which);
+            TestMachineBlockEntity copy = freshCopy(machine);
+            assertUpdateTagRoundTrip(helper, machine, copy,
+                    List.of(loaded -> ((TestMachineBlockEntity) loaded).shownChipTier()));
+            helper.assertValueEqual(copy.shownChipTier(), 2,
+                    "the shown chip tier loaded from the update tag of " + which);
+            machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+            fillInput(machine, 1);
+        }
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(byUse.isActive() && bySlot.isActive(),
+                        "the machines are not both active"))
+                .thenExecute(() -> {
+                    helper.assertTrue(byUse.powerDraw() > 0, "the working machine draws 0 FE");
+                    helper.assertValueEqual(bySlot.powerDraw(), byUse.powerDraw(),
+                            "powerDraw() of the machine with a clicked chip");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A gold chip halves the run (100 ticks against 200), so the machine draws
+     * {@code Math.round(baseDraw * 2 * runCostFactor(2))} FE per tick while it works: 44 with the
+     * default config (20 FE, factor 1.10).
+     */
+    public static void aFasterChipDrawsMore(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int expected = (int) Math.round(baseDraw(helper)
+                * ((double) TestMachineBlockEntity.BASE_RUN_TIME_TICKS / GOLD_RUN_TIME_TICKS)
+                * NublarConfig.runCostFactor(2));
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(goldChip()));
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(machine.isActive(),
+                        "the machine with a gold chip is not active"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(machine.clock(0).runTimeTicks(), GOLD_RUN_TIME_TICKS,
+                            "the run time with a gold chip");
+                    helper.assertValueEqual(machine.powerDraw(), expected,
+                            "powerDraw() with a gold chip");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Review Focus 3: a shift-click of a stack of 3 iron chips puts one chip into slot 2, which
+     * holds at most one item; the player keeps 2, and the call's repeat loop ends.
+     */
+    public static void shiftClickMovesOneChipOnly(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        Inventory inventory = player.getInventory();
+        int firstHotbarSlot = TestMachine.LAYOUT.slots().size() + MAIN_INVENTORY_SLOTS;
+
+        inventory.setItem(0, new ItemStack(ironChip(), 3));
+        menu.clicked(firstHotbarSlot, 0, ContainerInput.QUICK_MOVE, player);
+
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1,
+                "slot 2 after a shift-click of 3 iron chips");
+        helper.assertValueEqual(inventory.countItem(ironChip()), 2,
+                "iron chips the player keeps");
+        helper.succeed();
+    }
+
+    /**
+     * Acceptance, "its slot refuses any other item": menu slot 2 refuses a tank upgrade,
+     * cobblestone and the netherite tank, takes the three chips, and holds at most one chip.
+     * Menu slot 3 takes the four tanks.
+     */
+    public static void upgradeSlotRefusesOtherItems(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        Slot chipSlot = menu.getSlot(TestMachine.SLOT_CHIP);
+        Slot tankSlot = menu.getSlot(TestMachine.SLOT_TANK);
+
+        for (Item refused : List.of(ItemInit.IRON_TANK_UPGRADE.get(), Items.COBBLESTONE,
+                ItemInit.NETHERITE_TANK_UPGRADE.get())) {
+            helper.assertTrue(!chipSlot.mayPlace(new ItemStack(refused)),
+                    "the chip slot takes " + refused);
+        }
+        for (Item chip : List.of(ironChip(), goldChip(), ItemInit.DIAMOND_COMPUTER_CHIP.get())) {
+            ItemStack stack = new ItemStack(chip, 3);
+            helper.assertTrue(chipSlot.mayPlace(stack), "the chip slot refuses " + chip);
+            helper.assertValueEqual(chipSlot.getMaxStackSize(stack), 1,
+                    "the chip slot's stack limit for " + chip);
+        }
+        for (Item tank : List.of(ItemInit.IRON_TANK_UPGRADE.get(),
+                ItemInit.GOLD_TANK_UPGRADE.get(), ItemInit.DIAMOND_TANK_UPGRADE.get(),
+                ItemInit.NETHERITE_TANK_UPGRADE.get())) {
+            helper.assertTrue(tankSlot.mayPlace(new ItemStack(tank)),
+                    "the tank slot refuses " + tank);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A gold chip taken out through menu slot 2 (a shift-click) goes to the player, calls the
+     * upgrade hook and sets {@code tier(0)} back to 0. The next run, with one cobblestone and a
+     * full buffer, takes the base 200 ticks: the stone appears 199 ticks after the tick of
+     * progress 1.
+     */
+    public static void takingTheUpgradeOutReturnsToBaseTier(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(goldChip()));
+        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) with a gold chip");
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+
+        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.QUICK_MOVE, player);
+
+        helper.assertTrue(machine.getItem(TestMachine.SLOT_CHIP).isEmpty(),
+                "slot 2 after its shift-click holds " + machine.getItem(TestMachine.SLOT_CHIP));
+        helper.assertValueEqual(player.getInventory().countItem(goldChip()), 1,
+                "gold chips in the player's inventory");
+        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 0, "tier(0) after the chip left");
+        helper.assertValueEqual(machine.upgradeChanges(), 2,
+                "upgrade hook calls (chip in, chip out)");
+        int runTicks = TestMachineBlockEntity.BASE_RUN_TIME_TICKS;
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, 1))
+                .thenExecute(() -> helper.assertValueEqual(machine.clock(0).runTimeTicks(),
+                        runTicks, "the run time with no chip"))
+                .thenWaitUntil(runTicks - 1, () -> assertStack(helper,
+                        machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
+                        "the output slot"))
+                .thenSucceed();
+    }
+
+    /**
+     * A player whose inventory is full uses a gold chip on a machine with an iron chip: slot 2
+     * holds the gold chip, and the iron chip lies as an item near the player.
+     */
+    public static void aFullInventoryDropsTheOldUpgrade(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ironChip()));
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        Inventory inventory = player.getInventory();
+        // Two gold chips, so the hand's slot is not empty after the use.
+        inventory.setItem(0, new ItemStack(goldChip(), 2));
+        for (int slot = 1; slot < PLAYER_INVENTORY_SLOTS; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+
+        use(helper, player, master, Direction.NORTH);
+
+        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
+                "slot 2 after the use with a gold chip");
+        assertStack(helper, player.getMainHandItem(), goldChip(), 1, "the player's hand");
+        helper.assertValueEqual(inventory.countItem(ironChip()), 0,
+                "iron chips in the full inventory");
+        int dropped = 0;
+        for (ItemEntity entity : helper.getEntities(EntityTypes.ITEM, master.south(START_BLOCKS),
+                DROP_RADIUS)) {
+            if (entity.getItem().is(ironChip())) {
+                dropped += entity.getItem().getCount();
+            }
+        }
+        helper.assertValueEqual(dropped, 1, "iron chips dropped at the player");
+        helper.succeed();
+    }
+
+    /**
      * Checks that every field a client draws or shows survives the update tag. It writes
      * {@code filled.getUpdateTag}, loads it into {@code fresh} the way a client loads a block
      * entity packet ({@code loadWithComponents}), and fails the test when a reader gives another
@@ -1422,6 +1667,14 @@ public final class MachineFrameworkGameTests {
 
     private static Item topItem() {
         return TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get();
+    }
+
+    private static Item ironChip() {
+        return ItemInit.IRON_COMPUTER_CHIP.get();
+    }
+
+    private static Item goldChip() {
+        return ItemInit.GOLD_COMPUTER_CHIP.get();
     }
 
     /**

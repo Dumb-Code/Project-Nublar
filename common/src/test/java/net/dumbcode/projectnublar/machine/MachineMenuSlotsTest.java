@@ -35,14 +35,14 @@ class MachineMenuSlotsTest {
     }
 
     private static List<Slot> testMachineSlots() {
-        return MachineMenu.machineSlots(TestMachine.LAYOUT, new SimpleContainer(4));
+        return MachineMenu.machineSlots(TestMachine.DEFINITION, new SimpleContainer(4));
     }
 
     @Test
     void slotCountEqualsTheLayout() {
         SimpleContainer container = new SimpleContainer(4);
 
-        List<Slot> slots = MachineMenu.machineSlots(TestMachine.LAYOUT, container);
+        List<Slot> slots = MachineMenu.machineSlots(TestMachine.DEFINITION, container);
 
         List<SlotEntry> entries = TestMachine.LAYOUT.slots();
         assertEquals(entries.size(), slots.size());
@@ -63,6 +63,18 @@ class MachineMenuSlotsTest {
 
         assertFalse(output.mayPlace(stack(Items.STONE)));
         assertFalse(output.mayPlace(stack(Items.COBBLESTONE)));
+    }
+
+    @Test
+    void anUpgradeSlotHoldsOneItem() {
+        List<Slot> slots = testMachineSlots();
+
+        assertEquals(MachineSlot.UPGRADE_STACK_LIMIT,
+                slots.get(TestMachine.SLOT_CHIP).getMaxStackSize());
+        assertEquals(MachineSlot.UPGRADE_STACK_LIMIT,
+                slots.get(TestMachine.SLOT_TANK).getMaxStackSize());
+        assertEquals(Item.ABSOLUTE_MAX_STACK_SIZE,
+                slots.get(TestMachine.SLOT_INPUT).getMaxStackSize());
     }
 
     @Test

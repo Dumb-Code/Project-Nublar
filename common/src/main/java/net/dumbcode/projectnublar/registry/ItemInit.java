@@ -16,6 +16,8 @@ import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
 import net.dumbcode.projectnublar.item.UnincubatedEggItem;
+import net.dumbcode.projectnublar.machine.TieredUpgradeItem;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -54,27 +56,27 @@ public class ItemInit {
     // Tank upgrades: (fluidAmount, synthFluid, synthPlant, incPlant; -1 = unlimited).
     public static final DeferredSupplier<Item> IRON_TANK_UPGRADE =
             ITEMS.register("iron_tank_upgrade",
-                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 3000, 2000, 24, 128));
+                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 1, 3000, 2000, 24, 128));
     public static final DeferredSupplier<Item> GOLD_TANK_UPGRADE =
             ITEMS.register("gold_tank_upgrade",
-                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 4000, 3000, 32, 192));
+                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 2, 4000, 3000, 32, 192));
     public static final DeferredSupplier<Item> DIAMOND_TANK_UPGRADE =
             ITEMS.register("diamond_tank_upgrade",
-                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 8000, 4000, 40, -1));
+                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, 8000, 4000, 40, -1));
 
     // Computer chips: (maxProcessingTime, maxSynthTime, maxPrintTime) in ticks; -1 = unlimited.
     public static final DeferredSupplier<Item> IRON_COMPUTER_CHIP =
             ITEMS.register("iron_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("iron_computer_chip"), 3 * 20 * 60, 7 * 20 * 60, 8 * 20 * 60));
+                    getItemProperties("iron_computer_chip"), 1, 3 * 20 * 60, 7 * 20 * 60, 8 * 20 * 60));
     public static final DeferredSupplier<Item> GOLD_COMPUTER_CHIP =
             ITEMS.register("gold_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("gold_computer_chip"), 2 * 20 * 60, 4 * 60 * 20, 6 * 20 * 60));
+                    getItemProperties("gold_computer_chip"), 2, 2 * 20 * 60, 4 * 60 * 20, 6 * 20 * 60));
     public static final DeferredSupplier<Item> DIAMOND_COMPUTER_CHIP =
             ITEMS.register("diamond_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("diamond_computer_chip"), 20 * 60, -1, 4 * 20 * 60));
+                    getItemProperties("diamond_computer_chip"), 3, 20 * 60, -1, 4 * 20 * 60));
     public static final DeferredSupplier<Item> DEV_COMPUTER_CHIP =
             ITEMS.register("dev_computer_chip",
-                    () -> new ComputerChipItem(getItemProperties("dev_computer_chip"), 10, 10, 10));
+                    () -> new ComputerChipItem(getItemProperties("dev_computer_chip"), 3, 10, 10, 10));
 
     // Disk storage: processing time in ticks.
     public static final DeferredSupplier<Item> HARD_DRIVE =
@@ -134,6 +136,14 @@ public class ItemInit {
             ITEMS.register("leveling_sensor", () -> new Item(getItemProperties("leveling_sensor")));
     public static final DeferredSupplier<Item> WIRE_SPOOL =
             ITEMS.register("wire_spool", () -> new Item(getItemProperties("wire_spool")));
+
+    /**
+     * The netherite tank upgrade: a tier 4 tank for the framework machines (T5). It is not a
+     * {@link TankItem}, so no old machine takes it.
+     */
+    public static final DeferredSupplier<Item> NETHERITE_TANK_UPGRADE =
+            ITEMS.register("netherite_tank_upgrade", () -> new TieredUpgradeItem(
+                    getItemProperties("netherite_tank_upgrade"), UpgradeKind.TANK, 4));
 
     /** Registers a plain item that stacks to one. */
     public static DeferredSupplier<Item> registerSingleItem(String name) {

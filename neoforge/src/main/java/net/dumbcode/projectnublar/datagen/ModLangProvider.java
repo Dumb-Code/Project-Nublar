@@ -145,8 +145,8 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     /**
-     * The shared machine framework's texts: the "add the part first" message and the names of the
-     * GameTest-only test machine's blocks and part items.
+     * The shared machine framework's texts: the "add the part first" message, the names of the
+     * GameTest-only test machine's blocks and part items, and the netherite tank upgrade's name.
      */
     private void addMachineFramework() {
         add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
@@ -155,5 +155,6 @@ public class ModLangProvider extends LanguageProvider {
         addBlock(testMachine.partBlock(), "Test Machine Part");
         addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
         addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
+        itemLang(ItemInit.NETHERITE_TANK_UPGRADE);
     }
 }

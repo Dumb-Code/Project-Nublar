@@ -14,6 +14,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -66,7 +67,7 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         this.machine = Objects.requireNonNull(machine, "machine");
         MachineLayout layout = machine.definition().layout();
         checkContainerSize(machine, layout.slots().size());
-        for (Slot slot : machineSlots(layout, machine)) {
+        for (Slot slot : machineSlots(machine.definition(), machine)) {
             addSlot(slot);
         }
         this.machineSlotCount = layout.slots().size();
@@ -103,19 +104,34 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Makes one {@link MachineSlot} per layout entry, in index order.
+     * Makes one {@link MachineSlot} per entry of the definition's layout, in index order. The slot
+     * of an upgrade ({@code definition.upgrades()}) holds at most
+     * {@link MachineSlot#UPGRADE_STACK_LIMIT} item; the other slots have the container's limit.
      *
-     * @param layout    the layout
-     * @param container the machine's container, with at least one slot per entry
+     * @param definition the machine's definition
+     * @param container  the machine's container, with at least one slot per layout entry
      * @return the slots; slot i reads container index i
      */
-    static List<Slot> machineSlots(MachineLayout layout, Container container) {
-        List<SlotEntry> entries = layout.slots();
+    static List<Slot> machineSlots(MachineDefinition definition, Container container) {
+        List<SlotEntry> entries = definition.layout().slots();
         List<Slot> slots = new ArrayList<>(entries.size());
         for (SlotEntry entry : entries) {
-            slots.add(new MachineSlot(container, entry));
+            int stackLimit = isUpgradeSlot(definition, entry.index())
+                    ? MachineSlot.UPGRADE_STACK_LIMIT
+                    : Item.ABSOLUTE_MAX_STACK_SIZE;
+            slots.add(new MachineSlot(container, entry, stackLimit));
         }
         return slots;
+    }
+
+    /** Returns true when an upgrade slot of the definition uses the layout slot. */
+    private static boolean isUpgradeSlot(MachineDefinition definition, int layoutSlot) {
+        for (UpgradeSlot upgrade : definition.upgrades()) {
+            if (upgrade.slot() == layoutSlot) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

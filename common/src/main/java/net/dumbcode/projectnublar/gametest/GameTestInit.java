@@ -151,6 +151,20 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::menuProgressIsPerMille);
         TEST_FUNCTIONS.register("updatetagholdsnoslots",
                 () -> MachineFrameworkGameTests::updateTagHoldsNoSlots);
+        TEST_FUNCTIONS.register("goldchipoverironreturnstheironchip",
+                () -> MachineFrameworkGameTests::goldChipOverIronReturnsTheIronChip);
+        TEST_FUNCTIONS.register("slotandrightclickgivethesametierandlook",
+                () -> MachineFrameworkGameTests::slotAndRightClickGiveTheSameTierAndLook);
+        TEST_FUNCTIONS.register("afasterchipdrawsmore",
+                () -> MachineFrameworkGameTests::aFasterChipDrawsMore);
+        TEST_FUNCTIONS.register("shiftclickmovesonechiponly",
+                () -> MachineFrameworkGameTests::shiftClickMovesOneChipOnly);
+        TEST_FUNCTIONS.register("upgradeslotrefusesotheritems",
+                () -> MachineFrameworkGameTests::upgradeSlotRefusesOtherItems);
+        TEST_FUNCTIONS.register("takingtheupgradeoutreturnstobasetier",
+                () -> MachineFrameworkGameTests::takingTheUpgradeOutReturnsToBaseTier);
+        TEST_FUNCTIONS.register("afullinventorydropstheoldupgrade",
+                () -> MachineFrameworkGameTests::aFullInventoryDropsTheOldUpgrade);
     }
 
     private GameTestInit() {
