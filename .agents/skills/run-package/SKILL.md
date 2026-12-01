@@ -18,6 +18,12 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - During a package there is no hand-off. The session compacts by itself at 600,000 tokens (`.claude/settings.json`), and compaction drops detail. So the ledger gets, as each arrives: the lead's instructions and rejections in the lead's words, each Codex session id with its task, each subagent id that may be resumed, and every ruling. After a compaction, read the ledger before the next dispatch.
 - If no tool reports the context size, skip the check.
 
+## Keep the controller's context small
+Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
+- Read a long file by section (`sed -n`, `grep -n` then a range), never whole: the handoff, the ledger (its tail and the lines you need), the guide, this file. Whole-file reads cost about 23k tokens there.
+- Never pull a broad listing to find one thing. Search for it instead (one `list_sessions` of 60 rows cost 9k tokens to find one session; a transcript search finds it).
+- Filter command output to the lines you act on (`| tail -3`, `grep`, `wc -l`). Codex log tails, `git status` and file lists returned about 49k tokens over 101 calls.
+
 ## Agent types
 - `nublar-builder`: every agent that edits the repo. Task builders, fix rounds, the plan writer, suite runners.
 - `nublar-reviewer`: every agent that reads and judges and does not edit. Per-task reviews, re-reviews, the final branch review, test reviews, screenshot judges, spec scans.
