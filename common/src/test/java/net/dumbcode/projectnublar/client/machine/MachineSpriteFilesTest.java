@@ -10,6 +10,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -29,6 +31,8 @@ import org.junit.jupiter.api.Test;
 class MachineSpriteFilesTest {
 
     private static final String SPRITE_FOLDER = "/assets/projectnublar/textures/gui/sprites/";
+    /** The path start of a texture file id, which a sprite id does not have. */
+    private static final String TEXTURE_PREFIX = "textures/";
 
     /** Sprites that the game nine-slices to any size. */
     private static final List<Identifier> NINE_SLICE_SPRITES = List.of(
@@ -49,8 +53,27 @@ class MachineSpriteFilesTest {
             MachineSprites.POWER_OFF);
 
     @Test
+    void everySpriteIdIsInOneList() throws IllegalAccessException {
+        List<Identifier> listed = new ArrayList<>(NINE_SLICE_SPRITES);
+        listed.addAll(TILE_SPRITES);
+        listed.addAll(WHOLE_SPRITES);
+        Set<Identifier> declared = new HashSet<>();
+        for (Field field : MachineSprites.class.getFields()) {
+            if (field.getType() == Identifier.class && Modifier.isStatic(field.getModifiers())) {
+                Identifier id = (Identifier) field.get(null);
+                // The world textures (the *_TEXTURE ids) are files, not sprite ids.
+                if (!id.getPath().startsWith(TEXTURE_PREFIX)) {
+                    declared.add(id);
+                }
+            }
+        }
+
+        assertEquals(declared.size(), listed.size(), "a sprite id is listed twice: " + listed);
+        assertEquals(declared, new HashSet<>(listed));
+    }
+
+    @Test
     void everySpriteIdHasItsFile() throws IOException {
-        assertEquals(9, NINE_SLICE_SPRITES.size() + TILE_SPRITES.size() + WHOLE_SPRITES.size());
         List<String> problems = new ArrayList<>();
         for (Identifier id : NINE_SLICE_SPRITES) {
             checkScaling(id, "nine_slice", problems);

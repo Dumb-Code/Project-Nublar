@@ -60,7 +60,11 @@ public final class TestMachineRenderer extends MachineRenderer<TestMachineBlockE
         float done = level == null
                 ? 0.0F
                 : machine.progressFraction(STONE_TASK, level.getGameTime(), partialTick);
-        // The data map holds objects: one Float per frame of a working test machine only.
+        if (done == 0.0F) {
+            // No lift: store nothing, so a machine with no run boxes no Float per frame.
+            return;
+        }
+        // The data map holds objects: one Float per frame of a running test machine only.
         renderState.addGeckolibData(TOP_LIFT, TOP_LIFT_PIXELS * Mth.sin(Mth.PI * done));
     }
 

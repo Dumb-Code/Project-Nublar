@@ -60,11 +60,16 @@ public class ScrollingButtonListWidget<T extends GuiEventListener> extends Paren
     public void addButton(AbstractButton button, boolean matchWidth) {
         addButton(button, matchWidth, 2);
     }
+    /**
+     * Adds a button below the last one. With {@code matchWidth} the button spans the list less
+     * the padding on both sides and the scroll bar with its 1 px gap, so the bar never covers it.
+     */
     public void addButton(AbstractButton button, boolean matchWidth, int padding) {
         button.setX(this.getX() + padding);
         button.setY(this.getY() + currentY + scroll);
-        if (matchWidth)
-            button.setWidth(this.width - padding * 2);
+        if (matchWidth) {
+            button.setWidth(this.width - padding * 2 - SCROLL_BAR_WIDTH - 1);
+        }
         buttons.add(button);
         currentY += button.getHeight() + 1;
         this.addRenderableWidget(button);
