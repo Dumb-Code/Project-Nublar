@@ -12,6 +12,18 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - First step, before any other read: if this session is not on Opus, do not run or plan the package here. Start a fresh session with `start_session` (`initiation` "user_asked", `model` `claude-opus-5-5`, `effort` `high`). Its title names the package and the action. Its brief holds the lead's words, the package name and the path of this file. Then stop, with one line that links the new session.
 - A session cannot change its own model. Never ask the lead to pick one.
 - If no tool can start a session, run the package here and name that in the decisions list.
+- One package for each controller session. The controller reads its whole history again on every step, so a long session costs more on each step.
+- Before a package starts, read this session's context size (`get_usage`, `context.tokensUsed`). Over 200,000 tokens: bring the ledger and the plan status up to date, then hand the package to a fresh Opus session as above.
+- During a package, check again at each task boundary. Over 400,000 tokens: finish the task in work, write the ledger, then hand the rest of the package to a fresh Opus session. Its brief names the ledger, the task plan and the next task.
+- If no tool reports the context size, skip the check.
+
+## Agent types
+- `nublar-builder`: every agent that edits the repo. Task builders, fix rounds, the plan writer, suite runners.
+- `nublar-reviewer`: every agent that reads and judges and does not edit. Per-task reviews, re-reviews, the final branch review, test reviews, screenshot judges, spec scans.
+- `general-purpose`: only an agent that needs another tool, such as edits to the claude.ai plan pages or art renders.
+- Name the type as `subagent_type` on every dispatch. The two lean types start with about 31,000 and 19,000 tokens of context. `general-purpose` starts with about 75,000, and an agent reads its start context again on every step (measured 2026-11-30).
+- The definitions are in `.claude/agents/`. A session loads them when it starts. If a type is not found, use `general-purpose` and name that in the decisions list.
+- When a lean agent reports that it lacks a tool, add the tool to its definition file and name that in the decisions list.
 
 ## Models and efforts
 - Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
