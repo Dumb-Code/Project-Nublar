@@ -63,7 +63,8 @@ import org.jetbrains.annotations.Nullable;
  * {@link #poseBones}.
  * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
- * ({@link MachineRenderBounds}, D413). On NeoForge, {@link #getRenderBoundingBox} overrides
+ * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
+ * display is on. On NeoForge, {@link #getRenderBoundingBox} overrides
  * {@code IBlockEntityRendererExtension.getRenderBoundingBox}, and the game tests the box against
  * the view. Fabric has no box: {@link #shouldRenderOffScreen} is true, so the game asks
  * {@link #shouldRender} for each machine each frame wherever it stands, and the {@code ANIMATED}
@@ -237,8 +238,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             BlockEntityRenderState.extractBase(machine, renderState, breakProgress);
         }
         if (showsStatus(distanceSqr)) {
-            StatusDisplay status = view(machine).status;
-            status.update(machine, Objects.requireNonNull(machine.getLevel()).getGameTime());
+            MachineView view = view(machine);
+            StatusDisplay status = view.status;
+            if (status.update(machine,
+                    Objects.requireNonNull(machine.getLevel()).getGameTime())) {
+                view.joinPanelBox(machine.getBlockPos());
+            }
             renderState.addGeckolibData(STATUS, status);
         }
     }
@@ -292,16 +297,19 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Returns the machine's render box ({@link MachineRenderBounds}), built again only when the
-     * master's block state changes. NeoForge calls it each frame to test the box against the
-     * view; there it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric
-     * never calls it. A model with no visible bounds gives a box that is always in view, and one
-     * warning in the log.
+     * master's block state changes; while {@code status_display.enabled} is on, the box joined
+     * with the status panel's box ({@link StatusDisplay#bounds}), built again also when the
+     * panel's size changes. NeoForge calls it each frame to test the box against the view; there
+     * it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric never calls
+     * it. A model with no visible bounds gives a box that is always in view, and one warning in
+     * the log.
      *
      * @param machine the machine
      * @return the box in world coordinates
      */
     public AABB getRenderBoundingBox(T machine) {
-        return view(machine).box;
+        MachineView view = view(machine);
+        return NublarConfig.statusDisplayEnabled() ? view.boxWithPanel : view.box;
     }
 
     /** Returns the texture of a machine that is dark or not. */
@@ -333,6 +341,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         Direction facing = state.getValue(MachineBlock.FACING);
         view.box = renderBox(machine.getBlockPos(), facing);
         view.status.place(machine.definition(), facing);
+        view.joinPanelBox(machine.getBlockPos());
         view.state = state;
     }
 
@@ -368,10 +377,18 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private @Nullable BlockState state;
         private String[] hiddenBones = NO_BONES;
         private AABB box = EVERYWHERE;
+        /** {@link #box} joined with the status panel's box. */
+        private AABB boxWithPanel = EVERYWHERE;
 
         MachineView(MachineDefinition definition, Font font) {
             this.tiers = new int[definition.upgrades().size()];
             this.status = new StatusDisplay(font, definition.taskCount());
+        }
+
+        /** Builds {@link #boxWithPanel} again from the box and the panel's place and size. */
+        void joinPanelBox(BlockPos master) {
+            this.boxWithPanel = this.box == EVERYWHERE ? EVERYWHERE
+                    : this.box.minmax(this.status.bounds(master));
         }
 
         /** Takes the machine's synced tiers; returns true when one differs from the last. */

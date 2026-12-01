@@ -14,10 +14,12 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -31,8 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * {@link MachineRenderer} keeps one panel per machine. Each frame that the panel shows
  * ({@link #visible}), it calls {@link #update} while it reads the machine and then
- * {@link #submit}. The panel takes the machine's synced fields and builds its text at most once
- * per game tick, not per frame. It draws its sprites as quads from the PNG files
+ * {@link #submit}. The panel reads the machine's synced fields at most once per game tick, and
+ * builds a line again and measures the panel only when the line's percent or the top issue
+ * changes. It draws its sprites as quads from the PNG files
  * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
  * (T14). The sizes are in panel pixels, 40 to a block, and are the mock-up's start values.
  * <p>
@@ -89,13 +92,20 @@ public final class StatusDisplay {
     private final SubmitNodeCollector.CustomGeometryRenderer fillDrawer = this::drawFills;
     private final SubmitNodeCollector.CustomGeometryRenderer dotDrawer = this::drawDot;
     private final WorldNineSlice.QuadSink frameSink = this::frameQuad;
-    private final FormattedCharSequence[] taskLines;
+    /** Each task's name; made at the first update. */
+    private final @Nullable Component[] taskNames;
+    /** Each task's line; null until the first update. */
+    private final @Nullable FormattedCharSequence[] taskLines;
+    /** The percent that each task's line shows. */
+    private final int[] linePercents;
     private final int[] fillPixels;
 
     /** The pose and the vertex consumer of the frame quads that {@link #drawFrame} sends. */
     private PoseStack.@Nullable Pose framePose;
     private @Nullable VertexConsumer frameConsumer;
     private @Nullable FormattedCharSequence issueLine;
+    /** The issue that {@link #issueLine} shows; null for none. */
+    private @Nullable MachineIssue shownIssue;
     private boolean powered;
     private int width;
     private int height;
@@ -113,8 +123,12 @@ public final class StatusDisplay {
      */
     StatusDisplay(Font font, int taskCount) {
         this.font = Objects.requireNonNull(font, "font");
+        this.taskNames = new Component[taskCount];
         this.taskLines = new FormattedCharSequence[taskCount];
+        this.linePercents = new int[taskCount];
         this.fillPixels = new int[taskCount];
+        // The size with no text yet, so the render box holds the panel before its first update.
+        measure(BAR_WIDTH_PIXELS, taskCount * ROW_PIXELS);
     }
 
     /**
@@ -164,39 +178,94 @@ public final class StatusDisplay {
     }
 
     /**
-     * Takes the machine's synced fields: its power flag, each task's name and progress and its
-     * top issue, and sizes the panel to them. Once per game tick; a later call in the same tick
-     * does nothing.
+     * Takes the machine's synced fields: its power flag, each task's progress and its top issue.
+     * It builds a task's line again only when the line's percent changes, and the issue line only
+     * when the top issue changes; then it measures the panel again. Once per game tick; a later
+     * call in the same tick does nothing.
      *
      * @param machine  the machine
      * @param gameTime the client level's game time
+     * @return true when the panel's size changed
      */
-    void update(MachineBlockEntity machine, long gameTime) {
+    boolean update(MachineBlockEntity machine, long gameTime) {
         if (gameTime == this.updatedAt) {
-            return;
+            return false;
         }
         this.updatedAt = gameTime;
         this.powered = machine.isPowered();
-        List<MachineTask> tasks = machine.tasks();
-        int widest = BAR_WIDTH_PIXELS;
+        boolean linesChanged = false;
         for (int i = 0; i < this.taskLines.length; i++) {
             float fraction = machine.progressFraction(i, gameTime, 0.0F);
-            Component name = Component.translatable(tasks.get(i).nameKey());
-            this.taskLines[i] = Component.translatable(TASK_KEY, name,
-                    (int) (fraction * FULL_PERCENT)).getVisualOrderText();
             this.fillPixels[i] = barPixels(fraction, BAR_WIDTH_PIXELS);
-            widest = Math.max(widest, this.font.width(this.taskLines[i]));
+            int percent = (int) (fraction * FULL_PERCENT);
+            if (this.taskLines[i] == null || percent != this.linePercents[i]) {
+                this.linePercents[i] = percent;
+                this.taskLines[i] = Component.translatable(TASK_KEY, taskName(machine, i),
+                        percent).getVisualOrderText();
+                linesChanged = true;
+            }
         }
         MachineIssue top = MachineIssue.top(machine.issueMask());
-        this.issueLine = top == null ? null
-                : Component.translatable(top.translationKey()).getVisualOrderText();
+        if (top != this.shownIssue) {
+            this.shownIssue = top;
+            this.issueLine = top == null ? null
+                    : Component.translatable(top.translationKey()).getVisualOrderText();
+            linesChanged = true;
+        }
+        if (!linesChanged) {
+            return false;
+        }
+        int widest = BAR_WIDTH_PIXELS;
+        for (FormattedCharSequence line : this.taskLines) {
+            widest = Math.max(widest, this.font.width(line));
+        }
         int contentHeight = this.taskLines.length * ROW_PIXELS;
         if (this.issueLine != null) {
             widest = Math.max(widest, this.font.width(this.issueLine));
             contentHeight += this.font.lineHeight;
         }
-        this.width = TEXT_X + widest + INSET_PIXELS;
-        this.height = 2 * INSET_PIXELS + Math.max(contentHeight, MachineSprites.POWER_ICON_SIZE);
+        return measure(widest, contentHeight);
+    }
+
+    /**
+     * Returns the box that the panel can cover in the world, whichever way it faces the camera.
+     * The panel turns about its bottom centre: its width stays level, and its height leans toward
+     * or away from the camera, so the box reaches half the width plus the height to each side
+     * and the height up. The renderer joins it to the machine's render box when the panel's size
+     * or place changes.
+     *
+     * @param master the machine's master cell
+     * @return a new box in world coordinates
+     */
+    AABB bounds(BlockPos master) {
+        double reach = (this.width / 2.0 + this.height) * BLOCKS_PER_PIXEL;
+        double x = master.getX() + this.anchorX;
+        double y = master.getY() + this.anchorY;
+        double z = master.getZ() + this.anchorZ;
+        return new AABB(x - reach, y, z - reach, x + reach,
+                y + this.height * BLOCKS_PER_PIXEL, z + reach);
+    }
+
+    /** Returns a task's name, which it makes at the first call. */
+    private Component taskName(MachineBlockEntity machine, int task) {
+        Component name = this.taskNames[task];
+        if (name == null) {
+            List<MachineTask> tasks = machine.tasks();
+            name = Component.translatable(tasks.get(task).nameKey());
+            this.taskNames[task] = name;
+        }
+        return name;
+    }
+
+    /** Sizes the panel to its widest text and content height; returns true when it changed. */
+    private boolean measure(int widestText, int contentHeight) {
+        int newWidth = TEXT_X + widestText + INSET_PIXELS;
+        int newHeight = 2 * INSET_PIXELS
+                + Math.max(contentHeight, MachineSprites.POWER_ICON_SIZE);
+        boolean changed = newWidth != this.width || newHeight != this.height;
+        this.width = newWidth;
+        this.height = newHeight;
+        return changed;
     }
 
     /**

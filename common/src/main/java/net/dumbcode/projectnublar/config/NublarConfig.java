@@ -286,7 +286,7 @@ public final class NublarConfig {
      * display key's action. Call it on the client thread, after the client file has loaded.
      *
      * @return the new value
-     * @throws NullPointerException if the client file has not loaded
+     * @throws IllegalStateException if the client file has not loaded
      */
     public static boolean toggleStatusDisplay() {
         boolean enabled = !client.statusDisplayEnabled.getAsBoolean();
