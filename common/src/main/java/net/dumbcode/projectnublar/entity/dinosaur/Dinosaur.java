@@ -147,6 +147,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final float REST_STAMINA_RECOVERY = 10F;
     private static final int SOCIAL_DRAIN_INTERVAL_TICKS = 300;
     private static final long DAY_LENGTH = 24000L;
+    /** The time of day after which {@link #isNight} counts the night. */
+    private static final long NIGHT_START = 12_000L;
     private static final long NOCTURNAL_ACTIVE_START = 12000;
     private static final long NOCTURNAL_ACTIVE_END = 23999;
     private static final long DIURNAL_ACTIVE_START = 0;
@@ -1402,10 +1404,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     private void detectNewDay() {
-        if(cachedDayTime != (int) this.level().getOverworldClockTime() / DAY_LENGTH){
-            cachedDayTime = (int) (this.level().getOverworldClockTime() / DAY_LENGTH);
+        int today = dayOf(this.level().getOverworldClockTime());
+        if(cachedDayTime != today){
+            cachedDayTime = today;
             this.isNewDay = true;
         }
+    }
+
+    /**
+     * The world day of {@code clock}: whole days since day 0. The division is done on the
+     * {@code long} clock, so a clock of 2^31 ticks or more (about 3.4 years of server time, or a
+     * {@code /time set}) still gives its day. The result is an {@code int}, as the saved day
+     * count: it wraps from {@link Integer#MAX_VALUE} to {@link Integer#MIN_VALUE} at the dawn of
+     * day 2^31 (about 81 700 years at 20 ticks a second). Consecutive days still differ there,
+     * so the wrap gives one new day, the right one, and no extra one.
+     *
+     * @param clock the overworld clock, in ticks
+     */
+    static int dayOf(long clock) {
+        return (int) (clock / DAY_LENGTH);
     }
 
     /**
@@ -1554,12 +1571,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
     }
 
+    /** Whether the overworld clock is in a night ({@link #isNightAt}). */
     public boolean isNight(){
-        int day = (int) this.level().getOverworldClockTime() % 24000;
-        return day > 12000;
+        return isNightAt(this.level().getOverworldClockTime());
     }
     public boolean isDay(){
         return !this.isNight() ;
+    }
+
+    /**
+     * Whether {@code clock} falls in a night: its time of day is after {@link #NIGHT_START}. The
+     * remainder is taken on the {@code long} clock, so a clock of 2^31 ticks or more still gives
+     * its time of day.
+     *
+     * @param clock the overworld clock, in ticks
+     */
+    static boolean isNightAt(long clock) {
+        return clock % DAY_LENGTH > NIGHT_START;
     }
 
 
