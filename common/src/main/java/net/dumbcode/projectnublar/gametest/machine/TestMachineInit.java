@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import com.mojang.serialization.MapCodec;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -30,6 +32,14 @@ public final class TestMachineInit {
     /** The test machine's menu type. */
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Constants.MODID, Registries.MENU);
+    /**
+     * The GameTest environment types of the machine tests: {@code projectnublar:machine_turbo}
+     * ({@link TurboTestEnvironment}) and {@code projectnublar:machine_network_lookup}
+     * ({@link NetworkLookupTestEnvironment}).
+     */
+    public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>>
+            ENVIRONMENT_TYPES = DeferredRegister.create(Constants.MODID,
+                    Registries.TEST_ENVIRONMENT_DEFINITION_TYPE);
 
     /** The test machine's registry objects. */
     public static final MachineRegistration<TestMachineBlockEntity> MACHINE =
@@ -40,19 +50,25 @@ public final class TestMachineInit {
             MENUS.register(TestMachine.NAME,
                     () -> Services.PLATFORM.createPositionedMenuType(TestMachineMenu::new));
 
+    static {
+        ENVIRONMENT_TYPES.register("machine_turbo", () -> TurboTestEnvironment.CODEC);
+        ENVIRONMENT_TYPES.register("machine_network_lookup",
+                () -> NetworkLookupTestEnvironment.CODEC);
+    }
+
     private TestMachineInit() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Hands the test machine's registers and the turbo test environment type
-     * ({@link TurboTestEnvironment}) to the loader; {@code ProjectNublar.init()} calls it.
+     * Hands the test machine's registers and the machine tests' environment types
+     * ({@link #ENVIRONMENT_TYPES}) to the loader; {@code ProjectNublar.init()} calls it.
      */
     public static void loadClass() {
         BLOCKS.register();
         ITEMS.register();
         BLOCK_ENTITIES.register();
         MENUS.register();
-        TurboTestEnvironment.TYPES.register();
+        ENVIRONMENT_TYPES.register();
     }
 }

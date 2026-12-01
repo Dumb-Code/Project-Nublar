@@ -1,10 +1,7 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import com.mojang.serialization.MapCodec;
-import dev.architectury.registry.registries.DeferredRegister;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Unit;
@@ -16,18 +13,11 @@ import net.minecraft.util.Unit;
  * or timed out. So turbo, one static switch, never reaches another batch.
  * {@code ModGameTestProvider} gives each turbo test an environment of this type. Each environment
  * needs its own instance, because a registry refuses one value under two keys.
+ * {@link TestMachineInit#ENVIRONMENT_TYPES} registers its type.
  */
 public final class TurboTestEnvironment implements TestEnvironmentDefinition<Unit> {
-    /** The environment definition types of the test machine; {@code TestMachineInit} runs it. */
-    public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>> TYPES =
-            DeferredRegister.create(Constants.MODID, Registries.TEST_ENVIRONMENT_DEFINITION_TYPE);
-
-    private static final MapCodec<TurboTestEnvironment> CODEC =
-            MapCodec.unit(TurboTestEnvironment::new);
-
-    static {
-        TYPES.register("machine_turbo", () -> CODEC);
-    }
+    /** The codec of the type {@code projectnublar:machine_turbo}; it has no settings. */
+    static final MapCodec<TurboTestEnvironment> CODEC = MapCodec.unit(TurboTestEnvironment::new);
 
     /** Makes a turbo environment definition; it has no settings. */
     public TurboTestEnvironment() {

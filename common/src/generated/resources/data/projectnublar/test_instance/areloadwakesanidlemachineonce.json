@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:areloadwakesanidlemachineonce",
+  "function": "projectnublar:areloadwakesanidlemachineonce",
+  "max_ticks": 60,
+  "structure": "projectnublar:herd_arena"
+}

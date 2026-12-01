@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -14,28 +13,17 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
-import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
-import net.dumbcode.projectnublar.machine.MachineTask;
-import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
-import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
-import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
-import net.minecraft.advancements.predicates.ItemPredicate;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -45,27 +33,23 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.server.permissions.LevelBasedPermissionSet;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.LockCode;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -86,20 +70,16 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
-
 /**
  * GameTests of the shared machine framework, run on the two-part test machine
  * ({@code projectnublar:gametest_machine}: a {@code base} on the master cell and a {@code top}
- * on the cell above it). Every test uses the herd arena template and the {@code minecraft:default}
- * environment, as the machine tests in {@code MachineGameTests} do; only
- * {@code tabslinkmachinesofonenetwork} and {@code alockedmachinetabkeepstheopenmenu} have an
- * environment of their own each, because they set a static lookup, and
- * {@code turbofinisheseachjobintwentyticks}, because it uses the static turbo: its environment
- * ({@link TurboTestEnvironment}) turns turbo on for the batch and off at the batch's end. The
- * first stage of {@code machinechainsmoke} ({@link #frameworkChainStage}) is here too; that test
- * has a turbo environment of its own for the same reason. {@code GameTestInit} registers
- * the bodies, and {@code ModGameTestProvider} writes their test instances. Run one test with
- * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
+ * on the cell above it): assembly, menus, outside access, power, sync and faults. The upgrade,
+ * tab and tester tool tests are in {@link MachineUpgradeTabsAndToolsGameTests}, which uses the
+ * package-private helpers of this class. Every test here uses the herd arena template and the
+ * {@code minecraft:default} environment, as the machine tests in {@code MachineGameTests} do.
+ * {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
+ * instances. Run one test with {@code /test run projectnublar:<name>}, where the name is the
+ * method name in lower case.
  * <p>
  * Parts go on through the real use path (the private {@code use} helper): the block's
  * {@code useItemOn}, then {@code useWithoutItem}, then the item's {@code useOn}, as
@@ -129,28 +109,19 @@ import org.jetbrains.annotations.Nullable;
  * {@code menuprogressispermille} (100 ticks); 300 for {@code activelookendssixtyticksafterwork}
  * (about 200 + 61 ticks) and 320 for {@code workingmachinesyncsonedgesonly} (about 5 + 200 + 65
  * ticks); 60 for {@code anoutagestopsthemachineafterthegrace} (about 10 + 22 ticks) and 260 for
- * {@code halfpowerrunsathalfspeedandsyncsonedges} (5 + 220 ticks). The upgrade tests: 20 for
- * those that check in their first tick; 40 for {@code slotandrightclickgivethesametierandlook}
- * and {@code afasterchipdrawsmore}, which wait for the first working tick; 260 for
- * {@code takingtheupgradeoutreturnstobasetier} (about 2 + 200 ticks). The fault tests: 20 for
+ * {@code halfpowerrunsathalfspeedandsyncsonedges} (5 + 220 ticks). The fault tests: 20 for
  * {@code faultbitshowsinthemenu}, which waits for the first rules check; 140 for
  * {@code powerlosspuffssmokeandgoesdark} (about 10 + 20 + 30 + 2 + 20 ticks) and 320 for
- * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks). The tab test: 40 for
- * {@code tabslinkmachinesofonenetwork}, which checks again after one tab check
- * ({@code MachineMenu.TAB_CHECK_TICKS} + 1 ticks), and 20 for
- * {@code alockedmachinetabkeepstheopenmenu}, which checks in its first tick. The tester tool
- * tests: 20 for {@code creativeitemsplaceafullmachine} and {@code rigfillsthemachine}, which
- * check in their first tick, and 40 for {@code turbofinisheseachjobintwentyticks}, which checks
- * at tick 20.
+ * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
  */
 public final class MachineFrameworkGameTests {
     /** The first layer above the arena floor; the floor is at y 0. */
-    private static final int FLOOR_Y = 1;
+    static final int FLOOR_Y = 1;
     /** How far from a master cell the tests look for dropped items. */
-    private static final double DROP_RADIUS = 2.5;
+    static final double DROP_RADIUS = 2.5;
     /** The ticks a comparator gets to read the machine; a comparator updates 2 ticks late. */
     private static final int COMPARATOR_TICKS = 10;
     /** A cell index that the 2-cell test machine does not have; a block state can still hold it. */
@@ -158,17 +129,13 @@ public final class MachineFrameworkGameTests {
     /** The neighbour update depth of a normal block update. */
     private static final int UPDATE_LIMIT = 512;
     /** How far from a machine a menu player stands when it is made, in blocks. */
-    private static final int START_BLOCKS = 2;
-    /** A distance inside the vanilla container distance, in blocks (D434). */
-    private static final int NEAR_BLOCKS = 6;
-    /** A distance beyond the vanilla container distance, in blocks (D434). */
-    private static final int FAR_BLOCKS = 12;
+    static final int START_BLOCKS = 2;
     /** The hotbar slots of a player inventory, inventory slots 0 to 8. */
     private static final int HOTBAR_SLOTS = 9;
     /** The main inventory slots of a player inventory, inventory slots 9 to 35. */
-    private static final int MAIN_INVENTORY_SLOTS = 27;
+    static final int MAIN_INVENTORY_SLOTS = 27;
     /** The player inventory slots that a machine menu adds after its machine slots. */
-    private static final int PLAYER_INVENTORY_SLOTS = MAIN_INVENTORY_SLOTS + HOTBAR_SLOTS;
+    static final int PLAYER_INVENTORY_SLOTS = MAIN_INVENTORY_SLOTS + HOTBAR_SLOTS;
     /**
      * The ticks a hopper gets for each step of {@code hopperOnAPartReachesTheMaster}. A hopper
      * moves one item and then waits 8 ticks, so 4 items take about 25 ticks.
@@ -215,31 +182,15 @@ public final class MachineFrameworkGameTests {
     /** How far before and after the end of the power-stall grace the outage test checks. */
     private static final int GRACE_MARGIN_TICKS = 2;
     /** The test machine's chip in its definition's upgrade slots, the argument of {@code tier}. */
-    private static final int CHIP_UPGRADE = TestMachine.CHIP_UPGRADE;
-    /** The test machine's run time with a gold chip, tier 2. */
-    private static final int GOLD_RUN_TIME_TICKS = TestMachineBlockEntity.TIER_2_RUN_TIME_TICKS;
+    static final int CHIP_UPGRADE = TestMachine.CHIP_UPGRADE;
     /** The progress after which {@code soundsPlayOnEdgesOnly} watches the steady run. */
     private static final int SOUND_WATCH_FROM_TICKS = 2;
-    /** An eye distance just inside the 8-block tab reach (D475), in blocks. */
-    private static final double EDGE_INSIDE_BLOCKS = 7.9;
-    /** An eye distance just beyond the 8-block tab reach (D475), in blocks. */
-    private static final double EDGE_OUTSIDE_BLOCKS = 8.1;
+    /** An eye distance just inside the 8-block menu and tab reach (D434, D475), in blocks. */
+    static final double EDGE_INSIDE_BLOCKS = 7.9;
+    /** An eye distance just beyond the 8-block menu and tab reach (D434, D475), in blocks. */
+    static final double EDGE_OUTSIDE_BLOCKS = 8.1;
     /** How close a placed player's eye distance must be to the one asked for, in blocks. */
     private static final double DISTANCE_TOLERANCE = 0.001;
-    /** The turbo run time: the tick at which a turbo job that starts at once ends. */
-    private static final int TURBO_RUN_TICKS = MachineTurbo.RUN_TIME_TICKS;
-    /** The command that rigs the nearest test machine. */
-    private static final String RIG_TEST_MACHINE =
-            "projectnublar machine rig " + TestMachine.NAME;
-    /**
-     * The master cell of the framework chain stage: in the arena's south part, clear of the old
-     * chain's Processor, Sequencer, Incubator and their generators.
-     */
-    private static final BlockPos CHAIN_MASTER = new BlockPos(3, FLOOR_Y, 16);
-    /** The jobs of the framework chain stage: one per cobblestone in its feeding hopper. */
-    private static final int CHAIN_JOBS = 2;
-    /** The tier of a diamond chip or tank. */
-    private static final int DIAMOND_TIER = 3;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -248,7 +199,8 @@ public final class MachineFrameworkGameTests {
     /**
      * Parts place only in order: a {@code top} used on bare ground does nothing; a {@code base}
      * places both cells with {@code PARTS} 1; a {@code top} on the upper cell sets {@code PARTS}
-     * to 3 and the stack loses one item; a second {@code top} fails and the stack keeps its count.
+     * to 3 and the stack loses one item; a second {@code top} does not go on: its use is the
+     * empty-hand use of the finished machine, and the stack keeps its count.
      */
     public static void partsPlaceOnlyInOrder(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -277,12 +229,37 @@ public final class MachineFrameworkGameTests {
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1,
                 "top items after the first top went on");
 
-        InteractionResult second = use(helper, player, upper, Direction.NORTH);
-        helper.assertTrue(second instanceof InteractionResult.Fail,
-                "a second top did not fail, it gave " + second);
+        use(helper, player, upper, Direction.NORTH);
         assertParts(helper, master, 3);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1,
                 "top items after the second top was refused");
+        helper.succeed();
+    }
+
+    /**
+     * A part does not go on around an entity: with only the base placed and an armor stand (an
+     * entity that blocks building, as a player does) standing on it in the upper cell, a
+     * {@code top} used on the upper cell fails, {@code PARTS} stays 1 and the stack keeps its
+     * count. With the stand gone, the same use puts the top on.
+     */
+    public static void anEntityInThePartsSpaceBlocksThePart(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos upper = master.above();
+        placeBase(helper, master);
+        ArmorStand stand = helper.spawn(EntityTypes.ARMOR_STAND, upper);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+
+        InteractionResult blocked = use(helper, player, upper, Direction.NORTH);
+        helper.assertTrue(blocked instanceof InteractionResult.Fail,
+                "a top around an armor stand did not fail, it gave " + blocked);
+        assertParts(helper, master, 1);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 1,
+                "top items after the refused use");
+
+        stand.discard();
+        use(helper, player, upper, Direction.NORTH);
+        assertParts(helper, master, 3);
         helper.succeed();
     }
 
@@ -329,7 +306,9 @@ public final class MachineFrameworkGameTests {
 
     /**
      * The master cell becomes air with no neighbour update, so the upper cell is left without a
-     * master. One shape update to the upper cell removes it, and nothing drops.
+     * master. One shape update to the upper cell removes it, and nothing drops. A part cell whose
+     * master would stand below the world's bottom (a command can place one) has a gone master
+     * too, so it removes itself in the same way.
      */
     public static void orphanPartRemovesItself(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -348,6 +327,12 @@ public final class MachineFrameworkGameTests {
         helper.assertBlockPresent(Blocks.AIR, upper);
         List<ItemEntity> items = helper.getEntities(EntityTypes.ITEM, master, DROP_RADIUS);
         helper.assertTrue(items.isEmpty(), "the orphan part dropped " + items);
+
+        MachinePartBlock part = TestMachineInit.MACHINE.partBlock().get();
+        BlockState cellAboveTheMaster = part.defaultBlockState();
+        BlockPos bottom = helper.absolutePos(upper).atY(level.getMinY());
+        helper.assertTrue(part.isMasterGone(level, bottom, cellAboveTheMaster),
+                "a part cell at the world's bottom has a master below the world that is not gone");
         helper.succeed();
     }
 
@@ -511,7 +496,8 @@ public final class MachineFrameworkGameTests {
     /**
      * An empty-hand use on the upper cell of an assembled machine, by one player, and on its
      * master cell, by another, opens the test machine's menu on the master's block entity for
-     * each. The master offers no menu to vanilla's spectator use, which would open the menu
+     * each. A third player with a spare {@code top} in the main hand opens the menu too and keeps
+     * the top. The master offers no menu to vanilla's spectator use, which would open the menu
      * without the master's position.
      */
     public static void useOnAnyPartOpensTheMasterScreen(GameTestHelper helper) {
@@ -523,6 +509,12 @@ public final class MachineFrameworkGameTests {
             use(helper, player, cell, Direction.NORTH);
             assertMenuOpen(helper, player, machine);
         }
+        ServerPlayer withSpareTop = makeMenuPlayer(helper, master);
+        withSpareTop.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+        use(helper, withSpareTop, master.above(), Direction.NORTH);
+        assertMenuOpen(helper, withSpareTop, machine);
+        assertStack(helper, withSpareTop.getMainHandItem(), topItem(), 1,
+                "the main hand after a use with a spare top");
         BlockPos absolute = helper.absolutePos(master);
         helper.assertTrue(
                 helper.getBlockState(master).getMenuProvider(helper.getLevel(), absolute) == null,
@@ -557,7 +549,10 @@ public final class MachineFrameworkGameTests {
     /**
      * D461 with the off hand: with only the base placed, a player whose main hand is empty and
      * whose off hand holds two tops uses the master cell with both hands, as the client does. The
-     * top goes on from the off hand, and no "Add the top first" message shows.
+     * top goes on from the off hand, and no "Add the top first" message shows. A second player
+     * with a base in the off hand uses the top face of a second unfinished machine's upper cell:
+     * a base cannot go on, so the main hand's use shows "Add the top first" once and ends, and no
+     * second machine stands on the first.
      */
     public static void offHandPartGoesOnAnUnfinishedMachine(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -572,14 +567,26 @@ public final class MachineFrameworkGameTests {
                 "top items left in the off hand");
         helper.assertValueEqual(partFirstMessages(player, topItem()), 0,
                 "\"Add the top first\" messages");
+
+        BlockPos second = new BlockPos(9, FLOOR_Y, 3);
+        placeBase(helper, second);
+        ServerPlayer withBase = makeMenuPlayer(helper, second);
+        withBase.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(baseItem()));
+        useWithBothHands(helper, withBase, second.above(), Direction.UP);
+        helper.assertBlockPresent(Blocks.AIR, second.above(2));
+        helper.assertValueEqual(withBase.getOffhandItem().getCount(), 1,
+                "base items left in the off hand");
+        helper.assertValueEqual(partFirstMessages(withBase, topItem()), 1,
+                "\"Add the top first\" messages for the off-hand base");
         helper.succeed();
     }
 
     /**
      * D434: a menu stays valid only while its machine stands and its player is near. A player
      * opens a machine and the machine is broken: after the player's next tick the menu is
-     * closed. The player opens a second machine and stands 6 blocks from it: the menu stays open
-     * through a tick. At 12 blocks the next tick closes it.
+     * closed. The player opens a second machine and stands with its eyes 7.9 blocks from the
+     * centre of the master cell: the menu stays open through a tick. At 8.1 blocks, still inside
+     * the vanilla container distance, the next tick closes it.
      */
     public static void screenClosesWhenBlockBreaksOrPlayerLeaves(GameTestHelper helper) {
         BlockPos broken = new BlockPos(3, FLOOR_Y, 3);
@@ -594,13 +601,13 @@ public final class MachineFrameworkGameTests {
         player.tick();
         assertMenuClosed(helper, player, "a tick after its machine broke");
 
-        standAt(helper, player, leftBehind, NEAR_BLOCKS);
+        standWithEyesAt(helper, player, leftBehind, leftBehind, EDGE_INSIDE_BLOCKS);
         use(helper, player, leftBehind, Direction.NORTH);
         player.tick();
         assertMenuOpen(helper, player, second);
-        standAt(helper, player, leftBehind, FAR_BLOCKS);
+        standWithEyesAt(helper, player, leftBehind, leftBehind, EDGE_OUTSIDE_BLOCKS);
         player.tick();
-        assertMenuClosed(helper, player, "a tick after the player went 12 blocks away");
+        assertMenuClosed(helper, player, "a tick after the player went 8.1 blocks away");
         helper.succeed();
     }
 
@@ -1188,33 +1195,24 @@ public final class MachineFrameworkGameTests {
     /**
      * A supply below the draw. The machine holds a diamond chip (50-tick runs), 4 cobblestone and
      * an empty buffer. Each tick a feed fills half its draw through the buffer's {@code fill}, the
-     * lower and the upper half in turn, so two ticks pay one draw. In 220 ticks the machine pays
-     * every second tick and finishes 2 runs, half the 4 of a full supply. From its first working
-     * tick it stays active and powered with no {@code NO_POWER}, and {@code syncsSent()} rises by
-     * at most 3: the start and one per finished run. Without the power-stall grace it flips on
-     * each tick and syncs about every 3 ticks.
+     * lower and the upper half in turn, so two ticks pay one draw ({@link HalfPowerFeed}). In 220
+     * ticks the machine pays every second tick and finishes 2 runs, half the 4 of a full supply.
+     * From its first working tick it stays active and powered with no {@code NO_POWER}, and its
+     * synced clock, which the hover box and the status panel show, is never more than
+     * {@code CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress that the menu shows.
+     * {@code syncsSent()} rises by at most 8: the start, one per finished run and one per 20
+     * ticks of lead, which half power builds in 40 ticks. Without the power-stall grace it flips
+     * on each tick and syncs about every 3 ticks.
      */
     public static void halfPowerRunsAtHalfSpeedAndSyncsOnEdges(GameTestHelper helper) {
         TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
         baseDraw(helper);
         machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
-        int noPower = 1 << MachineIssue.NO_POWER.bit();
-        int[] feeds = new int[1];
+        HalfPowerFeed feed = new HalfPowerFeed(helper, machine);
+        int leadSyncs = TRICKLE_TICKS / (2 * MachineBlockEntity.CLOCK_LEAD_LIMIT_TICKS);
+        int maxSyncs = 1 + TRICKLE_RUNS + leadSyncs;
         int[] syncsBefore = new int[1];
-        boolean[] started = new boolean[1];
-        String[] firstFlip = new String[1];
-        helper.onEachTick(() -> {
-            int draw = machine.powerDraw();
-            int half = feeds[0]++ % 2 == 0 ? draw / 2 : draw - draw / 2;
-            machine.getEnergyStorage().fill(half, false);
-            started[0] |= machine.isActive();
-            boolean steady = machine.isActive() && machine.isPowered()
-                    && (machine.issueMask() & noPower) == 0;
-            if (started[0] && !steady && firstFlip[0] == null) {
-                firstFlip[0] = "active " + machine.isActive() + ", powered "
-                        + machine.isPowered() + ", issues " + machine.issueMask();
-            }
-        });
+        helper.onEachTick(feed::tick);
 
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
@@ -1225,242 +1223,13 @@ public final class MachineFrameworkGameTests {
                     assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE,
                             TRICKLE_RUNS, "the output slot after " + TRICKLE_TICKS
                                     + " ticks at half power");
-                    helper.assertTrue(firstFlip[0] == null,
-                            "the machine at half power flipped: " + firstFlip[0]);
+                    helper.assertTrue(feed.firstProblem() == null,
+                            "at half power: " + feed.firstProblem());
                     int rise = machine.syncsSent() - syncsBefore[0];
-                    helper.assertTrue(rise <= 1 + TRICKLE_RUNS, "half power raised the syncs"
-                            + " sent by " + rise + ", not by at most " + (1 + TRICKLE_RUNS));
+                    helper.assertTrue(rise <= maxSyncs, "half power raised the syncs sent by "
+                            + rise + ", not by at most " + maxSyncs);
                 })
                 .thenSucceed();
-    }
-
-    /**
-     * Acceptance, "a gold chip over an iron chip gives the iron chip back": a player installs an
-     * iron chip by a use on the master, then uses a gold chip. Slot 2 holds the gold chip, the
-     * player's hand is empty and the player's inventory holds exactly one iron chip.
-     */
-    public static void goldChipOverIronReturnsTheIronChip(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        ServerPlayer player = makeMenuPlayer(helper, master);
-        Inventory inventory = player.getInventory();
-
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ironChip()));
-        use(helper, player, master, Direction.NORTH);
-        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1,
-                "slot 2 after the use with an iron chip");
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(goldChip()));
-        use(helper, player, master, Direction.NORTH);
-
-        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
-                "slot 2 after the use with a gold chip");
-        helper.assertValueEqual(inventory.countItem(ironChip()), 1,
-                "iron chips in the player's inventory");
-        helper.assertValueEqual(inventory.countItem(goldChip()), 0,
-                "gold chips in the player's inventory");
-        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) with a gold chip");
-        helper.succeed();
-    }
-
-    /**
-     * Acceptance, "an upgrade in its screen slot gives the same tier and look": machine A gets a
-     * gold chip by a use, machine B by a click on menu slot 2. Each calls its upgrade hook once,
-     * and both have {@code tier(0) == 2}. A block entity loaded from each one's update tag shows
-     * chip tier 2. With one cobblestone and a full buffer each, both draw the same power while
-     * they work.
-     */
-    public static void slotAndRightClickGiveTheSameTierAndLook(GameTestHelper helper) {
-        BlockPos masterA = new BlockPos(3, FLOOR_Y, 3);
-        BlockPos masterB = new BlockPos(7, FLOOR_Y, 3);
-        TestMachineBlockEntity byUse = assemble(helper, masterA);
-        TestMachineBlockEntity bySlot = assemble(helper, masterB);
-        ServerPlayer user = makeMenuPlayer(helper, masterA);
-        user.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(goldChip()));
-        use(helper, user, masterA, Direction.NORTH);
-        ServerPlayer clicker = makeMenuPlayer(helper, masterB);
-        use(helper, clicker, masterB, Direction.NORTH);
-        TestMachineMenu menu = assertMenuOpen(helper, clicker, bySlot);
-        menu.setCarried(new ItemStack(goldChip()));
-        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.PICKUP, clicker);
-
-        for (TestMachineBlockEntity machine : List.of(byUse, bySlot)) {
-            String which = machine == byUse ? "the machine with a used chip"
-                    : "the machine with a clicked chip";
-            assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
-                    "slot 2 of " + which);
-            helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) of " + which);
-            helper.assertValueEqual(machine.upgradeChanges(), 1, "upgrade hook calls of " + which);
-            TestMachineBlockEntity copy = freshCopy(machine);
-            assertUpdateTagRoundTrip(helper, machine, copy,
-                    List.of(loaded -> ((TestMachineBlockEntity) loaded).shownChipTier()));
-            helper.assertValueEqual(copy.shownChipTier(), 2,
-                    "the shown chip tier loaded from the update tag of " + which);
-            machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
-            fillInput(machine, 1);
-        }
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(byUse.isActive() && bySlot.isActive(),
-                        "the machines are not both active"))
-                .thenExecute(() -> {
-                    helper.assertTrue(byUse.powerDraw() > 0, "the working machine draws 0 FE");
-                    helper.assertValueEqual(bySlot.powerDraw(), byUse.powerDraw(),
-                            "powerDraw() of the machine with a clicked chip");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * A gold chip halves the run (100 ticks against 200), so the machine draws
-     * {@code Math.round(baseDraw * 2 * runCostFactor(2))} FE per tick while it works: 44 with the
-     * default config (20 FE, factor 1.10).
-     */
-    public static void aFasterChipDrawsMore(GameTestHelper helper) {
-        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
-        int expected = (int) Math.round(baseDraw(helper)
-                * ((double) TestMachineBlockEntity.BASE_RUN_TIME_TICKS / GOLD_RUN_TIME_TICKS)
-                * NublarConfig.runCostFactor(2));
-        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(goldChip()));
-        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
-        fillInput(machine, 1);
-
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(machine.isActive(),
-                        "the machine with a gold chip is not active"))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(machine.clock(0).runTimeTicks(), GOLD_RUN_TIME_TICKS,
-                            "the run time with a gold chip");
-                    helper.assertValueEqual(machine.powerDraw(), expected,
-                            "powerDraw() with a gold chip");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * Review Focus 3: a shift-click of a stack of 3 iron chips puts one chip into slot 2, which
-     * holds at most one item; the player keeps 2, and the call's repeat loop ends.
-     */
-    public static void shiftClickMovesOneChipOnly(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        ServerPlayer player = makeMenuPlayer(helper, master);
-        use(helper, player, master, Direction.NORTH);
-        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
-        Inventory inventory = player.getInventory();
-        int firstHotbarSlot = TestMachine.LAYOUT.slots().size() + MAIN_INVENTORY_SLOTS;
-
-        inventory.setItem(0, new ItemStack(ironChip(), 3));
-        menu.clicked(firstHotbarSlot, 0, ContainerInput.QUICK_MOVE, player);
-
-        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), ironChip(), 1,
-                "slot 2 after a shift-click of 3 iron chips");
-        helper.assertValueEqual(inventory.countItem(ironChip()), 2,
-                "iron chips the player keeps");
-        helper.succeed();
-    }
-
-    /**
-     * Acceptance, "its slot refuses any other item": menu slot 2 refuses a tank upgrade,
-     * cobblestone and the netherite tank, takes the three chips, and holds at most one chip.
-     * Menu slot 3 takes the four tanks.
-     */
-    public static void upgradeSlotRefusesOtherItems(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        ServerPlayer player = makeMenuPlayer(helper, master);
-        use(helper, player, master, Direction.NORTH);
-        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
-        Slot chipSlot = menu.getSlot(TestMachine.SLOT_CHIP);
-        Slot tankSlot = menu.getSlot(TestMachine.SLOT_TANK);
-
-        for (Item refused : List.of(ItemInit.IRON_TANK_UPGRADE.get(), Items.COBBLESTONE,
-                ItemInit.NETHERITE_TANK_UPGRADE.get())) {
-            helper.assertTrue(!chipSlot.mayPlace(new ItemStack(refused)),
-                    "the chip slot takes " + refused);
-        }
-        for (Item chip : List.of(ironChip(), goldChip(), ItemInit.DIAMOND_COMPUTER_CHIP.get())) {
-            ItemStack stack = new ItemStack(chip, 3);
-            helper.assertTrue(chipSlot.mayPlace(stack), "the chip slot refuses " + chip);
-            helper.assertValueEqual(chipSlot.getMaxStackSize(stack), 1,
-                    "the chip slot's stack limit for " + chip);
-        }
-        for (Item tank : List.of(ItemInit.IRON_TANK_UPGRADE.get(),
-                ItemInit.GOLD_TANK_UPGRADE.get(), ItemInit.DIAMOND_TANK_UPGRADE.get(),
-                ItemInit.NETHERITE_TANK_UPGRADE.get())) {
-            helper.assertTrue(tankSlot.mayPlace(new ItemStack(tank)),
-                    "the tank slot refuses " + tank);
-        }
-        helper.succeed();
-    }
-
-    /**
-     * A gold chip taken out through menu slot 2 (a shift-click) goes to the player, calls the
-     * upgrade hook and sets {@code tier(0)} back to 0. The next run, with one cobblestone and a
-     * full buffer, takes the base 200 ticks: the stone appears 199 ticks after the tick of
-     * progress 1.
-     */
-    public static void takingTheUpgradeOutReturnsToBaseTier(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(goldChip()));
-        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 2, "tier(0) with a gold chip");
-        ServerPlayer player = makeMenuPlayer(helper, master);
-        use(helper, player, master, Direction.NORTH);
-        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
-
-        menu.clicked(TestMachine.SLOT_CHIP, 0, ContainerInput.QUICK_MOVE, player);
-
-        helper.assertTrue(machine.getItem(TestMachine.SLOT_CHIP).isEmpty(),
-                "slot 2 after its shift-click holds " + machine.getItem(TestMachine.SLOT_CHIP));
-        helper.assertValueEqual(player.getInventory().countItem(goldChip()), 1,
-                "gold chips in the player's inventory");
-        helper.assertValueEqual(machine.tier(CHIP_UPGRADE), 0, "tier(0) after the chip left");
-        helper.assertValueEqual(machine.upgradeChanges(), 2,
-                "upgrade hook calls (chip in, chip out)");
-        int runTicks = TestMachineBlockEntity.BASE_RUN_TIME_TICKS;
-        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
-        fillInput(machine, 1);
-        helper.startSequence()
-                .thenWaitUntil(() -> assertProgress(helper, machine, 1))
-                .thenExecute(() -> helper.assertValueEqual(machine.clock(0).runTimeTicks(),
-                        runTicks, "the run time with no chip"))
-                .thenWaitUntil(runTicks - 1, () -> assertStack(helper,
-                        machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
-                        "the output slot"))
-                .thenSucceed();
-    }
-
-    /**
-     * A player whose inventory is full uses a gold chip on a machine with an iron chip: slot 2
-     * holds the gold chip, and the iron chip lies as an item near the player.
-     */
-    public static void aFullInventoryDropsTheOldUpgrade(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ironChip()));
-        ServerPlayer player = makeMenuPlayer(helper, master);
-        Inventory inventory = player.getInventory();
-        // Two gold chips, so the hand's slot is not empty after the use.
-        inventory.setItem(0, new ItemStack(goldChip(), 2));
-        for (int slot = 1; slot < PLAYER_INVENTORY_SLOTS; slot++) {
-            inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
-        }
-
-        use(helper, player, master, Direction.NORTH);
-
-        assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP), goldChip(), 1,
-                "slot 2 after the use with a gold chip");
-        assertStack(helper, player.getMainHandItem(), goldChip(), 1, "the player's hand");
-        helper.assertValueEqual(inventory.countItem(ironChip()), 0,
-                "iron chips in the full inventory");
-        int dropped = 0;
-        for (ItemEntity entity : helper.getEntities(EntityTypes.ITEM, master.south(START_BLOCKS),
-                DROP_RADIUS)) {
-            if (entity.getItem().is(ironChip())) {
-                dropped += entity.getItem().getCount();
-            }
-        }
-        helper.assertValueEqual(dropped, 1, "iron chips dropped at the player");
-        helper.succeed();
     }
 
     /**
@@ -1584,95 +1353,10 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
-     * Linked-machine tabs. Machines A and B have network id 1 and stand 3 blocks apart; C has id
-     * 2. A test lookup links the test machines of one id, in the order A, B, C. The player opens
-     * A: the menu's tabs are A and B, both in reach. A {@code SwitchMachineTabPayload} to B opens
-     * B's menu at once: the player's menu is never the inventory menu in between, and no close
-     * packet goes to the client. A payload to C and a payload with a wrong menu id do nothing. A
-     * payload back to A opens A again. D475's 8-block edge: with the player's eyes 7.9 blocks from
-     * B's master centre, B's tab is in reach and a payload opens B; at 8.1 blocks, which is still
-     * inside the vanilla menu distance, the tab is out of reach and a payload does nothing. Then B
-     * is broken and built again 12 blocks from A: after the menu's next tab check, B's tab is out
-     * of reach, and a payload to it does nothing.
-     * <p>
-     * It runs in an environment of its own, because it sets the static lookup
-     * ({@code MachineNetworks}); it restores the default lookup at its end, also when it fails.
-     */
-    public static void tabsLinkMachinesOfOneNetwork(GameTestHelper helper) {
-        BlockPos posA = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machineA = assemble(helper, posA);
-        TestMachineBlockEntity machineB = assemble(helper, posA.east(3));
-        TestMachineBlockEntity machineC = assemble(helper, new BlockPos(3, FLOOR_Y, 9));
-        machineA.setNetworkId(1);
-        machineB.setNetworkId(1);
-        machineC.setNetworkId(2);
-        List<TestMachineBlockEntity> chain = new ArrayList<>(List.of(machineA, machineB, machineC));
-        MachineNetworks.setLookup((level, master) -> linkedTestMachines(chain, master));
-        ServerPlayer player = makeMenuPlayer(helper, posA);
-        BlockPos farB = posA.east(12);
-
-        runRestoringTheLookup(() -> {
-            use(helper, player, posA, Direction.NORTH);
-            TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
-            assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
-            int closesBefore = closePackets(player);
-
-            switchTab(player, menuA.containerId, machineB);
-            TestMachineMenu menuB = assertMenuOpen(helper, player, machineB);
-            helper.assertValueEqual(closePackets(player), closesBefore,
-                    "close packets sent by the switch to B");
-            switchTab(player, menuB.containerId, machineC);
-            helper.assertTrue(player.containerMenu == menuB, "a payload to C changed the menu");
-            switchTab(player, menuB.containerId + 1, machineA);
-            helper.assertTrue(player.containerMenu == menuB,
-                    "a payload with a wrong menu id changed the menu");
-            switchTab(player, menuB.containerId, machineA);
-            assertMenuOpen(helper, player, machineA);
-            checkTheEightBlockEdge(helper, player, posA, posA.east(3), machineA, machineB);
-
-            standAt(helper, player, posA, START_BLOCKS);
-            breakAs(helper, GameType.SURVIVAL, posA.east(3));
-            TestMachineBlockEntity movedB = assemble(helper, farB);
-            movedB.setNetworkId(1);
-            chain.set(1, movedB);
-        });
-        helper.startSequence()
-                .thenExecuteAfter(MachineMenu.TAB_CHECK_TICKS + 1, () -> runRestoringTheLookup(
-                        () -> checkTheFarTab(helper, player, machineA, chain.get(1))))
-                .thenExecute(() -> MachineNetworks.setLookup(MachineNetworks.NO_NETWORK))
-                .thenSucceed();
-    }
-
-    /**
-     * D475's edge: the player stands south of A with its eyes 7.9, then 8.1 blocks from the centre
-     * of B's master cell and opens A each time. At 7.9 blocks B's tab is in reach and a payload
-     * opens B; at 8.1 it is out of reach and a payload leaves A's menu open. A's menu ends open.
-     */
-    private static void checkTheEightBlockEdge(GameTestHelper helper, ServerPlayer player,
-            BlockPos posA, BlockPos posB, TestMachineBlockEntity machineA,
-            TestMachineBlockEntity machineB) {
-        standWithEyesAt(helper, player, posA, posB, EDGE_INSIDE_BLOCKS);
-        use(helper, player, posA, Direction.NORTH);
-        TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
-        assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
-        switchTab(player, menuA.containerId, machineB);
-        TestMachineMenu menuB = assertMenuOpen(helper, player, machineB);
-        switchTab(player, menuB.containerId, machineA);
-
-        standWithEyesAt(helper, player, posA, posB, EDGE_OUTSIDE_BLOCKS);
-        use(helper, player, posA, Direction.NORTH);
-        menuA = assertMenuOpen(helper, player, machineA);
-        assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, false));
-        switchTab(player, menuA.containerId, machineB);
-        helper.assertTrue(player.containerMenu == menuA,
-                "a payload to B at 8.1 blocks changed the menu");
-    }
-
-    /**
      * Puts the player on the floor south of the cell {@code southOf}, so that its eyes are
      * {@code blocks} from the centre of the cell {@code target}, and checks that distance.
      */
-    private static void standWithEyesAt(GameTestHelper helper, Player player, BlockPos southOf,
+    static void standWithEyesAt(GameTestHelper helper, Player player, BlockPos southOf,
             BlockPos target, double blocks) {
         Vec3 feet = Vec3.atBottomCenterOf(helper.absolutePos(southOf));
         Vec3 centre = Vec3.atCenterOf(helper.absolutePos(target));
@@ -1684,328 +1368,6 @@ public final class MachineFrameworkGameTests {
         double distance = player.getEyePosition().distanceTo(centre);
         helper.assertTrue(Math.abs(distance - blocks) < DISTANCE_TOLERANCE,
                 "the player's eyes are " + distance + " blocks from " + target + ", not " + blocks);
-    }
-
-    /**
-     * A use on a locked machine's tab is refused before the open menu closes. A and B share
-     * network id 1, and B is locked to a diamond. A player with an empty hand opens A: B's tab is
-     * in reach. A payload to B leaves A's menu open and sends no close packet, so the client's
-     * screen and the server's menu stay the same.
-     * <p>
-     * It runs in an environment of its own, because it sets the static lookup; it restores the
-     * default lookup at its end, also when it fails.
-     */
-    public static void aLockedMachineTabKeepsTheOpenMenu(GameTestHelper helper) {
-        BlockPos posA = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machineA = assemble(helper, posA);
-        TestMachineBlockEntity machineB = assemble(helper, posA.east(3));
-        machineA.setNetworkId(1);
-        machineB.setNetworkId(1);
-        LockCode diamondLock = new LockCode(ItemPredicate.Builder.item()
-                .of(helper.getLevel().registryAccess().lookupOrThrow(Registries.ITEM),
-                        Items.DIAMOND)
-                .build());
-        machineB.applyComponents(
-                DataComponentMap.builder().set(DataComponents.LOCK, diamondLock).build(),
-                DataComponentPatch.EMPTY);
-        List<TestMachineBlockEntity> chain = List.of(machineA, machineB);
-        MachineNetworks.setLookup((level, master) -> linkedTestMachines(chain, master));
-        ServerPlayer player = makeMenuPlayer(helper, posA);
-
-        runRestoringTheLookup(() -> {
-            helper.assertTrue(!machineB.canOpen(player), "B is not locked to the player");
-            use(helper, player, posA, Direction.NORTH);
-            TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
-            assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
-            int closesBefore = closePackets(player);
-            switchTab(player, menuA.containerId, machineB);
-            helper.assertTrue(player.containerMenu == menuA,
-                    "a payload to the locked B changed the menu to " + player.containerMenu);
-            helper.assertValueEqual(closePackets(player), closesBefore,
-                    "close packets sent by the refused switch");
-        });
-        MachineNetworks.setLookup(MachineNetworks.NO_NETWORK);
-        helper.succeed();
-    }
-
-    /**
-     * The tab test's last step: the player's tick runs the menu's tab check, which finds B out of
-     * reach, and a payload to B leaves A's menu open.
-     */
-    private static void checkTheFarTab(GameTestHelper helper, ServerPlayer player,
-            TestMachineBlockEntity machineA, TestMachineBlockEntity farB) {
-        player.tick();
-        TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
-        assertTabs(helper, menuA, List.of(machineA, farB), List.of(true, false));
-        switchTab(player, menuA.containerId, farB);
-        helper.assertTrue(player.containerMenu == menuA, "a payload to the far B changed the menu");
-    }
-
-    /**
-     * Runs a step of the tab test; when it fails, it puts the default lookup back first, so the
-     * test's lookup does not outlive it.
-     */
-    private static void runRestoringTheLookup(Runnable step) {
-        try {
-            step.run();
-        } catch (RuntimeException | Error failure) {
-            MachineNetworks.setLookup(MachineNetworks.NO_NETWORK);
-            throw failure;
-        }
-    }
-
-    /**
-     * The tab test's lookup: the masters of the standing machines of the chain with the asking
-     * machine's network id, in chain order; nothing for a master that is not in the chain.
-     */
-    private static List<BlockPos> linkedTestMachines(List<TestMachineBlockEntity> chain,
-            BlockPos master) {
-        TestMachineBlockEntity asking = null;
-        for (TestMachineBlockEntity machine : chain) {
-            if (!machine.isRemoved() && machine.getBlockPos().equals(master)) {
-                asking = machine;
-            }
-        }
-        if (asking == null) {
-            return List.of();
-        }
-        List<BlockPos> linked = new ArrayList<>();
-        for (TestMachineBlockEntity machine : chain) {
-            if (!machine.isRemoved() && machine.networkId() == asking.networkId()) {
-                linked.add(machine.getBlockPos());
-            }
-        }
-        return linked;
-    }
-
-    private static void switchTab(ServerPlayer player, int containerId,
-            TestMachineBlockEntity target) {
-        new SwitchMachineTabPayload(containerId, target.getBlockPos()).handle(player);
-    }
-
-    /** Checks the menu's tabs: one per machine, in order, with the given reach. */
-    private static void assertTabs(GameTestHelper helper, MachineMenu menu,
-            List<TestMachineBlockEntity> machines, List<Boolean> inReach) {
-        List<MachineTabsPayload.Tab> expected = new ArrayList<>(machines.size());
-        for (int i = 0; i < machines.size(); i++) {
-            expected.add(new MachineTabsPayload.Tab(machines.get(i).getBlockPos(),
-                    TestMachine.NAME, inReach.get(i)));
-        }
-        helper.assertValueEqual(menu.tabs(), expected, "the tabs of the open menu");
-    }
-
-    /** Counts the close packets that a menu player got. */
-    private static int closePackets(ServerPlayer player) {
-        int count = 0;
-        for (Packet<?> packet : ((RecordingPacketListener) player.connection).sent()) {
-            if (packet instanceof ClientboundContainerClosePacket) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    /**
-     * The test machine's creative pair. A creative player uses {@code ASSEMBLED} on the floor:
-     * both cells stand, {@code PARTS} is 3, the buffer holds 4,000 FE and the upgrade slots are
-     * empty. {@code MAX_UPGRADED} beside it gives the same, plus a diamond chip in slot 2 and a
-     * diamond tank in slot 3, and {@code tier(0)} is 3. A survival player's use of either item
-     * places nothing, and the stack keeps its count.
-     */
-    public static void creativeItemsPlaceAFullMachine(GameTestHelper helper) {
-        Player creative = helper.makeMockPlayer(GameType.CREATIVE);
-        TestMachineBlockEntity assembled = placeWith(helper, creative,
-                new BlockPos(3, FLOOR_Y, 3), TestMachineInit.MACHINE.assembledItem().get());
-        assertEnergy(helper, assembled, TestMachine.ENERGY_CAPACITY_FE, "after ASSEMBLED");
-        helper.assertTrue(assembled.getItem(TestMachine.SLOT_CHIP).isEmpty()
-                        && assembled.getItem(TestMachine.SLOT_TANK).isEmpty(),
-                "ASSEMBLED filled an upgrade slot: chip " + assembled.getItem(TestMachine.SLOT_CHIP)
-                        + ", tank " + assembled.getItem(TestMachine.SLOT_TANK));
-
-        TestMachineBlockEntity maxUpgraded = placeWith(helper, creative,
-                new BlockPos(6, FLOOR_Y, 3), TestMachineInit.MACHINE.maxUpgradedItem().get());
-        assertEnergy(helper, maxUpgraded, TestMachine.ENERGY_CAPACITY_FE, "after MAX_UPGRADED");
-        assertStack(helper, maxUpgraded.getItem(TestMachine.SLOT_CHIP),
-                ItemInit.DIAMOND_COMPUTER_CHIP.get(), 1, "the chip slot of MAX_UPGRADED");
-        assertStack(helper, maxUpgraded.getItem(TestMachine.SLOT_TANK),
-                ItemInit.DIAMOND_TANK_UPGRADE.get(), 1, "the tank slot of MAX_UPGRADED");
-        helper.assertValueEqual(maxUpgraded.tier(CHIP_UPGRADE), DIAMOND_TIER,
-                "tier(0) of MAX_UPGRADED");
-
-        Player survival = helper.makeMockPlayer(GameType.SURVIVAL);
-        BlockPos survivalMaster = new BlockPos(9, FLOOR_Y, 3);
-        for (Item item : List.of(TestMachineInit.MACHINE.assembledItem().get(),
-                TestMachineInit.MACHINE.maxUpgradedItem().get())) {
-            survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
-            use(helper, survival, survivalMaster.below(), Direction.UP);
-            assertMachineGone(helper, survivalMaster);
-            helper.assertValueEqual(survival.getMainHandItem().getCount(), 1,
-                    item + " in a survival player's hand after its use");
-        }
-        helper.succeed();
-    }
-
-    /**
-     * Turbo (T11): {@code /projectnublar machine turbo off}, then {@code turbo on}, run through the
-     * server's command dispatcher by a level 2 source, turn turbo off and on. A powered test
-     * machine with one cobblestone and no chip (a 200-tick run without turbo) then has 19 progress
-     * ticks and no stone at tick 19, and its stone at tick 20. {@code turbo off} then turns turbo
-     * off.
-     * <p>
-     * It runs in a turbo environment of its own ({@link TurboTestEnvironment}), because turbo is
-     * one static switch: turbo is on when the test starts, and the batch's end turns it off also
-     * when the test fails or times out.
-     */
-    public static void turboFinishesEachJobInTwentyTicks(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        CommandSourceStack source = commandSource(helper, master.south(START_BLOCKS),
-                LevelBasedPermissionSet.GAMEMASTER);
-        runCommand(helper, source, "projectnublar machine turbo off");
-        helper.assertTrue(!MachineTurbo.isOn(), "turbo is on after turbo off");
-        runCommand(helper, source, "projectnublar machine turbo on");
-        helper.assertTrue(MachineTurbo.isOn(), "turbo is off after turbo on");
-        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
-        fillInput(machine, 1);
-
-        helper.runAtTickTime(TURBO_RUN_TICKS - 1, () -> {
-            assertProgress(helper, machine, TURBO_RUN_TICKS - 1);
-            helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
-                    "the output slot holds " + machine.getItem(TestMachine.SLOT_OUTPUT)
-                            + " at tick " + (TURBO_RUN_TICKS - 1));
-        });
-        helper.runAtTickTime(TURBO_RUN_TICKS, () -> {
-            assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
-                    "the output slot at tick " + TURBO_RUN_TICKS);
-            runCommand(helper, source, "projectnublar machine turbo off");
-            helper.assertTrue(!MachineTurbo.isOn(), "turbo is on after turbo off");
-            helper.succeed();
-        });
-    }
-
-    /**
-     * {@code /projectnublar machine rig gametest_machine} (T11), run through the server's command
-     * dispatcher by a source 2 blocks south of an assembled, empty test machine. As a level 0
-     * source the dispatcher refuses it, and the machine stays empty with no energy. As a level 2
-     * source it gives 1, and the test machine's rig hook has put 8 cobblestone in slot 0 and
-     * filled the buffer.
-     */
-    public static void rigFillsTheMachine(GameTestHelper helper) {
-        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
-        TestMachineBlockEntity machine = assemble(helper, master);
-        BlockPos beside = master.south(START_BLOCKS);
-
-        assertRefused(helper, commandSource(helper, beside, PermissionSet.NO_PERMISSIONS),
-                RIG_TEST_MACHINE);
-        helper.assertTrue(machine.getItem(TestMachine.SLOT_INPUT).isEmpty(),
-                "a refused rig put " + machine.getItem(TestMachine.SLOT_INPUT) + " in slot 0");
-        assertEnergy(helper, machine, 0, "after a refused rig");
-
-        int result = runCommand(helper,
-                commandSource(helper, beside, LevelBasedPermissionSet.GAMEMASTER),
-                RIG_TEST_MACHINE);
-        helper.assertValueEqual(result, 1, "the result of rig");
-        assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE,
-                TestMachine.RIG_COBBLESTONE, "slot 0 after rig");
-        assertEnergy(helper, machine, TestMachine.ENERGY_CAPACITY_FE, "after rig");
-        helper.succeed();
-    }
-
-    /**
-     * The first stage of {@code machinechainsmoke}: the test machine with turbo on. A hopper with
-     * 2 cobblestone points into the upper cell of a powered test machine, and a hopper under the
-     * master cell takes the stone out. Each job ends after exactly 20 progress ticks, the turbo
-     * run time ({@link JobWatch}), and the stage ends when both jobs are done and the lower
-     * hopper holds the 2 stone: then turbo goes off and {@code next} runs. About 56 ticks: 2 jobs
-     * of 20 ticks plus a hopper wait of 8 ticks for each stone.
-     * <p>
-     * Turbo is one static switch, so the chain test runs in a turbo environment of its own
-     * ({@link TurboTestEnvironment}); the batch's end turns turbo off also when the stage fails or
-     * times out.
-     *
-     * @param helper the chain test's helper
-     * @param next   the rest of the chain, run once this stage has passed; it runs in a step of
-     *               a test sequence, so it may add per-tick actions and sequences of its own
-     */
-    public static void frameworkChainStage(GameTestHelper helper, Runnable next) {
-        TestMachineBlockEntity machine = assemble(helper, CHAIN_MASTER);
-        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
-        HopperBlockEntity feeder =
-                placeHopper(helper, CHAIN_MASTER.above().east(), Direction.WEST);
-        feeder.setItem(0, new ItemStack(Items.COBBLESTONE, CHAIN_JOBS));
-        HopperBlockEntity taker = placeHopper(helper, CHAIN_MASTER.below(), Direction.EAST);
-        JobWatch jobs = new JobWatch(machine.tasks().getFirst());
-        MachineTurbo.set(true);
-
-        helper.onEachTick(() -> jobs.check(helper));
-        helper.startSequence()
-                .thenWaitUntil(() -> {
-                    helper.assertValueEqual(jobs.finished(), CHAIN_JOBS,
-                            "turbo jobs that the test machine finished");
-                    helper.assertValueEqual(taker.countItem(Items.STONE), CHAIN_JOBS,
-                            "stone in the hopper under the test machine");
-                })
-                .thenExecute(() -> {
-                    jobs.stop();
-                    MachineTurbo.set(false);
-                    next.run();
-                });
-    }
-
-    /**
-     * Places a test machine with a creative item: the player uses it on the floor below
-     * {@code master}. Checks both cells and {@code PARTS} 3, and returns the master's block entity.
-     */
-    private static TestMachineBlockEntity placeWith(GameTestHelper helper, Player player,
-            BlockPos master, Item item) {
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
-        use(helper, player, master.below(), Direction.UP);
-        assertParts(helper, master, 3);
-        BlockState upperState = helper.getBlockState(master.above());
-        helper.assertTrue(upperState.getBlock() instanceof MachinePartBlock
-                        && upperState.getValue(MachinePartBlock.CELL) == 1,
-                item + " placed no part cell 1 above the master, found " + upperState);
-        return machineAt(helper, master);
-    }
-
-    /**
-     * Returns a command source in the test's level at the centre of the cell {@code at}, with the
-     * given permissions. Its success messages go nowhere.
-     */
-    private static CommandSourceStack commandSource(GameTestHelper helper, BlockPos at,
-            PermissionSet permissions) {
-        return helper.getLevel().getServer().createCommandSourceStack()
-                .withLevel(helper.getLevel())
-                .withPosition(Vec3.atCenterOf(helper.absolutePos(at)))
-                .withPermission(permissions)
-                .withSuppressedOutput();
-    }
-
-    /** Runs a command through the server's dispatcher and returns its result; fails if refused. */
-    private static int runCommand(GameTestHelper helper, CommandSourceStack source,
-            String command) {
-        try {
-            return helper.getLevel().getServer().getCommands().getDispatcher()
-                    .execute(command, source);
-        } catch (CommandSyntaxException refused) {
-            throw helper.assertionException(Component.literal(
-                    "/" + command + " was refused: " + refused.getMessage()));
-        }
-    }
-
-    /** Checks that the server's dispatcher refuses a command from the source. */
-    private static void assertRefused(GameTestHelper helper, CommandSourceStack source,
-            String command) {
-        int result;
-        try {
-            result = helper.getLevel().getServer().getCommands().getDispatcher()
-                    .execute(command, source);
-        } catch (CommandSyntaxException expected) {
-            // The source cannot use the command, so the dispatcher does not know it.
-            return;
-        }
-        throw helper.assertionException(Component.literal("/" + command + " ran for a source "
-                + source.permissions() + " and gave " + result));
     }
 
     /**
@@ -2062,7 +1424,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Returns a new test machine block entity at the machine's position, in no level. */
-    private static TestMachineBlockEntity freshCopy(TestMachineBlockEntity machine) {
+    static TestMachineBlockEntity freshCopy(TestMachineBlockEntity machine) {
         return new TestMachineBlockEntity(machine.getBlockPos(), machine.getBlockState());
     }
 
@@ -2087,7 +1449,7 @@ public final class MachineFrameworkGameTests {
         return false;
     }
 
-    private static void assertAnimated(GameTestHelper helper, BlockPos master, boolean animated,
+    static void assertAnimated(GameTestHelper helper, BlockPos master, boolean animated,
             String when) {
         helper.assertValueEqual(helper.getBlockState(master).getValue(MachineBlock.ANIMATED),
                 animated, "ANIMATED of the master " + when);
@@ -2097,7 +1459,7 @@ public final class MachineFrameworkGameTests {
      * Returns the base draw of the config ({@code power.machine_base_draw_fe_per_tick}). The
      * power tests need it above 0, and one base-tier run must fit in the test machine's buffer.
      */
-    private static int baseDraw(GameTestHelper helper) {
+    static int baseDraw(GameTestHelper helper) {
         int draw = NublarConfig.machineBaseDrawFePerTick();
         helper.assertTrue(draw > 0
                         && draw * TestMachineBlockEntity.BASE_RUN_TIME_TICKS
@@ -2107,7 +1469,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Returns a copy of the machine, saved and loaded as a chunk does; it is in no level. */
-    private static TestMachineBlockEntity savedAndLoaded(GameTestHelper helper,
+    static TestMachineBlockEntity savedAndLoaded(GameTestHelper helper,
             TestMachineBlockEntity machine) {
         ServerLevel level = helper.getLevel();
         BlockEntity loaded = BlockEntity.loadStatic(machine.getBlockPos(), machine.getBlockState(),
@@ -2118,20 +1480,20 @@ public final class MachineFrameworkGameTests {
         return copy;
     }
 
-    private static void assertEnergy(GameTestHelper helper, TestMachineBlockEntity machine,
+    static void assertEnergy(GameTestHelper helper, TestMachineBlockEntity machine,
             int expected, String when) {
         helper.assertValueEqual(machine.getEnergyStorage().getEnergy(), expected,
                 "FE in the buffer " + when);
     }
 
-    private static void assertProgress(GameTestHelper helper, TestMachineBlockEntity machine,
+    static void assertProgress(GameTestHelper helper, TestMachineBlockEntity machine,
             int expected) {
         helper.assertValueEqual(machine.tasks().getFirst().progressTicks(), expected,
                 "progress ticks of the test machine's task");
     }
 
     /** Checks the dark flag and the puffs that the test machine has sent. */
-    private static void assertFault(GameTestHelper helper, TestMachineBlockEntity machine,
+    static void assertFault(GameTestHelper helper, TestMachineBlockEntity machine,
             boolean dark, int puffs, String when) {
         helper.assertTrue(machine.isDark() == dark, "the machine is " + (dark ? "not " : "")
                 + "dark " + when);
@@ -2139,7 +1501,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Checks how many times the test machine played each of its state sounds. */
-    private static void assertSounds(GameTestHelper helper, TestMachineBlockEntity machine,
+    static void assertSounds(GameTestHelper helper, TestMachineBlockEntity machine,
             int start, int finished, int powerDown, String when) {
         helper.assertTrue(machine.startSounds() == start
                         && machine.finishedSounds() == finished
@@ -2160,7 +1522,7 @@ public final class MachineFrameworkGameTests {
      * Places a hopper that points to {@code facing} and returns its block entity. A hopper in the
      * floor layer points to the side, at a floor block, so it keeps what it pulls.
      */
-    private static HopperBlockEntity placeHopper(GameTestHelper helper, BlockPos pos,
+    static HopperBlockEntity placeHopper(GameTestHelper helper, BlockPos pos,
             Direction facing) {
         helper.setBlock(pos,
                 Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, facing));
@@ -2172,7 +1534,7 @@ public final class MachineFrameworkGameTests {
      * for a player who does not sneak: the block's {@code useItemOn}, then its
      * {@code useWithoutItem} when it asks for an empty hand, then the item's {@code useOn}.
      */
-    private static InteractionResult use(GameTestHelper helper, Player player, BlockPos pos,
+    static InteractionResult use(GameTestHelper helper, Player player, BlockPos pos,
             Direction face) {
         return useHand(helper, player, InteractionHand.MAIN_HAND, hitOn(helper, pos, face));
     }
@@ -2232,7 +1594,7 @@ public final class MachineFrameworkGameTests {
      * no player list, so it ticks only when a test calls its {@code tick()}, which runs the
      * game's own check of the open menu.
      */
-    private static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
+    static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
         ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
         // The listener's constructor sets itself as the player's connection.
         new RecordingPacketListener(helper.getLevel().getServer(), player);
@@ -2241,12 +1603,12 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Puts the player on the floor, {@code blocks} blocks south of the cell's centre. */
-    private static void standAt(GameTestHelper helper, Player player, BlockPos cell, int blocks) {
+    static void standAt(GameTestHelper helper, Player player, BlockPos cell, int blocks) {
         Vec3 centre = Vec3.atBottomCenterOf(helper.absolutePos(cell));
         player.snapTo(centre.x, centre.y, centre.z + blocks);
     }
 
-    private static TestMachineMenu assertMenuOpen(GameTestHelper helper, Player player,
+    static TestMachineMenu assertMenuOpen(GameTestHelper helper, Player player,
             TestMachineBlockEntity machine) {
         if (!(player.containerMenu instanceof TestMachineMenu menu)) {
             throw helper.assertionException(Component.literal("the player's open menu is "
@@ -2263,7 +1625,7 @@ public final class MachineFrameworkGameTests {
                 "the menu " + player.containerMenu + " is still open " + when);
     }
 
-    private static void assertStack(GameTestHelper helper, ItemStack stack, Item item, int count,
+    static void assertStack(GameTestHelper helper, ItemStack stack, Item item, int count,
             String what) {
         helper.assertTrue(stack.is(item) && stack.getCount() == count,
                 what + " holds " + stack + ", not " + count + " " + item);
@@ -2294,7 +1656,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Places only the base of a test machine, with its master at {@code master}. */
-    private static void placeBase(GameTestHelper helper, BlockPos master) {
+    static void placeBase(GameTestHelper helper, BlockPos master) {
         Player builder = helper.makeMockPlayer(GameType.SURVIVAL);
         builder.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(baseItem()));
         use(helper, builder, master.below(), Direction.UP);
@@ -2305,7 +1667,7 @@ public final class MachineFrameworkGameTests {
      * Builds an assembled test machine with its master at {@code master}: a survival player uses
      * a {@code base} on the floor below and a {@code top} on the master cell.
      */
-    private static TestMachineBlockEntity assemble(GameTestHelper helper, BlockPos master) {
+    static TestMachineBlockEntity assemble(GameTestHelper helper, BlockPos master) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(baseItem()));
         use(helper, player, master.below(), Direction.UP);
@@ -2316,7 +1678,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Returns the test machine block entity of the master cell {@code master}. */
-    private static TestMachineBlockEntity machineAt(GameTestHelper helper, BlockPos master) {
+    static TestMachineBlockEntity machineAt(GameTestHelper helper, BlockPos master) {
         BlockEntity blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(master));
         if (!(blockEntity instanceof TestMachineBlockEntity machine)) {
             throw helper.assertionException(Component.literal(
@@ -2326,16 +1688,16 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Breaks a block as a mock server player of {@code gameType}, through its game mode. */
-    private static void breakAs(GameTestHelper helper, GameType gameType, BlockPos pos) {
+    static void breakAs(GameTestHelper helper, GameType gameType, BlockPos pos) {
         ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(gameType);
         player.gameMode.destroyBlock(helper.absolutePos(pos));
     }
 
-    private static void fillInput(TestMachineBlockEntity machine, int count) {
+    static void fillInput(TestMachineBlockEntity machine, int count) {
         machine.setItem(TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE, count));
     }
 
-    private static void assertParts(GameTestHelper helper, BlockPos master, int parts) {
+    static void assertParts(GameTestHelper helper, BlockPos master, int parts) {
         BlockState state = helper.getBlockState(master);
         helper.assertTrue(state.getBlock() instanceof MachineBlock,
                 "no machine master at " + master + ", found " + state);
@@ -2343,12 +1705,12 @@ public final class MachineFrameworkGameTests {
                 "PARTS of the machine at " + master);
     }
 
-    private static void assertMachineGone(GameTestHelper helper, BlockPos master) {
+    static void assertMachineGone(GameTestHelper helper, BlockPos master) {
         helper.assertBlockPresent(Blocks.AIR, master);
         helper.assertBlockPresent(Blocks.AIR, master.above());
     }
 
-    private static void assertDrops(GameTestHelper helper, BlockPos master, int cobblestone,
+    static void assertDrops(GameTestHelper helper, BlockPos master, int cobblestone,
             int bases, int tops) {
         helper.assertValueEqual(countDropped(helper, master, Items.COBBLESTONE), cobblestone,
                 "cobblestone dropped by the machine at " + master);
@@ -2385,16 +1747,62 @@ public final class MachineFrameworkGameTests {
         return TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get();
     }
 
-    private static Item topItem() {
+    static Item topItem() {
         return TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get();
     }
 
-    private static Item ironChip() {
+    static Item ironChip() {
         return ItemInit.IRON_COMPUTER_CHIP.get();
     }
 
-    private static Item goldChip() {
-        return ItemInit.GOLD_COMPUTER_CHIP.get();
+    /**
+     * The half-power feed of {@code halfPowerRunsAtHalfSpeedAndSyncsOnEdges}, once per tick: it
+     * fills half the machine's draw, the lower and the upper half in turn, and keeps the first
+     * problem that it sees once the machine works. A problem is a flip of the steady state
+     * (active and powered with no {@code NO_POWER}) or a synced clock that runs more than
+     * {@code CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress.
+     */
+    private static final class HalfPowerFeed {
+        private static final int NO_POWER = 1 << MachineIssue.NO_POWER.bit();
+
+        private final GameTestHelper helper;
+        private final TestMachineBlockEntity machine;
+        private int feeds;
+        private boolean started;
+        private @Nullable String firstProblem;
+
+        HalfPowerFeed(GameTestHelper helper, TestMachineBlockEntity machine) {
+            this.helper = helper;
+            this.machine = machine;
+        }
+
+        /** Feeds this tick's half draw and checks the machine. */
+        void tick() {
+            int draw = this.machine.powerDraw();
+            int half = this.feeds++ % 2 == 0 ? draw / 2 : draw - draw / 2;
+            this.machine.getEnergyStorage().fill(half, false);
+            this.started |= this.machine.isActive();
+            if (!this.started || this.firstProblem != null) {
+                return;
+            }
+            boolean steady = this.machine.isActive() && this.machine.isPowered()
+                    && (this.machine.issueMask() & NO_POWER) == 0;
+            int lead = this.machine.clock(0).ticksAt(this.helper.getLevel().getGameTime())
+                    - this.machine.tasks().getFirst().progressTicks();
+            if (!steady) {
+                this.firstProblem = "it flipped: active " + this.machine.isActive()
+                        + ", powered " + this.machine.isPowered() + ", issues "
+                        + this.machine.issueMask();
+            } else if (lead > MachineBlockEntity.CLOCK_LEAD_LIMIT_TICKS) {
+                this.firstProblem = "the synced clock ran " + lead
+                        + " ticks ahead of the counted progress";
+            }
+        }
+
+        /** Returns the first problem seen, or null when there was none. */
+        @Nullable String firstProblem() {
+            return this.firstProblem;
+        }
     }
 
     /**
@@ -2403,7 +1811,7 @@ public final class MachineFrameworkGameTests {
      * netty channel, as in {@code GameTestHelper.makeMockServerPlayerInLevel}, because NeoForge
      * reads the channel's attributes before it sends menu data.
      */
-    private static final class RecordingPacketListener extends ServerGamePacketListenerImpl {
+    static final class RecordingPacketListener extends ServerGamePacketListenerImpl {
         private final List<Packet<?>> sent = new ArrayList<>();
 
         /** Makes the listener; the super constructor sets it as the player's connection. */
@@ -2427,48 +1835,6 @@ public final class MachineFrameworkGameTests {
 
         List<Packet<?>> sent() {
             return this.sent;
-        }
-    }
-
-    /**
-     * Watches one task through the framework chain stage, once per tick after the machine's tick:
-     * the progress stays below the turbo run time, and a run that ends (the progress falls to 0)
-     * had exactly that many progress ticks, so the last reading before the end is 19.
-     */
-    private static final class JobWatch {
-        private final MachineTask task;
-        private int lastProgress;
-        private int finished;
-        private boolean stopped;
-
-        JobWatch(MachineTask task) {
-            this.task = task;
-        }
-
-        /** Checks this tick's progress; does nothing once the watch is stopped. */
-        void check(GameTestHelper helper) {
-            if (this.stopped) {
-                return;
-            }
-            int progress = this.task.progressTicks();
-            helper.assertTrue(progress < TURBO_RUN_TICKS, "a turbo job reached " + progress
-                    + " progress ticks without ending");
-            if (progress == 0 && this.lastProgress > 0) {
-                helper.assertValueEqual(this.lastProgress + 1, TURBO_RUN_TICKS,
-                        "progress ticks of a finished turbo job");
-                this.finished++;
-            }
-            this.lastProgress = progress;
-        }
-
-        /** Returns the runs that ended after exactly the turbo run time. */
-        int finished() {
-            return this.finished;
-        }
-
-        /** Stops the checks: the stage is over, and turbo goes off. */
-        void stop() {
-            this.stopped = true;
         }
     }
 }

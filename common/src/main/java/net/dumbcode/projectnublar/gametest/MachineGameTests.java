@@ -14,8 +14,9 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
-import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -92,6 +93,8 @@ public final class MachineGameTests {
     /** Core of the chain test's Incubator (2 x 2 x 1), clear of the other two machines. */
     private static final BlockPos INCUBATOR_CORE = new BlockPos(17, FLOOR_Y, 4);
     private static final int SETTLE_TICKS = 40;
+    /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
+    private static final String FABRIC = "Fabric";
     private static final int AFTER_TOGGLE_TICKS = 5;
     private static final String[] LEVEL_FIELDS = {"waterLevel", "boneMatterLevel", "sugarLevel", "plantMatterLevel"};
     /**
@@ -168,8 +171,10 @@ public final class MachineGameTests {
      * west, so the way to the core undoes all three offsets. Before the generators run, the test
      * also offers 1 FE at that face through the loader's energy lookup
      * ({@code IPlatformHelper.insertEnergy}, a simulation), the path a cable from another mod
-     * takes: the machine must accept it. The test passes when every machine accepted that offer
-     * and is full; a failure lists every machine that did not.
+     * takes: the machine must accept it, on Fabric only while
+     * {@code power.team_reborn_energy_bridge} is on, as Fabric offers no energy to other mods with
+     * the bridge off. The test passes when every machine accepted that offer and is full; a
+     * failure lists every machine that did not.
      * <p>
      * <b>Time limit</b> 200 ticks, as the other machine tests: a creative generator pushes 256 FE
      * a tick, so each 1000 FE store is full after 4 ticks.
@@ -177,6 +182,8 @@ public final class MachineGameTests {
     public static void generatorOnPartFillsEachMachine(GameTestHelper helper) {
         List<EnergyStorage> storages = new ArrayList<>();
         int[] lookupAccepted = new int[MACHINES.size()];
+        boolean lookupBridged = !FABRIC.equals(Services.PLATFORM.getPlatformName())
+                || NublarConfig.teamRebornEnergyBridge();
         for (int i = 0; i < MACHINES.size(); i++) {
             Block block = MACHINES.get(i).get();
             BlockPos core = FIRST_MACHINE_CORE.east(i * MACHINE_SPACING);
@@ -190,7 +197,8 @@ public final class MachineGameTests {
             StringBuilder failures = new StringBuilder();
             for (int i = 0; i < storages.size(); i++) {
                 EnergyStorage storage = storages.get(i);
-                if (lookupAccepted[i] != 1 || storage.getEnergy() != storage.getCapacity()) {
+                boolean lookupRefused = lookupBridged && lookupAccepted[i] != 1;
+                if (lookupRefused || storage.getEnergy() != storage.getCapacity()) {
                     failures.append(MACHINES.get(i).get()).append(": the loader lookup accepted ")
                             .append(lookupAccepted[i]).append(" of 1 FE, the generator filled ")
                             .append(storage.getEnergy()).append(" of ")
@@ -275,9 +283,10 @@ public final class MachineGameTests {
      * items wherever the code allows it. The test passes when the Incubator holds the incubated egg
      * that its own code makes.
      * <p>
-     * <b>First stage</b> (F1.10): {@code MachineFrameworkGameTests.frameworkChainStage} runs the
-     * framework's test machine with turbo on; when it has passed, turbo is off and the chain below
-     * starts ({@link #fossilToEggChain}). Turbo is one static switch, so this test has an
+     * <b>First stage</b> (F1.10):
+     * {@code MachineUpgradeTabsAndToolsGameTests.frameworkChainStage} runs the framework's test
+     * machine with turbo on; when it has passed, turbo is off and the chain below starts
+     * ({@link #fossilToEggChain}). Turbo is one static switch, so this test has an
      * environment of its own in {@code ModGameTestProvider}.
      * <ol>
      * <li>Processor: {@link #FOSSIL_COUNT} PRISTINE T. rex fossils (built as a mined fossil is), as many
@@ -322,7 +331,8 @@ public final class MachineGameTests {
      * up to 100. Limit 550.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
-        MachineFrameworkGameTests.frameworkChainStage(helper, () -> fossilToEggChain(helper));
+        MachineUpgradeTabsAndToolsGameTests.frameworkChainStage(helper,
+                () -> fossilToEggChain(helper));
     }
 
     /**

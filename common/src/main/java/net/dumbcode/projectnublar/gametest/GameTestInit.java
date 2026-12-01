@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.gametest;
 import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -152,19 +154,19 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("updatetagholdsnoslots",
                 () -> MachineFrameworkGameTests::updateTagHoldsNoSlots);
         TEST_FUNCTIONS.register("goldchipoverironreturnstheironchip",
-                () -> MachineFrameworkGameTests::goldChipOverIronReturnsTheIronChip);
+                () -> MachineUpgradeTabsAndToolsGameTests::goldChipOverIronReturnsTheIronChip);
         TEST_FUNCTIONS.register("slotandrightclickgivethesametierandlook",
-                () -> MachineFrameworkGameTests::slotAndRightClickGiveTheSameTierAndLook);
+                () -> MachineUpgradeTabsAndToolsGameTests::slotAndRightClickGiveTheSameTierAndLook);
         TEST_FUNCTIONS.register("afasterchipdrawsmore",
-                () -> MachineFrameworkGameTests::aFasterChipDrawsMore);
+                () -> MachineUpgradeTabsAndToolsGameTests::aFasterChipDrawsMore);
         TEST_FUNCTIONS.register("shiftclickmovesonechiponly",
-                () -> MachineFrameworkGameTests::shiftClickMovesOneChipOnly);
+                () -> MachineUpgradeTabsAndToolsGameTests::shiftClickMovesOneChipOnly);
         TEST_FUNCTIONS.register("upgradeslotrefusesotheritems",
-                () -> MachineFrameworkGameTests::upgradeSlotRefusesOtherItems);
+                () -> MachineUpgradeTabsAndToolsGameTests::upgradeSlotRefusesOtherItems);
         TEST_FUNCTIONS.register("takingtheupgradeoutreturnstobasetier",
-                () -> MachineFrameworkGameTests::takingTheUpgradeOutReturnsToBaseTier);
+                () -> MachineUpgradeTabsAndToolsGameTests::takingTheUpgradeOutReturnsToBaseTier);
         TEST_FUNCTIONS.register("afullinventorydropstheoldupgrade",
-                () -> MachineFrameworkGameTests::aFullInventoryDropsTheOldUpgrade);
+                () -> MachineUpgradeTabsAndToolsGameTests::aFullInventoryDropsTheOldUpgrade);
         TEST_FUNCTIONS.register("anoutagestopsthemachineafterthegrace",
                 () -> MachineFrameworkGameTests::anOutageStopsTheMachineAfterTheGrace);
         TEST_FUNCTIONS.register("halfpowerrunsathalfspeedandsyncsonedges",
@@ -176,15 +178,29 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("faultbitshowsinthemenu",
                 () -> MachineFrameworkGameTests::faultBitShowsInTheMenu);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
-                () -> MachineFrameworkGameTests::tabsLinkMachinesOfOneNetwork);
+                () -> MachineUpgradeTabsAndToolsGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",
-                () -> MachineFrameworkGameTests::aLockedMachineTabKeepsTheOpenMenu);
+                () -> MachineUpgradeTabsAndToolsGameTests::aLockedMachineTabKeepsTheOpenMenu);
         TEST_FUNCTIONS.register("creativeitemsplaceafullmachine",
-                () -> MachineFrameworkGameTests::creativeItemsPlaceAFullMachine);
+                () -> MachineUpgradeTabsAndToolsGameTests::creativeItemsPlaceAFullMachine);
         TEST_FUNCTIONS.register("turbofinisheseachjobintwentyticks",
-                () -> MachineFrameworkGameTests::turboFinishesEachJobInTwentyTicks);
+                () -> MachineUpgradeTabsAndToolsGameTests::turboFinishesEachJobInTwentyTicks);
         TEST_FUNCTIONS.register("rigfillsthemachine",
-                () -> MachineFrameworkGameTests::rigFillsTheMachine);
+                () -> MachineUpgradeTabsAndToolsGameTests::rigFillsTheMachine);
+        TEST_FUNCTIONS.register("anentityinthepartsspaceblocksthepart",
+                () -> MachineFrameworkGameTests::anEntityInThePartsSpaceBlocksThePart);
+        TEST_FUNCTIONS.register("aloadedmachineplaysnoedgeagain",
+                () -> MachineStateGameTests::aLoadedMachinePlaysNoEdgeAgain);
+        TEST_FUNCTIONS.register("acellgonewhilethemasterwasunloadedbreaksthemachine",
+                () -> MachineStateGameTests::aCellGoneWhileTheMasterWasUnloadedBreaksTheMachine);
+        TEST_FUNCTIONS.register("areloadwakesanidlemachineonce",
+                () -> MachineStateGameTests::aReloadWakesAnIdleMachineOnce);
+        TEST_FUNCTIONS.register("abaseonlymachinedoesnowork",
+                () -> MachineStateGameTests::aBaseOnlyMachineDoesNoWork);
+        TEST_FUNCTIONS.register("amachinewithnopowerstaysdark",
+                () -> MachineStateGameTests::aMachineWithNoPowerStaysDark);
+        TEST_FUNCTIONS.register("astalledmachineshowsnopower",
+                () -> MachineStateGameTests::aStalledMachineShowsNoPower);
     }
 
     private GameTestInit() {

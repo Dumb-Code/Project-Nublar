@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
@@ -71,6 +72,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
             Set.of(environment("machinechainsmoke"),
                     environment("turbofinisheseachjobintwentyticks"));
+
+    /**
+     * The environments of the tests that set the static machine network lookup: the lookup set
+     * when their batch starts is put back at its end, also when a test fails, times out or is
+     * stopped ({@link NetworkLookupTestEnvironment}).
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>>
+            NETWORK_LOOKUP_ENVIRONMENTS = Set.of(environment("tabslinkmachinesofonenetwork"),
+                    environment("alockedmachinetabkeepstheopenmenu"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -167,7 +177,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("rigfillsthemachine", 20),
             // An environment of its own: the test turns the static turbo on.
             new TestEntry("turbofinisheseachjobintwentyticks", HerdGameTests.ARENA, 40,
-                    environment("turbofinisheseachjobintwentyticks"), true));
+                    environment("turbofinisheseachjobintwentyticks"), true),
+            machineTest("anentityinthepartsspaceblocksthepart", 20),
+            machineTest("aloadedmachineplaysnoedgeagain", 100),
+            machineTest("acellgonewhilethemasterwasunloadedbreaksthemachine", 20),
+            // An environment of its own: a reload empties the lookup caches of every machine.
+            new TestEntry("areloadwakesanidlemachineonce", HerdGameTests.ARENA, 60,
+                    environment("areloadwakesanidlemachineonce"), true),
+            machineTest("abaseonlymachinedoesnowork", 60),
+            machineTest("amachinewithnopowerstaysdark", 120),
+            machineTest("astalledmachineshowsnopower", 100));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)
@@ -192,7 +211,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /**
      * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
      * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
-     * ({@code projectnublar:machine_turbo}).
+     * ({@code projectnublar:machine_turbo}), and the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which
+     * get the network lookup environment ({@code projectnublar:machine_network_lookup}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -206,6 +226,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ResourceKey<TestEnvironmentDefinition<?>> key) {
         if (TURBO_ENVIRONMENTS.contains(key)) {
             return new TurboTestEnvironment();
+        }
+        if (NETWORK_LOOKUP_ENVIRONMENTS.contains(key)) {
+            return new NetworkLookupTestEnvironment();
         }
         return new TestEnvironmentDefinition.AllOf(List.of());
     }
