@@ -5,7 +5,7 @@
     "M0.P1": {"all": "Done", "note": "Merged 2026-10-25, PR Dumb-Code/Project-Nublar#67"},
     "M0.P2": {"all": "Done", "note": "Merged 2026-11-29, PR Dumb-Code/Project-Nublar#71"},
     "M0.GATE": {"all": "Done", "note": "Accepted by the lead on 2026-11-30, after the agent playtest"},
-    "M0.B00": {"all": "Done", "note": "Merged 2026-11-30, PR Dumb-Code/Project-Nublar#72 (08bef11). 12 follow-up fixes (FX) built and reviewed on m1/fossil-to-egg, 12 of 12 done; final reviews done; fix wave (C1, C3-C5, F1-F8) built and re-reviewed 2026-12-01; re-verify and agent playtest running"},
+    "M0.B00": {"all": "Done", "note": "Merged 2026-11-30, PR Dumb-Code/Project-Nublar#72 (08bef11). 12 follow-up fixes (FX) built and reviewed on m1/fossil-to-egg, 12 of 12 done; final reviews done; fix wave (C1, C3-C5, F1-F8) built and re-reviewed 2026-12-01; re-verify and agent playtest passed; complete on the M1 branch"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
