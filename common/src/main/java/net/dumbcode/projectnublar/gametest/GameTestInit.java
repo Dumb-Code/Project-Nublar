@@ -175,6 +175,8 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::soundsPlayOnEdgesOnly);
         TEST_FUNCTIONS.register("faultbitshowsinthemenu",
                 () -> MachineFrameworkGameTests::faultBitShowsInTheMenu);
+        TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
+                () -> MachineFrameworkGameTests::tabsLinkMachinesOfOneNetwork);
     }
 
     private GameTestInit() {

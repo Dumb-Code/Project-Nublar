@@ -7,10 +7,17 @@ import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
+import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,6 +27,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -41,7 +49,12 @@ import org.jetbrains.annotations.Nullable;
  *       every set issue in fault order and it narrates the top one, so a shape and a word carry
  *       the meaning, not the colour (D354);</li>
  *   <li>labels that fit their box ({@link #label}, D353): the title and the inventory title
- *       already use it.</li>
+ *       already use it;</li>
+ *   <li>the linked-machine tabs along the top-left outside edge, in chain order, the first one
+ *       at the screen's left edge (G2), while the machine has two or more linked machines
+ *       ({@code MachineMenu.tabs}). A click on another machine's tab asks the server to open
+ *       that machine's menu ({@link SwitchMachineTabPayload}). The tab row is above the status
+ *       bar, so they do not meet.</li>
  * </ul>
  * A machine screen draws its own art in {@link #extractMachine} and its own labels in
  * {@code extractLabels}, after a call to {@code super}. A subclass that overrides {@link #init()}
@@ -70,6 +83,11 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     private int lastMouseY;
     private @Nullable StatusBarWidget statusBar;
     private @Nullable WarningTab warningTab;
+    private @Nullable TabBarWidget tabBar;
+    /** The menu's tab list that {@link #tabBar} shows; null until the first {@link #showTabs}. */
+    private @Nullable List<MachineTabsPayload.Tab> shownTabs;
+    /** The master cell of each tab of {@link #tabBar}, by tab index. */
+    private List<BlockPos> tabMasters = List.of();
 
     /**
      * Makes the screen with the size of the machine's layout.
@@ -90,8 +108,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Places the screen, then adds the status bar left of it and the warning tab right of it.
-     * The game calls this again after a window resize.
+     * Places the screen, then adds the status bar left of it, the warning tab right of it and the
+     * tab row above it. The game calls this again after a window resize.
      */
     @Override
     protected void init() {
@@ -104,6 +122,52 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         this.warningTab = addRenderableWidget(new WarningTab(tabLeft, this.topPos + WARNING_TAB_TOP,
                 this.width - tabLeft, this.font));
         this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
+        // A resize clears the widgets, so the old row is gone already.
+        this.tabBar = null;
+        showTabs(this.menu.tabs());
+    }
+
+    /**
+     * Builds the tab row for the menu's tabs, in place of the old one. With one tab or none, or
+     * with a tab of a machine that this client does not know, it shows no row.
+     */
+    private void showTabs(List<MachineTabsPayload.Tab> tabs) {
+        this.shownTabs = tabs;
+        if (this.tabBar != null) {
+            removeWidget(this.tabBar);
+            this.tabBar = null;
+        }
+        if (tabs.size() < 2) {
+            return;
+        }
+        List<TabBarWidget.Tab> rowTabs = new ArrayList<>(tabs.size());
+        List<BlockPos> masters = new ArrayList<>(tabs.size());
+        int openIndex = -1;
+        BlockPos openMaster = this.menu.machine().getBlockPos();
+        for (MachineTabsPayload.Tab tab : tabs) {
+            MachineRegistration<?> registration = MachineDefinitions.get(tab.machine());
+            if (registration == null) {
+                Constants.LOG.warn("No machine named {} for the tab at {}", tab.machine(),
+                        tab.master());
+                return;
+            }
+            if (tab.master().equals(openMaster)) {
+                openIndex = masters.size();
+            }
+            MachineDefinition definition = registration.definition();
+            rowTabs.add(new TabBarWidget.Tab(definition.tabActive(), definition.tabInactive(),
+                    registration.block().get().getName(), tab.inReach()));
+            masters.add(tab.master());
+        }
+        this.tabMasters = List.copyOf(masters);
+        this.tabBar = addRenderableWidget(new TabBarWidget(this.leftPos, this.topPos, rowTabs,
+                openIndex, this::selectTab));
+    }
+
+    /** Asks the server to open the menu of the machine of tab {@code index}. */
+    private void selectTab(int index) {
+        Services.NETWORK.sendToServer(
+                new SwitchMachineTabPayload(this.menu.containerId, this.tabMasters.get(index)));
     }
 
     /** Returns the stored energy in per-mille, as the server last sent it. */
@@ -116,7 +180,10 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         return (this.menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) != 0;
     }
 
-    /** Keeps the mouse position for {@link #label} and the warning tab in step with the issues. */
+    /**
+     * Keeps the mouse position for {@link #label}, the warning tab in step with the issues and the
+     * tab row in step with the menu's tabs.
+     */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
             float partialTick) {
@@ -124,6 +191,10 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         this.lastMouseY = mouseY;
         if (this.warningTab != null) {
             this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
+        }
+        // The menu replaces its list when new tabs arrive, so one compare finds a change.
+        if (this.menu.tabs() != this.shownTabs) {
+            showTabs(this.menu.tabs());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
@@ -189,14 +260,16 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Returns false for a click on the status bar or the warning tab, so a click there does not
-     * throw the carried stack, as a click on the screen's own background does not.
+     * Returns false for a click on the status bar, the warning tab or a tab of the tab row, so a
+     * click there does not throw the carried stack, as a click on the screen's own background
+     * does not.
      */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         return super.hasClickedOutside(mouseX, mouseY, left, top)
                 && !isOn(this.statusBar, mouseX, mouseY)
-                && !isOn(this.warningTab, mouseX, mouseY);
+                && !isOn(this.warningTab, mouseX, mouseY)
+                && !isOn(this.tabBar, mouseX, mouseY);
     }
 
     private static boolean isOn(@Nullable AbstractWidget widget, double mouseX, double mouseY) {

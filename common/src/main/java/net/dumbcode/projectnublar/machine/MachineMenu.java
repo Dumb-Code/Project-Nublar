@@ -3,9 +3,13 @@ package net.dumbcode.projectnublar.machine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,6 +20,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 /**
  * The menu of a framework machine, built from its layout record. Its slots are, in this order:
@@ -28,6 +33,14 @@ import net.minecraft.world.item.ItemStack;
  * The menu stays valid only while its block entity still stands at its position and the player
  * is within the vanilla container distance of it (D434). Shift-click moves a machine slot's stack
  * into the player inventory, and a player stack into the machine slots that take it.
+ * <p>
+ * <b>Linked-machine tabs.</b> The server menu shows one tab per machine of the machine's network
+ * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk, in chain
+ * order, at most {@link MachineTabsPayload#MAX_TABS}. It sends them in a
+ * {@link MachineTabsPayload} once the menu opens, then checks them every
+ * {@link #TAB_CHECK_TICKS} ticks and sends them again when they changed. A tab is in reach when
+ * the player could open that machine's menu now: the check of {@link #stillValid}. The client
+ * menu keeps the tabs that the server sent ({@link #tabs}).
  * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
  * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
@@ -45,11 +58,26 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     public static final int DATA_ENERGY_PER_MILLE = 2;
     /** The data slot of the first task's progress in per-mille; the next tasks follow it. */
     public static final int DATA_FIRST_TASK = 3;
+    /** The ticks between two checks of the linked-machine tabs on the server. */
+    public static final int TAB_CHECK_TICKS = 20;
+
+    /**
+     * What the client does with each tab list that the server sends ({@link #acceptClientTabs});
+     * nothing until the client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<MachineTabsPayload> clientTabsListener = payload -> {
+    };
 
     private final MachineBlockEntity machine;
     private final int machineSlotCount;
     /** On the server the machine's live values; on the client the values the server sent. */
     private final ContainerData data;
+    /** The player whose menu this is. */
+    private final Player player;
+    /** On the server the tabs last sent; on the client the tabs that the server sent. */
+    private List<MachineTabsPayload.Tab> tabs = List.of();
+    /** The game time of the next tab check on the server. */
+    private long nextTabCheckAt;
 
     /**
      * Adds the machine slots, the player inventory and the data slots.
@@ -65,6 +93,7 @@ public abstract class MachineMenu extends AbstractContainerMenu {
             MachineBlockEntity machine) {
         super(type, containerId);
         this.machine = Objects.requireNonNull(machine, "machine");
+        this.player = inventory.player;
         MachineLayout layout = machine.definition().layout();
         checkContainerSize(machine, layout.slots().size());
         for (Slot slot : machineSlots(machine.definition(), machine)) {
@@ -154,6 +183,113 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     /** Returns the machine's master block entity. */
     public MachineBlockEntity machine() {
         return this.machine;
+    }
+
+    /**
+     * Returns the linked-machine tabs: on the server the tabs last sent to the client, on the
+     * client the last tabs that the server sent. One tab or none means that the screen shows no
+     * tab bar.
+     *
+     * @return an unmodifiable list, replaced, never changed, when the tabs change
+     */
+    public List<MachineTabsPayload.Tab> tabs() {
+        return this.tabs;
+    }
+
+    /**
+     * Keeps the tabs that the server sent for this menu. Client only: the client tab listener
+     * ({@link #setClientTabsListener}) calls it for the menu that the payload names.
+     *
+     * @param tabs the tabs of a {@link MachineTabsPayload}
+     */
+    public void acceptTabs(List<MachineTabsPayload.Tab> tabs) {
+        this.tabs = List.copyOf(tabs);
+    }
+
+    /**
+     * Sets what the client does with each tab list that the server sends. The client set-up sets
+     * it, so this common class names no client class. Call it on the client thread.
+     *
+     * @param listener finds the menu that the payload names and gives it the tabs
+     */
+    public static void setClientTabsListener(Consumer<MachineTabsPayload> listener) {
+        clientTabsListener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
+     * Hands a tab list from the server to the client tab listener. The payload's client handler
+     * ({@code NublarPayloads}) calls it on the client thread.
+     *
+     * @param payload the tabs and the id of the menu they belong to
+     */
+    public static void acceptClientTabs(MachineTabsPayload payload) {
+        clientTabsListener.accept(payload);
+    }
+
+    /**
+     * Sends everything to the client, the tabs included when there are any; the server calls it
+     * when the menu opens. The next tab check is {@link #TAB_CHECK_TICKS} ticks later.
+     */
+    @Override
+    public void sendAllDataToRemote() {
+        super.sendAllDataToRemote();
+        Level level = this.machine.getLevel();
+        if (!(this.player instanceof ServerPlayer serverPlayer) || level == null) {
+            return;
+        }
+        this.nextTabCheckAt = level.getGameTime() + TAB_CHECK_TICKS;
+        this.tabs = findTabs(serverPlayer);
+        // A new client menu starts with no tabs, so an empty list needs no packet.
+        if (!this.tabs.isEmpty()) {
+            sendTabs(serverPlayer);
+        }
+    }
+
+    /** Sends the changes to the client, and the tabs when they changed at a tab check. */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        Level level = this.machine.getLevel();
+        if (!(this.player instanceof ServerPlayer serverPlayer) || level == null
+                || level.getGameTime() < this.nextTabCheckAt) {
+            return;
+        }
+        this.nextTabCheckAt = level.getGameTime() + TAB_CHECK_TICKS;
+        List<MachineTabsPayload.Tab> found = findTabs(serverPlayer);
+        if (!found.equals(this.tabs)) {
+            this.tabs = found;
+            sendTabs(serverPlayer);
+        }
+    }
+
+    private void sendTabs(ServerPlayer serverPlayer) {
+        Services.NETWORK.sendToPlayer(serverPlayer,
+                new MachineTabsPayload(this.containerId, this.tabs));
+    }
+
+    /**
+     * Returns one tab per linked machine that stands assembled in a loaded chunk, in chain order,
+     * at most {@link MachineTabsPayload#MAX_TABS}. It loads no chunk.
+     */
+    private List<MachineTabsPayload.Tab> findTabs(ServerPlayer serverPlayer) {
+        List<BlockPos> linked = this.machine.linkedMachines();
+        Level level = this.machine.getLevel();
+        if (linked.isEmpty() || level == null) {
+            return List.of();
+        }
+        List<MachineTabsPayload.Tab> found =
+                new ArrayList<>(Math.min(linked.size(), MachineTabsPayload.MAX_TABS));
+        for (BlockPos pos : linked) {
+            if (found.size() == MachineTabsPayload.MAX_TABS) {
+                break;
+            }
+            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof MachineBlockEntity other
+                    && other.isAssembled()) {
+                found.add(new MachineTabsPayload.Tab(pos, other.definition().name(),
+                        Container.stillValidBlockEntity(other, serverPlayer)));
+            }
+        }
+        return List.copyOf(found);
     }
 
     /**

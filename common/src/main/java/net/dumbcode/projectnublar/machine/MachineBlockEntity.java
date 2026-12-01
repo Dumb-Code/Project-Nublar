@@ -446,6 +446,22 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns the master cells of the machines on this machine's network, in chain order, this
+     * machine included, from {@link MachineNetworks#lookup()}. The menu shows one tab per linked
+     * machine. Server only: on the client, and while the block entity has no level, the list is
+     * empty.
+     *
+     * @return an unmodifiable list; empty when the machine is on no network
+     */
+    public List<BlockPos> linkedMachines() {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return List.of();
+        }
+        return List.copyOf(MachineNetworks.lookup().machinesLinkedTo(serverLevel,
+                this.worldPosition));
+    }
+
+    /**
      * Makes the machine's tasks, in the order that the save lists them. The base calls it once,
      * at the first {@link #tasks()} call and never from the constructor, so a subclass may make
      * tasks that read its own fields.

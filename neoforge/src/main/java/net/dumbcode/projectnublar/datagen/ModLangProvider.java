@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -171,5 +172,6 @@ public class ModLangProvider extends LanguageProvider {
         add(StatusBarWidget.RUNNING_KEY, "Running");
         add(StatusBarWidget.NOT_RUNNING_KEY, "Not running");
         add(MachineScreen.WORKING_KEY, "Working %s %%");
+        add(TabBarWidget.TOO_FAR_KEY, "Too far");
     }
 }

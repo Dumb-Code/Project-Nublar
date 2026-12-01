@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
 import net.dumbcode.projectnublar.machine.MachineSounds;
@@ -18,8 +19,8 @@ import net.minecraft.world.phys.shapes.Shapes;
  * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
  * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
  * 4,000 FE. One task ({@code TestMachineBlockEntity}). Vanilla click sounds stand for its work
- * sounds. These are fixture values, not game balance; the slot positions are the vanilla
- * furnace's.
+ * sounds, and the Processor's tab sprites stand for its linked-machine tab. These are fixture
+ * values, not game balance; the slot positions are the vanilla furnace's.
  * <p>
  * Nothing here touches a registry when the class loads, so unit tests can read the layout.
  */
@@ -87,6 +88,8 @@ public final class TestMachine {
             .energyCapacityFe(ENERGY_CAPACITY_FE)
             .tasks(1)
             .sounds(SOUNDS)
+            .tabSprites(Constants.modLoc("machine/tab_processor_active"),
+                    Constants.modLoc("machine/tab_processor_inactive"))
             .build();
 
     private TestMachine() {

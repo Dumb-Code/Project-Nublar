@@ -36,6 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * its machines, each test machine keeps its own, so that a GameTest counts the lookups of its own
  * machine only ({@link #lookupCalls}) while other tests run beside it.
  * <p>
+ * Its network id ({@link #networkId}) is a fixture for the linked-machine tabs: a GameTest sets
+ * it and a test lookup links the test machines with the same id. It is not saved.
+ * <p>
  * It counts its fault smoke puffs and its state sounds by kind, so that a GameTest checks when
  * they play ({@link #puffs}, {@link #startSounds}, {@link #finishedSounds},
  * {@link #powerDownSounds}). The counters count on the server only.
@@ -66,6 +69,7 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     private int startSounds;
     private int finishedSounds;
     private int powerDownSounds;
+    private int networkId;
 
     /**
      * Makes the block entity; the test machine's block entity type calls this.
@@ -115,6 +119,20 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
      */
     public int shownChipTier() {
         return tier(TestMachine.CHIP_UPGRADE);
+    }
+
+    /** Returns the network id that a GameTest set; 0 until one sets it. */
+    public int networkId() {
+        return this.networkId;
+    }
+
+    /**
+     * Sets the network id. A GameTest's lookup links the test machines with the same id.
+     *
+     * @param networkId the id
+     */
+    public void setNetworkId(int networkId) {
+        this.networkId = networkId;
     }
 
     /** Returns how many times the upgrade hook ran on this block entity. A GameTest reads it. */

@@ -3,10 +3,12 @@ package net.dumbcode.projectnublar.machine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.minecraft.core.Vec3i;
+import net.minecraft.resources.Identifier;
 
 /**
  * Everything the framework needs to know about one machine: its footprint, its parts, its slot
@@ -34,10 +36,15 @@ import net.minecraft.core.Vec3i;
  * @param sounds           the work loop sounds
  * @param taskCount        the number of tasks that the machine's block entity makes; the client
  *                         and the server size the menu's data slots from it, so both agree
+ * @param tabActive        the GUI sprite of the machine's linked-machine tab while its screen is
+ *                         open, 28 × 23 px
+ * @param tabInactive      the GUI sprite of the machine's linked-machine tab while another
+ *                         machine's screen is open, 28 × 20 px
  */
 public record MachineDefinition(String name, int rows, int columns, int depth,
         List<MachinePart> parts, MachineLayout layout, List<UpgradeSlot> upgrades,
-        int energyCapacityFe, int raisedIssues, MachineSounds sounds, int taskCount) {
+        int energyCapacityFe, int raisedIssues, MachineSounds sounds, int taskCount,
+        Identifier tabActive, Identifier tabInactive) {
     /** The most parts a machine can have; the master block state holds one bit per part. */
     public static final int MAX_PARTS = 5;
     /** The most cells a footprint can have; a part block state holds the cell index. */
@@ -59,6 +66,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(layout, "layout");
         Objects.requireNonNull(sounds, "sounds");
+        Objects.requireNonNull(tabActive, "tabActive");
+        Objects.requireNonNull(tabInactive, "tabInactive");
         parts = List.copyOf(parts);
         upgrades = List.copyOf(upgrades);
         checkFootprint(name, rows, columns, depth);
@@ -76,9 +85,11 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
 
     /**
      * Starts a definition with a 1 × 1 × 1 footprint, no parts, an empty layout of the same name,
-     * no upgrade slots, no energy buffer, no issues, no sounds and no tasks.
+     * no upgrade slots, no energy buffer, no issues, no sounds, no tasks and the tab sprites
+     * {@code projectnublar:machine/tab_<name>_active} and {@code _inactive}.
      *
-     * @param name the machine's name
+     * @param name the machine's name; it is also the block id path, so only the characters of an
+     *             id path
      * @return a new builder
      */
     public static Builder builder(String name) {
@@ -167,10 +178,14 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         private int raisedIssues;
         private MachineSounds sounds = MachineSounds.NONE;
         private int taskCount;
+        private Identifier tabActive;
+        private Identifier tabInactive;
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "name");
             this.layout = MachineLayout.builder(name).build();
+            this.tabActive = Constants.modLoc("machine/tab_" + name + "_active");
+            this.tabInactive = Constants.modLoc("machine/tab_" + name + "_inactive");
         }
 
         /**
@@ -285,6 +300,19 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         }
 
         /**
+         * Sets the sprites of the machine's linked-machine tab.
+         *
+         * @param active   the sprite while the machine's screen is open, 28 × 23 px
+         * @param inactive the sprite while another machine's screen is open, 28 × 20 px
+         * @return this builder
+         */
+        public Builder tabSprites(Identifier active, Identifier inactive) {
+            this.tabActive = Objects.requireNonNull(active, "active");
+            this.tabInactive = Objects.requireNonNull(inactive, "inactive");
+            return this;
+        }
+
+        /**
          * Builds the definition.
          *
          * @return the definition
@@ -293,7 +321,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         public MachineDefinition build() {
             return new MachineDefinition(this.name, this.rows, this.columns, this.depth,
                     this.parts, this.layout, this.upgrades, this.energyCapacityFe,
-                    this.raisedIssues, this.sounds, this.taskCount);
+                    this.raisedIssues, this.sounds, this.taskCount, this.tabActive,
+                    this.tabInactive);
         }
     }
 }

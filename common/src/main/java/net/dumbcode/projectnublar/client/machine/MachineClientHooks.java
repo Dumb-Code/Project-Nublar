@@ -5,7 +5,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.sounds.SoundEvent;
 
@@ -14,6 +17,8 @@ import net.minecraft.sounds.SoundEvent;
  * set-up calls {@link #register} once. After each sync of a machine on the client, it starts the
  * machine's loop sound ({@link MachineLoopSound}) when the synced {@code ACTIVE} flag is on, the
  * definition has a loop sound and no loop sound of that machine plays; the sound stops itself.
+ * It also hands each linked-machine tab list from the server to the open machine menu that it
+ * names ({@code MachineMenu.setClientTabsListener}).
  * <p>
  * Client thread only.
  */
@@ -30,9 +35,25 @@ public final class MachineClientHooks {
         throw new AssertionError("No instances");
     }
 
-    /** Sets the client sync listener of every machine. Call it once, on the client thread. */
+    /**
+     * Sets the client sync listener of every machine and the client tab listener of every
+     * machine menu. Call it once, on the client thread.
+     */
     public static void register() {
         MachineBlockEntity.setClientSyncListener(MachineClientHooks::afterSync);
+        MachineMenu.setClientTabsListener(MachineClientHooks::acceptTabs);
+    }
+
+    /**
+     * Gives the tabs to the player's open menu when it is the machine menu that the payload
+     * names; a payload for a menu that has closed since is dropped.
+     */
+    private static void acceptTabs(MachineTabsPayload payload) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.containerMenu instanceof MachineMenu menu
+                && menu.containerId == payload.containerId()) {
+            menu.acceptTabs(payload.tabs());
+        }
     }
 
     /**

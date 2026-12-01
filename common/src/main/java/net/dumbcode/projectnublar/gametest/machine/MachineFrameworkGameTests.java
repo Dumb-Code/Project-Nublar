@@ -13,11 +13,14 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
+import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
+import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -33,6 +36,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -75,7 +79,9 @@ import org.jetbrains.annotations.Nullable;
  * GameTests of the shared machine framework, run on the two-part test machine
  * ({@code projectnublar:gametest_machine}: a {@code base} on the master cell and a {@code top}
  * on the cell above it). Every test uses the herd arena template and the {@code minecraft:default}
- * environment, as the machine tests in {@code MachineGameTests} do. {@code GameTestInit} registers
+ * environment, as the machine tests in {@code MachineGameTests} do; only
+ * {@code tabslinkmachinesofonenetwork} has an environment of its own, because it sets a static
+ * lookup. {@code GameTestInit} registers
  * the bodies, and {@code ModGameTestProvider} writes their test instances. Run one test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
  * <p>
@@ -113,7 +119,9 @@ import org.jetbrains.annotations.Nullable;
  * {@code takingtheupgradeoutreturnstobasetier} (about 2 + 200 ticks). The fault tests: 20 for
  * {@code faultbitshowsinthemenu}, which waits for the first rules check; 140 for
  * {@code powerlosspuffssmokeandgoesdark} (about 10 + 20 + 30 + 2 + 20 ticks) and 320 for
- * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks).
+ * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks). The tab test: 40 for
+ * {@code tabslinkmachinesofonenetwork}, which checks again after one tab check
+ * ({@code MachineMenu.TAB_CHECK_TICKS} + 1 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -1533,6 +1541,138 @@ public final class MachineFrameworkGameTests {
                         MachineIssue.top(menu.data(MachineMenu.DATA_ISSUES)),
                         MachineIssue.OUTPUT_FULL, "the top issue of the issues data slot"))
                 .thenSucceed();
+    }
+
+    /**
+     * Linked-machine tabs. Machines A and B have network id 1 and stand 3 blocks apart; C has id
+     * 2. A test lookup links the test machines of one id, in the order A, B, C. The player opens
+     * A: the menu's tabs are A and B, both in reach. A {@code SwitchMachineTabPayload} to B opens
+     * B's menu at once: the player's menu is never the inventory menu in between, and no close
+     * packet goes to the client. A payload to C and a payload with a wrong menu id do nothing. A
+     * payload back to A opens A again. Then B is broken and built again 12 blocks from A: after
+     * the menu's next tab check, B's tab is out of reach, and a payload to it does nothing.
+     * <p>
+     * It runs in an environment of its own, because it sets the static lookup
+     * ({@code MachineNetworks}); it restores the default lookup at its end, also when it fails.
+     */
+    public static void tabsLinkMachinesOfOneNetwork(GameTestHelper helper) {
+        BlockPos posA = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machineA = assemble(helper, posA);
+        TestMachineBlockEntity machineB = assemble(helper, posA.east(3));
+        TestMachineBlockEntity machineC = assemble(helper, new BlockPos(3, FLOOR_Y, 9));
+        machineA.setNetworkId(1);
+        machineB.setNetworkId(1);
+        machineC.setNetworkId(2);
+        List<TestMachineBlockEntity> chain = new ArrayList<>(List.of(machineA, machineB, machineC));
+        MachineNetworks.setLookup((level, master) -> linkedTestMachines(chain, master));
+        ServerPlayer player = makeMenuPlayer(helper, posA);
+        BlockPos farB = posA.east(12);
+
+        runRestoringTheLookup(() -> {
+            use(helper, player, posA, Direction.NORTH);
+            TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
+            assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
+            int closesBefore = closePackets(player);
+
+            switchTab(player, menuA.containerId, machineB);
+            TestMachineMenu menuB = assertMenuOpen(helper, player, machineB);
+            helper.assertValueEqual(closePackets(player), closesBefore,
+                    "close packets sent by the switch to B");
+            switchTab(player, menuB.containerId, machineC);
+            helper.assertTrue(player.containerMenu == menuB, "a payload to C changed the menu");
+            switchTab(player, menuB.containerId + 1, machineA);
+            helper.assertTrue(player.containerMenu == menuB,
+                    "a payload with a wrong menu id changed the menu");
+            switchTab(player, menuB.containerId, machineA);
+            assertMenuOpen(helper, player, machineA);
+
+            breakAs(helper, GameType.SURVIVAL, posA.east(3));
+            TestMachineBlockEntity movedB = assemble(helper, farB);
+            movedB.setNetworkId(1);
+            chain.set(1, movedB);
+        });
+        helper.startSequence()
+                .thenExecuteAfter(MachineMenu.TAB_CHECK_TICKS + 1, () -> runRestoringTheLookup(
+                        () -> checkTheFarTab(helper, player, machineA, chain.get(1))))
+                .thenExecute(() -> MachineNetworks.setLookup(MachineNetworks.NO_NETWORK))
+                .thenSucceed();
+    }
+
+    /**
+     * The tab test's last step: the player's tick runs the menu's tab check, which finds B out of
+     * reach, and a payload to B leaves A's menu open.
+     */
+    private static void checkTheFarTab(GameTestHelper helper, ServerPlayer player,
+            TestMachineBlockEntity machineA, TestMachineBlockEntity farB) {
+        player.tick();
+        TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
+        assertTabs(helper, menuA, List.of(machineA, farB), List.of(true, false));
+        switchTab(player, menuA.containerId, farB);
+        helper.assertTrue(player.containerMenu == menuA, "a payload to the far B changed the menu");
+    }
+
+    /**
+     * Runs a step of the tab test; when it fails, it puts the default lookup back first, so the
+     * test's lookup does not outlive it.
+     */
+    private static void runRestoringTheLookup(Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException | Error failure) {
+            MachineNetworks.setLookup(MachineNetworks.NO_NETWORK);
+            throw failure;
+        }
+    }
+
+    /**
+     * The tab test's lookup: the masters of the standing machines of the chain with the asking
+     * machine's network id, in chain order; nothing for a master that is not in the chain.
+     */
+    private static List<BlockPos> linkedTestMachines(List<TestMachineBlockEntity> chain,
+            BlockPos master) {
+        TestMachineBlockEntity asking = null;
+        for (TestMachineBlockEntity machine : chain) {
+            if (!machine.isRemoved() && machine.getBlockPos().equals(master)) {
+                asking = machine;
+            }
+        }
+        if (asking == null) {
+            return List.of();
+        }
+        List<BlockPos> linked = new ArrayList<>();
+        for (TestMachineBlockEntity machine : chain) {
+            if (!machine.isRemoved() && machine.networkId() == asking.networkId()) {
+                linked.add(machine.getBlockPos());
+            }
+        }
+        return linked;
+    }
+
+    private static void switchTab(ServerPlayer player, int containerId,
+            TestMachineBlockEntity target) {
+        new SwitchMachineTabPayload(containerId, target.getBlockPos()).handle(player);
+    }
+
+    /** Checks the menu's tabs: one per machine, in order, with the given reach. */
+    private static void assertTabs(GameTestHelper helper, MachineMenu menu,
+            List<TestMachineBlockEntity> machines, List<Boolean> inReach) {
+        List<MachineTabsPayload.Tab> expected = new ArrayList<>(machines.size());
+        for (int i = 0; i < machines.size(); i++) {
+            expected.add(new MachineTabsPayload.Tab(machines.get(i).getBlockPos(),
+                    TestMachine.NAME, inReach.get(i)));
+        }
+        helper.assertValueEqual(menu.tabs(), expected, "the tabs of the open menu");
+    }
+
+    /** Counts the close packets that a menu player got. */
+    private static int closePackets(ServerPlayer player) {
+        int count = 0;
+        for (Packet<?> packet : ((RecordingPacketListener) player.connection).sent()) {
+            if (packet instanceof ClientboundContainerClosePacket) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**

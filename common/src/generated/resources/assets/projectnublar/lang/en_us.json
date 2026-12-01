@@ -57,6 +57,7 @@
   "gui.projectnublar.status_bar.energy": "Energy: %s %%",
   "gui.projectnublar.status_bar.not_running": "Not running",
   "gui.projectnublar.status_bar.running": "Running",
+  "gui.projectnublar.tab_bar.too_far": "Too far",
   "gui_tab.projectnublar.edit": "Edit",
   "gui_tab.projectnublar.sequence": "Sequence",
   "gui_tab.projectnublar.synthesis": "Synthesis",
