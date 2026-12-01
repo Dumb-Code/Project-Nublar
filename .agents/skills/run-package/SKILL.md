@@ -15,7 +15,15 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 
 ## Models and efforts
 - Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
-- Opus: effort xhigh. Fable and Sonnet: effort high.
+- Fable and Sonnet: effort high.
+- Opus effort follows the kind of work. The task plan tags each task with one of these:
+  - xhigh: a task that touches game or loader classes, save data, networking or threading.
+  - high: every other feature task.
+  - medium: a routine task (recipes, language lines, generated data, docs).
+- A task with no tag runs on xhigh.
+- First review of a task: the task's own effort, and never below high.
+- Re-review of a fix round: medium. High when the task is tagged xhigh.
+- Docs and plan-page sync: medium. Every other Opus dispatch: high, unless a line here names another effort.
 - Codex takes its model and effort from .codex/config.toml, except where a line here names `-m` and `-c model_reasoning_effort`.
 - Agent playtest roles are picked by published strengths (research of 2026-11-30), not by vendor. See "Agent playtest".
 - On the first package, read /tasks once and confirm each subagent shows the effort named here.
@@ -26,7 +34,7 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - Sonnet runs the full suite on the starting commit and files what already fails.
 
 ## Plan
-- Fable writes the task plan. Stop once for the lead's go. For "plan <package>", stop here.
+- Fable writes the task plan. It tags every task with its Opus effort (xhigh, high or medium) by the rule in "Models and efforts". Stop once for the lead's go. For "plan <package>", stop here.
 
 ## Build each task
 - Lane 1 package: an Opus subagent builds it.
@@ -76,6 +84,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 
 ## Hand back
 - One decisions list for the lead, one decision per line. Never push or merge.
+- In the ledger, write each task's effort tag, its fix rounds and its count of review findings. These numbers show whether a lower effort costs more fix rounds.
 
 ## When a call fails or a model hits its limit
 - Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: Fable judges alone, and every picture line also goes to the lead.
