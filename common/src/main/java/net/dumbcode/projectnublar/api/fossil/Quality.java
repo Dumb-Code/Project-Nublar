@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.api.fossil;
 
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.StringRepresentable;
 import org.jetbrains.annotations.Nullable;
@@ -16,6 +17,8 @@ public enum Quality implements StringRepresentable {
     POOR("poor", 2, ChatFormatting.WHITE, "poor"),
     COMMON("common", 3, ChatFormatting.GREEN, "fossilized"),
     PRISTINE("pristine", 4, ChatFormatting.DARK_PURPLE, "fresh");
+
+    static final List<Quality> BY_RANK = List.of(values());
 
     private final String name;
     private final int value;
@@ -37,6 +40,16 @@ public enum Quality implements StringRepresentable {
     /** Returns the quality's rank from Fragmented to Pristine. */
     public int getValue() {
         return value;
+    }
+
+    /** Returns the next higher tier, with Pristine as the ceiling. */
+    public Quality up() {
+        return this == PRISTINE ? this : BY_RANK.get(value);
+    }
+
+    /** Returns the next lower tier, with Fragmented as the floor. */
+    public Quality down() {
+        return this == FRAGMENTED ? this : BY_RANK.get(value - 2);
     }
 
     /** Returns the text colour used for this quality. */

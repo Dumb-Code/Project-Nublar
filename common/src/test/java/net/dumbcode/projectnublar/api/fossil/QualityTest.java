@@ -17,6 +17,18 @@ class QualityTest {
     }
 
     @Test
+    void adjacentTiersClampAtBothEnds() {
+        assertSame(Quality.POOR, Quality.FRAGMENTED.up());
+        assertSame(Quality.COMMON, Quality.POOR.up());
+        assertSame(Quality.PRISTINE, Quality.COMMON.up());
+        assertSame(Quality.PRISTINE, Quality.PRISTINE.up());
+        assertSame(Quality.COMMON, Quality.PRISTINE.down());
+        assertSame(Quality.POOR, Quality.COMMON.down());
+        assertSame(Quality.FRAGMENTED, Quality.POOR.down());
+        assertSame(Quality.FRAGMENTED, Quality.FRAGMENTED.down());
+    }
+
+    @Test
     void eachQualityHasItsOwnArtFolder() {
         assertEquals("fragmented", Quality.FRAGMENTED.artFolder());
         assertEquals("poor", Quality.POOR.artFolder());
