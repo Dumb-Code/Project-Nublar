@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -51,16 +52,21 @@ import java.util.stream.Stream;
  *
  */
 public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.SelectionEntry<T>> extends AbstractWidget implements GuiEventListener {
-    // The arrows are the same pixels as 1.20.1 resource_packs.png at u/v (114,5) and (82,20), 11x7:
+    private static final int ARROW_WIDTH = 11;
+    private static final int ARROW_HEIGHT = 7;
+    // The vanilla arrows are the pixels of 1.20.1 resource_packs.png at u/v (114,5) and (82,20):
     // 26.2 split that sheet into 32x32 sprites, and those regions lie in move_up and move_down.
-    private static final Identifier ARROW_UP_SPRITE = Identifier.withDefaultNamespace("transferable_list/move_up");
-    private static final Identifier ARROW_DOWN_SPRITE = Identifier.withDefaultNamespace("transferable_list/move_down");
+    private static final int VANILLA_SHEET_SIZE = 32;
+    private static final int VANILLA_ARROW_U = 18;
+    private static final int VANILLA_UP_V = 5;
+    private static final int VANILLA_DOWN_V = 20;
     private static final int ENTRY_HEIGHT = 18;
 
     private final Component title;
     private final Consumer<T> selectCallback;
     private final List<E> entries = new ArrayList<>();
     private final Font font;
+    private final DropdownSprites arrows;
     private List<E> entriesFiltered = new ArrayList<>();
     private E selected = null;
     private boolean extended = false;
@@ -103,11 +109,24 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
     private BiPredicate<String, E> filter;
     private BiFunction<String, Integer, FormattedCharSequence> formatter = (p_94147_, p_94148_) -> FormattedCharSequence.forward(p_94147_, Style.EMPTY);
 
+    /** Creates a dropdown with the Nublar arrows ({@link DropdownSprites#NUBLAR}). */
     public FilteredSelectionWidget(int x, int y, int width, Component title, Consumer<T> selectCallback) {
+        this(x, y, width, title, selectCallback, DropdownSprites.NUBLAR);
+    }
+
+    /**
+     * Creates a dropdown that draws the given arrows.
+     *
+     * @param arrows the open and close arrows, for example {@link DropdownSprites#VANILLA}
+     * @throws NullPointerException if {@code arrows} is {@code null}
+     */
+    public FilteredSelectionWidget(int x, int y, int width, Component title,
+            Consumer<T> selectCallback, DropdownSprites arrows) {
         super(x, y, width, ENTRY_HEIGHT, Component.literal(""));
         this.title = title;
         this.selectCallback = selectCallback;
         this.font = Minecraft.getInstance().font;
+        this.arrows = Objects.requireNonNull(arrows, "arrows");
     }
 
     @Override
@@ -126,7 +145,7 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
             guiGraphics.fill(x, y + ENTRY_HEIGHT - 1, x + width, y + ENTRY_HEIGHT + boxHeight - 1, 0xFFFFFFFF);
             guiGraphics.fill(x + 1, y + ENTRY_HEIGHT, x + width - 1, y + ENTRY_HEIGHT + boxHeight - 2, 0xFF000000);
 
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_UP_SPRITE, 32, 32, 18, 5, x + width - 14, y + 1, 11, 7);
+            extractArrow(guiGraphics, true, x + width - 14, y + 1);
 
             E hoverEntry = getEntryAtPosition(mouseX, mouseY);
 
@@ -148,7 +167,21 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
                 guiGraphics.fill(x + width - 4, scrollY + 1, x + width - 2, scrollY + barHeight - 1, 0xFFAAAAAA);
             }
         } else {
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_DOWN_SPRITE, 32, 32, 18, 20, x + width - 14, y + 1, 11, 7);
+            extractArrow(guiGraphics, false, x + width - 14, y + 1);
+        }
+    }
+
+    /** Draws the up arrow of an open list or the down arrow of a closed one, 11 x 7 at x, y. */
+    private void extractArrow(GuiGraphicsExtractor guiGraphics, boolean open, int x, int y) {
+        Identifier sprite = open ? arrows.up() : arrows.down();
+        if (arrows.equals(DropdownSprites.VANILLA)) {
+            int v = open ? VANILLA_UP_V : VANILLA_DOWN_V;
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite,
+                    VANILLA_SHEET_SIZE, VANILLA_SHEET_SIZE, VANILLA_ARROW_U, v,
+                    x, y, ARROW_WIDTH, ARROW_HEIGHT);
+        } else {
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite,
+                    x, y, ARROW_WIDTH, ARROW_HEIGHT);
         }
     }
 

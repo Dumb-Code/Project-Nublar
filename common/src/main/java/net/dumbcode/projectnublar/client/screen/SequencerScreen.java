@@ -180,10 +180,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         this.addWidget(isolatedWidget);
         isolatedWidget.visible = false;
         textScrollBox = new TextScrollBox(leftPos + 210, topPos + 70, 120, 70, List.of());
-        textScrollBox.setBorder(true, Constants.BORDER_COLOR, 1);
+        textScrollBox.setBordered(true);
         textScrollBox.setBackgroundColor(0xCF193B59);
         isolatedTextScrollBox = new TextScrollBox(leftPos + 36 + 150 + 9, topPos + 42, 150, 98, List.of());
-        isolatedTextScrollBox.setBorder(true, Constants.BORDER_COLOR, 1);
+        isolatedTextScrollBox.setBordered(true);
         isolatedTextScrollBox.setBackgroundColor(0xCF193B59);
         isolatedTextScrollBox.visible = false;
         DNASlider dnaSliderMain = new DNASlider(leftPos + 10, topPos, 85, 16, Component.empty(), Component.literal("%"), 0, 100, 0, 1, 0, true, (slider, value) -> {

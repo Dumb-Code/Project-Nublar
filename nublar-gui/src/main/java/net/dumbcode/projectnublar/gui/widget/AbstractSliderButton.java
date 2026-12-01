@@ -18,36 +18,58 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 
+import java.util.Objects;
+
 /**
  * Copy of the vanilla slider. Since 1.20.2 vanilla draws it from GUI sprites instead of
  * {@code textures/gui/slider.png}; the copy follows the 26.2 vanilla class for that and for the
- * grey inactive text, which now comes from {@link AbstractWidget.WithInactiveMessage}.
+ * grey inactive text, which now comes from {@link AbstractWidget.WithInactiveMessage}. The sprites
+ * come from a {@link SliderSprites} set: the Nublar look by default (D289), or vanilla's.
  */
 public abstract class AbstractSliderButton extends AbstractWidget.WithInactiveMessage {
-    private static final Identifier SLIDER_SPRITE = Identifier.withDefaultNamespace("widget/slider");
-    private static final Identifier HIGHLIGHTED_SPRITE = Identifier.withDefaultNamespace("widget/slider_highlighted");
-    private static final Identifier SLIDER_HANDLE_SPRITE = Identifier.withDefaultNamespace("widget/slider_handle");
-    private static final Identifier SLIDER_HANDLE_HIGHLIGHTED_SPRITE = Identifier.withDefaultNamespace("widget/slider_handle_highlighted");
     protected static final int TEXT_MARGIN = 2;
     private static final int HEIGHT = 20;
     private static final int HANDLE_HALF_WIDTH = 4;
     private static final int HANDLE_WIDTH = 8;
+    private final SliderSprites sprites;
     protected double value;
     private boolean canChangeValue;
 
+    /**
+     * Creates a slider with the Nublar look ({@link SliderSprites#NUBLAR}).
+     *
+     * @param value the start value, from 0 to 1
+     */
     public AbstractSliderButton(int x, int y, int width, int height, Component message, double value) {
+        this(x, y, width, height, message, value, SliderSprites.NUBLAR);
+    }
+
+    /**
+     * Creates a slider that draws the given sprite set.
+     *
+     * @param value the start value, from 0 to 1
+     * @param sprites the track and handle sprites, for example {@link SliderSprites#VANILLA}
+     * @throws NullPointerException if {@code sprites} is {@code null}
+     */
+    public AbstractSliderButton(int x, int y, int width, int height, Component message,
+            double value, SliderSprites sprites) {
         super(x, y, width, height, message);
         this.value = value;
+        this.sprites = Objects.requireNonNull(sprites, "sprites");
     }
 
     /** The track sprite: highlighted while focused but not yet changing the value (the old texture row 1). */
     protected Identifier getSprite() {
-        return this.isFocused() && !this.canChangeValue ? HIGHLIGHTED_SPRITE : SLIDER_SPRITE;
+        return this.isFocused() && !this.canChangeValue
+                ? sprites.trackHighlighted()
+                : sprites.track();
     }
 
     /** The handle sprite: highlighted while hovered or changing the value (the old texture row 3). */
     protected Identifier getHandleSprite() {
-        return !this.isHovered && !this.canChangeValue ? SLIDER_HANDLE_SPRITE : SLIDER_HANDLE_HIGHLIGHTED_SPRITE;
+        return !this.isHovered && !this.canChangeValue
+                ? sprites.handle()
+                : sprites.handleHighlighted();
     }
 
     protected MutableComponent createNarrationMessage() {

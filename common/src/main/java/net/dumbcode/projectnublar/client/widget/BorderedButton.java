@@ -1,13 +1,17 @@
 package net.dumbcode.projectnublar.client.widget;
 
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.Constants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.function.Consumer;
@@ -15,7 +19,23 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 
+/**
+ * A machine-screen button with two labels: {@code getMessage} picks one through the message
+ * consumer. It draws the Nublar button frame (D289): a nine-sliced sprite at rest, highlighted
+ * while hovered or focused, and inactive while disabled.
+ */
 public class BorderedButton extends AbstractButton {
+    /** The frame at rest. */
+    public static final Identifier SPRITE =
+            Identifier.fromNamespaceAndPath(Constants.MODID, "widget/button");
+    /** The frame while hovered or focused: a second border line inside the first (D354). */
+    public static final Identifier HIGHLIGHTED_SPRITE =
+            Identifier.fromNamespaceAndPath(Constants.MODID, "widget/button_highlighted");
+    /** The frame while disabled: a dotted border (D354). */
+    public static final Identifier DISABLED_SPRITE =
+            Identifier.fromNamespaceAndPath(Constants.MODID, "widget/button_disabled");
+    private static final WidgetSprites SPRITES =
+            new WidgetSprites(SPRITE, DISABLED_SPRITE, HIGHLIGHTED_SPRITE);
     public static final int SMALL_WIDTH = 120;
     public static final int DEFAULT_WIDTH = 150;
     public static final int DEFAULT_HEIGHT = 20;
@@ -67,8 +87,9 @@ public class BorderedButton extends AbstractButton {
 
     @Override
     protected void extractContents(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
-        SequencerScreen.drawBorder(pGuiGraphics, this.getX(), this.getY(), this.width, this.height, 1, 1);
-        pGuiGraphics.fill(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1, 0xFF000000);
+        pGuiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                SPRITES.get(this.active, this.isHoveredOrFocused()),
+                this.getX(), this.getY(), this.width, this.height, ARGB.white(this.alpha));
         // White scrolling label with a 2 px margin; getMessage() above bypasses the grey inactive style.
         this.extractDefaultLabel(pGuiGraphics.textRendererForWidget(this, GuiGraphicsExtractor.HoveredTextEffects.NONE));
     }
