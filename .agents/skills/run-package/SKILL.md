@@ -62,6 +62,8 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 
 ## Art and side work
 - Art: for an agent-made art row, put what there is to look at in one folder: client GameTest screenshots (see "Agent playtest"), and still frames of the clip previews, cut with ffmpeg once the lead has agreed to it. A fresh Opus subagent looks at them. Its notes join the one fix pass. With nothing to look at, send the row to the lead's check in game. Motion and sound are the lead's to check.
+- Before a model looks at a sprite: `python tools/art-check/sprite_sheet.py <out.png> <sprite.png>=<reference.png> ...` draws each sprite enlarged beside its source or its approved look, with measured facts under it. The model looks at the sheet, never at a bare 16 x 16 file.
+- Every art look and every judge answers the written checks with pass or fail and names the place in the picture. It gives no opinion on style. A look that meets its written checks but seems weak is a note for the lead's in-game list, never a fix round.
 - Mock-ups and concept pictures for a decision: `codex exec` (Astra) draws them by code from the mod's real art files, by the "Concept renders" rules in `CLAUDE.md`, and delivers one HTML file with the pictures embedded. A fresh Opus on high looks at the result before the lead sees it. Opus draws one only as the fallback.
 - Side work: while waiting for the lead, give an Opus subagent the next item of the side list on its own branch. A fresh Opus reviews it. Add it to the next decisions list.
 - Milestone: before a milestone gate, an Opus subagent scans the specs, the backlog and the Art list for lines that disagree, and adds them to the decisions list.
@@ -89,6 +91,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
   - `codex exec -m gpt-6.1-terra -c model_reasoning_effort="high" -i <each png>`: OpenAI's vision and computer-use model, and a second vendor, so the two judges fail differently.
   - Each judge names the part of the picture that it judged. A picture passes only when both pass it. A split goes to the lead's list as "judges disagree".
   - The writer never judges its own tests.
+- Golden pictures: a picture of a GUI screen or of a still block scene that both judges passed becomes a template in the test's resources. From then on the test compares by code with `assertScreenshotEquals` (`TestScreenshotComparisonOptions`, one `withRegion` for each screen part), and a picture that matches its template goes to no judge. A scene with a moving animal or particles keeps the judges. A failed comparison goes to the judges with the template beside it.
 - Fix: failed tests and failed pictures go to the builder, as in "Build each task". Rerun the failed tests after each fix. Five rounds at most, then the line goes to the lead's list.
 - Hand to the lead: the in-game list holds only
   - what agents cannot judge: motion, sound, feel and balance, the NeoForge client, multiplayer and the dedicated server;
