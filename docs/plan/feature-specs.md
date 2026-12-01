@@ -154,7 +154,7 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 - The player can put fossils and amber into the pouch by hand, in two ways: in the pouch screen, or by a left click on the pouch item with the fossil on the cursor, as with a vanilla bundle. The pouch refuses all other items.
 - The player takes fossils out in the pouch screen, or with a right click on the pouch item, which puts one stack on the cursor, as with a vanilla bundle.
 - Use the pouch on a Fossil Processor to move its fossils into the Processor's input. Hoppers feed the Processor directly, not the pouch, because the pouch is an item and not a block.
-- **Screen:** a 3 × 9 grid like a vanilla chest (proposal, lead decides). The player takes fossils out and puts fossils in.
+- **Screen:** 27 slots in 3 rows of 9 above the player inventory. The player takes fossils out and puts fossils in. The screen looks like a leather pouch: the title sits on a stitched leather strap with folded tails, a second strap labels the inventory, and the slots sit in light-tan trays. No fullness bar.
 
 #### Sounds
 

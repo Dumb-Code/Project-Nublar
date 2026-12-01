@@ -119,7 +119,7 @@ Status words:
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
 | Machine shared parts | 0 | 0 | 1 | 0 | 13 | 0 | 0 |
-| Lab items | 11 | 0 | 3 | 0 | 6 | 0 | 0 |
+| Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
@@ -127,17 +127,17 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **25** | **173** | **73** | **475** | **42** | **1** |
+| **Total (without guns)** | **254** | **25** | **173** | **73** | **476** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1042 (guns not included).
-- **Work left:** 746 rows (475 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1043 (guns not included).
+- **Work left:** 747 rows (476 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 254.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
-**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). Part-placed and upgrade-installed sounds are per machine (D470).
+**Changed since last review:** Snow, bloody mouth and bloody claw overlays are grey fill-order masks, and code makes their 4 steps (D367). Sound files get a loudness target per class, a -1 dBFS peak limit and mono for world sounds; short clips do not stream (D349, D350). Glow must look lit with no shader pack (D355). The Gallimimus walk, run and sentry clips move to Needs conversion for an agent fix: a foot slide and sink, and keys after the end (D345). Each joint fix also adds one empty control bone (D348). Walk and run feet are planted with Blockbench IK and the GeckoLib plugin 4.2.5. A joint fix row per species model, made by the agent and approved by the lead (D332). Agents make new clips case by case (D331), and a quality bar applies to every clip. The T. rex turn clips move to Needs conversion: they hold one pose and key 9 bones the model lacks. Vehicle assembly uses existing groups, so the chassis and engine rows are gone and the wheel split is a Done developer row. Large Generator gets its own ignite, fuel-out and loop rows. Release 1 asset groups listed, not counted. Question 21 settled. One glow mask row per lab machine. Incubator lamp colours set as placeholders. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. Edit-tab censor static row added. Generic foot and spine are Missing: no shared sprite exists. The generic pelvis is a Placeholder with the T. rex pelvis art (D446). Nublar widget kit for machine screens (sliders, dropdown arrows, buttons, text boxes), Sequencer style. Triceratops horn sets named: one file per set, one set and one colour per animal. Question 22 on the horn `v2` files and the Black/Yellow overlays. Triceratops rest idle holds the last pose of its lie-down, and it needs a get-up clip. Feeder 2 needs one bone per meat piece. Triceratops species icon imported. Amber ore needs an amber layer cut from the REPO ore texture, and an agent cuts it (D452). Creative Generator textures from 1.12.2 are ready to import. Sequencer screen rows for empty-slot icons, the soft glow and the status chip and event message. Shared scroll bar row. Processor fossil-slot icon row. Upgrade slot rows for the Sequencer, Egg Printer and Incubator screens. Sequencer motion sprites row. Gallimimus Drink clip is in the mod, to check in game. Agents make the Poor overlays (D450) and the fossil pouch sprite (D451, lead to confirm). The generic arm, leg, ribcage, tail and neck overlays and the generic fossil items are Done: the mod files are byte-equal to REPO _common (the tail is in the mod only). The T. rex pelvis item is Done: it draws the mod's overlay file. No hopper reaches the fossil pouch. F1.10: the status bar is Missing, as no screen texture holds it; new rows for the status panel and the hover box frame; agents make the status bar, the power icons and both frames (D310, D455 to D460). One dark texture row per lab machine; agents make them (D474). An artist's Poor overlays replace the agent's (D473). The netherite tank upgrade sprite is F1.10's import. The species icons belong to F1.3 (D471). The fossil pouch screen gets its own leather strap-banner look, made by an agent (D481). Part-placed and upgrade-installed sounds are per machine (D470).
 
 ## Questions for the artist and lead
 
@@ -2140,11 +2140,11 @@ Not in Beta:
 - No lysine item.
 - No DNA label sprite on the tube. The DNA percent shows only in the tooltip.
 
-**To make (6)**
+**To make (7)**
 
 - Sprites: syringes, tubes and labels (4): Syringe with dinosaur embryo; Test tube: Unidentified DNA look, Identified DNA look, Full DNA look.
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
-- Fossil pouch (1): Fossil pouch item (agent makes it, lead to confirm).
+- Fossil pouch (2): Fossil pouch item (agent makes it); Fossil pouch screen (agent makes it, strap banner look).
 
 **To import (3)**
 
@@ -2209,7 +2209,7 @@ The pouch has 27 slots.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Fossil pouch item | Collect fossils | Missing | F1.1 | None. Agent makes it (D451, lead to confirm): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. `MOD/textures/item/fossil_pouch.png`. The row stays open for the artist to replace it |
-| Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | No art needed | F1.1 | The vanilla chest layout (proposal, lead decides). If the lead wants its own look, this row becomes Missing |
+| Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | Missing | F1.1 | Agent makes it (D310, D481): a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar. Reference mock-up: `build/concept/m1-decisions/round3/` design 1. The lead checks it in game |
 
 **Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. An agent makes the fossil pouch sprite, and the artist may replace it. No hopper reaches the pouch. Pouch stacks keep biome groups apart.
 
