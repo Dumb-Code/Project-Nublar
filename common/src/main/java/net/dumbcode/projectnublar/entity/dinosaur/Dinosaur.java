@@ -1413,7 +1413,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * applies one hunger/thirst tick, and rolls a fresh random hunger/thirst schedule inside the
      * species' active hours. The new schedule replaces any times left from an earlier day, as a
      * save loaded on a later day holds them; an animal that ticked all day used its times before
-     * dawn.
+     * dawn. An animal that dies of thirst or hunger here gets no further step: no hunger tick
+     * after a thirst death, and no new times (the lead's decision D466).
      */
     private void processNewDay() {
         boolean eatenToday = Boolean.TRUE.equals(BrainUtil.getMemory(this, MemoryModuleTypeInit.EATEN_TODAY.get()));
@@ -1441,6 +1442,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         SpeciesData.CarriedOver needs = species.carriedOver();
         DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, needs.maxDaysWithoutWater());
         DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, needs.maxDaysWithoutFood());
+        // A need death ends the new day (D466): a dead animal rolls no times.
+        if (this.isDeadOrDying()) {
+            return;
+        }
 
         long activeStart;
         long activeEnd;

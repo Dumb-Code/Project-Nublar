@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:dinosaurdiesonceofthirstandhunger",
+  "function": "projectnublar:dinosaurdiesonceofthirstandhunger",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

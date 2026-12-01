@@ -92,6 +92,8 @@ public final class GameTestInit {
                 () -> MachineGameTests::generatorOnPartFillsEachMachine);
         TEST_FUNCTIONS.register("loadconditionfollowsfeatureswitch",
                 () -> MachineGameTests::loadConditionFollowsFeatureSwitch);
+        TEST_FUNCTIONS.register("dinosaurdiesonceofthirstandhunger",
+                () -> DinosaurNeedGameTests::dinosaurDiesOnceOfThirstAndHunger);
     }
 
     private GameTestInit() {

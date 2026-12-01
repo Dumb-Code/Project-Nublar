@@ -252,7 +252,7 @@ public final class DinosaurSaveGameTests {
     }
 
     /** {@code animal} has health 0 and is not alive. */
-    private static void checkDead(GameTestHelper helper, Dinosaur animal, String who) {
+    static void checkDead(GameTestHelper helper, Dinosaur animal, String who) {
         helper.assertFalse(animal.isAlive(), who + " is alive");
         helper.assertTrue(animal.getHealth() == 0F, who + " has health " + animal.getHealth());
     }
@@ -488,7 +488,7 @@ public final class DinosaurSaveGameTests {
     }
 
     /** Saves {@code animal} as vanilla saves an entity in a chunk, without its type id. */
-    private static CompoundTag save(GameTestHelper helper, Dinosaur animal) {
+    static CompoundTag save(GameTestHelper helper, Dinosaur animal) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
                 helper.getLevel().registryAccess());
         animal.saveWithoutId(output);
@@ -519,7 +519,7 @@ public final class DinosaurSaveGameTests {
     }
 
     /** Puts {@code times} under {@code key} of {@code tag} as a save writes a list of longs. */
-    private static void putTimes(CompoundTag tag, String key, List<Long> times) {
+    static void putTimes(CompoundTag tag, String key, List<Long> times) {
         tag.put(key, TIMES_CODEC.encodeStart(NbtOps.INSTANCE, times).getOrThrow());
     }
 
@@ -527,7 +527,7 @@ public final class DinosaurSaveGameTests {
      * The times under {@code key} of {@code saved}, or null when the key is missing or holds no
      * list of longs.
      */
-    private static @Nullable List<Long> timesOf(CompoundTag saved, String key) {
+    static @Nullable List<Long> timesOf(CompoundTag saved, String key) {
         Tag times = saved.get(key);
         if (times == null) {
             return null;

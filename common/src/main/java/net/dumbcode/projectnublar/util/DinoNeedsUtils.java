@@ -221,13 +221,18 @@ public class DinoNeedsUtils {
     /**
      * Applies one hunger tick: the bar drops by 100 / {@code starvationTime}, split over the
      * species' {@code eat_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code starvationTime} days without food or the bar is empty: its health goes to 0.
+     * {@code starvationTime} days without food or the bar is empty: its health goes to 0. A dead
+     * animal gets no tick, so it dies once (the lead's decision D466).
      *
      * @param dinosaur          the animal
      * @param timeSinceLastMeal days since it last ate
      * @param starvationTime    the species' {@code max_days_without_food}
      */
     public static void tickHunger(Dinosaur dinosaur, int timeSinceLastMeal, int starvationTime){
+        // A second die() would send a second death message (a thirst death in the same tick).
+        if (dinosaur.isDeadOrDying()) {
+            return;
+        }
         float currentHunger = dinosaur.getEntityData().get(HUNGER);
         double eatRate = dinosaur.getSpeciesData().carriedOver().eatRatePerDay();
         double stomachCapacity = 100D;
@@ -259,13 +264,18 @@ public class DinoNeedsUtils {
     /**
      * Applies one thirst tick: the bar drops by 100 / {@code dehydrationTime}, split over the
      * species' {@code drink_rate_per_day} ticks of a day. The animal dies when it has gone
-     * {@code dehydrationTime} days without water or the bar is empty: its health goes to 0.
+     * {@code dehydrationTime} days without water or the bar is empty: its health goes to 0. A
+     * dead animal gets no tick, so it dies once (the lead's decision D466).
      *
      * @param dinosaur           the animal
      * @param timeSinceLastDrink days since it last drank
      * @param dehydrationTime    the species' {@code max_days_without_water}
      */
     public static void tickThirst(Dinosaur dinosaur, int timeSinceLastDrink, int dehydrationTime){
+        // A second die() would send a second death message (two due thirst times in one tick).
+        if (dinosaur.isDeadOrDying()) {
+            return;
+        }
         float currentThirst = dinosaur.getEntityData().get(THIRST);
         double drinkRate = dinosaur.getSpeciesData().carriedOver().drinkRatePerDay();
         double stomachCapacity = 100D;
