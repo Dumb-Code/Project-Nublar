@@ -146,7 +146,7 @@ Synced through `3c5c0fd` (status) and `9de0d05` (decisions): the board "Project 
 
 ## 5. What the next session does first
 
-**The run-package skill changed after this file was written** (commits `eea6e66` to `a0a2f56`, 2026-11-30). Read `.agents/skills/run-package/SKILL.md` first and follow its sections "Controller session", "Agent types" and "Models and efforts". Where this file and the skill disagree, the skill wins. In short: the controller runs on Opus, one package for each controller session, builders and reviewers are the lean agent types, and Opus effort follows each task's tag (section 6).
+**The run-package skill changed after this file was written** (commits `eea6e66` to `791f012`, 2026-11-30). Read `.agents/skills/run-package/SKILL.md` first and follow its sections "Controller session", "Agent types" and "Models and efforts". Where this file and the skill disagree, the skill wins. In short: the controller runs on Opus, one package for each controller session, builders and reviewers are the lean agent types, and Opus effort follows each task's tag (section 6). Also new: Sol builds routine tasks in both lanes, Codex draws decision mock-ups, a Codex fix round that resumes a session names its session id and never `--last`, a sprite reaches a judge through `tools/art-check/sprite_sheet.py`, a passed GUI picture becomes a template, and each decisions list ends with the output of `tools/agent-usage/session_usage.py`.
 
 Read the three ledgers (section 12) next. Then, in this order:
 
