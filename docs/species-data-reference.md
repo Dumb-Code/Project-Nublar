@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `biomes` and `prey_preferences` are names that you choose, so they are not checked. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. The keys of `prey_preferences` are free-form clade names. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -62,12 +62,12 @@ How to read the table:
 | `variants` | `look` | list of objects: `id`, `biome_group`, `texture_set` (strings) | Optional, default empty | planned: F2.2 |
 | `diet` | `diet` | id | Required. The diet file, `data/projectnublar/diet/<path>.json` | `Dinosaur` (through `DietReloadListener`) |
 | `prey_preferences` | `diet` | object: clade to number | Optional, default empty. The weight of each prey clade. The weights carry no direction yet: an avoided or no-go clade has a positive weight too. A reader must not treat a weight as a preference until the lead decides the format. The T. rex `diet` `_basis` names each card row | planned: F2.1, F2.4 |
-| `period` | `fossil` | string | Required. The geological period of the species' fossils, by its name in the `fossils.periods` config. The game does not check the name | `FossilTable` |
+| `period` | `fossil` | string | Required. The geological period of the species' fossils. A species without a depth pair needs a configured period band to enter the table | `FossilTable` |
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
-| `depth_max` | `fossil` | whole number | Optional. A y level, may be negative | `FossilTable` |
-| `biomes` | `fossil` | object: biome group to whole number | Required. The species' share of fossil ore in that biome group, in percent. A group that is not listed has none | `FossilTable` |
-| `fossil_set` | `fossil` | string | Optional. The fossil piece set | `FossilTable` |
-| `amber_weight` | `fossil` | number | Optional | `FossilTable` |
+| `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
+| `biomes` | `fossil` | object of biome groups to whole percentages | Required. Each percentage is 0 to 100. Fossil placement requires a positive percentage for the origin's group | `FossilTable` |
+| `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All six Beta files use `projectnublar:<species>` | `FossilTable` |
+| `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All six Beta files set `0.05` | `FossilTable` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value | `DinoNeedsUtils`, `Dinosaur`; until F2.4 |
 | `max_days_without_food` | `carried_over` | whole number | Required. At least 1 | `Dinosaur`; until F2.4 |
@@ -83,6 +83,21 @@ How to read the table:
 | `intelligence` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.6 |
 | `fertility_chance` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.5 |
 | `immunity` | `carried_over` | number | Required | `DinoNeedsUtils`; until M2 (no package named yet) |
+
+The fossil biome groups are `caves`, `hills`, `desert`, `badlands`, `plains`, `forest`, `taiga`, `swamp` and `river`, in priority order. The tag `projectnublar:fossil_group/none` excludes a biome from every group. Amber selection uses species whose depth overlaps the amber's period band and whose `biomes` object lists its group. If no candidate has positive weight, selection falls back to the nearest depth, breaking ties by species id.
+
+## Fossil set files
+
+Place a set at `data/<namespace>/fossil_sets/<path>.json` and refer to it with `<namespace>:<path>` in the species file's `fossil.fossil_set`. A data pack can replace a set by providing the same id. The server loads the sets and rebuilds `FossilTable` on data pack reload.
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `pieces` | list of objects | Required. Each piece name occurs once. The weights must sum to a positive number at most 2,147,483,647 |
+| `piece` | string | Required in each entry. Use the saved name in `FossilPiece` for a piece registered for this species |
+| `weight` | whole number | Required in each entry. Relative draw weight from 0 to 2,147,483,647 |
+| `quantity_max` | whole number | Required in each entry. Skeleton cluster limit from 1 to 2,147,483,647. `fossils.over_max_chance` controls rolls above the limit |
+
+Keys starting with `_` are notes at the root and inside piece entries. Other unknown keys and invalid values cause the loader to log and omit the set. `FossilTable` omits and logs species with no usable depth, no loaded set or no registered block pieces. An entry with no block for that species keeps its weight. If drawn, its position stays host stone and the table logs a warning about the entry when it rebuilds.
 
 ## Keys that are not in the files yet
 

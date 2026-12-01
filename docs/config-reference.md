@@ -58,7 +58,8 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 Notes:
 
-- Fossil veins read species depth and biome percentages from species data and piece weights and skeleton limits from fossil sets.
+- `FossilTable` joins species depth and biome percentages with piece weights and skeleton limits at data pack reload. See the [fossil set format](species-data-reference.md#fossil-set-files).
+- `fossils.qualities.<quality>.dna_yield` gives the base percentage of a genome recovered from a fossil of that quality. `fossils.special_piece_yield_multiplier` scales that yield for special pieces.
 - The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
 - The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A client uses the server's values, not its own file. A copy in a world's `serverconfig` folder overrides it for that world.
 - A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` in the server file becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
@@ -70,8 +71,9 @@ Notes:
 - `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
 - `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. Placement reads the column bounds live. After editing either bound, period length or period rarity in the common TOML, run `/reload` so worldgen uses the updated depth bands and rarity.
-- `worldgen.amber_ore` applies to new chunks only.
-- `fossils.ore_rarity` sets the number of veins per chunk before the period rarity and biome percentage apply. `fossils.vein_size` sets the number of block positions in each vein. A size of 0 places nothing.
+- `worldgen.amber_ore` applies to new chunks only. The amber placed feature checks this switch before it tries to place a vein.
+- `fossils.ore_rarity` sets the base vein attempts per chunk. Period rarity and biome percentage apply to fossil veins. Amber uses its own rate in eligible biomes. `fossils.vein_size` sets the number of candidate block positions per vein. A rarity or size of 0 places nothing for that form.
+- `fossils.qualities.<quality>.weight` selects the base quality for a fossil vein. `fossils.quality_spread.same`, `.up` and `.down` weight each block's quality relative to that base. A zero total for either roll disables fossil vein placement.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 
 ## For server owners

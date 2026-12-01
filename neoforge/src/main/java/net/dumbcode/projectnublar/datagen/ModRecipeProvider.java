@@ -7,10 +7,11 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.world.item.Items;
 
 import java.util.concurrent.CompletableFuture;
 
-/** The mod's recipes: the unincubated egg (artificial egg + test tube) and its unlock advancement. */
+/** The mod's crafting recipes and their recipe book unlocks. */
 public class ModRecipeProvider extends RecipeProvider {
     protected ModRecipeProvider(HolderLookup.Provider registries, RecipeOutput output) {
         super(registries, output);
@@ -18,6 +19,16 @@ public class ModRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
+        this.shaped(RecipeCategory.MISC, ItemInit.FOSSIL_POUCH.get())
+                .pattern(" X ")
+                .pattern("HJH")
+                .pattern("HHH")
+                .define('X', Items.STRING)
+                .define('H', Items.LEATHER)
+                .define('J', Items.CHEST)
+                .unlockedBy("has_leather", this.has(Items.LEATHER))
+                .save(this.output);
+
         UnincubatedEggRecipeBuilder.shapeless(this.items, RecipeCategory.MISC, ItemInit.UNINCUBATED_EGG.get())
                 .requires(ItemInit.ARTIFICIAL_EGG.get())
                 .requires(ItemInit.TEST_TUBE_ITEM.get())
