@@ -28,6 +28,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
@@ -36,6 +37,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
@@ -49,6 +51,9 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -71,9 +76,11 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
- * by night vision: the stone, sandstone or deepslate in front of a fossil vein is cut away, so
- * several fossil ores (host stone with a bone overlay) of one vein stand in or on the back wall
- * near the centre of the picture. No block shows the magenta and black missing texture.</li>
+ * by night vision, with the HUD hidden: the stone, sandstone or deepslate in front of a fossil
+ * vein is cut away, so several fossil ores (host stone with a bone overlay) of one vein stand in
+ * or on the back wall near the centre of the picture; some may float in the open pocket. The
+ * camera is in air (checked), and its line to the centre block first meets a fossil ore
+ * (checked). No block shows the magenta and black missing texture.</li>
  * </ul>
  */
 public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
@@ -95,6 +102,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     /** Half the side of the pocket cut in front of the vein. */
     private static final int POCKET_RADIUS = 3;
     private static final int POCKET_DEPTH = 5;
+    /** One second for anything that would fall or flow back into the pocket to show itself. */
+    private static final int POCKET_SETTLE_TICKS = 20;
     private static final int MAX_LISTED_VIOLATIONS = 20;
 
     @Override
@@ -103,6 +112,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             return;
         }
         List<WorldCount> counts = new ArrayList<>();
+        List<String> failures = new ArrayList<>();
         for (Scene scene : Scene.values()) {
             try (TestSingleplayerContext world = context.worldBuilder()
                     .setUseConsistentSettings(false)
@@ -110,14 +120,16 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     .create()) {
                 counts.add(generateAndCount(world, scene));
                 if (scene == Scene.DESERT) {
-                    photographVein(context, world, counts.getLast());
+                    String pictureProblem = photographVein(context, world, counts.getLast());
+                    if (pictureProblem != null) {
+                        failures.add(scene.label + " picture: " + pictureProblem);
+                    }
                 }
             }
         }
         Path root = context.computeOnClient(
                 client -> repositoryRoot(client.gameDirectory.toPath()));
         writeReport(root.resolve("build/playtest/F1.1/ore-amount.txt"), counts);
-        List<String> failures = new ArrayList<>();
         for (WorldCount count : counts) {
             failures.addAll(count.violations());
         }
@@ -231,12 +243,17 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
 
     // --- The desert picture --------------------------------------------------------------------
 
-    private static void photographVein(ClientGameTestContext context, TestSingleplayerContext world,
-                                       WorldCount desert) {
+    /**
+     * Opens a pocket in front of the densest desert vein and photographs it. Returns why the
+     * picture could not show the vein, or null once it is taken; the report is written either way.
+     */
+    private static @Nullable String photographVein(ClientGameTestContext context,
+                                                   TestSingleplayerContext world,
+                                                   WorldCount desert) {
         BlockPos vein = desert.showcase();
         if (vein == null) {
             // The desert check already fails on zero fossils; there is nothing to show.
-            return;
+            return null;
         }
         world.getServer().runOnServer(server -> {
             cutPocket(server.overworld(), vein);
@@ -251,30 +268,89 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         double z = vein.getZ() - POCKET_DEPTH + 0.5D;
         double feetY = vein.getY() + 0.5D - eyeHeight;
         world.getServer().runCommand(String.format(Locale.ROOT,
-                "tp @p %.2f %.2f %.2f facing %.2f %.2f %.2f", x, feetY, z, x,
-                vein.getY() + 0.5D, vein.getZ() + 0.5D));
+                "execute anchored eyes run tp @p %.2f %.2f %.2f facing %.2f %.2f %.2f", x, feetY,
+                z, x, vein.getY() + 0.5D, vein.getZ() + 0.5D));
+        context.waitTicks(POCKET_SETTLE_TICKS);
+        String refilled = world.getServer().computeOnServer(
+                server -> pocketProblem(server.overworld(), vein));
+        if (refilled != null) {
+            return refilled;
+        }
         world.getConnection().waitForClientboundPackets();
         world.getConnection().waitForChunksRender();
         context.waitTicks(2);
-        boolean shown = context.computeOnClient(client -> client.level.getBlockState(vein)
-                .getBlock() instanceof FossilBlock);
-        require(shown, "The client does not show the desert fossil at " + vein);
-        ClientGameTestScreenshots.capture(context, "f1_1_desert_exposed_vein");
+        String blocked = context.computeOnClient(client -> viewProblem(client, vein));
+        if (blocked != null) {
+            return blocked;
+        }
+        setHudHidden(context, true);
+        try {
+            ClientGameTestScreenshots.capture(context, "f1_1_desert_exposed_vein");
+        } finally {
+            setHudHidden(context, false);
+        }
+        return null;
     }
 
     /**
      * Clears every block that is not a fossil ore in a box that runs from the vein's own layer
-     * {@value #POCKET_DEPTH} blocks to the north, so the vein faces an open pocket.
+     * {@value #POCKET_DEPTH} blocks to the north, so the vein faces an open pocket. The flags
+     * send the change to the client but skip the neighbours' shape updates, so no sand or gravel
+     * starts to fall and no fluid starts to flow into the pocket.
      */
     private static void cutPocket(ServerLevel level, BlockPos vein) {
         BlockState air = Blocks.AIR.defaultBlockState();
-        for (BlockPos pos : BlockPos.betweenClosed(
-                vein.offset(-POCKET_RADIUS, -POCKET_RADIUS, -POCKET_DEPTH),
-                vein.offset(POCKET_RADIUS, POCKET_RADIUS, -1))) {
+        for (BlockPos pos : pocket(vein)) {
             if (!(level.getBlockState(pos).getBlock() instanceof FossilBlock)) {
-                level.setBlock(pos, air, Block.UPDATE_CLIENTS);
+                level.setBlock(pos, air, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
+    }
+
+    private static Iterable<BlockPos> pocket(BlockPos vein) {
+        return BlockPos.betweenClosed(vein.offset(-POCKET_RADIUS, -POCKET_RADIUS, -POCKET_DEPTH),
+                vein.offset(POCKET_RADIUS, POCKET_RADIUS, -1));
+    }
+
+    /** Names a block other than air or fossil ore that came back into the pocket, or null. */
+    private static @Nullable String pocketProblem(ServerLevel level, BlockPos vein) {
+        for (BlockPos pos : pocket(vein)) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && !(state.getBlock() instanceof FossilBlock)) {
+                return "the pocket in front of the vein at " + vein + " holds " + state + " at "
+                        + pos.immutable() + " after " + POCKET_SETTLE_TICKS + " ticks";
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Says why the camera cannot see the vein, or null when it sits in air and its line to the
+     * vein first meets a fossil ore.
+     */
+    private static @Nullable String viewProblem(Minecraft client, BlockPos vein) {
+        Vec3 eye = client.player.getEyePosition();
+        BlockState atEye = client.level.getBlockState(BlockPos.containing(eye));
+        if (!atEye.isAir()) {
+            return "the camera at " + eye + " is inside " + atEye;
+        }
+        BlockHitResult hit = client.level.clip(new ClipContext(eye, Vec3.atCenterOf(vein),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, client.player));
+        BlockState first = client.level.getBlockState(hit.getBlockPos());
+        if (hit.getType() != HitResult.Type.BLOCK || !(first.getBlock() instanceof FossilBlock)) {
+            return "the line from the camera to the vein at " + vein + " first meets " + first
+                    + " at " + hit.getBlockPos();
+        }
+        return null;
+    }
+
+    private static void setHudHidden(ClientGameTestContext context, boolean hidden) {
+        context.runOnClient(client -> {
+            if (client.gui.hud.isHidden() != hidden) {
+                client.gui.hud.toggle();
+            }
+        });
+        context.waitTicks(1);
     }
 
     // --- The report ----------------------------------------------------------------------------

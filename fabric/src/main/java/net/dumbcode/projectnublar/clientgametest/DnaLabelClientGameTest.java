@@ -33,9 +33,13 @@ import net.minecraft.world.item.ItemStack;
  * "34.5% DNA" and "Identified", in that order; the amber tube's name and lines never name the
  * Velociraptor, and its lines show "Unknown species", "34.5% DNA" and "Unidentified".
  *
+ * <p>Each picture shows the item near the centre over the blurred, daytime flat world (the plain
+ * screen keeps the world behind it). The game places the tooltip box: to the right of the item,
+ * or to its left when the box would not fit on the right (the long fossil tooltip does that).
+ *
  * <ul>
- * <li>{@code f1_1_tooltip_fossil.png} shows one bone item near the centre of a dark screen with
- * a tooltip box beside it. The box reads, top to bottom: the name "Common Tyrannosaurus Rex
+ * <li>{@code f1_1_tooltip_fossil.png} shows one bone item with the tooltip box next to it. The
+ * box reads, top to bottom: the name "Common Tyrannosaurus Rex
  * Skull Fossil" in green, then "Tyrannosaurus Rex", "Skull", "Common", "Desert" and
  * "DNA yield: 15%" (Common 10 % times 1.5 for a special piece, at the default config). No line
  * says "Identified", "Unidentified" or "Full".</li>

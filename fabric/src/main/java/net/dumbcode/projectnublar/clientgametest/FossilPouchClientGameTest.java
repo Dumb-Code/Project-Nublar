@@ -83,8 +83,9 @@ import org.jetbrains.annotations.Nullable;
  * with 15, a neck bone with 4 and an orange amber piece with 2. The rest of the pouch is empty.
  * The cursor holds nothing.</li>
  * <li>{@code f1_1_inventory_pouch_sprite.png} shows the vanilla survival inventory. The hotbar
- * (bottom row) holds, left to right, a diamond pickaxe, the fossil pouch (a 16 by 16 brown
- * leather pouch, not the vanilla bundle), a stick, leather and a vanilla bundle. The pouch
+ * (bottom row) holds, left to right, a diamond pickaxe, the fossil pouch (a 16 by 16 sage,
+ * grey-green pouch with a brown strap and a tan mark: the lead's pick Pouch D, not the vanilla
+ * bundle), a stick, leather and a vanilla bundle. The pouch
  * sprite sits at the same size and style as the vanilla items beside it and shows no magenta and
  * black missing texture.</li>
  * </ul>
@@ -244,13 +245,13 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
         // Walk onto the drop, as a player picks it up.
         world.getServer().runCommand("execute as @p at @s run tp @s"
                 + " @e[type=minecraft:item,sort=nearest,limit=1]");
-        world.getServer().waitFor(server -> drops(server.overworld()).isEmpty(),
-                PICKUP_TIMEOUT_TICKS);
+        world.getServer().waitFor(server -> !hasDrops(server.overworld()), PICKUP_TIMEOUT_TICKS);
         standAtStart(world);
     }
 
-    private static List<? extends Entity> drops(ServerLevel level) {
-        return level.getEntities(EntityTypes.ITEM, new AABB(ORE).inflate(4D), Entity::isAlive);
+    private static boolean hasDrops(ServerLevel level) {
+        return !level.getEntities(EntityTypes.ITEM, new AABB(ORE).inflate(4D), Entity::isAlive)
+                .isEmpty();
     }
 
     // --- A click in the open pouch screen puts a fossil or amber in, never a stick ---------
@@ -500,21 +501,21 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
 
     private static void clickPouchSlot(ClientGameTestContext context,
                                        TestSingleplayerContext world, int pouchSlot) {
-        click(context, world, pouchSlot, LEFT_BUTTON, true);
+        click(context, world, new MenuSlot(Area.POUCH, pouchSlot), LEFT_BUTTON);
     }
 
     private static void clickInventory(ClientGameTestContext context,
                                        TestSingleplayerContext world, int inventorySlot,
                                        int button) {
-        click(context, world, inventorySlot, button, false);
+        click(context, world, new MenuSlot(Area.INVENTORY, inventorySlot), button);
     }
 
     /** Clicks a slot of the open menu as a mouse click on it does. */
     private static void click(ClientGameTestContext context, TestSingleplayerContext world,
-                              int containerSlot, int button, boolean inPouch) {
+                              MenuSlot target, int button) {
         context.runOnClient(client -> {
             AbstractContainerMenu menu = client.player.containerMenu;
-            int index = menuIndex(menu, client.player.getInventory(), containerSlot, inPouch);
+            int index = menuIndex(menu, client.player.getInventory(), target);
             client.gameMode.handleContainerInput(menu.containerId, index, button,
                     ContainerInput.PICKUP, client.player);
         });
@@ -523,17 +524,16 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
         context.waitTicks(1);
     }
 
-    private static int menuIndex(AbstractContainerMenu menu, Inventory inventory, int slot,
-                                 boolean inPouch) {
+    private static int menuIndex(AbstractContainerMenu menu, Inventory inventory,
+                                 MenuSlot target) {
         for (int index = 0; index < menu.slots.size(); index++) {
             Slot candidate = menu.slots.get(index);
-            boolean isInventory = candidate.container == inventory;
-            if (isInventory != inPouch && candidate.getContainerSlot() == slot) {
+            Area area = candidate.container == inventory ? Area.INVENTORY : Area.POUCH;
+            if (area == target.area() && candidate.getContainerSlot() == target.slot()) {
                 return index;
             }
         }
-        throw new IllegalStateException("The open menu has no " + (inPouch ? "pouch" : "inventory")
-                + " slot " + slot);
+        throw new IllegalStateException("The open menu has no " + target);
     }
 
     private static void moveCursorAway(ClientGameTestContext context) {
@@ -551,5 +551,14 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
         if (!passed) {
             throw new IllegalStateException(message);
         }
+    }
+
+    /** Where a menu slot keeps its item: the open pouch, or the player's inventory. */
+    private enum Area {
+        POUCH, INVENTORY
+    }
+
+    /** A slot of the open menu, by its area and its index in that area's container. */
+    private record MenuSlot(Area area, int slot) {
     }
 }
