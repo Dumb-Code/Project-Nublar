@@ -109,7 +109,9 @@ public class MachinePartItem extends Item {
 
     private static CollisionContext collisionContext(UseOnContext context) {
         Player player = context.getPlayer();
-        return player == null ? CollisionContext.empty() : CollisionContext.placementContext(player);
+        return player == null
+                ? CollisionContext.empty()
+                : CollisionContext.placementContext(player);
     }
 
     /** Plays the block's place sound to every player, with vanilla {@code BlockItem}'s volume. */

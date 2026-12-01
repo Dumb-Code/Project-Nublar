@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -43,9 +42,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * A use, with an item or with an empty hand, goes to the master ({@link MachineBlock}), so it
  * also opens the master's menu. Removing this cell removes the master, and the master removes the
- * other cells. A cell whose master is gone (a command or a world edit removed
- * it) removes itself, with no drop, at its next shape update or use. A cell with no master, or a
- * cell index outside its machine's footprint, has a full cube shape.
+ * other cells. A cell whose master is gone (a command or a world edit removed it, see
+ * {@link #isMasterGone}) removes itself, with no drop, at its next shape update or use. A cell
+ * whose master cell is in a chunk that is not loaded stays and does nothing until that chunk
+ * loads. A cell with no master found, or a cell index outside its machine's footprint, has a full
+ * cube shape.
  */
 public class MachinePartBlock extends BaseEntityBlock {
     /** The facing of the cell's machine. */
@@ -65,8 +66,6 @@ public class MachinePartBlock extends BaseEntityBlock {
     private final MachineDefinition definition;
     private final MachineShapes shapes;
     private final Supplier<? extends MachineRegistration<?>> registration;
-    /** Each cell's offset from the master, turned to each facing. */
-    private final Vec3i[] cellOffsets;
 
     /**
      * Makes the part block of one machine; {@link MachineRegistration#register} calls this.
@@ -82,7 +81,6 @@ public class MachinePartBlock extends BaseEntityBlock {
         this.definition = Objects.requireNonNull(definition, "definition");
         this.shapes = Objects.requireNonNull(shapes, "shapes");
         this.registration = Objects.requireNonNull(registration, "registration");
-        this.cellOffsets = MachineBlock.turnedCellOffsets(definition);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(CELL, 1));
@@ -94,8 +92,9 @@ public class MachinePartBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns where this cell's master cell stands, worked out from the cell's facing and index.
-     * The master may be missing; {@link MachineBlock#findMaster} checks it.
+     * Returns where this cell's master cell stands, worked out from the cell's facing and index
+     * with the machine's one turned-offset table ({@link MachineShapes#turnedCellOffset}). The
+     * master may be missing; {@link MachineBlock#findMaster} checks it.
      *
      * @param state this block's state at {@code pos}
      * @param pos   the cell's position
@@ -103,13 +102,8 @@ public class MachinePartBlock extends BaseEntityBlock {
      * @throws IndexOutOfBoundsException when the state's cell index is outside the footprint
      */
     public BlockPos masterPos(BlockState state, BlockPos pos) {
-        int cell = state.getValue(CELL);
-        if (!isInFootprint(state)) {
-            throw new IndexOutOfBoundsException("machine " + this.definition.name() + ": cell "
-                    + cell + " is not one of its " + this.definition.cellCount() + " cells");
-        }
-        return pos.subtract(this.cellOffsets[
-                MachineBlock.offsetIndex(this.definition, state.getValue(FACING), cell)]);
+        return pos.subtract(
+                this.shapes.turnedCellOffset(state.getValue(FACING), state.getValue(CELL)));
     }
 
     /** Returns true when the state's cell index is inside its machine's footprint. */
@@ -121,21 +115,49 @@ public class MachinePartBlock extends BaseEntityBlock {
      * Returns the block state of this cell's master. It never loads a chunk.
      *
      * @return the master's state when the master cell is loaded and holds this machine's master
-     *         with the same facing; else null
+     *         with the same facing; null when the master cell's chunk is not loaded or the master
+     *         is gone, which {@link #isMasterGone} tells apart
      */
     @Nullable BlockState findMasterState(BlockGetter level, BlockPos pos, BlockState state) {
         if (!isInFootprint(state)) {
             return null;
         }
         BlockPos masterPos = masterPos(state, pos);
-        if (level instanceof Level world && !world.isLoaded(masterPos)) {
+        if (!isLoaded(level, masterPos)) {
             return null;
         }
         BlockState master = level.getBlockState(masterPos);
-        boolean isMaster = master.getBlock() instanceof MachineBlock machine
+        return holdsMaster(master, state) ? master : null;
+    }
+
+    /**
+     * Returns true when this cell's master is gone for good, so the cell may remove itself: the
+     * cell index is outside the footprint, or the master cell is loaded and holds no master of
+     * this machine with the same facing. A master cell in a chunk that is not loaded is not gone
+     * (the master may stand there): this returns false. It never loads a chunk.
+     *
+     * @param level the level, or any block getter
+     * @param pos   the cell's position
+     * @param state this block's state at {@code pos}
+     * @return true when the master is gone; false when it stands or its chunk is not loaded
+     */
+    public boolean isMasterGone(BlockGetter level, BlockPos pos, BlockState state) {
+        if (!isInFootprint(state)) {
+            return true;
+        }
+        BlockPos masterPos = masterPos(state, pos);
+        return isLoaded(level, masterPos) && !holdsMaster(level.getBlockState(masterPos), state);
+    }
+
+    /** Returns false only for a level whose chunk at {@code pos} is not loaded. */
+    private static boolean isLoaded(BlockGetter level, BlockPos pos) {
+        return !(level instanceof Level world) || world.isLoaded(pos);
+    }
+
+    private boolean holdsMaster(BlockState candidate, BlockState partState) {
+        return candidate.getBlock() instanceof MachineBlock machine
                 && machine.definition() == this.definition
-                && master.getValue(MachineBlock.FACING) == state.getValue(FACING);
-        return isMaster ? master : null;
+                && candidate.getValue(MachineBlock.FACING) == partState.getValue(FACING);
     }
 
     @Override
@@ -172,41 +194,56 @@ public class MachinePartBlock extends BaseEntityBlock {
                 master.getValue(MachineBlock.FACING), state.getValue(CELL));
     }
 
-    /** Turns the cell to air when its master is gone (T2); the air then drops nothing. */
+    /**
+     * Turns the cell to air when its master is gone (T2); the air then drops nothing. A master
+     * cell in a chunk that is not loaded keeps the cell.
+     */
     @Override
     protected BlockState updateShape(BlockState state, LevelReader level,
             ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos,
             BlockState neighborState, RandomSource random) {
-        return findMasterState(level, pos, state) == null ? Blocks.AIR.defaultBlockState() : state;
+        return isMasterGone(level, pos, state) ? Blocks.AIR.defaultBlockState() : state;
     }
 
-    /** Sends the use to the master; a cell with no master removes itself instead (T2). */
+    /**
+     * Sends the use to the master. A cell whose master is gone removes itself instead (T2); a
+     * cell whose master cell is not loaded does nothing.
+     */
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level,
             BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         BlockState master = findMasterState(level, pos, state);
         if (master == null) {
-            return removeOrphan(level, pos, player);
+            return useWithNoMaster(state, level, pos, player);
         }
         return ((MachineBlock) master.getBlock()).useOnMaster(hand, master, level, player);
     }
 
     /**
      * Opens the master's menu: vanilla calls this cell's own empty-hand use, so it forwards it. A
-     * cell with no master removes itself instead (T2).
+     * cell whose master is gone removes itself instead (T2); a cell whose master cell is not
+     * loaded does nothing.
      */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             Player player, BlockHitResult hit) {
         BlockState master = findMasterState(level, pos, state);
         if (master == null) {
-            return removeOrphan(level, pos, player);
+            return useWithNoMaster(state, level, pos, player);
         }
         return ((MachineBlock) master.getBlock()).openOnMaster(master, level,
                 masterPos(state, pos), player);
     }
 
-    private static InteractionResult removeOrphan(Level level, BlockPos pos, Player player) {
+    /**
+     * Removes the cell when its master is gone and returns {@code SUCCESS}; returns {@code PASS}
+     * and changes nothing when the master cell's chunk is not loaded.
+     */
+    private InteractionResult useWithNoMaster(BlockState state, Level level, BlockPos pos,
+            Player player) {
+        if (!isMasterGone(level, pos, state)) {
+            return InteractionResult.PASS;
+        }
         if (!level.isClientSide()) {
             level.destroyBlock(pos, false, player);
         }

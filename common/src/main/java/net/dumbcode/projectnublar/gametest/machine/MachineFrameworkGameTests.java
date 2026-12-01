@@ -117,8 +117,9 @@ public final class MachineFrameworkGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(baseItem()));
         use(helper, player, ground, Direction.UP);
         assertParts(helper, master, 1);
-        helper.assertTrue(helper.getBlockState(upper).getBlock() instanceof MachinePartBlock,
-                "the base placed no part cell above the master, found " + helper.getBlockState(upper));
+        BlockState upperState = helper.getBlockState(upper);
+        helper.assertTrue(upperState.getBlock() instanceof MachinePartBlock,
+                "the base placed no part cell above the master, found " + upperState);
         helper.assertValueEqual(helper.getBlockState(upper).getValue(MachinePartBlock.CELL), 1,
                 "the cell index of the upper cell");
 
@@ -240,7 +241,8 @@ public final class MachineFrameworkGameTests {
 
         assertMachineGone(helper, first);
         assertParts(helper, second, 3);
-        helper.assertTrue(helper.getBlockState(second.above()).getBlock() instanceof MachinePartBlock,
+        Block neighbourUpper = helper.getBlockState(second.above()).getBlock();
+        helper.assertTrue(neighbourUpper instanceof MachinePartBlock,
                 "the neighbour lost its upper cell");
         helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(second)) == neighbour,
                 "the neighbour's block entity was replaced");

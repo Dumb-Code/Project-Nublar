@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * client thread starts; read-only after that. So the map needs no lock.
  */
 public final class MachineDefinitions {
-    private static final Map<String, MachineRegistration<?>> BY_NAME = new LinkedHashMap<>();
+    private static final Map<String, MachineRegistration<?>> byName = new LinkedHashMap<>();
 
     private MachineDefinitions() {
         throw new AssertionError("No instances");
@@ -28,12 +28,12 @@ public final class MachineDefinitions {
      * @return the registration, or null when no machine has that name
      */
     public static @Nullable MachineRegistration<?> get(String name) {
-        return BY_NAME.get(name);
+        return byName.get(name);
     }
 
     /** Returns every registered machine, in registration order, as an unmodifiable view. */
     public static Collection<MachineRegistration<?>> all() {
-        return Collections.unmodifiableCollection(BY_NAME.values());
+        return Collections.unmodifiableCollection(byName.values());
     }
 
     /**
@@ -42,8 +42,9 @@ public final class MachineDefinitions {
      * @throws IllegalStateException when a machine of the same name is already registered
      */
     static void add(MachineRegistration<?> registration) {
+        Objects.requireNonNull(registration, "registration");
         String name = registration.definition().name();
-        MachineRegistration<?> old = BY_NAME.putIfAbsent(name, Objects.requireNonNull(registration));
+        MachineRegistration<?> old = byName.putIfAbsent(name, registration);
         if (old != null) {
             throw new IllegalStateException("machine " + name + " is already registered");
         }

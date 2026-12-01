@@ -10,9 +10,12 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * The collision and outline shapes of one machine, cell by cell. Each cell's shape is the union
- * of the placed parts' shapes, turned to the machine's facing and moved to the cell, so the shape
- * follows the placed parts. One instance serves one machine block.
+ * The collision and outline shapes of one machine, cell by cell, and the one table of where each
+ * cell stands for each facing. Each cell's shape is the union of the placed parts' shapes, turned
+ * to the machine's facing and moved to the cell, so the shape follows the placed parts. One
+ * instance serves one machine: its master block and its part block share it, so the shapes and
+ * the blocks that place, find and remove cells use the same turned offsets
+ * ({@link #turnedCellOffset}).
  * <p>
  * Part shapes are in master-local space for a machine that faces north: counter-clockwise of the
  * facing (where the columns go) is -x and the back (where the depth goes) is +z. A shape turns
@@ -21,7 +24,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * moves by minus that offset.
  * <p>
  * Thread-safe: worldgen, server and render threads may call {@link #cellShape} at the same time.
- * The results are kept in a {@link ConcurrentHashMap}; each is built once and then shared.
+ * The results are kept in a {@link ConcurrentHashMap}; each is built once and then shared. The
+ * turned offsets are built in the constructor and never change.
  */
 public final class MachineShapes {
     /** The number of horizontal facings, the facings a machine can have. */
@@ -33,14 +37,54 @@ public final class MachineShapes {
      * immutable.
      */
     private final Map<Integer, List<VoxelShape>> shapesByPlacedMask = new ConcurrentHashMap<>();
+    /** Each cell's offset from the master, turned to each facing, at {@link #index}. */
+    private final Vec3i[] turnedOffsets;
 
     /**
-     * Makes the shapes of one machine. Nothing is built until a shape is asked for.
+     * Makes the shapes of one machine. It builds the turned cell offsets at once; no shape is built
+     * until one is asked for.
      *
      * @param definition the machine's definition
      */
     public MachineShapes(MachineDefinition definition) {
         this.definition = Objects.requireNonNull(definition, "definition");
+        this.turnedOffsets = turnOffsets(definition);
+    }
+
+    /**
+     * Returns where a cell stands from the master cell, in blocks, for a machine that faces
+     * {@code facing}: the definition's cell offset ({@link MachineDefinition#cellOffset}) with its
+     * columns turned to the counter-clockwise side of the facing and its depth to the back, as
+     * {@code MultiBlockItem} places a multiblock. The master's position plus this offset is the
+     * cell's position.
+     *
+     * @param facing the machine's facing, a horizontal direction
+     * @param cell   the cell index, from 0 (the master) to the definition's
+     *               {@code cellCount() - 1}
+     * @return the turned offset; {@link Vec3i#ZERO} for cell 0
+     * @throws IllegalArgumentException  if {@code facing} is up or down
+     * @throws IndexOutOfBoundsException if the cell is not in the footprint
+     */
+    public Vec3i turnedCellOffset(Direction facing, int cell) {
+        checkFacingAndCell(facing, cell);
+        return this.turnedOffsets[index(facing, cell, this.definition.cellCount())];
+    }
+
+    private static Vec3i[] turnOffsets(MachineDefinition definition) {
+        int cellCount = definition.cellCount();
+        Vec3i[] offsets = new Vec3i[FACINGS * cellCount];
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            Direction side = facing.getCounterClockWise();
+            Direction back = facing.getOpposite();
+            for (int cell = 0; cell < cellCount; cell++) {
+                Vec3i offset = definition.cellOffset(cell);
+                offsets[index(facing, cell, cellCount)] = new Vec3i(
+                        side.getStepX() * offset.getX() + back.getStepX() * offset.getZ(),
+                        offset.getY(),
+                        side.getStepZ() * offset.getX() + back.getStepZ() * offset.getZ());
+            }
+        }
+        return offsets;
     }
 
     /**
@@ -58,6 +102,18 @@ public final class MachineShapes {
      * @throws IndexOutOfBoundsException if the cell is not in the footprint
      */
     public VoxelShape cellShape(int partsMask, Direction facing, int cell) {
+        checkFacingAndCell(facing, cell);
+        int placedMask = partsMask & this.definition.fullPartsMask();
+        // The key is at most 31 (5 part bits), so boxing it returns a cached Integer and
+        // allocates nothing (JLS 5.1.7): this method runs in collision and render paths.
+        List<VoxelShape> shapes = this.shapesByPlacedMask.get(placedMask);
+        if (shapes == null) {
+            shapes = this.shapesByPlacedMask.computeIfAbsent(placedMask, this::buildShapes);
+        }
+        return shapes.get(index(facing, cell, this.definition.cellCount()));
+    }
+
+    private void checkFacingAndCell(Direction facing, int cell) {
         if (facing.getAxis() == Direction.Axis.Y) {
             throw new IllegalArgumentException("machine " + this.definition.name() + ": facing "
                     + facing + " is not horizontal");
@@ -67,17 +123,9 @@ public final class MachineShapes {
             throw new IndexOutOfBoundsException("machine " + this.definition.name() + ": cell "
                     + cell + " is not one of its " + cellCount + " cells");
         }
-        int placedMask = partsMask & this.definition.fullPartsMask();
-        // The key is at most 31 (5 part bits), so boxing it returns a cached Integer and
-        // allocates nothing (JLS 5.1.7): this method runs in collision and render paths.
-        List<VoxelShape> shapes = this.shapesByPlacedMask.get(placedMask);
-        if (shapes == null) {
-            shapes = this.shapesByPlacedMask.computeIfAbsent(placedMask, this::buildShapes);
-        }
-        return shapes.get(index(facing, cell, cellCount));
     }
 
-    /** Returns where a facing's cell sits in a list of {@link #buildShapes}. */
+    /** Returns where a facing's cell sits in the offset table and in a shape list. */
     private static int index(Direction facing, int cell, int cellCount) {
         return facing.get2DDataValue() * cellCount + cell;
     }
@@ -108,11 +156,7 @@ public final class MachineShapes {
 
     /** Moves a shape that is turned to {@code facing} by minus the cell's turned offset. */
     private VoxelShape moveToCell(VoxelShape shape, Direction facing, int cell) {
-        Vec3i offset = this.definition.cellOffset(cell);
-        Direction side = facing.getCounterClockWise();
-        Direction back = facing.getOpposite();
-        int x = side.getStepX() * offset.getX() + back.getStepX() * offset.getZ();
-        int z = side.getStepZ() * offset.getX() + back.getStepZ() * offset.getZ();
-        return shape.move(-x, -offset.getY(), -z);
+        Vec3i offset = this.turnedOffsets[index(facing, cell, this.definition.cellCount())];
+        return shape.move(-offset.getX(), -offset.getY(), -offset.getZ());
     }
 }

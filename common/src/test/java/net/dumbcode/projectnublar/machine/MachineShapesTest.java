@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -158,5 +159,22 @@ class MachineShapesTest {
         MachineShapes shapes = twoHighMachine();
         assertThrows(IllegalArgumentException.class,
                 () -> shapes.cellShape(BASE, Direction.UP, 0));
+    }
+
+    /**
+     * The one turned-offset table that places, finds and removes cells. Expected values come from
+     * {@code MultiBlockItem}'s placing loop, not from the code under test: facing east, the
+     * columns go counter-clockwise (north, -z) and the depth goes to the back (west, -x).
+     */
+    @Test
+    void anEastFacingSecondColumnIsOneBlockNorth() {
+        MachineShapes shapes = wideMachine(Shapes.box(0, 0, 0, 1, 1, 1));
+        assertEquals(Vec3i.ZERO, shapes.turnedCellOffset(Direction.EAST, 0), "master");
+        assertEquals(new Vec3i(0, 0, -1), shapes.turnedCellOffset(Direction.EAST, 1),
+                "column 1");
+        assertEquals(new Vec3i(-1, 0, 0), shapes.turnedCellOffset(Direction.EAST, 2),
+                "depth 1");
+        assertEquals(new Vec3i(-1, 0, -1), shapes.turnedCellOffset(Direction.EAST, 3),
+                "column 1, depth 1");
     }
 }

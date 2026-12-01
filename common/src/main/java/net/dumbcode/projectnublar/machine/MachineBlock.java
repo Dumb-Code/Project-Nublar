@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -71,8 +70,6 @@ public class MachineBlock extends BaseEntityBlock {
      */
     private static final MapCodec<MachineBlock> CODEC = Codec.STRING.fieldOf("machine")
             .flatXmap(MachineBlock::byName, block -> DataResult.success(block.definition.name()));
-    /** The number of horizontal facings, the facings a machine can have. */
-    private static final int FACINGS = 4;
     /** The flags of the first teardown pass: tell clients, but update no neighbour yet. */
     private static final int SILENT_REMOVAL_FLAGS =
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -80,8 +77,6 @@ public class MachineBlock extends BaseEntityBlock {
     private final MachineDefinition definition;
     private final MachineShapes shapes;
     private final Supplier<? extends MachineRegistration<?>> registration;
-    /** Each cell's offset from the master, turned to each facing, at {@link #offsetIndex}. */
-    private final Vec3i[] cellOffsets;
 
     /**
      * Makes the master block of one machine; {@link MachineRegistration#register} calls this.
@@ -97,7 +92,6 @@ public class MachineBlock extends BaseEntityBlock {
         this.definition = Objects.requireNonNull(definition, "definition");
         this.shapes = Objects.requireNonNull(shapes, "shapes");
         this.registration = Objects.requireNonNull(registration, "registration");
-        this.cellOffsets = turnedCellOffsets(definition);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(PARTS, 1)
@@ -115,14 +109,18 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Finds the master cell of the machine that a cell belongs to. It never loads a chunk: a
-     * master cell in an unloaded chunk counts as missing.
+     * Finds the master cell of the machine that a cell belongs to. It never loads a chunk.
+     * <p>
+     * A null result has two causes: the master cell's chunk is not loaded (the master may stand
+     * there), or the master is gone. Code that offers nothing without a master (storage, a menu)
+     * treats both the same. Code that would remove a part cell must remove it only when
+     * {@link MachinePartBlock#isMasterGone} is true.
      *
      * @param level the level, or any block getter
      * @param pos   the cell's position
      * @param state the block state at {@code pos}
-     * @return {@code pos} for a master cell; for a part cell, its master cell when that cell holds
-     *         this machine's master with the same facing; else null
+     * @return {@code pos} for a master cell; for a part cell, its master cell when that cell is
+     *         loaded and holds this machine's master with the same facing; else null
      */
     public static @Nullable BlockPos findMaster(BlockGetter level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof MachineBlock) {
@@ -136,41 +134,15 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
-     * Returns where a cell of a machine stands.
+     * Returns where a cell of a machine stands, from the machine's one turned-offset table
+     * ({@link MachineShapes#turnedCellOffset}).
      *
      * @param masterPos the master cell
      * @param facing    the machine's facing
      * @param cell      the cell index, from 0 to the definition's {@code cellCount() - 1}
      */
     BlockPos cellPos(BlockPos masterPos, Direction facing, int cell) {
-        return masterPos.offset(this.cellOffsets[offsetIndex(this.definition, facing, cell)]);
-    }
-
-    /**
-     * Returns each cell's offset from the master, turned to each facing: x counts columns to the
-     * counter-clockwise side of the facing and z counts cells to the back, as
-     * {@link MachineDefinition#cellOffset} says.
-     */
-    static Vec3i[] turnedCellOffsets(MachineDefinition definition) {
-        int cellCount = definition.cellCount();
-        Vec3i[] offsets = new Vec3i[FACINGS * cellCount];
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
-            Direction side = facing.getCounterClockWise();
-            Direction back = facing.getOpposite();
-            for (int cell = 0; cell < cellCount; cell++) {
-                Vec3i offset = definition.cellOffset(cell);
-                offsets[offsetIndex(definition, facing, cell)] = new Vec3i(
-                        side.getStepX() * offset.getX() + back.getStepX() * offset.getZ(),
-                        offset.getY(),
-                        side.getStepZ() * offset.getX() + back.getStepZ() * offset.getZ());
-            }
-        }
-        return offsets;
-    }
-
-    /** Returns where a facing's cell sits in the array of {@link #turnedCellOffsets}. */
-    static int offsetIndex(MachineDefinition definition, Direction facing, int cell) {
-        return facing.get2DDataValue() * definition.cellCount() + cell;
+        return masterPos.offset(this.shapes.turnedCellOffset(facing, cell));
     }
 
     @Override
