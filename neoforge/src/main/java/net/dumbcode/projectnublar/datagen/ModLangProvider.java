@@ -3,10 +3,13 @@ package net.dumbcode.projectnublar.datagen;
 import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
@@ -45,18 +48,41 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup." + Constants.MODID +".misc", "Project Nublar: Misc");
         add("itemGroup." + Constants.MODID +".dna", "Project Nublar: DNA");
         add("itemGroup." + Constants.MODID +".egg", "Project Nublar: Eggs");
-        add("item." + Constants.MODID + ".fossil", "%1$s %2$s Fossil");
+        add("item." + Constants.MODID + ".fossil", "%1$s %2$s %3$s Fossil");
+        add("item.projectnublar.fossil_plain", "Fossil");
+        add("tooltip.projectnublar.dna_yield", "DNA yield: %s%%");
         add("item." + Constants.MODID + ".incubated_egg", "Incubated %1$s Egg");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
         add("quality." + Constants.MODID + ".poor", "Poor");
         add("quality." + Constants.MODID + ".common", "Common");
         add("quality." + Constants.MODID + ".pristine", "Pristine");
-        for (FossilPiece piece : FossilPieces.all()) {
-            add("piece." + Constants.MODID + "." + piece.name(), checkReplace(piece));
+        for (FossilPiece piece : FossilPiece.values()) {
+            add("piece." + Constants.MODID + "." + piece.getSerializedName(), checkReplace(piece));
         }
-        add("item." + Constants.MODID + ".fossil_ore", "%1$s %2$s");
-        add("item." + Constants.MODID + ".amber", "%1$s Amber");
+        add("item.projectnublar.fossil_ore", "%1$s %2$s %3$s Fossil Ore");
+        for (BiomeGroup group : BiomeGroup.values()) {
+            String name = group.getSerializedName();
+            add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
+        }
+        add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
+        add(ItemInit.AMBER_ITEM.get(), "Amber");
+        add("tooltip.projectnublar.unknown_species", "Unknown species");
+        for (var entity : EntityInit.ENTITIES) {
+            for (FossilBase base : FossilBase.values()) {
+                FossilBlock ore = FossilBlocks.fossil(entity.getId(), base);
+                if (ore != null) {
+                    String prefix = base == FossilBase.STONE ? ""
+                            : StringUtils.capitalize(base.getName()) + " ";
+                    add(ore, prefix + checkReplace(entity) + " Fossil Ore");
+                }
+            }
+        }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
+        add("tooltip.projectnublar.dna_percent", "%s%% DNA");
+        add("dna_state.projectnublar.unidentified", "Unidentified");
+        add("dna_state.projectnublar.identified", "Identified");
+        add("dna_state.projectnublar.full", "Full");
+        add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
         add("container." + Constants.MODID + ".processor", "Fossil Processor");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");
@@ -111,6 +137,14 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
+            addBlock(entry, "Amber Ore");
+            return;
+        }
+        if (entry.get() instanceof FossilBlock) {
+            // The ore names are generated with the entity translations.
+            return;
+        }
         addBlock(entry, checkReplace(entry));
     }
 

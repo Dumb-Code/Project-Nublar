@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 
 /**
  * The checks of a species file that its codec does not make (engineering backlog M0.B00
@@ -26,10 +27,11 @@ public final class SpeciesValidation {
     private static final String NOTE_PREFIX = "_";
     /**
      * The loaders' load-condition keys at the root of a data file. Each loader reads its own
-     * key and ignores the other. The species codec skips both keys. When a file's conditions
-     * are met, Fabric leaves its key in the file and NeoForge removes its own key.
+     * key and ignores the other. The species codec and the fossil set codec allow both keys.
+     * When a file's conditions are met, Fabric leaves its key in the file and NeoForge removes
+     * its own key.
      */
-    private static final Set<String> LOAD_CONDITION_KEYS =
+    public static final Set<String> LOAD_CONDITION_KEYS =
             Set.of("fabric:load_conditions", "neoforge:conditions");
     private static final Set<String> ROOT_KEYS = rootKeys();
     /** The known keys of each block and each nested record, by its path in the file. */
@@ -42,6 +44,7 @@ public final class SpeciesValidation {
     private static final double MIN_SPEED = 0.05;
     private static final double MAX_SPEED = 2.0;
     private static final double MAX_CHANCE = 1;
+    private static final int MAX_BIOME_PERCENT = 100;
     private static final double WEIGHT_SUM = 1;
     private static final double WEIGHT_SUM_TOLERANCE = 0.001;
     private static final double MAX_WEIGHT = 1;
@@ -242,6 +245,17 @@ public final class SpeciesValidation {
     }
 
     private static void checkFossil(SpeciesData.Fossil fossil, Breaks breaks) {
+        for (var entry : fossil.biomes().entrySet()) {
+            String name = entry.getKey();
+            int percent = entry.getValue();
+            String field = "fossil.biomes." + name;
+            if (BiomeGroup.byName(name) == null) {
+                breaks.add(field, name, "a known fossil biome group");
+            }
+            if (percent < 0 || percent > MAX_BIOME_PERCENT) {
+                breaks.add(field, percent, "within 0 to " + MAX_BIOME_PERCENT);
+            }
+        }
         Optional<Integer> min = fossil.depthMin();
         Optional<Integer> max = fossil.depthMax();
         if (min.isPresent() && max.isPresent()) {

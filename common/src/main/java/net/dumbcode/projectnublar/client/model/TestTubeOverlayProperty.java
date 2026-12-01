@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperty;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
  * {@code tyrannosaurus_rex}. The id is the one of the stack's DNA data; without DNA data it is the
  * base dinosaur of the stack's dino data; without either the value is {@link #NONE}. Dino data
  * without a base dinosaur gives no value (null), so the definition's fallback applies.
+ * Unidentified DNA selects {@code unidentified} to show a full tube without a species overlay.
  *
  * <p>Why a {@code select} property: there is one test tube item, and its look comes from the data
  * of each stack. On 26.2 an item definition picks a model by such a value with
@@ -45,7 +47,8 @@ public record TestTubeOverlayProperty() implements SelectItemModelProperty<Strin
         // read only: component values are shared between stack copies
         DNAData dnaData = stack.get(DataComponentInit.DNA_DATA.get());
         if (dnaData != null) {
-            return dnaData.getPath();
+            return dnaData.getState() == DnaState.UNIDENTIFIED
+                    ? DnaState.UNIDENTIFIED.getSerializedName() : dnaData.getPath();
         }
         DinoData dinoData = stack.get(DataComponentInit.DINO_DATA.get());
         if (dinoData != null) {

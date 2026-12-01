@@ -1,0 +1,3465 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "projectnublar:block/fossil_host/sandstone"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fragmented/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "brachiosaurus_skull",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/poor/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "brachiosaurus_skull",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fossilized/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "brachiosaurus_skull",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/brachiosaurus/fresh/brachiosaurus_skull",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "brachiosaurus_skull",
+        "quality": "pristine"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fragmented/quadruped_leg",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "quadruped_leg",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/poor/quadruped_leg",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "quadruped_leg",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fossilized/quadruped_leg",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "quadruped_leg",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/quadruped/fresh/quadruped_leg",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "quadruped_leg",
+        "quality": "pristine"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fragmented/sauropod_neck",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "sauropod_neck",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/poor/sauropod_neck",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "sauropod_neck",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fossilized/sauropod_neck",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "sauropod_neck",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/sauropod/fresh/sauropod_neck",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "sauropod_neck",
+        "quality": "pristine"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/ribcage",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "ribcage",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/ribcage",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "ribcage",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/ribcage",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "ribcage",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/ribcage",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "ribcage",
+        "quality": "pristine"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/tail",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "tail",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/tail",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "tail",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/tail",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "tail",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/tail",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/tail",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "tail",
+        "quality": "pristine"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fragmented/pelvis",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "pelvis",
+        "quality": "fragmented"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/poor/pelvis",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "pelvis",
+        "quality": "poor"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fossilized/pelvis",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "pelvis",
+        "quality": "common"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/15/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/43/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay_opacity/72/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis"
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "y": 270
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "x": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 90
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 180
+        },
+        {
+          "model": "projectnublar:block/fossil_overlay/common/generic/fresh/pelvis",
+          "x": 90,
+          "y": 270
+        }
+      ],
+      "when": {
+        "piece": "pelvis",
+        "quality": "pristine"
+      }
+    }
+  ]
+}

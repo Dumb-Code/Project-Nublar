@@ -80,7 +80,7 @@
     }
   },
   "fossil": {
-    "_basis": "period, depth_min, depth_max and biomes: feature spec F1.1 table (docs/plan/feature-specs.md). fossil_set: today's TOML. amber_weight: Tyrannosaurus card.",
+    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
     "period": "cretaceous",
     "depth_min": 40,
     "depth_max": 75,
@@ -92,7 +92,7 @@
       "taiga": 15,
       "hills": 8
     },
-    "fossil_set": "biped",
+    "fossil_set": "projectnublar:tyrannosaurus_rex",
     "amber_weight": 0.05
   },
   "carried_over": {

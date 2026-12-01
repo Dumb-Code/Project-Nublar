@@ -1,0 +1,307 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "block_state_property": "piece",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_leg_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_leg_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_leg_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_leg_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "bipedal_leg"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_arm_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_arm_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_arm_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_bipedal_arm_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "bipedal_arm"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_neck_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_neck_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_neck_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_neck_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "neck"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_ribcage_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_ribcage_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_ribcage_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_ribcage_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "ribcage"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_tail_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_tail_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_tail_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_tail_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "tail"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_pelvis_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_pelvis_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_pelvis_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_pelvis_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "pelvis"
+      },
+      {
+        "model": {
+          "type": "minecraft:select",
+          "block_state_property": "quality",
+          "cases": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented"
+              },
+              "when": "fragmented"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor"
+              },
+              "when": "poor"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+              },
+              "when": "common"
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh"
+              },
+              "when": "pristine"
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+          },
+          "property": "minecraft:block_state"
+        },
+        "when": "dilophosaurus_skull"
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+    },
+    "property": "minecraft:block_state"
+  }
+}

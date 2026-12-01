@@ -104,6 +104,92 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
+        TEST_FUNCTIONS.register("everybiomegroupholdsabiome",
+                () -> FossilGameTests::everyBiomeGroupHoldsABiome);
+        TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
+                () -> FossilGameTests::vanillaBiomesResolveToTheSpecGroups);
+        TEST_FUNCTIONS.register("amberoredropsamberwithitsorigin",
+                () -> FossilGameTests::amberOreDropsAmberWithItsOrigin);
+        TEST_FUNCTIONS.register("ambertooltiphidesthespecies",
+                () -> FossilGameTests::amberTooltipHidesTheSpecies);
+        TEST_FUNCTIONS.register("everyspecieshasablockforitspiecesonly",
+                () -> FossilGameTests::everySpeciesHasABlockForItsPiecesOnly);
+        TEST_FUNCTIONS.register("silktouchdropstheorewithitsstate",
+                () -> FossilGameTests::silkTouchDropsTheOreWithItsState);
+        TEST_FUNCTIONS.register("aminedoregivesitsfossil",
+                () -> FossilGameTests::aMinedOreGivesItsFossil);
+        TEST_FUNCTIONS.register("afossiltubeshowsspeciespercentandstate",
+                () -> FossilGameTests::aFossilTubeShowsSpeciesPercentAndState);
+        TEST_FUNCTIONS.register("anambertubehidesitsspecies",
+                () -> FossilGameTests::anAmberTubeHidesItsSpecies);
+        TEST_FUNCTIONS.register("fossildropsfollowtoolandquality",
+                () -> FossilGameTests::fossilDropsFollowToolAndQuality);
+        TEST_FUNCTIONS.register("aspecialpieceyieldsoneandahalftimes",
+                () -> FossilGameTests::aSpecialPieceYieldsOneAndAHalfTimes);
+        TEST_FUNCTIONS.register("thefossilitemstabholdseveryfossilinfourqualities",
+                () -> FossilGameTests::theFossilItemsTabHoldsEveryFossilInFourQualities);
+        TEST_FUNCTIONS.register("afossilnamesqualityspeciesandpiece",
+                () -> FossilGameTests::aFossilNamesQualitySpeciesAndPiece);
+        TEST_FUNCTIONS.register("serverpublishessixfossilspecies",
+                () -> FossilGameTests::serverPublishesSixFossilSpecies);
+        TEST_FUNCTIONS.register("fossiloreamountmatchesthetarget",
+                () -> FossilGameTests::fossilOreAmountMatchesTheTarget);
+        TEST_FUNCTIONS.register("nofossiloreinanunlistedbiome",
+                () -> FossilGameTests::noFossilOreInAnUnlistedBiome);
+        TEST_FUNCTIONS.register("aveinholdsonespecies",
+                () -> FossilGameTests::aVeinHoldsOneSpecies);
+        TEST_FUNCTIONS.register("apiecewithoutablockstaysstone",
+                () -> FossilGameTests::aPieceWithoutABlockStaysStone);
+        TEST_FUNCTIONS.register("veinblocksstaynearthebasequality",
+                () -> FossilGameTests::veinBlocksStayNearTheBaseQuality);
+        TEST_FUNCTIONS.register("askeletonclusterholdsoneanimal",
+                () -> FossilGameTests::aSkeletonClusterHoldsOneAnimal);
+        TEST_FUNCTIONS.register("aveinwritesonlyhoststone",
+                () -> FossilGameTests::aVeinWritesOnlyHostStone);
+        TEST_FUNCTIONS.register("acellwithnovalidspeciesplacesnothing",
+                () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
+        TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
+                () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
+        TEST_FUNCTIONS.register("thepouchrefusesotheritems",
+                () -> FossilGameTests::thePouchRefusesOtherItems);
+        TEST_FUNCTIONS.register("fossilsoftwobiomegroupsstayapart",
+                () -> FossilGameTests::fossilsOfTwoBiomeGroupsStayApart);
+        TEST_FUNCTIONS.register("thepouchkeepsitscontents",
+                () -> FossilGameTests::thePouchKeepsItsContents);
+        TEST_FUNCTIONS.register("theopenpouchcannotmove",
+                () -> FossilGameTests::theOpenPouchCannotMove);
+        TEST_FUNCTIONS.register("afossilclickedonthepouchgoesin",
+                () -> FossilGameTests::aFossilClickedOnThePouchGoesIn);
+        TEST_FUNCTIONS.register("amberclickedonthepouchgoesin",
+                () -> FossilGameTests::amberClickedOnThePouchGoesIn);
+        TEST_FUNCTIONS.register("whatdoesnotfitstaysonthecursor",
+                () -> FossilGameTests::whatDoesNotFitStaysOnTheCursor);
+        TEST_FUNCTIONS.register("anotheritemstaysoutofthepouch",
+                () -> FossilGameTests::anotherItemStaysOutOfThePouch);
+        TEST_FUNCTIONS.register("arightclickwithafossilputsnothingin",
+                () -> FossilGameTests::aRightClickWithAFossilPutsNothingIn);
+        TEST_FUNCTIONS.register("arightclicktakesonestackout",
+                () -> FossilGameTests::aRightClickTakesOneStackOut);
+        TEST_FUNCTIONS.register("arightclickonanemptypouchmovesnothing",
+                () -> FossilGameTests::aRightClickOnAnEmptyPouchMovesNothing);
+        TEST_FUNCTIONS.register("takeoutandinsertlosenothing",
+                () -> FossilGameTests::takeOutAndInsertLoseNothing);
+        TEST_FUNCTIONS.register("theopenpouchtakesnoclick",
+                () -> FossilGameTests::theOpenPouchTakesNoClick);
+        TEST_FUNCTIONS.register("thepouchcollectspickedupfossils",
+                () -> FossilGameTests::thePouchCollectsPickedUpFossils);
+        TEST_FUNCTIONS.register("apickupdelayisrespected",
+                () -> FossilGameTests::aPickupDelayIsRespected);
+        TEST_FUNCTIONS.register("otheritemsgototheinventory",
+                () -> FossilGameTests::otherItemsGoToTheInventory);
+        TEST_FUNCTIONS.register("afullpouchsendstheresttotheinventory",
+                () -> FossilGameTests::aFullPouchSendsTheRestToTheInventory);
+        TEST_FUNCTIONS.register("apickupwhilethepouchscreenisopenisnotlost",
+                () -> FossilGameTests::aPickupWhileThePouchScreenIsOpenIsNotLost);
+        TEST_FUNCTIONS.register("thepouchemptiesintotheprocessor",
+                () -> FossilGameTests::thePouchEmptiesIntoTheProcessor);
+        TEST_FUNCTIONS.register("anunmodifiableslotconsumesbothpouchclicks",
+                () -> FossilGameTests::anUnmodifiableSlotConsumesBothPouchClicks);
     }
 
     private GameTestInit() {

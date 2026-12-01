@@ -54,6 +54,12 @@ fabricApi {
     }
 }
 
+['jar', 'sourcesJar'].each { archive ->
+    tasks.named(archive) {
+        exclude 'templates/**'
+    }
+}
+
 def clientGameTests = providers.gradleProperty('clientGameTests').orElse('')
 loom {
     runs {

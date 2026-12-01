@@ -1,13 +1,15 @@
 package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -16,16 +18,19 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.Comparator;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
-/** The item, block and entity type tags of the mod. */
+/** The item, block, biome and entity type tags of the mod. */
 public class ModTagProvider {
 
     /** The item tags: sugar, bone matter, feeder meat and plant matter. */
@@ -70,9 +75,14 @@ public class ModTagProvider {
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
             populateTag(TagInit.SANDSTONE_ORE_REPLACEABLES, () -> Blocks.SANDSTONE);
-            populateTag(BlockTags.MINEABLE_WITH_PICKAXE, FossilCollection.COLLECTIONS.values().stream()
-                    .flatMap(FossilCollection::blocks)
-                    .toArray(Supplier<?>[]::new));
+            for (Block ore : FossilBlocks.amberOres()) {
+                tag(BlockTags.MINEABLE_WITH_PICKAXE)
+                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+            }
+            for (Block ore : FossilBlocks.fossilOres()) {
+                tag(BlockTags.MINEABLE_WITH_PICKAXE)
+                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+            }
         }
 
         /** Adds the blocks the suppliers give to the tag. */
@@ -80,6 +90,45 @@ public class ModTagProvider {
             for (Supplier<?> item : items) {
                 tag(tag).add(BuiltInRegistries.BLOCK.getResourceKey((Block)item.get()).orElseThrow());
             }
+        }
+    }
+
+    /** Fossil biome groups and their shared exclusions. */
+    public static final class BiomeTag extends TagsProvider<Biome> {
+        /** Creates the provider for the shared biome data. */
+        public BiomeTag(PackOutput output, CompletableFuture<HolderLookup.Provider> lookup) {
+            super(output, Registries.BIOME, lookup, Constants.MODID);
+        }
+
+        @Override
+        protected void addTags(HolderLookup.Provider lookup) {
+            tag(BiomeGroup.DESERT.tag()).add(Biomes.DESERT).addOptionalTag(Tags.Biomes.IS_DESERT);
+            tag(BiomeGroup.BADLANDS.tag()).add(Biomes.BADLANDS).add(Biomes.ERODED_BADLANDS)
+                    .add(Biomes.WOODED_BADLANDS).addOptionalTag(Tags.Biomes.IS_BADLANDS);
+            tag(BiomeGroup.PLAINS.tag()).add(Biomes.PLAINS).add(Biomes.SUNFLOWER_PLAINS)
+                    .addOptionalTag(Tags.Biomes.IS_PLAINS);
+            tag(BiomeGroup.FOREST.tag()).add(Biomes.FOREST).add(Biomes.FLOWER_FOREST)
+                    .add(Biomes.BIRCH_FOREST).add(Biomes.OLD_GROWTH_BIRCH_FOREST)
+                    .add(Biomes.DARK_FOREST).add(Biomes.PALE_GARDEN)
+                    .addOptionalTag(Tags.Biomes.IS_FOREST);
+            tag(BiomeGroup.TAIGA.tag()).add(Biomes.TAIGA).add(Biomes.OLD_GROWTH_PINE_TAIGA)
+                    .add(Biomes.OLD_GROWTH_SPRUCE_TAIGA).addOptionalTag(Tags.Biomes.IS_TAIGA);
+            tag(BiomeGroup.HILLS.tag()).add(Biomes.WINDSWEPT_HILLS)
+                    .add(Biomes.WINDSWEPT_GRAVELLY_HILLS).add(Biomes.WINDSWEPT_FOREST)
+                    .add(Biomes.MEADOW).add(Biomes.CHERRY_GROVE).add(Biomes.STONY_PEAKS)
+                    .addOptionalTag(Tags.Biomes.IS_HILL);
+            tag(BiomeGroup.SWAMP.tag()).add(Biomes.SWAMP).add(Biomes.MANGROVE_SWAMP)
+                    .addOptionalTag(Tags.Biomes.IS_SWAMP);
+            tag(BiomeGroup.RIVER.tag()).add(Biomes.RIVER).addOptionalTag(Tags.Biomes.IS_RIVER);
+            tag(BiomeGroup.CAVES.tag()).add(Biomes.DRIPSTONE_CAVES).add(Biomes.LUSH_CAVES)
+                    .addOptionalTag(Tags.Biomes.IS_CAVE);
+            tag(BiomeGroup.NONE).addTag(BiomeTags.IS_JUNGLE).addTag(BiomeTags.IS_SAVANNA)
+                    .addTag(BiomeTags.IS_OCEAN).addTag(BiomeTags.IS_BEACH)
+                    .add(Biomes.SNOWY_PLAINS).add(Biomes.ICE_SPIKES).add(Biomes.SNOWY_TAIGA)
+                    .add(Biomes.GROVE).add(Biomes.SNOWY_SLOPES).add(Biomes.JAGGED_PEAKS)
+                    .add(Biomes.FROZEN_PEAKS).add(Biomes.FROZEN_RIVER).add(Biomes.STONY_SHORE)
+                    .add(Biomes.MUSHROOM_FIELDS).add(Biomes.DEEP_DARK).add(Biomes.SULFUR_CAVES)
+                    .addOptionalTag(Tags.Biomes.IS_SNOWY);
         }
     }
 

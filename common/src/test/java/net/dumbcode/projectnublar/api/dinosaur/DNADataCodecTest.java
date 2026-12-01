@@ -8,7 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import io.netty.buffer.Unpooled;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.RegistryAccess;
@@ -34,7 +35,7 @@ class DNADataCodecTest {
         data.setEntityType(EntityTypes.COW);
         data.setDnaPercentage(0.75);
         data.setVariant("minecraft:temperate");
-        data.setFossilPiece(FossilPieces.TYRANNOSAURUS_SKULL);
+        data.setFossilPiece(FossilPiece.TYRANNOSAURUS_SKULL);
         data.setQuality(Quality.PRISTINE);
         data.setEmbryo(true);
         return data;
@@ -49,12 +50,91 @@ class DNADataCodecTest {
     }
 
     @Test
+    void theNewFieldsRoundTrip() {
+        DNAData data = full();
+        data.setBiomeGroup(BiomeGroup.RIVER);
+        data.setSource(DnaSource.AMBER);
+        data.setState(DnaState.UNIDENTIFIED);
+        CompoundTag tag = encode(data);
+        assertEquals("river", tag.getStringOr("biomeGroup", ""));
+        assertEquals("amber", tag.getStringOr("source", ""));
+        assertEquals("unidentified", tag.getStringOr("state", ""));
+        DNAData decoded = parse(tag);
+        assertEquals(BiomeGroup.RIVER, decoded.getBiomeGroup());
+        assertEquals(DnaSource.AMBER, decoded.getSource());
+        assertEquals(DnaState.UNIDENTIFIED, decoded.getState());
+        assertEquals(data, decoded.copy());
+        assertEquals(data.hashCode(), decoded.copy().hashCode());
+    }
+
+    @Test
+    void aSaveWithoutTheNewKeysReadsAsIdentified() {
+        CompoundTag old = new CompoundTag();
+        old.putInt("version", 1);
+        old.putString("entityType", "minecraft:cow");
+        old.putDouble("dnaPercentage", 0.345);
+        old.putString("fossilPiece", "removed_piece");
+        DNAData sample = parse(old);
+        assertEquals(EntityTypes.COW, sample.getEntityType());
+        assertEquals(0.345, sample.getDnaPercentage(), 1e-9);
+        assertNull(sample.getFossilPiece());
+        assertNull(sample.getBiomeGroup());
+        assertNull(sample.getSource());
+        assertEquals(DnaState.IDENTIFIED, sample.getState());
+    }
+
+    @Test
+    void anUnknownStateNameReadsAsIdentified() {
+        CompoundTag tag = encode(full());
+        tag.putString("state", "unknown_state");
+        tag.putString("source", "unknown_source");
+        tag.putString("biomeGroup", "unknown_group");
+        DNAData sample = parse(tag);
+        assertEquals(DnaState.IDENTIFIED, sample.getState());
+        assertNull(sample.getSource());
+        assertNull(sample.getBiomeGroup());
+    }
+
+    @Test
+    void nonFiniteDnaDisplaysAsZero() {
+        assertEquals("0", DNAData.percentText(Double.NaN));
+        assertEquals("0", DNAData.percentText(Double.POSITIVE_INFINITY));
+        assertEquals("0", DNAData.percentText(Double.NEGATIVE_INFINITY));
+    }
+
+    @Test
+    void percentText() {
+        assertEquals("34.5", DNAData.percentText(0.345));
+        assertEquals("51.75", DNAData.percentText(0.5175));
+        assertEquals("30", DNAData.percentText(0.3));
+        assertEquals("5", DNAData.percentText(0.05));
+        assertEquals("7.5", DNAData.percentText(0.075));
+        assertEquals("12.35", DNAData.percentText(0.123456));
+    }
+
+    @Test
+    void combiningSamplesKeepsTheFirstOriginAndState() {
+        DNAData first = new DNAData();
+        first.setEntityType(EntityTypes.COW);
+        first.setBiomeGroup(BiomeGroup.RIVER);
+        first.setSource(DnaSource.AMBER);
+        first.setState(DnaState.UNIDENTIFIED);
+        DNAData second = new DNAData();
+        second.setEntityType(EntityTypes.COW);
+        second.setSource(DnaSource.SYRINGE);
+        DNAData combined = DNAData.combineDNA(first, second);
+        assertEquals(BiomeGroup.RIVER, combined.getBiomeGroup());
+        assertEquals(DnaSource.AMBER, combined.getSource());
+        assertEquals(DnaState.UNIDENTIFIED, combined.getState());
+    }
+
+    @Test
     void roundTripThroughNbtKeepsEveryField() {
         DNAData decoded = parse(encode(full()));
         assertEquals(full(), decoded);
         assertEquals(EntityTypes.COW, decoded.getEntityType());
         assertEquals("minecraft:temperate", decoded.getVariant());
-        assertEquals(FossilPieces.TYRANNOSAURUS_SKULL, decoded.getFossilPiece());
+        assertEquals(FossilPiece.TYRANNOSAURUS_SKULL, decoded.getFossilPiece());
         assertEquals(Quality.PRISTINE, decoded.getQuality());
     }
 
@@ -84,13 +164,22 @@ class DNADataCodecTest {
         changed.setVariant(null);
         assertNotEquals(full(), changed);
         changed = full();
-        changed.setFossilPiece(FossilPieces.TAIL);
+        changed.setFossilPiece(FossilPiece.TAIL);
         assertNotEquals(full(), changed);
         changed = full();
         changed.setQuality(Quality.POOR);
         assertNotEquals(full(), changed);
         changed = full();
         changed.setEmbryo(false);
+        assertNotEquals(full(), changed);
+        changed = full();
+        changed.setBiomeGroup(BiomeGroup.CAVES);
+        assertNotEquals(full(), changed);
+        changed = full();
+        changed.setSource(DnaSource.FOSSIL);
+        assertNotEquals(full(), changed);
+        changed = full();
+        changed.setState(DnaState.FULL);
         assertNotEquals(full(), changed);
         assertEquals(full().hashCode(), full().hashCode());
     }
@@ -142,7 +231,7 @@ class DNADataCodecTest {
         assertEquals(original, copy, "equals compares every saved field");
         assertEquals(0, copy.getVersion());
         assertEquals(Quality.PRISTINE, copy.getQuality());
-        assertEquals(FossilPieces.TYRANNOSAURUS_SKULL, copy.getFossilPiece());
+        assertEquals(FossilPiece.TYRANNOSAURUS_SKULL, copy.getFossilPiece());
         copy.setDnaPercentage(0.1);
         assertEquals(full(), original, "the copy is a separate object");
     }

@@ -15,48 +15,51 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `features.breeding` | `true` | boolean | 11.10 | M0.B00 |
 | `fossils.column_bottom_y` | `-20` | int, -64..319 | 11.1 | M0.B00 |
 | `fossils.column_top_y` | `75` | int, -64..319 | 11.1 | M0.B00 |
-| `fossils.species.tyrannosaurus_rex.pieces` | `"biped"` | string | 11.1 | M0.P0 |
-| `fossils.species.tyrannosaurus_rex.special_pieces` | `["tyrannosaurus_skull", "tyrannosaurus_foot", "tyrannosaurus_hand", "tyrannosaurus_pelvis"]` | list of piece names | 11.1 | M0.P0 |
-| `fossils.species.tyrannosaurus_rex.special_weights` | `[1, 2, 2, 1]` | list of int | 11.1 | M0.P0 |
-| `fossils.species.tyrannosaurus_rex.weight` | `1` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.species.tyrannosaurus_rex.periods` | `["cretaceous"]` | list of string | 11.1 | M0.P0 |
-| `fossils.species.tyrannosaurus_rex.biomes` | `["minecraft:desert", "minecraft:forest"]` | list of string (stored, not read) | 11.1 | M0.P0 |
-| `fossils.sets.biped.pieces` | `["ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"]` | list of piece names | 11.1 | M0.P0 |
-| `fossils.sets.biped.weights` | `[1, 2, 2, 1, 1]` | list of int | 11.1 | M0.P0 |
-| `fossils.periods.carboniferous.min_y` | `2` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.carboniferous.max_y` | `20` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.carboniferous.rarity_mod` | `0.5` | double, 0..1 | 11.1 | M0.P0 |
 | `fossils.periods.carboniferous.length_my` | `60` | int, 1..1000 | 11.1 | M0.B00 |
-| `fossils.periods.jurassic.min_y` | `-12` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.jurassic.max_y` | `10` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.jurassic.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
 | `fossils.periods.jurassic.length_my` | `56` | int, 1..1000 | 11.1 | M0.B00 |
-| `fossils.periods.cretaceous.min_y` | `40` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.cretaceous.max_y` | `56` | int, -64..255 | 11.1 | M0.P0 |
-| `fossils.periods.cretaceous.rarity_mod` | `0.4` | double, 0..1 | 11.1 | M0.P0 |
 | `fossils.periods.cretaceous.length_my` | `79` | int, 1..1000 | 11.1 | M0.B00 |
 | `fossils.qualities.fragmented.weight` | `40` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.poor.weight` | `20` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.common.weight` | `15` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.over_max_chance` | `0.05` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.same` | `0.70` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.up` | `0.15` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.quality_spread.down` | `0.15` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.amber_max_yield` | `80.0` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.fortune_tier_up_chance` | `0.075` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.periods.cretaceous.rarity` | `2.95` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.periods.jurassic.rarity` | `2.8` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.periods.carboniferous.rarity` | `0.5` | double, 0..100 | 11.1 | F1.1 |
+| `fossils.ore_rarity.single_ore` | `0.27` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.small_cluster` | `0.134` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.skeleton_cluster` | `0.067` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.amber` | `0.05` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.single_ore` | `1` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.small_cluster` | `4` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.vein_size.amber` | `3` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
+| `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
 
 ## `config/projectnublar-server.toml`
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
+| `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 
 Notes:
 
-- Only Cretaceous veins exist. With the default bands, the Carboniferous and Jurassic bands have no effect yet. A species `periods` entry other than `cretaceous` also has no effect yet.
+- `FossilTable` joins species depth and biome percentages with piece weights and skeleton limits at data pack reload. See the [fossil set format](species-data-reference.md#fossil-set-files).
+- `fossils.qualities.<quality>.dna_yield` gives the base percentage of a genome recovered from a fossil of that quality. `fossils.special_piece_yield_multiplier` scales that yield for special pieces. To keep custom yields from an older common file, copy those values to the server file. Clients use the server's values for fossil tooltips.
 - The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
 - The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A client uses the server's values, not its own file. A copy in a world's `serverconfig` folder overrides it for that world.
 - A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` in the server file becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.
@@ -67,7 +70,10 @@ Notes:
 - `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.
 - `features.breeding`: when it is `false`, dinosaurs do not breed and do not pair up as mates. The data-load condition `projectnublar:feature_enabled` also reads it on both loaders: a recipe, loot table or advancement with that condition and `"feature": "breeding"` loads only while the switch is on. The server sends its value to clients that join. The game reads the file value once, at the first call that needs it, so a change applies after a restart, not after `/reload`.
 - `worldgen.fossil_ore`: when it is `false`, no fossil ore generates in new chunks. The switch applies to new chunks only: chunks that generated before keep their fossil ore. The game reads the key each time it places a fossil vein. The placement modifier `projectnublar:config_switch` reads it, first in each of the three fossil vein placed features.
-- `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. No worldgen reads the bands yet (F1.1): the fossil veins still use `min_y` and `max_y`.
+- `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. Placement reads the column bounds live. After editing either bound, period length or period rarity in the common TOML, run `/reload` so worldgen uses the updated depth bands and rarity.
+- `worldgen.amber_ore` applies to new chunks only. The amber placed feature checks this switch before it tries to place a vein.
+- `fossils.ore_rarity` sets the base vein attempts per chunk. Period rarity and biome percentage apply to fossil veins. Amber uses its own rate in eligible biomes. `fossils.vein_size` sets the number of candidate block positions per vein. A rarity or size of 0 places nothing for that form.
+- `fossils.qualities.<quality>.weight` selects the base quality for a fossil vein. `fossils.quality_spread.same`, `.up` and `.down` weight each block's quality relative to that base. A zero total for either roll disables fossil vein placement.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 
 ## For server owners

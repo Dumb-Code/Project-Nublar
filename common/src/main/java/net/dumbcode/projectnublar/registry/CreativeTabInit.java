@@ -8,10 +8,11 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -34,18 +35,33 @@ public class CreativeTabInit {
             CREATIVE_MODE_TABS.register(Constants.MODID + "_fossil_ores",
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".fossil_ores"))
-                            .icon(() -> new ItemStack(BlockInit.TYRANNOSAURUS_REX_FOSSILS
-                                    .item(FossilBase.STONE, FossilPieces.TYRANNOSAURUS_SKULL, Quality.PRISTINE).get()))
+                            .icon(() -> new ItemStack(FossilBlocks.fossil(
+                                    EntityInit.TYRANNOSAURUS_REX.getId(), FossilBase.STONE)))
                             .displayItems((itemDisplayParameters, output) -> {
-                                // Every ore item (stone, piece, quality order), then every amber block.
-                                FossilCollection.COLLECTIONS.values().forEach(collection ->
-                                        collection.fossilItems().values().forEach(pieces ->
-                                                pieces.values().forEach(qualities ->
-                                                        qualities.values().forEach(item -> output.accept(item.get())))));
-                                FossilCollection.COLLECTIONS.values().forEach(collection ->
-                                        collection.amberBlocks().values().forEach(amber -> output.accept(amber.get())));
+                                FossilBlocks.fossilOres().forEach(output::accept);
+                                FossilBlocks.amberOres().forEach(output::accept);
                             })
                             .build());
+
+    public static final DeferredSupplier<CreativeModeTab> FOSSIL_ITEMS_TAB =
+            CREATIVE_MODE_TABS.register(Constants.MODID + "_fossil_items",
+                    () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+                            .title(Component.translatable("itemGroup.projectnublar.fossil_items"))
+                            .icon(() -> FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
+                                    FossilPiece.TYRANNOSAURUS_SKULL, Quality.COMMON, null))
+                            .displayItems((parameters, output) -> addFossilItems(output))
+                            .build());
+
+    private static void addFossilItems(CreativeModeTab.Output output) {
+        for (Identifier species : SpeciesPieces.species()) {
+            for (FossilPiece piece : SpeciesPieces.of(species)) {
+                for (Quality quality : Quality.values()) {
+                    output.accept(FossilItem.create(species, piece, quality, null));
+                }
+            }
+        }
+        output.accept(ItemInit.AMBER_ITEM.get());
+    }
 
     public static final DeferredSupplier<CreativeModeTab> MACHINES_TAB =
             CREATIVE_MODE_TABS.register(Constants.MODID + "_machines",
@@ -76,6 +92,7 @@ public class CreativeTabInit {
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".misc"))
                             .icon(() -> new ItemStack(ItemInit.IRON_FILTER.get()))
                             .displayItems((itemDisplayParameters, output) -> {
+                                output.accept(ItemInit.FOSSIL_POUCH.get());
                                 output.accept(ItemInit.IRON_FILTER.get());
                                 output.accept(ItemInit.GOLD_FILTER.get());
                                 output.accept(ItemInit.DIAMOND_FILTER.get());

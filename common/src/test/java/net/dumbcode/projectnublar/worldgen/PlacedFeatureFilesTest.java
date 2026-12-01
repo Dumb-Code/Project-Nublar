@@ -13,52 +13,62 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
 
-/**
- * The generated placed features, {@code data/projectnublar/worldgen/placed_feature/*.json}
- * (engineering backlog M0.B00 "Worldgen switches"): the fossil ore switch goes first in each, so
- * with the switch off a new chunk gets none of them.
- */
+/** Checks the generated fossil and amber registry names, switches and modifier order. */
 class PlacedFeatureFilesTest {
     private static final String FOLDER = "/data/projectnublar/worldgen/placed_feature";
     private static final String SWITCH_TYPE = "projectnublar:config_switch";
 
+    private static final List<String> NAMES =
+            List.of("amber_ore", "single_ore", "skeleton_cluster", "small_cluster");
+
     @Test
-    void everyNublarPlacedFeatureStartsWithTheSwitch() throws IOException {
-        List<String> problems = new ArrayList<>();
-        for (Path file : placedFeatureFiles()) {
-            String name = file.getFileName().toString();
-            JsonArray placement = read(file).getAsJsonArray("placement");
-            if (placement == null || placement.isEmpty()) {
-                problems.add(name + ": no placement entry");
-                continue;
-            }
-            JsonObject first = placement.get(0).getAsJsonObject();
-            String type = GsonHelper.getAsString(first, "type", "");
-            String switchName = GsonHelper.getAsString(first, "switch", "");
-            if (!SWITCH_TYPE.equals(type) || !NublarConfig.FOSSIL_ORE_SWITCH.equals(switchName)) {
-                problems.add(name + ": the first placement entry is " + first);
-            }
-        }
-        assertEquals(List.of(), problems);
+    void fourPlacedFeatures() throws IOException {
+        assertEquals(NAMES.stream().map(name -> name + "_placed.json").toList(),
+                files(FOLDER).stream().map(path -> path.getFileName().toString()).toList());
     }
 
-    private static List<Path> placedFeatureFiles() throws IOException {
-        URL folder = PlacedFeatureFilesTest.class.getResource(FOLDER);
-        assertNotNull(folder, FOLDER + " is not on the test class path");
+    @Test
+    void fourConfiguredFeatures() throws IOException {
+        assertEquals(NAMES.stream().map(name -> name + ".json").toList(),
+                files("/data/projectnublar/worldgen/configured_feature").stream()
+                        .map(path -> path.getFileName().toString()).toList());
+    }
+
+    @Test
+    void everyNublarPlacedFeatureStartsWithItsSwitch() throws IOException {
+        for (Path file : files(FOLDER)) {
+            String name = file.getFileName().toString().replace("_placed.json", "");
+            boolean amber = name.equals("amber_ore");
+            JsonObject placed = read(file);
+            assertEquals("projectnublar:" + name, placed.get("feature").getAsString());
+            JsonArray modifiers = placed.getAsJsonArray("placement");
+            var types = modifiers.asList().stream()
+                    .map(entry -> entry.getAsJsonObject().get("type").getAsString()).toList();
+            assertEquals(List.of(SWITCH_TYPE, "projectnublar:fossil_count", "minecraft:in_square",
+                    "projectnublar:fossil_column", "minecraft:biome"), types);
+            assertEquals(amber ? "amber_ore" : "fossil_ore",
+                    modifiers.get(0).getAsJsonObject().get("switch").getAsString());
+            JsonObject count = modifiers.get(1).getAsJsonObject();
+            assertEquals(amber ? "amber" : name, count.get("key").getAsString());
+            assertEquals(!amber, count.get("scaled_by_period_rarity").getAsBoolean());
+        }
+    }
+
+    private static List<Path> files(String directory) throws IOException {
+        URL folder = PlacedFeatureFilesTest.class.getResource(directory);
+        assertNotNull(folder, directory + " is not on the test class path");
         List<Path> files;
         try (Stream<Path> list = Files.list(Path.of(folder.toURI()))) {
             files = list.filter(path -> path.toString().endsWith(".json")).sorted().toList();
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }
-        assertFalse(files.isEmpty(), "no placed feature in " + FOLDER);
+        assertFalse(files.isEmpty(), "no feature in " + directory);
         return files;
     }
 

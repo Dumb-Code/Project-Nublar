@@ -185,6 +185,28 @@ class SpeciesValidationTest {
     }
 
     @Test
+    void anUnknownBiomeGroupFails() {
+        assertOneBreak(withBiomePercent("jungle", 10), "fossil.biomes.jungle", "jungle");
+    }
+
+    @Test
+    void aBiomePercentAbove100Fails() {
+        assertOneBreak(withBiomePercent("forest", 101), "fossil.biomes.forest", "101");
+    }
+
+    @Test
+    void biomePercentIncludesBothEndpointsAndRejectsNegativeValues() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withBiomePercent("forest", 0)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withBiomePercent("forest", 100)));
+        assertOneBreak(withBiomePercent("forest", -1), "fossil.biomes.forest", "-1");
+    }
+
+    private static SpeciesData withBiomePercent(String group, int percent) {
+        return edited(json -> json.getAsJsonObject("fossil").getAsJsonObject("biomes")
+                .addProperty(group, percent));
+    }
+
+    @Test
     void aDepthPairNeedsBothEnds() {
         assertOneBreak(edited(json -> json.getAsJsonObject("fossil").remove("depth_max")),
                 "fossil.depth_max", "absent");

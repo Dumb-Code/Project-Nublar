@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -42,9 +41,9 @@ public record FossilTextureProperty() implements SelectItemModelProperty<String>
                       ItemDisplayContext displayContext) {
         // read only: component values are shared between stack copies
         DNAData data = stack.get(DataComponentInit.DNA_DATA.get());
-        FossilPiece piece = data == null || data.getFossilPiece() == null ? FossilPieces.TYRANNOSAURUS_SKULL : data.getFossilPiece();
+        FossilPiece piece = data == null || data.getFossilPiece() == null ? FossilPiece.TYRANNOSAURUS_SKULL : data.getFossilPiece();
         Quality quality = data == null || data.getQuality() == null ? Quality.COMMON : data.getQuality();
-        return piece.name() + "_" + quality.getName();
+        return piece.getSerializedName() + "_" + quality.getName();
     }
 
     @Override

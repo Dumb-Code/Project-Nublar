@@ -7,7 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
@@ -351,7 +351,7 @@ public final class MachineGameTests {
         DNAData dna = new DNAData();
         dna.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
         dna.setQuality(Quality.PRISTINE);
-        dna.setFossilPiece(FossilPieces.TYRANNOSAURUS_SKULL);
+        dna.setFossilPiece(FossilPiece.TYRANNOSAURUS_SKULL);
         return dna;
     }
 

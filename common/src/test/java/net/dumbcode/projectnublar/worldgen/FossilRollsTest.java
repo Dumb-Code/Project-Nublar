@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.worldgen;
 
+import net.dumbcode.projectnublar.api.fossil.FossilRolls;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -8,9 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The quality and piece rolls of fossil worldgen, with the config defaults of fossils-1.20.1 (40, 20, 15, 4). */
 class FossilRollsTest {
@@ -60,13 +59,4 @@ class FossilRollsTest {
         assertThrows(IllegalArgumentException.class, () -> FossilRolls.pickWeighted(0, List.<String>of(), q -> 1));
     }
 
-    @Test
-    void rarityPassesOnlyBelowTheChance() {
-        assertTrue(FossilRolls.passesRarity(0.4D, 0.0D));
-        assertTrue(FossilRolls.passesRarity(0.4D, 0.39D));
-        assertFalse(FossilRolls.passesRarity(0.4D, 0.4D));
-        assertFalse(FossilRolls.passesRarity(0.4D, 0.95D));
-        assertFalse(FossilRolls.passesRarity(0.0D, 0.0D));
-        assertTrue(FossilRolls.passesRarity(1.0D, 0.999D));
-    }
 }

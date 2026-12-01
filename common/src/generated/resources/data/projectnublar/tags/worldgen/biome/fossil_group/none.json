@@ -1,0 +1,24 @@
+{
+  "values": [
+    "#minecraft:is_jungle",
+    "#minecraft:is_savanna",
+    "#minecraft:is_ocean",
+    "#minecraft:is_beach",
+    "minecraft:snowy_plains",
+    "minecraft:ice_spikes",
+    "minecraft:snowy_taiga",
+    "minecraft:grove",
+    "minecraft:snowy_slopes",
+    "minecraft:jagged_peaks",
+    "minecraft:frozen_peaks",
+    "minecraft:frozen_river",
+    "minecraft:stony_shore",
+    "minecraft:mushroom_fields",
+    "minecraft:deep_dark",
+    "minecraft:sulfur_caves",
+    {
+      "id": "#c:is_snowy",
+      "required": false
+    }
+  ]
+}

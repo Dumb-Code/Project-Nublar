@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.TestTubeItem;
 import net.dumbcode.projectnublar.item.UnincubatedEggItem;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
@@ -32,6 +33,9 @@ public class ItemInit {
 
     public static final DeferredSupplier<Item> FOSSIL_ITEM =
             ITEMS.register("fossil", () -> new FossilItem(getItemProperties("fossil")));
+    public static final DeferredSupplier<Item> FOSSIL_POUCH =
+            ITEMS.register("fossil_pouch",
+                    () -> new FossilPouchItem(getItemProperties("fossil_pouch")));
     public static final DeferredSupplier<Item> AMBER_ITEM =
             ITEMS.register("amber", () -> new AmberItem(getItemProperties("amber")));
 

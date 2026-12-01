@@ -1,0 +1,23 @@
+{
+  "feature": "projectnublar:skeleton_cluster",
+  "placement": [
+    {
+      "type": "projectnublar:config_switch",
+      "switch": "fossil_ore"
+    },
+    {
+      "type": "projectnublar:fossil_count",
+      "key": "skeleton_cluster",
+      "scaled_by_period_rarity": true
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "projectnublar:fossil_column"
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

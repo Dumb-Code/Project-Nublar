@@ -337,6 +337,174 @@
           "model": "projectnublar:item/fossil/tyrannosaurus_skull_pristine"
         },
         "when": "tyrannosaurus_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/pelvis_fragmented"
+        },
+        "when": "pelvis_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/pelvis_poor"
+        },
+        "when": "pelvis_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/pelvis_common"
+        },
+        "when": "pelvis_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/pelvis_pristine"
+        },
+        "when": "pelvis_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/velociraptor_skull_fragmented"
+        },
+        "when": "velociraptor_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/velociraptor_skull_poor"
+        },
+        "when": "velociraptor_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/velociraptor_skull_common"
+        },
+        "when": "velociraptor_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/velociraptor_skull_pristine"
+        },
+        "when": "velociraptor_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/dilophosaurus_skull_fragmented"
+        },
+        "when": "dilophosaurus_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/dilophosaurus_skull_poor"
+        },
+        "when": "dilophosaurus_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/dilophosaurus_skull_common"
+        },
+        "when": "dilophosaurus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/dilophosaurus_skull_pristine"
+        },
+        "when": "dilophosaurus_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/triceratops_skull_fragmented"
+        },
+        "when": "triceratops_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/triceratops_skull_poor"
+        },
+        "when": "triceratops_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/triceratops_skull_common"
+        },
+        "when": "triceratops_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/triceratops_skull_pristine"
+        },
+        "when": "triceratops_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/brachiosaurus_skull_fragmented"
+        },
+        "when": "brachiosaurus_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/brachiosaurus_skull_poor"
+        },
+        "when": "brachiosaurus_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/brachiosaurus_skull_common"
+        },
+        "when": "brachiosaurus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/brachiosaurus_skull_pristine"
+        },
+        "when": "brachiosaurus_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/gallimimus_skull_fragmented"
+        },
+        "when": "gallimimus_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/gallimimus_skull_poor"
+        },
+        "when": "gallimimus_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/gallimimus_skull_common"
+        },
+        "when": "gallimimus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/gallimimus_skull_pristine"
+        },
+        "when": "gallimimus_skull_pristine"
       }
     ],
     "fallback": {

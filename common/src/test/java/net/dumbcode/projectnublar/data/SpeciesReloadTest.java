@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.io.StringReader;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,10 +25,17 @@ import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.fossil.FossilSet;
+import net.dumbcode.projectnublar.api.fossil.FossilTable;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.WriterAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -57,6 +66,51 @@ class SpeciesReloadTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+    }
+
+    @Test
+    void renamingASetAndItsReferencePublishesOnlyTheCompletedReload() {
+        var id = Constants.modLoc("triceratops");
+        var renamed = Constants.modLoc("renamed");
+        var species = SpeciesReloadListener.builtInFile(id).orElseThrow().getAsJsonObject();
+        var set = new FossilSet(List.of(new FossilSet.Entry("ribcage", 1, 1)));
+        var json = FossilSet.CODEC.encodeStart(JsonOps.INSTANCE, set).getOrThrow();
+        var listener = new FossilSetReloadListener();
+        var oldRecords = SpeciesRegistry.records();
+        var oldSets = new HashMap<Identifier, JsonElement>();
+        FossilSetReloadListener.sets().forEach((key, value) -> oldSets.put(key,
+                FossilSet.CODEC.encodeStart(JsonOps.INSTANCE, value).getOrThrow()));
+        var config = CommentedConfig.inMemory();
+        NublarConfig.COMMON_SPEC.correct(config);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
+        var output = new StringWriter();
+        var appender = WriterAppender.newBuilder().setName("rename-test").setTarget(output).build();
+        var logger = (Logger) LogManager.getLogger(Constants.LOG.getName());
+        try {
+            listener.apply(Map.of(id, json), null, null);
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW,
+                    SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
+            var previous = FossilTable.current();
+            assertEquals(id, previous.species().getFirst().species());
+            appender.start();
+            logger.addAppender(appender);
+            listener.apply(Map.of(renamed, json), null, null);
+            var between = FossilTable.current();
+            species.getAsJsonObject("fossil").addProperty("fossil_set", renamed.toString());
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW,
+                    SpeciesData.CODEC.parse(JsonOps.INSTANCE, species).getOrThrow()));
+            assertFalse(output.toString().contains("unknown set"), output::toString);
+            assertSame(previous, between, "The sets listener published a partial reload");
+            var reloaded = FossilTable.current().species().getFirst();
+            assertEquals(id, reloaded.species());
+            assertSame(FossilSetReloadListener.sets().get(renamed), reloaded.set());
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+            listener.apply(oldSets, null, null);
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+            SpeciesRegistry.replace(oldRecords);
+        }
     }
 
     /** A species file that passes every check: the fallback record, for {@code entityType}. */

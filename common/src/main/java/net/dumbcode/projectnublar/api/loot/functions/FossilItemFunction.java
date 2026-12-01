@@ -3,20 +3,15 @@ package net.dumbcode.projectnublar.api.loot.functions;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import java.util.Set;
+import net.dumbcode.projectnublar.api.fossil.FortuneTierUp;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
-import net.dumbcode.projectnublar.registry.ItemInit;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.ItemInstance;
+import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -24,49 +19,39 @@ import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunct
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
-/**
- * Loot function ({@code projectnublar:fossil_part}) turning a mined fossil ore into a fossil item
- * with DNA data, or with Silk Touch into the ore item of the mined quality. The quality comes from
- * the block state.
- */
-public class FossilItemFunction extends LootItemConditionalFunction {
-
-    /** The function has no fields of its own, only the shared {@code conditions} list. */
+/** Produces one fossil from the mined ore, applying Fortune to its quality. */
+public final class FossilItemFunction extends LootItemConditionalFunction {
     public static final MapCodec<FossilItemFunction> MAP_CODEC =
             RecordCodecBuilder.mapCodec(i -> commonFields(i).apply(i, FossilItemFunction::new));
 
-    public FossilItemFunction(List<LootItemCondition> conditions) {
+    private FossilItemFunction(List<LootItemCondition> conditions) {
         super(conditions);
     }
 
-    public static LootItemConditionalFunction.Builder<?> fossilItem() {
+    /** Builds the fossil data function for an ore loot table. */
+    public static Builder<?> fossilItem() {
         return simpleBuilder(FossilItemFunction::new);
     }
 
     @Override
-    protected ItemStack run(ItemStack itemStack, LootContext lootContext) {
-        FossilBlock block = (FossilBlock) ((BlockItem) itemStack.getItem()).getBlock();
-        Quality quality = lootContext.getParameter(LootContextParams.BLOCK_STATE).getValue(FossilBlock.QUALITY);
-        ItemInstance toolStack = lootContext.getOptionalParameter(LootContextParams.TOOL);
-        if (toolStack != null) {
-            Holder<Enchantment> silkTouch = lootContext.getLevel().registryAccess()
-                    .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH);
-            if (EnchantmentHelper.getItemEnchantmentLevel(silkTouch, toolStack) > 0) {
-                return new ItemStack(FossilCollection.COLLECTIONS.get(block.getEntityType())
-                        .item(block.getBase(), block.getFossilPiece(), quality).get());
-            }
-        }
-        return createFossilItem(block.getEntityType(), block.getFossilPiece(), quality);
+    public Set<ContextKey<?>> getReferencedContextParams() {
+        return Set.of(LootContextParams.BLOCK_STATE, LootContextParams.TOOL);
     }
 
-    private static ItemStack createFossilItem(Identifier dino, FossilPiece piece, Quality quality) {
-        ItemStack itemStack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
-        DNAData dnaData = new DNAData();
-        dnaData.setEntityType(BuiltInRegistries.ENTITY_TYPE.getValue(dino));
-        dnaData.setQuality(quality);
-        dnaData.setFossilPiece(piece);
-        dnaData.saveTo(itemStack);
-        return itemStack;
+    @Override
+    protected ItemStack run(ItemStack stack, LootContext context) {
+        var state = context.getParameter(LootContextParams.BLOCK_STATE);
+        if (!(state.getBlock() instanceof FossilBlock block)) {
+            return stack;
+        }
+        var tool = context.getOptionalParameter(LootContextParams.TOOL);
+        int fortune = tool == null ? 0 : EnchantmentHelper.getItemEnchantmentLevel(
+                context.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(Enchantments.FORTUNE), tool);
+        Quality quality = FortuneTierUp.apply(state.getValue(FossilBlock.QUALITY), fortune,
+                NublarConfig.fortuneTierUpChancePerLevel(), context.getRandom().nextDouble());
+        return FossilItem.create(block.species(), state.getValue(block.piece()), quality,
+                state.getValue(FossilBlock.BIOME_GROUP));
     }
 
     @Override

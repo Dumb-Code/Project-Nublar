@@ -4,20 +4,19 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.api.loot.functions.FossilItemFunction;
-import net.dumbcode.projectnublar.block.AmberBlock;
+import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.storage.loot.LootPool;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.minecraft.world.level.storage.loot.functions.CopyBlockState;
 
 import java.util.Set;
 import java.util.stream.Stream;
@@ -34,8 +33,6 @@ public class ModBlockLootTables extends BlockLootSubProvider {
     @Override
     protected void generate() {
 
-        this.getBlockStream().filter(this::shouldDropSelf).filter(b -> b instanceof FossilBlock).map(b -> (FossilBlock) b).forEach(this::fossilDrops);
-        this.getBlockStream().filter(this::shouldDropSelf).filter(b -> b instanceof AmberBlock).map(b -> (AmberBlock) b).forEach(this::amberDrops);
         Stream.of(
                         BlockInit.PROCESSOR,
                         BlockInit.SEQUENCER,
@@ -49,6 +46,8 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                 )
                 .map(DeferredSupplier::get)
                 .forEach(this::dropSelf);
+        FossilBlocks.amberOres().forEach(this::amberDrops);
+        FossilBlocks.fossilOres().forEach(this::fossilDrops);
     }
 
     @Override
@@ -61,26 +60,24 @@ public class ModBlockLootTables extends BlockLootSubProvider {
         return BuiltInRegistries.BLOCK.stream().filter(block -> BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(Constants.MODID));
     }
 
-    protected boolean shouldDropSelf(Block block) {
-        return shouldGenerateLoot(block);
+    private void fossilDrops(FossilBlock block) {
+        var fossil = LootItem.lootTableItem(ItemInit.FOSSIL_ITEM.get())
+                .apply(FossilItemFunction.fossilItem());
+        add(block, createSilkTouchDispatchTable(block, applyExplosionCondition(block, fossil))
+                .apply(CopyBlockState.copyState(block).copy(block.piece()).copy(FossilBlock.QUALITY)
+                        .copy(FossilBlock.BIOME_GROUP).when(hasSilkTouch())));
     }
 
-    protected void fossilDrops(FossilBlock block) {
-        ItemLike pItem = block.asItem();
-        this.add(block, LootTable.lootTable().withPool(
-                this.applyExplosionCondition(pItem, LootPool.lootPool()
-                        .apply(FossilItemFunction.fossilItem())
-                        .setRolls(ConstantValue.exactly(1.0F)).add(LootItem.lootTableItem(pItem)))));
-    }
-    protected void amberDrops(AmberBlock block) {
-        ItemLike pItem = block.asItem();
-        this.add(block, LootTable.lootTable().withPool(
-                this.applyExplosionCondition(pItem, LootPool.lootPool()
-                        .apply(AmberItemFunction.amberItem())
-                        .setRolls(ConstantValue.exactly(1.0F)).add(LootItem.lootTableItem(pItem)))));
-    }
     protected boolean shouldGenerateLoot(Block block) {
         return block.asItem() != Items.AIR;
+    }
+
+    private void amberDrops(Block block) {
+        var amber = LootItem.lootTableItem(ItemInit.AMBER_ITEM.get())
+                .apply(AmberItemFunction.amberItem());
+        add(block, createSilkTouchDispatchTable(block, applyExplosionCondition(block, amber))
+                .apply(CopyBlockState.copyState(block).copy(AmberOreBlock.DEPTH_BAND)
+                        .copy(AmberOreBlock.BIOME_GROUP).when(hasSilkTouch())));
     }
 
 }

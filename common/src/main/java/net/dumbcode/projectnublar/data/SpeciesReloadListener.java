@@ -73,8 +73,8 @@ import org.jetbrains.annotations.Nullable;
  * treats it as a file that is not valid JSON
  * ({@link #wasSkippedByLoadConditions(Reader, Predicate)}).
  *
- * <p>The listener reads no other listener's data, so the order in which a loader runs the
- * listeners does not matter. Vanilla scans the files on a worker thread and calls {@link #apply}
+ * <p>Both loaders order this listener after fossil sets so the joined table uses one load.
+ * Vanilla scans the files on a worker thread and calls {@link #apply}
  * on the thread that drives the load; {@link SpeciesRegistry#replace} is safe from any thread.
  */
 public final class SpeciesReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
@@ -138,8 +138,12 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         return Map.copyOf(allFiles);
     }
 
-    /** Opens {@code resource} for {@link #wasSkippedByLoadConditions(Reader, Predicate)}. */
-    private static boolean wasSkippedByLoadConditions(Resource resource) {
+    /**
+     * Opens {@code resource} for {@link #wasSkippedByLoadConditions(Reader, Predicate)} with the
+     * loader's check; {@link FossilSetReloadListener} uses it too. A file that cannot be opened
+     * counts as broken.
+     */
+    static boolean wasSkippedByLoadConditions(Resource resource) {
         try (Reader reader = resource.openAsReader()) {
             return wasSkippedByLoadConditions(reader, Services.PLATFORM::canDecodeLoadConditions);
         } catch (IOException _) {

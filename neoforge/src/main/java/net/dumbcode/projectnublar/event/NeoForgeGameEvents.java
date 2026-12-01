@@ -3,19 +3,28 @@ package net.dumbcode.projectnublar.event;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.RecipeInit;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.TriState;
+import net.minecraft.world.InteractionResult;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
- * data reload listeners, the recipe and species sync to clients and the wire-spool fence repair.
+ * data reload listeners, the recipe and species sync to clients, wire-spool fence repair,
+ * fossil pouch pickup and pouch use on the Processor.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -34,6 +43,7 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void addReloadListeners(AddServerReloadListenersEvent event) {
         NeoForgePlatformHelper.serverReloadListeners().forEach(event::addListener);
+        event.addDependency(Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
     }
 
     /**
@@ -72,6 +82,50 @@ public final class NeoForgeGameEvents {
                 event.getFace(), event.getItemStack())) {
             event.setCanceled(true);
         }
+    }
+
+    /** Handles a pouch used on a Processor part. */
+    @SubscribeEvent
+    public static void emptyFossilPouch(PlayerInteractEvent.RightClickBlock event) {
+        if (FossilPouchItem.tryEmptyInto(event.getLevel(), event.getEntity(), event.getHand(),
+                event.getPos())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+        }
+    }
+
+    /** Routes a permitted server-side pickup through pouches before normal inventory insertion. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void collectFossils(ItemEntityPickupEvent.Pre event) {
+        var entity = event.getItemEntity();
+        var picked = entity.getItem();
+        if (!FossilPouchItem.accepts(picked) || event.canPickup().isFalse()
+                || entity.pickupDelay != 0) {
+            return;
+        }
+        var player = event.getPlayer();
+        var target = entity.getTarget();
+        if (target != null && !target.equals(player.getUUID())) {
+            return;
+        }
+        var original = picked.copy();
+        int moved = FossilPouchPickup.collect(player, picked);
+        if (moved == 0) {
+            return;
+        }
+        event.setCanPickup(TriState.FALSE);
+        // Inventory.add can fill a partial stack and still report false when items remain.
+        boolean inventoryAccepted = !picked.isEmpty() && player.getInventory().add(picked);
+        int collected = original.getCount() - picked.getCount();
+        EventHooks.fireItemPickupPost(entity, player, original);
+        player.take(entity, collected);
+        if (picked.isEmpty()) {
+            entity.discard();
+            picked.setCount(collected);
+        }
+        player.awardStat(Stats.ITEM_PICKED_UP.get(original.getItem()),
+                inventoryAccepted ? collected : moved);
+        player.onItemPickup(entity);
     }
 
     private NeoForgeGameEvents() {

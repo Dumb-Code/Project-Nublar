@@ -11,7 +11,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 
 import java.util.function.Consumer;
 
-/** An item that can carry a DNA sample or a genome (fossil, amber, test tube, syringe) and shows it in its tooltip. */
+/** A fossil, test tube or syringe that displays its DNA sample or genome in its tooltip. */
 public class DNADataItem extends Item {
 
     public DNADataItem(Properties properties) {

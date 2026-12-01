@@ -7,8 +7,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.block.EggPrinterBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
@@ -37,12 +35,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
- * Registers every mod block and block-entity type, plus the per-species fossil block collections.
+ * Registers every mod block and block-entity type, including the fossil ores.
  *
- * <p>The registered id strings are registry contracts and must never change. The
- * {@link FossilCollection} field must stay declared here and in this position: its creation runs
- * during class initialization and registers the fossil blocks, their items and the amber blocks
- * as a side effect.
+ * <p>Block and item IDs can change before Beta without conversion of old worlds.
+ * The F1.1 layout replaced the pre-M1 fossil ore and amber ore block and item IDs (D482).
  *
  * <p>On 26.2 a block's properties must carry its registry key before the block is built, and so
  * must its item's. {@link #registerBlock} is the only place here that builds block properties.
@@ -53,8 +49,9 @@ public class BlockInit {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Constants.MODID, Registries.BLOCK_ENTITY_TYPE);
 
-    public static FossilCollection TYRANNOSAURUS_REX_FOSSILS = FossilCollection.create(
-            EntityInit.TYRANNOSAURUS_REX.getId(), "cretaceous", FossilPieces.TYRANNOSAURUS_PIECES);
+    static {
+        FossilBlocks.init();
+    }
 
     // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
     // and are mirrored in each block's GeoMultiBlockItem.

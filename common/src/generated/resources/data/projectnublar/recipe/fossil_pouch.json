@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "H": "minecraft:leather",
+    "J": "minecraft:chest",
+    "X": "minecraft:string"
+  },
+  "pattern": [
+    " X ",
+    "HJH",
+    "HHH"
+  ],
+  "result": {
+    "id": "projectnublar:fossil_pouch"
+  }
+}

@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
@@ -128,9 +129,10 @@ public final class SpeciesRegistry {
      */
     public static void replace(Map<EntityType<?>, SpeciesData> loaded) {
         Map<EntityType<?>, SpeciesData> copy = Map.copyOf(loaded);
-        Depths depths = new Depths(ownPairs(copy), periodBands());
+        Depths depths = new Depths(ownPairs(copy), loadPeriodBands());
         synchronized (REPLACE_LOCK) {
             current = new Snapshot(copy, depths, current.generation + 1);
+            FossilSetReloadListener.rebuildTable();
         }
     }
 
@@ -150,10 +152,10 @@ public final class SpeciesRegistry {
      * @param type an entity type
      * @return the band, or empty when the species has none
      */
-    public static Optional<FossilDepthBands.Band> fossilDepth(EntityType<?> type) {
+    public static Optional<Band> fossilDepth(EntityType<?> type) {
         Objects.requireNonNull(type, "type");
         Snapshot snapshot = current;
-        FossilDepthBands.Band own = snapshot.depths.byType().get(type);
+        Band own = snapshot.depths.byType().get(type);
         if (own != null) {
             return Optional.of(own);
         }
@@ -162,9 +164,9 @@ public final class SpeciesRegistry {
     }
 
     /** The own depth pair of each record that has both ends, as {@link #replace} documents. */
-    private static Map<EntityType<?>, FossilDepthBands.Band> ownPairs(
+    private static Map<EntityType<?>, Band> ownPairs(
             Map<EntityType<?>, SpeciesData> records) {
-        Map<EntityType<?>, FossilDepthBands.Band> pairs = new HashMap<>();
+        Map<EntityType<?>, Band> pairs = new HashMap<>();
         for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
             SpeciesData.Fossil fossil = entry.getValue().fossil();
             if (fossil.depthMin().isEmpty() || fossil.depthMax().isEmpty()) {
@@ -177,13 +179,18 @@ public final class SpeciesRegistry {
                         + EntityType.getKey(entry.getKey()) + " has depth_min " + depthMin
                         + " above depth_max " + depthMax);
             }
-            pairs.put(entry.getKey(), new FossilDepthBands.Band(depthMin, depthMax));
+            pairs.put(entry.getKey(), new Band(depthMin, depthMax));
         }
         return Map.copyOf(pairs);
     }
 
+    /** Returns the immutable period bands of the current load. */
+    public static Map<String, Band> periodBands() {
+        return current.depths.byPeriod();
+    }
+
     /** The period bands of one load, as {@link #replace} documents. */
-    private static Map<String, FossilDepthBands.Band> periodBands() {
+    private static Map<String, Band> loadPeriodBands() {
         if (!NublarConfig.COMMON_SPEC.isLoaded()) {
             return Map.of();
         }
@@ -205,8 +212,8 @@ public final class SpeciesRegistry {
      * @param byType   each record's own depth pair, for the records that have both ends
      * @param byPeriod the band of each period in the fossil column
      */
-    private record Depths(Map<EntityType<?>, FossilDepthBands.Band> byType,
-                          Map<String, FossilDepthBands.Band> byPeriod) {
+    private record Depths(Map<EntityType<?>, Band> byType,
+                          Map<String, Band> byPeriod) {
     }
 
     /**

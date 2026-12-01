@@ -1,0 +1,7 @@
+{
+  "parent": "projectnublar:block/fossil_base",
+  "textures": {
+    "0": "minecraft:block/stone",
+    "1": "projectnublar:block/fossil_overlay/common/generic/poor/neck"
+  }
+}

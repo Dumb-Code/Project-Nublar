@@ -2,8 +2,7 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -35,22 +34,15 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class NeoForgeClientEvents {
 
     /**
-     * Tints the fossil overlay (tint index 0 in {@code block/fossil_base}) to match the host stone,
-     * so the bone reads as part of the rock. The colours are 1.20.1's with an opaque alpha byte:
-     * 26.2 multiplies the alpha channel of a tint as well, 1.20.1 ignored it.
+     * Tints the bone faces at index 0 towards the host stone colour. Tint strength varies
+     * with the ore's block position. The tint alpha stays opaque to preserve the overlay opacity.
      *
      * @param event the block tint registration event
      */
     @SubscribeEvent
     public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
-        BlockTintSource byBase = state -> switch (((FossilBlock) state.getBlock()).getBase()) {
-            case SANDSTONE -> 0xFFE5D38C;
-            case DEEPSLATE -> 0xFF4F4F56;
-            case STONE -> 0xFFFFFFFF;
-        };
-        List<BlockTintSource> tints = List.of(byBase);
-        FossilCollection.COLLECTIONS.values().forEach(collection ->
-                collection.blocks().forEach(block -> event.register(tints, block.get())));
+        List<BlockTintSource> tints = List.of(new FossilTintSource());
+        FossilBlocks.fossilOres().forEach(block -> event.register(tints, block));
     }
 
     /**

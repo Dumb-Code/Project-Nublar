@@ -2,22 +2,28 @@ package net.dumbcode.projectnublar.datagen;
 
 import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import com.mojang.math.Quadrant;
+import java.util.EnumMap;
+import net.minecraft.client.data.models.MultiVariant;
+import net.minecraft.client.renderer.block.dispatch.Variant;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.blockstates.PropertyDispatch;
+import net.minecraft.client.data.models.blockstates.ConditionBuilder;
+import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.model.DelegatedModel;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
@@ -58,9 +64,13 @@ public class ModModelProvider extends ModelProvider {
     private static final TextureSlot STONE = TextureSlot.create("0");
     /** The fossil or amber overlay texture, drawn over the stone. */
     private static final TextureSlot OVERLAY = TextureSlot.create("1");
-    /** A fossil or amber block: {@code block/fossil_base} with its stone and its overlay. */
+    /** Combined geometry for fossil ore items and amber. */
     private static final ModelTemplate FOSSIL_BASE =
             new ModelTemplate(Optional.of(Constants.modLoc("block/fossil_base")), Optional.empty(), STONE, OVERLAY);
+    private static final ModelTemplate FOSSIL_HOST = new ModelTemplate(
+            Optional.of(Constants.modLoc("block/fossil_host")), Optional.empty(), STONE);
+    private static final ModelTemplate FOSSIL_OVERLAY = new ModelTemplate(
+            Optional.of(Constants.modLoc("block/fossil_overlay")), Optional.empty(), OVERLAY);
     /** A block that its block entity renderer draws: the model gives only the particle texture. */
     private static final ModelTemplate PARTICLE_ONLY =
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
@@ -74,10 +84,6 @@ public class ModModelProvider extends ModelProvider {
 
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
-        FossilCollection.COLLECTIONS.values().forEach(collection -> {
-            collection.blocks().forEach(block -> fossilBlock(blockModels, (FossilBlock) block.get()));
-            collection.amberBlocks().forEach((base, block) -> amberBlock(blockModels, base.getBlock(), block.get()));
-        });
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
         particleOnlyBlock(blockModels, BlockInit.PROCESSOR.get(), "block/processor");
         particleOnlyBlock(blockModels, BlockInit.SEQUENCER.get(), "block/sequencer");
@@ -125,15 +131,6 @@ public class ModModelProvider extends ModelProvider {
                 )
                 .map(block -> block.get().asItem())
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
-        FossilCollection.COLLECTIONS.values().forEach(collection -> {
-            collection.fossilItems().forEach((base, pieces) -> pieces.forEach((piece, items) -> {
-                String blockId = FossilCollection.blockId(collection.entityType(), base, piece);
-                items.forEach((quality, item) ->
-                        parentItem(itemModels, item.get(), Constants.modLoc("block/" + blockId + "_" + quality.getName())));
-            }));
-            collection.amberBlocks().values().forEach(block ->
-                    parentItem(itemModels, block.get().asItem(), ModelLocationUtils.getModelLocation(block.get())));
-        });
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
         // The Processor's item is drawn by GeckoLib's special item renderer; its base model
@@ -150,6 +147,15 @@ public class ModModelProvider extends ModelProvider {
         // The Carnivore Feeder's item uses its hand-written model models/item/carnivore_feeder_one.json.
         Item feeder = BlockInit.CARNIVORE_FEEDER_ONE.get().asItem();
         itemModels.itemModelOutput.accept(feeder, ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(feeder)));
+
+        for (FossilBase base : FossilBase.values()) {
+            Block ore = FossilBlocks.amber(base);
+            amberBlock(blockModels, base.getBlock(), ore);
+            parentItem(itemModels, ore.asItem(), ModelLocationUtils.getModelLocation(ore));
+        }
+        itemModels.generateFlatItem(ItemInit.AMBER_ITEM.get(), ModelTemplates.FLAT_ITEM);
+        itemModels.generateFlatItem(ItemInit.FOSSIL_POUCH.get(), ModelTemplates.FLAT_ITEM);
+        fossilOres(blockModels, itemModels);
     }
 
     /**
@@ -180,7 +186,6 @@ public class ModModelProvider extends ModelProvider {
      * the run would write for a block item. These items have no item model, no texture and no
      * definition, as on 1.20.1, and are left out (the port adds no art):
      * <ul>
-     *   <li>{@code amber}: no item model or texture.</li>
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_computer_chip}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
@@ -196,7 +201,6 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected Stream<? extends Holder<Item>> getKnownItems() {
         Set<Item> withoutDefinition = Set.of(
-                ItemInit.AMBER_ITEM.get(),
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DEV_SSD.get(),
@@ -222,15 +226,15 @@ public class ModModelProvider extends ModelProvider {
         Item fossil = ItemInit.FOSSIL_ITEM.get();
         flatModel(itemModels, ModelLocationUtils.getModelLocation(fossil), "block/fossil_overlay/common/spine");
         List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
-        for (FossilPiece piece : FossilPieces.all()) {
+        for (FossilPiece piece : FossilPiece.values()) {
             for (Quality quality : Quality.values()) {
-                String value = piece.name() + "_" + quality.getName();
+                String value = piece.getSerializedName() + "_" + quality.getName();
                 Identifier model = flatModel(itemModels, ModelLocationUtils.getModelLocation(fossil, "/" + value),
                         piece.texturePath(quality));
                 cases.add(ItemModelUtils.when(value, ItemModelUtils.plainModel(model)));
             }
         }
-        String fallbackValue = FossilPieces.TYRANNOSAURUS_SKULL.name() + "_" + Quality.COMMON.getName();
+        String fallbackValue = FossilPiece.TYRANNOSAURUS_SKULL.getSerializedName() + "_" + Quality.COMMON.getName();
         Identifier fallback = ModelLocationUtils.getModelLocation(fossil, "/" + fallbackValue);
         itemModels.itemModelOutput.accept(fossil,
                 ItemModelUtils.select(new FossilTextureProperty(), ItemModelUtils.plainModel(fallback), cases));
@@ -281,26 +285,91 @@ public class ModModelProvider extends ModelProvider {
                         ItemModelUtils.plainModel(empty))));
     }
 
-    /**
-     * One model per quality, named {@code block/<block id>_<quality>}: the host stone with the
-     * piece's overlay for that quality on top. The block state picks the model by quality.
-     */
-    private static void fossilBlock(BlockModelGenerators blockModels, FossilBlock block) {
-        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
-                PropertyDispatch.initial(FossilBlock.QUALITY).generate((Quality quality) -> {
-                    TextureMapping textures = new TextureMapping()
-                            .put(STONE, TextureMapping.getBlockTexture(block.getBase().getBlock()))
-                            .put(OVERLAY, new Material(Constants.modLoc(block.getFossilPiece().texturePath(quality))));
-                    return BlockModelGenerators.plainVariant(FOSSIL_BASE.createWithSuffix(
-                            block, "_" + quality.getName(), textures, blockModels.modelOutput));
-                })));
+    /** Shares unrotated hosts and independently rotated overlays across the fossil ores. */
+    private static void fossilOres(BlockModelGenerators blocks, ItemModelGenerators items) {
+        var hosts = new EnumMap<FossilBase, MultiVariant>(FossilBase.class);
+        for (FossilBase base : FossilBase.values()) {
+            var host = FOSSIL_HOST.create(Constants.modLoc("block/fossil_host/" + base.getName()),
+                    new TextureMapping().put(STONE, TextureMapping.getBlockTexture(base.getBlock())),
+                    blocks.modelOutput);
+            hosts.put(base, BlockModelGenerators.plainVariant(host));
+        }
+        for (FossilPiece piece : FossilPiece.values()) {
+            for (Quality quality : Quality.values()) {
+                for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
+                    var overlay = overlayModel(piece, quality, level);
+                    FOSSIL_OVERLAY.create(overlay, new TextureMapping()
+                            .put(OVERLAY, new Material(overlay)), blocks.modelOutput);
+                }
+                for (FossilBase base : FossilBase.values()) {
+                    var textures = new TextureMapping()
+                            .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
+                            .put(OVERLAY, new Material(overlayModel(piece, quality,
+                                    ModFossilOverlayProvider.FULL_OPACITY)));
+                    FOSSIL_BASE.create(fossilItemModel(base, piece, quality), textures,
+                            blocks.modelOutput);
+                }
+            }
+        }
+        for (FossilBlock ore : FossilBlocks.fossilOres()) {
+            var multipart = MultiPartGenerator.multiPart(ore).with(hosts.get(ore.base()));
+            for (FossilPiece piece : ore.piece().getPossibleValues()) {
+                for (Quality quality : Quality.values()) {
+                    multipart.with(new ConditionBuilder().term(ore.piece(), piece)
+                            .term(FossilBlock.QUALITY, quality), fossilVariants(piece, quality));
+                }
+            }
+            blocks.blockStateOutput.accept(multipart);
+            items.itemModelOutput.accept(ore.asItem(), fossilOreItem(ore));
+        }
+    }
+
+    private static Identifier overlayModel(FossilPiece piece, Quality quality, int level) {
+        return Constants.modLoc(ModFossilOverlayProvider.texturePath(piece, quality, level));
+    }
+
+    private static MultiVariant fossilVariants(FossilPiece piece, Quality quality) {
+        var variants = WeightedList.<Variant>builder();
+        for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
+            var model = new Variant(overlayModel(piece, quality, level));
+            for (Quadrant x : List.of(Quadrant.R0, Quadrant.R90)) {
+                for (Quadrant y : Quadrant.values()) {
+                    variants.add(model.withXRot(x).withYRot(y), 1);
+                }
+            }
+        }
+        return new MultiVariant(variants.build());
+    }
+
+    private static ItemModel.Unbaked fossilOreItem(FossilBlock ore) {
+        var state = ore.defaultBlockState();
+        var fallback = ItemModelUtils.plainModel(fossilItemModel(ore.base(),
+                state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY)));
+        var pieces = new EnumMap<FossilPiece, ItemModel.Unbaked>(FossilPiece.class);
+        for (FossilPiece piece : ore.piece().getPossibleValues()) {
+            var qualities = new EnumMap<Quality, ItemModel.Unbaked>(Quality.class);
+            for (Quality quality : Quality.values()) {
+                qualities.put(quality, ItemModelUtils.plainModel(
+                        fossilItemModel(ore.base(), piece, quality)));
+            }
+            pieces.put(piece, ItemModelUtils.selectBlockItemProperty(
+                    FossilBlock.QUALITY, fallback, qualities));
+        }
+        return ItemModelUtils.selectBlockItemProperty(ore.piece(), fallback, pieces);
+    }
+
+    private static Identifier fossilItemModel(FossilBase base, FossilPiece piece, Quality quality) {
+        return Constants.modLoc("block/" + base.getName() + "_" + piece.getSerializedName()
+                + "_" + quality.artFolder());
     }
 
     /** The host stone with the amber overlay on top. */
     private static void amberBlock(BlockModelGenerators blockModels, Block base, Block block) {
         TextureMapping textures = new TextureMapping()
                 .put(STONE, TextureMapping.getBlockTexture(base))
-                .put(OVERLAY, new Material(Constants.modLoc("block/fossil_overlay/amber/amber")));
+                .copyForced(STONE, TextureSlot.PARTICLE)
+                .put(OVERLAY, new Material(Constants.modLoc(
+                        "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(FOSSIL_BASE.create(block, textures, blockModels.modelOutput))));
     }

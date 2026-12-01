@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -21,9 +22,11 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.recipe.v1.sync.RecipeSynchronization;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -39,13 +42,14 @@ import net.neoforged.fml.config.ModConfig;
 public class ProjectNublarFabric implements ModInitializer {
 
     /**
-     * The fossil vein placed features of {@code worldgen/placed_feature} in the generated
-     * resources, one per host stone; NeoForge adds the same three through its biome modifiers.
+     * The three fossil forms and amber ore from the generated placed-feature registry.
+     * NeoForge adds the same four entries through its biome modifiers.
      */
     private static final List<String> FOSSIL_VEINS = List.of(
-            "stone_cretaceous_fossils_placed",
-            "sandstone_cretaceous_fossils_placed",
-            "deepslate_cretaceous_fossils_placed");
+            "single_ore_placed",
+            "small_cluster_placed",
+            "skeleton_cluster_placed",
+            "amber_ore_placed");
 
     /** Creates the entry point; Fabric Loader calls it before {@link #onInitialize()}. */
     public ProjectNublarFabric() {
@@ -79,6 +83,11 @@ public class ProjectNublarFabric implements ModInitializer {
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
                         ? InteractionResult.FAIL
                         : InteractionResult.PASS);
+        ResourceLoader.get(PackType.SERVER_DATA).addListenerOrdering(
+                Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
+        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+                FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
+                        ? InteractionResult.SUCCESS : InteractionResult.PASS);
     }
 
     /**

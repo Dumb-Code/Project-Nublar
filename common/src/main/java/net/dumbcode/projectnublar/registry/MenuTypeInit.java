@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.menutypes.ProcessorMenu;
@@ -19,6 +20,9 @@ import net.minecraft.world.inventory.MenuType;
  */
 public class MenuTypeInit {
     public static DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(Constants.MODID, Registries.MENU);
+    public static final DeferredSupplier<MenuType<FossilPouchMenu>> FOSSIL_POUCH =
+            MENU_TYPES.register("fossil_pouch",
+                    () -> new MenuType<>(FossilPouchMenu::new, FeatureFlags.VANILLA_SET));
     public static DeferredSupplier<MenuType<ProcessorMenu>> PROCESSOR = MENU_TYPES.register("processor", () -> new MenuType<>(ProcessorMenu::new, FeatureFlags.VANILLA_SET));
     public static DeferredSupplier<MenuType<SequencerMenu>> SEQUENCER = MENU_TYPES.register("sequencer", Services.PLATFORM::registerSequenceMenu);
     public static DeferredSupplier<MenuType<EggPrinterMenu>> EGG_PRINTER = MENU_TYPES.register("egg_printer", () -> new MenuType<>(EggPrinterMenu::new, FeatureFlags.VANILLA_SET));
