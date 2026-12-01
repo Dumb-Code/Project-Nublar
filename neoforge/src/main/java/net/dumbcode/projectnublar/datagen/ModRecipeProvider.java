@@ -7,6 +7,8 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.Tags;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -22,6 +24,77 @@ public class ModRecipeProvider extends RecipeProvider {
                 .requires(ItemInit.ARTIFICIAL_EGG.get())
                 .requires(ItemInit.TEST_TUBE_ITEM.get())
                 .unlockedBy("has_artificial_egg", this.has(ItemInit.ARTIFICIAL_EGG.get()))
+                .save(this.output);
+        this.addMachineUpgrades();
+    }
+
+    private void addMachineUpgrades() {
+        this.shaped(RecipeCategory.MISC, ItemInit.IRON_TANK_UPGRADE.get())
+                .pattern("ILI")
+                .pattern("LBL")
+                .pattern("ILI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('B', Items.BUCKET)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.GOLD_TANK_UPGRADE.get())
+                .pattern("OLO")
+                .pattern("LBL")
+                .pattern("OLO")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('B', Items.BUCKET)
+                .unlockedBy("has_gold_ingot", this.has(Tags.Items.INGOTS_GOLD))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.DIAMOND_TANK_UPGRADE.get())
+                .pattern("ODO")
+                .pattern("LBL")
+                .pattern("ODO")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('D', Tags.Items.GEMS_DIAMOND)
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('B', Items.BUCKET)
+                .unlockedBy("has_diamond", this.has(Tags.Items.GEMS_DIAMOND))
+                .save(this.output);
+
+        this.shapeless(RecipeCategory.MISC, ItemInit.NETHERITE_TANK_UPGRADE.get())
+                .requires(ItemInit.DIAMOND_TANK_UPGRADE.get())
+                .requires(Tags.Items.INGOTS_NETHERITE)
+                .unlockedBy("has_diamond_tank_upgrade", this.has(ItemInit.DIAMOND_TANK_UPGRADE.get()))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.IRON_COMPUTER_CHIP.get())
+                .pattern("RIR")
+                .pattern("ICI")
+                .pattern("RIR")
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.GOLD_COMPUTER_CHIP.get())
+                .pattern("ROR")
+                .pattern("OCO")
+                .pattern("ROR")
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_gold_ingot", this.has(Tags.Items.INGOTS_GOLD))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.DIAMOND_COMPUTER_CHIP.get())
+                .pattern("RDR")
+                .pattern("OCO")
+                .pattern("RDR")
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('D', Tags.Items.GEMS_DIAMOND)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_diamond", this.has(Tags.Items.GEMS_DIAMOND))
                 .save(this.output);
     }
 
