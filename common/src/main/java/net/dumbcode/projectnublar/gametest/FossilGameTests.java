@@ -359,7 +359,32 @@ public final class FossilGameTests {
         var last = entries.next();
         helper.assertTrue(last.getItem() == ItemInit.AMBER_ITEM.get() && !entries.hasNext(),
                 "Expected amber as the final entry");
+        checkInvalidFossilInputs(helper);
         helper.succeed();
+    }
+
+    private static void checkInvalidFossilInputs(GameTestHelper helper) {
+        var unknown = Constants.modLoc("no_such_species");
+        try {
+            FossilItem.create(unknown, FossilPiece.NECK, Quality.COMMON, null);
+            helper.fail("Created a fossil for " + unknown);
+        } catch (IllegalArgumentException expected) {
+            helper.assertTrue(expected.getMessage().contains(unknown.toString()),
+                    "Missing species ID in error: " + expected);
+        }
+        var rex = EntityInit.TYRANNOSAURUS_REX.getId();
+        try {
+            FossilItem.create(rex, null, Quality.COMMON, null);
+            helper.fail("Created a fossil without a piece");
+        } catch (NullPointerException expected) {
+            helper.assertTrue("piece".equals(expected.getMessage()), "Wrong error: " + expected);
+        }
+        try {
+            FossilItem.create(rex, FossilPiece.NECK, null, null);
+            helper.fail("Created a fossil without a quality");
+        } catch (NullPointerException expected) {
+            helper.assertTrue("quality".equals(expected.getMessage()), "Wrong error: " + expected);
+        }
     }
 
     /** Checks the translated name and tooltip of a skull decoded from pre-F1.1 sample data. */
@@ -371,7 +396,7 @@ public final class FossilGameTests {
         var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
         DNAData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow().saveTo(stack);
         var quality = Component.translatable("quality.projectnublar.common");
-        var species = Component.translatable("fossil_species.projectnublar.tyrannosaurus_rex");
+        var species = EntityInit.TYRANNOSAURUS_REX.get().getDescription();
         var piece = Component.translatable("piece.projectnublar.tyrannosaurus_skull");
         var name = Component.translatable("item.projectnublar.fossil", quality, species, piece)
                 .withStyle(Quality.COMMON.getColor());
@@ -381,10 +406,31 @@ public final class FossilGameTests {
         var lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
                 TooltipFlag.NORMAL);
         helper.assertTrue(lines.subList(1, lines.size()).equals(List.of(
-                        EntityInit.TYRANNOSAURUS_REX.get().getDescription(), piece, quality,
+                        species, piece, quality,
                         Component.translatable("tooltip.projectnublar.dna_yield", "15"))),
                 "Unexpected legacy skull tooltip " + lines);
+
+        saved.putString("quality", "removed_quality");
+        DNAData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow().saveTo(stack);
+        lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        helper.assertTrue(lines.subList(1, lines.size()).equals(List.of(species, piece)),
+                "Unexpected tooltip for a skull with an unknown quality " + lines);
+
+        var plain = new ItemStack(ItemInit.FOSSIL_ITEM.get());
+        checkPlainFossil(helper, plain);
+        DNAData.CODEC.parse(NbtOps.INSTANCE, new CompoundTag()).getOrThrow().saveTo(plain);
+        checkPlainFossil(helper, plain);
         helper.succeed();
+    }
+
+    private static void checkPlainFossil(GameTestHelper helper, ItemStack stack) {
+        var name = Component.translatable("item.projectnublar.fossil_plain");
+        var lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        helper.assertTrue(stack.getHoverName().equals(name) && lines.size() == 1
+                        && lines.getFirst().getString().equals(name.getString()),
+                "Expected only the plain fossil name, got " + lines);
     }
 
     private static BlockState rexOre(FossilPiece piece, Quality quality) {

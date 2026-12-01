@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.item;
 
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
@@ -9,12 +10,12 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
-import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
@@ -27,17 +28,23 @@ public final class FossilItem extends DNADataItem {
         super(properties);
     }
 
-    /** Creates one identified fossil, optionally recording the mined ore's biome group. */
+    /**
+     * Creates one identified fossil, optionally recording the mined ore's biome group.
+     *
+     * @throws IllegalArgumentException if the species ID is unregistered
+     * @throws NullPointerException if the piece or quality is null
+     */
     public static ItemStack create(Identifier species, FossilPiece piece, Quality quality,
                                    @Nullable BiomeGroup group) {
-        var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
         var data = new DNAData();
-        data.setEntityType(BuiltInRegistries.ENTITY_TYPE.getValue(species));
-        data.setFossilPiece(piece);
-        data.setQuality(quality);
+        data.setEntityType(BuiltInRegistries.ENTITY_TYPE.getOptional(species).orElseThrow(
+                () -> new IllegalArgumentException("Unknown fossil species: " + species)));
+        data.setFossilPiece(Objects.requireNonNull(piece, "piece"));
+        data.setQuality(Objects.requireNonNull(quality, "quality"));
         data.setBiomeGroup(group);
         data.setSource(DnaSource.FOSSIL);
         data.setState(DnaState.IDENTIFIED);
+        var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
         data.saveTo(stack);
         return stack;
     }
@@ -78,11 +85,9 @@ public final class FossilItem extends DNADataItem {
                 || data.getFossilPiece() == null) {
             return Component.translatable("item.projectnublar.fossil_plain");
         }
-        Component species = data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
-                ? Component.translatable("fossil_species.projectnublar.tyrannosaurus_rex")
-                : data.getFormattedType();
         return Component.translatable("item.projectnublar.fossil", qualityName(data.getQuality()),
-                species, pieceName(data.getFossilPiece())).withStyle(data.getQuality().getColor());
+                data.getFormattedType(), pieceName(data.getFossilPiece()))
+                .withStyle(data.getQuality().getColor());
     }
 
     @Override
@@ -93,7 +98,9 @@ public final class FossilItem extends DNADataItem {
             super.appendHoverText(stack, context, display, tooltips, flag);
             return;
         }
-        if (data.getEntityType() != null) {
+        // Empty legacy DNA decodes as a pig with neither a fossil piece nor a quality.
+        if (data.getEntityType() != null && (data.getEntityType() != EntityTypes.PIG
+                || data.getFossilPiece() != null || data.getQuality() != null)) {
             tooltips.accept(data.getFormattedType());
         }
         if (data.getFossilPiece() != null) {
@@ -106,8 +113,10 @@ public final class FossilItem extends DNADataItem {
             tooltips.accept(Component.translatable("biome_group.projectnublar."
                     + data.getBiomeGroup().getSerializedName()));
         }
-        tooltips.accept(Component.translatable("tooltip.projectnublar.dna_yield",
-                DNAData.percentText(data.getDnaPercentage())));
+        if (data.getQuality() != null) {
+            tooltips.accept(Component.translatable("tooltip.projectnublar.dna_yield",
+                    DNAData.percentText(data.getDnaPercentage())));
+        }
     }
 
     private static Component qualityName(Quality quality) {

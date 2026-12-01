@@ -50,7 +50,6 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup." + Constants.MODID +".egg", "Project Nublar: Eggs");
         add("item." + Constants.MODID + ".fossil", "%1$s %2$s %3$s Fossil");
         add("item.projectnublar.fossil_plain", "Fossil");
-        add("fossil_species.projectnublar.tyrannosaurus_rex", "Tyrannosaurus");
         add("tooltip.projectnublar.dna_yield", "DNA yield: %s%%");
         add("item." + Constants.MODID + ".incubated_egg", "Incubated %1$s Egg");
         add("quality." + Constants.MODID + ".fragmented", "Fragmented");
