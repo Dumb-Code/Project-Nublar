@@ -38,7 +38,10 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
                 group, FossilTable.current(), context.config());
     }
 
-    /** Places a vein using the supplied table, returning true if any host block changed. */
+    /**
+     * Places a vein using the supplied table, returning true if any host block changed.
+     * For a skeleton cluster, positions past the skeleton plan stay host stone.
+     */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
                            BiomeGroup group, FossilTable table, FossilConfiguration config) {
         var form = config.form();
@@ -77,11 +80,11 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             return false;
         }
         var positions = VeinShape.positions(origin, size, random);
-        var plan = form.skeleton() ? SkeletonPieces.plan(set, Math.min(size, positions.size()),
+        var plan = form.skeleton() ? SkeletonPieces.plan(set, size,
                 NublarConfig.fossilOverMaxChance(), random) : List.<FossilSet.Entry>of();
         int limit = form.skeleton() ? plan.size() : positions.size();
-        Function<BlockPos, BlockState> adjacent = level::getBlockState;
         float discard = config.discardChanceOnAirExposure();
+        Function<BlockPos, BlockState> adjacent = discard > 0 ? level::getBlockState : null;
         boolean placed = false;
         for (int i = 0; i < limit; i++) {
             var pos = positions.get(i);
@@ -96,7 +99,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
                     random.nextInt(total), set.pieces(), FossilSet.Entry::weight);
             var quality = QualitySpread.near(base, random.nextDouble(), same, up, down);
             var state = FossilBlocks.state(species.species(), host, piece.piece(), quality, group);
-            if (state != null && (discard <= 0 || random.nextFloat() >= discard
+            if (state != null && (adjacent == null || random.nextFloat() >= discard
                     || !isAdjacentToAir(adjacent, pos))) {
                 placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);
             }

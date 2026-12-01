@@ -41,11 +41,18 @@ class VeinShapeTest {
     }
 
     @Test
-    void noPositionTwice() {
+    void eachVeinGrowsToItsExactSizeFromTheOrigin() {
         for (int size : SIZES) {
             for (int seed = 0; seed < 1000; seed++) {
                 var positions = VeinShape.positions(BlockPos.ZERO, size, RandomSource.create(seed));
-                assertEquals(positions.size(), new HashSet<>(positions).size());
+                assertEquals(size, positions.size());
+                assertEquals(BlockPos.ZERO, positions.getFirst());
+                var connected = new HashSet<BlockPos>();
+                for (var pos : positions) {
+                    assertTrue(connected.isEmpty() || connected.stream()
+                            .anyMatch(previous -> previous.distManhattan(pos) == 1));
+                    assertTrue(connected.add(pos), "Repeated vein position");
+                }
             }
         }
     }

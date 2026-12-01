@@ -1,19 +1,23 @@
 package net.dumbcode.projectnublar.worldgen;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 /** Stateless ore sphere chain. All scratch space belongs to the calling worldgen worker. */
 public final class VeinShape {
+    private static final Direction[] FACES = Direction.values();
+
     private VeinShape() {
         throw new AssertionError("No instances");
     }
 
-    /** Returns each block center inside the chain once, in sphere and then x/y/z order. */
+    /** Grows exactly the requested number of face-connected positions from the origin. */
     public static List<BlockPos> positions(BlockPos origin, int size, RandomSource random) {
         if (size <= 0) {
             return List.of();
@@ -40,15 +44,7 @@ public final class VeinShape {
         }
         cullContained(spheres);
 
-        int radius = Mth.ceil(size / 16.0 + 0.5);
-        int extent = Mth.ceil(halfLength) + radius;
-        int minX = origin.getX() - extent;
-        int minZ = origin.getZ() - extent;
-        int minY = origin.getY() - 2 - radius;
-        int width = 2 * extent + 1;
-        int height = 2 * (2 + radius) + 1;
-        var seen = new BitSet(width * height * width);
-        var result = new ArrayList<BlockPos>(size);
+        var chain = new LongOpenHashSet(size);
         for (int i = 0; i < spheres.length; i += 4) {
             double r = spheres[i + 3];
             if (r <= 0) {
@@ -67,14 +63,47 @@ public final class VeinShape {
                     }
                     for (int z = Mth.floor(cz - r); z <= Mth.floor(cz + r); z++) {
                         double nz = (z + 0.5 - cz) / r;
-                        int bit = x - minX + width * (y - minY + height * (z - minZ));
-                        if (xy + nz * nz < 1 && !seen.get(bit)) {
-                            seen.set(bit);
-                            result.add(new BlockPos(x, y, z));
+                        if (xy + nz * nz < 1) {
+                            chain.add(BlockPos.asLong(x, y, z));
                         }
                     }
                 }
             }
+        }
+        return grow(origin, size, random, chain);
+    }
+
+    private static List<BlockPos> grow(BlockPos origin, int size, RandomSource random,
+                                       LongOpenHashSet chain) {
+        // This cube has room for the whole vein even if the spheres contain no block centers.
+        int radius = Mth.ceil(size / 16.0 + 0.5);
+        var seen = new LongOpenHashSet(size);
+        var inside = new LongArrayList();
+        var outside = new LongArrayList();
+        var result = new ArrayList<BlockPos>(size);
+        BlockPos current = origin.immutable();
+        seen.add(current.asLong());
+        result.add(current);
+        while (result.size() < size) {
+            for (var face : FACES) {
+                long neighbor = BlockPos.offset(current.asLong(), face);
+                if (!seen.add(neighbor)) {
+                    continue;
+                }
+                if (chain.contains(neighbor)) {
+                    inside.add(neighbor);
+                } else if (Math.abs(BlockPos.getX(neighbor) - origin.getX()) <= radius
+                        && Math.abs(BlockPos.getY(neighbor) - origin.getY()) <= radius
+                        && Math.abs(BlockPos.getZ(neighbor) - origin.getZ()) <= radius) {
+                    outside.add(neighbor);
+                }
+            }
+            var frontier = inside.isEmpty() ? outside : inside;
+            int index = random.nextInt(frontier.size());
+            current = BlockPos.of(frontier.getLong(index));
+            frontier.set(index, frontier.getLong(frontier.size() - 1));
+            frontier.removeLong(frontier.size() - 1);
+            result.add(current);
         }
         return result;
     }

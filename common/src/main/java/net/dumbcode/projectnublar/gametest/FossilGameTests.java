@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -594,8 +595,12 @@ public final class FossilGameTests {
         }
 
         FossilTable.Entry entry(String name, int percent) {
+            return entry(name, percent, new Band(start.getY(), start.getY() + 7));
+        }
+
+        FossilTable.Entry entry(String name, int percent, Band depth) {
             var id = Constants.modLoc(name);
-            return new FossilTable.Entry(id, new Band(start.getY(), start.getY() + 7), 1,
+            return new FossilTable.Entry(id, depth, 1,
                     Map.of(BiomeGroup.DESERT, percent), FossilSetReloadListener.sets().get(id), 0);
         }
 
@@ -651,25 +656,28 @@ public final class FossilGameTests {
     /** Checks twenty populated clusters against the species selected for their origin cells. */
     public static void aVeinHoldsOneSpecies(GameTestHelper helper) {
         var slab = new Slab(helper);
-        var table = new FossilTable(List.of(slab.entry("tyrannosaurus_rex", 100),
-                slab.entry("velociraptor", 100)), Map.of(), 1);
-        int veins = 0;
-        for (int i = 0; i < 1000 && veins < 20; i++) {
+        int bottom = slab.start.getY();
+        // Both species compete in the middle. Each end guarantees one species for any world seed.
+        var table = new FossilTable(List.of(
+                slab.entry("tyrannosaurus_rex", 100, new Band(bottom, bottom + 5)),
+                slab.entry("velociraptor", 100, new Band(bottom + 3, bottom + 7))), Map.of(), 1);
+        var observed = new HashSet<Identifier>();
+        for (int i = 0; i < 20; i++) {
             slab.fill(Blocks.STONE);
-            var origin = slab.start.offset(2 + i % 12, 4, 2 + i / 12 % 12);
+            var origin = slab.start.offset(2 + i % 4 * 4, 2 + i / 4, 2 + i / 4 * 3);
             var expected = SpeciesSelector.pick(helper.getLevel().getSeed(), origin,
                     BiomeGroup.DESERT, table).species();
             slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, table);
             var fossils = slab.fossils();
+            helper.assertTrue(!fossils.isEmpty(), "Expected a populated vein at " + origin);
             for (var state : fossils) {
-                helper.assertTrue(((FossilBlock) state.getBlock()).species().equals(expected),
-                        "Fossil does not belong to its cell's species");
-            }
-            if (!fossils.isEmpty()) {
-                veins++;
+                var species = ((FossilBlock) state.getBlock()).species();
+                helper.assertTrue(species.equals(expected), "Fossil does not belong to its cell");
+                observed.add(species);
             }
         }
-        helper.assertTrue(veins == 20, "Expected twenty populated veins");
+        helper.assertTrue(observed.size() >= 2,
+                "Expected two species across veins, got " + observed);
         helper.succeed();
     }
 
@@ -690,18 +698,35 @@ public final class FossilGameTests {
                 "Missing piece lost its weight at table build time");
 
         var origin = slab.center();
+        var level = helper.getLevel();
+        // Replay the same vein with the tail made unavailable. Only tail slots should stay stone.
+        var complete = new FossilSet(List.of(mixed.pieces().getFirst(),
+                new FossilSet.Entry("tail", 50, 1)));
+        slab.random.setSeed(182);
+        slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, withSet(entry, complete));
+        var tails = new ArrayList<BlockPos>();
+        var ribs = new ArrayList<BlockPos>();
+        for (var pos : slab.positions()) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof FossilBlock block) {
+                var slots = state.getValue(block.piece()) == FossilPiece.TAIL ? tails : ribs;
+                slots.add(pos.immutable());
+            }
+        }
+        helper.assertTrue(!tails.isEmpty() && ribs.size() >= 2, "Expected a gap and two fossils");
+        slab.fill(Blocks.STONE);
         slab.random.setSeed(182);
         slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, withSet(entry, mixed));
-        // The second candidate in generation order falls between two successful rolls.
-        var level = helper.getLevel();
-        helper.assertTrue(level.getBlockState(origin.offset(0, -1, -1)).getBlock()
-                        instanceof FossilBlock
-                        && level.getBlockState(origin.offset(0, -1, 0)).is(Blocks.STONE)
-                        && level.getBlockState(origin.offset(-1, -2, -1)).getBlock()
-                        instanceof FossilBlock, "Expected a stone gap in generation order");
-        for (var state : slab.fossils()) {
-            helper.assertTrue(((FossilBlock) state.getBlock()).species().equals(entry.species()),
-                    "Wrong species replaced a missing piece");
+        for (var pos : tails) {
+            helper.assertTrue(level.getBlockState(pos).is(Blocks.STONE),
+                    "Missing piece replaced stone at " + pos);
+        }
+        for (var pos : ribs) {
+            var state = level.getBlockState(pos);
+            helper.assertTrue(state.getBlock() instanceof FossilBlock block
+                            && block.species().equals(entry.species())
+                            && state.getValue(block.piece()) == FossilPiece.RIBCAGE,
+                    "Expected a T. rex ribcage at " + pos);
         }
         slab.fill(Blocks.STONE);
         var absent = withSet(entry, new FossilSet(List.of(missing)));
