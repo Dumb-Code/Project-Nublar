@@ -121,7 +121,7 @@ Plan: `docs/superpowers/plans/2026-11-30-m0.b00-follow-up-fixes.md` (it has all 
 - All 12 tasks are built, reviewed and committed. Last counts: 623 unit tests, 40 required GameTests per loader.
 - Final reviews are done. Codex: one P1, four P2 (`final-codex-review.log` in the fix ledger folder). Fable: no code finding.
 - **Not done: the one fix wave.** Its list is in section 5.
-- **In flight at the pause: the verify agent** (clean build, GameTests, a dedicated server start per loader, client GameTests on the hidden desktop). It writes `verify.md` into the fix ledger folder. That file did not exist yet at the pause.
+- **The verify run finished after the pause** on `3ef0c7c`; the result is `verify.md` in the fix ledger folder. Clean build exit 0. 623 unit tests pass. 40 required GameTests pass on Fabric and on NeoForge; `herdpassescorridor` passed. A dedicated server starts on each loader, reaches "Done" and logs "Loaded 6 species records from 6 species files", with no mod error and no client class (each was stopped by a timeout, because Gradle does not forward the `stop` command). The client GameTests ran on the hidden desktop: 4 classes, 15 screenshots in `build/playtest/M0.B00-fixes/round-1/`, not judged yet. The log line "hunger_times: 500 need times, more than 100" is expected: it comes from the bad-values case of the Task 8 save test.
 - Not done: the scoped re-review after the fix wave, a short re-verify, the agent playtest for the fixes, and the server checks V-A, V-B and V-F.
 
 ### F1.10 shared machine framework
@@ -149,7 +149,7 @@ Synced through `3c5c0fd` (status) and `9de0d05` (decisions): the board "Project 
 Read the three ledgers (section 12) before anything else. Then, in this order:
 
 1. **Check what the two in-flight agents left.**
-   - Fix folder: is there a `verify.md`? Read it. If not, the verify run was cut: run it again (section 6).
+   - Fix folder: `verify.md` holds the finished verify run (section 4). The main checkout is free, so the fix wave can start.
    - F1.10 worktree: Task 7 is committed (`7403a86`). Review it first (section 4).
 2. **Run the one fix wave for the follow-up fixes** (one Opus builder, main checkout, nothing else building there):
    - C1 (Codex P1): after a same-day reload a thirsty dinosaur can ignore water until dawn. Saving `day_count` removed the extra dawn tick that used to set the `IS_THIRSTY` memory again; that memory has no codec, and `SetWalkTargetToWaterSource` and `Drink` need it. The builder checks this against the code first, because Fable did not see it. If real: keep the pending thirsty state (and hungry, if the same holds) across a load without charging a tick, with a test of a thirsty animal whose schedule is empty.
