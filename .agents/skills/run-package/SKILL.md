@@ -7,6 +7,12 @@ description: Run or plan one Project Nublar work package. Use when the lead says
 
 Use superpowers:subagent-driven-development. These rules add to it. The lead's standing rules win over this file.
 
+## Controller session
+- The controller is the session that runs the package. It runs on Opus. Fable is the scarce pool, and the controller reads its whole history again on every step.
+- First step, before any other read: if this session is not on Opus, do not run or plan the package here. Start a fresh session with `start_session` (`initiation` "user_asked", `model` `claude-opus-5-5`, `effort` `high`). Its title names the package and the action. Its brief holds the lead's words, the package name and the path of this file. Then stop, with one line that links the new session.
+- A session cannot change its own model. Never ask the lead to pick one.
+- If no tool can start a session, run the package here and name that in the decisions list.
+
 ## Models and efforts
 - Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
 - Opus: effort xhigh. Fable and Sonnet: effort high.
