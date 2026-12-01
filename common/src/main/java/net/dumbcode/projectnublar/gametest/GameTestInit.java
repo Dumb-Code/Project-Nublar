@@ -98,6 +98,10 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::lateDinosaurGetsNoEarlierNeedTicks);
         TEST_FUNCTIONS.register("dinosauraliveatdawngetseveryneedtick",
                 () -> DinosaurNeedGameTests::dinosaurAliveAtDawnGetsEveryNeedTick);
+        TEST_FUNCTIONS.register("severaldueneedtimesgiveonetickeach",
+                () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
+        TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
+                () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
     }
 
     private GameTestInit() {

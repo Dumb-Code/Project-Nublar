@@ -1484,43 +1484,42 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * TODO(BUG): only one due entry is removed per tick (the last matching index), even though
-     * every due entry triggers a thirst tick on each pass. Same for hunger.
+     * Gives one thirst tick for each of today's thirst times that is due (at or before the time
+     * of day) and removes that time, so n due times give n ticks, all in this tick: also after a
+     * load on the day of the save that passed several times, or a {@code /time add}. A time not
+     * yet due stays. A death from a need removes the due times all the same, and the ticks after
+     * it do nothing: {@code DinoNeedsUtils.tickThirst} gives a dead animal no tick (D466). So the
+     * list then holds only times still ahead.
      */
     private void processThirstSchedule() {
         if(!thirstSchedule.isEmpty()) {
-            int toRemove = -1;
-            int i = 0;
+            long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
             int maxDaysWithoutWater = this.getSpeciesData().carriedOver().maxDaysWithoutWater();
-
-            for (long thirstTime : thirstSchedule) {
-                if (this.level().getOverworldClockTime() % DAY_LENGTH >= thirstTime) {
-                    toRemove = i;
+            // From the end, so a removal does not move the times still to check.
+            for (int i = thirstSchedule.size() - 1; i >= 0; i--) {
+                if (timeOfDay >= thirstSchedule.get(i)) {
+                    thirstSchedule.remove(i);
                     DinoNeedsUtils.tickThirst(this, this.daysSincelastDrink, maxDaysWithoutWater);
                 }
-                i++;
-            }
-            if(toRemove != -1) {
-                thirstSchedule.remove(toRemove);
             }
         }
     }
 
+    /**
+     * Gives one hunger tick for each of today's hunger times that is due and removes that time,
+     * as {@link #processThirstSchedule} does for thirst; {@code DinoNeedsUtils.tickHunger} gives
+     * a dead animal no tick.
+     */
     private void processHungerSchedule() {
         if(!hungerSchedule.isEmpty()) {
-            int toRemove = -1;
-            int i = 0;
+            long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
             int maxDaysWithoutFood = this.getSpeciesData().carriedOver().maxDaysWithoutFood();
-
-            for (long hungerTime : hungerSchedule) {
-                if (this.level().getOverworldClockTime() % DAY_LENGTH >= hungerTime) {
-                    toRemove = i;
+            // From the end, so a removal does not move the times still to check.
+            for (int i = hungerSchedule.size() - 1; i >= 0; i--) {
+                if (timeOfDay >= hungerSchedule.get(i)) {
+                    hungerSchedule.remove(i);
                     DinoNeedsUtils.tickHunger(this, this.daysSincelastAte, maxDaysWithoutFood);
                 }
-                i++;
-            }
-            if(toRemove != -1) {
-                hungerSchedule.remove(toRemove);
             }
         }
     }
