@@ -26,6 +26,6 @@ public final class FossilOreBlockItem extends BlockItem {
                         + state.getValue(FossilBlock.QUALITY).getSerializedName()),
                 Component.translatable(block.species().toLanguageKey("entity")),
                 Component.translatable("piece.projectnublar."
-                        + state.getValue(block.PIECE).getSerializedName()));
+                        + state.getValue(block.piece()).getSerializedName()));
     }
 }

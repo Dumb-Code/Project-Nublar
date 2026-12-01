@@ -289,12 +289,12 @@ public class ModModelProvider extends ModelProvider {
         }
         for (FossilBlock ore : FossilBlocks.fossilOres()) {
             blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(ore).with(
-                    PropertyDispatch.initial(ore.PIECE, FossilBlock.QUALITY)
+                    PropertyDispatch.initial(ore.piece(), FossilBlock.QUALITY)
                             .generate((piece, quality) -> BlockModelGenerators.plainVariant(
                                     fossilModel(ore.base(), piece, quality)))));
             var state = ore.defaultBlockState();
             items.itemModelOutput.accept(ore.asItem(), ItemModelUtils.plainModel(fossilModel(
-                    ore.base(), state.getValue(ore.PIECE), state.getValue(FossilBlock.QUALITY))));
+                    ore.base(), state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY))));
         }
     }
 

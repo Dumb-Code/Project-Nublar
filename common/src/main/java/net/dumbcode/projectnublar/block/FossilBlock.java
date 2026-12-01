@@ -19,19 +19,17 @@ public abstract class FossilBlock extends DropExperienceBlock {
     public static final EnumProperty<BiomeGroup> BIOME_GROUP =
             EnumProperty.create("biome_group", BiomeGroup.class);
 
-    /** The piece property for this species, also exposed to loot and model providers. */
-    public final EnumProperty<FossilPiece> PIECE;
-
+    private final EnumProperty<FossilPiece> piece;
     private final Identifier species;
     private final FossilBase base;
 
     private FossilBlock(Properties properties, Identifier species, FossilBase base,
                         FossilPiece firstPiece) {
         super(ConstantInt.of(0), properties);
-        this.PIECE = pieceProperty();
+        this.piece = pieceProperty();
         this.species = species;
         this.base = base;
-        registerDefaultState(stateDefinition.any().setValue(PIECE, firstPiece)
+        registerDefaultState(stateDefinition.any().setValue(piece, firstPiece)
                 .setValue(QUALITY, Quality.COMMON).setValue(BIOME_GROUP, BiomeGroup.DESERT));
     }
 
@@ -53,6 +51,11 @@ public abstract class FossilBlock extends DropExperienceBlock {
 
     /** Supplies the species-specific property during superclass construction. */
     protected abstract EnumProperty<FossilPiece> pieceProperty();
+
+    /** Returns the piece property registered for this ore's species. */
+    public final EnumProperty<FossilPiece> piece() {
+        return piece;
+    }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {

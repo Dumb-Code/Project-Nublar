@@ -160,11 +160,11 @@ public final class FossilGameTests {
                 FossilBlock ore = FossilBlocks.fossil(species, base);
                 helper.assertTrue(ore != null, "Missing ore for " + species + " in " + base);
                 var definition = ore.getStateDefinition();
-                helper.assertTrue(definition.getProperty("piece") == ore.PIECE
-                        && ore.PIECE.getPossibleValues()
+                helper.assertTrue(definition.getProperty("piece") == ore.piece()
+                        && ore.piece().getPossibleValues()
                         .equals(SpeciesPieces.of(species)), "Wrong pieces for " + ore);
                 var defaults = ore.defaultBlockState();
-                helper.assertTrue(defaults.getValue(ore.PIECE) == SpeciesPieces.of(species).getFirst()
+                helper.assertTrue(defaults.getValue(ore.piece()) == SpeciesPieces.of(species).getFirst()
                                 && defaults.getValue(FossilBlock.QUALITY) == Quality.COMMON
                                 && defaults.getValue(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT,
                         "Wrong default state for " + ore);
@@ -276,7 +276,7 @@ public final class FossilGameTests {
                 ItemStack oreItem = mineFossil(helper, ore, silk);
                 var copied = oreItem.get(DataComponents.BLOCK_STATE);
                 helper.assertTrue(oreItem.getItem() == ore.getBlock().asItem() && copied != null
-                                && copied.get(((FossilBlock) ore.getBlock()).PIECE)
+                                && copied.get(((FossilBlock) ore.getBlock()).piece())
                                         == FossilPiece.TYRANNOSAURUS_SKULL
                                 && copied.get(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT
                                 && copied.get(FossilBlock.QUALITY) == quality,

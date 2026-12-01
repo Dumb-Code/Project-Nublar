@@ -60,9 +60,22 @@ public class ModLangProvider extends LanguageProvider {
         for (FossilPiece piece : FossilPiece.values()) {
             add("piece." + Constants.MODID + "." + piece.getSerializedName(), checkReplace(piece));
         }
+        add("item.projectnublar.fossil_ore", "%1$s %2$s %3$s Fossil Ore");
         for (BiomeGroup group : BiomeGroup.values()) {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
+        }
+        add(ItemInit.AMBER_ITEM.get(), "Amber");
+        add("tooltip.projectnublar.unknown_species", "Unknown species");
+        for (var entity : EntityInit.ENTITIES) {
+            for (FossilBase base : FossilBase.values()) {
+                FossilBlock ore = FossilBlocks.fossil(entity.getId(), base);
+                if (ore != null) {
+                    String prefix = base == FossilBase.STONE ? ""
+                            : StringUtils.capitalize(base.getName()) + " ";
+                    add(ore, prefix + checkReplace(entity) + " Fossil Ore");
+                }
+            }
         }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("tooltip.projectnublar.dna_percent", "%s%% DNA");
@@ -111,19 +124,6 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
-        add(ItemInit.AMBER_ITEM.get(), "Amber");
-        add("tooltip.projectnublar.unknown_species", "Unknown species");
-        add("item.projectnublar.fossil_ore", "%1$s %2$s %3$s Fossil Ore");
-        for (var entity : EntityInit.ENTITIES) {
-            for (FossilBase base : FossilBase.values()) {
-                FossilBlock ore = FossilBlocks.fossil(entity.getId(), base);
-                if (ore != null) {
-                    String prefix = base == FossilBase.STONE ? ""
-                            : StringUtils.capitalize(base.getName()) + " ";
-                    add(ore, prefix + checkReplace(entity) + " Fossil Ore");
-                }
-            }
-        }
     }
 
     /**

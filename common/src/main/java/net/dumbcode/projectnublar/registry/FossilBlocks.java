@@ -77,7 +77,7 @@ public final class FossilBlocks {
             return null;
         }
         FossilBlock block = fossil(species, base);
-        return block.defaultBlockState().setValue(block.PIECE, piece)
+        return block.defaultBlockState().setValue(block.piece(), piece)
                 .setValue(FossilBlock.QUALITY, quality).setValue(FossilBlock.BIOME_GROUP, group);
     }
 

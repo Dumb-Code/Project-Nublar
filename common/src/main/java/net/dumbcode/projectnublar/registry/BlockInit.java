@@ -37,6 +37,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 /**
  * Registers every mod block and block-entity type, including the fossil ores.
  *
+ * <p>Block and item IDs can change before Beta without conversion of old worlds.
+ * The F1.1 layout replaced the pre-M1 fossil ore and amber ore block and item IDs (D482).
+ *
  * <p>On 26.2 a block's properties must carry its registry key before the block is built, and so
  * must its item's. {@link #registerBlock} is the only place here that builds block properties.
  */

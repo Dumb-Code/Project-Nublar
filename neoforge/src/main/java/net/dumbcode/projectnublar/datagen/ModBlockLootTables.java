@@ -64,7 +64,7 @@ public class ModBlockLootTables extends BlockLootSubProvider {
         var fossil = LootItem.lootTableItem(ItemInit.FOSSIL_ITEM.get())
                 .apply(FossilItemFunction.fossilItem());
         add(block, createSilkTouchDispatchTable(block, applyExplosionCondition(block, fossil))
-                .apply(CopyBlockState.copyState(block).copy(block.PIECE).copy(FossilBlock.QUALITY)
+                .apply(CopyBlockState.copyState(block).copy(block.piece()).copy(FossilBlock.QUALITY)
                         .copy(FossilBlock.BIOME_GROUP).when(hasSilkTouch())));
     }
 

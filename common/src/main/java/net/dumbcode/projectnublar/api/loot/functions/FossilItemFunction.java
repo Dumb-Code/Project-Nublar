@@ -50,7 +50,7 @@ public final class FossilItemFunction extends LootItemConditionalFunction {
                         .getOrThrow(Enchantments.FORTUNE), tool);
         Quality quality = FortuneTierUp.apply(state.getValue(FossilBlock.QUALITY), fortune,
                 NublarConfig.fortuneTierUpChancePerLevel(), context.getRandom().nextDouble());
-        return FossilItem.create(block.species(), state.getValue(block.PIECE), quality,
+        return FossilItem.create(block.species(), state.getValue(block.piece()), quality,
                 state.getValue(FossilBlock.BIOME_GROUP));
     }
 
