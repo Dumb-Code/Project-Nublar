@@ -53,8 +53,9 @@ import java.util.Map;
  * in a creative world started from {@code runClient}. On the GameTest server each test has an
  * empty environment of its own ({@code ModGameTestProvider}), so it is its own batch
  * and runs alone, as on 1.20.1; 26.2 runs the tests of one environment together, 5 blocks apart, and
- * neighbouring herds would merge. A test's animals stay in the world after it ends, so each herd
- * test first removes the dinosaurs near its arena ({@link #removeLeftoverDinosaurs}).
+ * neighbouring herds would merge. A test's animals stay in the world after it ends, so on the
+ * GameTest server each herd test first removes the dinosaurs near its arena
+ * ({@link #removeLeftoverDinosaurs}); in a normal world it removes nothing.
  * {@code GameTestInit} registers the bodies. Run a test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
@@ -449,8 +450,12 @@ public final class HerdGameTests {
      * test does first, its pair joined that herd, and after the kill the survivor's herd kept 4
      * members until the time limit (Task 9). The time limit is that of
      * {@code deadmemberleavesitsherd}.
+     *
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link LeftoverDinosaurCleanup}).
      */
     public static void deadMemberLeavesItsHerdBesideALeftoverHerd(GameTestHelper helper) {
+        LeftoverDinosaurCleanup.require(helper);
         leaveAHerdInTheWestArena(helper);
         deadMemberLeavesItsHerd(helper);
     }
@@ -461,8 +466,12 @@ public final class HerdGameTests {
      * herd test does first, 17 of the twenty joined that herd and filled it to 20, so the twenty
      * were not one herd until the time limit (Task 9). The time limit is that of
      * {@code twentygallimimusformoneherdoftwenty}.
+     *
+     * <p>Run with {@code /test run} in a normal world, the test fails at once and changes nothing
+     * ({@link LeftoverDinosaurCleanup}).
      */
     public static void twentyFormOneHerdBesideALeftoverHerd(GameTestHelper helper) {
+        LeftoverDinosaurCleanup.require(helper);
         leaveAHerdInTheWestArena(helper);
         twentyGallimimusFormOneHerdOfTwenty(helper);
     }
@@ -473,7 +482,7 @@ public final class HerdGameTests {
      * That spot lies outside the chunks that the test makes tick, so the three never tick; the
      * herd's own join step ({@link JoinGroup}), run once for each, makes them one herd at once. The
      * dinosaurs near the spot go first: a herd with room that an earlier test left there would
-     * take the three in.
+     * take the three in. Call it only after {@link LeftoverDinosaurCleanup#require}.
      */
     private static void leaveAHerdInTheWestArena(GameTestHelper helper) {
         removeDinosaursIn(helper.getLevel(),
@@ -492,13 +501,17 @@ public final class HerdGameTests {
     }
 
     /**
-     * Removes every dinosaur within {@link #LEFTOVER_REACH} of the test's arena. Each herd test
-     * calls it first, before it spawns its own animals (Task 9): the GameTest server places the
-     * tests of a run 5 blocks apart and leaves each test's animals in the world, and a test's
-     * animals join a herd with room that an earlier test left beside the arena. With
-     * {@code /test run} in a world, the test removes that world's dinosaurs near it too.
+     * On the GameTest server, removes every dinosaur within {@link #LEFTOVER_REACH} of the test's
+     * arena. Each herd test calls it first, before it spawns its own animals (Task 9): the
+     * GameTest server places the tests of a run 5 blocks apart and leaves each test's animals in
+     * the world, and a test's animals join a herd with room that an earlier test left beside the
+     * arena. On any other server it removes nothing ({@link LeftoverDinosaurCleanup}): with
+     * {@code /test run} in a normal world the animals near the arena are the players' own.
      */
     private static void removeLeftoverDinosaurs(GameTestHelper helper) {
+        if (!LeftoverDinosaurCleanup.allowedOn(helper.getLevel().getServer().getClass())) {
+            return;
+        }
         removeDinosaursIn(helper.getLevel(), helper.getBounds().inflate(LEFTOVER_REACH));
     }
 

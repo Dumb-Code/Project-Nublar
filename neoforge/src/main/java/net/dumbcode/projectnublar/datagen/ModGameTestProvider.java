@@ -36,9 +36,9 @@ import java.util.stream.Collectors;
  * 5 blocks apart. A herd reaches about 31 blocks for new members, so herds of neighbouring arenas
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
  * runs alone, as every test did on 1.20.1. A test's animals stay in the world after it ends, so
- * each herd test first removes the dinosaurs near its arena ({@code HerdGameTests}). The machine
- * tests share {@code minecraft:default}. The scale test has {@link #SCALE_SWITCH}, because it
- * changes a config switch that other tests read.
+ * on the GameTest server each herd test first removes the dinosaurs near its arena
+ * ({@code HerdGameTests}). The machine tests share {@code minecraft:default}. The scale test has
+ * {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
  * The thirteen species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other ten check the loaded ones.
  *
