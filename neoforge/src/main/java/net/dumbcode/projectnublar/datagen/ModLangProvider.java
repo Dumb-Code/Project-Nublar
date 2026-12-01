@@ -6,8 +6,11 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
@@ -154,7 +157,9 @@ public class ModLangProvider extends LanguageProvider {
     /**
      * The shared machine framework's texts: the "add the part first" message, the names of the
      * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
-     * seven machine issues and the machine screen texts (status bar, progress label).
+     * seven machine issues, the machine screen texts (status bar, progress label), the hover box
+     * texts, the status panel's task line with the test machine's task name, and the status
+     * display key with its category.
      */
     private void addMachineFramework() {
         add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
@@ -182,5 +187,9 @@ public class ModLangProvider extends LanguageProvider {
         add(UpgradeKind.TANK.translationKey(), "Tank");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
         add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
+        add(StatusDisplay.TASK_KEY, "%s %s %%");
+        add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
+        add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");
+        add(MachineKeys.CATEGORY_NAME, "Project Nublar");
     }
 }

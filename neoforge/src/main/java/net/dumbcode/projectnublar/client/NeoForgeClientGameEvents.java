@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -24,7 +25,8 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
  * server's breeding switch and species projection; the end of each client tick counts the machine
- * hover box look ({@link HoverBoxOverlay#clientTick}). FML loads this class on the physical client
+ * hover box look ({@link HoverBoxOverlay#clientTick}) and acts on the machine key presses
+ * ({@link MachineKeys#clientTick}). FML loads this class on the physical client
  * only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus from
  * the event type, and every event here is a game-bus event.
  *
@@ -77,6 +79,17 @@ public final class NeoForgeClientGameEvents {
     @SubscribeEvent
     public static void tickHoverBox(ClientTickEvent.Post event) {
         HoverBoxOverlay.clientTick(Minecraft.getInstance());
+    }
+
+    /**
+     * Acts on the machine key presses since the last tick ({@link MachineKeys#clientTick}), at
+     * the end of each client tick.
+     *
+     * @param event the end of a client tick
+     */
+    @SubscribeEvent
+    public static void tickMachineKeys(ClientTickEvent.Post event) {
+        MachineKeys.clientTick();
     }
 
     /**

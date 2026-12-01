@@ -7,8 +7,10 @@
  * ({@code MachineRenderBounds}), the ids of the shared status sprites
  * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar, the
  * warning tab, labels that fit and the linked-machine tabs. It also hands the tab lists from the
- * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). Each machine's
- * renderer and screen extend the bases, and each loader's client set-up registers them. Every
- * class here runs on the client thread only.
+ * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). The renderer base
+ * also draws each near machine's status panel ({@code StatusDisplay}, cut with
+ * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches. Each
+ * machine's renderer and screen extend the bases, and each loader's client set-up registers them.
+ * Every class here runs on the client thread only.
  */
 package net.dumbcode.projectnublar.client.machine;

@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -24,6 +25,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
@@ -33,9 +35,9 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
  * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
- * test tube, the client handlers of the clientbound payloads and the machine hover box HUD layer.
- * FML loads this class on the physical client only ({@code value = Dist.CLIENT}), so it is the
- * one place on NeoForge that names client classes.
+ * test tube, the client handlers of the clientbound payloads, the machine hover box HUD layer and
+ * the machine keys. FML loads this class on the physical client only
+ * ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that names client classes.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
@@ -149,6 +151,17 @@ public final class NeoForgeClientEvents {
     public static void registerGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, HoverBoxOverlay.LAYER_ID,
                 HoverBoxOverlay::extract);
+    }
+
+    /**
+     * Registers the machine keys ({@link MachineKeys}) and their "Project Nublar" category.
+     *
+     * @param event the key mapping registration event
+     */
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.registerCategory(MachineKeys.CATEGORY);
+        event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
     }
 
     private NeoForgeClientEvents() {

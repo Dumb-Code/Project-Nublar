@@ -59,6 +59,12 @@ public final class MachineSprites {
     public static final int PANEL_BORDER = 4;
     /** Width and height of the status panel frame image, in pixels. */
     public static final int PANEL_SOURCE_SIZE = 16;
+    /** Nine-slice border of the status panel's bar track, in source pixels. */
+    public static final int PANEL_BAR_TRACK_BORDER = 1;
+    /** Width of the status panel's bar track image, in pixels. */
+    public static final int PANEL_BAR_TRACK_SOURCE_WIDTH = 8;
+    /** Height of the status panel's bar track and bar fill images, in pixels: the bar height. */
+    public static final int PANEL_BAR_HEIGHT = 3;
     /** Nine-slice border of the hover box frame, in GUI pixels; also the text padding. */
     public static final int HOVER_BORDER = 4;
     /** Width and height of each power icon, in pixels. */

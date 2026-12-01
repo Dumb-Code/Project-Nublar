@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -23,6 +24,7 @@ import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.recipe.v1.sync.ClientRecipeSynchronizedEvent;
@@ -31,6 +33,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegis
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
@@ -51,8 +54,9 @@ import net.neoforged.fml.config.ModConfig;
  * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
  * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
  * clientbound payloads, the disconnect hook that forgets the server's recipes, breeding switch
- * and species projection, and the machine hover box (its HUD element and its client tick). It
- * is the one class of the Fabric module that names client classes.
+ * and species projection, the machine hover box (its HUD element and its client tick), and the
+ * machine keys (their category, the keys and their client tick). It is the one class of the
+ * Fabric module that names client classes.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -91,6 +95,11 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
         ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
+        // The controls screen lists only registered categories; the record that vanilla registers
+        // equals MachineKeys.CATEGORY, which the key holds.
+        KeyMapping.Category.register(MachineKeys.CATEGORY.id());
+        KeyMappingHelper.registerKeyMapping(MachineKeys.TOGGLE_STATUS_DISPLAY);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> MachineKeys.clientTick());
     }
 
     /**

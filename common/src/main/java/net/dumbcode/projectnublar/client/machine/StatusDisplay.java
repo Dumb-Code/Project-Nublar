@@ -1,0 +1,315 @@
+package net.dumbcode.projectnublar.client.machine;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.List;
+import java.util.Objects;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachineTask;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.LightCoordsUtil;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The status panel of one machine (G6): a small plate that floats half a block above the
+ * machine's top, centred over its footprint, and turns to face the camera. On the
+ * {@code status_panel} frame, nine-sliced to the content ({@link WorldNineSlice}), it shows the
+ * power dot at the left ({@code power_on} while the machine is powered, else {@code power_off};
+ * G4), one line per task ("Processing 42 %") with a bar under it ({@code panel_bar_track} and
+ * {@code panel_bar_fill}), and the top issue's words in the fault colour under the task lines
+ * when one is set. The machine body shows no power symbol (G13, N1).
+ * <p>
+ * {@link MachineRenderer} keeps one panel per machine. Each frame that the panel shows
+ * ({@link #visible}), it calls {@link #update} while it reads the machine and then
+ * {@link #submit}. The panel takes the machine's synced fields and builds its text at most once
+ * per game tick, not per frame. It draws its sprites as quads from the PNG files
+ * ({@code MachineSprites.*_TEXTURE}), because the GUI sprite atlas is not bound in the world
+ * (T14). The sizes are in panel pixels, 40 to a block, and are the mock-up's start values.
+ * <p>
+ * The panel draws at full brightness, so it reads at night, and in layers a small depth step
+ * apart (frame, track, fill, then the dot and the text) so that no two layers fight.
+ * <p>
+ * Client render thread only.
+ */
+public final class StatusDisplay {
+    /** The language key of a task line: the task's name, then its progress in percent. */
+    public static final String TASK_KEY = "gui.projectnublar.status_display.task";
+
+    /** The size of one panel pixel, in blocks: vanilla's name tag scale. */
+    private static final float BLOCKS_PER_PIXEL = 0.025F;
+    /** How far above the machine's top the panel's bottom edge floats, in blocks. */
+    private static final double LIFT_BLOCKS = 0.5;
+    /** The visible ring of the {@code status_panel} frame: its outline and its edge row. */
+    private static final int FRAME_RING_PIXELS = 2;
+    /** The space between the frame's ring and the content. */
+    private static final int PADDING_PIXELS = 2;
+    /** The distance from the panel's edge to its content. */
+    private static final int INSET_PIXELS = FRAME_RING_PIXELS + PADDING_PIXELS;
+    /** The space between the power dot and the text. */
+    private static final int DOT_GAP_PIXELS = 2;
+    /** The left edge of the text and the bars. */
+    private static final int TEXT_X = INSET_PIXELS + MachineSprites.POWER_ICON_SIZE
+            + DOT_GAP_PIXELS;
+    /** The height of one task row: its text line, its bar and the space under them. */
+    private static final int ROW_PIXELS = 15;
+    /** The top of a task's bar below the top of its row: under the 9 px text line, 1 px apart. */
+    private static final int BAR_OFFSET_PIXELS = 10;
+    /** The length of a task's bar. */
+    private static final int BAR_WIDTH_PIXELS = 40;
+    /** The depth between two layers of the panel, in panel pixels: vanilla's text effect step. */
+    private static final float LAYER_STEP = 0.01F;
+    /** The colour of the task lines: white. */
+    private static final int TEXT_COLOUR = 0xFFFFFFFF;
+    /** The colour of a quad vertex: the texture as it is. */
+    private static final int WHITE = 255;
+    /** The percent of a full run. */
+    private static final int FULL_PERCENT = 100;
+    /** The game time of a panel that has not taken the machine's fields yet. */
+    private static final long NEVER = Long.MIN_VALUE;
+
+    private final Font font;
+    private final RenderType frameType = RenderTypes.text(MachineSprites.STATUS_PANEL_TEXTURE);
+    private final RenderType trackType = RenderTypes.text(MachineSprites.PANEL_BAR_TRACK_TEXTURE);
+    private final RenderType fillType = RenderTypes.text(MachineSprites.PANEL_BAR_FILL_TEXTURE);
+    private final RenderType poweredType = RenderTypes.text(MachineSprites.POWER_ON_TEXTURE);
+    private final RenderType unpoweredType = RenderTypes.text(MachineSprites.POWER_OFF_TEXTURE);
+    /** The drawers that the collector calls later in the frame; made once, not per frame. */
+    private final SubmitNodeCollector.CustomGeometryRenderer frameDrawer = this::drawFrame;
+    private final SubmitNodeCollector.CustomGeometryRenderer trackDrawer = this::drawTracks;
+    private final SubmitNodeCollector.CustomGeometryRenderer fillDrawer = this::drawFills;
+    private final SubmitNodeCollector.CustomGeometryRenderer dotDrawer = this::drawDot;
+    private final WorldNineSlice.QuadSink frameSink = this::frameQuad;
+    private final FormattedCharSequence[] taskLines;
+    private final int[] fillPixels;
+
+    /** The pose and the vertex consumer of the frame quads that {@link #drawFrame} sends. */
+    private PoseStack.@Nullable Pose framePose;
+    private @Nullable VertexConsumer frameConsumer;
+    private @Nullable FormattedCharSequence issueLine;
+    private boolean powered;
+    private int width;
+    private int height;
+    private long updatedAt = NEVER;
+    /** The panel's bottom centre from the master cell's corner, in blocks. */
+    private double anchorX;
+    private double anchorY;
+    private double anchorZ;
+
+    /**
+     * Makes the panel of one machine.
+     *
+     * @param font      the font of the text
+     * @param taskCount the machine's number of tasks ({@link MachineDefinition#taskCount})
+     */
+    StatusDisplay(Font font, int taskCount) {
+        this.font = Objects.requireNonNull(font, "font");
+        this.taskLines = new FormattedCharSequence[taskCount];
+        this.fillPixels = new int[taskCount];
+    }
+
+    /**
+     * Returns true when a machine shows its status panel: the display is on and the machine is
+     * no farther than the range.
+     *
+     * @param distanceSqr the squared distance from the camera to the machine's master cell
+     *                    centre, in blocks
+     * @param rangeBlocks the range ({@code status_display.range})
+     * @param enabled     the switch ({@code status_display.enabled})
+     * @return whether the panel shows
+     */
+    public static boolean visible(double distanceSqr, int rangeBlocks, boolean enabled) {
+        return enabled && distanceSqr <= (double) rangeBlocks * rangeBlocks;
+    }
+
+    /**
+     * Returns the length of a bar's fill: the share of the bar that the fraction gives, rounded
+     * down, never below 0 or past the bar.
+     *
+     * @param fraction    the share of the run that is done; values outside 0 to 1 are clamped
+     * @param widthPixels the bar's length, in pixels
+     * @return the fill's length, 0 to {@code widthPixels}
+     */
+    public static int barPixels(float fraction, int widthPixels) {
+        int pixels = (int) (fraction * widthPixels);
+        return Math.clamp(pixels, 0, widthPixels);
+    }
+
+    /**
+     * Puts the panel over the machine's footprint, half a block above its top row. The renderer
+     * calls it when the machine's block state changes.
+     *
+     * @param definition the machine's definition
+     * @param facing     the machine's facing, a horizontal direction
+     */
+    void place(MachineDefinition definition, Direction facing) {
+        // The far corner of the footprint, as MachineShapes turns it: columns to the
+        // counter-clockwise side of the facing, depth to the back.
+        Direction side = facing.getCounterClockWise();
+        Direction back = facing.getOpposite();
+        int columns = definition.columns() - 1;
+        int depth = definition.depth() - 1;
+        this.anchorX = 0.5 + (side.getStepX() * columns + back.getStepX() * depth) / 2.0;
+        this.anchorY = definition.rows() + LIFT_BLOCKS;
+        this.anchorZ = 0.5 + (side.getStepZ() * columns + back.getStepZ() * depth) / 2.0;
+    }
+
+    /**
+     * Takes the machine's synced fields: its power flag, each task's name and progress and its
+     * top issue, and sizes the panel to them. Once per game tick; a later call in the same tick
+     * does nothing.
+     *
+     * @param machine  the machine
+     * @param gameTime the client level's game time
+     */
+    void update(MachineBlockEntity machine, long gameTime) {
+        if (gameTime == this.updatedAt) {
+            return;
+        }
+        this.updatedAt = gameTime;
+        this.powered = machine.isPowered();
+        List<MachineTask> tasks = machine.tasks();
+        int widest = BAR_WIDTH_PIXELS;
+        for (int i = 0; i < this.taskLines.length; i++) {
+            float fraction = machine.progressFraction(i, gameTime, 0.0F);
+            Component name = Component.translatable(tasks.get(i).nameKey());
+            this.taskLines[i] = Component.translatable(TASK_KEY, name,
+                    (int) (fraction * FULL_PERCENT)).getVisualOrderText();
+            this.fillPixels[i] = barPixels(fraction, BAR_WIDTH_PIXELS);
+            widest = Math.max(widest, this.font.width(this.taskLines[i]));
+        }
+        MachineIssue top = MachineIssue.top(machine.issueMask());
+        this.issueLine = top == null ? null
+                : Component.translatable(top.translationKey()).getVisualOrderText();
+        int contentHeight = this.taskLines.length * ROW_PIXELS;
+        if (this.issueLine != null) {
+            widest = Math.max(widest, this.font.width(this.issueLine));
+            contentHeight += this.font.lineHeight;
+        }
+        this.width = TEXT_X + widest + INSET_PIXELS;
+        this.height = 2 * INSET_PIXELS + Math.max(contentHeight, MachineSprites.POWER_ICON_SIZE);
+    }
+
+    /**
+     * Sends the panel to the collector: the frame, the bar tracks, the fills, the power dot and
+     * the text, facing the camera.
+     *
+     * @param poseStack the pose at the master cell's corner
+     * @param collector the frame's collector
+     * @param camera    the camera of the frame
+     */
+    void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+        poseStack.pushPose();
+        poseStack.translate(this.anchorX, this.anchorY, this.anchorZ);
+        poseStack.mulPose(camera.orientation);
+        // As vanilla's name tags: x to the right and y down, in panel pixels.
+        poseStack.scale(BLOCKS_PER_PIXEL, -BLOCKS_PER_PIXEL, BLOCKS_PER_PIXEL);
+        poseStack.translate(-this.width / 2.0F, -this.height, 0.0F);
+        collector.submitCustomGeometry(poseStack, this.frameType, this.frameDrawer);
+        collector.submitCustomGeometry(poseStack, this.trackType, this.trackDrawer);
+        collector.submitCustomGeometry(poseStack, this.fillType, this.fillDrawer);
+        collector.submitCustomGeometry(poseStack, this.powered ? this.poweredType
+                : this.unpoweredType, this.dotDrawer);
+        for (int i = 0; i < this.taskLines.length; i++) {
+            submitLine(poseStack, collector, this.taskLines[i], INSET_PIXELS + i * ROW_PIXELS,
+                    TEXT_COLOUR);
+        }
+        if (this.issueLine != null) {
+            submitLine(poseStack, collector, this.issueLine,
+                    INSET_PIXELS + this.taskLines.length * ROW_PIXELS,
+                    HoverInfoProvider.FAULT_COLOUR);
+        }
+        poseStack.popPose();
+    }
+
+    private void submitLine(PoseStack poseStack, SubmitNodeCollector collector,
+            FormattedCharSequence line, int y, int colour) {
+        collector.submitText(poseStack, TEXT_X, y, line, false, Font.DisplayMode.NORMAL,
+                LightCoordsUtil.FULL_BRIGHT, colour, 0, 0);
+    }
+
+    private void drawFrame(PoseStack.Pose pose, VertexConsumer consumer) {
+        this.framePose = pose;
+        this.frameConsumer = consumer;
+        WorldNineSlice.quads(this.width, this.height, MachineSprites.PANEL_BORDER,
+                MachineSprites.PANEL_SOURCE_SIZE, this.frameSink);
+        this.framePose = null;
+        this.frameConsumer = null;
+    }
+
+    private void frameQuad(float x0, float y0, float x1, float y1, float u0, float v0, float u1,
+            float v1) {
+        quad(Objects.requireNonNull(this.frameConsumer), Objects.requireNonNull(this.framePose),
+                x0, y0, x1, y1, u0, v0, u1, v1, -3 * LAYER_STEP);
+    }
+
+    /**
+     * Draws each task's bar track, cut in three across its length so that its end columns keep
+     * their width; the track is as tall as its source.
+     */
+    private void drawTracks(PoseStack.Pose pose, VertexConsumer consumer) {
+        float capU = (float) MachineSprites.PANEL_BAR_TRACK_BORDER
+                / MachineSprites.PANEL_BAR_TRACK_SOURCE_WIDTH;
+        int cap = MachineSprites.PANEL_BAR_TRACK_BORDER;
+        float z = -2 * LAYER_STEP;
+        for (int i = 0; i < this.taskLines.length; i++) {
+            float top = barTop(i);
+            float bottom = top + MachineSprites.PANEL_BAR_HEIGHT;
+            float right = TEXT_X + BAR_WIDTH_PIXELS;
+            quad(consumer, pose, TEXT_X, top, TEXT_X + cap, bottom, 0.0F, 0.0F, capU, 1.0F, z);
+            quad(consumer, pose, TEXT_X + cap, top, right - cap, bottom, capU, 0.0F, 1.0F - capU,
+                    1.0F, z);
+            quad(consumer, pose, right - cap, top, right, bottom, 1.0F - capU, 0.0F, 1.0F, 1.0F,
+                    z);
+        }
+    }
+
+    /** Draws each task's fill; the fill sprite is one colour, so a stretch looks like its tile. */
+    private void drawFills(PoseStack.Pose pose, VertexConsumer consumer) {
+        for (int i = 0; i < this.taskLines.length; i++) {
+            if (this.fillPixels[i] > 0) {
+                float top = barTop(i);
+                quad(consumer, pose, TEXT_X, top, TEXT_X + this.fillPixels[i],
+                        top + MachineSprites.PANEL_BAR_HEIGHT, 0.0F, 0.0F, 1.0F, 1.0F,
+                        -LAYER_STEP);
+            }
+        }
+    }
+
+    private void drawDot(PoseStack.Pose pose, VertexConsumer consumer) {
+        int size = MachineSprites.POWER_ICON_SIZE;
+        quad(consumer, pose, INSET_PIXELS, INSET_PIXELS, INSET_PIXELS + size,
+                INSET_PIXELS + size, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F);
+    }
+
+    private static float barTop(int task) {
+        return INSET_PIXELS + task * ROW_PIXELS + BAR_OFFSET_PIXELS;
+    }
+
+    /**
+     * Adds one textured quad, its front to the camera: corners in the order top left, bottom
+     * left, bottom right, top right, as a GUI quad with y down.
+     */
+    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, float x0, float y0,
+            float x1, float y1, float u0, float v0, float u1, float v1, float z) {
+        vertex(consumer, pose, x0, y0, z, u0, v0);
+        vertex(consumer, pose, x0, y1, z, u0, v1);
+        vertex(consumer, pose, x1, y1, z, u1, v1);
+        vertex(consumer, pose, x1, y0, z, u1, v0);
+    }
+
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y,
+            float z, float u, float v) {
+        consumer.addVertex(pose, x, y, z).setColor(WHITE, WHITE, WHITE, WHITE).setUv(u, v)
+                .setLight(LightCoordsUtil.FULL_BRIGHT);
+    }
+}

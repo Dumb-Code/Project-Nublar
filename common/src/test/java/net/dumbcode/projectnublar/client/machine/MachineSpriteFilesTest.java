@@ -94,6 +94,15 @@ class MachineSpriteFilesTest {
         assertEquals(MachineSprites.PANEL_SOURCE_SIZE, panel.get("width").getAsInt());
         assertEquals(MachineSprites.PANEL_SOURCE_SIZE, panel.get("height").getAsInt());
 
+        JsonObject track = readScaling(MachineSprites.PANEL_BAR_TRACK);
+        for (int side : border(track)) {
+            assertEquals(MachineSprites.PANEL_BAR_TRACK_BORDER, side, "panel_bar_track border");
+        }
+        assertEquals(MachineSprites.PANEL_BAR_TRACK_SOURCE_WIDTH, track.get("width").getAsInt());
+        assertEquals(MachineSprites.PANEL_BAR_HEIGHT, track.get("height").getAsInt());
+        assertEquals(MachineSprites.PANEL_BAR_HEIGHT,
+                readScaling(MachineSprites.PANEL_BAR_FILL).get("height").getAsInt());
+
         for (int side : border(readScaling(MachineSprites.HOVER_BOX))) {
             assertEquals(MachineSprites.HOVER_BORDER, side, "hover_box border");
         }

@@ -268,7 +268,8 @@ class NublarConfigTest {
     @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
-        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y"),
+        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
+                "status_display.enabled", "status_display.range"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
@@ -294,6 +295,44 @@ class NublarConfigTest {
             assertFalse(NublarConfig.hoverBoxEnabled());
             assertEquals(-12, NublarConfig.hoverBoxOffsetX());
             assertEquals(30, NublarConfig.hoverBoxOffsetY());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theStatusDisplayKeysHaveTheirDefaultsAndRange() {
+        assertEquals(true,
+                valueSpec(NublarConfig.CLIENT_SPEC, "status_display.enabled").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "status_display.range").getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, "status_display.range", 1, 32);
+    }
+
+    @Test
+    void theStatusDisplayValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("status_display.enabled", false);
+        client.set("status_display.range", 20);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.statusDisplayEnabled());
+            assertEquals(20, NublarConfig.statusDisplayRange());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theToggleFlipsTheStatusDisplayInTheFile() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.toggleStatusDisplay());
+            assertFalse(NublarConfig.statusDisplayEnabled());
+            assertEquals(false, client.get("status_display.enabled"));
+            assertTrue(NublarConfig.toggleStatusDisplay());
+            assertTrue(NublarConfig.statusDisplayEnabled());
+            assertEquals(true, client.get("status_display.enabled"));
         } finally {
             NublarConfig.CLIENT_SPEC.acceptConfig(null);
         }

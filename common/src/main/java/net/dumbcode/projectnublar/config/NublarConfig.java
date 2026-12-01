@@ -262,6 +262,39 @@ public final class NublarConfig {
         return client.hoverBoxOffsetY.getAsInt();
     }
 
+    /**
+     * Whether the status panels show above the machines near the player
+     * ({@code status_display.enabled} in the client file). Call it on the client only: the
+     * machine renderer reads it each frame for each machine.
+     */
+    public static boolean statusDisplayEnabled() {
+        return client.statusDisplayEnabled.getAsBoolean();
+    }
+
+    /**
+     * How far from the camera a machine shows its status panel ({@code status_display.range} in
+     * the client file), measured from the centre of its master cell. Call it on the client only.
+     *
+     * @return the range in blocks, 1 to 32
+     */
+    public static int statusDisplayRange() {
+        return client.statusDisplayRange.getAsInt();
+    }
+
+    /**
+     * Flips {@code status_display.enabled} in the client file and saves the file: the status
+     * display key's action. Call it on the client thread, after the client file has loaded.
+     *
+     * @return the new value
+     * @throws NullPointerException if the client file has not loaded
+     */
+    public static boolean toggleStatusDisplay() {
+        boolean enabled = !client.statusDisplayEnabled.getAsBoolean();
+        client.statusDisplayEnabled.set(enabled);
+        client.statusDisplayEnabled.save();
+        return enabled;
+    }
+
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
     public static boolean useScaleAttribute() {
         return USE_SCALE_ATTRIBUTE.getAsBoolean();
@@ -609,6 +642,8 @@ public final class NublarConfig {
         private final ModConfigSpec.BooleanValue hoverBoxEnabled;
         private final ModConfigSpec.IntValue hoverBoxOffsetX;
         private final ModConfigSpec.IntValue hoverBoxOffsetY;
+        private final ModConfigSpec.BooleanValue statusDisplayEnabled;
+        private final ModConfigSpec.IntValue statusDisplayRange;
 
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
@@ -632,6 +667,16 @@ public final class NublarConfig {
                     .comment("How far below the screen centre, in GUI pixels, the hover box",
                             "text starts. A negative value moves it up.")
                     .defineInRange("offset_y", 8, -200, 200);
+            builder.pop();
+            builder.push("status_display");
+            statusDisplayEnabled = builder
+                    .comment("Show a status panel above each lab machine near you: the power",
+                            "dot, the progress of each task and the top fault. The status",
+                            "display key switches it and saves this value.")
+                    .define("enabled", true);
+            statusDisplayRange = builder
+                    .comment("How far away, in blocks, a lab machine shows its status panel.")
+                    .defineInRange("range", 8, 1, 32);
             builder.pop();
         }
     }

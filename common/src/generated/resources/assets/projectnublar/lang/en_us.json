@@ -61,6 +61,7 @@
   "gui.projectnublar.status_bar.energy": "Energy: %s %%",
   "gui.projectnublar.status_bar.not_running": "Not running",
   "gui.projectnublar.status_bar.running": "Running",
+  "gui.projectnublar.status_display.task": "%s %s %%",
   "gui.projectnublar.tab_bar.too_far": "Too far",
   "gui_tab.projectnublar.edit": "Edit",
   "gui_tab.projectnublar.sequence": "Sequence",
@@ -117,6 +118,8 @@
   "itemGroup.projectnublar.fossil_ores": "Project Nublar: Fossil Ores",
   "itemGroup.projectnublar.machines": "Project Nublar: Machines",
   "itemGroup.projectnublar.misc": "Project Nublar: Misc",
+  "key.category.projectnublar.main": "Project Nublar",
+  "key.projectnublar.toggle_status_display": "Toggle status display",
   "message.projectnublar.machine.part_first": "Add the %s first",
   "piece.projectnublar.bipedal_arm": "Arm",
   "piece.projectnublar.bipedal_claw_leg": "Claw Leg",
@@ -134,6 +137,7 @@
   "quality.projectnublar.fragmented": "Fragmented",
   "quality.projectnublar.poor": "Poor",
   "quality.projectnublar.pristine": "Pristine",
+  "task.projectnublar.gametest_machine.stone": "Make stone",
   "upgrade_kind.projectnublar.chip": "Chip",
   "upgrade_kind.projectnublar.tank": "Tank"
 }

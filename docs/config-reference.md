@@ -81,6 +81,8 @@ Notes:
 | `hover_box.enabled` | `true` | boolean | 11.8 | F1.10 |
 | `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
 | `hover_box.offset_y` | `8` | int, -200..200 | 11.8 | F1.10 |
+| `status_display.enabled` | `true` | boolean | 11.8 | F1.10 |
+| `status_display.range` | `8` | int, 1..32 | 11.8 | F1.10 |
 
 Notes:
 
@@ -88,6 +90,8 @@ Notes:
 - `machines.renderer_view_distance` is how far away, in blocks from the machine's centre, a working lab machine on the shared machine framework is drawn. A working machine farther away is not drawn. An idle machine draws as a normal block at any distance. A lower value costs less frame time where many machines work. The game reads the value each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the key has no effect in game yet.
 - `hover_box.enabled` shows or hides the hover box. When it is `true`, a player who looks at a lab machine or a generator for 5 ticks sees its name, its state and its installed upgrades near the crosshair. No box shows while a screen is open.
 - `hover_box.offset_x` and `hover_box.offset_y` move the hover box. They are the distance, in GUI pixels, from the screen centre to the start of the box text. A negative value moves the box left or up. The box always stays on the screen. The defaults are start values for the playtest.
+- `status_display.enabled` shows or hides the status panels. When it is `true`, each lab machine within `status_display.range` blocks of you shows a panel half a block above it: a power dot (a bolt, or a bolt with a slash when the machine has no power), each task's name, progress in percent and bar, and the top fault in red. The "Toggle status display" key (Controls, Project Nublar, unbound by default) switches this value and saves the file. It changes only your own view.
+- `status_display.range` is how far away, in blocks from the machine's centre, a lab machine shows its status panel. The game reads both values each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the keys have no effect in game yet.
 
 ## For server owners
 

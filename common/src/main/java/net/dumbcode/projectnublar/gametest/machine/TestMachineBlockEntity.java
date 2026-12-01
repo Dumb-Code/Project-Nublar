@@ -51,7 +51,7 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** The save key of the tank. */
     private static final String TANK_TAG = "tank";
     /** The language key of the task's name. */
-    private static final String TASK_NAME_KEY = "task.projectnublar.gametest_machine.stone";
+    public static final String TASK_NAME_KEY = "task.projectnublar.gametest_machine.stone";
     /** The run time with a tier 2 chip, a fixture value. */
     public static final int TIER_2_RUN_TIME_TICKS = 100;
     /** The run time with a tier 1 chip. */
