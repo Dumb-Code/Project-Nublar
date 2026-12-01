@@ -146,7 +146,9 @@ Synced through `3c5c0fd` (status) and `9de0d05` (decisions): the board "Project 
 
 ## 5. What the next session does first
 
-Read the three ledgers (section 12) before anything else. Then, in this order:
+**The run-package skill changed after this file was written** (commits `eea6e66` to `a0a2f56`, 2026-11-30). Read `.agents/skills/run-package/SKILL.md` first and follow its sections "Controller session", "Agent types" and "Models and efforts". Where this file and the skill disagree, the skill wins. In short: the controller runs on Opus, one package for each controller session, builders and reviewers are the lean agent types, and Opus effort follows each task's tag (section 6).
+
+Read the three ledgers (section 12) next. Then, in this order:
 
 1. **Check what the two in-flight agents left.**
    - Fix folder: `verify.md` holds the finished verify run (section 4). The main checkout is free, so the fix wave can start.
@@ -168,7 +170,17 @@ Read the three ledgers (section 12) before anything else. Then, in this order:
 
 ### Models and efforts
 
-Name both on every dispatch. Opus: effort xhigh (builders of lane 1, every reviewer, docs writers, art designers). Sonnet: effort high (suites only, never a task). Fable: effort high (plan writers, whole-branch reviews). Codex takes its model and effort from `.codex/config.toml` (`gpt-6.2-astra`, high).
+Name the model, the effort and the agent type on every dispatch, by the skill's rules. Sonnet: effort high (suites only, never a task). Fable: effort high (plan writers, whole-branch reviews). Codex takes its model and effort from `.codex/config.toml` (`gpt-6.2-astra`, high). Opus effort follows the task's tag. Agent types: `nublar-builder` for every agent that edits the repo, `nublar-reviewer` for every agent that only reads and judges.
+
+The three task plans were written before the tags existed. These tags stand in for them. They were set on 2026-11-30 from the task titles only, so the controller may raise one when a task's brief shows save data, networking, threading or a game class with a changed 26.2 interface. It never lowers one.
+
+| Piece | xhigh | high | medium (built by `codex exec -m gpt-6.2-sol`) |
+| --- | --- | --- | --- |
+| Follow-up fix wave | C1 | C3, C4, C5 | F1 to F6 |
+| F1.10 | 8, 12, 15; the review of Task 7 | 9, 11, 13, 14, 16, 17, 18, 19 | 10, 20 |
+| F1.1 (Astra builds xhigh and high) | 14; Task 12 counts as xhigh for its re-review | 15, 16 | 17, 18 |
+
+First review of a task: the task's effort, never below high. Re-review of a fix round: medium, or high for an xhigh task. Docs and plan-page sync: medium.
 
 ### Per task (subagent-driven development)
 
