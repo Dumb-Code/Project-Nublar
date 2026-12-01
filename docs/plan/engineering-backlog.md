@@ -886,8 +886,8 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 #### Fossil pouch
 
 - A fossil pouch item holds 27 slots.
-- Pouch screen (D481): the vanilla 3-row container layout and slot places, drawn on an agent-made screen sprite: a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar.
   - Store the contents in the vanilla container contents component. No block entity, no tick.
+- Pouch screen (D481): the vanilla 3-row container layout and slot places, drawn on an agent-made screen sprite: a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar.
 - Auto pickup: while the pouch is in any slot of the player's inventory, a picked-up fossil goes into the pouch first.
   - It merges with equal stacks (same species, piece, quality and biome group). Fossils of different biome groups stay in separate stacks (D449).
   - A full pouch passes the item to the normal inventory.
