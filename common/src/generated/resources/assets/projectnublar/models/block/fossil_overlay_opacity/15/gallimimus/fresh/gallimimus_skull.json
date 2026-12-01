@@ -1,0 +1,6 @@
+{
+  "parent": "projectnublar:block/fossil_overlay",
+  "textures": {
+    "1": "projectnublar:block/fossil_overlay_opacity/15/gallimimus/fresh/gallimimus_skull"
+  }
+}

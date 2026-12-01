@@ -17,7 +17,8 @@ import net.minecraft.data.PackOutput;
 
 /** Generates missing Poor overlays and the three translucent copies of each fossil look. */
 public final class ModFossilOverlayProvider implements DataProvider {
-    static final List<Integer> OPACITY_LEVELS = List.of(15, 43, 72, 100);
+    static final int FULL_OPACITY = 100;
+    static final List<Integer> OPACITY_LEVELS = List.of(15, 43, 72, FULL_OPACITY);
     private static final String TEXTURES = "assets/projectnublar/textures/";
     private final Path generated;
     private final Path artistResources;
@@ -36,9 +37,9 @@ public final class ModFossilOverlayProvider implements DataProvider {
             for (Quality quality : Quality.values()) {
                 String path = TEXTURES + piece.texturePath(quality) + ".png";
                 try {
-                    BufferedImage source = sourceImage(cache, piece, quality, path);
+                    BufferedImage source = readOverlayOrWriteMissingPoor(cache, piece, quality, path);
                     for (int level : OPACITY_LEVELS) {
-                        if (level < 100) {
+                        if (level < FULL_OPACITY) {
                             String copy = TEXTURES + texturePath(piece, quality, level) + ".png";
                             write(cache, generated.resolve(copy), scaleAlpha(source, level));
                         }
@@ -52,7 +53,7 @@ public final class ModFossilOverlayProvider implements DataProvider {
     }
 
     static String texturePath(FossilPiece piece, Quality quality, int level) {
-        return level == 100 ? piece.texturePath(quality)
+        return level == FULL_OPACITY ? piece.texturePath(quality)
                 : "block/fossil_overlay_opacity/" + level + "/" + piece.folder() + "/"
                         + quality.artFolder() + "/" + piece.getSerializedName();
     }
@@ -65,8 +66,8 @@ public final class ModFossilOverlayProvider implements DataProvider {
         return image;
     }
 
-    private BufferedImage sourceImage(CachedOutput cache, FossilPiece piece, Quality quality,
-                                      String path) throws IOException {
+    private BufferedImage readOverlayOrWriteMissingPoor(CachedOutput cache, FossilPiece piece,
+            Quality quality, String path) throws IOException {
         Path artist = artistResources.resolve(path);
         if (quality != Quality.POOR || Files.isRegularFile(artist)) {
             return read(artist);
@@ -91,7 +92,7 @@ public final class ModFossilOverlayProvider implements DataProvider {
         for (int y = 0; y < source.getHeight(); y++) {
             for (int x = 0; x < source.getWidth(); x++) {
                 int pixel = source.getRGB(x, y);
-                int alpha = Math.round((pixel >>> 24) * percent / 100f);
+                int alpha = Math.round((pixel >>> 24) * percent / (float) FULL_OPACITY);
                 result.setRGB(x, y, (alpha << 24) | (pixel & 0xFFFFFF));
             }
         }

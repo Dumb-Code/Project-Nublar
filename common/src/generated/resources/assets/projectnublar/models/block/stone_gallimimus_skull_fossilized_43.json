@@ -1,7 +1,0 @@
-{
-  "parent": "projectnublar:block/fossil_base",
-  "textures": {
-    "0": "minecraft:block/stone",
-    "1": "projectnublar:block/fossil_overlay_opacity/43/gallimimus/fossilized/gallimimus_skull"
-  }
-}

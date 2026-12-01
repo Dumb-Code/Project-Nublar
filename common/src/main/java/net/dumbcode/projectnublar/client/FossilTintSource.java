@@ -7,7 +7,10 @@ import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Tints a fossil overlay by its host stone and the ore's position in the world. */
+/**
+ * Stateless tint source for fossil overlays. Tint strength varies by block position.
+ * Instances are safe to call from section-compile worker threads.
+ */
 public final class FossilTintSource implements BlockTintSource {
     @Override
     public int color(BlockState state) {

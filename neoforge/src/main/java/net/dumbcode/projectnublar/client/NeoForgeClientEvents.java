@@ -34,9 +34,8 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 public final class NeoForgeClientEvents {
 
     /**
-     * Tints the fossil overlay (tint index 0 in {@code block/fossil_base}) to match the host stone,
-     * so the bone reads as part of the rock. The colours are 1.20.1's with an opaque alpha byte:
-     * 26.2 multiplies the alpha channel of a tint as well, 1.20.1 ignored it.
+     * Tints the bone faces at index 0 towards the host stone colour. Tint strength varies
+     * with the ore's block position. The tint alpha stays opaque to preserve the overlay opacity.
      *
      * @param event the block tint registration event
      */

@@ -2,13 +2,16 @@ package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -32,11 +35,16 @@ class OreLookFilesTest {
         int blocks = 0;
         for (var species : SpeciesPieces.species()) {
             for (String host : HOSTS) {
-                JsonObject cases = cases(host, species.getPath());
+                var cases = overlayCases(host, species.getPath());
                 assertEquals(SpeciesPieces.of(species).size() * 4, cases.size());
                 for (FossilPiece piece : SpeciesPieces.of(species)) {
                     for (Quality quality : Quality.values()) {
-                        assertVariants(cases, host, piece, quality);
+                        var condition = new JsonObject();
+                        condition.addProperty("piece", piece.getSerializedName());
+                        condition.addProperty("quality", quality.getName());
+                        var variants = cases.get(condition);
+                        assertNotNull(variants, condition.toString());
+                        assertVariants(variants, piece, quality);
                     }
                 }
                 blocks++;
@@ -45,20 +53,20 @@ class OreLookFilesTest {
         assertEquals(18, blocks);
     }
 
-    private static void assertVariants(JsonObject cases, String host, FossilPiece piece,
+    private static void assertVariants(JsonArray variants, FossilPiece piece,
                                        Quality quality) throws IOException {
-        String key = "piece=" + piece.getSerializedName() + ",quality=" + quality.getName();
-        assertTrue(cases.get(key).isJsonArray(), key);
-        var variants = cases.getAsJsonArray(key);
+        String key = piece.getSerializedName() + "/" + quality.getName();
         assertEquals(32, variants.size(), key);
         Set<String> expected = expectedVariants(piece, quality);
         for (var entry : variants) {
             var variant = entry.getAsJsonObject();
+            assertTrue(Set.of("model", "weight", "x", "y").containsAll(variant.keySet()), key);
             assertEquals(1, integer(variant, "weight", 1));
             var model = model(variant);
-            assertEquals("projectnublar:block/fossil_base", model.get("parent").getAsString());
+            assertEquals(Set.of("parent", "textures"), model.keySet());
+            assertEquals("projectnublar:block/fossil_overlay", model.get("parent").getAsString());
             var textures = model.getAsJsonObject("textures");
-            assertEquals("minecraft:block/" + host, textures.get("0").getAsString());
+            assertEquals(Set.of("1"), textures.keySet());
             String look = textures.get("1").getAsString() + ":"
                     + integer(variant, "x", 0) + ":" + integer(variant, "y", 0);
             assertTrue(expected.remove(look), key + " unexpected " + look);
@@ -83,11 +91,23 @@ class OreLookFilesTest {
     }
 
     @Test
-    void noCaseNamesTheBiomeGroup() throws IOException {
-        for (var species : SpeciesPieces.species()) {
-            for (String host : HOSTS) {
-                for (String key : cases(host, species.getPath()).keySet()) {
-                    assertFalse(key.contains("biome_group"), key);
+    void onlyTheOverlayFacesHaveTheTintIndex() throws IOException {
+        Path models = RepositoryFiles.resolve(
+                Path.of("common/src/main/resources/assets/projectnublar/models/block"));
+        for (String part : List.of("fossil_host", "fossil_overlay")) {
+            var elements = JsonParser.parseString(Files.readString(models.resolve(part + ".json")))
+                    .getAsJsonObject().getAsJsonArray("elements");
+            assertEquals(1, elements.size());
+            var faces = elements.get(0).getAsJsonObject().getAsJsonObject("faces");
+            assertEquals(Set.of("up", "down", "north", "south", "east", "west"), faces.keySet());
+            for (var face : faces.entrySet()) {
+                var fields = face.getValue().getAsJsonObject();
+                if (part.equals("fossil_host")) {
+                    assertEquals("#0", fields.get("texture").getAsString());
+                    assertFalse(fields.has("tintindex"));
+                } else {
+                    assertEquals("#1", fields.get("texture").getAsString());
+                    assertEquals(0, fields.get("tintindex").getAsInt());
                 }
             }
         }
@@ -95,12 +115,15 @@ class OreLookFilesTest {
 
     @Test
     void theFourQualitiesUseFourLooks() throws IOException {
-        var cases = cases("stone", "tyrannosaurus_rex");
+        var cases = overlayCases("stone", "tyrannosaurus_rex");
         var looks = Map.of("pristine", "fresh", "common", "fossilized",
                 "poor", "poor", "fragmented", "fragmented");
         for (var look : looks.entrySet()) {
-            String key = "piece=tyrannosaurus_skull,quality=" + look.getKey();
-            var variants = cases.getAsJsonArray(key);
+            var condition = new JsonObject();
+            condition.addProperty("piece", "tyrannosaurus_skull");
+            condition.addProperty("quality", look.getKey());
+            var variants = cases.get(condition);
+            assertNotNull(variants, condition.toString());
             for (var variant : variants) {
                 var textures = model(variant.getAsJsonObject()).getAsJsonObject("textures");
                 assertTrue(textures.get("1").getAsString().endsWith(
@@ -156,9 +179,31 @@ class OreLookFilesTest {
         return json.has(key) ? json.get(key).getAsInt() : fallback;
     }
 
-    private static JsonObject cases(String host, String species) throws IOException {
-        return read("blockstates/" + host + "_" + species + "_fossil.json")
-                .getAsJsonObject("variants");
+    private static Map<JsonObject, JsonArray> overlayCases(String host, String species)
+            throws IOException {
+        var state = read("blockstates/" + host + "_" + species + "_fossil.json");
+        assertEquals(Set.of("multipart"), state.keySet());
+        var parts = state.getAsJsonArray("multipart");
+        var hostPart = parts.get(0).getAsJsonObject();
+        assertEquals(Set.of("apply"), hostPart.keySet());
+        var hostVariant = hostPart.getAsJsonObject("apply");
+        assertEquals(Set.of("model"), hostVariant.keySet());
+        var hostModel = model(hostVariant);
+        assertEquals(Set.of("parent", "textures"), hostModel.keySet());
+        assertEquals("projectnublar:block/fossil_host", hostModel.get("parent").getAsString());
+        assertEquals("minecraft:block/" + host,
+                hostModel.getAsJsonObject("textures").get("0").getAsString());
+
+        Map<JsonObject, JsonArray> cases = new HashMap<>();
+        for (int i = 1; i < parts.size(); i++) {
+            var part = parts.get(i).getAsJsonObject();
+            assertEquals(Set.of("when", "apply"), part.keySet());
+            var when = part.getAsJsonObject("when");
+            assertEquals(Set.of("piece", "quality"), when.keySet());
+            assertFalse(cases.containsKey(when), when.toString());
+            cases.put(when, part.getAsJsonArray("apply"));
+        }
+        return cases;
     }
 
     private static JsonObject model(JsonObject variant) throws IOException {

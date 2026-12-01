@@ -22,8 +22,8 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
-import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
-import net.minecraft.client.data.models.blockstates.PropertyDispatch;
+import net.minecraft.client.data.models.blockstates.ConditionBuilder;
+import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.model.DelegatedModel;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
@@ -64,9 +64,13 @@ public class ModModelProvider extends ModelProvider {
     private static final TextureSlot STONE = TextureSlot.create("0");
     /** The fossil or amber overlay texture, drawn over the stone. */
     private static final TextureSlot OVERLAY = TextureSlot.create("1");
-    /** A fossil or amber block: {@code block/fossil_base} with its stone and its overlay. */
+    /** Combined geometry for fossil ore items and amber. */
     private static final ModelTemplate FOSSIL_BASE =
             new ModelTemplate(Optional.of(Constants.modLoc("block/fossil_base")), Optional.empty(), STONE, OVERLAY);
+    private static final ModelTemplate FOSSIL_HOST = new ModelTemplate(
+            Optional.of(Constants.modLoc("block/fossil_host")), Optional.empty(), STONE);
+    private static final ModelTemplate FOSSIL_OVERLAY = new ModelTemplate(
+            Optional.of(Constants.modLoc("block/fossil_overlay")), Optional.empty(), OVERLAY);
     /** A block that its block entity renderer draws: the model gives only the particle texture. */
     private static final ModelTemplate PARTICLE_ONLY =
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
@@ -280,36 +284,53 @@ public class ModModelProvider extends ModelProvider {
                         ItemModelUtils.plainModel(empty))));
     }
 
-    /** Shares each host, piece and quality model across all species with that piece. */
+    /** Shares unrotated hosts and independently rotated overlays across the fossil ores. */
     private static void fossilOres(BlockModelGenerators blocks, ItemModelGenerators items) {
+        var hosts = new EnumMap<FossilBase, MultiVariant>(FossilBase.class);
         for (FossilBase base : FossilBase.values()) {
-            for (FossilPiece piece : FossilPiece.values()) {
-                for (Quality quality : Quality.values()) {
-                    for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
-                        String overlay = ModFossilOverlayProvider.texturePath(piece, quality, level);
-                        var textures = new TextureMapping()
-                                .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
-                                .put(OVERLAY, new Material(Constants.modLoc(overlay)));
-                        FOSSIL_BASE.create(fossilModel(base, piece, quality, level), textures,
-                                blocks.modelOutput);
-                    }
+            var host = FOSSIL_HOST.create(Constants.modLoc("block/fossil_host/" + base.getName()),
+                    new TextureMapping().put(STONE, TextureMapping.getBlockTexture(base.getBlock())),
+                    blocks.modelOutput);
+            hosts.put(base, BlockModelGenerators.plainVariant(host));
+        }
+        for (FossilPiece piece : FossilPiece.values()) {
+            for (Quality quality : Quality.values()) {
+                for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
+                    var overlay = overlayModel(piece, quality, level);
+                    FOSSIL_OVERLAY.create(overlay, new TextureMapping()
+                            .put(OVERLAY, new Material(overlay)), blocks.modelOutput);
+                }
+                for (FossilBase base : FossilBase.values()) {
+                    var textures = new TextureMapping()
+                            .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
+                            .put(OVERLAY, new Material(overlayModel(piece, quality,
+                                    ModFossilOverlayProvider.FULL_OPACITY)));
+                    FOSSIL_BASE.create(fossilItemModel(base, piece, quality), textures,
+                            blocks.modelOutput);
                 }
             }
         }
         for (FossilBlock ore : FossilBlocks.fossilOres()) {
-            blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(ore).with(
-                    PropertyDispatch.initial(ore.piece(), FossilBlock.QUALITY)
-                            .generate((piece, quality) ->
-                                    fossilVariants(ore.base(), piece, quality))));
+            var multipart = MultiPartGenerator.multiPart(ore).with(hosts.get(ore.base()));
+            for (FossilPiece piece : ore.piece().getPossibleValues()) {
+                for (Quality quality : Quality.values()) {
+                    multipart.with(new ConditionBuilder().term(ore.piece(), piece)
+                            .term(FossilBlock.QUALITY, quality), fossilVariants(piece, quality));
+                }
+            }
+            blocks.blockStateOutput.accept(multipart);
             items.itemModelOutput.accept(ore.asItem(), fossilOreItem(ore));
         }
     }
 
-    private static MultiVariant fossilVariants(FossilBase base, FossilPiece piece,
-                                              Quality quality) {
+    private static Identifier overlayModel(FossilPiece piece, Quality quality, int level) {
+        return Constants.modLoc(ModFossilOverlayProvider.texturePath(piece, quality, level));
+    }
+
+    private static MultiVariant fossilVariants(FossilPiece piece, Quality quality) {
         var variants = WeightedList.<Variant>builder();
         for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
-            var model = new Variant(fossilModel(base, piece, quality, level));
+            var model = new Variant(overlayModel(piece, quality, level));
             for (Quadrant x : List.of(Quadrant.R0, Quadrant.R90)) {
                 for (Quadrant y : Quadrant.values()) {
                     variants.add(model.withXRot(x).withYRot(y), 1);
@@ -321,14 +342,14 @@ public class ModModelProvider extends ModelProvider {
 
     private static ItemModel.Unbaked fossilOreItem(FossilBlock ore) {
         var state = ore.defaultBlockState();
-        var fallback = ItemModelUtils.plainModel(fossilModel(ore.base(),
-                state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY), 100));
+        var fallback = ItemModelUtils.plainModel(fossilItemModel(ore.base(),
+                state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY)));
         var pieces = new EnumMap<FossilPiece, ItemModel.Unbaked>(FossilPiece.class);
         for (FossilPiece piece : ore.piece().getPossibleValues()) {
             var qualities = new EnumMap<Quality, ItemModel.Unbaked>(Quality.class);
             for (Quality quality : Quality.values()) {
                 qualities.put(quality, ItemModelUtils.plainModel(
-                        fossilModel(ore.base(), piece, quality, 100)));
+                        fossilItemModel(ore.base(), piece, quality)));
             }
             pieces.put(piece, ItemModelUtils.selectBlockItemProperty(
                     FossilBlock.QUALITY, fallback, qualities));
@@ -336,10 +357,9 @@ public class ModModelProvider extends ModelProvider {
         return ItemModelUtils.selectBlockItemProperty(ore.piece(), fallback, pieces);
     }
 
-    private static Identifier fossilModel(FossilBase base, FossilPiece piece, Quality quality,
-                                         int level) {
+    private static Identifier fossilItemModel(FossilBase base, FossilPiece piece, Quality quality) {
         return Constants.modLoc("block/" + base.getName() + "_" + piece.getSerializedName()
-                + "_" + quality.artFolder() + (level == 100 ? "" : "_" + level));
+                + "_" + quality.artFolder());
     }
 
     /** The host stone with the amber overlay on top. */
