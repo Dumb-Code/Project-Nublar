@@ -1158,8 +1158,10 @@ public final class MachineFrameworkGameTests {
 
     /**
      * A real outage: a working machine with one cobblestone, 10 base draws in its buffer and no
-     * supply. In the 18 ticks after the buffer runs dry it stays active, has no {@code NO_POWER},
-     * sends no sync and makes no progress. 22 ticks after, the stall has lasted
+     * supply. In the 18 ticks after the buffer runs dry it stays active, has no {@code NO_POWER}
+     * and makes no progress; it sends at most one sync per {@code CLOCK_LEAD_LIMIT_TICKS} of
+     * clock lead (3), which keeps the shown progress with the counted one, and no more. 22 ticks
+     * after, the stall has lasted
      * {@code POWER_STALL_GRACE_TICKS} (20): the machine is not active, {@code NO_POWER} is set,
      * and the progress is still 10.
      */
@@ -1181,8 +1183,11 @@ public final class MachineFrameworkGameTests {
                     helper.assertTrue(machine.isActive(), "the machine stopped within the grace");
                     assertIssue(helper, machine, MachineIssue.NO_POWER, false);
                     assertProgress(helper, machine, EARLY_PROGRESS_TICKS);
-                    helper.assertValueEqual(machine.syncsSent(), syncsAtOutage[0],
-                            "syncs sent within the grace");
+                    int syncs = machine.syncsSent() - syncsAtOutage[0];
+                    int leadSyncs = (grace - GRACE_MARGIN_TICKS)
+                            / MachineBlockEntity.CLOCK_LEAD_LIMIT_TICKS;
+                    helper.assertTrue(syncs <= leadSyncs, "the stall sent " + syncs
+                            + " syncs within the grace, not at most " + leadSyncs);
                 })
                 .thenExecuteAfter(2 * GRACE_MARGIN_TICKS, () -> {
                     helper.assertTrue(!machine.isActive(), "the machine works after the grace");
@@ -1200,9 +1205,9 @@ public final class MachineFrameworkGameTests {
      * From its first working tick it stays active and powered with no {@code NO_POWER}, and its
      * synced clock, which the hover box and the status panel show, is never more than
      * {@code CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress that the menu shows.
-     * {@code syncsSent()} rises by at most 8: the start, one per finished run and one per 20
-     * ticks of lead, which half power builds in 40 ticks. Without the power-stall grace it flips
-     * on each tick and syncs about every 3 ticks.
+     * {@code syncsSent()} rises by at most 25: the start, one per finished run and one per
+     * {@code CLOCK_LEAD_LIMIT_TICKS} (5) of lead, which half power builds in 10 ticks. Without the
+     * power-stall grace it flips on each tick and syncs about every 3 ticks.
      */
     public static void halfPowerRunsAtHalfSpeedAndSyncsOnEdges(GameTestHelper helper) {
         TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));

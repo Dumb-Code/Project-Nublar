@@ -229,11 +229,11 @@ public final class NublarConfig {
     }
 
     /**
-     * How far from a working machine its block entity renderer draws it
+     * How far from a working machine its block entity renderer moves its model
      * ({@code machines.renderer_view_distance} in the client file), measured from the centre of
-     * its master cell. A farther working machine is not drawn; an idle machine draws through its
-     * block model at any distance. Call it on the client only: the renderer reads it each frame
-     * for each working machine.
+     * its master cell. A farther working or dark machine draws its model in its rest pose, with
+     * no moving parts; an idle machine draws through its block model at any distance. Call it on
+     * the client only: the renderer reads it each frame for each working machine.
      *
      * @return the distance in blocks, 16 to 128
      */
@@ -658,10 +658,11 @@ public final class NublarConfig {
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
             rendererViewDistance = builder
-                    .comment("How far away, in blocks, a working lab machine is drawn. A",
-                            "working machine farther away is not drawn. An idle machine",
-                            "draws as a normal block at any distance. A lower value costs",
-                            "less frame time where many machines work.")
+                    .comment("How far away, in blocks, a working lab machine moves its",
+                            "parts. A working machine farther away is drawn still, in its",
+                            "rest pose. An idle machine draws as a normal block at any",
+                            "distance. A lower value costs less frame time where many",
+                            "machines work.")
                     .defineInRange("renderer_view_distance", 48, 16, 128);
             builder.pop();
             builder.push("hover_box");

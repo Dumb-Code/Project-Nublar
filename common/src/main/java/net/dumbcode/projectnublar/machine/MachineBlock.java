@@ -410,8 +410,9 @@ public class MachineBlock extends BaseEntityBlock {
      * made or loaded. A part cell removed while the master's chunk was not loaded could not
      * remove the master ({@code MachinePartBlock.affectNeighborsAfterRemoval} loads no chunk), so
      * the master finds the gap here and the machine goes by the break rule: the master breaks
-     * with drops, so its slots and its placed parts drop once, and the other cells go with it. It
-     * loads no chunk.
+     * with drops, so its slots and its placed parts drop once, and the other cells go with it. A
+     * cell outside the world's bounds (a command can place such a master) is gone too. It loads no
+     * chunk.
      *
      * @param level       the server level
      * @param masterPos   the master cell
@@ -423,10 +424,11 @@ public class MachineBlock extends BaseEntityBlock {
         Direction facing = masterState.getValue(FACING);
         for (int cell = 1; cell < this.definition.cellCount(); cell++) {
             BlockPos cellPos = cellPos(masterPos, facing, cell);
-            if (!level.isLoaded(cellPos)) {
+            boolean inBounds = level.isInValidBounds(cellPos);
+            if (inBounds && !level.isLoaded(cellPos)) {
                 return false;
             }
-            if (!isPartOf(level.getBlockState(cellPos), cellPos, masterPos)) {
+            if (!inBounds || !isPartOf(level.getBlockState(cellPos), cellPos, masterPos)) {
                 level.destroyBlock(masterPos, true);
                 return true;
             }

@@ -201,6 +201,8 @@ public final class GameTestInit {
                 () -> MachineStateGameTests::aMachineWithNoPowerStaysDark);
         TEST_FUNCTIONS.register("astalledmachineshowsnopower",
                 () -> MachineStateGameTests::aStalledMachineShowsNoPower);
+        TEST_FUNCTIONS.register("amachinewithacellabovetheworldisremoved",
+                () -> MachineStateGameTests::aMachineWithACellAboveTheWorldIsRemoved);
     }
 
     private GameTestInit() {

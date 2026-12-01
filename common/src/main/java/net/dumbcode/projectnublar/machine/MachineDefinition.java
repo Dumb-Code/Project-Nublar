@@ -34,7 +34,10 @@ import net.minecraft.world.item.Item;
  * @param parts            the parts in placing order; part 0 places the machine
  * @param layout           the slot layout
  * @param upgrades         the upgrade slots
- * @param energyCapacityFe the energy buffer size in FE
+ * @param energyCapacityFe the energy buffer size in FE; above 0 for a machine with tasks, which
+ *                         pays each working tick from its buffer (a working machine draws at
+ *                         most the buffer's size per tick, so a machine with no buffer would
+ *                         work for free)
  * @param raisedIssues     the issue bits that this machine can raise, one bit per
  *                         {@code MachineIssue}
  * @param sounds           the work loop sounds
@@ -77,8 +80,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
      *                                  {@code ENVIRONMENT} entry of the layout or its entry has
      *                                  {@code outsideInsert} (only the menu slot holds an
      *                                  upgrade to one item, so a hopper could stack them), the
-     *                                  energy
-     *                                  buffer is below 0, the task count is below 0 or the best
+     *                                  energy buffer is below 0, the task count is below 0, the
+     *                                  machine has tasks and no energy buffer, or the best
      *                                  upgrades are neither none nor one per upgrade slot
      */
     public MachineDefinition {
@@ -102,6 +105,11 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         if (taskCount < 0) {
             throw new IllegalArgumentException(
                     "machine " + name + ": " + taskCount + " tasks is below 0");
+        }
+        if (taskCount > 0 && energyCapacityFe == 0) {
+            throw new IllegalArgumentException("machine " + name + ": " + taskCount
+                    + " tasks and no energy buffer; a machine pays each working tick from its"
+                    + " buffer, so give it an energyCapacityFe above 0");
         }
         if (!bestUpgrades.isEmpty() && bestUpgrades.size() != upgrades.size()) {
             throw new IllegalArgumentException("machine " + name + ": " + bestUpgrades.size()

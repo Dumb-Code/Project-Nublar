@@ -187,8 +187,15 @@ class MachineDefinitionTest {
     }
 
     @Test
+    void aMachineWithTasksNeedsAnEnergyBuffer() {
+        assertRefusedNamingTheMachine(() -> baseBuilder().tasks(1).build());
+        assertDoesNotThrow(() -> baseBuilder().tasks(1).energyCapacityFe(1).build());
+        assertDoesNotThrow(() -> baseBuilder().tasks(0).build());
+    }
+
+    @Test
     void tasksThatDifferFromTheTaskCountAreRefused() {
-        MachineDefinition oneTask = baseBuilder().tasks(1).build();
+        MachineDefinition oneTask = baseBuilder().tasks(1).energyCapacityFe(1).build();
         List<MachineTask> one = List.of(new IdleTask());
         assertSame(one, MachineBlockEntity.checkTaskCount(oneTask, one));
 

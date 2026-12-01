@@ -24,13 +24,18 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /**
  * GameTests of a framework machine's state where it changes with no use of the machine: a load of
@@ -46,7 +51,8 @@ import net.minecraft.world.level.block.Blocks;
  * <p>
  * <b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for
  * {@code acellgonewhilethemasterwasunloadedbreaksthemachine}, which ends a few ticks after the
- * load; 60 for {@code areloadwakesanidlemachineonce} (5 + 20 + 20 ticks) and
+ * load, and {@code amachinewithacellabovetheworldisremoved}, which ends at the master's first
+ * tick; 60 for {@code areloadwakesanidlemachineonce} (5 + 20 + 20 ticks) and
  * {@code abaseonlymachinedoesnowork} (40 ticks and the first working tick); 100 for
  * {@code aloadedmachineplaysnoedgeagain} (about 22 + 40 ticks) and
  * {@code astalledmachineshowsnopower} (about 22 + 5 ticks); 120 for
@@ -69,6 +75,8 @@ public final class MachineStateGameTests {
     private static final int WORKING_INPUT = 4;
     /** The cobblestone that the cell test's machine holds; it drops once. */
     private static final int HELD_COBBLESTONE = 5;
+    /** How far from the top-of-world master the test looks for its dropped base, in blocks. */
+    private static final double DROP_RADIUS = 2.0;
     /** The neighbour flags of a removal that tells clients only, as the orphan test uses. */
     private static final int SILENT_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -248,6 +256,30 @@ public final class MachineStateGameTests {
                 })
                 .thenExecuteAfter(SETTLE_TICKS, () -> helper.assertTrue(machine.isPowered(),
                         "the idle machine that holds the base draw shows no power"))
+                .thenSucceed();
+    }
+
+    /**
+     * A master whose part cell would stand above the world (a command can place one) is removed
+     * at its first tick by the break rule, as a master with a cell gone, and is not checked again
+     * at each tick. The master is set at the top layer of the world, in this test's column; the
+     * base it drops is taken out of the world before it can fall.
+     */
+    public static void aMachineWithACellAboveTheWorldIsRemoved(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos top = helper.absolutePos(new BlockPos(3, FLOOR_Y, 3)).atY(level.getMaxY());
+        level.setBlock(top, TestMachineInit.MACHINE.block().get().defaultBlockState(),
+                Block.UPDATE_ALL);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.getBlockState(top).isAir(),
+                        "the master under the top of the world still stands"))
+                .thenExecute(() -> {
+                    for (ItemEntity item : level.getEntities(EntityTypes.ITEM,
+                            new AABB(top).inflate(DROP_RADIUS), Entity::isAlive)) {
+                        item.discard();
+                    }
+                })
                 .thenSucceed();
     }
 

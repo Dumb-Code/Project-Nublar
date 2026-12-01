@@ -41,10 +41,12 @@ import org.jetbrains.annotations.Nullable;
  * gives it its {@link MachineLook} and registers it for its master's block entity type.
  * <p>
  * <b>When it draws.</b> The model only while the master's block state has
- * {@link MachineBlock#ANIMATED} true: while the machine is unfinished, while it works and for a
- * short time after. Otherwise the block model draws the machine like any block. It draws no model
- * for a machine farther than {@code NublarConfig.machineRendererViewDistance()} blocks from the
- * camera.
+ * {@link MachineBlock#ANIMATED} true: while the machine is unfinished, while it works, while it
+ * is dark and for a short time after. Otherwise the block model draws the machine like any block.
+ * Within {@code NublarConfig.machineRendererViewDistance()} blocks of the camera the model moves
+ * ({@link #addPoseData}, {@link #poseBones}); farther away it draws in its rest pose, with no pose
+ * data and no bone moves, so a far machine stays in view and costs little. The texture follows
+ * the dark state at any distance.
  * <p>
  * <b>Status panel.</b> Each machine within {@code status_display.range} blocks of the camera
  * shows its {@link StatusDisplay} above it while {@code status_display.enabled} is on, whether or
@@ -71,10 +73,11 @@ import org.jetbrains.annotations.Nullable;
  * check keeps an idle machine free (T12, ruling D-j) unless it shows its status panel. NeoForge
  * asks the same with the box.
  * <p>
- * <b>Hooks.</b> At each frame that draws the model, the game calls {@link #addRenderData},
- * which calls {@link #addPoseData}, and then {@link #adjustModelBonesForRender}, which hides the
- * bones and then calls {@link #poseBones}. A rebuild of the hidden set calls
- * {@link #addHiddenBones}.
+ * <b>Hooks.</b> At each frame that draws the model, the game calls {@link #addRenderData} and
+ * then {@link #adjustModelBonesForRender}, which hides the bones. Within the view distance the
+ * renderer also calls {@link #addPoseData} after {@code addRenderData}, and
+ * {@code adjustModelBonesForRender} calls {@link #poseBones} after it hides the bones. A rebuild
+ * of the hidden set calls {@link #addHiddenBones}.
  * <p>
  * Client render thread only.
  *
@@ -91,6 +94,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /** Set in a frame that draws the model; a frame without it draws only the status panel. */
     private static final DataTicket<Boolean> DRAW_MODEL =
             DataTicket.create("projectnublar_machine_draw_model", Boolean.class);
+    /**
+     * Set in a frame whose machine is within the view distance, so its bones move; a frame
+     * without it draws the model in its rest pose.
+     */
+    private static final DataTicket<Boolean> POSED =
+            DataTicket.create("projectnublar_machine_posed", Boolean.class);
     /** The machine's status panel, in a frame that shows it. */
     private static final DataTicket<StatusDisplay> STATUS =
             DataTicket.create("projectnublar_machine_status", StatusDisplay.class);
@@ -161,8 +170,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /**
      * Stores in the render state what {@link #poseBones} needs from the machine in this frame,
      * such as the share of a run that is done
-     * ({@code machine.progressFraction(task, gameTime, partialTick)}). The game calls it for each
-     * frame that draws the machine. The base stores nothing.
+     * ({@code machine.progressFraction(task, gameTime, partialTick)}). The renderer calls it for
+     * each frame that draws the machine within the view distance; a farther machine draws in its
+     * rest pose. The base stores nothing.
      *
      * @param machine     the machine
      * @param renderState the render state of this frame
@@ -173,8 +183,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Moves bones in code for this frame, after the bones that the machine does not show are
-     * hidden. It reads what {@link #addPoseData} stored ({@code pass.getGeckolibData}). The base
-     * moves nothing.
+     * hidden. It reads what {@link #addPoseData} stored ({@code pass.getGeckolibData}). The
+     * renderer calls it only for a machine within the view distance. The base moves nothing.
      *
      * @param pass      this frame's render pass
      * @param snapshots the bones' snapshots of this frame
@@ -182,21 +192,17 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
     }
 
-    /**
-     * Stores the machine's hidden bones and texture for this frame, then calls
-     * {@link #addPoseData}.
-     */
+    /** Stores the machine's hidden bones and texture for this frame. */
     @Override
     public final void addRenderData(T machine, @Nullable Void relatedObject,
             BlockEntityRenderState renderState, float partialTick) {
         renderState.addGeckolibData(HIDDEN_BONES, view(machine).hiddenBones);
         renderState.addGeckolibData(TEXTURE, texture(machine.isDark()));
-        addPoseData(machine, renderState, partialTick);
     }
 
     /**
-     * Hides the bones of this frame's hidden set with their children, then calls
-     * {@link #poseBones}.
+     * Hides the bones of this frame's hidden set with their children, then, for a machine within
+     * the view distance, calls {@link #poseBones}.
      */
     @Override
     public final void adjustModelBonesForRender(RenderPassInfo<BlockEntityRenderState> pass,
@@ -208,32 +214,39 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
                 snapshot.skipRender(true).skipChildrenRender(true);
             }
         }
-        poseBones(pass, snapshots);
+        if (pass.getGeckolibData(POSED) != null) {
+            poseBones(pass, snapshots);
+        }
     }
 
     /**
      * Returns true while the machine draws its model ({@link #drawsModel}) or shows its status
-     * panel ({@link StatusDisplay#visible}), both measured from the master cell's centre.
+     * panel ({@link StatusDisplay#visible}, measured from the master cell's centre).
      */
     @Override
     public final boolean shouldRender(T machine, Vec3 cameraPosition) {
-        double distanceSqr = machine.getBlockPos().distToCenterSqr(cameraPosition);
-        return drawsModel(machine, distanceSqr) || showsStatus(distanceSqr);
+        return drawsModel(machine)
+                || showsStatus(machine.getBlockPos().distToCenterSqr(cameraPosition));
     }
 
     /**
      * Takes what this frame draws: the GeckoLib render data when the machine draws its model,
-     * else only the block's base data; and the status panel, updated, when it shows.
+     * with its pose data ({@link #addPoseData}) only within the view distance, else only the
+     * block's base data; and the status panel, updated, when it shows.
      */
     @Override
     public final void extractRenderState(T machine, BlockEntityRenderState renderState,
             float partialTick, Vec3 cameraPosition,
             ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         double distanceSqr = machine.getBlockPos().distToCenterSqr(cameraPosition);
-        if (drawsModel(machine, distanceSqr)) {
+        if (drawsModel(machine)) {
             super.extractRenderState(machine, renderState, partialTick, cameraPosition,
                     breakProgress);
             renderState.addGeckolibData(DRAW_MODEL, Boolean.TRUE);
+            if (isWithinViewDistance(distanceSqr)) {
+                renderState.addGeckolibData(POSED, Boolean.TRUE);
+                addPoseData(machine, renderState, partialTick);
+            }
         } else {
             BlockEntityRenderState.extractBase(machine, renderState, breakProgress);
         }
@@ -262,13 +275,18 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Returns true while the master's block state has {@code ANIMATED} true and the master cell's
-     * centre is within {@link #getViewDistance()} blocks of the camera.
+     * Returns true while the master's block state has {@code ANIMATED} true, at any distance; the
+     * block model draws the machine at all other times.
      */
-    private boolean drawsModel(T machine, double distanceSqr) {
-        if (!machine.getBlockState().getValueOrElse(MachineBlock.ANIMATED, Boolean.FALSE)) {
-            return false;
-        }
+    private static boolean drawsModel(MachineBlockEntity machine) {
+        return machine.getBlockState().getValueOrElse(MachineBlock.ANIMATED, Boolean.FALSE);
+    }
+
+    /**
+     * Returns true when a machine this far from the camera (the master cell's centre) is within
+     * {@link #getViewDistance()} blocks, so its model moves.
+     */
+    private boolean isWithinViewDistance(double distanceSqr) {
         double viewDistance = getViewDistance();
         return distanceSqr < viewDistance * viewDistance;
     }
@@ -279,7 +297,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
                 NublarConfig.statusDisplayEnabled());
     }
 
-    /** Returns {@code machines.renderer_view_distance} of the client file, 48 blocks by default. */
+    /**
+     * Returns {@code machines.renderer_view_distance} of the client file, 48 blocks by default:
+     * the distance within which a machine's model moves. Past it the model draws in its rest
+     * pose.
+     */
     @Override
     public final int getViewDistance() {
         return NublarConfig.machineRendererViewDistance();

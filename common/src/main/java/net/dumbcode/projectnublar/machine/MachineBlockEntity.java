@@ -137,10 +137,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public static final int FLAG_POWERED = 2;
     /**
      * The unpaid ticks in a row after which a working machine stops for lack of power and sets
-     * {@code NO_POWER}. Until then it keeps working: its flags, its clocks and its look stay as
-     * they are, and only the paid ticks add progress. So a supply below the draw, which pays
-     * some ticks and not others, slows the work but sends no edge on each tick. A technical
-     * default: one second.
+     * {@code NO_POWER}. Until then it keeps working: its flags and its look stay as they are,
+     * and only the paid ticks add progress; its clocks get a new edge only per
+     * {@link #CLOCK_LEAD_LIMIT_TICKS} of lead. So a supply below the draw, which pays some ticks
+     * and not others, slows the work but sends no edge on each tick. A technical default: one
+     * second.
      */
     public static final int POWER_STALL_GRACE_TICKS = 20;
     /** The most ticks between a sync-worthy change and the block update that sends it. */
@@ -148,12 +149,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * The most ticks by which a running task's synced clock may run ahead of its counted
      * progress before the server sends a new clock at the counted progress. Under a supply
-     * below the draw only the paid ticks add progress while the clock counts every tick, so the
-     * hover box and the status panel would run ahead of the menu's bar; with this limit they
-     * run ahead by at most one second and sync once per limit of lead, not on each tick. A
-     * technical default: one second.
+     * below the draw, or in a stall within its grace, only the paid ticks add progress while the
+     * clock counts every tick, so the hover box and the status panel would run ahead of the
+     * menu's bar; with this limit they run ahead by at most a quarter second and step back by at
+     * most that much. It syncs once per limit of lead, so only while paid progress lags, never
+     * on each tick. A technical default: a quarter second.
      */
-    public static final int CLOCK_LEAD_LIMIT_TICKS = 20;
+    public static final int CLOCK_LEAD_LIMIT_TICKS = 5;
     /**
      * The language key of a machine's progress text, "Working NN %"; its argument is a percent.
      * The hover box and the machine screen share it.
