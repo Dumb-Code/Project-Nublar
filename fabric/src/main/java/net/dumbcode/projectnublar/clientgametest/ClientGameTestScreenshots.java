@@ -1,8 +1,16 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ExecutionException;
+import net.dumbcode.projectnublar.Constants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -16,6 +24,9 @@ import net.minecraft.world.level.gamerules.GameRules;
 
 /** World creation and chat-free capture for the client GameTests. */
 final class ClientGameTestScreenshots {
+    // Fabric gives every entrypoint in a run the same context on the GameTest thread.
+    private static final Map<ClientGameTestContext, List<String>> mismatches = new WeakHashMap<>();
+
     private ClientGameTestScreenshots() {
     }
 
@@ -29,10 +40,50 @@ final class ClientGameTestScreenshots {
         context.takeScreenshot(name);
     }
 
-    static void captureAndCompare(ClientGameTestContext context, String name, Region region) {
+    static void captureAndCompare(ClientGameTestContext context, String name, Region region,
+                                  List<Part> parts) {
         capture(context, name);
-        context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(name)
-                .withRegion(region.x(), region.y(), region.width(), region.height()));
+        compare(context, name, region);
+        for (Part part : parts) {
+            compare(context, name + "_" + part.suffix(), part.region());
+        }
+    }
+
+    private static void compare(ClientGameTestContext context, String name, Region region) {
+        String path = "templates/" + name + ".png";
+        // Loom can generate a missing reference from the very frame under test.
+        if (FabricLoader.getInstance().getModContainer(Constants.MODID)
+                .flatMap(mod -> mod.findPath(path)).filter(Files::isRegularFile).isEmpty()) {
+            throw new IllegalStateException("Missing screenshot template " + path);
+        }
+        try {
+            context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(name)
+                    .withRegion(region.x(), region.y(), region.width(), region.height()));
+        } catch (AssertionError mismatch) {
+            recordMismatch(context, name, mismatch);
+        } catch (RuntimeException failure) {
+            // Fabric 6.0.2 delivers the render callback's assertion through Future.get().
+            if (failure.getCause() instanceof ExecutionException completion
+                    && completion.getCause() instanceof AssertionError mismatch) {
+                recordMismatch(context, name, mismatch);
+            } else {
+                throw failure;
+            }
+        }
+    }
+
+    private static void recordMismatch(ClientGameTestContext context, String name,
+                                       AssertionError mismatch) {
+        mismatches.computeIfAbsent(context, unused -> new ArrayList<>()).add(name);
+        Constants.LOG.error("Screenshot comparison failed for {}", name, mismatch);
+    }
+
+    static void reportMismatches(ClientGameTestContext context) {
+        List<String> failed = mismatches.remove(context);
+        if (failed != null) {
+            throw new IllegalStateException("Mismatched screenshot templates: "
+                    + String.join(", ", failed));
+        }
     }
 
     static void requireEntityInView(ClientGameTestContext context, UUID id, String screenshot) {
@@ -66,5 +117,9 @@ final class ClientGameTestScreenshots {
 
     /** Pixel coordinates of a comparison crop in the full screenshot. */
     record Region(int x, int y, int width, int height) {
+    }
+
+    /** Named detail cropped from the same approved frame as its panel or span. */
+    record Part(String suffix, Region region) {
     }
 }

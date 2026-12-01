@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGameTest {
     private static final int DAY = 3;
     private static final int CLOCK_TICKS = 73_000;
+    private static final long FUTURE_THIRST_TICK = 20_000L;
     private static final UUID STARVED_RAPTOR = new UUID(0, 1);
     private static final UUID LIVING_RAPTOR = new UUID(0, 2);
     private static final int DAYS_WITHOUT_FOOD = 2;
@@ -44,10 +46,14 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
     /** Checks the same animals before saving and after reopening the single-player world. */
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!ClientGameTestSelection.shouldRun(RelogKeepsDeadAndDayClientGameTest.class)) {
-            return;
+        if (ClientGameTestSelection.shouldRun(RelogKeepsDeadAndDayClientGameTest.class)) {
+            checkRelog(context);
         }
+        // This is the last registered Nublar entrypoint, including runs that skip its world.
+        ClientGameTestScreenshots.reportMismatches(context);
+    }
 
+    private static void checkRelog(ClientGameTestContext context) {
         TestWorldSave save;
         CompoundTag before;
         try (TestSingleplayerContext world = context.worldBuilder()
@@ -82,7 +88,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
                 + "day_count:" + DAY + ",hunger_times:[1000L]}");
         world.getServer().runCommand("summon projectnublar:velociraptor 3.5 -60 0.5"
                 + " {UUID:[I;0,0,0,2],NoAI:1b,Rotation:[90.0f,0.0f],hunger_bar:0.0f,"
-                + "day_count:" + DAY + ",hunger_times:[12000L,16000L],thirst_times:[],"
+                + "day_count:" + DAY + ",hunger_times:[12000L,16000L],"
+                + "thirst_times:[" + FUTURE_THIRST_TICK + "L],"
                 + "days_without_food:" + DAYS_WITHOUT_FOOD
                 + ",days_without_water:" + DAYS_WITHOUT_WATER + "}");
         waitForPose(context, world);
@@ -147,6 +154,10 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
             require(hunger == 0.0F, "Expected hunger_bar 0, got " + hunger);
             require(thirst > 0.0F && thirst < maxThirst,
                     "Expected thirst_bar between 0 and " + maxThirst + ", got " + thirst);
+            ListTag thirstTimes = saved.getListOrEmpty("thirst_times");
+            require(thirstTimes.size() == 1
+                            && thirstTimes.get(0).equals(LongTag.valueOf(FUTURE_THIRST_TICK)),
+                    "Expected thirst_times [" + FUTURE_THIRST_TICK + "], got " + thirstTimes);
             return saved;
         });
     }
@@ -167,8 +178,6 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
                 "Unexpected days_without_water before relog: " + saved.get("days_without_water"));
         require(saved.getList("hunger_times").map(ListTag::size).orElse(-1) == 2,
                 "Expected two future hunger_times, got " + saved.get("hunger_times"));
-        require(saved.getList("thirst_times").map(ListTag::isEmpty).orElse(false),
-                "Expected empty thirst_times, got " + saved.get("thirst_times"));
     }
 
     private static void checkPreservedNeeds(CompoundTag before, CompoundTag after) {

@@ -9,9 +9,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.entity.Entity;
 
 /**
- * Spawns a velociraptor in front of the player in a new flat world, lets it live for a few
- * seconds, and saves a screenshot. The test fails if the raptor does not reach the client or is
- * gone after the wait.
+ * Observes a Velociraptor for five seconds, then freezes its movement with {@code NoAI} and
+ * moves it to a fixed spot. In {@code velociraptor_after_5s.png}, one living raptor stands
+ * side-on in the centre of the frame on flat grass, five blocks from the player.
  */
 public final class VelociraptorClientGameTest implements FabricClientGameTest {
     /** Ticks the raptor gets to run its AI and animations before the screenshot (5 seconds). */

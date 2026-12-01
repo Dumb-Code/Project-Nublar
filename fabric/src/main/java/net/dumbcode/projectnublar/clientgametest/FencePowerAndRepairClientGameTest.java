@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.List;
 import java.util.Locale;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.api.fence.BlockConnectableBase;
 import net.dumbcode.projectnublar.block.api.fence.ConnectableBlockEntity;
 import net.dumbcode.projectnublar.block.api.fence.Connection;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -60,8 +63,9 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final int USE_BUTTON = 1;
     private static final String LOW_SECURITY_POST =
             "projectnublar:low_security_electric_fence_post";
-    private static final ClientGameTestScreenshots.Region FENCE_SPAN =
-            new ClientGameTestScreenshots.Region(260, 139, 405, 181);
+    private static final Region FENCE_SPAN = new Region(260, 139, 405, 181);
+    private static final Part GENERATOR = new Part("generator", new Region(586, 258, 79, 62));
+    private static final Part CUT_CELL = new Part("cut_cell", new Region(350, 255, 154, 60));
 
     /** Checks the fence through linking, powering, cutting and repair. */
     @Override
@@ -279,7 +283,8 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), frame.power);
             checkWireForFrame(client.level, frame);
         });
-        ClientGameTestScreenshots.captureAndCompare(context, frame.screenshot, FENCE_SPAN);
+        ClientGameTestScreenshots.captureAndCompare(context, frame.screenshot, FENCE_SPAN,
+                frame.parts);
     }
 
     private static void checkWireForFrame(Level level, Frame frame) {
@@ -313,17 +318,19 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     }
 
     private enum Frame {
-        UNPOWERED("m0_fence_unpowered", Power.UNPOWERED),
-        POWERED("m0_fence_powered", Power.POWERED),
-        BROKEN("m0_fence_wire_broken", Power.POWERED),
-        REPAIRED("m0_fence_wire_repaired", Power.POWERED);
+        UNPOWERED("m0_fence_unpowered", Power.UNPOWERED, List.of()),
+        POWERED("m0_fence_powered", Power.POWERED, List.of(GENERATOR)),
+        BROKEN("m0_fence_wire_broken", Power.POWERED, List.of(CUT_CELL, GENERATOR)),
+        REPAIRED("m0_fence_wire_repaired", Power.POWERED, List.of(CUT_CELL, GENERATOR));
 
         private final String screenshot;
         private final Power power;
+        private final List<Part> parts;
 
-        Frame(String screenshot, Power power) {
+        Frame(String screenshot, Power power, List<Part> parts) {
             this.screenshot = screenshot;
             this.power = power;
+            this.parts = parts;
         }
     }
 }
