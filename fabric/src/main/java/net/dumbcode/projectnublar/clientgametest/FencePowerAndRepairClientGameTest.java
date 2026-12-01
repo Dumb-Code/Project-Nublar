@@ -60,7 +60,10 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final int USE_BUTTON = 1;
     private static final String LOW_SECURITY_POST =
             "projectnublar:low_security_electric_fence_post";
+    private static final ClientGameTestScreenshots.Region FENCE_SPAN =
+            new ClientGameTestScreenshots.Region(260, 139, 405, 181);
 
+    /** Checks the fence through linking, powering, cutting and repair. */
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(FencePowerAndRepairClientGameTest.class)) {
@@ -276,7 +279,7 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             checkPost(client.level, OTHER_POST.above(POST_HEIGHT - 1), frame.power);
             checkWireForFrame(client.level, frame);
         });
-        ClientGameTestScreenshots.capture(context, frame.screenshot);
+        ClientGameTestScreenshots.captureAndCompare(context, frame.screenshot, FENCE_SPAN);
     }
 
     private static void checkWireForFrame(Level level, Frame frame) {

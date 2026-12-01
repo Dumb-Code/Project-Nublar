@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import java.util.List;
+import java.util.UUID;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -14,7 +16,11 @@ import net.minecraft.world.entity.Entity;
 public final class VelociraptorClientGameTest implements FabricClientGameTest {
     /** Ticks the raptor gets to run its AI and animations before the screenshot (5 seconds). */
     private static final int OBSERVE_TICKS = 100;
+    private static final int CAMERA_SETTLE_TICKS = 5;
+    private static final String RAPTOR = "@e[type=projectnublar:velociraptor,limit=1]";
+    private static final String SCREENSHOT = "velociraptor_after_5s";
 
+    /** Captures the raptor after it has run its AI for five seconds. */
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(VelociraptorClientGameTest.class)) {
@@ -30,24 +36,35 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
             world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
 
             context.waitTicks(OBSERVE_TICKS);
-            // The raptor walks around while it waits: turn the camera to it for the screenshot.
-            world.getServer().runCommand("execute as @p at @s facing entity"
-                    + " @e[type=projectnublar:velociraptor,limit=1,sort=nearest] eyes"
-                    + " run tp @s ~ ~ ~ ~ ~");
-            world.getConnection().waitForClientboundPackets();
-            context.waitTicks(2);
-            ClientGameTestScreenshots.capture(context, "velociraptor_after_5s");
-            checkRaptorAlive(world);
+            UUID raptor = requireLivingRaptor(world);
+            frameRaptor(context, world);
+            ClientGameTestScreenshots.requireEntityInView(context, raptor, SCREENSHOT);
+            ClientGameTestScreenshots.capture(context, SCREENSHOT);
+            requireLivingRaptor(world);
         }
     }
 
-    private static void checkRaptorAlive(TestSingleplayerContext world) {
-        int alive = world.getServer().computeOnServer(server -> server.overworld()
-                .getEntities(EntityInit.VELOCIRAPTOR.get(), Entity::isAlive)
-                .size());
-        if (alive != 1) {
-            throw new IllegalStateException(
-                    "Expected 1 live velociraptor after " + OBSERVE_TICKS + " ticks, found " + alive);
-        }
+    private static void frameRaptor(ClientGameTestContext context, TestSingleplayerContext world) {
+        // Stop movement after the observation period and place the animal across the camera.
+        world.getServer().runCommand(
+                "data merge entity " + RAPTOR + " {NoAI:1b,Motion:[0.0d,0.0d,0.0d]}");
+        world.getServer().runCommand("tp @p 0.5 -60 -4.5 0 12");
+        world.getConnection().waitForChunksDownload();
+        world.getServer().runCommand("tp " + RAPTOR + " 0.5 -60 0.5 90 0");
+        world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(CAMERA_SETTLE_TICKS);
+    }
+
+    private static UUID requireLivingRaptor(TestSingleplayerContext world) {
+        return world.getServer().computeOnServer(server -> {
+            List<? extends Entity> living = server.overworld()
+                    .getEntities(EntityInit.VELOCIRAPTOR.get(), Entity::isAlive);
+            if (living.size() != 1) {
+                throw new IllegalStateException("Expected 1 live velociraptor after "
+                        + OBSERVE_TICKS + " ticks, found " + living.size());
+            }
+            return living.getFirst().getUUID();
+        });
     }
 }

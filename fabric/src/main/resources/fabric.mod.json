@@ -26,7 +26,8 @@
             "net.dumbcode.projectnublar.clientgametest.VelociraptorClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FencePowerAndRepairClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GallimimusHerdClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.MachineChainClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.MachineChainClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.RelogKeepsDeadAndDayClientGameTest"
         ]
     },
     "depends": {

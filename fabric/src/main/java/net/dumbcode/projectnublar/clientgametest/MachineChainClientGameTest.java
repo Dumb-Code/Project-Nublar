@@ -83,6 +83,12 @@ import net.minecraft.world.phys.Vec3;
  * The runner synchronises client and server ticks, so these waits use the normal game clock.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
+    private static final ClientGameTestScreenshots.Region STANDARD_PANEL =
+            new ClientGameTestScreenshots.Region(252, 20, 346, 436);
+    private static final ClientGameTestScreenshots.Region SEQUENCER_PANEL =
+            new ClientGameTestScreenshots.Region(78, 42, 698, 394);
+    private static final ClientGameTestScreenshots.Region PRINTER_PANEL =
+            new ClientGameTestScreenshots.Region(252, 12, 346, 454);
     private static final BlockPos PROCESSOR = new BlockPos(4, -60, 0);
     private static final BlockPos SEQUENCER = new BlockPos(12, -60, 0);
     private static final BlockPos PRINTER = new BlockPos(20, -60, 0);
@@ -105,6 +111,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final double FULL_GENOME_PERCENT = 100D;
     private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
 
+    /** Runs the lab machine chain and checks its in-game readouts. */
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(MachineChainClientGameTest.class)) {
@@ -188,6 +195,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 server -> loadProcessor(processor, fossil));
         context.waitTicks(PROCESSOR_PREVIEW_TICKS + 2);
         captureMachine(context, world, PROCESSOR, new MachineView("m0_lab_processor",
+                STANDARD_PANEL,
                 screen -> screen instanceof ProcessorScreen processorScreen
                         && processorScreen.getMenu().getDataSlot(
                                 ProcessorBlockEntity.DATA_COOKING_PROGRESS) > 0));
@@ -235,7 +243,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         SequencerBlockEntity sequencer = machines.sequencer();
         sequenceVials(context, world, machines);
         openMachine(context, world, SEQUENCER);
-        captureReadout(context, new MachineView("m0_lab_sequencer",
+        captureReadout(context, new MachineView("m0_lab_sequencer", SEQUENCER_PANEL,
                 screen -> screen instanceof SequencerScreen sequencerScreen
                         && hasFullGenome(sequencerScreen.getMenu().storageSlot.getItem(),
                                 storageName)));
@@ -258,7 +266,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         world.getConnection().waitForServerboundPackets();
         world.getConnection().waitForClientboundPackets();
         context.waitTicks(2);
-        captureReadout(context, new MachineView("m0_lab_sequencer_synthesis",
+        captureReadout(context, new MachineView("m0_lab_sequencer_synthesis", SEQUENCER_PANEL,
                 screen -> screen instanceof SequencerScreen sequencerScreen
                         && showsRexTube(sequencerScreen.getMenu())));
         closeMachine(context, world);
@@ -377,7 +385,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                  EggPrinterBlockEntity printer) {
         int printTicks = world.getServer().computeOnServer(server -> loadPrinter(printer));
         context.waitTicks(PRINTER_PREVIEW_TICKS + 2);
-        captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer",
+        captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer", PRINTER_PANEL,
                 screen -> screen instanceof EggPrinterScreen printerScreen
                         && printerScreen.getMenu().getDataSlot(
                                 EggPrinterBlockEntity.DATA_PROGRESS) > 0));
@@ -389,6 +397,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                 .is(ItemInit.SYRINGE.get()),
                 "Egg Printer did not print an intact artificial egg and return an empty syringe"));
         captureMachine(context, world, PRINTER, new MachineView("m0_lab_egg_printer_done",
+                PRINTER_PANEL,
                 screen -> screen instanceof EggPrinterScreen printerScreen
                         && showsPrintedEgg(printerScreen)));
     }
@@ -419,6 +428,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         context.waitTicks(INCUBATION_PREVIEW_STEPS * stepTicks + 2);
         world.getServer().runOnServer(server -> requireIncubating(incubator));
         captureMachine(context, world, INCUBATOR, new MachineView("m0_lab_incubator",
+                STANDARD_PANEL,
                 screen -> screen instanceof IncubatorScreen incubatorScreen
                         && incubatorScreen.getMenu().getSlot(1).getItem()
                                 .is(ItemInit.UNINCUBATED_EGG.get())));
@@ -543,7 +553,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         require(hasReadout, view.screenshot() + " could not show the expected machine readout");
         context.getInput().setCursorPos(2D, 2D);
         context.waitTicks(1);
-        ClientGameTestScreenshots.capture(context, view.screenshot());
+        ClientGameTestScreenshots.captureAndCompare(context, view.screenshot(), view.region());
     }
 
     private static void closeMachine(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -574,7 +584,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private record MachineView(String screenshot, Predicate<Screen> readout) {
+    private record MachineView(String screenshot, ClientGameTestScreenshots.Region region,
+                               Predicate<Screen> readout) {
     }
 
     private record ScreenPoint(double x, double y) {
