@@ -57,6 +57,10 @@ public class BlockInit {
             EntityInit.TYRANNOSAURUS_REX.getId(), "cretaceous",
             SpeciesPieces.of(EntityInit.TYRANNOSAURUS_REX.getId()));
 
+    static {
+        FossilBlocks.init();
+    }
+
     // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
     // and are mirrored in each block's GeoMultiBlockItem.
     public static DeferredSupplier<Block> PROCESSOR = registerBlock("processor",

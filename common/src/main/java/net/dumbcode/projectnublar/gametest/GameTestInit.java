@@ -90,6 +90,10 @@ public final class GameTestInit {
                 () -> FossilGameTests::everyBiomeGroupHoldsABiome);
         TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
                 () -> FossilGameTests::vanillaBiomesResolveToTheSpecGroups);
+        TEST_FUNCTIONS.register("amberoredropsamberwithitsorigin",
+                () -> FossilGameTests::amberOreDropsAmberWithItsOrigin);
+        TEST_FUNCTIONS.register("ambertooltiphidesthespecies",
+                () -> FossilGameTests::amberTooltipHidesTheSpecies);
     }
 
     private GameTestInit() {

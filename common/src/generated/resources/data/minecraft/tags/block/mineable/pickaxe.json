@@ -26,6 +26,9 @@
     "projectnublar:deepslate_tyrannosaurus_rex_tail",
     "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_foot",
     "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_hand",
-    "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_pelvis"
+    "projectnublar:deepslate_tyrannosaurus_rex_tyrannosaurus_pelvis",
+    "projectnublar:stone_amber_ore",
+    "projectnublar:sandstone_amber_ore",
+    "projectnublar:deepslate_amber_ore"
   ]
 }

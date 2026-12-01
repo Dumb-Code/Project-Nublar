@@ -4,9 +4,11 @@ import com.google.common.collect.ImmutableMap;
 import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
@@ -59,7 +61,6 @@ public class ModLangProvider extends LanguageProvider {
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
         add("item." + Constants.MODID + ".fossil_ore", "%1$s %2$s");
-        add("item." + Constants.MODID + ".amber", "%1$s Amber");
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("container." + Constants.MODID + ".processor", "Fossil Processor");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
@@ -102,6 +103,8 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        add(ItemInit.AMBER_ITEM.get(), "Amber");
+        add("tooltip.projectnublar.unknown_species", "Unknown species");
     }
 
     /**
@@ -115,6 +118,10 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
+            addBlock(entry, "Amber Ore");
+            return;
+        }
         addBlock(entry, checkReplace(entry));
     }
 

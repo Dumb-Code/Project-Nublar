@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -47,6 +48,12 @@ public class DataComponentInit {
     public static final DeferredSupplier<DataComponentType<BlockPos>> FENCE_POSITION = COMPONENTS.register("fence_position",
             () -> DataComponentType.<BlockPos>builder()
                     .persistent(BlockPos.CODEC).networkSynchronized(BlockPos.STREAM_CODEC).build());
+
+    /** The depth band and biome group of a mined amber item. */
+    public static final DeferredSupplier<DataComponentType<AmberOrigin>> AMBER_ORIGIN =
+            COMPONENTS.register("amber_origin", () -> DataComponentType.<AmberOrigin>builder()
+                    .persistent(AmberOrigin.CODEC).networkSynchronized(AmberOrigin.STREAM_CODEC)
+                    .build());
 
     /** Registers the components; {@code ProjectNublar.init} calls it once, before {@code ItemInit.loadClass()}. */
     public static void loadClass() {

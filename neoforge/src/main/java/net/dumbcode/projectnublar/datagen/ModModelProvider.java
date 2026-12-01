@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.datagen;
 
 import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
@@ -11,6 +12,7 @@ import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -75,7 +77,6 @@ public class ModModelProvider extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         FossilCollection.COLLECTIONS.values().forEach(collection -> {
             collection.blocks().forEach(block -> fossilBlock(blockModels, (FossilBlock) block.get()));
-            collection.amberBlocks().forEach((base, block) -> amberBlock(blockModels, base.getBlock(), block.get()));
         });
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
         particleOnlyBlock(blockModels, BlockInit.PROCESSOR.get(), "block/processor");
@@ -130,8 +131,6 @@ public class ModModelProvider extends ModelProvider {
                 items.forEach((quality, item) ->
                         parentItem(itemModels, item.get(), Constants.modLoc("block/" + blockId + "_" + quality.getName())));
             }));
-            collection.amberBlocks().values().forEach(block ->
-                    parentItem(itemModels, block.get().asItem(), ModelLocationUtils.getModelLocation(block.get())));
         });
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
@@ -149,6 +148,13 @@ public class ModModelProvider extends ModelProvider {
         // The Carnivore Feeder's item uses its hand-written model models/item/carnivore_feeder_one.json.
         Item feeder = BlockInit.CARNIVORE_FEEDER_ONE.get().asItem();
         itemModels.itemModelOutput.accept(feeder, ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(feeder)));
+
+        for (FossilBase base : FossilBase.values()) {
+            Block ore = FossilBlocks.amber(base);
+            amberBlock(blockModels, base.getBlock(), ore);
+            parentItem(itemModels, ore.asItem(), ModelLocationUtils.getModelLocation(ore));
+        }
+        itemModels.generateFlatItem(ItemInit.AMBER_ITEM.get(), ModelTemplates.FLAT_ITEM);
     }
 
     /**
@@ -179,7 +185,6 @@ public class ModModelProvider extends ModelProvider {
      * the run would write for a block item. These items have no item model, no texture and no
      * definition, as on 1.20.1, and are left out (the port adds no art):
      * <ul>
-     *   <li>{@code amber}: no item model or texture.</li>
      *   <li>{@code dev_filter}: no item model or texture.</li>
      *   <li>{@code dev_computer_chip}: no item model or texture.</li>
      *   <li>{@code dev_ssd}: no item model or texture.</li>
@@ -195,7 +200,6 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected Stream<? extends Holder<Item>> getKnownItems() {
         Set<Item> withoutDefinition = Set.of(
-                ItemInit.AMBER_ITEM.get(),
                 ItemInit.DEV_FILTER.get(),
                 ItemInit.DEV_COMPUTER_CHIP.get(),
                 ItemInit.DEV_SSD.get(),

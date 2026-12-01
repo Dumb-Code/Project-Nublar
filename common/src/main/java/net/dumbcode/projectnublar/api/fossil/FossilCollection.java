@@ -6,26 +6,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import net.dumbcode.projectnublar.block.AmberBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.item.fossil.FossilBlockItem;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
- * The fossil ores and amber blocks of one species.
+ * The fossil ores of one species.
  *
  * <p>There is one fossil block per host stone and piece; its quality is a block state. Each block
- * has four items, one per quality, that place it with that quality. There is one amber block per
- * host stone.
+ * has four items, one per quality, that place it with that quality.
  *
- * <p>The id formulas of {@link #blockId}, {@link #itemId} and the amber blocks are registry
- * contracts.
+ * <p>The id formulas of {@link #blockId} and {@link #itemId} are registry contracts.
  *
  * @param period the geological period the species generates in, as named in {@code NublarConfig}
  */
@@ -34,20 +30,18 @@ public record FossilCollection(
         String period,
         List<FossilPiece> pieces,
         Map<FossilBase, Map<FossilPiece, DeferredSupplier<Block>>> fossilBlocks,
-        Map<FossilBase, Map<FossilPiece, Map<Quality, DeferredSupplier<Item>>>> fossilItems,
-        Map<FossilBase, DeferredSupplier<Block>> amberBlocks) {
+        Map<FossilBase, Map<FossilPiece, Map<Quality, DeferredSupplier<Item>>>> fossilItems) {
 
     /** Every collection, keyed by entity type id, in creation order. */
     public static final Map<Identifier, FossilCollection> COLLECTIONS = new LinkedHashMap<>();
 
     /**
-     * Registers the fossil blocks, their items and the amber blocks of a species, and records the
+     * Registers the fossil blocks and their items for a species, and records the
      * collection in {@link #COLLECTIONS}. Call it while {@link BlockInit} initialises.
      */
     public static FossilCollection create(Identifier entityType, String period, List<FossilPiece> pieces) {
         Map<FossilBase, Map<FossilPiece, DeferredSupplier<Block>>> fossilBlocks = new EnumMap<>(FossilBase.class);
         Map<FossilBase, Map<FossilPiece, Map<Quality, DeferredSupplier<Item>>>> fossilItems = new EnumMap<>(FossilBase.class);
-        Map<FossilBase, DeferredSupplier<Block>> amberBlocks = new EnumMap<>(FossilBase.class);
 
         for (FossilBase base : FossilBase.values()) {
             Map<FossilPiece, DeferredSupplier<Block>> blocks = new LinkedHashMap<>();
@@ -71,17 +65,10 @@ public record FossilCollection(
             }
             fossilBlocks.put(base, blocks);
             fossilItems.put(base, items);
-
-            String amberId = base.getName() + "_" + entityType.getPath() + "_amber";
-            DeferredSupplier<Block> amber = BlockInit.BLOCKS.register(amberId,
-                    () -> new AmberBlock(stoneCopy(base, amberId), entityType, base.getBlock()));
-            ItemInit.ITEMS.register(amberId, () -> new BlockItem(amber.get(),
-                    ItemInit.getItemProperties(amberId).useBlockDescriptionPrefix()));
-            amberBlocks.put(base, amber);
         }
 
         FossilCollection collection =
-                new FossilCollection(entityType, period, pieces, fossilBlocks, fossilItems, amberBlocks);
+                new FossilCollection(entityType, period, pieces, fossilBlocks, fossilItems);
         COLLECTIONS.put(entityType, collection);
         return collection;
     }

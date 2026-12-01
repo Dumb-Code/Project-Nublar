@@ -42,8 +42,7 @@ public class CreativeTabInit {
                                         collection.fossilItems().values().forEach(pieces ->
                                                 pieces.values().forEach(qualities ->
                                                         qualities.values().forEach(item -> output.accept(item.get())))));
-                                FossilCollection.COLLECTIONS.values().forEach(collection ->
-                                        collection.amberBlocks().values().forEach(amber -> output.accept(amber.get())));
+                                FossilBlocks.amberOres().forEach(output::accept);
                             })
                             .build());
 

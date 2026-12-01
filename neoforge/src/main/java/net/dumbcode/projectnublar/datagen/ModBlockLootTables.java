@@ -4,9 +4,11 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.api.loot.functions.FossilItemFunction;
-import net.dumbcode.projectnublar.block.AmberBlock;
+import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.loot.BlockLootSubProvider;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
+import net.minecraft.world.level.storage.loot.functions.CopyBlockState;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 
 import java.util.Set;
@@ -35,7 +38,6 @@ public class ModBlockLootTables extends BlockLootSubProvider {
     protected void generate() {
 
         this.getBlockStream().filter(this::shouldDropSelf).filter(b -> b instanceof FossilBlock).map(b -> (FossilBlock) b).forEach(this::fossilDrops);
-        this.getBlockStream().filter(this::shouldDropSelf).filter(b -> b instanceof AmberBlock).map(b -> (AmberBlock) b).forEach(this::amberDrops);
         Stream.of(
                         BlockInit.PROCESSOR,
                         BlockInit.SEQUENCER,
@@ -49,6 +51,7 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                 )
                 .map(DeferredSupplier::get)
                 .forEach(this::dropSelf);
+        FossilBlocks.amberOres().forEach(this::amberDrops);
     }
 
     @Override
@@ -72,15 +75,16 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                         .apply(FossilItemFunction.fossilItem())
                         .setRolls(ConstantValue.exactly(1.0F)).add(LootItem.lootTableItem(pItem)))));
     }
-    protected void amberDrops(AmberBlock block) {
-        ItemLike pItem = block.asItem();
-        this.add(block, LootTable.lootTable().withPool(
-                this.applyExplosionCondition(pItem, LootPool.lootPool()
-                        .apply(AmberItemFunction.amberItem())
-                        .setRolls(ConstantValue.exactly(1.0F)).add(LootItem.lootTableItem(pItem)))));
-    }
     protected boolean shouldGenerateLoot(Block block) {
         return block.asItem() != Items.AIR;
+    }
+
+    private void amberDrops(Block block) {
+        var amber = LootItem.lootTableItem(ItemInit.AMBER_ITEM.get())
+                .apply(AmberItemFunction.amberItem());
+        add(block, createSilkTouchDispatchTable(block, applyExplosionCondition(block, amber))
+                .apply(CopyBlockState.copyState(block).copy(AmberOreBlock.DEPTH_BAND)
+                        .copy(AmberOreBlock.BIOME_GROUP).when(hasSilkTouch())));
     }
 
 }

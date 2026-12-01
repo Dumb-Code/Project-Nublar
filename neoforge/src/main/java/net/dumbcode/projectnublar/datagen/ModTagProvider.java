@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.datagen;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -78,6 +79,10 @@ public class ModTagProvider {
             populateTag(BlockTags.MINEABLE_WITH_PICKAXE, FossilCollection.COLLECTIONS.values().stream()
                     .flatMap(FossilCollection::blocks)
                     .toArray(Supplier<?>[]::new));
+            for (Block ore : FossilBlocks.amberOres()) {
+                tag(BlockTags.MINEABLE_WITH_PICKAXE)
+                        .add(BuiltInRegistries.BLOCK.getResourceKey(ore).orElseThrow());
+            }
         }
 
         /** Adds the blocks the suppliers give to the tag. */
