@@ -40,7 +40,7 @@ Status words:
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
 **Rows the lead gives to an agent**
-- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures of the four machines (D474).
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures and the glow masks of the four machines (D474, D483).
 - These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
 
 **No stand-ins**
@@ -1667,8 +1667,8 @@ Base, drum and lid cap:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | Missing | F1.3 | None in the mod or REPO |
-| Dark texture (no power) | The Processor goes dark when it loses power | Missing | F1.3 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | Missing | F1.3 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Processor goes dark when it loses power | Missing | F1.3 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations
@@ -1767,8 +1767,8 @@ Chip look per chip tier:
 | Dye mask (black parts take the dye colour) | Dye changes the colour | Missing | F1.4 | None. Every black section takes the dye. The mask follows the black sections of the current texture |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
 | Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary` |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | Missing | F1.4 | None in the mod or REPO |
-| Dark texture (no power) | The Sequencer goes dark when it loses power | Missing | F1.4 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | Missing | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Sequencer goes dark when it loses power | Missing | F1.4 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 
 ### Animations
 
@@ -1893,8 +1893,8 @@ Milestone: Fossil to egg.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Emissive texture for the red and green lamps and the 2 by 3 panel | The lamps and the panel glow whenever the printer has power and animate while it prints | Missing | F1.7 | No emissive texture. The lamps and the panel are in the current texture |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | Missing | F1.7 | None in the mod or REPO |
-| Dark texture (no power) | The Egg Printer goes dark when it loses power | Missing | F1.7 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Egg Printer has power and animate while it works | Missing | F1.7 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Egg Printer goes dark when it loses power | Missing | F1.7 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Leveling Sensor texture swap | Same | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | Missing | F1.7 | None. Code can also draw the egg model see-through: artist to say |
@@ -2024,8 +2024,8 @@ Arm link pivots:
 | Emissive lamp texture: warm bulb | Same. Light 11. Colour: yellow (placeholder) | Missing | F1.8 | None |
 | Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | Missing | F1.8 | None |
 | Emissive lamp texture: hot bulb | Same. Light 15. Colour: red-orange (placeholder) | Missing | F1.8 | None |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | Missing | F1.8 | None in the mod or REPO |
-| Dark texture (no power) | The Incubator goes dark when it loses power | Missing | F1.8 | Agent makes it (D474): the block texture darkened by code, with lamps and screens off. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Incubator has power and animate while it works. The lamp follows the lamp rows | Missing | F1.8 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Incubator goes dark when it loses power | Missing | F1.8 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Block texture | Machine look | Done | F1.8 | MOD/textures/block/incubator.png |
 
 ### Animations

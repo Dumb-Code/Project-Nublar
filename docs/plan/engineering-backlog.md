@@ -1170,7 +1170,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 - No animation. No part of the model moves.
 - The fault effect (smoke, dark model) and the idle static model use the F1.10 code.
-  - This package supplies the Processor's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
+  - This package supplies the Processor's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### Sounds
 
@@ -1378,7 +1378,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - Screen: the helix grows with progress. The frame rings turn slowly, one turn per 20 s.
 - Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. It animates while the Sequencer works.
 - The fault effect and the idle static model use the F1.10 code.
-  - This package supplies the Sequencer's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
+  - This package supplies the Sequencer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### Sounds
 
@@ -1962,7 +1962,7 @@ Matches video 11:44-11:55.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints.
   - The emissive texture is an Art list row.
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
+- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### In scope: sounds
 
@@ -2222,7 +2222,7 @@ Ticks count from the pick.
 
 ##### Fault and idle models
 
-- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark texture (agent-made by darkening its texture, D474) and idle-pose model.
+- [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the Incubator's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### Sounds
 
@@ -2618,6 +2618,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - [ ] Powered glow: on the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions are emissive: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
   - They light whenever the machine has power. They animate while the machine works.
   - Each machine has one glow mask texture. Each machine package wires its mask and tests its glow. F1.10 syncs the powered flag and draws no glow layer.
+  - An agent makes each machine's glow mask and dark texture together, by code from one map of its lamp, screen, readout and tank pixels: lit when powered, off when dark (D474, D483).
   - The Processor model stays still. A texture animation is not model motion.
 
 #### Automation and test tools
@@ -7806,6 +7807,7 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D480 | F1.1, Art list | Which look does the agent-made Poor fossil overlay have? The recolours between Fragmented and Common read as missing pixels, and four Fragmented files share the Common colours | Answered 2026-11-30 (lead), from two rounds of mock-ups: broken in two. The Common bone with a break across its centre that shows the host stone; one piece moves 1 px where it has room | Answered |
 | D481 | F1.1, Art list | Which look does the fossil pouch screen have? | Answered 2026-11-30 (lead), from three rounds of mock-ups (machine frame, recoloured chests, then designs from other mods' bag screens): the strap banner. A leather panel with the title on a stitched strap with folded tails, a second strap over the inventory, and light-tan slot trays. An agent makes the sprite (D310). No fullness bar | Answered |
 | D482 | F1.1 | F1.1 replaces the 27 old T. rex fossil ore blocks (108 items) and the 3 old amber blocks with the new block layout. What happens to them in a world made before M1? | Answered 2026-11-30 (lead): "A, accept the loss". No conversion and no legacy blocks. Old ore in the ground becomes air, old ore items are deleted on load, dug-up fossils keep their bone. These ids are the one exception to the rule that registered ids never change | Answered |
+| D483 | F1.3, F1.4, F1.7, F1.8, Art list | The four machine glow masks (powered look) are Missing with no maker named, and agents make the dark textures. Who makes the glow masks? | Answered 2026-11-30 (lead): an agent, together with the dark texture: one map of each machine's lamp, screen, readout and tank pixels gives both | Answered |
 
 ---
 
@@ -7925,4 +7927,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-29 (multiplayer check moved):** The check where a player joins a dedicated server moves from the M0 exit gate and the M0.P2 acceptance to the M3 exit gate. M0 keeps the GameTest server run on each loader.
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
-- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks. The Poor fossil look is the Common bone broken in two. The fossil pouch screen has a leather strap-banner look. Old fossil ore in pre-M1 worlds is lost (D482).
+- **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks. The Poor fossil look is the Common bone broken in two. The fossil pouch screen has a leather strap-banner look. Old fossil ore in pre-M1 worlds is lost (D482). Agents make each machine's glow mask with its dark texture (D483).
