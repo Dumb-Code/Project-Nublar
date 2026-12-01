@@ -1,9 +1,13 @@
 package net.dumbcode.projectnublar.api.fossil;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -41,6 +45,36 @@ class FossilArtFilesTest {
     @Test
     void amberItemSpriteExists() throws IOException {
         assertImage("item/amber.png");
+    }
+
+    @Test
+    void theAmberLayerHoldsOnlyTheAmberPixels() throws IOException {
+        String folder = "block/fossil_overlay/amber/";
+        BufferedImage layer = ImageIO.read(resource(folder + "amber_ore_layer.png"));
+        assertNotNull(layer, "Amber ore layer must be a readable image");
+        assertEquals(16, layer.getWidth());
+        assertEquals(16, layer.getHeight());
+
+        int opaquePixels = 0;
+        int transparentPixels = 0;
+        for (int y = 0; y < layer.getHeight(); y++) {
+            for (int x = 0; x < layer.getWidth(); x++) {
+                Color pixel = new Color(layer.getRGB(x, y), true);
+                if (pixel.getAlpha() == 255) {
+                    boolean gray = pixel.getRed() == pixel.getGreen()
+                            && pixel.getGreen() == pixel.getBlue();
+                    assertFalse(gray, "Opaque gray pixel at " + x + ", " + y);
+                    opaquePixels++;
+                } else {
+                    assertEquals(0, pixel.getAlpha(), "Partial alpha at " + x + ", " + y);
+                    transparentPixels++;
+                }
+            }
+        }
+        assertEquals(77, opaquePixels);
+        assertEquals(179, transparentPixels);
+        assertNull(FossilArtFilesTest.class.getResource(TEXTURES + folder + "amber.png"),
+                "Obsolete amber ore overlay still exists");
     }
 
     private static void assertLook(FossilPiece piece, Quality quality, String look)
