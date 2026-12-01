@@ -19,8 +19,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The mod's two TOML config files and a typed getter for each key. Each loader registers both
- * specs under the file names {@link #COMMON_FILE} and {@link #SERVER_FILE}.
+ * The mod's three TOML config files and typed access to their keys.
  *
  * <ul>
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
@@ -29,6 +28,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@link #SERVER_SPEC}, type SERVER: the fence sensor scan interval and the Processor run
  *       time. The loader loads it when a server starts, before the levels load, and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
+ *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
+ *       settings. Only the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
@@ -41,6 +42,12 @@ import org.jetbrains.annotations.Nullable;
  * the file; a value of the wrong type takes the default.
  *
  * <p>The fossil values are the defaults of the {@code fossils-1.20.1} branch and are not tuned yet.
+ *
+ * <p>The common power keys set the framework's base draw
+ * ({@code power.machine_base_draw_fe_per_tick}, 20 FE per working tick by default, 0 to 10,000)
+ * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
+ * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
+ * one for each tier from 1 to 3. An invalid list takes the full default list on load.
  */
 public final class NublarConfig {
 

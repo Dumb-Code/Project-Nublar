@@ -9,8 +9,13 @@
  * warning tab, labels that fit and the linked-machine tabs. It also hands the tab lists from the
  * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). The renderer base
  * also draws each near machine's status panel ({@code StatusDisplay}, cut with
- * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches. Each
- * machine's renderer and screen extend the bases, and each loader's client set-up registers them.
- * Every class here runs on the client thread only.
+ * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches.
+ * <p>For a machine moving onto the framework, extend {@link MachineScreen} for its menu and
+ * supply the machine-specific layout and content. Extend {@link MachineRenderer} and give it a
+ * {@link MachineLook} with the GeckoLib model, normal texture and optional dark texture.
+ * Supply the static idle model and use the model's visible bounds for the render box. Register
+ * the screen for the menu type and the renderer for the master block entity type on both loaders.
+ * Use {@code TestMachineScreen} and {@code TestMachineRenderer} as examples.
+ * <p>Every class here runs on the client thread only.
  */
 package net.dumbcode.projectnublar.client.machine;

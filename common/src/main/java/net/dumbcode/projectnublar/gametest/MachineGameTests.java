@@ -58,7 +58,8 @@ import java.util.function.Supplier;
  * the block entity that stores energy; the first two tests put the generator against that core
  * block, and {@code generatoronpartfillseachmachine} checks that a generator and the loader energy
  * lookup reach it from one non-core block of each machine (its far corner). Every test uses the
- * herd arena template ({@code HerdGameTests.ARENA}) and the {@code minecraft:default}
+ * herd arena template ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except
+ * {@code machinechainsmoke}, which runs in its own {@code projectnublar:machinechainsmoke}
  * environment. {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes
  * their test instances. Run one test with {@code /test run projectnublar:<name>}, where the name
  * is the method name in lower case:

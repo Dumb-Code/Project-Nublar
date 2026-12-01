@@ -35,7 +35,8 @@ import java.util.stream.Collectors;
  * <p>26.2 runs all tests of one environment at the same time, as one batch, with their templates
  * 5 blocks apart. A herd reaches about 31 blocks for new members, so herds of neighbouring arenas
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
- * runs alone, as every test did on 1.20.1. The machine tests share {@code minecraft:default}. The
+ * runs alone, as every test did on 1.20.1. Most machine tests share {@code minecraft:default}.
+ * {@code machinechainsmoke} uses {@code projectnublar:machinechainsmoke} to isolate turbo. The
  * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
  * The twelve species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other nine check the loaded ones.
