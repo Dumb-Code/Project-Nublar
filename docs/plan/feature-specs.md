@@ -167,6 +167,7 @@ See Art list → Fossils and amber (ore overlays, fossil and amber sprites, pelv
 #### Today in the code
 
 - Fossil veins generate for the Cretaceous only, at y 40 to 56, under every overworld biome. Fossil blocks exist for the T. rex only. Fossils hold the DNA yield of their quality.
+- **Old worlds after M1:** fossils already dug up keep their bone. Old fossil and amber ore still in the ground becomes air when its chunk loads, and old ore blocks in chests or inventories are lost. Start a new world for M1 play.
 - No pouch and no DNA state labels.
 - Amber ore blocks exist, but nothing places them in the world. Each amber ore is its host stone (stone, deepslate or sandstone) with the amber nugget sprite on every face.
 
