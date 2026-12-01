@@ -50,7 +50,8 @@ import java.util.Map;
 /**
  * GameTests for herds (plan B18 and the herd movement redesign), for the size of an animal at
  * each growth stage and for the species stats an animal takes. The lead runs them one at a time
- * in a creative world started from {@code runClient}. On the GameTest server each test has an
+ * in a creative world started from {@code runClient}, except the tests below the list that run
+ * only on the GameTest server. On the GameTest server each test has an
  * empty environment of its own ({@code ModGameTestProvider}), so it is its own batch
  * and runs alone, as on 1.20.1; 26.2 runs the tests of one environment together, 5 blocks apart, and
  * neighbouring herds would merge. A test's animals stay in the world after it ends, so on the
@@ -86,6 +87,15 @@ import java.util.Map;
  * <li>{@code eatstopswithoutadiet}</li>
  * <li>{@code eatleavesfoodoutsideitsdiet}</li>
  * </ul>
+ * These tests run only on the GameTest server and, with {@code /test run} in a normal world, fail
+ * at once and change nothing: the tests that set the world's clock
+ * ({@link #requireClockChangeAllowed}: {@code grazingherdholdshardminimum},
+ * {@code grazingmembersstayput}, {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
+ * {@code herdtravelsalongtrail}, {@code herdcrossesforest}, {@code herdpassescorridor},
+ * {@code memberneverenterslowgap}, {@code herdskirtswater}, {@code summoneddinosaurlivespastdawn},
+ * {@code summoneddinosaurlivespastdawnafteralateclock}), the two tests beside a leftover herd
+ * ({@link LeftoverDinosaurCleanup}) and the three tests that replace the species records
+ * ({@link SpeciesRecordSwap}).
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
  * 24 x 24 formation arena) does not come from that script. Every herd test first checks that its animals stand
@@ -201,6 +211,10 @@ public final class HerdGameTests {
      * (the follow range, 35) of an animal inside the arena.
      */
     private static final double LEFTOVER_REACH = 40D;
+    /** The failure of a test that sets the clock, outside the GameTest server. */
+    private static final String CLOCK_REFUSAL = "This test sets the clock of the whole world,"
+            + " which can give every dinosaur there a new day."
+            + " It runs only on the GameTest server.";
     /** Spec T5: stacked members separate within this many ticks. */
     private static final int SEPARATE_TICKS = 100;
     private static final double APART_TOLERANCE = 0.05D;
@@ -514,6 +528,20 @@ public final class HerdGameTests {
         removeDinosaursIn(helper.getLevel(), helper.getBounds().inflate(LEFTOVER_REACH));
     }
 
+    /**
+     * Fails the test at once, before it changes anything, when its server is not the GameTest
+     * server (the check of {@link SpeciesRecordSwap#allowedOn}). {@link GameTestHelper#setTime}
+     * sets the clock of the whole world: with {@code /test run} in a normal world, a jump to a
+     * later day gives every dinosaur there a new day and can kill it. Call it as the first
+     * statement of a test that sets the clock (this class, {@code DinosaurNeedGameTests},
+     * {@code DinosaurSaveGameTests}).
+     */
+    static void requireClockChangeAllowed(GameTestHelper helper) {
+        if (!SpeciesRecordSwap.allowedOn(helper.getLevel().getServer().getClass())) {
+            helper.fail(CLOCK_REFUSAL);
+        }
+    }
+
     /** Discards every dinosaur in {@code area}: no death, no drops. */
     private static void removeDinosaursIn(ServerLevel level, AABB area) {
         for (Dinosaur dinosaur : level.getEntitiesOfClass(Dinosaur.class, area)) {
@@ -525,6 +553,7 @@ public final class HerdGameTests {
      * Spec T4: a pinned grazing herd of 20; no pair stays closer than the hard minimum for more than 20 ticks.
      */
     public static void grazingHerdHoldsHardMinimum(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -557,6 +586,7 @@ public final class HerdGameTests {
      * cannot pass with no spots). Counting starts after {@link #STAND_SETTLE_TICKS} of pinned grazing.
      */
     public static void grazingMembersStayPut(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -619,6 +649,7 @@ public final class HerdGameTests {
      * spot on every tick after the moves begin, so the spot check cannot pass with no spots.
      */
     public static void smallLeaderMovesKeepGraze(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
@@ -713,6 +744,7 @@ public final class HerdGameTests {
      * </ul>
      */
     public static void stackedMembersSeparate(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         helper.setTime(MORNING_DAY_TIME);
         List<Dinosaur> animals = new ArrayList<>();
@@ -751,6 +783,7 @@ public final class HerdGameTests {
      * 1500 ticks to form the herd.
      */
     public static void herdTravelsAlongTrail(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         int[][] close = new int[animals.size()][animals.size()];
@@ -779,6 +812,7 @@ public final class HerdGameTests {
      * the herd.
      */
     public static void herdCrossesForest(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] travelled = new boolean[1];
@@ -818,6 +852,7 @@ public final class HerdGameTests {
      * (1.79 x the estimate). The timeout leaves 1500 ticks to form the herd.
      */
     public static void herdPassesCorridor(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] passed = new boolean[animals.size()];
@@ -858,6 +893,7 @@ public final class HerdGameTests {
      * herd (after the limit and the 300 ticks of grazing).
      */
     public static void memberNeverEntersLowGap(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] passed = new boolean[animals.size()];
@@ -910,6 +946,7 @@ public final class HerdGameTests {
      * law, 2 % slower, where the walk took one re-issue more. The timeout leaves 1400 ticks to form the herd.
      */
     public static void herdSkirtsWater(GameTestHelper helper) {
+        requireClockChangeAllowed(helper);
         removeLeftoverDinosaurs(helper);
         List<Dinosaur> animals = hatchTwenty(helper, 3);
         boolean[] travelled = new boolean[1];
@@ -1573,6 +1610,7 @@ public final class HerdGameTests {
 
     /** The steps of {@link #summonedDinosaurLivesPastDawn}, with the clock set to {@code clock}. */
     private static void summonedDinosaurLivesPastDawnAt(GameTestHelper helper, long clock) {
+        requireClockChangeAllowed(helper);
         helper.setTime(clock);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur raptor = summon(helper, type, SPECIES_POS);

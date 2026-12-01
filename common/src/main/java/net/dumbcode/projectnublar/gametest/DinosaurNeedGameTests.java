@@ -25,6 +25,9 @@ import java.util.List;
  * <li>{@code severaldueneedtimesgiveonetickeach}</li>
  * <li>{@code deaddinosaurgetsnodueneedtick}</li>
  * </ul>
+ * Each test sets the world's clock, so each runs only on the GameTest server: with
+ * {@code /test run} in a normal world it fails at once and changes nothing
+ * ({@code HerdGameTests.requireClockChangeAllowed}).
  */
 public final class DinosaurNeedGameTests {
 
@@ -157,6 +160,7 @@ public final class DinosaurNeedGameTests {
      * ({@link #DIES_OF_BOTH_NAME}), so the server log shows its one death message.
      */
     public static void dinosaurDiesOnceOfThirstAndHunger(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         int yesterday = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS)
                 - ONE_DAY;
@@ -230,6 +234,7 @@ public final class DinosaurNeedGameTests {
      * 100-point bar.
      */
     public static void lateDinosaurGetsNoEarlierNeedTicks(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_EVENING);
         int yesterday = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS)
                 - ONE_DAY;
@@ -284,6 +289,7 @@ public final class DinosaurNeedGameTests {
      * {@code eat_rate_per_day} or {@code drink_rate_per_day}: the full number of a day.
      */
     public static void dinosaurAliveAtDawnGetsEveryNeedTick(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_DAWN - SUMMON_BEFORE_DAWN_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         SpeciesData.CarriedOver needs = SpeciesRegistry.get(type).carriedOver();
@@ -339,6 +345,7 @@ public final class DinosaurNeedGameTests {
      * </ul>
      */
     public static void severalDueNeedTimesGiveOneTickEach(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_AFTERNOON);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -381,6 +388,7 @@ public final class DinosaurNeedGameTests {
      * Both are dead with health 0 and save no hunger or thirst time.
      */
     public static void deadDinosaurGetsNoDueNeedTick(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_AFTERNOON);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();

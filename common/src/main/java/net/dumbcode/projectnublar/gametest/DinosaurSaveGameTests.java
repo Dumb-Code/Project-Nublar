@@ -36,6 +36,10 @@ import java.util.List;
  * <li>{@code needtimesandcountssurvivesaveandload}</li>
  * <li>{@code thirstydinosaurstaysthirstyaftersaveandload}</li>
  * </ul>
+ * The tests that set the world's clock run only on the GameTest server: with {@code /test run}
+ * in a normal world they fail at once and change nothing
+ * ({@code HerdGameTests.requireClockChangeAllowed}). They are all but
+ * {@code starveddinosaurstaysdeadaftersaveandload}.
  */
 public final class DinosaurSaveGameTests {
 
@@ -167,6 +171,7 @@ public final class DinosaurSaveGameTests {
      * decides whether a new day runs.
      */
     public static void dayCountSurvivesSaveAndLoad(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -291,6 +296,7 @@ public final class DinosaurSaveGameTests {
      * {@code starvesAtDawn} counts from 0, so it lives.
      */
     public static void needTimesAndCountsSurviveSaveAndLoad(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         int today = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
@@ -509,6 +515,7 @@ public final class DinosaurSaveGameTests {
      * </ul>
      */
     public static void thirstyDinosaurStaysThirstyAfterSaveAndLoad(GameTestHelper helper) {
+        HerdGameTests.requireClockChangeAllowed(helper);
         helper.setTime(DAY_THREE_MORNING);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur original = HerdGameTests.summon(helper, type, SAVED_POS);
