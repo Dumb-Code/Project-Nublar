@@ -146,9 +146,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("soundsplayonedgesonly", 320),
             machineTest("faultbitshowsinthemenu", 20),
             machineTest("apartcelloutsidethefootprintisafullcube", 20),
-            // An environment of its own: the test sets the static machine network lookup.
+            // Environments of their own: the tests set the static machine network lookup.
             new TestEntry("tabslinkmachinesofonenetwork", HerdGameTests.ARENA, 40,
-                    environment("tabslinkmachinesofonenetwork"), true));
+                    environment("tabslinkmachinesofonenetwork"), true),
+            new TestEntry("alockedmachinetabkeepstheopenmenu", HerdGameTests.ARENA, 20,
+                    environment("alockedmachinetabkeepstheopenmenu"), true));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)

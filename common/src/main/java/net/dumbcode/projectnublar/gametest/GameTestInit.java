@@ -177,6 +177,8 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::faultBitShowsInTheMenu);
         TEST_FUNCTIONS.register("tabslinkmachinesofonenetwork",
                 () -> MachineFrameworkGameTests::tabsLinkMachinesOfOneNetwork);
+        TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",
+                () -> MachineFrameworkGameTests::aLockedMachineTabKeepsTheOpenMenu);
     }
 
     private GameTestInit() {

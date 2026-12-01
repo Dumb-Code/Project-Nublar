@@ -21,6 +21,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The menu of a framework machine, built from its layout record. Its slots are, in this order:
@@ -38,9 +39,10 @@ import net.minecraft.world.level.Level;
  * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk, in chain
  * order, at most {@link MachineTabsPayload#MAX_TABS}. It sends them in a
  * {@link MachineTabsPayload} once the menu opens, then checks them every
- * {@link #TAB_CHECK_TICKS} ticks and sends them again when they changed. A tab is in reach when
- * the player could open that machine's menu now: the check of {@link #stillValid}. The client
- * menu keeps the tabs that the server sent ({@link #tabs}).
+ * {@link #TAB_CHECK_TICKS} ticks and sends them again when they changed. A tab is in reach
+ * ({@link #isInTabReach}) when the player's eyes are at most {@link #TAB_REACH_BLOCKS} blocks
+ * from the centre of the machine's master cell (D475); beyond that the tab says "Too far". The
+ * client menu keeps the tabs that the server sent ({@link #tabs}).
  * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
  * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
@@ -60,6 +62,13 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     public static final int DATA_FIRST_TASK = 3;
     /** The ticks between two checks of the linked-machine tabs on the server. */
     public static final int TAB_CHECK_TICKS = 20;
+    /**
+     * The most blocks from the player's eyes to the centre of a linked machine's master cell at
+     * which its tab is in reach (D475: "more than 8 blocks away" is too far). It is less than the
+     * vanilla menu distance, so a menu opened from a tab stays open.
+     */
+    public static final int TAB_REACH_BLOCKS = 8;
+    private static final double TAB_REACH_SQUARED = (double) TAB_REACH_BLOCKS * TAB_REACH_BLOCKS;
 
     /**
      * What the client does with each tab list that the server sends ({@link #acceptClientTabs});
@@ -286,10 +295,26 @@ public abstract class MachineMenu extends AbstractContainerMenu {
             if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof MachineBlockEntity other
                     && other.isAssembled()) {
                 found.add(new MachineTabsPayload.Tab(pos, other.definition().name(),
-                        Container.stillValidBlockEntity(other, serverPlayer)));
+                        isInTabReach(other, serverPlayer)));
             }
         }
         return List.copyOf(found);
+    }
+
+    /**
+     * Returns true when a linked machine's tab is in reach: its menu would stay valid for the
+     * player ({@code Container.stillValidBlockEntity}), and the player's eyes are at most
+     * {@link #TAB_REACH_BLOCKS} blocks from the centre of its master cell. The tab list and the
+     * server's check of a tab switch both use it.
+     *
+     * @param machine the linked machine's master block entity
+     * @param player  the player whose menu shows the tab
+     * @return true when the tab is in reach; false when it is "Too far"
+     */
+    public static boolean isInTabReach(MachineBlockEntity machine, Player player) {
+        return Container.stillValidBlockEntity(machine, player)
+                && player.getEyePosition().distanceToSqr(Vec3.atCenterOf(machine.getBlockPos()))
+                        <= TAB_REACH_SQUARED;
     }
 
     /**

@@ -10,7 +10,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 
 /**
@@ -47,43 +46,43 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
      * Opens the other machine's menu, on the server thread (the loader adapter enqueues it), when:
      * the sender's open menu has this id and is a {@link MachineMenu}; {@code master} is another
      * machine of that menu's {@code linkedMachines()}; its chunk is loaded and it holds an
-     * assembled {@link MachineBlockEntity}; and the sender is within the menu distance of it, the
-     * check of {@code MachineMenu.stillValid}. The old menu is closed on the server only, so the
-     * client gets no close packet and its screen changes straight to the new one; the carried
-     * stack goes back to the inventory, as on any close.
+     * assembled {@link MachineBlockEntity}; the sender is in tab reach of it
+     * ({@link MachineMenu#isInTabReach}); and the machine is not locked to the sender
+     * ({@code canOpen}). All checks run before the old menu closes, so a refused switch leaves it
+     * open. The old menu is closed on the server only, so the client gets no close packet and its
+     * screen changes straight to the new one; the carried stack goes back to the inventory, as on
+     * any close.
      *
      * @param sender the player who sent the payload
      */
     public void handle(ServerPlayer sender) {
         if (!(sender.containerMenu instanceof MachineMenu menu)
                 || menu.containerId != this.containerId) {
-            ignore(sender, "menu " + this.containerId + " is not an open machine menu");
+            Constants.LOG.debug("Ignored switch_machine_tab from {}: menu {} is not open",
+                    sender.getName().getString(), this.containerId);
             return;
         }
         MachineBlockEntity current = menu.machine();
         if (this.master.equals(current.getBlockPos())
                 || !current.linkedMachines().contains(this.master)) {
-            ignore(sender, this.master + " is not another machine linked to "
-                    + current.getBlockPos());
+            Constants.LOG.debug("Ignored switch_machine_tab from {}: {} is not linked to {}",
+                    sender.getName().getString(), this.master, current.getBlockPos());
             return;
         }
         Level level = current.getLevel();
         if (level == null || !level.isLoaded(this.master)
                 || !(level.getBlockEntity(this.master) instanceof MachineBlockEntity target)
                 || !target.isAssembled()) {
-            ignore(sender, "no finished machine at " + this.master);
+            Constants.LOG.debug("Ignored switch_machine_tab from {}: no finished machine at {}",
+                    sender.getName().getString(), this.master);
             return;
         }
-        if (!Container.stillValidBlockEntity(target, sender)) {
-            ignore(sender, this.master + " is out of reach");
+        if (!MachineMenu.isInTabReach(target, sender) || !target.canOpen(sender)) {
+            Constants.LOG.debug("Ignored switch_machine_tab from {}: {} is too far or locked",
+                    sender.getName().getString(), this.master);
             return;
         }
         sender.doCloseContainer();
         Services.PLATFORM.openMenu(sender, target, target.getBlockPos());
-    }
-
-    private static void ignore(ServerPlayer sender, String reason) {
-        Constants.LOG.debug("Ignored switch_machine_tab from {}: {}", sender.getName().getString(),
-                reason);
     }
 }

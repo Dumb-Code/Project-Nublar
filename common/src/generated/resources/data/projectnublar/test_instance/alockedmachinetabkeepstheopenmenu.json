@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alockedmachinetabkeepstheopenmenu",
+  "function": "projectnublar:alockedmachinetabkeepstheopenmenu",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

@@ -24,9 +24,14 @@ import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -48,6 +53,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.LockCode;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -80,8 +86,8 @@ import org.jetbrains.annotations.Nullable;
  * ({@code projectnublar:gametest_machine}: a {@code base} on the master cell and a {@code top}
  * on the cell above it). Every test uses the herd arena template and the {@code minecraft:default}
  * environment, as the machine tests in {@code MachineGameTests} do; only
- * {@code tabslinkmachinesofonenetwork} has an environment of its own, because it sets a static
- * lookup. {@code GameTestInit} registers
+ * {@code tabslinkmachinesofonenetwork} and {@code alockedmachinetabkeepstheopenmenu} have an
+ * environment of their own each, because they set a static lookup. {@code GameTestInit} registers
  * the bodies, and {@code ModGameTestProvider} writes their test instances. Run one test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
  * <p>
@@ -121,7 +127,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code powerlosspuffssmokeandgoesdark} (about 10 + 20 + 30 + 2 + 20 ticks) and 320 for
  * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks). The tab test: 40 for
  * {@code tabslinkmachinesofonenetwork}, which checks again after one tab check
- * ({@code MachineMenu.TAB_CHECK_TICKS} + 1 ticks).
+ * ({@code MachineMenu.TAB_CHECK_TICKS} + 1 ticks), and 20 for
+ * {@code alockedmachinetabkeepstheopenmenu}, which checks in its first tick.
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -200,6 +207,12 @@ public final class MachineFrameworkGameTests {
     private static final int GOLD_RUN_TIME_TICKS = TestMachineBlockEntity.TIER_2_RUN_TIME_TICKS;
     /** The progress after which {@code soundsPlayOnEdgesOnly} watches the steady run. */
     private static final int SOUND_WATCH_FROM_TICKS = 2;
+    /** An eye distance just inside the 8-block tab reach (D475), in blocks. */
+    private static final double EDGE_INSIDE_BLOCKS = 7.9;
+    /** An eye distance just beyond the 8-block tab reach (D475), in blocks. */
+    private static final double EDGE_OUTSIDE_BLOCKS = 8.1;
+    /** How close a placed player's eye distance must be to the one asked for, in blocks. */
+    private static final double DISTANCE_TOLERANCE = 0.001;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -1549,8 +1562,11 @@ public final class MachineFrameworkGameTests {
      * A: the menu's tabs are A and B, both in reach. A {@code SwitchMachineTabPayload} to B opens
      * B's menu at once: the player's menu is never the inventory menu in between, and no close
      * packet goes to the client. A payload to C and a payload with a wrong menu id do nothing. A
-     * payload back to A opens A again. Then B is broken and built again 12 blocks from A: after
-     * the menu's next tab check, B's tab is out of reach, and a payload to it does nothing.
+     * payload back to A opens A again. D475's 8-block edge: with the player's eyes 7.9 blocks from
+     * B's master centre, B's tab is in reach and a payload opens B; at 8.1 blocks, which is still
+     * inside the vanilla menu distance, the tab is out of reach and a payload does nothing. Then B
+     * is broken and built again 12 blocks from A: after the menu's next tab check, B's tab is out
+     * of reach, and a payload to it does nothing.
      * <p>
      * It runs in an environment of its own, because it sets the static lookup
      * ({@code MachineNetworks}); it restores the default lookup at its end, also when it fails.
@@ -1585,7 +1601,9 @@ public final class MachineFrameworkGameTests {
                     "a payload with a wrong menu id changed the menu");
             switchTab(player, menuB.containerId, machineA);
             assertMenuOpen(helper, player, machineA);
+            checkTheEightBlockEdge(helper, player, posA, posA.east(3), machineA, machineB);
 
+            standAt(helper, player, posA, START_BLOCKS);
             breakAs(helper, GameType.SURVIVAL, posA.east(3));
             TestMachineBlockEntity movedB = assemble(helper, farB);
             movedB.setNetworkId(1);
@@ -1596,6 +1614,91 @@ public final class MachineFrameworkGameTests {
                         () -> checkTheFarTab(helper, player, machineA, chain.get(1))))
                 .thenExecute(() -> MachineNetworks.setLookup(MachineNetworks.NO_NETWORK))
                 .thenSucceed();
+    }
+
+    /**
+     * D475's edge: the player stands south of A with its eyes 7.9, then 8.1 blocks from the centre
+     * of B's master cell and opens A each time. At 7.9 blocks B's tab is in reach and a payload
+     * opens B; at 8.1 it is out of reach and a payload leaves A's menu open. A's menu ends open.
+     */
+    private static void checkTheEightBlockEdge(GameTestHelper helper, ServerPlayer player,
+            BlockPos posA, BlockPos posB, TestMachineBlockEntity machineA,
+            TestMachineBlockEntity machineB) {
+        standWithEyesAt(helper, player, posA, posB, EDGE_INSIDE_BLOCKS);
+        use(helper, player, posA, Direction.NORTH);
+        TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
+        assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
+        switchTab(player, menuA.containerId, machineB);
+        TestMachineMenu menuB = assertMenuOpen(helper, player, machineB);
+        switchTab(player, menuB.containerId, machineA);
+
+        standWithEyesAt(helper, player, posA, posB, EDGE_OUTSIDE_BLOCKS);
+        use(helper, player, posA, Direction.NORTH);
+        menuA = assertMenuOpen(helper, player, machineA);
+        assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, false));
+        switchTab(player, menuA.containerId, machineB);
+        helper.assertTrue(player.containerMenu == menuA,
+                "a payload to B at 8.1 blocks changed the menu");
+    }
+
+    /**
+     * Puts the player on the floor south of the cell {@code southOf}, so that its eyes are
+     * {@code blocks} from the centre of the cell {@code target}, and checks that distance.
+     */
+    private static void standWithEyesAt(GameTestHelper helper, Player player, BlockPos southOf,
+            BlockPos target, double blocks) {
+        Vec3 feet = Vec3.atBottomCenterOf(helper.absolutePos(southOf));
+        Vec3 centre = Vec3.atCenterOf(helper.absolutePos(target));
+        player.snapTo(feet.x, feet.y, feet.z);
+        double dx = feet.x - centre.x;
+        double dy = player.getEyeY() - centre.y;
+        double dz = Math.sqrt(blocks * blocks - dx * dx - dy * dy);
+        player.snapTo(feet.x, feet.y, centre.z + dz);
+        double distance = player.getEyePosition().distanceTo(centre);
+        helper.assertTrue(Math.abs(distance - blocks) < DISTANCE_TOLERANCE,
+                "the player's eyes are " + distance + " blocks from " + target + ", not " + blocks);
+    }
+
+    /**
+     * A use on a locked machine's tab is refused before the open menu closes. A and B share
+     * network id 1, and B is locked to a diamond. A player with an empty hand opens A: B's tab is
+     * in reach. A payload to B leaves A's menu open and sends no close packet, so the client's
+     * screen and the server's menu stay the same.
+     * <p>
+     * It runs in an environment of its own, because it sets the static lookup; it restores the
+     * default lookup at its end, also when it fails.
+     */
+    public static void aLockedMachineTabKeepsTheOpenMenu(GameTestHelper helper) {
+        BlockPos posA = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machineA = assemble(helper, posA);
+        TestMachineBlockEntity machineB = assemble(helper, posA.east(3));
+        machineA.setNetworkId(1);
+        machineB.setNetworkId(1);
+        LockCode diamondLock = new LockCode(ItemPredicate.Builder.item()
+                .of(helper.getLevel().registryAccess().lookupOrThrow(Registries.ITEM),
+                        Items.DIAMOND)
+                .build());
+        machineB.applyComponents(
+                DataComponentMap.builder().set(DataComponents.LOCK, diamondLock).build(),
+                DataComponentPatch.EMPTY);
+        List<TestMachineBlockEntity> chain = List.of(machineA, machineB);
+        MachineNetworks.setLookup((level, master) -> linkedTestMachines(chain, master));
+        ServerPlayer player = makeMenuPlayer(helper, posA);
+
+        runRestoringTheLookup(() -> {
+            helper.assertTrue(!machineB.canOpen(player), "B is not locked to the player");
+            use(helper, player, posA, Direction.NORTH);
+            TestMachineMenu menuA = assertMenuOpen(helper, player, machineA);
+            assertTabs(helper, menuA, List.of(machineA, machineB), List.of(true, true));
+            int closesBefore = closePackets(player);
+            switchTab(player, menuA.containerId, machineB);
+            helper.assertTrue(player.containerMenu == menuA,
+                    "a payload to the locked B changed the menu to " + player.containerMenu);
+            helper.assertValueEqual(closePackets(player), closesBefore,
+                    "close packets sent by the refused switch");
+        });
+        MachineNetworks.setLookup(MachineNetworks.NO_NETWORK);
+        helper.succeed();
     }
 
     /**
