@@ -4,8 +4,15 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.blay09.mods.balm.platform.fluid.FluidTank;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
+import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -21,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
@@ -36,9 +44,12 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -66,8 +77,11 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 ticks, as
  * {@code loadconditionfollowsfeatureswitch} has, for the tests whose checks all run in their first
- * tick (the menu tests tick their players themselves); 40 for
- * {@code machinegivesnocomparatorsignal}, which reads the comparator after 10 ticks.
+ * tick (the menu tests tick their players themselves) and for
+ * {@code generatoronanypartfillsthemachine}, whose generator must fill the machine within 20
+ * ticks; 40 for {@code machinegivesnocomparatorsignal}, which reads the comparator after 10
+ * ticks; 60 for {@code hoppercannotpushintotheoutputorpullthechip}, which checks after 40 ticks;
+ * 140 for {@code hopperonapartreachesthemaster}, which checks after 60 and 120 ticks.
  */
 public final class MachineFrameworkGameTests {
     /** The first layer above the arena floor; the floor is at y 0. */
@@ -92,6 +106,19 @@ public final class MachineFrameworkGameTests {
     private static final int MAIN_INVENTORY_SLOTS = 27;
     /** The player inventory slots that a machine menu adds after its machine slots. */
     private static final int PLAYER_INVENTORY_SLOTS = MAIN_INVENTORY_SLOTS + HOTBAR_SLOTS;
+    /**
+     * The ticks a hopper gets for each step of {@code hopperOnAPartReachesTheMaster}. A hopper
+     * moves one item and then waits 8 ticks, so 4 items take about 25 ticks.
+     */
+    private static final int HOPPER_TICKS = 60;
+    /** The ticks that {@code hopperCannotPushIntoTheOutputOrPullTheChip} gives its hoppers. */
+    private static final int HOPPER_REFUSAL_TICKS = 40;
+    /** The energy that the tests offer through the loader's energy lookup, in FE. */
+    private static final int LOOKUP_OFFER_FE = 100;
+    /** The water that the tests fill through a part, in mB. */
+    private static final int FLUID_FILL_MB = 500;
+    /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
+    private static final String FABRIC = "Fabric";
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -551,6 +578,162 @@ public final class MachineFrameworkGameTests {
                 TestMachine.LAYOUT.slots().size() + PLAYER_INVENTORY_SLOTS,
                 "slots of the test machine's menu");
         helper.succeed();
+    }
+
+    /**
+     * A hopper with 4 cobblestone points into the east face of the upper cell: within 60 ticks
+     * the master's input slot holds all 4. Then the output slot gets 2 stone and a hopper goes
+     * under the master cell: within 60 more ticks that hopper holds the 2 stone, and the input
+     * slot keeps its 4 cobblestone (the input slot is not open to outside extract).
+     */
+    public static void hopperOnAPartReachesTheMaster(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos upper = master.above();
+        TestMachineBlockEntity machine = assemble(helper, master);
+        HopperBlockEntity sideHopper = placeHopper(helper, upper.east(), Direction.WEST);
+        sideHopper.setItem(0, new ItemStack(Items.COBBLESTONE, 4));
+
+        helper.runAfterDelay(HOPPER_TICKS, () -> {
+            assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 4,
+                    "the input slot " + HOPPER_TICKS + " ticks after a hopper pointed into the"
+                            + " upper cell");
+            machine.setItem(TestMachine.SLOT_OUTPUT, new ItemStack(Items.STONE, 2));
+            placeHopper(helper, master.below(), Direction.EAST);
+        });
+        helper.runAfterDelay(2 * HOPPER_TICKS, () -> {
+            HopperBlockEntity below =
+                    helper.getBlockEntity(master.below(), HopperBlockEntity.class);
+            helper.assertValueEqual(below.countItem(Items.STONE), 2,
+                    "stone in the hopper under the master after " + HOPPER_TICKS + " ticks");
+            helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
+                    "the output slot still holds " + machine.getItem(TestMachine.SLOT_OUTPUT));
+            assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 4,
+                    "the input slot after the hopper under the master pulled");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A hopper above the upper cell holds 1 stone and, as a check that it reaches the machine,
+     * 1 cobblestone. A hopper under the master cell pulls, and the chip slot holds an iron chip.
+     * After 40 ticks the cobblestone is in the input slot, the stone is still in the hopper
+     * above, the output slot is empty (it takes nothing from outside), the chip is still in its
+     * slot and the hopper below is empty (neither the input slot nor the chip slot lets an item
+     * out).
+     */
+    public static void hopperCannotPushIntoTheOutputOrPullTheChip(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()));
+        HopperBlockEntity above = placeHopper(helper, master.above(2), Direction.DOWN);
+        above.setItem(0, new ItemStack(Items.STONE));
+        above.setItem(1, new ItemStack(Items.COBBLESTONE));
+        HopperBlockEntity below = placeHopper(helper, master.below(), Direction.EAST);
+
+        helper.runAfterDelay(HOPPER_REFUSAL_TICKS, () -> {
+            assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE, 1,
+                    "the input slot, which the hopper above fills");
+            helper.assertValueEqual(above.countItem(Items.STONE), 1,
+                    "stone left in the hopper above the machine");
+            helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
+                    "a hopper put " + machine.getItem(TestMachine.SLOT_OUTPUT)
+                            + " into the output slot");
+            assertStack(helper, machine.getItem(TestMachine.SLOT_CHIP),
+                    ItemInit.IRON_COMPUTER_CHIP.get(), 1, "the chip slot");
+            helper.assertTrue(below.isEmpty(), "the hopper under the master took items out");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A creative generator beside the upper cell fills the master's energy buffer: within 20
+     * ticks it holds more than 0 FE. Before the generator runs, the loader's energy lookup at
+     * that face (the path a cable of another mod takes, {@code IPlatformHelper.insertEnergy})
+     * accepts a simulated 100 FE; on Fabric only while {@code power.team_reborn_energy_bridge} is
+     * on, as Fabric offers no energy to other mods with the bridge off. A save and load of the
+     * filled machine keeps its energy.
+     */
+    public static void generatorOnAnyPartFillsTheMachine(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos upper = master.above();
+        TestMachineBlockEntity machine = assemble(helper, master);
+        int lookupAccepted = Services.PLATFORM.insertEnergy(helper.getLevel(),
+                helper.absolutePos(upper), Direction.EAST, LOOKUP_OFFER_FE, true);
+        boolean lookupBridged = !FABRIC.equals(Services.PLATFORM.getPlatformName())
+                || NublarConfig.teamRebornEnergyBridge();
+        if (lookupBridged) {
+            helper.assertValueEqual(lookupAccepted, LOOKUP_OFFER_FE,
+                    "FE that the loader lookup at the upper cell accepted of " + LOOKUP_OFFER_FE);
+        }
+        helper.setBlock(upper.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+
+        helper.succeedWhen(() -> {
+            int stored = machine.getEnergyStorage().getEnergy();
+            helper.assertTrue(stored > 0, "the master holds no energy from the generator");
+            ServerLevel level = helper.getLevel();
+            BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(master),
+                    helper.getBlockState(master),
+                    machine.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            helper.assertTrue(loaded instanceof TestMachineBlockEntity loadedMachine
+                            && loadedMachine.getEnergyStorage().getEnergy() == stored,
+                    "a machine saved with " + stored + " FE loaded as " + loaded);
+        });
+    }
+
+    /**
+     * The upper cell's {@code getFluidTank()} is the master's tank, and 500 mB of water filled
+     * through it are in the master's tank.
+     */
+    public static void fluidEntersThroughAPart(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        MachinePartBlockEntity part =
+                helper.getBlockEntity(master.above(), MachinePartBlockEntity.class);
+
+        FluidTank tank = part.getFluidTank();
+        helper.assertTrue(tank != null && tank == machine.getFluidTank(),
+                "the upper cell offers the tank " + tank + ", not the master's");
+        int filled = tank.fill(0, Fluids.WATER, FLUID_FILL_MB, false);
+        helper.assertValueEqual(filled, FLUID_FILL_MB, "mB of water that the part accepted");
+        helper.assertValueEqual(machine.getFluidTank().getAmount(0), FLUID_FILL_MB,
+                "mB of water in the master's tank");
+        helper.succeed();
+    }
+
+    /**
+     * Review Focus 1: a part block placed by hand, with no master below it, offers a container
+     * with no slot, an energy storage that accepts 0 FE (also through the loader's energy lookup)
+     * and a tank that accepts 0 mB. Nothing throws.
+     */
+    public static void aPartWithNoMasterOffersNothing(GameTestHelper helper) {
+        BlockPos alone = new BlockPos(3, FLOOR_Y, 3);
+        helper.setBlock(alone, TestMachineInit.MACHINE.partBlock().get().defaultBlockState());
+        MachinePartBlockEntity part = helper.getBlockEntity(alone, MachinePartBlockEntity.class);
+
+        Container container = part.getContainer();
+        helper.assertValueEqual(container.getContainerSize(), 0,
+                "slots of the container of a part with no master");
+        EnergyStorage energy = part.getEnergyStorage();
+        helper.assertValueEqual(energy.fill(LOOKUP_OFFER_FE, false), 0,
+                "FE that a part with no master accepted");
+        helper.assertValueEqual(Services.PLATFORM.insertEnergy(helper.getLevel(),
+                        helper.absolutePos(alone), Direction.EAST, LOOKUP_OFFER_FE, true), 0,
+                "FE that the loader lookup at a part with no master accepted");
+        FluidTank tank = part.getFluidTank();
+        helper.assertValueEqual(tank.fill(0, Fluids.WATER, FLUID_FILL_MB, false), 0,
+                "mB of water that a part with no master accepted");
+        helper.succeed();
+    }
+
+    /**
+     * Places a hopper that points to {@code facing} and returns its block entity. A hopper in the
+     * floor layer points to the side, at a floor block, so it keeps what it pulls.
+     */
+    private static HopperBlockEntity placeHopper(GameTestHelper helper, BlockPos pos,
+            Direction facing) {
+        helper.setBlock(pos,
+                Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, facing));
+        return helper.getBlockEntity(pos, HopperBlockEntity.class);
     }
 
     /**

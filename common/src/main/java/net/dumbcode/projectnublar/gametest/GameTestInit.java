@@ -121,6 +121,16 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::shiftClickMovesToTheRightSlots);
         TEST_FUNCTIONS.register("menuslotcountequalsthelayout",
                 () -> MachineFrameworkGameTests::menuSlotCountEqualsTheLayout);
+        TEST_FUNCTIONS.register("hopperonapartreachesthemaster",
+                () -> MachineFrameworkGameTests::hopperOnAPartReachesTheMaster);
+        TEST_FUNCTIONS.register("hoppercannotpushintotheoutputorpullthechip",
+                () -> MachineFrameworkGameTests::hopperCannotPushIntoTheOutputOrPullTheChip);
+        TEST_FUNCTIONS.register("generatoronanypartfillsthemachine",
+                () -> MachineFrameworkGameTests::generatorOnAnyPartFillsTheMachine);
+        TEST_FUNCTIONS.register("fluidentersthroughapart",
+                () -> MachineFrameworkGameTests::fluidEntersThroughAPart);
+        TEST_FUNCTIONS.register("apartwithnomasteroffersnothing",
+                () -> MachineFrameworkGameTests::aPartWithNoMasterOffersNothing);
     }
 
     private GameTestInit() {

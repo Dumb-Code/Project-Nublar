@@ -4,13 +4,28 @@ import com.geckolib.animatable.GeoBlockEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.List;
 import java.util.Objects;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.blay09.mods.balm.platform.fluid.BalmFluidTankProvider;
+import net.blay09.mods.balm.platform.fluid.FluidTank;
+import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.layout.MachineLayout;
+import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
@@ -20,6 +35,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The block entity of a framework machine's master cell: the one block entity that holds the
@@ -31,18 +47,36 @@ import net.minecraft.world.level.storage.ValueOutput;
  * one warning. When the master cell is removed, vanilla's {@code preRemoveSideEffects} of a
  * container block entity drops the slots, once.
  * <p>
+ * <b>Outside access.</b> A hopper, a pipe or a cable of another mod reaches the machine at any of
+ * its cells: at the master directly, at a part cell through {@link MachinePartBlockEntity}, which
+ * hands out this block entity's objects. Balm offers them to each loader's item, fluid and energy
+ * lookups. The item rules come from the layout ({@link SlotEntry}): a slot takes an item from
+ * outside only when its entry has {@code outsideInsert} and its {@code accepts} test passes, and
+ * gives one out only when it has {@code outsideExtract}; both only on the faces of its
+ * {@code sideMask}. The faces are world faces, the same for every facing of the machine. The
+ * energy buffer ({@link #getEnergyStorage}) takes energy from outside and gives none out. The
+ * tank is the subclass's ({@link #machineTank}).
+ * <p>
  * Game-thread only, as every block entity.
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
-        implements GeoBlockEntity {
+        implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
+        BalmEnergyStorageProvider, BalmFluidTankProvider {
     /** The save key of the slot count, a frozen save contract. */
     private static final String SLOT_COUNT_TAG = "slot_count";
+    /** The save key of the stored energy in FE, a frozen save contract. */
+    private static final String ENERGY_TAG = "energy";
     /** A saved slot index is an unsigned byte, so a save holds at most this many slots. */
     private static final int MAX_SAVED_SLOTS = 256;
+    /** The number of block faces; {@code Direction.get3DDataValue()} counts them from 0. */
+    private static final int FACES = 6;
 
     private final MachineDefinition definition;
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
     private final ContainerData menuData = new SimpleContainerData(MachineMenu.DATA_FIRST_TASK);
+    private final DefaultEnergyStorage energy;
+    /** The slots open to outside code on each face, by {@code Direction.get3DDataValue()}. */
+    private final int[][] slotsByFace;
     private NonNullList<ItemStack> items;
 
     /**
@@ -58,6 +92,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         super(type, pos, state);
         this.definition = Objects.requireNonNull(definition, "definition");
         this.items = NonNullList.withSize(definition.layout().slots().size(), ItemStack.EMPTY);
+        this.energy = new MachineEnergyStorage(definition.energyCapacityFe());
+        this.slotsByFace = slotsByFace(definition.layout());
     }
 
     /** Returns the machine's definition. */
@@ -100,6 +136,137 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns true when the slot's layout entry lets the item in: the role is not extract only
+     * and the entry's {@code accepts} test passes. Hoppers and the loaders' item wrappers ask
+     * this for every insert; a player's slot asks the same ({@link MachineSlot#mayPlace}).
+     *
+     * @return false for a slot outside the layout
+     */
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        SlotEntry entry = entry(slot);
+        return entry != null && !entry.role().extractOnly() && entry.accepts().test(stack);
+    }
+
+    /**
+     * Returns the slots that outside code may use on a world face: those whose entry has the face
+     * in its {@code sideMask} and has {@code outsideInsert} or {@code outsideExtract}. The array
+     * is shared; callers must not change it.
+     */
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return this.slotsByFace[side.get3DDataValue()];
+    }
+
+    /**
+     * Returns true when outside code may put the item into the slot on this world face: the
+     * entry has {@code outsideInsert}, the face is in its {@code sideMask} and
+     * {@link #canPlaceItem} is true. A null side (a lookup with no face) skips only the face
+     * test.
+     */
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, @Nullable Direction side) {
+        SlotEntry entry = entry(slot);
+        return entry != null && entry.outsideInsert() && isOpenOn(entry, side)
+                && canPlaceItem(slot, stack);
+    }
+
+    /**
+     * Returns true when outside code may take the item out of the slot on this world face: the
+     * entry has {@code outsideExtract} and the face is in its {@code sideMask}.
+     */
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        SlotEntry entry = entry(slot);
+        return entry != null && entry.outsideExtract() && isOpenOn(entry, side);
+    }
+
+    /** Returns this block entity: its own slots, with the outside rules above. */
+    @Override
+    public final Container getContainer() {
+        return this;
+    }
+
+    /**
+     * Returns the energy buffer: {@code energyCapacityFe} of the definition, which outside code
+     * can fill up to its size in one go and cannot drain. A fill marks the block entity changed,
+     * so the stored energy is saved.
+     */
+    @Override
+    public final EnergyStorage getEnergyStorage() {
+        return this.energy;
+    }
+
+    /** Returns the machine's tank ({@link #machineTank}); null when the machine has none. */
+    @Override
+    public final @Nullable FluidTank getFluidTank() {
+        return machineTank();
+    }
+
+    /**
+     * Returns the machine's fluid tank, which outside code reaches through any cell of the
+     * machine. The subclass that has a tank returns the same object at each call, saves it in
+     * {@link #saveMachine} and loads it in {@link #loadMachine}.
+     *
+     * @return the tank; null, the default, for a machine with no tank
+     */
+    protected @Nullable FluidTank machineTank() {
+        return null;
+    }
+
+    private @Nullable SlotEntry entry(int slot) {
+        List<SlotEntry> slots = this.definition.layout().slots();
+        return slot >= 0 && slot < slots.size() ? slots.get(slot) : null;
+    }
+
+    private static boolean isOpenOn(SlotEntry entry, @Nullable Direction side) {
+        return side == null || (entry.sideMask() & (1 << side.get3DDataValue())) != 0;
+    }
+
+    /**
+     * Marks the block entity removed (its block broken or its chunk unloaded) and refreshes the
+     * loader's lookups at the part cells ({@code refreshPartLookups}).
+     */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        refreshPartLookups();
+    }
+
+    /**
+     * Marks the block entity in the level again (its block placed or its chunk loaded) and
+     * refreshes the loader's lookups at the part cells ({@code refreshPartLookups}).
+     */
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        refreshPartLookups();
+    }
+
+    /**
+     * On the server: tells the loader that what each part cell offers may have changed
+     * ({@code IPlatformHelper.invalidateCapabilities}). A part cell hands out this block entity's
+     * objects, or the empty ones while this block entity is not loaded. A loader refreshes its
+     * cached lookups on its own only where a block entity comes or goes, and a machine can stand
+     * across a chunk border; without this, a cable at a part cell in the other chunk would keep
+     * this block entity's objects after its chunk unloads, or the empty ones after it loads.
+     * Vanilla calls {@code setRemoved} and {@code clearRemoved} on the server thread, with the
+     * level set. It loads no chunk.
+     */
+    private void refreshPartLookups() {
+        BlockState state = getBlockState();
+        if (!(this.level instanceof ServerLevel serverLevel)
+                || !(state.getBlock() instanceof MachineBlock machine)) {
+            return;
+        }
+        Direction facing = state.getValue(MachineBlock.FACING);
+        for (int cell = 1; cell < this.definition.cellCount(); cell++) {
+            Services.PLATFORM.invalidateCapabilities(serverLevel,
+                    machine.cellPos(this.worldPosition, facing, cell));
+        }
+    }
+
+    /**
      * Makes the server menu of this machine, a {@link MachineMenu} of the machine's menu type.
      * The menu opens through a use on any cell of the finished machine.
      *
@@ -122,19 +289,24 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.menuData;
     }
 
-    /** Writes the slot count, the slots, then the subclass's data ({@link #saveMachine}). */
+    /**
+     * Writes the slot count, the slots, the stored energy, then the subclass's data
+     * ({@link #saveMachine}).
+     */
     @Override
     protected final void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putInt(SLOT_COUNT_TAG, this.items.size());
         ContainerHelper.saveAllItems(output, this.items);
+        output.putInt(ENERGY_TAG, this.energy.getEnergy());
         saveMachine(output);
     }
 
     /**
      * Reads the slots at their saved count and fits them to the layout (one warning when the
-     * counts differ), then the subclass's data ({@link #loadMachine}). A save with no slot count
-     * has the layout's count.
+     * counts differ), the stored energy (cut to the buffer size), then the subclass's data
+     * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
+     * energy has none.
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
@@ -144,6 +316,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         NonNullList<ItemStack> saved = NonNullList.withSize(savedCount, ItemStack.EMPTY);
         ContainerHelper.loadAllItems(input, saved);
         this.items = this.definition.layout().fit(saved, this::warnResized);
+        this.energy.setEnergy(
+                Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, this.energy.getCapacity()));
         loadMachine(input);
     }
 
@@ -178,5 +352,40 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return this.animatableCache;
+    }
+
+    /**
+     * Lists, for each world face, the slots that outside code may use there: the entries whose
+     * {@code sideMask} has the face and that have {@code outsideInsert} or
+     * {@code outsideExtract}.
+     */
+    private static int[][] slotsByFace(MachineLayout layout) {
+        int[][] byFace = new int[FACES][];
+        for (int face = 0; face < FACES; face++) {
+            IntArrayList open = new IntArrayList();
+            for (SlotEntry entry : layout.slots()) {
+                boolean outside = entry.outsideInsert() || entry.outsideExtract();
+                if (outside && (entry.sideMask() & (1 << face)) != 0) {
+                    open.add(entry.index());
+                }
+            }
+            byFace[face] = open.toIntArray();
+        }
+        return byFace;
+    }
+
+    /**
+     * The energy buffer: as big as the definition says, filled from outside up to its size at
+     * once, never drained from outside. A change marks the block entity changed.
+     */
+    private final class MachineEnergyStorage extends DefaultEnergyStorage {
+        MachineEnergyStorage(int capacity) {
+            super(capacity, capacity, 0);
+        }
+
+        @Override
+        public void setChanged() {
+            MachineBlockEntity.this.setChanged();
+        }
     }
 }

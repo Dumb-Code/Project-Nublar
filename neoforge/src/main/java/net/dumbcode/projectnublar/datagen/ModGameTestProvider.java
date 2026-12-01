@@ -118,6 +118,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("twoplayersonemachine", 20),
             machineTest("shiftclickmovestotherightslots", 20),
             machineTest("menuslotcountequalsthelayout", 20),
+            machineTest("hopperonapartreachesthemaster", 140),
+            machineTest("hoppercannotpushintotheoutputorpullthechip", 60),
+            machineTest("generatoronanypartfillsthemachine", 20),
+            machineTest("fluidentersthroughapart", 20),
+            machineTest("apartwithnomasteroffersnothing", 20),
             machineTest("apartcelloutsidethefootprintisafullcube", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
