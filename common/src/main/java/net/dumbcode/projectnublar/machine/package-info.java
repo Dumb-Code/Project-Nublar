@@ -16,7 +16,7 @@
  *       and register the blocks, block entities and part items through {@link MachineRegistration}.
  *       Keep any machine-specific rendered fields in sync with the client.</li>
  *   <li>Extend {@link MachineMenu} and return the subclass from the master's {@code createMenu}.
- *       Use the corresponding screen and renderer subclasses described in
+ *       Extend {@code MachineScreen} and {@code MachineRenderer}; see
  *       {@link net.dumbcode.projectnublar.client.machine}.</li>
  *   <li>Supply {@code bestUpgrades} in upgrade-slot order for the registered creative pair.
  *       Both items place all parts with full energy. The max-upgraded item also installs the
