@@ -40,7 +40,7 @@ Status words:
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
 **Rows the lead gives to an agent**
-- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). An artist's file replaces the Poor overlays and the pouch sprite. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures of the four machines (D474).
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures of the four machines (D474).
 - These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
 
 **No stand-ins**
@@ -2144,7 +2144,7 @@ Not in Beta:
 
 - Sprites: syringes, tubes and labels (4): Syringe with dinosaur embryo; Test tube: Unidentified DNA look, Identified DNA look, Full DNA look.
 - Sprites: upgrades and drives (1): Plant tank upgrades: iron, gold.
-- Fossil pouch (2): Fossil pouch item (agent makes it); Fossil pouch screen (agent makes it, strap banner look).
+- Fossil pouch (2): Fossil pouch item (placeholder: agent makes it, the artist replaces it); Fossil pouch screen (placeholder: agent makes the strap banner look, the artist replaces it).
 
 **To import (3)**
 
@@ -2208,8 +2208,8 @@ The pouch has 27 slots.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Fossil pouch item | Collect fossils | Missing | F1.1 | None. Agent makes it (D451, lead to confirm): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. `MOD/textures/item/fossil_pouch.png`. The row stays open for the artist to replace it |
-| Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | Missing | F1.1 | Agent makes it (D310, D481): a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar. Reference mock-up: `build/concept/m1-decisions/round3/` design 1. The lead checks it in game |
+| Fossil pouch item | Collect fossils | Placeholder | F1.1 | None. Agent makes it (D451): a 16 × 16 sprite, drafted, then snapped to the pixel grid and at most 12 colours by code. The lead approves it in game. `MOD/textures/item/fossil_pouch.png`. The row stays open for the artist to replace it Placeholder: the agent-made look stands in until the artist draws the real file. |
+| Fossil pouch screen (27 slots) | View the contents, take fossils out and put fossils in | Placeholder | F1.1 | Agent makes it (D310, D481): a leather panel, about 188 × 178 GUI pixels (start value). The title "Fossil Pouch" sits on a stitched, riveted leather strap that runs past both sides and folds back into notched tails. A second strap labels the player inventory. The slots sit in sunk light-tan trays with thin cream grid lines, so the dark-outlined fossil sprites stand out. Vanilla font and slot size. No fullness bar. Reference mock-up: `build/concept/m1-decisions/round3/` design 1. The lead checks it in game Placeholder: the agent-made look stands in until the artist draws the real file. |
 
 **Changed since last review:** No Identification Tag or tag overlays. Amber tubes stay Unidentified until the Sequencer drive. No extra tank or SSD tiers. No lysine item. No DNA label sprite. Syringe draw uses a vanilla sound. The bird Embryo Syringe takes the 1.12 texture. The dinosaur-embryo syringe needs a new sprite. An agent makes the fossil pouch sprite, and the artist may replace it. No hopper reaches the pouch. Pouch stacks keep biome groups apart.
 
@@ -2222,7 +2222,7 @@ Milestone: Fossil to egg (fresh drops and soft tissue: Dinosaurs, F2.1).
 
 **To make (18)**
 
-- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis (placeholder: T. rex pelvis art); Generic foot; Generic spine; Quality looks: the Poor look (agent makes it); Amber ore (placeholder; agent makes the layer).
+- Skins, ore overlays (8): Special piece: Tyrannosaurus tooth, Velociraptor toe claw, Triceratops horn; Generic pelvis (placeholder: T. rex pelvis art); Generic foot; Generic spine; Quality looks: the Poor look (placeholder: agent makes it, the artist replaces it); Amber ore (placeholder; agent makes the layer).
 - Sprites: items (10): Fourth quality look for each piece (agent makes it); Generic pelvis item, 3 looks (placeholder: T. rex pelvis art); Tyrannosaurus tooth: fossil item; Velociraptor toe claw: fossil item; Triceratops horn: fossil item; Tyrannosaurus tooth: fresh drop; Velociraptor toe claw: fresh drop; Triceratops horn: fresh drop; Triceratops teeth: fresh drop; Soft tissue.
 
 **To import (8)**
@@ -2246,7 +2246,7 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Generic pelvis | Pelvis piece of every species except the T. rex | Placeholder | F1.1 | Stand-in by the lead's order (D446): the T. rex pelvis art, three looks, copied to `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/pelvis.png` (F1.1 makes the copies). An artist's generic pelvis replaces the three files |
 | Generic foot | Foot piece. No species other than the T. rex has a foot block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/foot.png is T. rex art. No generic foot in REPO _common |
 | Generic spine | Spine piece. No species has a spine block until it exists | Missing | F1.1 | None. No shared sprite exists. The files in common/ are old T. rex copies or empty: common/spine.png is an old T. rex copy. No generic spine in REPO _common |
-| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Missing | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450, D480): a Poor overlay for every bone file, made by code in datagen from its Common file: the Common bone broken in two: a break across the bone at its centre, about 20° off square to its long axis, shows the host stone, and one piece moves 1 px where it has room (break angle, gap and move are start values). Path `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks it in game. An artist's Poor file replaces it (D473) |
+| Quality looks: fragmented, poor, common, pristine | Ore shows its quality | Placeholder | F1.1 | Fragmented, Common and Pristine have their own files. Poor: agent makes it (D450, D480): a Poor overlay for every bone file, made by code in datagen from its Common file: the Common bone broken in two: a break across the bone at its centre, about 20° off square to its long axis, shows the host stone, and one piece moves 1 px where it has room (break angle, gap and move are start values). Path `fossil_overlay/<folder>/poor/` in the generated resources. The lead checks it in game. An artist's Poor file replaces it (D473) Placeholder: the agent-made look stands in until the artist draws the real file. |
 | Amber ore | Amber. Each amber ore shows its own host stone (stone, deepslate, sandstone) with a see-through amber layer on top | Placeholder | F1.1 | Stand-in: the amber nugget sprite amber/amber.png on every face. Agent makes it (D452): the 77 amber pixels of REPO blocks/amber_ore/textures/amber_ore.png (grey stone with amber flecks, opaque, 16 × 16); every pixel with r = g = b is transparent. `MOD/textures/block/fossil_overlay/amber/amber_ore_layer.png`, one layer for stone, deepslate and sandstone. It replaces `amber/amber.png` |
 | Skull: Velociraptor | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/velociraptor/ |
 | Skull: Dilophosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/dilophosaurus/ |
@@ -2265,7 +2265,7 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Missing | F1.1 | Agent makes it (D450): the fossil item draws the overlay file, so the Poor overlay of the "Quality looks" row is the Poor item sprite |
+| Fourth quality look for each piece | Beta has 4 qualities. REPO has 3 looks | Placeholder | F1.1 | Agent makes it (D450): the fossil item draws the overlay file, so the Poor overlay of the "Quality looks" row is the Poor item sprite Placeholder: the agent-made look stands in until the artist draws the real file. |
 | Tyrannosaurus tooth: fossil item | Special piece item | Missing | F1.1 | None |
 | Velociraptor toe claw: fossil item | Special piece item | Missing | F1.1 | None |
 | Triceratops horn: fossil item | Special piece item | Missing | F1.1 | None |
