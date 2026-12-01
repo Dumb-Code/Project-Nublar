@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.machine;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
@@ -18,7 +20,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-/** The rules of a machine definition: parts, footprint, upgrade slots and cell offsets. */
+/**
+ * The rules of a machine definition: parts, footprint, upgrade slots, cell offsets and the task
+ * count.
+ */
 class MachineDefinitionTest {
     private static final Predicate<ItemStack> ANY = stack -> true;
     private static final String NAME = "rule_machine";
@@ -157,5 +162,51 @@ class MachineDefinitionTest {
             five.part(part("part_" + i, 0b1));
         }
         assertEquals(0b11111, five.build().fullPartsMask());
+    }
+
+    @Test
+    void aNegativeTaskCountIsRefused() {
+        assertDoesNotThrow(() -> baseBuilder().tasks(0).build());
+        assertRefusedNamingTheMachine(() -> baseBuilder().tasks(-1).build());
+    }
+
+    @Test
+    void tasksThatDifferFromTheTaskCountAreRefused() {
+        MachineDefinition oneTask = baseBuilder().tasks(1).build();
+        List<MachineTask> one = List.of(new IdleTask());
+        assertSame(one, MachineBlockEntity.checkTaskCount(oneTask, one));
+
+        IllegalStateException none = assertThrows(IllegalStateException.class,
+                () -> MachineBlockEntity.checkTaskCount(oneTask, List.of()));
+        assertTrue(none.getMessage().contains(NAME), none.getMessage());
+        assertThrows(IllegalStateException.class, () -> MachineBlockEntity.checkTaskCount(oneTask,
+                List.of(new IdleTask(), new IdleTask())));
+    }
+
+    /** A task that never runs; the count check only counts it. */
+    private static final class IdleTask extends MachineTask {
+        IdleTask() {
+            super("task.projectnublar.rule_machine.idle");
+        }
+
+        @Override
+        protected int baseRunTimeTicks() {
+            return 1;
+        }
+
+        @Override
+        protected int runTimeTicks() {
+            return 1;
+        }
+
+        @Override
+        protected boolean canRun() {
+            return false;
+        }
+
+        @Override
+        protected void finish() {
+            // An idle task never finishes a run.
+        }
     }
 }

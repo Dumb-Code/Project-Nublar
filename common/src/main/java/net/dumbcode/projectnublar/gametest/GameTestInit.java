@@ -165,6 +165,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::takingTheUpgradeOutReturnsToBaseTier);
         TEST_FUNCTIONS.register("afullinventorydropstheoldupgrade",
                 () -> MachineFrameworkGameTests::aFullInventoryDropsTheOldUpgrade);
+        TEST_FUNCTIONS.register("anoutagestopsthemachineafterthegrace",
+                () -> MachineFrameworkGameTests::anOutageStopsTheMachineAfterTheGrace);
+        TEST_FUNCTIONS.register("halfpowerrunsathalfspeedandsyncsonedges",
+                () -> MachineFrameworkGameTests::halfPowerRunsAtHalfSpeedAndSyncsOnEdges);
     }
 
     private GameTestInit() {

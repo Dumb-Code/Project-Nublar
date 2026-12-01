@@ -8,7 +8,6 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -78,8 +77,10 @@ import org.jetbrains.annotations.Nullable;
  * event ({@link #markRulesDirty}), and it returns at once when nothing is dirty, no task runs and
  * no sync or look change is pending, so an idle machine costs three field reads per tick. While a
  * task runs, each tick takes {@link #powerDraw} from the buffer and advances every running task by
- * one tick; a buffer that holds less sets {@code NO_POWER} and advances nothing, and the runs keep
- * their progress.
+ * one tick; a tick that the buffer cannot pay advances nothing. The machine starts to work at its
+ * first paid tick and stops when no task can run, or when it has had
+ * {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a row; then it sets {@code NO_POWER}, and the
+ * runs keep their progress. So a supply below the draw slows the work and flips nothing.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works and for
@@ -105,10 +106,21 @@ import org.jetbrains.annotations.Nullable;
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
         BalmEnergyStorageProvider, BalmFluidTankProvider {
-    /** The flag bit of a machine that works: a task advanced at the last tick. */
+    /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
-    /** The flag bit of a machine whose buffer holds at least one tick of the base draw. */
+    /**
+     * The flag bit of a machine that works or whose buffer holds at least one tick of the base
+     * draw ({@link #isPowered}).
+     */
     public static final int FLAG_POWERED = 2;
+    /**
+     * The unpaid ticks in a row after which a working machine stops for lack of power and sets
+     * {@code NO_POWER}. Until then it keeps working: its flags, its clocks and its look stay as
+     * they are, and only the paid ticks add progress. So a supply below the draw, which pays
+     * some ticks and not others, slows the work but sends no edge on each tick. A technical
+     * default: one second.
+     */
+    public static final int POWER_STALL_GRACE_TICKS = 20;
     /** The most ticks between a sync-worthy change and the block update that sends it. */
     public static final int SYNC_DELAY_TICKS = 2;
     /** The ticks that a machine keeps its working look ({@code ANIMATED}) after work stops. */
@@ -169,6 +181,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean rulesDirty = true;
     /** The tasks whose last {@code canRun} check said yes. */
     private int runningTasks;
+    /**
+     * True from a paid tick until no task can run or {@link #POWER_STALL_GRACE_TICKS} unpaid ticks
+     * in a row.
+     */
+    private boolean working;
+    /** The unpaid ticks in a row of a machine with a task to run, at most the grace. */
+    private int unpaidTicks;
     private int issueMask;
     private int flags;
     /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
@@ -416,13 +435,26 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public List<MachineTask> tasks() {
         List<MachineTask> made = this.tasks;
         if (made == null) {
-            made = List.copyOf(createTasks());
-            if (made.size() != this.definition.taskCount()) {
-                throw new IllegalStateException("Machine " + this.definition.name() + " made "
-                        + made.size() + " tasks; its definition has "
-                        + this.definition.taskCount());
-            }
+            made = checkTaskCount(this.definition, List.copyOf(createTasks()));
             this.tasks = made;
+        }
+        return made;
+    }
+
+    /**
+     * Returns the tasks that a machine made, after a check that their number is the definition's
+     * {@code taskCount}, which sizes the clocks and the menu data.
+     *
+     * @param definition the machine's definition
+     * @param made       the tasks that {@link #createTasks} made
+     * @return {@code made}
+     * @throws IllegalStateException that names the machine, if the numbers differ
+     */
+    static List<MachineTask> checkTaskCount(MachineDefinition definition,
+            List<MachineTask> made) {
+        if (made.size() != definition.taskCount()) {
+            throw new IllegalStateException("Machine " + definition.name() + " made "
+                    + made.size() + " tasks; its definition has " + definition.taskCount());
         }
         return made;
     }
@@ -455,17 +487,19 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns true when the machine works: a task advanced at the last tick, so it can run and
-     * the buffer paid for the tick. On the client, the last synced flag. It turns on when the
-     * first task starts and off when the last task stops or the power runs out.
+     * Returns true when the machine works: from its first paid tick while a task can run, until
+     * no task can run or a power stall lasts {@link #POWER_STALL_GRACE_TICKS}. On the client, the
+     * last synced flag. It changes only on those edges, also under a supply below the draw.
      */
     public boolean isActive() {
         return (this.flags & FLAG_ACTIVE) != 0;
     }
 
     /**
-     * Returns true when the buffer held at least one tick of the base-tier draw
-     * ({@link #baseDraw}) at the last tick that checked it. On the client, the last synced flag.
+     * Returns true when the machine worked at the last tick that checked it, or its buffer held
+     * at least one tick of the base-tier draw ({@link #baseDraw}) then. A machine whose supply
+     * pays its draw as it comes in is powered, also with an empty buffer. On the client, the last
+     * synced flag.
      */
     public boolean isPowered() {
         return (this.flags & FLAG_POWERED) != 0;
@@ -619,6 +653,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.energy.getEnergy() >= baseDraw();
     }
 
+    /** Returns the {@link #FLAG_POWERED} value now: the machine works or holds the base draw. */
+    private boolean powered() {
+        return this.working || holdsBaseDraw();
+    }
+
     /**
      * Asks the work loop to check the rules at its next tick: each task's {@code canRun}, then
      * {@link #findIssues}. The base calls it on every slot change ({@link #setChanged}; a tier
@@ -680,6 +719,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Takes the new block state, as vanilla does, and asks the next tick to check the edges: a
      * placed part can finish the machine, which ends its unfinished look.
      */
+    // Deprecated in 26.2, but the chunk still calls it on each state change of the master, also
+    // the parts mask that the part-placing code sets.
+    @SuppressWarnings("deprecation")
     @Override
     public void setBlockState(BlockState state) {
         super.setBlockState(state);
@@ -722,10 +764,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * when the rules are not dirty, no task runs and no edge is pending, it returns at once. When
      * the rules are dirty, it asks each task's {@code canRun} and then {@link #findIssues}, once.
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
-     * by one tick, ending a run at its run time; when the buffer holds less, it sets
-     * {@code NO_POWER} and advances nothing. Then it checks the edges: each task's clock, the
-     * flags, the {@code ANIMATED} look, and a pending sync that is due. No stream, boxing or
-     * allocation, unless a task's {@code finish} allocates or an edge makes a new clock.
+     * by one tick, ending a run at its run time; when the buffer holds less, it advances nothing,
+     * and after {@link #POWER_STALL_GRACE_TICKS} such ticks in a row it stops the work and sets
+     * {@code NO_POWER}. Then it checks the edges: each task's clock, the flags, the
+     * {@code ANIMATED} look, and a pending sync that is due. No stream, boxing or allocation,
+     * unless a task's {@code finish} allocates or an edge makes a new clock.
      *
      * @param level   the server level
      * @param pos     the master cell
@@ -747,19 +790,19 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.rulesDirty = false;
             checkRules(all);
         }
-        boolean working = this.runningTasks > 0 && takePower();
+        boolean paid = payPower();
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
-            boolean advancing = working && task.running();
-            if (advancing && task.advance()) {
+            boolean runEnded = paid && task.running() && task.advance();
+            if (runEnded) {
                 markRulesDirty();
             }
-            updateClock(i, task, advancing, now);
+            updateClock(i, task, this.working && task.running(), runEnded, now);
         }
-        if (working) {
+        if (this.working) {
             this.lastWorkGameTime = now;
         }
-        updateEdges(level, working, now);
+        updateEdges(level, now);
     }
 
     /**
@@ -783,18 +826,34 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Takes one tick's {@link #powerDraw} from the buffer and clears {@code NO_POWER}; when the
-     * buffer holds less, takes nothing and sets {@code NO_POWER}.
+     * Pays this tick's {@link #powerDraw} when a task can run, and updates the working state. A
+     * paid tick starts the work or keeps it on, and clears {@code NO_POWER}. An unpaid tick takes
+     * nothing and keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in
+     * a row stop it and set {@code NO_POWER}. A machine that does not work starts only on a paid
+     * tick. With no task to run, the work stops at once.
      *
-     * @return true when the tick is paid for
+     * @return true when the tick is paid for, so the running tasks advance
      */
-    private boolean takePower() {
+    private boolean payPower() {
+        if (this.runningTasks == 0) {
+            this.working = false;
+            this.unpaidTicks = 0;
+            return false;
+        }
         int draw = powerDraw();
         int stored = this.energy.getEnergy();
         if (stored < draw) {
-            setIssueMask(this.issueMask | NO_POWER_BIT);
+            if (this.unpaidTicks < POWER_STALL_GRACE_TICKS) {
+                this.unpaidTicks++;
+            }
+            if (this.unpaidTicks == POWER_STALL_GRACE_TICKS) {
+                this.working = false;
+                setIssueMask(this.issueMask | NO_POWER_BIT);
+            }
             return false;
         }
+        this.unpaidTicks = 0;
+        this.working = true;
         setIssueMask(this.issueMask & ~NO_POWER_BIT);
         // The buffer's change marks the chunk for saving, which also saves the progress.
         this.energy.setEnergy(stored - draw);
@@ -809,18 +868,19 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Gives a task a new clock when its clock no longer tells its progress: the task starts or
-     * stops advancing, its run ended, or its run time changed (a tier change, turbo). The new
-     * clock's edge is now, at the counted progress, so a clock never runs on from a time when the
-     * machine was not loaded.
+     * Gives a task a new clock on an edge of its run: the task starts or stops running (the work
+     * starts or stops, or {@code canRun} changes), its run ended, or its run time changed (a tier
+     * change, turbo). The new clock's edge is now, at the counted progress, so a clock never runs
+     * on from a time when the machine was not loaded. Between edges the clock stays: under a
+     * supply below the draw, only the paid ticks add progress while the clock counts every tick,
+     * so a client's bar runs ahead until the next edge sets it right.
      */
-    private void updateClock(int index, MachineTask task, boolean advancing, long now) {
+    private void updateClock(int index, MachineTask task, boolean running, boolean runEnded,
+            long now) {
         RunClock clock = this.clocks[index];
-        int progress = task.progressTicks();
         int runTime = task.currentRunTimeTicks();
-        if (clock.running() != advancing || clock.runTimeTicks() != runTime
-                || clock.ticksAt(now) != Math.min(progress, runTime)) {
-            this.clocks[index] = new RunClock(now, progress, runTime, advancing);
+        if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime) {
+            this.clocks[index] = new RunClock(now, task.progressTicks(), runTime, running);
             markSyncDirty();
         }
     }
@@ -830,8 +890,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * due. An {@code ANIMATED} change is a block change, which sends the update tag with it, so
      * it also sends a pending sync early.
      */
-    private void updateEdges(Level level, boolean working, long now) {
-        int newFlags = (working ? FLAG_ACTIVE : 0) | (holdsBaseDraw() ? FLAG_POWERED : 0);
+    private void updateEdges(Level level, long now) {
+        boolean working = this.working;
+        int newFlags = (working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
         if (newFlags != this.flags) {
             this.flags = newFlags;
             markSyncDirty();
@@ -876,16 +937,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Handles a change of the energy buffer: marks the chunk for saving, with no comparator
      * update (the machine gives no comparator signal) and no allocation, since the work loop
-     * takes energy every working tick. On the server, when the stored energy and the powered flag
-     * disagree, it asks the next tick to check the flags. While {@code NO_POWER} is set it also
-     * marks the rules dirty. The work loop decides about power from the stored energy that it
+     * takes energy every working tick. On the server, when the powered value now and the powered
+     * flag disagree, it asks the next tick to check the flags. While {@code NO_POWER} is set it
+     * also marks the rules dirty. The work loop decides about power from the stored energy that it
      * reads itself, so a simulated fill that a loader takes back (NeoForge fills, then sets the
      * old value) costs at most one extra rules check and one edge check, and sends nothing.
      */
     private void energyChanged() {
         if (this.level != null) {
             this.level.blockEntityChanged(this.worldPosition);
-            if (!this.level.isClientSide() && holdsBaseDraw() != isPowered()) {
+            if (!this.level.isClientSide() && powered() != isPowered()) {
                 this.edgesPending = true;
             }
         }
@@ -991,9 +1052,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
-        Optional<ValueInput> sync = input.child(SYNC_TAG);
-        if (sync.isPresent()) {
-            readSync(sync.get());
+        ValueInput sync = input.child(SYNC_TAG).orElse(null);
+        if (sync != null) {
+            readSync(sync);
             return;
         }
         super.loadAdditional(input);
@@ -1031,7 +1092,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Writes the subclass's own data; the base has written the slots already. The base writes
-     * nothing here.
+     * nothing here. The base keys are reserved, so a subclass must not write them:
+     * {@code slot_count}, {@code energy}, {@code Items} and {@code task_progress} in the save,
+     * and the top-level {@code sync}, which marks an update tag ({@link #loadAdditional}). The
+     * vanilla container keys ({@code CustomName} and the lock) are taken too.
      *
      * @param output where the block entity is saved
      */

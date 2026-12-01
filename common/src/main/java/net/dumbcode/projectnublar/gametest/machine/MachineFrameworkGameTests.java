@@ -106,10 +106,11 @@ import org.jetbrains.annotations.Nullable;
  * {@code updatetagroundtripkeepseveryrenderedfield} (about 80 + 5 ticks) and
  * {@code menuprogressispermille} (100 ticks); 300 for {@code activelookendssixtyticksafterwork}
  * (about 200 + 61 ticks) and 320 for {@code workingmachinesyncsonedgesonly} (about 5 + 200 + 65
- * ticks). The upgrade tests: 20 for those that check in their first tick; 40 for
- * {@code slotandrightclickgivethesametierandlook} and {@code afasterchipdrawsmore}, which wait
- * for the first working tick; 260 for {@code takingtheupgradeoutreturnstobasetier} (about 2 +
- * 200 ticks).
+ * ticks); 60 for {@code anoutagestopsthemachineafterthegrace} (about 10 + 22 ticks) and 260 for
+ * {@code halfpowerrunsathalfspeedandsyncsonedges} (5 + 220 ticks). The upgrade tests: 20 for
+ * those that check in their first tick; 40 for {@code slotandrightclickgivethesametierandlook}
+ * and {@code afasterchipdrawsmore}, which wait for the first working tick; 260 for
+ * {@code takingtheupgradeoutreturnstobasetier} (about 2 + 200 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -171,6 +172,17 @@ public final class MachineFrameworkGameTests {
     private static final int ROUND_TRIP_PROGRESS_TICKS = 80;
     /** The buffer at the start of {@code menuProgressIsPerMille}, in FE. */
     private static final int MENU_TEST_ENERGY_FE = 3_000;
+    /** The cobblestone of {@code halfPowerRunsAtHalfSpeedAndSyncsOnEdges}: more than it uses. */
+    private static final int TRICKLE_INPUT = 4;
+    /**
+     * The ticks that {@code halfPowerRunsAtHalfSpeedAndSyncsOnEdges} feeds half the draw: 2 runs
+     * of 50 paid ticks at one paid tick in 2, with room.
+     */
+    private static final int TRICKLE_TICKS = 220;
+    /** The runs that a half supply finishes in {@link #TRICKLE_TICKS}; a full supply makes 4. */
+    private static final int TRICKLE_RUNS = 2;
+    /** How far before and after the end of the power-stall grace the outage test checks. */
+    private static final int GRACE_MARGIN_TICKS = 2;
     /** The test machine's chip in its definition's upgrade slots, the argument of {@code tier}. */
     private static final int CHIP_UPGRADE = TestMachine.CHIP_UPGRADE;
     /** The test machine's run time with a gold chip, tier 2. */
@@ -1082,6 +1094,91 @@ public final class MachineFrameworkGameTests {
                     "the update tag " + update + " holds the save data key " + key);
         }
         helper.succeed();
+    }
+
+    /**
+     * A real outage: a working machine with one cobblestone, 10 base draws in its buffer and no
+     * supply. In the 18 ticks after the buffer runs dry it stays active, has no {@code NO_POWER},
+     * sends no sync and makes no progress. 22 ticks after, the stall has lasted
+     * {@code POWER_STALL_GRACE_TICKS} (20): the machine is not active, {@code NO_POWER} is set,
+     * and the progress is still 10.
+     */
+    public static void anOutageStopsTheMachineAfterTheGrace(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int grace = MachineBlockEntity.POWER_STALL_GRACE_TICKS;
+        machine.getEnergyStorage().setEnergy(EARLY_PROGRESS_TICKS * baseDraw(helper));
+        fillInput(machine, 1);
+        int[] syncsAtOutage = new int[1];
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, EARLY_PROGRESS_TICKS))
+                .thenExecute(() -> {
+                    assertEnergy(helper, machine, 0, "at " + EARLY_PROGRESS_TICKS
+                            + " progress ticks");
+                    syncsAtOutage[0] = machine.syncsSent();
+                })
+                .thenExecuteAfter(grace - GRACE_MARGIN_TICKS, () -> {
+                    helper.assertTrue(machine.isActive(), "the machine stopped within the grace");
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, false);
+                    assertProgress(helper, machine, EARLY_PROGRESS_TICKS);
+                    helper.assertValueEqual(machine.syncsSent(), syncsAtOutage[0],
+                            "syncs sent within the grace");
+                })
+                .thenExecuteAfter(2 * GRACE_MARGIN_TICKS, () -> {
+                    helper.assertTrue(!machine.isActive(), "the machine works after the grace");
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, true);
+                    assertProgress(helper, machine, EARLY_PROGRESS_TICKS);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A supply below the draw. The machine holds a diamond chip (50-tick runs), 4 cobblestone and
+     * an empty buffer. Each tick a feed fills half its draw through the buffer's {@code fill}, the
+     * lower and the upper half in turn, so two ticks pay one draw. In 220 ticks the machine pays
+     * every second tick and finishes 2 runs, half the 4 of a full supply. From its first working
+     * tick it stays active and powered with no {@code NO_POWER}, and {@code syncsSent()} rises by
+     * at most 3: the start and one per finished run. Without the power-stall grace it flips on
+     * each tick and syncs about every 3 ticks.
+     */
+    public static void halfPowerRunsAtHalfSpeedAndSyncsOnEdges(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        baseDraw(helper);
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
+        int noPower = 1 << MachineIssue.NO_POWER.bit();
+        int[] feeds = new int[1];
+        int[] syncsBefore = new int[1];
+        boolean[] started = new boolean[1];
+        String[] firstFlip = new String[1];
+        helper.onEachTick(() -> {
+            int draw = machine.powerDraw();
+            int half = feeds[0]++ % 2 == 0 ? draw / 2 : draw - draw / 2;
+            machine.getEnergyStorage().fill(half, false);
+            started[0] |= machine.isActive();
+            boolean steady = machine.isActive() && machine.isPowered()
+                    && (machine.issueMask() & noPower) == 0;
+            if (started[0] && !steady && firstFlip[0] == null) {
+                firstFlip[0] = "active " + machine.isActive() + ", powered "
+                        + machine.isPowered() + ", issues " + machine.issueMask();
+            }
+        });
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    syncsBefore[0] = machine.syncsSent();
+                    fillInput(machine, TRICKLE_INPUT);
+                })
+                .thenExecuteAfter(TRICKLE_TICKS, () -> {
+                    assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE,
+                            TRICKLE_RUNS, "the output slot after " + TRICKLE_TICKS
+                                    + " ticks at half power");
+                    helper.assertTrue(firstFlip[0] == null,
+                            "the machine at half power flipped: " + firstFlip[0]);
+                    int rise = machine.syncsSent() - syncsBefore[0];
+                    helper.assertTrue(rise <= 1 + TRICKLE_RUNS, "half power raised the syncs"
+                            + " sent by " + rise + ", not by at most " + (1 + TRICKLE_RUNS));
+                })
+                .thenSucceed();
     }
 
     /**

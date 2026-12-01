@@ -140,6 +140,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("upgradeslotrefusesotheritems", 20),
             machineTest("takingtheupgradeoutreturnstobasetier", 260),
             machineTest("afullinventorydropstheoldupgrade", 20),
+            machineTest("anoutagestopsthemachineafterthegrace", 60),
+            machineTest("halfpowerrunsathalfspeedandsyncsonedges", 260),
             machineTest("apartcelloutsidethefootprintisafullcube", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
