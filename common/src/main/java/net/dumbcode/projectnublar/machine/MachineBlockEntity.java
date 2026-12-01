@@ -199,6 +199,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final float STATE_SOUND_PITCH = 1.0F;
     /** The percent of a whole run, for the "Working NN %" line. */
     private static final int FULL_PERCENT = 100;
+    /** The bits of a hover lines key that hold the shown percent, 0 to 100. */
+    private static final int PERCENT_BITS = 7;
 
     /**
      * What the client does after each sync ({@link #setClientSyncListener}); nothing until the
@@ -244,6 +246,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** True when the next tick must check the edges: a sync, the look or the power flag. */
     private boolean edgesPending;
     private int syncsSent;
+    /** The update tags that this block entity has read; client only, for the hover box. */
+    private int syncsRead;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -682,13 +686,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         lines.accept(getDisplayName());
         int task = firstRunningTask();
         String stateKey = stateKey(this.issueMask, task >= 0);
-        if (MachineIssue.top(this.issueMask) != null) {
-            lines.accept(Component.translatable(stateKey).withColor(FAULT_COLOUR));
-        } else if (task >= 0) {
-            int percent = (int) (progressFraction(task, gameTime, 0.0F) * FULL_PERCENT);
-            lines.accept(Component.translatable(stateKey, percent));
-        } else {
+        if (WORKING_KEY.equals(stateKey)) {
+            lines.accept(Component.translatable(stateKey, runPercent(task, gameTime)));
+        } else if (IDLE_KEY.equals(stateKey)) {
             lines.accept(Component.translatable(stateKey));
+        } else {
+            lines.accept(Component.translatable(stateKey).withColor(FAULT_COLOUR));
         }
         List<UpgradeSlot> upgrades = this.definition.upgrades();
         for (int i = 0; i < upgrades.size(); i++) {
@@ -716,6 +719,26 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             return top.translationKey();
         }
         return running ? WORKING_KEY : IDLE_KEY;
+    }
+
+    /**
+     * Returns the key of the hover lines: the count of update tags read, which changes with every
+     * synced value the lines show (issues, tiers, clocks), with the percent of the "Working NN %"
+     * line in the low bits, which changes with game time. Allocates nothing.
+     *
+     * @param gameTime the client level's game time
+     * @return the key of the lines now
+     */
+    @Override
+    public long hoverLinesKey(long gameTime) {
+        int task = firstRunningTask();
+        int percent = task < 0 ? 0 : runPercent(task, gameTime);
+        return ((long) this.syncsRead << PERCENT_BITS) | percent;
+    }
+
+    /** Returns the whole percent of a task's run that is done at a game time, 0 to 100. */
+    private int runPercent(int task, long gameTime) {
+        return (int) (progressFraction(task, gameTime, 0.0F) * FULL_PERCENT);
     }
 
     /** Returns the index of the first task whose clock runs, or -1 when none runs. */
@@ -1291,6 +1314,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         ValueInput sync = input.child(SYNC_TAG).orElse(null);
         if (sync != null) {
             readSync(sync);
+            this.syncsRead++;
             if (this.level != null && this.level.isClientSide()) {
                 clientSyncListener.accept(this);
             }

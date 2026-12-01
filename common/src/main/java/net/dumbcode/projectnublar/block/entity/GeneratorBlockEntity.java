@@ -55,8 +55,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         implements BalmEnergyStorageProvider, HoverInfoProvider {
     /** The language key of the hover box state of a generator that makes energy, "Burning". */
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
-    /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
-    public static final String ENERGY_KEY = "gui.projectnublar.generator.energy";
     private static final String FUEL_TAG = "fuel";
     private static final int CONTAINER_SIZE = 1;
     private static final int STORED_ENERGY_DATA_INDEX = 0;
@@ -126,24 +124,38 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Gives the hover box lines from what the client has: the block's name; "Burning" while the
-     * creative generator runs or the coal generator's fuel slot (synced) holds fuel, else "Idle";
-     * then the stored energy. The stored energy is the client's own count: the generator ticks on
-     * the client too, and its energy is not in the sync data. The network summary is F1.11's.
+     * Gives the hover box lines from the synced fields: the block's name, then "Burning" while
+     * it is the creative generator or the coal generator's fuel slot holds fuel, else "Idle". The
+     * stored energy is not shown: the update tag holds only the fuel, so the client has no synced
+     * energy value. The energy figure waits for F1.11's generator sync, as does the network
+     * summary.
      *
      * @param lines    takes each line in order
      * @param gameTime the client level's game time; unused
      */
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
-        BlockState state = getBlockState();
-        lines.accept(state.getBlock().getName());
-        boolean burning = state.getBlock() == BlockInit.CREATIVE_GENERATOR.get()
+        lines.accept(getBlockState().getBlock().getName());
+        String state = isBurning() ? BURNING_KEY : MachineBlockEntity.IDLE_KEY;
+        lines.accept(Component.translatable(state));
+    }
+
+    /**
+     * Returns 1 while the generator shows "Burning" and 0 while it shows "Idle": its name does
+     * not change, so the lines change only with that.
+     *
+     * @param gameTime the client level's game time; unused
+     * @return the key of the lines now
+     */
+    @Override
+    public long hoverLinesKey(long gameTime) {
+        return isBurning() ? 1L : 0L;
+    }
+
+    /** Returns true for the creative generator, or while the fuel slot holds fuel. */
+    private boolean isBurning() {
+        return getBlockState().getBlock() == BlockInit.CREATIVE_GENERATOR.get()
                 || !fuelStack.isEmpty();
-        lines.accept(Component.translatable(burning ? BURNING_KEY : MachineBlockEntity.IDLE_KEY));
-        EnergyStorage storage = getEnergyStorage();
-        int stored = storage == null ? 0 : storage.getEnergy();
-        lines.accept(Component.translatable(ENERGY_KEY, stored).withColor(DETAIL_COLOUR));
     }
 
     @Override

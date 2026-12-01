@@ -24,11 +24,9 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 /**
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
- * server's breeding switch and species projection; the end of each client tick counts the machine
- * hover box look ({@link HoverBoxOverlay#clientTick}) and acts on the machine key presses
- * ({@link MachineKeys#clientTick}). FML loads this class on the physical client
+ * server's breeding switch and species projection. FML loads this class on the physical client
  * only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus from
- * the event type, and every event here is a game-bus event.
+ * the event type, and both events here are game-bus events.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */

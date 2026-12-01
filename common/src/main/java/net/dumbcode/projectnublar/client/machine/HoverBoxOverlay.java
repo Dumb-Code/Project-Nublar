@@ -28,7 +28,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Each loader calls {@link #clientTick} at the end of each client tick and draws
  * {@link #extract} as a HUD layer above the crosshair ({@link #LAYER_ID}). The tick counts the
- * look and, while the box shows, asks the target for its lines once; a frame only draws them. The
+ * look and, while the box shows, asks the target for its lines when the box first shows and
+ * again only when the target's {@link HoverInfoProvider#hoverLinesKey} changes; a frame only
+ * draws them. The
  * box draws while {@code hover_box.enabled} is on, no screen is open and the HUD shows. The text
  * starts at the screen centre plus the offset ({@code hover_box.offset_x},
  * {@code hover_box.offset_y}); the frame's border is the padding, and the box moves back from an
@@ -52,14 +54,19 @@ public final class HoverBoxOverlay {
     private static final Consumer<Component> addLine = lines::add;
     /** The width of the widest line, in GUI pixels. */
     private static int textWidth;
+    /** The target's {@link HoverInfoProvider#hoverLinesKey} when it gave {@link #lines}. */
+    private static long linesKey;
 
     private HoverBoxOverlay() {
         throw new AssertionError("No instances");
     }
 
     /**
-     * Counts this tick's look and, when the box shows, takes the target's lines. Call it at the
-     * end of each client tick.
+     * Counts this tick's look. When the box shows, it takes the target's lines if it has none yet
+     * or the target's lines key changed; while the box does not show or a screen is open, it
+     * drops the lines. A new
+     * target starts the count again, so its lines are always its own. Call it at the end of each
+     * client tick.
      *
      * @param minecraft the client
      */
@@ -67,10 +74,20 @@ public final class HoverBoxOverlay {
         ClientLevel level = minecraft.level;
         BlockEntity target = level == null ? null : lookedAt(level, minecraft.hitResult);
         int ticks = look.tick(target == null ? null : target.getBlockPos());
-        lines.clear();
-        if (ticks >= HoverLook.SHOW_AFTER_TICKS && NublarConfig.hoverBoxEnabled()
-                && target instanceof HoverInfoProvider provider) {
-            provider.addHoverLines(addLine, level.getGameTime());
+        // A screen (the language or options screen too) drops the lines, so the box builds them
+        // again, in the language now, when it closes.
+        if (ticks < HoverLook.SHOW_AFTER_TICKS || !NublarConfig.hoverBoxEnabled()
+                || minecraft.gui.screen() != null
+                || !(target instanceof HoverInfoProvider provider)) {
+            lines.clear();
+            return;
+        }
+        long gameTime = level.getGameTime();
+        long key = provider.hoverLinesKey(gameTime);
+        if (lines.isEmpty() || key != linesKey) {
+            lines.clear();
+            provider.addHoverLines(addLine, gameTime);
+            linesKey = key;
             textWidth = widest(minecraft.font);
         }
     }

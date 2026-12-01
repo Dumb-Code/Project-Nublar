@@ -35,9 +35,9 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
  * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
- * test tube, the client handlers of the clientbound payloads, the machine hover box HUD layer and
- * the machine keys. FML loads this class on the physical client only
- * ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that names client classes.
+ * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
+ * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
+ * names client classes.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */

@@ -8,7 +8,8 @@ import net.minecraft.network.chat.Component;
  * that tell its state. Machines and generators give their lines here; feeders (F3.3) and
  * dinosaurs (F2.0) come later.
  * <p>
- * The client asks for the lines once per client tick while the box shows, so an implementation
+ * While the box shows, the client asks {@link #hoverLinesKey} at each client tick and asks for
+ * the lines again only when the key changes, so a steady box builds no text. An implementation
  * reads only the values that the client has: the fields that the server syncs. A line's colour
  * comes from its component's style; a line with no colour draws white. The colours below are the
  * shared ones, so every hover box reads the same. No colour is the only cue: a fault line holds
@@ -33,4 +34,18 @@ public interface HoverInfoProvider {
      *                 synced clock
      */
     void addHoverLines(Consumer<Component> lines, long gameTime);
+
+    /**
+     * Returns a value that changes whenever the lines of {@link #addHoverLines} would change, so
+     * the client builds the lines again only then. It must not allocate or box.
+     * <p>
+     * The default returns {@code gameTime}, so the lines are built at every client tick; an
+     * implementation overrides it to build them less often.
+     *
+     * @param gameTime the client level's game time
+     * @return the key of the lines now
+     */
+    default long hoverLinesKey(long gameTime) {
+        return gameTime;
+    }
 }

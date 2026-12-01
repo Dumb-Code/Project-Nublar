@@ -53,10 +53,8 @@ import net.neoforged.fml.config.ModConfig;
  * entity renderers, the menu screens, the colour layers and gene widgets,
  * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
  * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
- * clientbound payloads, the disconnect hook that forgets the server's recipes, breeding switch
- * and species projection, the machine hover box (its HUD element and its client tick), and the
- * machine keys (their category, the keys and their client tick). It is the one class of the
- * Fabric module that names client classes.
+ * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
+ * and species projection. It is the one class of the Fabric module that names client classes.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
