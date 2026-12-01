@@ -14,28 +14,16 @@ Rules:
 - Before you write or review Java in this repo, read `docs/java-best-practices.md` and apply it to all new and changed code. If the checkout has no such file (an older branch), read it with `git show m0.p2/port-26.2:docs/java-best-practices.md`.
 - Put that path, and the rule to apply it, in every subagent prompt that writes or reviews Java.
 
-## Animations
+## Animations, art and GUI
 
-- Never write code, tests, plan rules or questions for an animation clip that does not exist; check the clip files first (`common/src/main/resources/assets/projectnublar/geckolib/animations/entity/<species>.animation.json`).
-- Blockbench 5.2.2 runs the GeckoLib plugin "GeckoLib Models & Animations" 4.2.5 (since 2026-11-03). It opens the mod's `post: {vector}` clip keys and exports them again with no change.
-
-## Art assets
-
-- Agents make only GUI sprites (D310), effect art (D330), joint-fix mock-ups on model copies (D332, into the mod only after the lead approves) and clips the lead gives them row by row (D331). Effect art is particle sprites, footprints, species texture overlays, and crops or recolours of existing art. Never make significant new art from scratch (models, item and block textures, new screen art) unasked. The Art list's "Agent makes it" rows plus the rows the lead assigns are the full list.
+- The full rules are in `.claude/rules/` (`animations.md`, `art-assets.md`, `gui.md`). They load when a file they cover is read. Read them first when you plan or ask about this work with no such file open.
+- Always: never write code, tests, plan rules or questions for an animation clip that does not exist, and never make significant new art from scratch unasked.
 
 ## Concept renders and tool claims
 
 - Before a concept render, read the plan's values for that effect (`docs/plan/engineering-backlog.md`, `docs/plan/art-list.md`) and use them. Never invent a size, a spacing or a direction. If the plan gives no value, say that the value is a guess.
 - Before you say what a tool can or cannot do, check the local setup and the tool's documentation.
 - Existing art stays as real pixels: draw the mod's models, textures and screens from their files with code. A generated image redraws the art, so never say that it uses the real art.
-
-## GUI design (nublar-gui)
-
-- Screens in `nublar-gui` are in-game Minecraft screens drawn in Java (`GuiGraphicsExtractor`, `AbstractWidget`), not HTML. From the `ui-ux-pro-max` skill, take palette, contrast, visual hierarchy, spacing and widget-state guidance (hover, focus, disabled). Ignore its web fonts, CSS and framework code.
-- Sizes are in GUI pixels. A layout must still fit at every GUI scale and in a small window.
-- Text uses the vanilla `Font`. Colours are ARGB ints (`ARGB` helpers).
-- Backgrounds, buttons and handles are sprites drawn with `blitSprite`. A new look needs a sprite texture, not code-drawn shapes.
-- Keep narration (`NarrationElementOutput`) working on every new widget. It is the screen-reader path.
 
 ## Packages
 
