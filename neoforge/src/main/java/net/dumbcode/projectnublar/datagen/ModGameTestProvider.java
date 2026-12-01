@@ -104,6 +104,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("everyspecieshasablockforitspiecesonly", 20),
             fossilTest("silktouchdropstheorewithitsstate", 20),
             fossilTest("aminedoregivesitsfossil", 20),
+            fossilTest("afossiltubeshowsspeciespercentandstate", 20),
+            fossilTest("anambertubehidesitsspecies", 20),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),

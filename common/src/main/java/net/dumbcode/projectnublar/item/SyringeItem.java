@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.item;
 
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
@@ -32,6 +33,7 @@ public class SyringeItem extends DNADataItem {
                     player.getInventory().add(embryoStack);
                 } else {
                     DNAData dnaData = new DNAData();
+                    dnaData.setSource(DnaSource.SYRINGE);
                     dnaData.setEntityType(target.getType());
                     dnaData.setDnaPercentage(NublarMath.round(RandomSource.create().nextDouble(), 2));
                     if (target instanceof Parrot parrot) {

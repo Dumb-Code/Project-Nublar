@@ -100,6 +100,10 @@ public final class GameTestInit {
                 () -> FossilGameTests::silkTouchDropsTheOreWithItsState);
         TEST_FUNCTIONS.register("aminedoregivesitsfossil",
                 () -> FossilGameTests::aMinedOreGivesItsFossil);
+        TEST_FUNCTIONS.register("afossiltubeshowsspeciespercentandstate",
+                () -> FossilGameTests::aFossilTubeShowsSpeciesPercentAndState);
+        TEST_FUNCTIONS.register("anambertubehidesitsspecies",
+                () -> FossilGameTests::anAmberTubeHidesItsSpecies);
     }
 
     private GameTestInit() {

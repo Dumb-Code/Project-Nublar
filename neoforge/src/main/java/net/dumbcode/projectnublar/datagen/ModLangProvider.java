@@ -62,6 +62,11 @@ public class ModLangProvider extends LanguageProvider {
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
+        add("tooltip.projectnublar.dna_percent", "%s%% DNA");
+        add("dna_state.projectnublar.unidentified", "Unidentified");
+        add("dna_state.projectnublar.identified", "Identified");
+        add("dna_state.projectnublar.full", "Full");
+        add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
         add("container." + Constants.MODID + ".processor", "Fossil Processor");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");

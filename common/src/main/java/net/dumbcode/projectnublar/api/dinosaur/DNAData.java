@@ -3,11 +3,14 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -27,10 +30,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.fish.TropicalFish;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A single DNA sample: source entity type (plus optional variant), DNA percentage, originating
- * fossil piece/quality, and embryo flag.
+ * fossil piece and quality, embryo flag, biome group, sample source and state.
  *
  * <p>Items carry it as the {@link DataComponentInit#DNA_DATA} component, saved through
  * {@link #CODEC}; a storage drive holds one per storage key in {@link DiskStorage}. Every key name
@@ -45,6 +49,9 @@ public class DNAData {
     private static final String FOSSIL_PIECE_KEY = "fossilPiece";
     private static final String QUALITY_KEY = "quality";
     private static final String IS_EMBRYO_KEY = "isEmbryo";
+    private static final String BIOME_GROUP_KEY = "biomeGroup";
+    private static final String SOURCE_KEY = "source";
+    private static final String STATE_KEY = "state";
 
     private static final String QUALITY_TRANSLATION_PREFIX = "quality.";
     private static final String TROPICAL_TOOLTIP_KEY = "tooltip." + Constants.MODID + ".tropical";
@@ -72,7 +79,13 @@ public class DNAData {
             Codec.STRING.optionalFieldOf(VARIANT_KEY).forGetter(data -> Optional.ofNullable(data.variant)),
             Codec.STRING.optionalFieldOf(FOSSIL_PIECE_KEY).forGetter(data -> Optional.ofNullable(data.fossilPiece).map(FossilPiece::getSerializedName)),
             Codec.STRING.optionalFieldOf(QUALITY_KEY).forGetter(data -> Optional.ofNullable(data.quality).map(Quality::getName)),
-            Codec.BOOL.optionalFieldOf(IS_EMBRYO_KEY, false).forGetter(data -> data.isEmbryo)
+            Codec.BOOL.optionalFieldOf(IS_EMBRYO_KEY, false).forGetter(data -> data.isEmbryo),
+            Codec.STRING.optionalFieldOf(BIOME_GROUP_KEY).forGetter(data ->
+                    Optional.ofNullable(data.biomeGroup).map(BiomeGroup::getSerializedName)),
+            Codec.STRING.optionalFieldOf(SOURCE_KEY).forGetter(data ->
+                    Optional.ofNullable(data.source).map(DnaSource::getSerializedName)),
+            Codec.STRING.optionalFieldOf(STATE_KEY, DnaState.IDENTIFIED.getSerializedName())
+                    .forGetter(data -> data.state.getSerializedName())
     ).apply(instance, DNAData::decoded));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
@@ -86,6 +99,9 @@ public class DNAData {
     private FossilPiece fossilPiece;
     private Quality quality;
     private boolean isEmbryo;
+    private @Nullable BiomeGroup biomeGroup;
+    private @Nullable DnaSource source;
+    private DnaState state = DnaState.IDENTIFIED;
     /** Tropical-fish pattern/base colors; BLACK doubles as the "not a tropical fish" sentinel. */
     private DyeColor tFish1 = DyeColor.BLACK;
     private DyeColor tFish2 = DyeColor.BLACK;
@@ -95,7 +111,9 @@ public class DNAData {
 
     /** Builds a sample from the fields {@link #CODEC} read, resolving the names as 1.20.1's loadFromNBT did. */
     private static DNAData decoded(int version, EntityType<?> entityType, double dnaPercentage, Optional<String> variant,
-                                   Optional<String> fossilPiece, Optional<String> quality, boolean isEmbryo) {
+                                   Optional<String> fossilPiece, Optional<String> quality,
+                                   boolean isEmbryo, Optional<String> biomeGroup,
+                                   Optional<String> source, String state) {
         DNAData data = new DNAData();
         data.version = version;
         data.entityType = entityType;
@@ -104,6 +122,9 @@ public class DNAData {
         data.fossilPiece = fossilPiece.map(FossilPiece::byName).orElse(null);
         data.quality = quality.map(Quality::byName).orElse(null);
         data.isEmbryo = isEmbryo;
+        data.biomeGroup = biomeGroup.map(BiomeGroup::byName).orElse(null);
+        data.source = source.map(DnaSource::byName).orElse(null);
+        data.state = DnaState.byName(state);
         return data;
     }
 
@@ -172,6 +193,36 @@ public class DNAData {
         this.quality = quality;
     }
 
+    /** Returns the biome group of origin, when known. */
+    public @Nullable BiomeGroup getBiomeGroup() {
+        return biomeGroup;
+    }
+
+    /** Records the biome group of origin, or clears it with null. */
+    public void setBiomeGroup(@Nullable BiomeGroup biomeGroup) {
+        this.biomeGroup = biomeGroup;
+    }
+
+    /** Returns the source of the sample, when known. */
+    public @Nullable DnaSource getSource() {
+        return source;
+    }
+
+    /** Records the source of the sample, or clears it with null. */
+    public void setSource(@Nullable DnaSource source) {
+        this.source = source;
+    }
+
+    /** Returns the sample's current identification or synthesis state. */
+    public DnaState getState() {
+        return state;
+    }
+
+    /** Records the sample's identification or synthesis state. */
+    public void setState(DnaState state) {
+        this.state = Objects.requireNonNull(state);
+    }
+
     public String getNameSpace() {
         return BuiltInRegistries.ENTITY_TYPE.getKey(entityType).getNamespace();
     }
@@ -184,28 +235,31 @@ public class DNAData {
         return createStorageKey(entityType, variant);
     }
 
-    /** Adds the sample's type, DNA, quality, variant and tropical-fish lines to the item tooltip. */
+    /** Adds sample labels in display order, hiding species details until identification. */
     public static void createTooltip(ItemStack stack, Consumer<Component> tooltip) {
         // read only: component values are shared between stack copies
         DNAData dnaData = stack.get(DataComponentInit.DNA_DATA.get());
-        if (dnaData != null) {
-            tooltip.accept(dnaData.getFormattedType());
-            if (dnaData.getDnaPercentage() != 0) {
-                tooltip.accept(dnaData.getFormattedDNA());
-            }
-            if (dnaData.getQuality() != null) {
-                tooltip.accept(
-                        Component.translatable(
-                                QUALITY_TRANSLATION_PREFIX
-                                        + Constants.MODID
-                                        + "."
-                                        + dnaData.getQuality().getName()));
-            }
-            if (dnaData.variant != null) {
+        if (dnaData == null) {
+            return;
+        }
+        boolean identified = dnaData.state != DnaState.UNIDENTIFIED;
+        tooltip.accept(identified ? dnaData.getFormattedType()
+                : Component.translatable("tooltip.projectnublar.unknown_species"));
+        if (dnaData.getDnaPercentage() > 0) {
+            tooltip.accept(dnaData.getFormattedDNA());
+        }
+        if (dnaData.quality != null) {
+            tooltip.accept(Component.translatable(QUALITY_TRANSLATION_PREFIX + Constants.MODID
+                    + "." + dnaData.quality.getName()));
+        }
+        if (identified) {
+            if (dnaData.variant != null && !dnaData.variant.isBlank()) {
                 tooltip.accept(Component.literal(ProjectNublar.checkReplace(dnaData.variant)));
             }
             dnaData.addTFishTT(tooltip);
         }
+        tooltip.accept(Component.translatable("dna_state.projectnublar."
+                + dnaData.state.getSerializedName()));
     }
 
     /** Adds the tropical-fish colour line when the sample came from a tropical fish. */
@@ -219,6 +273,7 @@ public class DNAData {
         }
     }
 
+    /** Combines matching samples and keeps the first sample's origin and state. */
     public static DNAData combineDNA(DNAData dna1, DNAData dna2) {
         DNAData dnaData = new DNAData();
         if (dna1.getStorageName().equals(dna2.getStorageName())) {
@@ -227,12 +282,16 @@ public class DNAData {
             dnaData.setVariant(dna1.getVariant());
             dnaData.setFossilPiece(dna1.getFossilPiece());
             dnaData.setQuality(dna1.getQuality());
+            dnaData.setBiomeGroup(dna1.biomeGroup);
+            dnaData.setSource(dna1.source);
+            dnaData.setState(dna1.state);
             dnaData.setEmbryo(false);
             return dnaData;
         }
         return null;
     }
 
+    /** Returns the species label with its variant prefix when applicable. */
     public MutableComponent getFormattedType() {
         String localVariant = "";
         if (getVariant() != null) {
@@ -242,11 +301,21 @@ public class DNAData {
                 localVariant = ProjectNublar.checkReplace(Identifier.parse(variant).getPath());
             }
         }
-        return Component.literal(localVariant + getEntityType().getDescription().getString());
+        var species = getEntityType().getDescription();
+        return localVariant.isEmpty() ? species.copy()
+                : Component.literal(localVariant).append(species);
     }
 
+    /** Formats a DNA fraction as a percentage with up to two decimal places. */
+    public static String percentText(double fraction) {
+        return BigDecimal.valueOf(fraction).movePointRight(2).setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros().toPlainString();
+    }
+
+    /** Returns the translated DNA percentage label. */
     public MutableComponent getFormattedDNA() {
-        return Component.literal(Mth.floor(getDnaPercentage() * 100) + "% DNA");
+        return Component.translatable("tooltip.projectnublar.dna_percent",
+                percentText(getDnaPercentage()));
     }
 
     public MutableComponent getFormattedDNANoDescriptor() {
@@ -310,6 +379,9 @@ public class DNAData {
         data.fossilPiece = fossilPiece;
         data.quality = quality;
         data.isEmbryo = isEmbryo;
+        data.biomeGroup = biomeGroup;
+        data.source = source;
+        data.state = state;
         return data;
     }
 
@@ -335,11 +407,15 @@ public class DNAData {
                 && Objects.equals(variant, other.variant)
                 && Objects.equals(fossilPiece, other.fossilPiece)
                 && quality == other.quality
+                && biomeGroup == other.biomeGroup
+                && source == other.source
+                && state == other.state
                 && isEmbryo == other.isEmbryo;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(entityType, dnaPercentage, variant, fossilPiece, quality, isEmbryo);
+        return Objects.hash(entityType, dnaPercentage, variant, fossilPiece, quality, isEmbryo,
+                biomeGroup, source, state);
     }
 }

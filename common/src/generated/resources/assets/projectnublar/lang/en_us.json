@@ -44,6 +44,9 @@
   "container.projectnublar.processor": "Fossil Processor",
   "container.projectnublar.sequencer": "Sequencer",
   "dna_percentage.projectnublar": "DNA Percentage: %1$s",
+  "dna_state.projectnublar.full": "Full",
+  "dna_state.projectnublar.identified": "Identified",
+  "dna_state.projectnublar.unidentified": "Unidentified",
   "entity.projectnublar.brachiosaurus": "Brachiosaurus",
   "entity.projectnublar.dilophosaurus": "Dilophosaurus",
   "entity.projectnublar.dinosaur_part_entity": "Dinosaur Part Entity",
@@ -86,6 +89,7 @@
   "item.projectnublar.syringe": "Syringe",
   "item.projectnublar.test_tube": "Test Tube",
   "item.projectnublar.test_tube2": "%s Test Tube",
+  "item.projectnublar.test_tube_unidentified": "Unidentified Test Tube",
   "item.projectnublar.unincubated_egg": "Unincubated Egg",
   "item.projectnublar.warm_bulb": "Warm Bulb",
   "item.projectnublar.warmer_bulb": "Warmer Bulb",
@@ -118,5 +122,6 @@
   "quality.projectnublar.fragmented": "Fragmented",
   "quality.projectnublar.poor": "Poor",
   "quality.projectnublar.pristine": "Pristine",
+  "tooltip.projectnublar.dna_percent": "%s%% DNA",
   "tooltip.projectnublar.unknown_species": "Unknown species"
 }

@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
@@ -201,6 +204,52 @@ public final class FossilGameTests {
                         && dna.getFossilPiece() == FossilPiece.VELOCIRAPTOR_SKULL
                         && dna.getQuality() == Quality.PRISTINE,
                 "Expected a pristine Velociraptor skull, got " + drop);
+        helper.succeed();
+    }
+
+    /** Checks the species, decimal percentage and identification state on a fossil tube. */
+    public static void aFossilTubeShowsSpeciesPercentAndState(GameTestHelper helper) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
+        sample.setDnaPercentage(0.345);
+        sample.setSource(DnaSource.FOSSIL);
+        sample.setState(DnaState.IDENTIFIED);
+        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        sample.saveTo(tube);
+        var lines = tube.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        String species = EntityInit.TYRANNOSAURUS_REX.get().getDescription().getString();
+        helper.assertTrue(lines.size() == 4 && lines.get(1).getString().equals(species)
+                        && lines.get(2).equals(Component.translatable(
+                                "tooltip.projectnublar.dna_percent", "34.5"))
+                        && lines.get(3).equals(Component.translatable(
+                                "dna_state.projectnublar.identified")),
+                "Unexpected fossil tube tooltip " + lines);
+        helper.succeed();
+    }
+
+    /** Checks that even a species-bearing variant cannot reveal an unidentified amber sample. */
+    public static void anAmberTubeHidesItsSpecies(GameTestHelper helper) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(EntityInit.VELOCIRAPTOR.get());
+        sample.setVariant("velociraptor");
+        sample.setDnaPercentage(0.5175);
+        sample.setSource(DnaSource.AMBER);
+        sample.setState(DnaState.UNIDENTIFIED);
+        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        sample.saveTo(tube);
+        var name = Component.translatable("item.projectnublar.test_tube_unidentified");
+        var lines = tube.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        helper.assertTrue(tube.getHoverName().equals(name) && lines.size() == 4
+                        && lines.getFirst().getString().equals(name.getString())
+                        && lines.get(1).equals(Component.translatable(
+                                "tooltip.projectnublar.unknown_species"))
+                        && lines.get(2).equals(Component.translatable(
+                                "tooltip.projectnublar.dna_percent", "51.75"))
+                        && lines.get(3).equals(Component.translatable(
+                                "dna_state.projectnublar.unidentified")),
+                "Unexpected unidentified tube name or tooltip " + lines);
         helper.succeed();
     }
 
