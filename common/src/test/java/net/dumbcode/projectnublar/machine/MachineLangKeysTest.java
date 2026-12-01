@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
+import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import org.junit.jupiter.api.Test;
 

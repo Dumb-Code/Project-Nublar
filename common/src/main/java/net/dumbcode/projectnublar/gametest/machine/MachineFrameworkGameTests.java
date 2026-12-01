@@ -94,9 +94,10 @@ import org.jetbrains.annotations.Nullable;
  * environment, as the machine tests in {@code MachineGameTests} do; only
  * {@code tabslinkmachinesofonenetwork} and {@code alockedmachinetabkeepstheopenmenu} have an
  * environment of their own each, because they set a static lookup, and
- * {@code turbofinisheseachjobintwentyticks}, because it turns the static turbo on. The first
- * stage of {@code machinechainsmoke} ({@link #frameworkChainStage}) is here too; that test has an
- * environment of its own for the same reason. {@code GameTestInit} registers
+ * {@code turbofinisheseachjobintwentyticks}, because it uses the static turbo: its environment
+ * ({@link TurboTestEnvironment}) turns turbo on for the batch and off at the batch's end. The
+ * first stage of {@code machinechainsmoke} ({@link #frameworkChainStage}) is here too; that test
+ * has a turbo environment of its own for the same reason. {@code GameTestInit} registers
  * the bodies, and {@code ModGameTestProvider} writes their test instances. Run one test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
  * <p>
@@ -1845,39 +1846,41 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
-     * Turbo (T11): {@code /projectnublar machine turbo on}, run through the server's command
-     * dispatcher by a level 2 source, turns turbo on. A powered test machine with one cobblestone
-     * and no chip (a 200-tick run without turbo) then has 19 progress ticks and no stone at tick
-     * 19, and its stone at tick 20. {@code turbo off} then turns turbo off.
+     * Turbo (T11): {@code /projectnublar machine turbo off}, then {@code turbo on}, run through the
+     * server's command dispatcher by a level 2 source, turn turbo off and on. A powered test
+     * machine with one cobblestone and no chip (a 200-tick run without turbo) then has 19 progress
+     * ticks and no stone at tick 19, and its stone at tick 20. {@code turbo off} then turns turbo
+     * off.
      * <p>
-     * It runs in an environment of its own, because turbo is one static switch; it turns turbo
-     * off also when a step fails.
+     * It runs in a turbo environment of its own ({@link TurboTestEnvironment}), because turbo is
+     * one static switch: turbo is on when the test starts, and the batch's end turns it off also
+     * when the test fails or times out.
      */
     public static void turboFinishesEachJobInTwentyTicks(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
         TestMachineBlockEntity machine = assemble(helper, master);
         CommandSourceStack source = commandSource(helper, master.south(START_BLOCKS),
                 LevelBasedPermissionSet.GAMEMASTER);
-        runRestoringTurbo(() -> {
-            runCommand(helper, source, "projectnublar machine turbo on");
-            helper.assertTrue(MachineTurbo.isOn(), "turbo is off after turbo on");
-        });
+        runCommand(helper, source, "projectnublar machine turbo off");
+        helper.assertTrue(!MachineTurbo.isOn(), "turbo is on after turbo off");
+        runCommand(helper, source, "projectnublar machine turbo on");
+        helper.assertTrue(MachineTurbo.isOn(), "turbo is off after turbo on");
         machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
         fillInput(machine, 1);
 
-        helper.runAtTickTime(TURBO_RUN_TICKS - 1, () -> runRestoringTurbo(() -> {
+        helper.runAtTickTime(TURBO_RUN_TICKS - 1, () -> {
             assertProgress(helper, machine, TURBO_RUN_TICKS - 1);
             helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
                     "the output slot holds " + machine.getItem(TestMachine.SLOT_OUTPUT)
                             + " at tick " + (TURBO_RUN_TICKS - 1));
-        }));
-        helper.runAtTickTime(TURBO_RUN_TICKS, () -> runRestoringTurbo(() -> {
+        });
+        helper.runAtTickTime(TURBO_RUN_TICKS, () -> {
             assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
                     "the output slot at tick " + TURBO_RUN_TICKS);
             runCommand(helper, source, "projectnublar machine turbo off");
             helper.assertTrue(!MachineTurbo.isOn(), "turbo is on after turbo off");
             helper.succeed();
-        }));
+        });
     }
 
     /**
@@ -1916,9 +1919,9 @@ public final class MachineFrameworkGameTests {
      * hopper holds the 2 stone: then turbo goes off and {@code next} runs. About 56 ticks: 2 jobs
      * of 20 ticks plus a hopper wait of 8 ticks for each stone.
      * <p>
-     * Turbo is one static switch, so the chain test runs in an environment of its own. A failed
-     * per-tick check turns turbo off; a stage that times out leaves it on until the next server
-     * start.
+     * Turbo is one static switch, so the chain test runs in a turbo environment of its own
+     * ({@link TurboTestEnvironment}); the batch's end turns turbo off also when the stage fails or
+     * times out.
      *
      * @param helper the chain test's helper
      * @param next   the rest of the chain, run once this stage has passed; it runs in a step of
@@ -1934,7 +1937,7 @@ public final class MachineFrameworkGameTests {
         JobWatch jobs = new JobWatch(machine.tasks().getFirst());
         MachineTurbo.set(true);
 
-        helper.onEachTick(() -> runRestoringTurbo(() -> jobs.check(helper)));
+        helper.onEachTick(() -> jobs.check(helper));
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     helper.assertValueEqual(jobs.finished(), CHAIN_JOBS,
@@ -2003,19 +2006,6 @@ public final class MachineFrameworkGameTests {
         }
         throw helper.assertionException(Component.literal("/" + command + " ran for a source "
                 + source.permissions() + " and gave " + result));
-    }
-
-    /**
-     * Runs a step of a turbo test; when it fails, it turns turbo off first, so turbo does not
-     * outlive the test.
-     */
-    private static void runRestoringTurbo(Runnable step) {
-        try {
-            step.run();
-        } catch (RuntimeException | Error failure) {
-            MachineTurbo.set(false);
-            throw failure;
-        }
     }
 
     /**

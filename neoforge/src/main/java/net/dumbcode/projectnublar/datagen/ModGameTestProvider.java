@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
@@ -62,6 +63,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /** The empty environment of {@code scalefollowsgrowthstage}; its own batch, nothing else. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> SCALE_SWITCH =
             environment("scale_switch");
+
+    /**
+     * The environments of the tests that use the static machine turbo: turbo is on for their
+     * batch and off at its end, also when a test fails or times out ({@link TurboTestEnvironment}).
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
+            Set.of(environment("machinechainsmoke"),
+                    environment("turbofinisheseachjobintwentyticks"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -180,14 +189,25 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         return "Project Nublar GameTests";
     }
 
-    /** Registers each mod environment the tests name as an empty {@code minecraft:all_of}. */
+    /**
+     * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
+     * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
+     * ({@code projectnublar:machine_turbo}).
+     */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
                 .map(TestEntry::environment)
                 .filter(key -> key.identifier().getNamespace().equals(Constants.MODID))
                 .distinct()
-                .forEach(key -> context.register(key,
-                        new TestEnvironmentDefinition.AllOf(List.of())));
+                .forEach(key -> context.register(key, environmentFor(key)));
+    }
+
+    private static TestEnvironmentDefinition<?> environmentFor(
+            ResourceKey<TestEnvironmentDefinition<?>> key) {
+        if (TURBO_ENVIRONMENTS.contains(key)) {
+            return new TurboTestEnvironment();
+        }
+        return new TestEnvironmentDefinition.AllOf(List.of());
     }
 
     /**

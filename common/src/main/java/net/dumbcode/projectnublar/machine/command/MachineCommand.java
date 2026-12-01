@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.machine;
+package net.dumbcode.projectnublar.machine.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -10,6 +10,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
+import net.dumbcode.projectnublar.machine.MachinePartItem;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -28,7 +34,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The tester commands of the machine framework (T11), all under {@code /projectnublar machine}
- * and all for permission level 2 (game masters):
+ * and all for permission level 2 (game masters; the requirement sits on {@code machine}, so a
+ * later {@code /projectnublar} subcommand of another package keeps its own):
  * <ul>
  * <li>{@code turbo on|off}: turns {@link MachineTurbo} on or off; the answer names the new
  * state.</li>
@@ -76,8 +83,8 @@ public final class MachineCommand {
      */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(Constants.MODID)
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("machine")
+                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(Commands.literal("turbo")
                                 .then(Commands.literal("on")
                                         .executes(context -> setTurbo(context, true)))

@@ -44,11 +44,15 @@ public final class TestMachineInit {
         throw new AssertionError("No instances");
     }
 
-    /** Hands the test machine's registers to the loader; {@code ProjectNublar.init()} calls it. */
+    /**
+     * Hands the test machine's registers and the turbo test environment type
+     * ({@link TurboTestEnvironment}) to the loader; {@code ProjectNublar.init()} calls it.
+     */
     public static void loadClass() {
         BLOCKS.register();
         ITEMS.register();
         BLOCK_ENTITIES.register();
         MENUS.register();
+        TurboTestEnvironment.TYPES.register();
     }
 }

@@ -7,7 +7,7 @@ package net.dumbcode.projectnublar.machine;
  * switch lives in memory only and is not saved. Each loader turns it off at every server start
  * (NeoForge {@code ServerStartingEvent}, Fabric {@code ServerLifecycleEvents.SERVER_STARTING}),
  * so turbo turned on in one world of a game does not carry into the next world. The tester turns
- * it on and off with {@code /projectnublar machine turbo on|off} ({@link MachineCommand}).
+ * it on and off with {@code /projectnublar machine turbo on|off} ({@code MachineCommand}).
  * <p>
  * Game-thread only.
  */
