@@ -61,7 +61,11 @@ public class MachineBlock extends BaseEntityBlock {
     /** The placed parts, one bit per part index; part 0 places the machine, so bit 0 is set. */
     public static final IntegerProperty PARTS =
             IntegerProperty.create("parts", 1, (1 << MachineDefinition.MAX_PARTS) - 1);
-    /** True while the block entity renderer draws the machine; false when the block model does. */
+    /**
+     * True while the block entity renderer draws the machine; false when the block model does.
+     * The master's block entity sets it, only on its edges: true while the machine is unfinished,
+     * while it works and for {@code MachineBlockEntity.ACTIVE_LOOK_TICKS} after its work stops.
+     */
     public static final BooleanProperty ANIMATED = BooleanProperty.create("animated");
     /** The message that names the part a player must place first; its argument is the part. */
     public static final String PART_FIRST_KEY = "message.projectnublar.machine.part_first";

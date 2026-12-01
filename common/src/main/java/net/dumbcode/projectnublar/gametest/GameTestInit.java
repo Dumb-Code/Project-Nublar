@@ -139,6 +139,18 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::emptyMachineRunsNoLookup);
         TEST_FUNCTIONS.register("outputfullstopsthemachine",
                 () -> MachineFrameworkGameTests::outputFullStopsTheMachine);
+        TEST_FUNCTIONS.register("idlemachinesendsnopacketsandusesthestaticmodel",
+                () -> MachineFrameworkGameTests::idleMachineSendsNoPacketsAndUsesTheStaticModel);
+        TEST_FUNCTIONS.register("workingmachinesyncsonedgesonly",
+                () -> MachineFrameworkGameTests::workingMachineSyncsOnEdgesOnly);
+        TEST_FUNCTIONS.register("activelookendssixtyticksafterwork",
+                () -> MachineFrameworkGameTests::activeLookEndsSixtyTicksAfterWork);
+        TEST_FUNCTIONS.register("updatetagroundtripkeepseveryrenderedfield",
+                () -> MachineFrameworkGameTests::updateTagRoundTripKeepsEveryRenderedField);
+        TEST_FUNCTIONS.register("menuprogressispermille",
+                () -> MachineFrameworkGameTests::menuProgressIsPerMille);
+        TEST_FUNCTIONS.register("updatetagholdsnoslots",
+                () -> MachineFrameworkGameTests::updateTagHoldsNoSlots);
     }
 
     private GameTestInit() {

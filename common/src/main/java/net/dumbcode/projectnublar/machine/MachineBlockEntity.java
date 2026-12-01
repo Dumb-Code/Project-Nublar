@@ -5,8 +5,10 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -19,24 +21,31 @@ import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.machine.rule.MachineProgress;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.machine.rule.RunCost;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
@@ -64,37 +73,87 @@ import org.jetbrains.annotations.Nullable;
  * <b>Work loop.</b> The machine's jobs are its {@link MachineTask}s ({@link #createTasks}). The
  * server ticks the master ({@link #serverTick}): it checks the rules (each task's
  * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change or a power
- * event ({@link #markRulesDirty}), and it returns at once when nothing is dirty and no task runs,
- * so an idle machine costs two field reads per tick. While a task runs, each tick takes
- * {@link #powerDraw} from the buffer and advances every running task by one tick; a buffer that
- * holds less sets {@code NO_POWER} and advances nothing, and the runs keep their progress.
+ * event ({@link #markRulesDirty}), and it returns at once when nothing is dirty, no task runs and
+ * no sync or look change is pending, so an idle machine costs three field reads per tick. While a
+ * task runs, each tick takes {@link #powerDraw} from the buffer and advances every running task by
+ * one tick; a buffer that holds less sets {@code NO_POWER} and advances nothing, and the runs keep
+ * their progress.
+ * <p>
+ * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
+ * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works and for
+ * {@link #ACTIVE_LOOK_TICKS} after its work stops; the block entity renderer draws it then, and
+ * the block model at all other times. The update tag ({@link #writeSync}) holds the flags
+ * ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue mask, the upgrade tiers and one
+ * {@link RunClock} per task, and no save data. The server sends it only on an edge: work starts or
+ * stops, a run ends or changes its run time, the power flag, an issue or a tier changes, or a slot
+ * that shows in the world ({@link #slotShowsInWorld}) changes. The changes of
+ * {@link #SYNC_DELAY_TICKS} ticks go out as one block update ({@link #markSyncDirty}). The client
+ * works out the progress from the clock and its game time ({@link #progressFraction}). An open
+ * menu gets the values that its screen shows through {@link #menuData}. The server decides every
+ * edge from the values it reads, never from a count of change callbacks.
  * <p>
  * Game-thread only, as every block entity.
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
         BalmEnergyStorageProvider, BalmFluidTankProvider {
+    /** The flag bit of a machine that works: a task advanced at the last tick. */
+    public static final int FLAG_ACTIVE = 1;
+    /** The flag bit of a machine whose buffer holds at least one tick of the base draw. */
+    public static final int FLAG_POWERED = 2;
+    /** The most ticks between a sync-worthy change and the block update that sends it. */
+    public static final int SYNC_DELAY_TICKS = 2;
+    /** The ticks that a machine keeps its working look ({@code ANIMATED}) after work stops. */
+    public static final int ACTIVE_LOOK_TICKS = 60;
+
     /** The save key of the slot count, a frozen save contract. */
     private static final String SLOT_COUNT_TAG = "slot_count";
     /** The save key of the stored energy in FE, a frozen save contract. */
     private static final String ENERGY_TAG = "energy";
     /** The save key of the tasks' progress ticks, in task order, a frozen save contract. */
     private static final String PROGRESS_TAG = "task_progress";
+    /** The update tag key of the sync data; a save never has it. */
+    private static final String SYNC_TAG = "sync";
+    /** The sync key of the flags. */
+    private static final String FLAGS_TAG = "flags";
+    /** The sync key of the issue mask. */
+    private static final String ISSUES_TAG = "issues";
+    /** The sync key of the upgrade tiers, in the order of the definition's upgrade slots. */
+    private static final String TIERS_TAG = "tiers";
+    /** The sync key of the task clocks, in task order. */
+    private static final String CLOCKS_TAG = "clocks";
     /** The save form of a machine with no task progress. */
     private static final int[] NO_PROGRESS = new int[0];
+    /** The sync form of a machine with no upgrade tiers. */
+    private static final int[] NO_TIERS = new int[0];
     /** The issue mask bit of {@code NO_POWER}, which the base sets and clears itself. */
     private static final int NO_POWER_BIT = 1 << MachineIssue.NO_POWER.bit();
     /** A saved slot index is an unsigned byte, so a save holds at most this many slots. */
     private static final int MAX_SAVED_SLOTS = 256;
     /** The number of block faces; {@code Direction.get3DDataValue()} counts them from 0. */
     private static final int FACES = 6;
+    /** The game time of no pending sync. */
+    private static final long NO_SYNC_DUE = Long.MAX_VALUE;
+    /** The game time of the last work of a machine that has not worked since it loaded. */
+    private static final long NEVER_WORKED = Long.MIN_VALUE;
+    /**
+     * The flags of an {@code ANIMATED} change: tell clients only. Neighbours and shapes do not
+     * depend on the look.
+     */
+    private static final int ANIMATED_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private final MachineDefinition definition;
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
-    private final ContainerData menuData = new SimpleContainerData(MachineMenu.DATA_FIRST_TASK);
+    private final ContainerData menuData = new MenuData();
     private final DefaultEnergyStorage energy;
     /** The slots open to outside code on each face, by {@code Direction.get3DDataValue()}. */
     private final int[][] slotsByFace;
+    /** The tier of each upgrade slot: on the server, from its item; on the client, synced. */
+    private final int[] tiers;
+    /** The clock of each task: on the server, the one to sync; on the client, the synced one. */
+    private final RunClock[] clocks;
+    /** The stacks of the slots that show in the world, as the last sync had them. */
+    private final ItemStack[] shownStacks;
     private NonNullList<ItemStack> items;
     /** The tasks, made at the first {@link #tasks()} call; null until then. */
     private @Nullable List<MachineTask> tasks;
@@ -103,6 +162,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** The tasks whose last {@code canRun} check said yes. */
     private int runningTasks;
     private int issueMask;
+    private int flags;
+    /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
+    private long syncDueAt = NO_SYNC_DUE;
+    /** The game time of the last tick that did work. */
+    private long lastWorkGameTime = NEVER_WORKED;
+    /** True when the next tick must check the edges: a sync, the look or the power flag. */
+    private boolean edgesPending;
+    private int syncsSent;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -116,9 +183,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             MachineDefinition definition) {
         super(type, pos, state);
         this.definition = Objects.requireNonNull(definition, "definition");
-        this.items = NonNullList.withSize(definition.layout().slots().size(), ItemStack.EMPTY);
+        int slotCount = definition.layout().slots().size();
+        this.items = NonNullList.withSize(slotCount, ItemStack.EMPTY);
         this.energy = new MachineEnergyStorage(definition.energyCapacityFe());
         this.slotsByFace = slotsByFace(definition.layout());
+        this.tiers = new int[definition.upgrades().size()];
+        this.clocks = new RunClock[definition.taskCount()];
+        Arrays.fill(this.clocks, RunClock.STOPPED);
+        this.shownStacks = new ItemStack[slotCount];
+        Arrays.fill(this.shownStacks, ItemStack.EMPTY);
     }
 
     /** Returns the machine's definition. */
@@ -304,9 +377,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the values that an open menu sends to the client, at the {@code DATA_} indices of
-     * {@link MachineMenu}: issues, flags, energy per-mille, then one per-mille value per task.
-     * The server menu reads it; the client menu keeps what the server sends. All values are 0,
-     * and there is no task value, until the machine has issues, flags, energy and tasks.
+     * {@link MachineMenu}: the issue mask, the flags, the energy buffer's fill in per-mille of
+     * its capacity, then each task's progress in per-mille of its current run time. The server
+     * menu reads the values now at each read; the client menu keeps what the server sends. The
+     * count comes from the definition ({@code MachineMenu.dataSlotCount}).
      *
      * @return the menu data; game-thread only
      */
@@ -319,7 +393,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * at the first {@link #tasks()} call and never from the constructor, so a subclass may make
      * tasks that read its own fields.
      *
-     * @return the tasks; may be empty, never null and with no null element
+     * @return the tasks, as many as the definition's {@code taskCount}; never null and with no
+     *         null element
      */
     protected abstract List<MachineTask> createTasks();
 
@@ -327,11 +402,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Returns the machine's tasks, which {@link #createTasks} makes at the first call.
      *
      * @return an unmodifiable list, the same at each call
+     * @throws IllegalStateException if {@link #createTasks} made another number of tasks than the
+     *                               definition's {@code taskCount}
      */
     public List<MachineTask> tasks() {
         List<MachineTask> made = this.tasks;
         if (made == null) {
             made = List.copyOf(createTasks());
+            if (made.size() != this.definition.taskCount()) {
+                throw new IllegalStateException("Machine " + this.definition.name() + " made "
+                        + made.size() + " tasks; its definition has "
+                        + this.definition.taskCount());
+            }
             this.tasks = made;
         }
         return made;
@@ -348,9 +430,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     protected abstract int findIssues();
 
     /**
-     * Returns the machine's issues: those of the last rules check ({@link #findIssues}), plus
-     * {@code NO_POWER} while a task can run and the buffer held less than one tick's
-     * {@link #powerDraw} at the last tick. A machine with no task to run has no {@code NO_POWER}.
+     * Returns the machine's issues: on the server, those of the last rules check
+     * ({@link #findIssues}), plus {@code NO_POWER} while a task can run and the buffer held less
+     * than one tick's {@link #powerDraw} at the last tick; on the client, the last synced mask. A
+     * machine with no task to run has no {@code NO_POWER}.
      *
      * @return one bit ({@code 1 << issue.bit()}) per {@link MachineIssue}
      */
@@ -364,9 +447,63 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns the tier of the upgrade in an upgrade slot: the {@link MachineUpgrade#tier()} of
-     * the item there, or 0 when the slot is empty or holds an item that is not an upgrade of the
-     * slot's kind.
+     * Returns true when the machine works: a task advanced at the last tick, so it can run and
+     * the buffer paid for the tick. On the client, the last synced flag. It turns on when the
+     * first task starts and off when the last task stops or the power runs out.
+     */
+    public boolean isActive() {
+        return (this.flags & FLAG_ACTIVE) != 0;
+    }
+
+    /**
+     * Returns true when the buffer held at least one tick of the base-tier draw
+     * ({@link #baseDraw}) at the last tick that checked it. On the client, the last synced flag.
+     */
+    public boolean isPowered() {
+        return (this.flags & FLAG_POWERED) != 0;
+    }
+
+    /**
+     * Returns the clock of a task's run: on the server, the clock that the next sync sends; on the
+     * client, the last synced clock. A task that has not run since the machine loaded has a
+     * stopped clock at its saved progress.
+     *
+     * @param task the task's index in {@link #tasks()}
+     * @return the clock
+     * @throws IndexOutOfBoundsException if the definition has no task at that index
+     */
+    public RunClock clock(int task) {
+        return this.clocks[task];
+    }
+
+    /**
+     * Returns the share of a task's run that is done at a game time, from its clock
+     * ({@link RunClock#fractionAt}), for smooth bars and poses on the client.
+     *
+     * @param task        the task's index in {@link #tasks()}
+     * @param gameTime    the level's game time
+     * @param partialTick the part of the next tick that has passed, 0 to 1
+     * @return the fraction, 0 to 1
+     * @throws IndexOutOfBoundsException if the definition has no task at that index
+     */
+    public float progressFraction(int task, long gameTime, float partialTick) {
+        return this.clocks[task].fractionAt(gameTime, partialTick);
+    }
+
+    /**
+     * Returns how many syncs this machine has sent since it was made or loaded: block updates
+     * that carry its update tag, whether for a pending sync or an {@code ANIMATED} change. The
+     * GameTests read it.
+     */
+    public int syncsSent() {
+        return this.syncsSent;
+    }
+
+    /**
+     * Returns the tier of the upgrade in an upgrade slot: on the server, the
+     * {@link MachineUpgrade#tier()} of the item there, or 0 when the slot is empty or holds an
+     * item that is not an upgrade of the slot's kind (kept up to date at each slot change); on the
+     * client, the last synced tier.
      *
      * @param upgradeSlot the index of the upgrade slot in the definition's {@code upgrades()}
      *                    list, not a layout slot index: 0 is the definition's first upgrade slot
@@ -374,7 +511,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * @throws IndexOutOfBoundsException if the definition has no upgrade slot at that index
      */
     public int tier(int upgradeSlot) {
-        UpgradeSlot upgrade = this.definition.upgrades().get(upgradeSlot);
+        return this.tiers[Objects.checkIndex(upgradeSlot, this.tiers.length)];
+    }
+
+    /** Returns the tier of the item in an upgrade slot's layout slot, 0 for none. */
+    private int tierInSlot(UpgradeSlot upgrade) {
         ItemStack stack = getItem(upgrade.slot());
         return stack.getItem() instanceof MachineUpgrade item && item.kind() == upgrade.kind()
                 ? item.tier()
@@ -432,6 +573,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return NublarConfig.machineBaseDrawFePerTick();
     }
 
+    /** Returns true when the buffer holds at least one tick of the base-tier draw. */
+    private boolean holdsBaseDraw() {
+        return this.energy.getEnergy() >= baseDraw();
+    }
+
     /**
      * Asks the work loop to check the rules at its next tick: each task's {@code canRun}, then
      * {@link #findIssues}. The base calls it on every slot change ({@link #setChanged}; a tier
@@ -444,26 +590,91 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Asks for a sync: the update tag goes out with a block update at most
+     * {@link #SYNC_DELAY_TICKS} ticks later, and every change marked until then goes out with the
+     * same update. The base calls it on each edge that its own sync data has; a subclass calls it
+     * when a value that its {@link #writeSync} adds changes. It does nothing on the client or
+     * outside a level.
+     */
+    protected final void markSyncDirty() {
+        if (this.syncDueAt == NO_SYNC_DUE && this.level != null && !this.level.isClientSide()) {
+            this.syncDueAt = this.level.getGameTime() + SYNC_DELAY_TICKS;
+            this.edgesPending = true;
+        }
+    }
+
+    /**
+     * Returns true when the stack in a slot shows in the world, so that its change needs a sync:
+     * its renderer draws it, from data that the subclass's {@link #writeSync} adds. The base
+     * compares the stack of each such slot with the one at the last sync after every slot change,
+     * also a change in place that only calls {@link #setChanged}.
+     *
+     * @param slot the layout slot index
+     * @return true when the slot shows in the world; false, the default, for every slot
+     */
+    protected boolean slotShowsInWorld(int slot) {
+        return false;
+    }
+
+    /**
      * Marks the block entity changed, as vanilla does, and asks the work loop to check the rules
-     * ({@link #markRulesDirty}). Every slot change ends here: {@code setItem}, {@code removeItem},
-     * a menu slot's {@code setChanged} (a partial shift-click out of a slot calls only that), a
-     * hopper and the loaders' item wrappers. A change in place of a stack that a subclass holds
-     * must call it too. A change of the energy buffer does not come here.
+     * ({@link #markRulesDirty}). On the server it also updates the upgrade tiers and checks the
+     * slots that show in the world; a change of either marks the sync dirty. Every slot change
+     * ends here: {@code setItem}, {@code removeItem}, a menu slot's {@code setChanged} (a partial
+     * shift-click out of a slot calls only that), a hopper and the loaders' item wrappers. A
+     * change in place of a stack that a subclass holds must call it too. A change of the energy
+     * buffer does not come here.
      */
     @Override
     public void setChanged() {
         super.setChanged();
         markRulesDirty();
+        if (this.level != null && !this.level.isClientSide()) {
+            refreshSyncedSlots();
+        }
+    }
+
+    /**
+     * Takes the new block state, as vanilla does, and asks the next tick to check the edges: a
+     * placed part can finish the machine, which ends its unfinished look.
+     */
+    @Override
+    public void setBlockState(BlockState state) {
+        super.setBlockState(state);
+        this.edgesPending = true;
+    }
+
+    /**
+     * Updates the synced upgrade tiers and the copies of the slots that show in the world; a
+     * change of either marks the sync dirty.
+     */
+    private void refreshSyncedSlots() {
+        List<UpgradeSlot> upgrades = this.definition.upgrades();
+        for (int i = 0; i < upgrades.size(); i++) {
+            int tier = tierInSlot(upgrades.get(i));
+            if (tier != this.tiers[i]) {
+                this.tiers[i] = tier;
+                markSyncDirty();
+            }
+        }
+        for (int slot = 0; slot < this.shownStacks.length; slot++) {
+            ItemStack stack = this.items.get(slot);
+            if (slotShowsInWorld(slot) && !ItemStack.matches(stack, this.shownStacks[slot])) {
+                this.shownStacks[slot] = stack.copy();
+                markSyncDirty();
+            }
+        }
     }
 
     /**
      * Ticks the machine's work; the master block's server ticker calls it every tick. In order:
-     * when the rules are not dirty and no task runs, it returns at once. When the rules are
-     * dirty, it asks each task's {@code canRun} and then {@link #findIssues}, once. When a task
-     * runs, it takes {@link #powerDraw} from the buffer and advances each running task by one
-     * tick, ending a run at its run time; when the buffer holds less, it sets {@code NO_POWER}
-     * and advances nothing. No stream, boxing or allocation, unless a task's {@code finish}
-     * allocates.
+     * when the rules are not dirty, no task runs and no edge is pending, it returns at once. When
+     * the rules are dirty, it asks each task's {@code canRun} and then {@link #findIssues}, once.
+     * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
+     * by one tick, ending a run at its run time; when the buffer holds less, it sets
+     * {@code NO_POWER} and advances nothing. Then it checks the edges: each task's clock, the
+     * flags, the {@code ANIMATED} look, and a pending sync that is due. No stream, boxing or
+     * allocation, unless a task's {@code finish} allocates or an edge makes a new clock.
      *
      * @param level   the server level
      * @param pos     the master cell
@@ -472,43 +683,41 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     public static void serverTick(Level level, BlockPos pos, BlockState state,
             MachineBlockEntity machine) {
-        machine.work();
+        machine.work(level);
     }
 
-    private void work() {
-        if (!this.rulesDirty && this.runningTasks == 0) {
+    private void work(Level level) {
+        if (!this.rulesDirty && this.runningTasks == 0 && !this.edgesPending) {
             return;
         }
+        long now = level.getGameTime();
         List<MachineTask> all = tasks();
         if (this.rulesDirty) {
             this.rulesDirty = false;
             checkRules(all);
-            if (this.runningTasks == 0) {
-                return;
-            }
         }
-        int draw = powerDraw();
-        int stored = this.energy.getEnergy();
-        if (stored < draw) {
-            this.issueMask |= NO_POWER_BIT;
-            return;
-        }
-        this.issueMask &= ~NO_POWER_BIT;
-        // The buffer's change marks the chunk for saving, which also saves the progress below.
-        this.energy.setEnergy(stored - draw);
+        boolean working = this.runningTasks > 0 && takePower();
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
-            if (task.running() && task.advance()) {
+            boolean advancing = working && task.running();
+            if (advancing && task.advance()) {
                 markRulesDirty();
             }
+            updateClock(i, task, advancing, now);
         }
+        if (working) {
+            this.lastWorkGameTime = now;
+        }
+        updateEdges(level, working, now);
     }
 
     /**
-     * Asks each task's {@code canRun}, then {@link #findIssues}. {@code NO_POWER} stays as the
-     * last tick left it while a task can run; with no task to run it clears.
+     * Updates the upgrade tiers, then asks each task's {@code canRun}, then {@link #findIssues}.
+     * {@code NO_POWER} stays as the last tick left it while a task can run; with no task to run
+     * it clears.
      */
     private void checkRules(List<MachineTask> all) {
+        refreshSyncedSlots();
         int running = 0;
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
@@ -519,20 +728,115 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         this.runningTasks = running;
         int noPower = running > 0 ? this.issueMask & NO_POWER_BIT : 0;
-        this.issueMask = (findIssues() & ~NO_POWER_BIT) | noPower;
+        setIssueMask((findIssues() & ~NO_POWER_BIT) | noPower);
+    }
+
+    /**
+     * Takes one tick's {@link #powerDraw} from the buffer and clears {@code NO_POWER}; when the
+     * buffer holds less, takes nothing and sets {@code NO_POWER}.
+     *
+     * @return true when the tick is paid for
+     */
+    private boolean takePower() {
+        int draw = powerDraw();
+        int stored = this.energy.getEnergy();
+        if (stored < draw) {
+            setIssueMask(this.issueMask | NO_POWER_BIT);
+            return false;
+        }
+        setIssueMask(this.issueMask & ~NO_POWER_BIT);
+        // The buffer's change marks the chunk for saving, which also saves the progress.
+        this.energy.setEnergy(stored - draw);
+        return true;
+    }
+
+    private void setIssueMask(int mask) {
+        if (mask != this.issueMask) {
+            this.issueMask = mask;
+            markSyncDirty();
+        }
+    }
+
+    /**
+     * Gives a task a new clock when its clock no longer tells its progress: the task starts or
+     * stops advancing, its run ended, or its run time changed (a tier change, turbo). The new
+     * clock's edge is now, at the counted progress, so a clock never runs on from a time when the
+     * machine was not loaded.
+     */
+    private void updateClock(int index, MachineTask task, boolean advancing, long now) {
+        RunClock clock = this.clocks[index];
+        int progress = task.progressTicks();
+        int runTime = task.currentRunTimeTicks();
+        if (clock.running() != advancing || clock.runTimeTicks() != runTime
+                || clock.ticksAt(now) != Math.min(progress, runTime)) {
+            this.clocks[index] = new RunClock(now, progress, runTime, advancing);
+            markSyncDirty();
+        }
+    }
+
+    /**
+     * Sets the flags from this tick, then the master's {@code ANIMATED}, then sends a sync that is
+     * due. An {@code ANIMATED} change is a block change, which sends the update tag with it, so
+     * it also sends a pending sync early.
+     */
+    private void updateEdges(Level level, boolean working, long now) {
+        int newFlags = (working ? FLAG_ACTIVE : 0) | (holdsBaseDraw() ? FLAG_POWERED : 0);
+        if (newFlags != this.flags) {
+            this.flags = newFlags;
+            markSyncDirty();
+        }
+        BlockState state = getBlockState();
+        boolean assembled = isAssembled();
+        boolean animated = animated(assembled, working, now, this.lastWorkGameTime);
+        if (state.getValue(MachineBlock.ANIMATED) != animated) {
+            countSync();
+            level.setBlock(this.worldPosition, state.setValue(MachineBlock.ANIMATED, animated),
+                    ANIMATED_FLAGS);
+        } else if (now >= this.syncDueAt) {
+            countSync();
+            level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+        // The next tick must run for a sync that is not due yet or for the end of the look.
+        this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working);
+    }
+
+    private void countSync() {
+        this.syncDueAt = NO_SYNC_DUE;
+        this.syncsSent++;
+    }
+
+    /**
+     * Returns the master's {@code ANIMATED} value: true while the machine is not fully
+     * assembled, while it works, and for {@link #ACTIVE_LOOK_TICKS} ticks after its last tick of
+     * work.
+     *
+     * @param assembled     whether every part is placed
+     * @param active        whether the machine works
+     * @param gameTime      the game time now
+     * @param workStoppedAt the game time of the last tick of work; {@code Long.MIN_VALUE} for a
+     *                      machine that has not worked
+     * @return true when the block entity renderer draws the machine
+     */
+    static boolean animated(boolean assembled, boolean active, long gameTime,
+            long workStoppedAt) {
+        return !assembled || active || workStoppedAt > gameTime - ACTIVE_LOOK_TICKS;
     }
 
     /**
      * Handles a change of the energy buffer: marks the chunk for saving, with no comparator
      * update (the machine gives no comparator signal) and no allocation, since the work loop
-     * takes energy every working tick. While {@code NO_POWER} is set it also marks the rules
-     * dirty. The work loop decides about power from the stored energy that it reads itself, so a
-     * simulated fill that a loader takes back (NeoForge fills, then sets the old value) costs at
-     * most one extra rules check.
+     * takes energy every working tick. On the server, when the stored energy and the powered flag
+     * disagree, it asks the next tick to check the flags. While {@code NO_POWER} is set it also
+     * marks the rules dirty. The work loop decides about power from the stored energy that it
+     * reads itself, so a simulated fill that a loader takes back (NeoForge fills, then sets the
+     * old value) costs at most one extra rules check and one edge check, and sends nothing.
      */
     private void energyChanged() {
         if (this.level != null) {
             this.level.blockEntityChanged(this.worldPosition);
+            if (!this.level.isClientSide() && holdsBaseDraw() != isPowered()) {
+                this.edgesPending = true;
+            }
         }
         if ((this.issueMask & NO_POWER_BIT) != 0) {
             markRulesDirty();
@@ -540,8 +844,75 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns the update tag: only the sync data ({@link #writeSync}), under one key that a save
+     * never has, so that {@link #loadAdditional} tells the two apart.
+     */
+    @Override
+    public final CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(problemPath(), Constants.LOG)) {
+            TagValueOutput output = TagValueOutput.createWithContext(reporter, registries);
+            writeSync(output.child(SYNC_TAG));
+            return output.buildResult();
+        }
+    }
+
+    /** Returns the packet that sends the update tag to the clients that see the machine. */
+    @Override
+    public final ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /**
+     * Writes the data that a client draws or shows: the flags, the issue mask, the upgrade tiers
+     * and one clock per task. It never writes save data.
+     * <p>
+     * A subclass adds what its renderer or screen reads, calls {@code super}, and reads the same
+     * in {@link #readSync}. When such a value changes, it calls {@link #markSyncDirty}.
+     *
+     * @param output where the sync data goes
+     */
+    protected void writeSync(ValueOutput output) {
+        output.putInt(FLAGS_TAG, this.flags);
+        output.putInt(ISSUES_TAG, this.issueMask);
+        // A copy: the tag keeps the array, and the packet may be written later.
+        output.putIntArray(TIERS_TAG, this.tiers.clone());
+        ValueOutput.TypedOutputList<RunClock> clockList = output.list(CLOCKS_TAG, RunClock.CODEC);
+        for (RunClock clock : this.clocks) {
+            clockList.add(clock);
+        }
+    }
+
+    /**
+     * Reads the data that {@link #writeSync} wrote, on the client. A value that is missing reads
+     * as 0, a stopped clock or no tier; values beyond the definition's tasks and upgrade slots are
+     * ignored.
+     * <p>
+     * A subclass reads what its {@code writeSync} adds and calls {@code super}.
+     *
+     * @param input the sync data
+     */
+    protected void readSync(ValueInput input) {
+        this.flags = input.getIntOr(FLAGS_TAG, 0);
+        this.issueMask = input.getIntOr(ISSUES_TAG, 0);
+        int[] syncedTiers = input.getIntArray(TIERS_TAG).orElse(NO_TIERS);
+        for (int i = 0; i < this.tiers.length; i++) {
+            this.tiers[i] = i < syncedTiers.length ? syncedTiers[i] : 0;
+        }
+        int task = 0;
+        for (RunClock clock : input.listOrEmpty(CLOCKS_TAG, RunClock.CODEC)) {
+            if (task == this.clocks.length) {
+                break;
+            }
+            this.clocks[task] = clock;
+            task++;
+        }
+        Arrays.fill(this.clocks, task, this.clocks.length, RunClock.STOPPED);
+    }
+
+    /**
      * Writes the slot count, the slots, the stored energy, the progress of each task, then the
-     * subclass's data ({@link #saveMachine}).
+     * subclass's data ({@link #saveMachine}). It never writes sync data.
      */
     @Override
     protected final void saveAdditional(ValueOutput output) {
@@ -559,14 +930,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Reads the slots at their saved count and fits them to the layout (one warning when the
-     * counts differ), the stored energy (cut to the buffer size), the progress of each task, then
-     * the subclass's data ({@link #loadMachine}). A save with no slot count has the layout's
-     * count; a save with no energy has none; a task with no saved progress starts at 0. The rules
+     * Reads an update tag through {@link #readSync}, or a save. From a save it reads the slots at
+     * their saved count and fits them to the layout (one warning when the counts differ), the
+     * stored energy (cut to the buffer size), the progress of each task, then the subclass's data
+     * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
+     * energy has none; a task with no saved progress starts at 0. Each task gets a stopped clock
+     * at its saved progress, since game time went on while the machine was not loaded. The rules
      * are checked again at the next tick.
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
+        Optional<ValueInput> sync = input.child(SYNC_TAG);
+        if (sync.isPresent()) {
+            readSync(sync.get());
+            return;
+        }
         super.loadAdditional(input);
         int savedCount = Math.clamp(input.getIntOr(SLOT_COUNT_TAG, this.items.size()), 0,
                 MAX_SAVED_SLOTS);
@@ -581,6 +959,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             all.get(i).loadProgress(progress[i]);
         }
         loadMachine(input);
+        refreshSyncedSlots();
+        for (int i = 0; i < all.size(); i++) {
+            MachineTask task = all.get(i);
+            this.clocks[i] = new RunClock(0L, task.progressTicks(), task.currentRunTimeTicks(),
+                    false);
+        }
         this.rulesDirty = true;
     }
 
@@ -650,6 +1034,40 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         @Override
         public void setChanged() {
             energyChanged();
+        }
+    }
+
+    /**
+     * The server's menu data: it reads the machine's values at each read, so an open menu sends
+     * a value only when it changes. It ignores a write; the client menu keeps its own copy.
+     */
+    private final class MenuData implements ContainerData {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case MachineMenu.DATA_ISSUES -> MachineBlockEntity.this.issueMask;
+                case MachineMenu.DATA_FLAGS -> MachineBlockEntity.this.flags;
+                case MachineMenu.DATA_ENERGY_PER_MILLE -> energyPerMille();
+                default -> tasks().get(index - MachineMenu.DATA_FIRST_TASK).perMille();
+            };
+        }
+
+        @Override
+        public void set(int index, int value) {
+            // The values are the machine's own; only the client menu stores what it is sent.
+        }
+
+        @Override
+        public int getCount() {
+            return MachineMenu.dataSlotCount(MachineBlockEntity.this.definition);
+        }
+
+        private int energyPerMille() {
+            int capacity = MachineBlockEntity.this.energy.getCapacity();
+            return capacity < 1
+                    ? 0
+                    : MachineProgress.perMille(MachineBlockEntity.this.energy.getEnergy(),
+                            capacity);
         }
     }
 }

@@ -10,7 +10,8 @@ import net.minecraft.core.Vec3i;
 
 /**
  * Everything the framework needs to know about one machine: its footprint, its parts, its slot
- * layout, its upgrade slots, its energy buffer, the issues it can raise and its sounds.
+ * layout, its upgrade slots, its energy buffer, the issues it can raise, its sounds and its
+ * number of tasks.
  * <p>
  * Build one only with {@link #builder(String)}. Later framework tasks add components with
  * defaults, so a direct call of the canonical constructor breaks when they do. The constructor
@@ -31,10 +32,12 @@ import net.minecraft.core.Vec3i;
  * @param raisedIssues     the issue bits that this machine can raise, one bit per
  *                         {@code MachineIssue}
  * @param sounds           the work loop sounds
+ * @param taskCount        the number of tasks that the machine's block entity makes; the client
+ *                         and the server size the menu's data slots from it, so both agree
  */
 public record MachineDefinition(String name, int rows, int columns, int depth,
         List<MachinePart> parts, MachineLayout layout, List<UpgradeSlot> upgrades,
-        int energyCapacityFe, int raisedIssues, MachineSounds sounds) {
+        int energyCapacityFe, int raisedIssues, MachineSounds sounds, int taskCount) {
     /** The most parts a machine can have; the master block state holds one bit per part. */
     public static final int MAX_PARTS = 5;
     /** The most cells a footprint can have; a part block state holds the cell index. */
@@ -49,8 +52,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
      *                                  parts, part 0 needs a part, a part needs a part that is
      *                                  not before it, the footprint is not 1 to 12 cells, it has
      *                                  more than 3 upgrade slots, an upgrade slot is not an
-     *                                  {@code ENVIRONMENT} entry of the layout, or the energy
-     *                                  buffer is below 0
+     *                                  {@code ENVIRONMENT} entry of the layout, the energy
+     *                                  buffer is below 0 or the task count is below 0
      */
     public MachineDefinition {
         Objects.requireNonNull(name, "name");
@@ -65,11 +68,15 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
             throw new IllegalArgumentException(
                     "machine " + name + ": energy buffer " + energyCapacityFe + " FE is below 0");
         }
+        if (taskCount < 0) {
+            throw new IllegalArgumentException(
+                    "machine " + name + ": " + taskCount + " tasks is below 0");
+        }
     }
 
     /**
      * Starts a definition with a 1 × 1 × 1 footprint, no parts, an empty layout of the same name,
-     * no upgrade slots, no energy buffer, no issues and no sounds.
+     * no upgrade slots, no energy buffer, no issues, no sounds and no tasks.
      *
      * @param name the machine's name
      * @return a new builder
@@ -159,6 +166,7 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         private int energyCapacityFe;
         private int raisedIssues;
         private MachineSounds sounds = MachineSounds.NONE;
+        private int taskCount;
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "name");
@@ -265,6 +273,18 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         }
 
         /**
+         * Sets the number of tasks that the machine's block entity makes
+         * ({@code MachineBlockEntity.createTasks}).
+         *
+         * @param taskCount the number of tasks
+         * @return this builder
+         */
+        public Builder tasks(int taskCount) {
+            this.taskCount = taskCount;
+            return this;
+        }
+
+        /**
          * Builds the definition.
          *
          * @return the definition
@@ -273,7 +293,7 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         public MachineDefinition build() {
             return new MachineDefinition(this.name, this.rows, this.columns, this.depth,
                     this.parts, this.layout, this.upgrades, this.energyCapacityFe,
-                    this.raisedIssues, this.sounds);
+                    this.raisedIssues, this.sounds, this.taskCount);
         }
     }
 }

@@ -4,20 +4,30 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.machine.rule.MachineProgress;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -29,7 +39,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
@@ -51,6 +63,7 @@ import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -86,7 +99,16 @@ import org.jetbrains.annotations.Nullable;
  * tests wait for a 200-tick run: 60 for {@code outputfullstopsthemachine}, which checks after 40
  * ticks; 300 for {@code nopowernoprogress} (about 5 + 40 + 195 ticks) and 320 for
  * {@code machinedrawspoweronlywhileitworks} (about 40 + 200 + 40 ticks); 340 for
- * {@code emptymachinerunsnolookup} (100 + 200 ticks).
+ * {@code emptymachinerunsnolookup} (100 + 200 ticks). The sync tests: 20 for
+ * {@code updatetagholdsnoslots}, which checks in its first tick; 140 for
+ * {@code idlemachinesendsnopacketsandusesthestaticmodel} (5 + 100 ticks),
+ * {@code updatetagroundtripkeepseveryrenderedfield} (about 80 + 5 ticks) and
+ * {@code menuprogressispermille} (100 ticks); 300 for {@code activelookendssixtyticksafterwork}
+ * (about 200 + 61 ticks) and 320 for {@code workingmachinesyncsonedgesonly} (about 5 + 200 + 65
+ * ticks).
+ * <p>
+ * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
+ * update tag with it.
  */
 public final class MachineFrameworkGameTests {
     /** The first layer above the arena floor; the floor is at y 0. */
@@ -132,6 +154,19 @@ public final class MachineFrameworkGameTests {
     private static final int POWERED_TICKS = 5;
     /** The ticks that {@code emptyMachineRunsNoLookup} waits with empty slots. */
     private static final int EMPTY_TICKS = 100;
+    /**
+     * The ticks that a machine gets to send the syncs of its last change: its next tick plus the
+     * sync delay ({@code MachineBlockEntity.SYNC_DELAY_TICKS}), with room.
+     */
+    private static final int SETTLE_TICKS = 5;
+    /** The ticks that {@code idleMachineSendsNoPacketsAndUsesTheStaticModel} watches. */
+    private static final int IDLE_WATCH_TICKS = 100;
+    /** The syncs of one run at most: the start, the finish and the end of the active look. */
+    private static final int MAX_RUN_SYNCS = 3;
+    /** The progress at which {@code updateTagRoundTripKeepsEveryRenderedField} cuts the power. */
+    private static final int ROUND_TRIP_PROGRESS_TICKS = 80;
+    /** The buffer at the start of {@code menuProgressIsPerMille}, in FE. */
+    private static final int MENU_TEST_ENERGY_FE = 3_000;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -857,6 +892,264 @@ public final class MachineFrameworkGameTests {
             assertIssue(helper, machine, MachineIssue.OUTPUT_FULL, true);
             helper.succeed();
         });
+    }
+
+    /**
+     * An assembled machine with a full buffer and no input sends the syncs of its last change
+     * within 5 ticks. In the 100 ticks after that, {@code syncsSent()} does not rise, the machine
+     * stays powered, and the master's {@code ANIMATED} is false, so the block model draws it.
+     */
+    public static void idleMachineSendsNoPacketsAndUsesTheStaticModel(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        int[] syncsBefore = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    helper.assertTrue(machine.isPowered(), "the machine with a full buffer is not"
+                            + " powered");
+                    syncsBefore[0] = machine.syncsSent();
+                })
+                .thenExecuteAfter(IDLE_WATCH_TICKS, () -> {
+                    helper.assertValueEqual(machine.syncsSent(), syncsBefore[0],
+                            "syncs sent by an idle machine in " + IDLE_WATCH_TICKS + " ticks");
+                    helper.assertTrue(machine.isPowered(), "the idle machine lost its power");
+                    assertAnimated(helper, master, false, "an idle machine");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * One full 200-tick run, with one cobblestone and a full buffer, raises {@code syncsSent()}
+     * by 1 to 3 (the start, the finish and the end of the active look), not once per tick. After
+     * the active look the master's {@code ANIMATED} is false.
+     */
+    public static void workingMachineSyncsOnEdgesOnly(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        int[] syncsBefore = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    syncsBefore[0] = machine.syncsSent();
+                    fillInput(machine, 1);
+                })
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecuteAfter(MachineBlockEntity.ACTIVE_LOOK_TICKS + SETTLE_TICKS, () -> {
+                    int rise = machine.syncsSent() - syncsBefore[0];
+                    helper.assertTrue(rise > 0 && rise <= MAX_RUN_SYNCS, "one run raised the"
+                            + " syncs sent by " + rise + ", not by 1 to " + MAX_RUN_SYNCS);
+                    assertAnimated(helper, master, false, "after the active look");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * After a run with one cobblestone, the master's {@code ANIMATED} is still true 59 ticks
+     * after the stone appears, and false 61 ticks after it.
+     */
+    public static void activeLookEndsSixtyTicksAfterWork(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecuteAfter(MachineBlockEntity.ACTIVE_LOOK_TICKS - 1,
+                        () -> assertAnimated(helper, master, true, "59 ticks after the run"))
+                .thenExecuteAfter(2,
+                        () -> assertAnimated(helper, master, false, "61 ticks after the run"))
+                .thenSucceed();
+    }
+
+    /**
+     * D434, IF5: every field that a renderer or a screen reads survives the update tag. The test
+     * machine holds an iron chip and runs one cobblestone; at 80 progress ticks its buffer is
+     * emptied, so {@code NO_POWER} is set and the run stops. A fresh block entity that loads the
+     * update tag gives the same {@code isActive}, {@code isPowered}, {@code issueMask}, tier of
+     * each upgrade slot and clock of each task. After a refill, while the run goes on, it does
+     * again.
+     */
+    public static void updateTagRoundTripKeepsEveryRenderedField(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int full = TestMachine.ENERGY_CAPACITY_FE;
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()));
+        machine.getEnergyStorage().setEnergy(full);
+        fillInput(machine, 1);
+        List<Function<MachineBlockEntity, Object>> readers = renderedFields(machine);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, ROUND_TRIP_PROGRESS_TICKS))
+                .thenExecute(() -> machine.getEnergyStorage().setEnergy(0))
+                .thenWaitUntil(() -> assertIssue(helper, machine, MachineIssue.NO_POWER, true))
+                .thenExecute(() -> {
+                    RunClock clock = machine.clock(0);
+                    helper.assertTrue(!machine.isActive() && !machine.isPowered()
+                                    && !clock.running()
+                                    && clock.ticksAtEdge() == ROUND_TRIP_PROGRESS_TICKS,
+                            "the machine without power is active " + machine.isActive()
+                                    + ", powered " + machine.isPowered() + ", clock " + clock);
+                    assertUpdateTagRoundTrip(helper, machine, freshCopy(machine), readers);
+                    machine.getEnergyStorage().setEnergy(full);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(machine.isActive(),
+                        "the refilled machine is not active"))
+                .thenExecute(() -> {
+                    helper.assertTrue(machine.isPowered() && machine.clock(0).running(),
+                            "the working machine is powered " + machine.isPowered()
+                                    + ", clock " + machine.clock(0));
+                    assertUpdateTagRoundTrip(helper, machine, freshCopy(machine), readers);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * With a menu open, at 100 of 200 progress ticks, data slot {@code DATA_FIRST_TASK} reads
+     * 500 and {@code DATA_ENERGY_PER_MILLE} reads {@code energy * 1000 / capacity}; the flags slot
+     * reads active and powered, and the issues slot 0. The buffer starts at 3,000 of 4,000 FE, so
+     * the two per-mille values differ.
+     */
+    public static void menuProgressIsPerMille(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(MENU_TEST_ENERGY_FE);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine,
+                        TestMachineBlockEntity.BASE_RUN_TIME_TICKS / 2))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(menu.data(MachineMenu.DATA_FIRST_TASK), 500,
+                            "the task's per-mille data slot at 100 of 200 ticks");
+                    int energy = machine.getEnergyStorage().getEnergy();
+                    helper.assertValueEqual(menu.data(MachineMenu.DATA_ENERGY_PER_MILLE),
+                            energy * MachineProgress.FULL / TestMachine.ENERGY_CAPACITY_FE,
+                            "the energy per-mille data slot at " + energy + " FE");
+                    helper.assertValueEqual(menu.data(MachineMenu.DATA_FLAGS),
+                            MachineBlockEntity.FLAG_ACTIVE | MachineBlockEntity.FLAG_POWERED,
+                            "the flags data slot of a working machine");
+                    helper.assertValueEqual(menu.data(MachineMenu.DATA_ISSUES), 0,
+                            "the issues data slot of a working machine");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The update tag holds sync data only. A machine with 5 cobblestone, a chip, energy and water
+     * saves its slots ({@code Items}); its update tag holds no key of its save data, at any depth.
+     */
+    public static void updateTagHoldsNoSlots(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        fillInput(machine, 5);
+        machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()));
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        machine.getFluidTank().fill(0, Fluids.WATER, FLUID_FILL_MB, false);
+        RegistryAccess registries = helper.getLevel().registryAccess();
+
+        CompoundTag save = machine.saveCustomOnly(registries);
+        helper.assertTrue(save.contains(ContainerHelper.TAG_ITEMS),
+                "the save data holds no slots: " + save);
+        CompoundTag update = machine.getUpdateTag(registries);
+        for (String key : save.keySet()) {
+            helper.assertTrue(!holdsKey(update, key),
+                    "the update tag " + update + " holds the save data key " + key);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Checks that every field a client draws or shows survives the update tag. It writes
+     * {@code filled.getUpdateTag}, loads it into {@code fresh} the way a client loads a block
+     * entity packet ({@code loadWithComponents}), and fails the test when a reader gives another
+     * value for the two. Each machine package calls it with its own block entity and readers.
+     *
+     * @param helper  the test's helper
+     * @param filled  the machine whose update tag is written; it is not changed
+     * @param fresh   a second block entity of the same machine, in no level, that loads the tag
+     * @param readers each gives one field that a renderer or screen reads; values are compared
+     *                with {@code Objects.equals}
+     */
+    public static void assertUpdateTagRoundTrip(GameTestHelper helper, MachineBlockEntity filled,
+            MachineBlockEntity fresh, List<Function<MachineBlockEntity, Object>> readers) {
+        helper.assertTrue(filled != fresh, "the update tag round trip needs a second block entity");
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        CompoundTag tag = filled.getUpdateTag(registries);
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(fresh.problemPath(), Constants.LOG)) {
+            fresh.loadWithComponents(TagValueInput.create(reporter, registries, tag));
+        }
+        for (int i = 0; i < readers.size(); i++) {
+            Object expected = readers.get(i).apply(filled);
+            Object loaded = readers.get(i).apply(fresh);
+            helper.assertTrue(Objects.equals(expected, loaded), "update tag reader " + i
+                    + ": the machine gives " + expected + ", the copy loaded from its update tag"
+                    + " gives " + loaded + "; tag " + tag);
+        }
+    }
+
+    /**
+     * Returns the test machine's readers for {@link #assertUpdateTagRoundTrip}:
+     * {@code isActive}, {@code isPowered}, {@code issueMask}, the tier of each upgrade slot and
+     * the clock of each task.
+     */
+    private static List<Function<MachineBlockEntity, Object>> renderedFields(
+            TestMachineBlockEntity machine) {
+        List<Function<MachineBlockEntity, Object>> readers = new ArrayList<>();
+        readers.add(MachineBlockEntity::isActive);
+        readers.add(MachineBlockEntity::isPowered);
+        readers.add(MachineBlockEntity::issueMask);
+        for (int i = 0; i < machine.definition().upgrades().size(); i++) {
+            int upgradeSlot = i;
+            readers.add(loaded -> loaded.tier(upgradeSlot));
+        }
+        for (int i = 0; i < machine.tasks().size(); i++) {
+            int task = i;
+            readers.add(loaded -> loaded.clock(task));
+        }
+        return readers;
+    }
+
+    /** Returns a new test machine block entity at the machine's position, in no level. */
+    private static TestMachineBlockEntity freshCopy(TestMachineBlockEntity machine) {
+        return new TestMachineBlockEntity(machine.getBlockPos(), machine.getBlockState());
+    }
+
+    /** Returns true when the tag, or a compound or a list of compounds in it, holds the key. */
+    private static boolean holdsKey(Tag tag, String key) {
+        if (tag instanceof CompoundTag compound) {
+            if (compound.contains(key)) {
+                return true;
+            }
+            for (String name : compound.keySet()) {
+                if (holdsKey(compound.get(name), key)) {
+                    return true;
+                }
+            }
+        } else if (tag instanceof ListTag list) {
+            for (Tag element : list) {
+                if (holdsKey(element, key)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void assertAnimated(GameTestHelper helper, BlockPos master, boolean animated,
+            String when) {
+        helper.assertValueEqual(helper.getBlockState(master).getValue(MachineBlock.ANIMATED),
+                animated, "ANIMATED of the master " + when);
     }
 
     /**

@@ -21,7 +21,8 @@ import net.minecraft.world.item.ItemStack;
  * one {@link MachineSlot} per layout entry (menu index = layout index), the 27 slots of the
  * player's main inventory and the 9 hotbar slots, placed from the layout's {@code inventoryX} and
  * {@code inventoryY}. Its data slots are the machine's {@link MachineBlockEntity#menuData()}, at
- * the {@code DATA_} indices of this class.
+ * the {@code DATA_} indices of this class; their count comes from the machine's definition
+ * ({@link #dataSlotCount}), so the client menu and the server menu have the same count.
  * <p>
  * The menu stays valid only while its block entity still stands at its position and the player
  * is within the vanilla container distance of it (D434). Shift-click moves a machine slot's stack
@@ -34,7 +35,10 @@ import net.minecraft.world.item.ItemStack;
 public abstract class MachineMenu extends AbstractContainerMenu {
     /** The data slot of the machine's issue bits, one bit per {@code MachineIssue}. */
     public static final int DATA_ISSUES = 0;
-    /** The data slot of the machine's state flags. */
+    /**
+     * The data slot of the machine's state flags: {@link MachineBlockEntity#FLAG_ACTIVE} and
+     * {@link MachineBlockEntity#FLAG_POWERED}.
+     */
     public static final int DATA_FLAGS = 1;
     /** The data slot of the energy buffer's fill, in per-mille of its capacity. */
     public static final int DATA_ENERGY_PER_MILLE = 2;
@@ -43,6 +47,8 @@ public abstract class MachineMenu extends AbstractContainerMenu {
 
     private final MachineBlockEntity machine;
     private final int machineSlotCount;
+    /** On the server the machine's live values; on the client the values the server sent. */
+    private final ContainerData data;
 
     /**
      * Adds the machine slots, the player inventory and the data slots.
@@ -65,11 +71,35 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         }
         this.machineSlotCount = layout.slots().size();
         addStandardInventorySlots(inventory, layout.inventoryX(), layout.inventoryY());
-        ContainerData machineData = machine.menuData();
         // The client keeps what the server sends; only the server reads the machine itself.
-        addDataSlots(inventory.player.level().isClientSide()
-                ? new SimpleContainerData(machineData.getCount())
-                : machineData);
+        this.data = inventory.player.level().isClientSide()
+                ? new SimpleContainerData(dataSlotCount(machine.definition()))
+                : machine.menuData();
+        addDataSlots(this.data);
+    }
+
+    /**
+     * Returns the number of data slots of a machine's menu: the three fixed slots, then one per
+     * task of the definition.
+     *
+     * @param definition the machine's definition
+     * @return {@code DATA_FIRST_TASK + definition.taskCount()}
+     */
+    static int dataSlotCount(MachineDefinition definition) {
+        return DATA_FIRST_TASK + definition.taskCount();
+    }
+
+    /**
+     * Returns the value of a data slot: on the server the machine's value now, on the client the
+     * last value that the server sent.
+     *
+     * @param index a {@code DATA_} index of this class; {@code DATA_FIRST_TASK + t} for task t
+     * @return the value
+     * @throws IndexOutOfBoundsException if the menu has no data slot at that index
+     */
+    public int data(int index) {
+        Objects.checkIndex(index, this.data.getCount());
+        return this.data.get(index);
     }
 
     /**

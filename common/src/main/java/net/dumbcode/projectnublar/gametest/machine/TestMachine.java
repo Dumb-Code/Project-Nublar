@@ -15,8 +15,8 @@ import net.minecraft.world.phys.shapes.Shapes;
  * 2 rows, 1 column and 1 deep; the {@code base} part on the master cell and the {@code top} part
  * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
  * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
- * 4,000 FE. These are fixture values, not game balance; the slot positions are the vanilla
- * furnace's.
+ * 4,000 FE. One task ({@code TestMachineBlockEntity}). These are fixture values, not game balance;
+ * the slot positions are the vanilla furnace's.
  * <p>
  * Nothing here touches a registry when the class loads, so unit tests can read the layout.
  */
@@ -69,6 +69,7 @@ public final class TestMachine {
             .upgrade(CHIP_SLOT)
             .upgrade(TANK_SLOT)
             .energyCapacityFe(ENERGY_CAPACITY_FE)
+            .tasks(1)
             .build();
 
     private TestMachine() {
