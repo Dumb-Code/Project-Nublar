@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -272,6 +273,11 @@ public final class MachineGameTests {
      * Fossil to incubated egg (lead, ruling P185): the machine chain a player runs, driven by inserting
      * items wherever the code allows it. The test passes when the Incubator holds the incubated egg
      * that its own code makes.
+     * <p>
+     * <b>First stage</b> (F1.10): {@code MachineFrameworkGameTests.frameworkChainStage} runs the
+     * framework's test machine with turbo on; when it has passed, turbo is off and the chain below
+     * starts ({@link #fossilToEggChain}). Turbo is one static switch, so this test has an
+     * environment of its own in {@code ModGameTestProvider}.
      * <ol>
      * <li>Processor: {@link #FOSSIL_COUNT} PRISTINE T. rex fossils (built as a mined fossil is), as many
      * empty test tubes, a diamond filter, the dev computer chip, and water filled through
@@ -310,9 +316,20 @@ public final class MachineGameTests {
      * <li>incubation: 0.01 per step, one step every 2 ticks (dev bulb); 100 steps reach 1 (the double
      * sum is 1.0000000000000007) and 1 more step makes the incubated egg: 101 x 2 = 202.</li>
      * </ul>
-     * Sum 297; x 1.5 = 445.5, rounded up to 450.
+     * Sum 297; x 1.5 = 445.5, rounded up to 450. The first stage adds 100: about 56 ticks
+     * (2 turbo jobs of 20 ticks and a hopper wait of 8 ticks for each stone) x 1.5 = 84, rounded
+     * up to 100. Limit 550.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
+        MachineFrameworkGameTests.frameworkChainStage(helper, () -> fossilToEggChain(helper));
+    }
+
+    /**
+     * The fossil-to-egg chain of {@link #machineChainSmoke}, after its first stage: it places the
+     * Processor, the Sequencer and the Incubator, fills them, and succeeds when the egg is
+     * incubated.
+     */
+    private static void fossilToEggChain(GameTestHelper helper) {
         ProcessorBlockEntity processor = placeMachine(helper, BlockInit.PROCESSOR.get(), PROCESSOR_CORE,
                 ProcessorBlockEntity.class);
         SequencerBlockEntity sequencer = placeMachine(helper, BlockInit.SEQUENCER.get(), CORE,

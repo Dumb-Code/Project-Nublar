@@ -203,6 +203,8 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code creative_generator}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
+     *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
+     *       test machine's creative pair, hand-written in the same way.</li>
      * </ul>
      */
     @Override
@@ -220,7 +222,9 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.COAL_GENERATOR.get().asItem(),
                 BlockInit.CREATIVE_GENERATOR.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
-                TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get());
+                TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
+                TestMachineInit.MACHINE.assembledItem().get(),
+                TestMachineInit.MACHINE.maxUpgradedItem().get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
     }
 

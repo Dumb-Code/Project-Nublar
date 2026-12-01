@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.machine;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.minecraft.core.BlockPos;
@@ -28,6 +29,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
  * keeps its count.
  */
 public class MachinePartItem extends Item {
+    /** The {@code PARTS} value of a machine that only its base part (part 0) placed. */
+    private static final int BASE_ONLY = 1;
+
     private final Supplier<MachineBlock> machine;
     private final int part;
 
@@ -55,24 +59,38 @@ public class MachinePartItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        return this.part == 0 ? placeMachine(context) : addPart(context);
+        if (this.part != 0) {
+            return addPart(context);
+        }
+        return placeMachine(context, machine(), BASE_ONLY,
+                masterPos -> context.getItemInHand().consume(1, context.getPlayer()));
     }
 
     /**
-     * Places the master and the part cells, as {@code MultiBlockItem.placeBlock} places a
-     * multiblock: only on a top face, and only when every cell can be replaced. The machine faces
-     * the player.
+     * Places the master and the part cells of a machine, as {@code MultiBlockItem.placeBlock}
+     * places a multiblock: only on a top face, and only when every cell can be replaced. The
+     * machine faces the player. On the server it plays the block's place sound and then calls
+     * {@code placed}; the client changes nothing. The base part's item and the creative machine
+     * items ({@link AssembledMachineItem}) place a machine through here.
+     *
+     * @param context   the item's use
+     * @param master    the machine's master block
+     * @param partsMask the master's {@code PARTS} value, with bit 0 set
+     * @param placed    gets the master cell, on the server, once every cell stands
+     * @return {@code FAIL} when the machine does not fit; else {@code SUCCESS}
      */
-    private InteractionResult placeMachine(UseOnContext context) {
+    static InteractionResult placeMachine(UseOnContext context, MachineBlock master,
+            int partsMask, Consumer<BlockPos> placed) {
         if (context.getClickedFace() != Direction.UP) {
             return InteractionResult.FAIL;
         }
         BlockPlaceContext place = new BlockPlaceContext(context);
-        MachineBlock master = machine();
         Level level = context.getLevel();
         BlockPos masterPos = place.getClickedPos();
         Direction facing = place.getHorizontalDirection().getOpposite();
-        BlockState masterState = master.defaultBlockState().setValue(MachineBlock.FACING, facing);
+        BlockState masterState = master.defaultBlockState()
+                .setValue(MachineBlock.FACING, facing)
+                .setValue(MachineBlock.PARTS, partsMask);
         if (!canPlace(level, master, masterPos, facing)
                 || !level.isUnobstructed(masterState, masterPos, collisionContext(context))) {
             return InteractionResult.FAIL;
@@ -90,7 +108,7 @@ public class MachinePartItem extends Item {
             playPlaceSound(level, masterPos, masterState);
             level.gameEvent(GameEvent.BLOCK_PLACE, masterPos,
                     GameEvent.Context.of(context.getPlayer(), masterState));
-            context.getItemInHand().consume(1, context.getPlayer());
+            placed.accept(masterPos);
         }
         return InteractionResult.SUCCESS;
     }

@@ -18,21 +18,28 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * The registry objects of one framework machine: its master block, its part block, their two
- * block entity types and one item per part. Make one with {@link #register}.
+ * block entity types, one item per part and the two creative machine items. Make one with
+ * {@link #register}.
  *
- * @param definition the machine's definition
- * @param block      the master block, id {@code <name>}
- * @param partBlock  the block of every other cell, id {@code <name>_part}
- * @param masterType the master's block entity type, id {@code <name>}
- * @param partType   the part cells' block entity type, id {@code <name>_part}
- * @param partItems  one item per part, in part order, id {@code <name>_<part name>}
- * @param <E>        the machine's block entity class
+ * @param definition      the machine's definition
+ * @param block           the master block, id {@code <name>}
+ * @param partBlock       the block of every other cell, id {@code <name>_part}
+ * @param masterType      the master's block entity type, id {@code <name>}
+ * @param partType        the part cells' block entity type, id {@code <name>_part}
+ * @param partItems       one item per part, in part order, id {@code <name>_<part name>}
+ * @param assembledItem   the creative item that places the finished machine, id
+ *                        {@code <name>_assembled}
+ * @param maxUpgradedItem the creative item that places the finished machine with its best
+ *                        upgrades, id {@code <name>_max_upgraded}
+ * @param <E>             the machine's block entity class
  */
 public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinition definition,
         Supplier<MachineBlock> block, Supplier<MachinePartBlock> partBlock,
         Supplier<BlockEntityType<E>> masterType,
         Supplier<BlockEntityType<MachinePartBlockEntity>> partType,
-        List<Supplier<MachinePartItem>> partItems) {
+        List<Supplier<MachinePartItem>> partItems,
+        Supplier<AssembledMachineItem> assembledItem,
+        Supplier<AssembledMachineItem> maxUpgradedItem) {
     /** Copies the part item list and checks that no value is null. */
     public MachineRegistration {
         Objects.requireNonNull(definition, "definition");
@@ -41,13 +48,16 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
         Objects.requireNonNull(masterType, "masterType");
         Objects.requireNonNull(partType, "partType");
         partItems = List.copyOf(partItems);
+        Objects.requireNonNull(assembledItem, "assembledItem");
+        Objects.requireNonNull(maxUpgradedItem, "maxUpgradedItem");
     }
 
     /**
-     * Registers one machine's blocks, block entity types and part items in this mod's namespace,
-     * and adds the registration to {@link MachineDefinitions}. Both blocks have no loot table, do
-     * not occlude and refuse a piston; the part block's shape is dynamic (it reads the master).
-     * The part items go in no creative tab.
+     * Registers one machine's blocks, block entity types, part items and creative machine items
+     * in this mod's namespace, and adds the registration to {@link MachineDefinitions}. Both
+     * blocks have no loot table, do not occlude and refuse a piston; the part block's shape is
+     * dynamic (it reads the master). None of the items goes in a creative tab: each machine
+     * package adds its creative pair to the machines tab.
      *
      * @param blocks     the block register, of this mod's namespace
      * @param items      the item register, of this mod's namespace
@@ -86,11 +96,24 @@ public record MachineRegistration<E extends MachineBlockEntity>(MachineDefinitio
             partItems.add(items.register(itemName,
                     () -> new MachinePartItem(itemProperties(itemName), block, index)));
         }
+        Supplier<AssembledMachineItem> assembledItem =
+                registerCreativeItem(items, name + "_assembled", block,
+                        AssembledMachineItem.Variant.ASSEMBLED);
+        Supplier<AssembledMachineItem> maxUpgradedItem =
+                registerCreativeItem(items, name + "_max_upgraded", block,
+                        AssembledMachineItem.Variant.MAX_UPGRADED);
         MachineRegistration<E> registration = new MachineRegistration<>(definition, block,
-                partBlock, masterType, partType, partItems);
+                partBlock, masterType, partType, partItems, assembledItem, maxUpgradedItem);
         link.set(registration);
         MachineDefinitions.add(registration);
         return registration;
+    }
+
+    private static Supplier<AssembledMachineItem> registerCreativeItem(
+            DeferredRegister<Item> items, String itemName, Supplier<MachineBlock> block,
+            AssembledMachineItem.Variant variant) {
+        return items.register(itemName,
+                () -> new AssembledMachineItem(itemProperties(itemName), block, variant));
     }
 
     private static BlockBehaviour.Properties blockProperties(String name) {

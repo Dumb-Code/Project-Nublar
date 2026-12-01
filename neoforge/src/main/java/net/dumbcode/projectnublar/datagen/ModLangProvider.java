@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineCommand;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
@@ -158,8 +159,9 @@ public class ModLangProvider extends LanguageProvider {
      * The shared machine framework's texts: the "add the part first" message, the names of the
      * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
      * seven machine issues, the machine screen texts (status bar, progress label), the hover box
-     * texts, the status panel's task line with the test machine's task name, and the status
-     * display key with its category.
+     * texts, the status panel's task line with the test machine's task name, the status
+     * display key with its category, the names of the test machine's creative pair and the
+     * answers of the machine tester commands.
      */
     private void addMachineFramework() {
         add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
@@ -190,5 +192,13 @@ public class ModLangProvider extends LanguageProvider {
         add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
         add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");
         add(MachineKeys.CATEGORY_NAME, "Project Nublar");
+        addItem(testMachine.assembledItem(), "Test Machine (Assembled)");
+        addItem(testMachine.maxUpgradedItem(), "Test Machine (Max Upgraded)");
+        add(MachineCommand.TURBO_ON_KEY, "Machine turbo is on: every job takes %s ticks");
+        add(MachineCommand.TURBO_OFF_KEY, "Machine turbo is off");
+        add(MachineCommand.RIG_KEY, "Rigged the %s at %s, %s, %s");
+        add(MachineCommand.RIG_NONE_KEY, "No %s within %s blocks");
+        add(MachineCommand.KIT_KEY, "Gave %s machine test items");
+        add(MachineCommand.UNKNOWN_KEY, "No machine is named %s");
     }
 }

@@ -3,12 +3,16 @@ package net.dumbcode.projectnublar.machine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.minecraft.core.Vec3i;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 
 /**
  * Everything the framework needs to know about one machine: its footprint, its parts, its slot
@@ -40,11 +44,22 @@ import net.minecraft.resources.Identifier;
  *                         open, 28 × 23 px
  * @param tabInactive      the GUI sprite of the machine's linked-machine tab while another
  *                         machine's screen is open, 28 × 20 px
+ * @param rig              what {@code /projectnublar machine rig} does to a placed machine: it
+ *                         fills the machine for a test run (T11); the server calls it on the
+ *                         game thread
+ * @param bestUpgrades     the items that the {@code MAX_UPGRADED} creative item puts in the
+ *                         upgrade slots, one per upgrade slot in the order of {@code upgrades};
+ *                         empty for none
+ * @param onCreativePlace  what a creative machine item does last, after it has placed the
+ *                         machine, filled its energy and (for {@code MAX_UPGRADED}) its upgrade
+ *                         slots; for example it fills a tank
  */
 public record MachineDefinition(String name, int rows, int columns, int depth,
         List<MachinePart> parts, MachineLayout layout, List<UpgradeSlot> upgrades,
         int energyCapacityFe, int raisedIssues, MachineSounds sounds, int taskCount,
-        Identifier tabActive, Identifier tabInactive) {
+        Identifier tabActive, Identifier tabInactive, Consumer<MachineBlockEntity> rig,
+        List<Supplier<Item>> bestUpgrades,
+        BiConsumer<MachineBlockEntity, AssembledMachineItem.Variant> onCreativePlace) {
     /** The most parts a machine can have; the master block state holds one bit per part. */
     public static final int MAX_PARTS = 5;
     /** The most cells a footprint can have; a part block state holds the cell index. */
@@ -60,7 +75,8 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
      *                                  not before it, the footprint is not 1 to 12 cells, it has
      *                                  more than 3 upgrade slots, an upgrade slot is not an
      *                                  {@code ENVIRONMENT} entry of the layout, the energy
-     *                                  buffer is below 0 or the task count is below 0
+     *                                  buffer is below 0, the task count is below 0 or the best
+     *                                  upgrades are neither none nor one per upgrade slot
      */
     public MachineDefinition {
         Objects.requireNonNull(name, "name");
@@ -68,8 +84,11 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         Objects.requireNonNull(sounds, "sounds");
         Objects.requireNonNull(tabActive, "tabActive");
         Objects.requireNonNull(tabInactive, "tabInactive");
+        Objects.requireNonNull(rig, "rig");
+        Objects.requireNonNull(onCreativePlace, "onCreativePlace");
         parts = List.copyOf(parts);
         upgrades = List.copyOf(upgrades);
+        bestUpgrades = List.copyOf(bestUpgrades);
         checkFootprint(name, rows, columns, depth);
         checkParts(name, parts);
         checkUpgrades(name, upgrades, layout);
@@ -81,12 +100,18 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
             throw new IllegalArgumentException(
                     "machine " + name + ": " + taskCount + " tasks is below 0");
         }
+        if (!bestUpgrades.isEmpty() && bestUpgrades.size() != upgrades.size()) {
+            throw new IllegalArgumentException("machine " + name + ": " + bestUpgrades.size()
+                    + " best upgrades for " + upgrades.size() + " upgrade slots; give none or one"
+                    + " per upgrade slot");
+        }
     }
 
     /**
      * Starts a definition with a 1 × 1 × 1 footprint, no parts, an empty layout of the same name,
-     * no upgrade slots, no energy buffer, no issues, no sounds, no tasks and the tab sprites
-     * {@code projectnublar:machine/tab_<name>_active} and {@code _inactive}.
+     * no upgrade slots, no energy buffer, no issues, no sounds, no tasks, the tab sprites
+     * {@code projectnublar:machine/tab_<name>_active} and {@code _inactive}, a rig and a creative
+     * place hook that do nothing, and no best upgrades.
      *
      * @param name the machine's name; it is also the block id path, so only the characters of an
      *             id path
@@ -180,6 +205,12 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         private int taskCount;
         private Identifier tabActive;
         private Identifier tabInactive;
+        private Consumer<MachineBlockEntity> rig = machine -> {
+        };
+        private List<Supplier<Item>> bestUpgrades = List.of();
+        private BiConsumer<MachineBlockEntity, AssembledMachineItem.Variant> onCreativePlace =
+                (machine, variant) -> {
+                };
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "name");
@@ -313,6 +344,41 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
         }
 
         /**
+         * Sets what {@code /projectnublar machine rig} does to a placed machine.
+         *
+         * @param rig fills the machine for a test run
+         * @return this builder
+         */
+        public Builder rig(Consumer<MachineBlockEntity> rig) {
+            this.rig = Objects.requireNonNull(rig, "rig");
+            return this;
+        }
+
+        /**
+         * Sets the items that the {@code MAX_UPGRADED} creative item puts in the upgrade slots.
+         *
+         * @param bestUpgrades one item per upgrade slot, in the order of the upgrade slots; each
+         *                     supplier is read only when the item places a machine
+         * @return this builder
+         */
+        public Builder bestUpgrades(List<Supplier<Item>> bestUpgrades) {
+            this.bestUpgrades = List.copyOf(bestUpgrades);
+            return this;
+        }
+
+        /**
+         * Sets what a creative machine item does last, after it has set up the placed machine.
+         *
+         * @param onCreativePlace gets the master's block entity and the item's variant
+         * @return this builder
+         */
+        public Builder onCreativePlace(
+                BiConsumer<MachineBlockEntity, AssembledMachineItem.Variant> onCreativePlace) {
+            this.onCreativePlace = Objects.requireNonNull(onCreativePlace, "onCreativePlace");
+            return this;
+        }
+
+        /**
          * Builds the definition.
          *
          * @return the definition
@@ -322,7 +388,7 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
             return new MachineDefinition(this.name, this.rows, this.columns, this.depth,
                     this.parts, this.layout, this.upgrades, this.energyCapacityFe,
                     this.raisedIssues, this.sounds, this.taskCount, this.tabActive,
-                    this.tabInactive);
+                    this.tabInactive, this.rig, this.bestUpgrades, this.onCreativePlace);
         }
     }
 }

@@ -179,6 +179,12 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::tabsLinkMachinesOfOneNetwork);
         TEST_FUNCTIONS.register("alockedmachinetabkeepstheopenmenu",
                 () -> MachineFrameworkGameTests::aLockedMachineTabKeepsTheOpenMenu);
+        TEST_FUNCTIONS.register("creativeitemsplaceafullmachine",
+                () -> MachineFrameworkGameTests::creativeItemsPlaceAFullMachine);
+        TEST_FUNCTIONS.register("turbofinisheseachjobintwentyticks",
+                () -> MachineFrameworkGameTests::turboFinishesEachJobInTwentyTicks);
+        TEST_FUNCTIONS.register("rigfillsthemachine",
+                () -> MachineFrameworkGameTests::rigFillsTheMachine);
     }
 
     private GameTestInit() {

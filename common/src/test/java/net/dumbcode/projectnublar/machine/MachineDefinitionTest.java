@@ -9,11 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.junit.jupiter.api.BeforeAll;
@@ -181,6 +183,21 @@ class MachineDefinitionTest {
         assertTrue(none.getMessage().contains(NAME), none.getMessage());
         assertThrows(IllegalStateException.class, () -> MachineBlockEntity.checkTaskCount(oneTask,
                 List.of(new IdleTask(), new IdleTask())));
+    }
+
+    @Test
+    void bestUpgradesAreNoneOrOnePerUpgradeSlot() {
+        MachineDefinition.Builder twoSlots = baseBuilder()
+                .upgrade(new UpgradeSlot("chip", 1, UpgradeKind.CHIP))
+                .upgrade(new UpgradeSlot("tank", 2, UpgradeKind.TANK));
+        Supplier<Item> upgrade = () -> null;
+        assertTrue(twoSlots.build().bestUpgrades().isEmpty());
+
+        assertRefusedNamingTheMachine(() -> twoSlots.bestUpgrades(List.of(upgrade)).build());
+        assertRefusedNamingTheMachine(
+                () -> twoSlots.bestUpgrades(List.of(upgrade, upgrade, upgrade)).build());
+        assertEquals(2, twoSlots.bestUpgrades(List.of(upgrade, upgrade)).build()
+                .bestUpgrades().size());
     }
 
     /** A task that never runs; the count check only counts it. */

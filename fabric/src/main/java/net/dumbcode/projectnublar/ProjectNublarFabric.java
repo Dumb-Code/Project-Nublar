@@ -7,6 +7,8 @@ import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.machine.MachineCommand;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -15,6 +17,7 @@ import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -79,6 +82,10 @@ public class ProjectNublarFabric implements ModInitializer {
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
                         ? InteractionResult.FAIL
                         : InteractionResult.PASS);
+        // The machine framework's tester commands, and turbo off at each server start.
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+                MachineCommand.register(dispatcher));
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
     }
 
     /**

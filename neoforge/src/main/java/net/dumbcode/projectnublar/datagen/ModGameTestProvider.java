@@ -99,7 +99,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("needtimesandcountssurvivesaveandload"),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
-            machineTest("machinechainsmoke", 450),
+            // An environment of its own (F1.10): its first stage turns the static turbo on.
+            new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
+                    environment("machinechainsmoke"), true),
             machineTest("generatoronpartfillseachmachine", 200),
             machineTest("loadconditionfollowsfeatureswitch", 20),
             machineTest("partsplaceonlyinorder", 20),
@@ -150,7 +152,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("tabslinkmachinesofonenetwork", HerdGameTests.ARENA, 40,
                     environment("tabslinkmachinesofonenetwork"), true),
             new TestEntry("alockedmachinetabkeepstheopenmenu", HerdGameTests.ARENA, 20,
-                    environment("alockedmachinetabkeepstheopenmenu"), true));
+                    environment("alockedmachinetabkeepstheopenmenu"), true),
+            machineTest("creativeitemsplaceafullmachine", 20),
+            machineTest("rigfillsthemachine", 20),
+            // An environment of its own: the test turns the static turbo on.
+            new TestEntry("turbofinisheseachjobintwentyticks", HerdGameTests.ARENA, 40,
+                    environment("turbofinisheseachjobintwentyticks"), true));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)

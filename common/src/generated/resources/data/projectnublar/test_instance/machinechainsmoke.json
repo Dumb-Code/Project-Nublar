@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:machinechainsmoke",
   "function": "projectnublar:machinechainsmoke",
-  "max_ticks": 450,
+  "max_ticks": 550,
   "structure": "projectnublar:herd_arena"
 }

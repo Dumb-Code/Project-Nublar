@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -16,6 +17,8 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineTask;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
@@ -25,6 +28,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.advancements.predicates.ItemPredicate;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
@@ -48,6 +52,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
@@ -87,7 +93,10 @@ import org.jetbrains.annotations.Nullable;
  * on the cell above it). Every test uses the herd arena template and the {@code minecraft:default}
  * environment, as the machine tests in {@code MachineGameTests} do; only
  * {@code tabslinkmachinesofonenetwork} and {@code alockedmachinetabkeepstheopenmenu} have an
- * environment of their own each, because they set a static lookup. {@code GameTestInit} registers
+ * environment of their own each, because they set a static lookup, and
+ * {@code turbofinisheseachjobintwentyticks}, because it turns the static turbo on. The first
+ * stage of {@code machinechainsmoke} ({@link #frameworkChainStage}) is here too; that test has an
+ * environment of its own for the same reason. {@code GameTestInit} registers
  * the bodies, and {@code ModGameTestProvider} writes their test instances. Run one test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case.
  * <p>
@@ -128,7 +137,10 @@ import org.jetbrains.annotations.Nullable;
  * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks). The tab test: 40 for
  * {@code tabslinkmachinesofonenetwork}, which checks again after one tab check
  * ({@code MachineMenu.TAB_CHECK_TICKS} + 1 ticks), and 20 for
- * {@code alockedmachinetabkeepstheopenmenu}, which checks in its first tick.
+ * {@code alockedmachinetabkeepstheopenmenu}, which checks in its first tick. The tester tool
+ * tests: 20 for {@code creativeitemsplaceafullmachine} and {@code rigfillsthemachine}, which
+ * check in their first tick, and 40 for {@code turbofinisheseachjobintwentyticks}, which checks
+ * at tick 20.
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -213,6 +225,20 @@ public final class MachineFrameworkGameTests {
     private static final double EDGE_OUTSIDE_BLOCKS = 8.1;
     /** How close a placed player's eye distance must be to the one asked for, in blocks. */
     private static final double DISTANCE_TOLERANCE = 0.001;
+    /** The turbo run time: the tick at which a turbo job that starts at once ends. */
+    private static final int TURBO_RUN_TICKS = MachineTurbo.RUN_TIME_TICKS;
+    /** The command that rigs the nearest test machine. */
+    private static final String RIG_TEST_MACHINE =
+            "projectnublar machine rig " + TestMachine.NAME;
+    /**
+     * The master cell of the framework chain stage: in the arena's south part, clear of the old
+     * chain's Processor, Sequencer, Incubator and their generators.
+     */
+    private static final BlockPos CHAIN_MASTER = new BlockPos(3, FLOOR_Y, 16);
+    /** The jobs of the framework chain stage: one per cobblestone in its feeding hopper. */
+    private static final int CHAIN_JOBS = 2;
+    /** The tier of a diamond chip or tank. */
+    private static final int DIAMOND_TIER = 3;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -1779,6 +1805,220 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * The test machine's creative pair. A creative player uses {@code ASSEMBLED} on the floor:
+     * both cells stand, {@code PARTS} is 3, the buffer holds 4,000 FE and the upgrade slots are
+     * empty. {@code MAX_UPGRADED} beside it gives the same, plus a diamond chip in slot 2 and a
+     * diamond tank in slot 3, and {@code tier(0)} is 3. A survival player's use of either item
+     * places nothing, and the stack keeps its count.
+     */
+    public static void creativeItemsPlaceAFullMachine(GameTestHelper helper) {
+        Player creative = helper.makeMockPlayer(GameType.CREATIVE);
+        TestMachineBlockEntity assembled = placeWith(helper, creative,
+                new BlockPos(3, FLOOR_Y, 3), TestMachineInit.MACHINE.assembledItem().get());
+        assertEnergy(helper, assembled, TestMachine.ENERGY_CAPACITY_FE, "after ASSEMBLED");
+        helper.assertTrue(assembled.getItem(TestMachine.SLOT_CHIP).isEmpty()
+                        && assembled.getItem(TestMachine.SLOT_TANK).isEmpty(),
+                "ASSEMBLED filled an upgrade slot: chip " + assembled.getItem(TestMachine.SLOT_CHIP)
+                        + ", tank " + assembled.getItem(TestMachine.SLOT_TANK));
+
+        TestMachineBlockEntity maxUpgraded = placeWith(helper, creative,
+                new BlockPos(6, FLOOR_Y, 3), TestMachineInit.MACHINE.maxUpgradedItem().get());
+        assertEnergy(helper, maxUpgraded, TestMachine.ENERGY_CAPACITY_FE, "after MAX_UPGRADED");
+        assertStack(helper, maxUpgraded.getItem(TestMachine.SLOT_CHIP),
+                ItemInit.DIAMOND_COMPUTER_CHIP.get(), 1, "the chip slot of MAX_UPGRADED");
+        assertStack(helper, maxUpgraded.getItem(TestMachine.SLOT_TANK),
+                ItemInit.DIAMOND_TANK_UPGRADE.get(), 1, "the tank slot of MAX_UPGRADED");
+        helper.assertValueEqual(maxUpgraded.tier(CHIP_UPGRADE), DIAMOND_TIER,
+                "tier(0) of MAX_UPGRADED");
+
+        Player survival = helper.makeMockPlayer(GameType.SURVIVAL);
+        BlockPos survivalMaster = new BlockPos(9, FLOOR_Y, 3);
+        for (Item item : List.of(TestMachineInit.MACHINE.assembledItem().get(),
+                TestMachineInit.MACHINE.maxUpgradedItem().get())) {
+            survival.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            use(helper, survival, survivalMaster.below(), Direction.UP);
+            assertMachineGone(helper, survivalMaster);
+            helper.assertValueEqual(survival.getMainHandItem().getCount(), 1,
+                    item + " in a survival player's hand after its use");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Turbo (T11): {@code /projectnublar machine turbo on}, run through the server's command
+     * dispatcher by a level 2 source, turns turbo on. A powered test machine with one cobblestone
+     * and no chip (a 200-tick run without turbo) then has 19 progress ticks and no stone at tick
+     * 19, and its stone at tick 20. {@code turbo off} then turns turbo off.
+     * <p>
+     * It runs in an environment of its own, because turbo is one static switch; it turns turbo
+     * off also when a step fails.
+     */
+    public static void turboFinishesEachJobInTwentyTicks(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        CommandSourceStack source = commandSource(helper, master.south(START_BLOCKS),
+                LevelBasedPermissionSet.GAMEMASTER);
+        runRestoringTurbo(() -> {
+            runCommand(helper, source, "projectnublar machine turbo on");
+            helper.assertTrue(MachineTurbo.isOn(), "turbo is off after turbo on");
+        });
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+
+        helper.runAtTickTime(TURBO_RUN_TICKS - 1, () -> runRestoringTurbo(() -> {
+            assertProgress(helper, machine, TURBO_RUN_TICKS - 1);
+            helper.assertTrue(machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
+                    "the output slot holds " + machine.getItem(TestMachine.SLOT_OUTPUT)
+                            + " at tick " + (TURBO_RUN_TICKS - 1));
+        }));
+        helper.runAtTickTime(TURBO_RUN_TICKS, () -> runRestoringTurbo(() -> {
+            assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
+                    "the output slot at tick " + TURBO_RUN_TICKS);
+            runCommand(helper, source, "projectnublar machine turbo off");
+            helper.assertTrue(!MachineTurbo.isOn(), "turbo is on after turbo off");
+            helper.succeed();
+        }));
+    }
+
+    /**
+     * {@code /projectnublar machine rig gametest_machine} (T11), run through the server's command
+     * dispatcher by a source 2 blocks south of an assembled, empty test machine. As a level 0
+     * source the dispatcher refuses it, and the machine stays empty with no energy. As a level 2
+     * source it gives 1, and the test machine's rig hook has put 8 cobblestone in slot 0 and
+     * filled the buffer.
+     */
+    public static void rigFillsTheMachine(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        BlockPos beside = master.south(START_BLOCKS);
+
+        assertRefused(helper, commandSource(helper, beside, PermissionSet.NO_PERMISSIONS),
+                RIG_TEST_MACHINE);
+        helper.assertTrue(machine.getItem(TestMachine.SLOT_INPUT).isEmpty(),
+                "a refused rig put " + machine.getItem(TestMachine.SLOT_INPUT) + " in slot 0");
+        assertEnergy(helper, machine, 0, "after a refused rig");
+
+        int result = runCommand(helper,
+                commandSource(helper, beside, LevelBasedPermissionSet.GAMEMASTER),
+                RIG_TEST_MACHINE);
+        helper.assertValueEqual(result, 1, "the result of rig");
+        assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT), Items.COBBLESTONE,
+                TestMachine.RIG_COBBLESTONE, "slot 0 after rig");
+        assertEnergy(helper, machine, TestMachine.ENERGY_CAPACITY_FE, "after rig");
+        helper.succeed();
+    }
+
+    /**
+     * The first stage of {@code machinechainsmoke}: the test machine with turbo on. A hopper with
+     * 2 cobblestone points into the upper cell of a powered test machine, and a hopper under the
+     * master cell takes the stone out. Each job ends after exactly 20 progress ticks, the turbo
+     * run time ({@link JobWatch}), and the stage ends when both jobs are done and the lower
+     * hopper holds the 2 stone: then turbo goes off and {@code next} runs. About 56 ticks: 2 jobs
+     * of 20 ticks plus a hopper wait of 8 ticks for each stone.
+     * <p>
+     * Turbo is one static switch, so the chain test runs in an environment of its own. A failed
+     * per-tick check turns turbo off; a stage that times out leaves it on until the next server
+     * start.
+     *
+     * @param helper the chain test's helper
+     * @param next   the rest of the chain, run once this stage has passed; it runs in a step of
+     *               a test sequence, so it may add per-tick actions and sequences of its own
+     */
+    public static void frameworkChainStage(GameTestHelper helper, Runnable next) {
+        TestMachineBlockEntity machine = assemble(helper, CHAIN_MASTER);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        HopperBlockEntity feeder =
+                placeHopper(helper, CHAIN_MASTER.above().east(), Direction.WEST);
+        feeder.setItem(0, new ItemStack(Items.COBBLESTONE, CHAIN_JOBS));
+        HopperBlockEntity taker = placeHopper(helper, CHAIN_MASTER.below(), Direction.EAST);
+        JobWatch jobs = new JobWatch(machine.tasks().getFirst());
+        MachineTurbo.set(true);
+
+        helper.onEachTick(() -> runRestoringTurbo(() -> jobs.check(helper)));
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(jobs.finished(), CHAIN_JOBS,
+                            "turbo jobs that the test machine finished");
+                    helper.assertValueEqual(taker.countItem(Items.STONE), CHAIN_JOBS,
+                            "stone in the hopper under the test machine");
+                })
+                .thenExecute(() -> {
+                    jobs.stop();
+                    MachineTurbo.set(false);
+                    next.run();
+                });
+    }
+
+    /**
+     * Places a test machine with a creative item: the player uses it on the floor below
+     * {@code master}. Checks both cells and {@code PARTS} 3, and returns the master's block entity.
+     */
+    private static TestMachineBlockEntity placeWith(GameTestHelper helper, Player player,
+            BlockPos master, Item item) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+        use(helper, player, master.below(), Direction.UP);
+        assertParts(helper, master, 3);
+        BlockState upperState = helper.getBlockState(master.above());
+        helper.assertTrue(upperState.getBlock() instanceof MachinePartBlock
+                        && upperState.getValue(MachinePartBlock.CELL) == 1,
+                item + " placed no part cell 1 above the master, found " + upperState);
+        return machineAt(helper, master);
+    }
+
+    /**
+     * Returns a command source in the test's level at the centre of the cell {@code at}, with the
+     * given permissions. Its success messages go nowhere.
+     */
+    private static CommandSourceStack commandSource(GameTestHelper helper, BlockPos at,
+            PermissionSet permissions) {
+        return helper.getLevel().getServer().createCommandSourceStack()
+                .withLevel(helper.getLevel())
+                .withPosition(Vec3.atCenterOf(helper.absolutePos(at)))
+                .withPermission(permissions)
+                .withSuppressedOutput();
+    }
+
+    /** Runs a command through the server's dispatcher and returns its result; fails if refused. */
+    private static int runCommand(GameTestHelper helper, CommandSourceStack source,
+            String command) {
+        try {
+            return helper.getLevel().getServer().getCommands().getDispatcher()
+                    .execute(command, source);
+        } catch (CommandSyntaxException refused) {
+            throw helper.assertionException(Component.literal(
+                    "/" + command + " was refused: " + refused.getMessage()));
+        }
+    }
+
+    /** Checks that the server's dispatcher refuses a command from the source. */
+    private static void assertRefused(GameTestHelper helper, CommandSourceStack source,
+            String command) {
+        int result;
+        try {
+            result = helper.getLevel().getServer().getCommands().getDispatcher()
+                    .execute(command, source);
+        } catch (CommandSyntaxException expected) {
+            // The source cannot use the command, so the dispatcher does not know it.
+            return;
+        }
+        throw helper.assertionException(Component.literal("/" + command + " ran for a source "
+                + source.permissions() + " and gave " + result));
+    }
+
+    /**
+     * Runs a step of a turbo test; when it fails, it turns turbo off first, so turbo does not
+     * outlive the test.
+     */
+    private static void runRestoringTurbo(Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException | Error failure) {
+            MachineTurbo.set(false);
+            throw failure;
+        }
+    }
+
+    /**
      * Checks that every field a client draws or shows survives the update tag. It writes
      * {@code filled.getUpdateTag}, loads it into {@code fresh} the way a client loads a block
      * entity packet ({@code loadWithComponents}), and fails the test when a reader gives another
@@ -2082,6 +2322,11 @@ public final class MachineFrameworkGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
         use(helper, player, master, Direction.UP);
         assertParts(helper, master, 3);
+        return machineAt(helper, master);
+    }
+
+    /** Returns the test machine block entity of the master cell {@code master}. */
+    private static TestMachineBlockEntity machineAt(GameTestHelper helper, BlockPos master) {
         BlockEntity blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(master));
         if (!(blockEntity instanceof TestMachineBlockEntity machine)) {
             throw helper.assertionException(Component.literal(
@@ -2192,6 +2437,48 @@ public final class MachineFrameworkGameTests {
 
         List<Packet<?>> sent() {
             return this.sent;
+        }
+    }
+
+    /**
+     * Watches one task through the framework chain stage, once per tick after the machine's tick:
+     * the progress stays below the turbo run time, and a run that ends (the progress falls to 0)
+     * had exactly that many progress ticks, so the last reading before the end is 19.
+     */
+    private static final class JobWatch {
+        private final MachineTask task;
+        private int lastProgress;
+        private int finished;
+        private boolean stopped;
+
+        JobWatch(MachineTask task) {
+            this.task = task;
+        }
+
+        /** Checks this tick's progress; does nothing once the watch is stopped. */
+        void check(GameTestHelper helper) {
+            if (this.stopped) {
+                return;
+            }
+            int progress = this.task.progressTicks();
+            helper.assertTrue(progress < TURBO_RUN_TICKS, "a turbo job reached " + progress
+                    + " progress ticks without ending");
+            if (progress == 0 && this.lastProgress > 0) {
+                helper.assertValueEqual(this.lastProgress + 1, TURBO_RUN_TICKS,
+                        "progress ticks of a finished turbo job");
+                this.finished++;
+            }
+            this.lastProgress = progress;
+        }
+
+        /** Returns the runs that ended after exactly the turbo run time. */
+        int finished() {
+            return this.finished;
+        }
+
+        /** Stops the checks: the stage is over, and turbo goes off. */
+        void stop() {
+            this.stopped = true;
         }
     }
 }

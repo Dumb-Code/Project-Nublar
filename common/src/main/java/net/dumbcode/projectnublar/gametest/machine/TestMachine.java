@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
 import net.dumbcode.projectnublar.machine.MachineSounds;
@@ -9,7 +11,9 @@ import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.shapes.Shapes;
 
@@ -19,7 +23,9 @@ import net.minecraft.world.phys.shapes.Shapes;
  * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
  * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
  * 4,000 FE. One task ({@code TestMachineBlockEntity}). Vanilla click sounds stand for its work
- * sounds, and the Processor's tab sprites stand for its linked-machine tab. These are fixture
+ * sounds, and the Processor's tab sprites stand for its linked-machine tab. Its rig
+ * ({@code /projectnublar machine rig}) puts {@link #RIG_COBBLESTONE} cobblestone in slot 0 and
+ * fills the buffer; its best upgrades are the diamond chip and the diamond tank. These are fixture
  * values, not game balance; the slot positions are the vanilla furnace's.
  * <p>
  * Nothing here touches a registry when the class loads, so unit tests can read the layout.
@@ -41,6 +47,9 @@ public final class TestMachine {
     public static final int SLOT_TANK = 3;
     /** The energy buffer in FE, a fixture value. */
     public static final int ENERGY_CAPACITY_FE = 4_000;
+
+    /** The cobblestone that the rig puts in slot 0, a fixture value. */
+    public static final int RIG_COBBLESTONE = 8;
 
     /** The index of the chip slot in the definition's upgrade slots, for {@code tier}. */
     public static final int CHIP_UPGRADE = 0;
@@ -90,9 +99,19 @@ public final class TestMachine {
             .sounds(SOUNDS)
             .tabSprites(Constants.modLoc("machine/tab_processor_active"),
                     Constants.modLoc("machine/tab_processor_inactive"))
+            .rig(TestMachine::rig)
+            .bestUpgrades(List.of(
+                    () -> ItemInit.DIAMOND_COMPUTER_CHIP.get(),
+                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get()))
             .build();
 
     private TestMachine() {
         throw new AssertionError("No instances");
+    }
+
+    /** The rig: {@link #RIG_COBBLESTONE} cobblestone in slot 0 and a full energy buffer. */
+    private static void rig(MachineBlockEntity machine) {
+        machine.setItem(SLOT_INPUT, new ItemStack(Items.COBBLESTONE, RIG_COBBLESTONE));
+        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
     }
 }
