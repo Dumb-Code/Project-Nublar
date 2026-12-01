@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.item.pouch;
 import java.util.List;
 import net.minecraft.world.item.ItemStack;
 
-/** Merges stack contents into fixed slots in inventory order. */
+/** Inserts and removes stacks from fixed pouch slots in inventory order. */
 public final class PouchContents {
     private PouchContents() {
         throw new AssertionError("No instances");
@@ -31,5 +31,15 @@ public final class PouchContents {
             }
         }
         return initial - stack.getCount();
+    }
+
+    /** Empties the highest occupied slot and returns its whole stack, or empty if none. */
+    public static ItemStack takeLast(List<ItemStack> slots) {
+        for (int i = slots.size() - 1; i >= 0; i--) {
+            if (!slots.get(i).isEmpty()) {
+                return slots.set(i, ItemStack.EMPTY);
+            }
+        }
+        return ItemStack.EMPTY;
     }
 }

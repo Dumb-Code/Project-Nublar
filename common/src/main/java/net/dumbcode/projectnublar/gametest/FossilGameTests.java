@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -52,13 +53,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
@@ -183,6 +187,163 @@ public final class FossilGameTests {
         helper.assertTrue(inventory.getItem(Inventory.SLOT_OFFHAND) == pouch
                         && ItemStack.matches(before, pouch), "Swap moved the open offhand pouch");
         helper.succeed();
+    }
+
+    /** Checks a left click moves all ten common skulls off the cursor. */
+    public static void aFossilClickedOnThePouchGoesIn(GameTestHelper helper) {
+        checkClickInserts(helper, pouchSkulls(10, BiomeGroup.DESERT));
+    }
+
+    /** Checks amber uses the same inventory click as fossils. */
+    public static void amberClickedOnThePouchGoesIn(GameTestHelper helper) {
+        checkClickInserts(helper, new ItemStack(ItemInit.AMBER_ITEM.get(), 3));
+    }
+
+    private static void checkClickInserts(GameTestHelper helper, ItemStack expected) {
+        var player = playerWithPouch(helper);
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var pouch = slot.getItem();
+        menu.setCarried(expected.copy());
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(slot.getItem() == pouch && menu.getCarried().isEmpty()
+                        && hasContents(pouch, List.of(expected)),
+                "Left click did not move the carried stack into the pouch");
+        helper.succeed();
+    }
+
+    /** Checks a partial insert leaves six skulls on the cursor, even after a second click. */
+    public static void whatDoesNotFitStaysOnTheCursor(GameTestHelper helper) {
+        var player = playerWithPouch(helper);
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var pouch = slot.getItem();
+        var full = pouchSkulls(64, BiomeGroup.DESERT);
+        for (int i = 0; i < FossilPouchItem.SLOTS - 1; i++) {
+            FossilPouchItem.insert(pouch, full.copy());
+        }
+        FossilPouchItem.insert(pouch, full.copyWithCount(60));
+        menu.setCarried(full.copyWithCount(10));
+        var expected = Collections.nCopies(FossilPouchItem.SLOTS, full);
+        for (int click = 0; click < 2; click++) {
+            menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 0, ContainerInput.PICKUP, player);
+            helper.assertTrue(slot.getItem() == pouch
+                            && ItemStack.matches(full.copyWithCount(6), menu.getCarried())
+                            && hasContents(pouch, expected),
+                    "A partial or full pouch mishandled the remaining skulls");
+        }
+        helper.succeed();
+    }
+
+    /** Checks an unrelated item swaps with the pouch without changing its contents. */
+    public static void anotherItemStaysOutOfThePouch(GameTestHelper helper) {
+        checkVanillaSwap(helper, new ItemStack(Items.STICK), 0);
+    }
+
+    /** Checks a right click carrying skulls performs the ordinary inventory swap. */
+    public static void aRightClickWithAFossilPutsNothingIn(GameTestHelper helper) {
+        checkVanillaSwap(helper, pouchSkulls(10, BiomeGroup.DESERT), 1);
+    }
+
+    private static void checkVanillaSwap(GameTestHelper helper, ItemStack carried, int button) {
+        var player = playerWithPouch(helper, new ItemStack(ItemInit.AMBER_ITEM.get(), 3));
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var before = slot.getItem().copy();
+        menu.setCarried(carried.copy());
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, button, ContainerInput.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(before, menu.getCarried())
+                        && ItemStack.matches(carried, slot.getItem()),
+                "Expected the unchanged pouch and carried item to swap");
+        helper.succeed();
+    }
+
+    /** Checks successive right clicks remove whole stacks in descending slot order. */
+    public static void aRightClickTakesOneStackOut(GameTestHelper helper) {
+        var skulls = pouchSkulls(10, BiomeGroup.DESERT);
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
+        var player = playerWithPouch(helper, skulls, amber);
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var pouch = slot.getItem();
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(amber, menu.getCarried()) && slot.getItem() == pouch
+                        && hasContents(pouch, List.of(skulls)),
+                "Expected three amber on the cursor and only the skulls in the pouch");
+        player.getInventory().setItem(1, menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(skulls, menu.getCarried()) && slot.getItem() == pouch
+                        && hasContents(pouch, List.of()),
+                "Expected ten skulls on the cursor and an empty pouch");
+        helper.succeed();
+    }
+
+    /** Checks an empty pouch consumes the right click and stays in its slot. */
+    public static void aRightClickOnAnEmptyPouchMovesNothing(GameTestHelper helper) {
+        var player = playerWithPouch(helper);
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var pouch = slot.getItem();
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty() && slot.getItem() == pouch,
+                "Right click picked up the empty pouch");
+        helper.succeed();
+    }
+
+    /** Checks taking a stack out and clicking it back restores the complete pouch. */
+    public static void takeOutAndInsertLoseNothing(GameTestHelper helper) {
+        var skulls = pouchSkulls(10, BiomeGroup.DESERT);
+        var player = playerWithPouch(helper, new ItemStack(ItemInit.AMBER_ITEM.get(), 3), skulls);
+        var menu = player.inventoryMenu;
+        var slot = menu.getSlot(InventoryMenu.USE_ROW_SLOT_START);
+        var before = slot.getItem().copy();
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(skulls, menu.getCarried()), "Skulls never came out");
+        menu.clicked(InventoryMenu.USE_ROW_SLOT_START, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(ItemStack.matches(before, slot.getItem()) && menu.getCarried().isEmpty(),
+                "Returning the skulls changed the contents or left skulls on the cursor");
+        helper.succeed();
+    }
+
+    /** Checks both bundle-style clicks leave the open pouch and cursor intact. */
+    public static void theOpenPouchTakesNoClick(GameTestHelper helper) {
+        var player = playerWithPouch(helper, new ItemStack(ItemInit.AMBER_ITEM.get(), 3));
+        var inventory = player.getInventory();
+        var pouch = inventory.getItem(0);
+        var before = pouch.copy();
+        var menu = new FossilPouchMenu(1, inventory, 0);
+        player.containerMenu = menu;
+        int lockedSlot = menu.findSlot(inventory, 0).orElseThrow();
+        var skulls = pouchSkulls(10, BiomeGroup.DESERT);
+        menu.setCarried(skulls.copy());
+        menu.clicked(lockedSlot, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(inventory.getItem(0) == pouch && ItemStack.matches(before, pouch)
+                        && ItemStack.matches(skulls, menu.getCarried()),
+                "Left click changed the open pouch or the carried skulls");
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(lockedSlot, 1, ContainerInput.PICKUP, player);
+        helper.assertTrue(inventory.getItem(0) == pouch && ItemStack.matches(before, pouch)
+                        && menu.getCarried().isEmpty(), "Right click took amber from open pouch");
+        helper.succeed();
+    }
+
+    private static boolean hasContents(ItemStack pouch, List<ItemStack> expected) {
+        return ItemContainerContents.fromItems(expected)
+                .equals(pouch.get(DataComponents.CONTAINER));
+    }
+
+    private static Player playerWithPouch(GameTestHelper helper, ItemStack... stacks) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
+        for (ItemStack stack : stacks) {
+            FossilPouchItem.insert(pouch, stack.copy());
+        }
+        player.getInventory().setItem(0, pouch);
+        return player;
     }
 
     private static ItemStack pouchSkulls(int count, BiomeGroup group) {

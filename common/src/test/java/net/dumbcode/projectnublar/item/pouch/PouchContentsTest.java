@@ -67,6 +67,27 @@ class PouchContentsTest {
         assertEquals(64, slots.getLast().getCount());
     }
 
+    @Test
+    void takeLastGivesTheLastFilledSlot() {
+        var slots = emptySlots();
+        slots.set(0, bones(10));
+        slots.set(1, bones(3));
+        slots.set(5, bones(5));
+        assertTrue(ItemStack.matches(bones(5), PouchContents.takeLast(slots)));
+        assertTrue(slots.get(5).isEmpty());
+        assertTrue(ItemStack.matches(bones(10), slots.get(0)));
+        assertTrue(ItemStack.matches(bones(3), slots.get(1)));
+        assertEquals(27, slots.size());
+    }
+
+    @Test
+    void takeLastOnAnEmptyPouchGivesNothing() {
+        var slots = emptySlots();
+        assertTrue(PouchContents.takeLast(slots).isEmpty());
+        assertEquals(27, slots.size());
+        assertTrue(slots.stream().allMatch(ItemStack::isEmpty));
+    }
+
     private static List<ItemStack> emptySlots() {
         return new ArrayList<>(Collections.nCopies(27, ItemStack.EMPTY));
     }

@@ -8,8 +8,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -44,11 +47,45 @@ public final class FossilPouchItem extends Item {
         return moved;
     }
 
+    /** Removes the whole stack in the last occupied slot, or returns empty. */
+    public static ItemStack takeLast(ItemStack pouch) {
+        if (pouch.getItem() != ItemInit.FOSSIL_POUCH.get()) {
+            return ItemStack.EMPTY;
+        }
+        List<ItemStack> slots = contents(pouch);
+        ItemStack removed = PouchContents.takeLast(slots);
+        if (!removed.isEmpty()) {
+            pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        }
+        return removed;
+    }
+
     /** Returns independent copies of all 27 slots, preserving empty positions. */
     public static List<ItemStack> contents(ItemStack pouch) {
         var slots = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         pouch.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(slots);
         return slots;
+    }
+
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack pouch, ItemStack other, Slot slot,
+            ClickAction action, Player player, SlotAccess carriedItem) {
+        if (action == ClickAction.PRIMARY && !other.isEmpty() && accepts(other)) {
+            if (slot.allowModification(player)) {
+                insert(pouch, other);
+            }
+            return true;
+        }
+        if (action == ClickAction.SECONDARY && other.isEmpty()) {
+            if (slot.allowModification(player)) {
+                ItemStack removed = takeLast(pouch);
+                if (!removed.isEmpty()) {
+                    carriedItem.set(removed);
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     @Override

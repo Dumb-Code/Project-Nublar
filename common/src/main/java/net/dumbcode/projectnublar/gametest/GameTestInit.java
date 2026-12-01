@@ -140,6 +140,24 @@ public final class GameTestInit {
                 () -> FossilGameTests::thePouchKeepsItsContents);
         TEST_FUNCTIONS.register("theopenpouchcannotmove",
                 () -> FossilGameTests::theOpenPouchCannotMove);
+        TEST_FUNCTIONS.register("afossilclickedonthepouchgoesin",
+                () -> FossilGameTests::aFossilClickedOnThePouchGoesIn);
+        TEST_FUNCTIONS.register("amberclickedonthepouchgoesin",
+                () -> FossilGameTests::amberClickedOnThePouchGoesIn);
+        TEST_FUNCTIONS.register("whatdoesnotfitstaysonthecursor",
+                () -> FossilGameTests::whatDoesNotFitStaysOnTheCursor);
+        TEST_FUNCTIONS.register("anotheritemstaysoutofthepouch",
+                () -> FossilGameTests::anotherItemStaysOutOfThePouch);
+        TEST_FUNCTIONS.register("arightclickwithafossilputsnothingin",
+                () -> FossilGameTests::aRightClickWithAFossilPutsNothingIn);
+        TEST_FUNCTIONS.register("arightclicktakesonestackout",
+                () -> FossilGameTests::aRightClickTakesOneStackOut);
+        TEST_FUNCTIONS.register("arightclickonanemptypouchmovesnothing",
+                () -> FossilGameTests::aRightClickOnAnEmptyPouchMovesNothing);
+        TEST_FUNCTIONS.register("takeoutandinsertlosenothing",
+                () -> FossilGameTests::takeOutAndInsertLoseNothing);
+        TEST_FUNCTIONS.register("theopenpouchtakesnoclick",
+                () -> FossilGameTests::theOpenPouchTakesNoClick);
     }
 
     private GameTestInit() {
