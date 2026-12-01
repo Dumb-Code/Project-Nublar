@@ -123,6 +123,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("generatoronanypartfillsthemachine", 20),
             machineTest("fluidentersthroughapart", 20),
             machineTest("apartwithnomasteroffersnothing", 20),
+            machineTest("machinedrawspoweronlywhileitworks", 320),
+            machineTest("nopowernoprogress", 300),
+            machineTest("emptymachinerunsnolookup", 340),
+            machineTest("outputfullstopsthemachine", 60),
             machineTest("apartcelloutsidethefootprintisafullcube", 20));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()

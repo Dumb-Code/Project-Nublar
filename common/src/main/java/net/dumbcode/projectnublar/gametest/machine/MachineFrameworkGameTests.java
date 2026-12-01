@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -81,7 +82,11 @@ import org.jetbrains.annotations.Nullable;
  * {@code generatoronanypartfillsthemachine}, whose generator must fill the machine within 20
  * ticks; 40 for {@code machinegivesnocomparatorsignal}, which reads the comparator after 10
  * ticks; 60 for {@code hoppercannotpushintotheoutputorpullthechip}, which checks after 40 ticks;
- * 140 for {@code hopperonapartreachesthemaster}, which checks after 60 and 120 ticks.
+ * 140 for {@code hopperonapartreachesthemaster}, which checks after 60 and 120 ticks. The power
+ * tests wait for a 200-tick run: 60 for {@code outputfullstopsthemachine}, which checks after 40
+ * ticks; 300 for {@code nopowernoprogress} (about 5 + 40 + 195 ticks) and 320 for
+ * {@code machinedrawspoweronlywhileitworks} (about 40 + 200 + 40 ticks); 340 for
+ * {@code emptymachinerunsnolookup} (100 + 200 ticks).
  */
 public final class MachineFrameworkGameTests {
     /** The first layer above the arena floor; the floor is at y 0. */
@@ -119,6 +124,14 @@ public final class MachineFrameworkGameTests {
     private static final int FLUID_FILL_MB = 500;
     /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
     private static final String FABRIC = "Fabric";
+    /** The ticks that the power tests watch a machine that does not work. */
+    private static final int IDLE_TICKS = 40;
+    /** The progress at which {@code machineDrawsPowerOnlyWhileItWorks} reads the buffer. */
+    private static final int EARLY_PROGRESS_TICKS = 10;
+    /** The progress ticks that the buffer of {@code noPowerNoProgress} pays for. */
+    private static final int POWERED_TICKS = 5;
+    /** The ticks that {@code emptyMachineRunsNoLookup} waits with empty slots. */
+    private static final int EMPTY_TICKS = 100;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -723,6 +736,171 @@ public final class MachineFrameworkGameTests {
         helper.assertValueEqual(tank.fill(0, Fluids.WATER, FLUID_FILL_MB, false), 0,
                 "mB of water that a part with no master accepted");
         helper.succeed();
+    }
+
+    /**
+     * The test machine draws power only while it works. With a full buffer (4,000 FE) and no
+     * input, 40 ticks take no energy and {@code powerDraw()} is 0. One cobblestone starts a run:
+     * at 10 progress ticks the buffer has lost 10 base draws and {@code powerDraw()} is the base
+     * draw ({@code power.machine_base_draw_fe_per_tick}, 20 FE by default). When the run ends at
+     * 200 progress ticks, slot 1 holds one stone and the buffer has lost exactly 200 base draws.
+     * 40 ticks later it holds the same, {@code powerDraw()} is 0, the machine is idle and has no
+     * {@code NO_POWER}.
+     */
+    public static void machineDrawsPowerOnlyWhileItWorks(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int draw = baseDraw(helper);
+        int full = TestMachine.ENERGY_CAPACITY_FE;
+        int afterRun = full - TestMachineBlockEntity.BASE_RUN_TIME_TICKS * draw;
+        machine.getEnergyStorage().setEnergy(full);
+
+        helper.startSequence()
+                .thenExecuteAfter(IDLE_TICKS, () -> {
+                    assertEnergy(helper, machine, full, IDLE_TICKS + " ticks with no input");
+                    helper.assertValueEqual(machine.powerDraw(), 0,
+                            "powerDraw() of a machine with no input");
+                    fillInput(machine, 1);
+                })
+                .thenWaitUntil(() -> assertProgress(helper, machine, EARLY_PROGRESS_TICKS))
+                .thenExecute(() -> {
+                    assertEnergy(helper, machine, full - EARLY_PROGRESS_TICKS * draw,
+                            "at " + EARLY_PROGRESS_TICKS + " progress ticks");
+                    helper.assertValueEqual(machine.powerDraw(), draw,
+                            "powerDraw() of a working machine");
+                })
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecute(() -> assertEnergy(helper, machine, afterRun, "when the run ended"))
+                .thenExecuteAfter(IDLE_TICKS, () -> {
+                    assertEnergy(helper, machine, afterRun, IDLE_TICKS + " ticks after the run");
+                    helper.assertValueEqual(machine.powerDraw(), 0, "powerDraw() after the run");
+                    helper.assertTrue(machine.isIdle(), "the machine is not idle after its run");
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, false);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Review Focus 4: the buffer empties in the middle of a run. With 5 base draws of energy and
+     * one cobblestone, the task reaches 5 progress ticks and the buffer is empty. 40 ticks later
+     * the progress is still 5, {@code NO_POWER} is set, and a saved and loaded copy of the machine
+     * also has progress 5. The buffer is then filled: the bit
+     * clears in the tick that makes progress 6, the stone appears exactly at progress 200, and
+     * the buffer has lost one base draw for each of the 195 ticks of progress after the refill.
+     */
+    public static void noPowerNoProgress(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int draw = baseDraw(helper);
+        int full = TestMachine.ENERGY_CAPACITY_FE;
+        int runTicks = TestMachineBlockEntity.BASE_RUN_TIME_TICKS;
+        machine.getEnergyStorage().setEnergy(POWERED_TICKS * draw);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, POWERED_TICKS))
+                .thenExecute(() -> assertEnergy(helper, machine, 0,
+                        "at " + POWERED_TICKS + " progress ticks"))
+                .thenExecuteAfter(IDLE_TICKS, () -> {
+                    assertProgress(helper, machine, POWERED_TICKS);
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, true);
+                    assertProgress(helper, savedAndLoaded(helper, machine), POWERED_TICKS);
+                    machine.getEnergyStorage().setEnergy(full);
+                })
+                .thenWaitUntil(() -> assertIssue(helper, machine, MachineIssue.NO_POWER, false))
+                .thenExecute(() -> assertProgress(helper, machine, POWERED_TICKS + 1))
+                .thenWaitUntil(runTicks - (POWERED_TICKS + 1), () -> assertStack(helper,
+                        machine.getItem(TestMachine.SLOT_OUTPUT), Items.STONE, 1,
+                        "the output slot"))
+                .thenExecute(() -> assertEnergy(helper, machine,
+                        full - (runTicks - POWERED_TICKS) * draw, "when the run ended"))
+                .thenSucceed();
+    }
+
+    /**
+     * A machine with empty input slots runs no recipe lookup: after 100 ticks with empty slots
+     * and a full buffer, {@code lookupCalls()} is 0. With one cobblestone in slot 0 for a full
+     * run, it is 1.
+     */
+    public static void emptyMachineRunsNoLookup(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+
+        helper.startSequence()
+                .thenExecuteAfter(EMPTY_TICKS, () -> {
+                    helper.assertValueEqual(machine.lookupCalls(), 0,
+                            "lookups after " + EMPTY_TICKS + " ticks with empty slots");
+                    fillInput(machine, 1);
+                })
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecute(() -> helper.assertValueEqual(machine.lookupCalls(), 1,
+                        "lookups after one full run"))
+                .thenSucceed();
+    }
+
+    /**
+     * With 64 stone in the output slot, one cobblestone and a full buffer, 40 ticks make no
+     * progress and take no energy: {@code powerDraw()} is 0 and {@code OUTPUT_FULL} is set.
+     */
+    public static void outputFullStopsTheMachine(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int full = TestMachine.ENERGY_CAPACITY_FE;
+        machine.getEnergyStorage().setEnergy(full);
+        machine.setItem(TestMachine.SLOT_OUTPUT, new ItemStack(Items.STONE, 64));
+        fillInput(machine, 1);
+
+        helper.runAfterDelay(IDLE_TICKS, () -> {
+            assertProgress(helper, machine, 0);
+            assertEnergy(helper, machine, full, IDLE_TICKS + " ticks with a full output");
+            helper.assertValueEqual(machine.powerDraw(), 0,
+                    "powerDraw() of a machine with a full output");
+            assertIssue(helper, machine, MachineIssue.OUTPUT_FULL, true);
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Returns the base draw of the config ({@code power.machine_base_draw_fe_per_tick}). The
+     * power tests need it above 0, and one base-tier run must fit in the test machine's buffer.
+     */
+    private static int baseDraw(GameTestHelper helper) {
+        int draw = NublarConfig.machineBaseDrawFePerTick();
+        helper.assertTrue(draw > 0
+                        && draw * TestMachineBlockEntity.BASE_RUN_TIME_TICKS
+                                <= TestMachine.ENERGY_CAPACITY_FE,
+                "the base draw " + draw + " FE per tick leaves the power tests nothing to check");
+        return draw;
+    }
+
+    /** Returns a copy of the machine, saved and loaded as a chunk does; it is in no level. */
+    private static TestMachineBlockEntity savedAndLoaded(GameTestHelper helper,
+            TestMachineBlockEntity machine) {
+        ServerLevel level = helper.getLevel();
+        BlockEntity loaded = BlockEntity.loadStatic(machine.getBlockPos(), machine.getBlockState(),
+                machine.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        if (!(loaded instanceof TestMachineBlockEntity copy)) {
+            throw helper.assertionException(Component.literal("the save loaded as " + loaded));
+        }
+        return copy;
+    }
+
+    private static void assertEnergy(GameTestHelper helper, TestMachineBlockEntity machine,
+            int expected, String when) {
+        helper.assertValueEqual(machine.getEnergyStorage().getEnergy(), expected,
+                "FE in the buffer " + when);
+    }
+
+    private static void assertProgress(GameTestHelper helper, TestMachineBlockEntity machine,
+            int expected) {
+        helper.assertValueEqual(machine.tasks().getFirst().progressTicks(), expected,
+                "progress ticks of the test machine's task");
+    }
+
+    private static void assertIssue(GameTestHelper helper, TestMachineBlockEntity machine,
+            MachineIssue issue, boolean set) {
+        boolean isSet = (machine.issueMask() & (1 << issue.bit())) != 0;
+        helper.assertTrue(isSet == set, issue + (set ? " is not set" : " is set")
+                + " in the issue mask " + Integer.toBinaryString(machine.issueMask()));
     }
 
     /**

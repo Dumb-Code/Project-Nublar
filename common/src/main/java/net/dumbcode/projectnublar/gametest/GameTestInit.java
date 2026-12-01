@@ -131,6 +131,14 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::fluidEntersThroughAPart);
         TEST_FUNCTIONS.register("apartwithnomasteroffersnothing",
                 () -> MachineFrameworkGameTests::aPartWithNoMasterOffersNothing);
+        TEST_FUNCTIONS.register("machinedrawspoweronlywhileitworks",
+                () -> MachineFrameworkGameTests::machineDrawsPowerOnlyWhileItWorks);
+        TEST_FUNCTIONS.register("nopowernoprogress",
+                () -> MachineFrameworkGameTests::noPowerNoProgress);
+        TEST_FUNCTIONS.register("emptymachinerunsnolookup",
+                () -> MachineFrameworkGameTests::emptyMachineRunsNoLookup);
+        TEST_FUNCTIONS.register("outputfullstopsthemachine",
+                () -> MachineFrameworkGameTests::outputFullStopsTheMachine);
     }
 
     private GameTestInit() {
