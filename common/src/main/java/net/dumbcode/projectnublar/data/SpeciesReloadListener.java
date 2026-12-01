@@ -25,6 +25,8 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
+import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.Identifier;
@@ -64,8 +66,12 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A file that the loader skipped by its load conditions ({@code neoforge:conditions},
  * {@code fabric:load_conditions}) is not broken. It is also missing from that map, but it parses
- * as JSON, so this listener logs nothing for it and loads no built-in file because of it. Its
- * species takes another file for its entity type, or the fallback of {@link SpeciesRegistry}.
+ * as JSON and the loader can decode its condition block, so this listener logs nothing for it
+ * and loads no built-in file because of it. Its species takes another file for its entity type,
+ * or the fallback of {@link SpeciesRegistry}. A NeoForge file whose {@code neoforge:conditions}
+ * block does not decode is broken: NeoForge logs its error and leaves it out, and this listener
+ * treats it as a file that is not valid JSON
+ * ({@link #wasSkippedByLoadConditions(Reader, Predicate)}).
  *
  * <p>The listener reads no other listener's data, so the order in which a loader runs the
  * listeners does not matter. Vanilla scans the files on a worker thread and calls {@link #apply}
@@ -97,7 +103,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             listedFiles.put(FILE_TO_ID.fileToId(entry.getKey()), entry.getValue());
         }
         Map<Identifier, JsonElement> allFiles = withUnreadableFiles(files, listedFiles.keySet(),
-                fileId -> parsesAsJson(listedFiles.get(fileId)));
+                fileId -> wasSkippedByLoadConditions(listedFiles.get(fileId)));
         Map<EntityType<?>, SpeciesData> loaded = decodeAll(allFiles,
                 SpeciesReloadListener::builtInFile, BuiltInRegistries.ENTITY_TYPE::getOptional,
                 ERROR_LOG);
@@ -108,38 +114,61 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
 
     /**
      * Returns {@code files} plus {@link JsonNull#INSTANCE} for each listed file id that
-     * {@code files} does not hold and that does not parse as JSON: a file that vanilla could not
-     * parse. {@link #decodeAll} reports such an element as "the file is not a JSON object". A
-     * listed file that parses but is not in {@code files} was skipped by its load conditions; it
-     * stays out.
+     * {@code files} does not hold and that was not skipped by its load conditions: a file that
+     * the loader could not read. {@link #decodeAll} reports such an element as "the file is not
+     * a JSON object". A listed file that was skipped by its load conditions stays out.
      *
-     * @param files         the files that the loader's scan kept, by file id
-     * @param listedFileIds the file ids of every file in the folder
-     * @param parsesAsJson  whether the file of a listed file id parses as JSON
+     * @param files                   the files that the loader's scan kept, by file id
+     * @param listedFileIds           the file ids of every file in the folder
+     * @param skippedByLoadConditions whether the loader skipped the file of a listed file id by
+     *                                its load conditions
+     *                                ({@link #wasSkippedByLoadConditions(Reader, Predicate)})
      * @return the files with the unreadable ones added; unmodifiable
      */
     static Map<Identifier, JsonElement> withUnreadableFiles(
             Map<Identifier, JsonElement> files,
             Collection<Identifier> listedFileIds,
-            Predicate<Identifier> parsesAsJson) {
+            Predicate<Identifier> skippedByLoadConditions) {
         Map<Identifier, JsonElement> allFiles = new HashMap<>(files);
         for (Identifier fileId : listedFileIds) {
-            if (!files.containsKey(fileId) && !parsesAsJson.test(fileId)) {
+            if (!files.containsKey(fileId) && !skippedByLoadConditions.test(fileId)) {
                 allFiles.put(fileId, JsonNull.INSTANCE);
             }
         }
         return Map.copyOf(allFiles);
     }
 
-    /** Returns whether {@code resource} parses as JSON with the parser of vanilla's scan. */
-    private static boolean parsesAsJson(Resource resource) {
+    /** Opens {@code resource} for {@link #wasSkippedByLoadConditions(Reader, Predicate)}. */
+    private static boolean wasSkippedByLoadConditions(Resource resource) {
         try (Reader reader = resource.openAsReader()) {
-            StrictJsonParser.parse(reader);
-            return true;
-        } catch (IllegalArgumentException | IOException | JsonParseException _) {
+            return wasSkippedByLoadConditions(reader, Services.PLATFORM::canDecodeLoadConditions);
+        } catch (IOException _) {
+            // Vanilla's scan could not open it either and has logged its error already.
+            return false;
+        }
+    }
+
+    /**
+     * Returns whether a listed file that the loader's scan left out was skipped by its load
+     * conditions: it parses as JSON with the parser of vanilla's scan, and the loader can decode
+     * its load-condition block. Any other file that the scan left out is broken: a JSON syntax
+     * error, or a NeoForge {@code neoforge:conditions} block that does not decode.
+     *
+     * @param file               the text of the file
+     * @param loaderDecodesBlock whether the loader can decode the load-condition block of the
+     *                           parsed file ({@link IPlatformHelper#canDecodeLoadConditions})
+     * @return true when the file was skipped, false when it is broken
+     */
+    static boolean wasSkippedByLoadConditions(Reader file,
+                                              Predicate<JsonElement> loaderDecodesBlock) {
+        JsonElement json;
+        try {
+            json = StrictJsonParser.parse(file);
+        } catch (IllegalArgumentException | JsonParseException _) {
             // The same exceptions as vanilla's scan, which has logged this file's error already.
             return false;
         }
+        return loaderDecodesBlock.test(json);
     }
 
     /**

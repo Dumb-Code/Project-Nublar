@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +11,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -40,6 +42,17 @@ class SpeciesReloadTest {
     private static final Identifier SHEEP_FILE = Constants.modLoc("sheep");
     private static final Identifier FIRST_COW_FILE = Constants.modLoc("a_cow");
     private static final Identifier SECOND_COW_FILE = Constants.modLoc("b_cow");
+    /** The file id of the shipped velociraptor file. */
+    private static final Identifier VELOCIRAPTOR_FILE = Constants.modLoc("velociraptor");
+    /** The entity type that the shipped velociraptor file names. */
+    private static final Identifier VELOCIRAPTOR_TYPE = Constants.modLoc("velociraptor");
+    /** A condition type that NeoForge does not know, so the condition block does not decode. */
+    private static final String UNKNOWN_CONDITION_TYPE = "projectnublar:no_such_condition";
+    private static final String UNKNOWN_CONDITION =
+            "[{\"type\": \"" + UNKNOWN_CONDITION_TYPE + "\"}]";
+    /** A condition block that decodes; the tests' loader found it not met. */
+    private static final String FEATURE_CONDITION =
+            "[{\"type\": \"projectnublar:feature_enabled\", \"feature\": \"breeding\"}]";
 
     @BeforeAll
     static void bootstrap() {
@@ -93,6 +106,44 @@ class SpeciesReloadTest {
         String line = log.getFirst();
         assertTrue(line.startsWith("Species file " + fileId + " left out: "), line);
         return line;
+    }
+
+    /**
+     * A data pack override of the shipped velociraptor file, with max health 60 and the
+     * {@code neoforge:conditions} block {@code conditions}, as file text.
+     */
+    private static String velociraptorOverride(String conditions) {
+        JsonObject json = SpeciesReloadListener.builtInFile(VELOCIRAPTOR_FILE).orElseThrow()
+                .getAsJsonObject().deepCopy();
+        json.getAsJsonObject("stats").addProperty("max_health", 60);
+        json.add("neoforge:conditions", JsonParser.parseString(conditions));
+        return json.toString();
+    }
+
+    /**
+     * What NeoForge's condition codec does with a file, for these tests: the condition block
+     * decodes unless it names {@link #UNKNOWN_CONDITION_TYPE}.
+     */
+    private static boolean neoForgeDecodesConditions(JsonElement file) {
+        JsonElement conditions = file.getAsJsonObject().get("neoforge:conditions");
+        return conditions == null || !conditions.toString().contains(UNKNOWN_CONDITION_TYPE);
+    }
+
+    /**
+     * The loader left the listed velociraptor override {@code override} out of its files; this
+     * runs it through the listener with the shipped built-in files. The unit tests have no
+     * dinosaur types, so the velociraptor entity type stands for the cow type.
+     */
+    private static Map<EntityType<?>, SpeciesData> decodeLeftOutOverride(String override,
+                                                                          List<String> log) {
+        boolean skipped = SpeciesReloadListener.wasSkippedByLoadConditions(
+                new StringReader(override), SpeciesReloadTest::neoForgeDecodesConditions);
+        Map<Identifier, JsonElement> files = SpeciesReloadListener.withUnreadableFiles(
+                Map.of(), List.of(VELOCIRAPTOR_FILE), id -> skipped);
+        return SpeciesReloadListener.decodeAll(files, SpeciesReloadListener::builtInFile,
+                id -> id.equals(VELOCIRAPTOR_TYPE) ? Optional.of(EntityTypes.COW)
+                        : Optional.empty(),
+                log::add);
     }
 
     @Test
@@ -315,6 +366,49 @@ class SpeciesReloadTest {
         List<String> log = new ArrayList<>();
         Map<EntityType<?>, SpeciesData> loaded =
                 decode(skipped, builtIn(COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(Map.of(), loaded);
+        assertEquals(List.of(), log);
+    }
+
+    /**
+     * NeoForge leaves out an override of a shipped species whose {@code neoforge:conditions}
+     * block does not decode (here an unknown condition type). The file is broken: its species
+     * takes the built-in file, with one line.
+     */
+    @Test
+    void anOverrideWhoseConditionsDoNotDecodeIsBroken() {
+        String override = velociraptorOverride(UNKNOWN_CONDITION);
+        assertFalse(SpeciesReloadListener.wasSkippedByLoadConditions(
+                new StringReader(override), SpeciesReloadTest::neoForgeDecodesConditions));
+        assertFalse(SpeciesReloadListener.wasSkippedByLoadConditions(
+                new StringReader("{ not json"), file -> true), "a syntax error is broken too");
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decodeLeftOutOverride(override, log);
+
+        assertEquals(Set.of(EntityTypes.COW), loaded.keySet());
+        assertEquals(35.0, loaded.get(EntityTypes.COW).stats().maxHealth(), 1.0E-9,
+                "the built-in velociraptor file loads, not the override's 60");
+        assertEquals(1, log.size(), "one line per broken file: " + log);
+        String line = log.getFirst();
+        assertTrue(line.startsWith("Species file projectnublar:velociraptor is broken: "), line);
+        assertTrue(line.endsWith("its species uses the mod's built-in file"), line);
+    }
+
+    /**
+     * NeoForge leaves out an override of a shipped species whose {@code neoforge:conditions}
+     * decode and are not met. The file is skipped, not broken: no line, and the built-in file
+     * does not load because of it.
+     */
+    @Test
+    void anOverrideWhoseConditionsAreNotMetIsSkipped() {
+        String override = velociraptorOverride(FEATURE_CONDITION);
+        assertTrue(SpeciesReloadListener.wasSkippedByLoadConditions(
+                new StringReader(override), SpeciesReloadTest::neoForgeDecodesConditions));
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decodeLeftOutOverride(override, log);
 
         assertEquals(Map.of(), loaded);
         assertEquals(List.of(), log);

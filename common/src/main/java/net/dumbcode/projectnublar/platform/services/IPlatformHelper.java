@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.platform.services;
 
+import com.google.gson.JsonElement;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.minecraft.core.BlockPos;
@@ -106,6 +107,20 @@ public interface IPlatformHelper {
      * @param listener the listener; one instance serves every reload, so it keeps no state of its own
      */
     void registerServerReloadListener(Identifier id, PreparableReloadListener listener);
+
+    /**
+     * Returns whether this loader can decode the load-condition block of a data file. A file
+     * without the block that this loader reads returns true.
+     *
+     * <p>NeoForge decodes {@code neoforge:conditions} with its condition codec; when that fails
+     * (an unknown condition type, a missing field), NeoForge logs an error and leaves the file
+     * out. Fabric returns true: Fabric API logs an error for a {@code fabric:load_conditions}
+     * block that does not decode and loads the file anyway.
+     *
+     * @param file the parsed JSON of a data file
+     * @return false only when the block is there and does not decode
+     */
+    boolean canDecodeLoadConditions(JsonElement file);
 
     /**
      * Registers an entity data serializer so that client and server agree on its network id.

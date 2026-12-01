@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.platform;
 
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,6 +21,8 @@ import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.conditions.ConditionalOps;
+import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -119,6 +123,21 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
         if (SERVER_RELOAD_LISTENERS.putIfAbsent(id, listener) != null) {
             throw new IllegalArgumentException("Duplicate reload listener id " + id);
         }
+    }
+
+    /**
+     * Decodes the file's {@code neoforge:conditions} block with {@link ICondition#LIST_CODEC}, the
+     * codec that NeoForge's conditional codec runs on that block when it scans a data folder. A
+     * null block counts as no block, as in that codec.
+     */
+    @Override
+    public boolean canDecodeLoadConditions(JsonElement file) {
+        if (!file.isJsonObject()) {
+            return true;
+        }
+        JsonElement conditions = file.getAsJsonObject().get(ConditionalOps.DEFAULT_CONDITIONS_KEY);
+        return conditions == null || conditions.isJsonNull()
+                || ICondition.LIST_CODEC.parse(JsonOps.INSTANCE, conditions).isSuccess();
     }
 
     @Override

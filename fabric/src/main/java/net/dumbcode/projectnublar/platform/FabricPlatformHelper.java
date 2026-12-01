@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.platform;
 
+import com.google.gson.JsonElement;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
 import net.dumbcode.projectnublar.menutypes.SequencerMenu;
@@ -127,6 +128,15 @@ public class FabricPlatformHelper implements IPlatformHelper {
     @Override
     public void registerServerReloadListener(Identifier id, PreparableReloadListener listener) {
         ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(id, listener);
+    }
+
+    /**
+     * Always true: Fabric API never leaves a file out because its {@code fabric:load_conditions}
+     * block does not decode (it logs an error and loads the file).
+     */
+    @Override
+    public boolean canDecodeLoadConditions(JsonElement file) {
+        return true;
     }
 
     /**
