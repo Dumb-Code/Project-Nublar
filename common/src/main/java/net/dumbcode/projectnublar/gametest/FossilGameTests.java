@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -24,12 +26,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -251,6 +257,139 @@ public final class FossilGameTests {
                                 "dna_state.projectnublar.unidentified")),
                 "Unexpected unidentified tube name or tooltip " + lines);
         helper.succeed();
+    }
+
+    /** Mines 200 skulls of each quality with each tool and checks every single drop. */
+    public static void fossilDropsFollowToolAndQuality(GameTestHelper helper) {
+        var enchantments = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var pick = new ItemStack(Items.IRON_PICKAXE);
+        var silk = new ItemStack(Items.IRON_PICKAXE);
+        silk.enchant(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
+        var fortune = new ItemStack(Items.IRON_PICKAXE);
+        fortune.enchant(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
+        for (Quality quality : Quality.values()) {
+            var ore = rexOre(FossilPiece.TYRANNOSAURUS_SKULL, quality);
+            int raised = 0;
+            for (int roll = 0; roll < 200; roll++) {
+                Quality normal = checkSkullDrop(helper, mineFossil(helper, ore, pick));
+                helper.assertTrue(normal == quality, "Plain pick changed " + quality);
+                ItemStack oreItem = mineFossil(helper, ore, silk);
+                var copied = oreItem.get(DataComponents.BLOCK_STATE);
+                helper.assertTrue(oreItem.getItem() == ore.getBlock().asItem() && copied != null
+                                && copied.get(((FossilBlock) ore.getBlock()).PIECE)
+                                        == FossilPiece.TYRANNOSAURUS_SKULL
+                                && copied.get(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT
+                                && copied.get(FossilBlock.QUALITY) == quality,
+                        "Silk Touch lost the skull state: " + copied);
+                Quality result = checkSkullDrop(helper, mineFossil(helper, ore, fortune));
+                helper.assertTrue(result == quality || result == quality.up(),
+                        "Fortune changed " + quality + " to " + result);
+                if (result != quality) {
+                    raised++;
+                }
+            }
+            boolean inRange = quality == Quality.PRISTINE ? raised == 0
+                    : raised >= 27 && raised <= 63;
+            helper.assertTrue(inRange,
+                    "Fortune III raised " + raised + " of 200 " + quality + " skulls");
+        }
+        helper.succeed();
+    }
+
+    private static Quality checkSkullDrop(GameTestHelper helper, ItemStack drop) {
+        var data = drop.get(DataComponentInit.DNA_DATA.get());
+        helper.assertTrue(drop.getItem() == ItemInit.FOSSIL_ITEM.get() && data != null
+                        && data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+                        && data.getFossilPiece() == FossilPiece.TYRANNOSAURUS_SKULL
+                        && data.getBiomeGroup() == BiomeGroup.DESERT
+                        && data.getSource() == DnaSource.FOSSIL
+                        && data.getState() == DnaState.IDENTIFIED,
+                "Expected an identified desert T. rex skull fossil, got " + drop);
+        return data.getQuality();
+    }
+
+    /** Compares mined skull and neck yields and checks the complete skull tooltip. */
+    public static void aSpecialPieceYieldsOneAndAHalfTimes(GameTestHelper helper) {
+        var pick = new ItemStack(Items.IRON_PICKAXE);
+        var skull = mineFossil(helper, rexOre(FossilPiece.TYRANNOSAURUS_SKULL, Quality.PRISTINE),
+                pick);
+        var neck = mineFossil(helper, rexOre(FossilPiece.NECK, Quality.PRISTINE), pick);
+        double skullYield = DNAData.fromStack(skull).getDnaPercentage();
+        double neckYield = DNAData.fromStack(neck).getDnaPercentage();
+        helper.assertTrue(Math.abs(skullYield - 0.45) <= 0.0001
+                        && Math.abs(neckYield - 0.30) <= 0.0001,
+                "Expected skull 0.45 and neck 0.30, got " + skullYield + " and " + neckYield);
+        var lines = skull.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        helper.assertTrue(lines.subList(1, lines.size()).equals(List.of(
+                        EntityInit.TYRANNOSAURUS_REX.get().getDescription(),
+                        Component.translatable("piece.projectnublar.tyrannosaurus_skull"),
+                        Component.translatable("quality.projectnublar.pristine"),
+                        Component.translatable("biome_group.projectnublar.desert"),
+                        Component.translatable("tooltip.projectnublar.dna_yield", "45"))),
+                "Unexpected pristine skull tooltip " + lines);
+        helper.succeed();
+    }
+
+    /** Checks every displayed fossil in order, followed by the single amber stack. */
+    public static void theFossilItemsTabHoldsEveryFossilInFourQualities(GameTestHelper helper) {
+        var tab = BuiltInRegistries.CREATIVE_MODE_TAB.getValue(
+                Constants.modLoc("projectnublar_fossil_items"));
+        helper.assertTrue(tab != null, "Missing Fossil Items tab");
+        var level = helper.getLevel();
+        tab.buildContents(new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), false,
+                level.registryAccess()));
+        var stacks = tab.getDisplayItems();
+        helper.assertTrue(stacks.size() == 169, "Expected 169 tab entries, got " + stacks.size());
+        var entries = stacks.iterator();
+        for (Identifier species : SpeciesPieces.species()) {
+            for (FossilPiece piece : SpeciesPieces.of(species)) {
+                for (Quality quality : Quality.values()) {
+                    var stack = entries.next();
+                    var type = BuiltInRegistries.ENTITY_TYPE.getValue(species);
+                    helper.assertTrue(stack.getItem() == ItemInit.FOSSIL_ITEM.get()
+                                    && FossilItem.species(stack) == type
+                                    && FossilItem.piece(stack) == piece
+                                    && FossilItem.quality(stack) == quality
+                                    && FossilItem.biomeGroup(stack) == null,
+                            "Expected tab entry " + species + " " + piece + " " + quality);
+                }
+            }
+        }
+        var last = entries.next();
+        helper.assertTrue(last.getItem() == ItemInit.AMBER_ITEM.get() && !entries.hasNext(),
+                "Expected amber as the final entry");
+        helper.succeed();
+    }
+
+    /** Checks the translated name and tooltip of a skull decoded from pre-F1.1 sample data. */
+    public static void aFossilNamesQualitySpeciesAndPiece(GameTestHelper helper) {
+        var saved = new CompoundTag();
+        saved.putString("entityType", "projectnublar:tyrannosaurus_rex");
+        saved.putString("fossilPiece", "tyrannosaurus_skull");
+        saved.putString("quality", "common");
+        var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
+        DNAData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow().saveTo(stack);
+        var quality = Component.translatable("quality.projectnublar.common");
+        var species = Component.translatable("fossil_species.projectnublar.tyrannosaurus_rex");
+        var piece = Component.translatable("piece.projectnublar.tyrannosaurus_skull");
+        var name = Component.translatable("item.projectnublar.fossil", quality, species, piece)
+                .withStyle(Quality.COMMON.getColor());
+        helper.assertTrue(stack.getHoverName().equals(name),
+                "Expected quality, species and saved piece in the common colour: "
+                        + stack.getHoverName());
+        var lines = stack.getTooltipLines(Item.TooltipContext.of(helper.getLevel()), null,
+                TooltipFlag.NORMAL);
+        helper.assertTrue(lines.subList(1, lines.size()).equals(List.of(
+                        EntityInit.TYRANNOSAURUS_REX.get().getDescription(), piece, quality,
+                        Component.translatable("tooltip.projectnublar.dna_yield", "15"))),
+                "Unexpected legacy skull tooltip " + lines);
+        helper.succeed();
+    }
+
+    private static BlockState rexOre(FossilPiece piece, Quality quality) {
+        return FossilBlocks.state(EntityInit.TYRANNOSAURUS_REX.getId(), FossilBase.STONE,
+                piece.getSerializedName(), quality, BiomeGroup.DESERT);
     }
 
     private static BlockState velociraptorOre() {

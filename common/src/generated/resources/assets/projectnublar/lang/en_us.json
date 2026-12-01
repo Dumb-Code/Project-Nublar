@@ -54,6 +54,7 @@
   "entity.projectnublar.triceratops": "Triceratops",
   "entity.projectnublar.tyrannosaurus_rex": "Tyrannosaurus Rex",
   "entity.projectnublar.velociraptor": "Velociraptor",
+  "fossil_species.projectnublar.tyrannosaurus_rex": "Tyrannosaurus",
   "gui_tab.projectnublar.edit": "Edit",
   "gui_tab.projectnublar.sequence": "Sequence",
   "gui_tab.projectnublar.synthesis": "Synthesis",
@@ -63,8 +64,9 @@
   "item.projectnublar.diamond_computer_chip": "Diamond Computer Chip",
   "item.projectnublar.diamond_filter": "Diamond Filter",
   "item.projectnublar.diamond_tank_upgrade": "Diamond Tank Upgrade",
-  "item.projectnublar.fossil": "%1$s %2$s Fossil",
+  "item.projectnublar.fossil": "%1$s %2$s %3$s Fossil",
   "item.projectnublar.fossil_ore": "%1$s %2$s %3$s Fossil Ore",
+  "item.projectnublar.fossil_plain": "Fossil",
   "item.projectnublar.gold_computer_chip": "Gold Computer Chip",
   "item.projectnublar.gold_filter": "Gold Filter",
   "item.projectnublar.gold_plant_tank_upgrade": "Gold Plant Tank Upgrade",
@@ -123,5 +125,6 @@
   "quality.projectnublar.poor": "Poor",
   "quality.projectnublar.pristine": "Pristine",
   "tooltip.projectnublar.dna_percent": "%s%% DNA",
+  "tooltip.projectnublar.dna_yield": "DNA yield: %s%%",
   "tooltip.projectnublar.unknown_species": "Unknown species"
 }

@@ -4,17 +4,22 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Set;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.fossil.FortuneTierUp;
+import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.item.FossilItem;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
-/** Copies the mined ore's species, piece and quality to the fossil loot entry. */
+/** Produces one fossil from the mined ore, applying Fortune to its quality. */
 public final class FossilItemFunction extends LootItemConditionalFunction {
     public static final MapCodec<FossilItemFunction> MAP_CODEC =
             RecordCodecBuilder.mapCodec(i -> commonFields(i).apply(i, FossilItemFunction::new));
@@ -30,20 +35,23 @@ public final class FossilItemFunction extends LootItemConditionalFunction {
 
     @Override
     public Set<ContextKey<?>> getReferencedContextParams() {
-        return Set.of(LootContextParams.BLOCK_STATE);
+        return Set.of(LootContextParams.BLOCK_STATE, LootContextParams.TOOL);
     }
 
     @Override
     protected ItemStack run(ItemStack stack, LootContext context) {
         var state = context.getParameter(LootContextParams.BLOCK_STATE);
-        if (state.getBlock() instanceof FossilBlock block) {
-            DNAData data = new DNAData();
-            data.setEntityType(BuiltInRegistries.ENTITY_TYPE.getValue(block.species()));
-            data.setFossilPiece(state.getValue(block.PIECE));
-            data.setQuality(state.getValue(FossilBlock.QUALITY));
-            data.saveTo(stack);
+        if (!(state.getBlock() instanceof FossilBlock block)) {
+            return stack;
         }
-        return stack;
+        var tool = context.getOptionalParameter(LootContextParams.TOOL);
+        int fortune = tool == null ? 0 : EnchantmentHelper.getItemEnchantmentLevel(
+                context.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                        .getOrThrow(Enchantments.FORTUNE), tool);
+        Quality quality = FortuneTierUp.apply(state.getValue(FossilBlock.QUALITY), fortune,
+                NublarConfig.fortuneTierUpChancePerLevel(), context.getRandom().nextDouble());
+        return FossilItem.create(block.species(), state.getValue(block.PIECE), quality,
+                state.getValue(FossilBlock.BIOME_GROUP));
     }
 
     @Override

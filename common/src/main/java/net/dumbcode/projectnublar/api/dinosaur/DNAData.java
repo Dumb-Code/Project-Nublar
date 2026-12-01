@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.FossilYield;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -152,7 +153,9 @@ public class DNAData {
     /** A fossil sample yields the configured DNA of its quality; any other sample its own percentage. */
     public double getDnaPercentage() {
         if (quality != null) {
-            return NublarConfig.getQuality(quality.getName()).dnaYield().get() / 100d;
+            return FossilYield.fraction(NublarConfig.getQuality(quality.getName()).dnaYield().get(),
+                    fossilPiece != null && fossilPiece.special(),
+                    NublarConfig.specialPieceYieldMultiplier());
         }
         return dnaPercentage;
     }

@@ -8,7 +8,11 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -38,6 +42,26 @@ public class CreativeTabInit {
                                 FossilBlocks.amberOres().forEach(output::accept);
                             })
                             .build());
+
+    public static final DeferredSupplier<CreativeModeTab> FOSSIL_ITEMS_TAB =
+            CREATIVE_MODE_TABS.register(Constants.MODID + "_fossil_items",
+                    () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+                            .title(Component.translatable("itemGroup.projectnublar.fossil_items"))
+                            .icon(() -> FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
+                                    FossilPiece.TYRANNOSAURUS_SKULL, Quality.COMMON, null))
+                            .displayItems((parameters, output) -> addFossilItems(output))
+                            .build());
+
+    private static void addFossilItems(CreativeModeTab.Output output) {
+        for (Identifier species : SpeciesPieces.species()) {
+            for (FossilPiece piece : SpeciesPieces.of(species)) {
+                for (Quality quality : Quality.values()) {
+                    output.accept(FossilItem.create(species, piece, quality, null));
+                }
+            }
+        }
+        output.accept(ItemInit.AMBER_ITEM.get());
+    }
 
     public static final DeferredSupplier<CreativeModeTab> MACHINES_TAB =
             CREATIVE_MODE_TABS.register(Constants.MODID + "_machines",

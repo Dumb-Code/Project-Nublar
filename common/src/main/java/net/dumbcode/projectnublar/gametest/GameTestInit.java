@@ -104,6 +104,14 @@ public final class GameTestInit {
                 () -> FossilGameTests::aFossilTubeShowsSpeciesPercentAndState);
         TEST_FUNCTIONS.register("anambertubehidesitsspecies",
                 () -> FossilGameTests::anAmberTubeHidesItsSpecies);
+        TEST_FUNCTIONS.register("fossildropsfollowtoolandquality",
+                () -> FossilGameTests::fossilDropsFollowToolAndQuality);
+        TEST_FUNCTIONS.register("aspecialpieceyieldsoneandahalftimes",
+                () -> FossilGameTests::aSpecialPieceYieldsOneAndAHalfTimes);
+        TEST_FUNCTIONS.register("thefossilitemstabholdseveryfossilinfourqualities",
+                () -> FossilGameTests::theFossilItemsTabHoldsEveryFossilInFourQualities);
+        TEST_FUNCTIONS.register("afossilnamesqualityspeciesandpiece",
+                () -> FossilGameTests::aFossilNamesQualitySpeciesAndPiece);
     }
 
     private GameTestInit() {
