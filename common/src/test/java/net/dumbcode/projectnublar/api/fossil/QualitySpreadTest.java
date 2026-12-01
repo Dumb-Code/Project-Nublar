@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,20 @@ class QualitySpreadTest {
             counts.merge(QualitySpread.base(weights::get, random), 1, Integer::sum);
         }
         weights.forEach((quality, weight) -> assertEquals(weight * 100, counts.get(quality), 150));
+    }
+
+    @Test
+    void eachBaseRollReadsEachWeightOnce() {
+        for (int weight : List.of(0, 1, Integer.MAX_VALUE)) {
+            var reads = new EnumMap<Quality, Integer>(Quality.class);
+            QualitySpread.base(quality -> {
+                reads.merge(quality, 1, Integer::sum);
+                return weight;
+            }, RandomSource.create(6));
+            for (Quality quality : Quality.values()) {
+                assertEquals(1, reads.get(quality), quality.getName());
+            }
+        }
     }
 
     @Test

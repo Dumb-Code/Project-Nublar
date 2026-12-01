@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.api.fossil;
 
 import java.util.function.ToIntFunction;
-import net.dumbcode.projectnublar.worldgen.FossilRolls;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,25 +21,21 @@ public final class QualitySpread {
 
     /** Picks a base using the caller's quality weights, or null for a nonpositive total. */
     public static @Nullable Quality base(ToIntFunction<Quality> weight, RandomSource random) {
-        long total = 0;
-        for (int i = 0; i < Quality.BY_RANK.size(); i++) {
-            total += weight.applyAsInt(Quality.BY_RANK.get(i));
-        }
+        int fragmented = weight.applyAsInt(Quality.FRAGMENTED);
+        long poorEnd = (long) fragmented + weight.applyAsInt(Quality.POOR);
+        long commonEnd = poorEnd + weight.applyAsInt(Quality.COMMON);
+        long total = commonEnd + weight.applyAsInt(Quality.PRISTINE);
         if (total <= 0) {
             return null;
         }
-        if (total <= Integer.MAX_VALUE) {
-            return FossilRolls.pickWeighted(random.nextInt((int) total), Quality.BY_RANK, weight);
+        long roll = total <= Integer.MAX_VALUE ? random.nextInt((int) total)
+                : (long) (random.nextDouble() * total);
+        if (roll < fragmented) {
+            return Quality.FRAGMENTED;
         }
-        // Each configured weight fits in an int, but their sum can exceed the picker's range.
-        long roll = (long) (random.nextDouble() * total);
-        for (int i = 0; i < Quality.BY_RANK.size(); i++) {
-            Quality quality = Quality.BY_RANK.get(i);
-            roll -= weight.applyAsInt(quality);
-            if (roll < 0) {
-                return quality;
-            }
+        if (roll < poorEnd) {
+            return Quality.POOR;
         }
-        throw new IllegalStateException("Quality weights changed during the roll");
+        return roll < commonEnd ? Quality.COMMON : Quality.PRISTINE;
     }
 }

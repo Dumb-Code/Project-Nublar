@@ -153,7 +153,7 @@ public class DNAData {
     /** A fossil sample yields the configured DNA of its quality; any other sample its own percentage. */
     public double getDnaPercentage() {
         if (quality != null) {
-            return FossilYield.fraction(NublarConfig.getQuality(quality.getName()).dnaYield().get(),
+            return FossilYield.fraction(NublarConfig.getQuality(quality.getName()).yieldPercent(),
                     fossilPiece != null && fossilPiece.special(),
                     NublarConfig.specialPieceYieldMultiplier());
         }
@@ -311,6 +311,9 @@ public class DNAData {
 
     /** Formats a DNA fraction as a percentage with up to two decimal places. */
     public static String percentText(double fraction) {
+        if (!Double.isFinite(fraction)) {
+            return "0";
+        }
         return BigDecimal.valueOf(fraction).movePointRight(2).setScale(2, RoundingMode.HALF_UP)
                 .stripTrailingZeros().toPlainString();
     }

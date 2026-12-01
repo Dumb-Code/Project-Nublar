@@ -22,7 +22,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
- * data reload listeners, the recipe and species sync to clients and the wire-spool fence repair.
+ * data reload listeners, the recipe and species sync to clients, wire-spool fence repair,
+ * fossil pouch pickup and pouch use on the Processor.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -69,20 +70,24 @@ public final class NeoForgeGameEvents {
     }
 
     /**
-     * Handles pouch use on a Processor and wire-spool repair of a fence wire.
+     * Cancels the click when a wire spool repaired a fence wire (see {@link WireSpoolRepair}).
      *
      * @param event the player's right click on a block
      */
     @SubscribeEvent
     public static void repairWire(PlayerInteractEvent.RightClickBlock event) {
+        if (WireSpoolRepair.tryRepair(event.getLevel(), event.getEntity(), event.getHand(), event.getPos(),
+                event.getFace(), event.getItemStack())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Handles a pouch used on a Processor part. */
+    @SubscribeEvent
+    public static void emptyFossilPouch(PlayerInteractEvent.RightClickBlock event) {
         if (FossilPouchItem.tryEmptyInto(event.getLevel(), event.getEntity(), event.getHand(),
                 event.getPos())) {
             event.setCancellationResult(InteractionResult.SUCCESS);
-            event.setCanceled(true);
-            return;
-        }
-        if (WireSpoolRepair.tryRepair(event.getLevel(), event.getEntity(), event.getHand(), event.getPos(),
-                event.getFace(), event.getItemStack())) {
             event.setCanceled(true);
         }
     }

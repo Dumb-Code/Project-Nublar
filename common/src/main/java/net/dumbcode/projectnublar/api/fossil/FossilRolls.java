@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.worldgen;
+package net.dumbcode.projectnublar.api.fossil;
 
 import java.util.List;
 import java.util.function.ToIntFunction;

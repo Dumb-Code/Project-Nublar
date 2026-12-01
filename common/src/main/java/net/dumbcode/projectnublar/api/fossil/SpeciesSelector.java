@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.api.fossil;
 
 import java.util.List;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
@@ -42,7 +41,7 @@ public final class SpeciesSelector {
     }
 
     /**
-     * Rolls by amber weight among species overlapping the band and listing the biome group.
+     * Rolls by amber weight among species overlapping the band with a positive biome percentage.
      * With no positive candidate, returns the nearest species by depth, breaking ties by id.
      * An absent band leaves every species tied. An empty table gives null.
      */
@@ -66,9 +65,7 @@ public final class SpeciesSelector {
                 nearestDistance = distance;
                 nearest = entry;
             }
-            if (distance == 0 && entry.biomePercent().containsKey(biomeGroup)) {
-                largest = Math.max(largest, entry.amberWeight());
-            }
+            largest = Math.max(largest, amberWeight(entry, distance, biomeGroup));
         }
         if (largest == 0) {
             return nearest.species();
@@ -77,14 +74,15 @@ public final class SpeciesSelector {
         // Scaling by the largest weight keeps finite data-pack weights summable.
         double total = 0;
         for (int i = 0; i < species.size(); i++) {
-            total += amberWeight(species.get(i), band, biomeGroup) / largest;
+            var entry = species.get(i);
+            total += amberWeight(entry, distance(band, entry.depth()), biomeGroup) / largest;
         }
         double target = roll * total;
         double cumulative = 0;
         Identifier last = nearest.species();
         for (int i = 0; i < species.size(); i++) {
             var entry = species.get(i);
-            double weight = amberWeight(entry, band, biomeGroup);
+            double weight = amberWeight(entry, distance(band, entry.depth()), biomeGroup);
             if (weight > 0) {
                 last = entry.species();
                 cumulative += weight / largest;
@@ -96,8 +94,8 @@ public final class SpeciesSelector {
         return last;
     }
 
-    private static double amberWeight(FossilTable.Entry entry, Band band, BiomeGroup biomeGroup) {
-        return distance(band, entry.depth()) == 0 && entry.biomePercent().containsKey(biomeGroup)
+    private static double amberWeight(FossilTable.Entry entry, long distance, BiomeGroup group) {
+        return distance == 0 && entry.biomePercent().getOrDefault(group, 0) > 0
                 ? Math.max(0, entry.amberWeight()) : 0;
     }
 

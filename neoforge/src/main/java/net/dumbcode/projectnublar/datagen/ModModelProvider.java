@@ -367,6 +367,7 @@ public class ModModelProvider extends ModelProvider {
     private static void amberBlock(BlockModelGenerators blockModels, Block base, Block block) {
         TextureMapping textures = new TextureMapping()
                 .put(STONE, TextureMapping.getBlockTexture(base))
+                .copyForced(STONE, TextureSlot.PARTICLE)
                 .put(OVERLAY, new Material(Constants.modLoc(
                         "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,

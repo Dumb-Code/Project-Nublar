@@ -170,6 +170,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aPickupWhileThePouchScreenIsOpenIsNotLost);
         TEST_FUNCTIONS.register("thepouchemptiesintotheprocessor",
                 () -> FossilGameTests::thePouchEmptiesIntoTheProcessor);
+        TEST_FUNCTIONS.register("anunmodifiableslotconsumesbothpouchclicks",
+                () -> FossilGameTests::anUnmodifiableSlotConsumesBothPouchClicks);
     }
 
     private GameTestInit() {

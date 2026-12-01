@@ -39,11 +39,14 @@ public final class FossilPouchItem extends Item {
                 || stack.getItem() == ItemInit.AMBER_ITEM.get();
     }
 
-    /** Handles a pouch click on any Processor part, transferring compatible fossils on the server. */
+    /**
+     * Transfers compatible fossils on the server. Returns true on either side when a
+     * non-spectator uses a pouch on any Processor part, even when no fossil fits.
+     */
     public static boolean tryEmptyInto(Level level, Player player, InteractionHand hand,
             BlockPos pos) {
         var pouch = player.getItemInHand(hand);
-        if (!pouch.is(ItemInit.FOSSIL_POUCH.get())) {
+        if (player.isSpectator() || !pouch.is(ItemInit.FOSSIL_POUCH.get())) {
             return false;
         }
         var state = level.getBlockState(pos);

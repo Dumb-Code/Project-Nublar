@@ -10,7 +10,7 @@
  * <p>{@link net.dumbcode.projectnublar.worldgen.FossilFeature} selects one eligible species
  * for a vein using the current immutable fossil table and places its rolled pieces.
  * {@link net.dumbcode.projectnublar.worldgen.AmberOreFeature} records the depth band and biome
- * group on amber ore. {@link net.dumbcode.projectnublar.worldgen.FossilRolls} supplies weighted
+ * group on amber ore. {@link net.dumbcode.projectnublar.api.fossil.FossilRolls} supplies weighted
  * draws, and {@link net.dumbcode.projectnublar.worldgen.VeinShape} draws candidate positions
  * with the feature's random source. Both features check that each position is inside the
  * writable region and contains a valid host stone before replacing it.

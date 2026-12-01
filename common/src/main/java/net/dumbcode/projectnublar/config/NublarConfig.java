@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.config;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,16 +22,16 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
  *       Team Reborn Energy bridge, the size mode and the worldgen switches. Both sides load it at
  *       game start; the server does not send it to clients.</li>
- *   <li>{@link #SERVER_SPEC}, type SERVER: the fence sensor scan interval and the Processor run
- *       time. The loader loads it when a server starts, before the levels load, and unloads it
+ *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
+ *       the Processor run time. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except {@link #processorBaseRunTimeTicks()}, which returns the
- * default. The fossil getters also run on worldgen threads, as they did before this class.
+ * throws it while no server runs, except the Processor run time and fossil yield getters, which
+ * return their defaults. Worldgen workers also read the fossil generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
  * the file; a value of the wrong type takes the default.
@@ -115,7 +114,7 @@ public final class NublarConfig {
      * @return the quality's values, or {@code null} when no quality has this name
      */
     public static @Nullable QualityWeights getQuality(String quality) {
-        return common.qualities.get(quality);
+        return server.qualities.get(quality);
     }
 
     /** Chance to exceed a skeleton piece's maximum count. */
@@ -140,7 +139,11 @@ public final class NublarConfig {
 
     /** DNA yield multiplier for a special fossil piece. */
     public static double specialPieceYieldMultiplier() {
-        return common.specialPieceYieldMultiplier.getAsDouble();
+        return serverYield(server.specialPieceYieldMultiplier);
+    }
+
+    private static double serverYield(ModConfigSpec.DoubleValue value) {
+        return SERVER_SPEC.isLoaded() ? value.getAsDouble() : value.getDefault();
     }
 
     /** Maximum DNA yield from amber, as a percentage of a genome. */
@@ -299,14 +302,13 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue qualitySpreadSame;
         private final ModConfigSpec.DoubleValue qualitySpreadUp;
         private final ModConfigSpec.DoubleValue qualitySpreadDown;
-        private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.DoubleValue amberMaxYieldPercent;
         private final ModConfigSpec.DoubleValue fortuneTierUpChancePerLevel;
         private final Map<String, ModConfigSpec.DoubleValue> periodRarities;
         private final Map<String, OreSettings> ores;
         /** Period lengths, oldest first. */
         private final Map<String, ModConfigSpec.IntValue> periods;
-        private final Map<String, QualityWeights> qualities;
+        private final Map<String, ModConfigSpec.IntValue> qualityWeights;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
@@ -327,7 +329,11 @@ public final class NublarConfig {
             columnTopY = builder.comment("The highest y of the fossil column.")
                     .defineInRange("column_top_y", 75, -64, 319);
             periods = definePeriods(builder);
-            qualities = defineQualities(builder);
+            qualityWeights = Map.ofEntries(
+                    defineWeight(builder, "fragmented", 40),
+                    defineWeight(builder, "poor", 20),
+                    defineWeight(builder, "common", 15),
+                    defineWeight(builder, "pristine", 4));
             fossilOverMaxChance = builder
                     .comment("Chance to exceed a skeleton piece's maximum count.")
                     .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
@@ -340,9 +346,6 @@ public final class NublarConfig {
             qualitySpreadDown = builder
                     .comment("Weight for lowering the vein's base quality by one tier.")
                     .defineInRange("quality_spread.down", 0.15, 0.0, 1.0);
-            specialPieceYieldMultiplier = builder
-                    .comment("DNA yield multiplier for a special fossil piece.")
-                    .defineInRange("special_piece_yield_multiplier", 1.5, 0.0, 10.0);
             amberMaxYieldPercent = builder
                     .comment("Maximum DNA yield from amber, as a percentage of a genome.")
                     .defineInRange("amber_max_yield", 80.0, 0.0, 100.0);
@@ -422,37 +425,33 @@ public final class NublarConfig {
                     .defineInRange(period + ".length_my", lengthMy, 1, 1000);
         }
 
-        private static Map<String, QualityWeights> defineQualities(ModConfigSpec.Builder builder) {
-            Map<String, QualityWeights> qualities = new HashMap<>();
-            builder.comment("define the weights of each fossil quality, (weight / total",
-                            "weights) = percentage chance this quality will generate and",
-                            "how much dna they will yield as a percentage of a full genome.")
-                    .push("qualities");
-            qualities.put("fragmented", defineQuality(builder, "fragmented", 40, 5.0));
-            qualities.put("poor", defineQuality(builder, "poor", 20, 7.5));
-            qualities.put("common", defineQuality(builder, "common", 15, 10.0));
-            qualities.put("pristine", defineQuality(builder, "pristine", 4, 30.0));
-            builder.pop();
-            return Collections.unmodifiableMap(qualities);
-        }
-
-        private static QualityWeights defineQuality(ModConfigSpec.Builder builder, String quality,
-                                                    int weight, double dnaYield) {
-            builder.push(quality);
-            QualityWeights weights = new QualityWeights(
-                    builder.defineInRange("weight", weight, 0, Integer.MAX_VALUE),
-                    builder.defineInRange("dna_yield", dnaYield, 0, 100));
-            builder.pop();
-            return weights;
+        private static Map.Entry<String, ModConfigSpec.IntValue> defineWeight(
+                ModConfigSpec.Builder builder, String quality, int weight) {
+            return Map.entry(quality, builder.comment("Relative generation weight of this quality.")
+                    .defineInRange("qualities." + quality + ".weight", weight, 0,
+                            Integer.MAX_VALUE));
         }
     }
 
     /** The values of the server file; the static block builds the one instance. */
     private static final class Server {
+        private final Map<String, QualityWeights> qualities;
+        private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
         private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
 
         private Server(ModConfigSpec.Builder builder) {
+            builder.push("fossils");
+            qualities = Map.ofEntries(
+                    defineYield(builder, "fragmented", 5.0),
+                    defineYield(builder, "poor", 7.5),
+                    defineYield(builder, "common", 10.0),
+                    defineYield(builder, "pristine", 30.0));
+            specialPieceYieldMultiplier = builder
+                    .comment("DNA yield multiplier for a special fossil piece.")
+                    .defineInRange("special_piece_yield_multiplier", 1.5, 0.0, 10.0);
+            builder.pop();
+
             builder.push("scan");
             fenceSensorScanIntervalTicks = builder
                     .comment("The ticks between two scans of a dinosaur's electric fence",
@@ -471,6 +470,14 @@ public final class NublarConfig {
                             Short.MAX_VALUE);
             builder.pop();
         }
+
+        private static Map.Entry<String, QualityWeights> defineYield(ModConfigSpec.Builder builder,
+                String quality, double defaultYield) {
+            var dnaYield = builder.defineInRange("qualities." + quality + ".dna_yield",
+                    defaultYield, 0.0, 100.0);
+            return Map.entry(quality, new QualityWeights(common.qualityWeights.get(quality),
+                    dnaYield));
+        }
     }
 
     /**
@@ -481,5 +488,9 @@ public final class NublarConfig {
      */
     public record QualityWeights(ModConfigSpec.IntValue weight,
                                  ModConfigSpec.DoubleValue dnaYield) {
+        /** Returns the synced DNA yield, or its default before the server file loads. */
+        public double yieldPercent() {
+            return serverYield(dnaYield);
+        }
     }
 }

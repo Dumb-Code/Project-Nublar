@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 

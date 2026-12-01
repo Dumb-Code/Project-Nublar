@@ -139,6 +139,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("afullpouchsendstheresttotheinventory", 20),
             fossilTest("apickupwhilethepouchscreenisopenisnotlost", 20),
             fossilTest("thepouchemptiesintotheprocessor", 20),
+            fossilTest("anunmodifiableslotconsumesbothpouchclicks", 20),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
             machineTest("machinechainsmoke", 450),

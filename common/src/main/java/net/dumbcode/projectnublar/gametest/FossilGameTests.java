@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
+import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -39,7 +40,6 @@ import net.dumbcode.projectnublar.data.FossilSetReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.FeatureInit;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
@@ -56,11 +56,14 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -336,6 +339,34 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
+    /** Checks both pouch clicks in an unmodifiable slot outside the pouch menu. */
+    public static void anUnmodifiableSlotConsumesBothPouchClicks(GameTestHelper helper) {
+        var player = playerWithPouch(helper, new ItemStack(ItemInit.AMBER_ITEM.get(), 3));
+        var slot = new Slot(player.getInventory(), 0, 0, 0) {
+            @Override
+            public boolean mayPickup(Player owner) {
+                return false;
+            }
+        };
+        var pouch = slot.getItem();
+        var before = pouch.copy();
+        var menu = player.inventoryMenu;
+        var cursor = SlotAccess.of(menu::getCarried, menu::setCarried);
+        var skulls = pouchSkulls(2, BiomeGroup.DESERT);
+        cursor.set(skulls.copy());
+        helper.assertTrue(pouch.getItem().overrideOtherStackedOnMe(pouch, cursor.get(), slot,
+                        ClickAction.PRIMARY, player, cursor)
+                        && ItemStack.matches(cursor.get(), skulls)
+                        && slot.getItem() == pouch && ItemStack.matches(pouch, before),
+                "A protected slot must consume insertion and keep both stacks");
+        cursor.set(ItemStack.EMPTY);
+        helper.assertTrue(pouch.getItem().overrideOtherStackedOnMe(pouch, cursor.get(), slot,
+                        ClickAction.SECONDARY, player, cursor) && cursor.get().isEmpty()
+                        && slot.getItem() == pouch && ItemStack.matches(pouch, before),
+                "A protected slot must consume extraction and keep both stacks");
+        helper.succeed();
+    }
+
     /** Checks forty individual pickups merge by fossil data in a non-hotbar pouch. */
     public static void thePouchCollectsPickedUpFossils(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -470,7 +501,8 @@ public final class FossilGameTests {
             for (int column = 0; column < footprint.getXsize(); column++) {
                 for (int depth = 0; depth < footprint.getZsize(); depth++) {
                     helper.setBlock(core.above(row).west(column).south(depth),
-                            state.setValue(MultiBlock.ROWS, row).setValue(MultiBlock.COLUMNS, column)
+                            state.setValue(MultiBlock.ROWS, row)
+                                    .setValue(MultiBlock.COLUMNS, column)
                                     .setValue(MultiBlock.DEPTH, depth));
                 }
             }
@@ -481,14 +513,23 @@ public final class FossilGameTests {
                 Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(5);
         var amber = new ItemStack(ItemInit.AMBER_ITEM.get(), 3);
         var player = playerWithPouch(helper, skulls, necks, amber);
+        var spectator = helper.makeMockPlayer(GameType.SPECTATOR);
+        spectator.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem().copy());
+        var before = spectator.getMainHandItem().copy();
+        helper.assertTrue(!FossilPouchItem.tryEmptyInto(helper.getLevel(), spectator,
+                        InteractionHand.MAIN_HAND, helper.absolutePos(core.above()))
+                        && ItemStack.matches(spectator.getMainHandItem(), before)
+                        && processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty(),
+                "A spectator used the pouch on the Processor");
         var stone = core.east();
         helper.setBlock(stone, Blocks.STONE);
         helper.assertTrue(!FossilPouchItem.tryEmptyInto(helper.getLevel(), player,
                 InteractionHand.MAIN_HAND, helper.absolutePos(stone)), "Pouch consumed stone use");
         helper.assertTrue(FossilPouchItem.tryEmptyInto(helper.getLevel(), player,
                 InteractionHand.MAIN_HAND, helper.absolutePos(core.above())), "Missed Processor");
-        helper.assertTrue(ItemStack.matches(processor.getItem(ProcessorBlockEntity.SLOT_INPUT), skulls)
-                        && hasContents(player.getMainHandItem(), List.of(ItemStack.EMPTY, necks, amber)),
+        helper.assertTrue(ItemStack.matches(processor.getItem(ProcessorBlockEntity.SLOT_INPUT),
+                        skulls) && hasContents(player.getMainHandItem(),
+                        List.of(ItemStack.EMPTY, necks, amber)),
                 "Expected ten skulls in the input, with five necks and three amber in the pouch");
         processor.setItem(ProcessorBlockEntity.SLOT_INPUT, necks.copyWithCount(63));
         var part = helper.absolutePos(core.above());
@@ -597,7 +638,9 @@ public final class FossilGameTests {
                 .create(LootContextParamSets.BLOCK);
         var context = new LootContext.Builder(params).create(Optional.empty());
         ItemStack before = amber.copy();
-        ItemStack result = AmberItemFunction.amberItem().build().apply(amber, context);
+        var function = AmberItemFunction.amberItem().build();
+        function.apply(amber, context);
+        ItemStack result = function.apply(amber, context);
         helper.assertTrue(result == amber && ItemStack.matches(result, before),
                 "Applying the amber loot function to ordinary stone changed the stack");
     }

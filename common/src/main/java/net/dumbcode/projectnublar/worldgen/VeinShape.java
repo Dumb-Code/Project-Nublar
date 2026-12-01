@@ -9,7 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
-/** Stateless ore sphere chain. All scratch space belongs to the calling worldgen worker. */
+/** Exact-size, face-connected ore blob. Each calling worldgen worker owns its scratch space. */
 public final class VeinShape {
     private static final Direction[] FACES = Direction.values();
 

@@ -6,6 +6,7 @@ import java.util.function.Function;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilRarity;
+import net.dumbcode.projectnublar.api.fossil.FossilRolls;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
@@ -24,8 +25,6 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 
 /** Stateless fossil generation from one snapshot and one species per vein. */
 public final class FossilFeature extends Feature<FossilConfiguration> {
-    private static final List<Quality> QUALITY_ORDER = List.of(Quality.values());
-
     /** Creates the registered fossil feature. */
     public FossilFeature(Codec<FossilConfiguration> codec) {
         super(codec);
@@ -59,12 +58,8 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             return false;
         }
 
-        // QualitySpread reads a weight more than once. Keep all reads in that roll consistent.
-        int[] weights = new int[QUALITY_ORDER.size()];
-        for (int i = 0; i < weights.length; i++) {
-            weights[i] = NublarConfig.getQuality(QUALITY_ORDER.get(i).getName()).weight().getAsInt();
-        }
-        Quality base = QualitySpread.base(quality -> weights[quality.ordinal()], random);
+        Quality base = QualitySpread.base(
+                quality -> NublarConfig.getQuality(quality.getName()).weight().getAsInt(), random);
         if (base == null) {
             return false;
         }

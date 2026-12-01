@@ -96,6 +96,13 @@ class DNADataCodecTest {
     }
 
     @Test
+    void nonFiniteDnaDisplaysAsZero() {
+        assertEquals("0", DNAData.percentText(Double.NaN));
+        assertEquals("0", DNAData.percentText(Double.POSITIVE_INFINITY));
+        assertEquals("0", DNAData.percentText(Double.NEGATIVE_INFINITY));
+    }
+
+    @Test
     void percentText() {
         assertEquals("34.5", DNAData.percentText(0.345));
         assertEquals("51.75", DNAData.percentText(0.5175));

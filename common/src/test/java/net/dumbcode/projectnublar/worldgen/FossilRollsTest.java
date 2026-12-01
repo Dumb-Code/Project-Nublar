@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.worldgen;
 
+import net.dumbcode.projectnublar.api.fossil.FossilRolls;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;

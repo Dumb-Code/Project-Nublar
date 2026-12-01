@@ -19,18 +19,13 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.periods.jurassic.length_my` | `56` | int, 1..1000 | 11.1 | M0.B00 |
 | `fossils.periods.cretaceous.length_my` | `79` | int, 1..1000 | 11.1 | M0.B00 |
 | `fossils.qualities.fragmented.weight` | `40` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.poor.weight` | `20` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.common.weight` | `15` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
-| `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
 | `fossils.over_max_chance` | `0.05` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.quality_spread.same` | `0.70` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.quality_spread.up` | `0.15` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.quality_spread.down` | `0.15` | double, 0..1 | 11.1 | F1.1 |
-| `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `fossils.amber_max_yield` | `80.0` | double, 0..100 | 11.1 | F1.1 |
 | `fossils.fortune_tier_up_chance` | `0.075` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.periods.cretaceous.rarity` | `2.95` | double, 0..100 | 11.1 | F1.1 |
@@ -53,13 +48,18 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
+| `fossils.qualities.fragmented.dna_yield` | `5.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.poor.dna_yield` | `7.5` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.common.dna_yield` | `10.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.qualities.pristine.dna_yield` | `30.0` | double, 0..100 | 11.1 | M0.P0 |
+| `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
 
 Notes:
 
 - `FossilTable` joins species depth and biome percentages with piece weights and skeleton limits at data pack reload. See the [fossil set format](species-data-reference.md#fossil-set-files).
-- `fossils.qualities.<quality>.dna_yield` gives the base percentage of a genome recovered from a fossil of that quality. `fossils.special_piece_yield_multiplier` scales that yield for special pieces.
+- `fossils.qualities.<quality>.dna_yield` gives the base percentage of a genome recovered from a fossil of that quality. `fossils.special_piece_yield_multiplier` scales that yield for special pieces. To keep custom yields from an older common file, copy those values to the server file. Clients use the server's values for fossil tooltips.
 - The common file is a COMMON config. Both sides load it at game start. The server does not sync it to clients.
 - The server file is a SERVER config. The game loads it when a server starts, and the server sends it to clients that join. A client uses the server's values, not its own file. A copy in a world's `serverconfig` folder overrides it for that world.
 - A number outside its range is clamped to the nearest end of the range when the game loads the file. For example, `processor.base_run_time_ticks = -5` in the server file becomes `1`, and `100000` becomes `32767`. A value of the wrong type, for example a string, takes the default. A missing key or a missing file takes the default.

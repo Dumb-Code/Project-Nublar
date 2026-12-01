@@ -14,15 +14,13 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class FossilTableTest {
-    private static final Map<String, FossilDepthBands.Band> BANDS = FossilDepthBands.split(
-            -20, 75, List.of(Map.entry("carboniferous", 60), Map.entry("jurassic", 56),
-                    Map.entry("cretaceous", 79)));
+    static final Map<String, Band> BANDS = Map.of("carboniferous", new Band(-20, 8),
+            "jurassic", new Band(9, 36), "cretaceous", new Band(37, 75));
     private static final Map<String, Double> RARITIES =
             Map.of("carboniferous", 0.5, "jurassic", 2.8, "cretaceous", 2.95);
     private final Map<Identifier, FossilSet> sets = new HashMap<>();

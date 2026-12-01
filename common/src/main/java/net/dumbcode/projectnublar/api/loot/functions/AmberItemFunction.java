@@ -4,10 +4,13 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -19,6 +22,8 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 public final class AmberItemFunction extends LootItemConditionalFunction {
     public static final MapCodec<AmberItemFunction> MAP_CODEC =
             RecordCodecBuilder.mapCodec(i -> commonFields(i).apply(i, AmberItemFunction::new));
+
+    private static final Set<Identifier> warnedBlocks = ConcurrentHashMap.newKeySet();
 
     private AmberItemFunction(List<LootItemCondition> conditions) {
         super(conditions);
@@ -39,8 +44,11 @@ public final class AmberItemFunction extends LootItemConditionalFunction {
         var state = context.getParameter(LootContextParams.BLOCK_STATE);
         if (!state.hasProperty(AmberOreBlock.DEPTH_BAND)
                 || !state.hasProperty(AmberOreBlock.BIOME_GROUP)) {
-            Constants.LOG.warn("Skipping amber origin for {} (missing depth_band or biome_group)",
-                    state);
+            var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (warnedBlocks.add(id)) {
+                Constants.LOG.warn("Skipping amber origin for {} (missing depth_band or "
+                        + "biome_group)", id);
+            }
             return stack;
         }
         stack.set(DataComponentInit.AMBER_ORIGIN.get(), new AmberOrigin(

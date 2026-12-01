@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands;
-import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
@@ -34,10 +32,9 @@ class SpeciesSelectorTest {
                     ShippedFossilSetsTest.file("species", id)).getOrThrow());
             sets.put(id, ShippedFossilSetsTest.set(id));
         }
-        var bands = FossilDepthBands.split(-20, 75, List.of(Map.entry("carboniferous", 60),
-                Map.entry("jurassic", 56), Map.entry("cretaceous", 79)));
         var rarities = Map.of("carboniferous", 0.5, "jurassic", 2.8, "cretaceous", 2.95);
-        shipped = FossilTable.build(records, sets, bands, rarities::get, message -> fail(message));
+        shipped = FossilTable.build(records, sets, FossilTableTest.BANDS, rarities::get,
+                message -> fail(message));
     }
 
     @Test
@@ -84,11 +81,16 @@ class SpeciesSelectorTest {
     }
 
     private static FossilTable twoSpecies(double firstWeight, double secondWeight) {
+        return twoSpecies(firstWeight, secondWeight, 75);
+    }
+
+    private static FossilTable twoSpecies(double firstWeight, double secondWeight,
+                                         int firstBiomePercent) {
         Band depth = new Band(0, 8);
         var biomes = Map.of(BiomeGroup.DESERT, 75);
         FossilSet set = shipped.species().getFirst().set();
         var first = new FossilTable.Entry(Constants.modLoc("brachiosaurus"), depth, 1,
-                biomes, set, firstWeight);
+                Map.of(BiomeGroup.DESERT, firstBiomePercent), set, firstWeight);
         var second = new FossilTable.Entry(Constants.modLoc("triceratops"), depth, 1,
                 biomes, set, secondWeight);
         return new FossilTable(List.of(second, first), Map.of(DepthBand.CRETACEOUS, depth), 1);
@@ -103,6 +105,12 @@ class SpeciesSelectorTest {
             counts.merge(id, 1, Integer::sum);
         }
         return counts;
+    }
+
+    @Test
+    void amberSkipsASpeciesWithZeroBiomePercent() {
+        assertEquals(Constants.modLoc("triceratops"), SpeciesSelector.rollAmber(
+                DepthBand.CRETACEOUS, BiomeGroup.DESERT, 0, twoSpecies(1, 1, 0)));
     }
 
     @Test

@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.api.fossil;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import net.dumbcode.projectnublar.worldgen.FossilRolls;
 import net.minecraft.util.RandomSource;
 
 /** Stateless planner for the pieces of one skeleton cluster. */

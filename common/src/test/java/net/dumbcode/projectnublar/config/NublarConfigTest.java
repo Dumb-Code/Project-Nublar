@@ -22,6 +22,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.worldgen.placement.FossilColumnPlacement;
 import net.dumbcode.projectnublar.worldgen.placement.FossilCountPlacement;
 import net.minecraft.core.BlockPos;
@@ -91,7 +94,7 @@ class NublarConfigTest {
         assertFossilDouble("quality_spread.same", 0.70, 1.0);
         assertFossilDouble("quality_spread.up", 0.15, 1.0);
         assertFossilDouble("quality_spread.down", 0.15, 1.0);
-        assertFossilDouble("special_piece_yield_multiplier", 1.5, 10.0);
+        assertServerYield("fossils.special_piece_yield_multiplier", 1.5, 10.0);
         assertFossilDouble("amber_max_yield", 80.0, 100.0);
         assertFossilDouble("fortune_tier_up_chance", 0.075, 1.0);
 
@@ -109,6 +112,15 @@ class NublarConfigTest {
             assertEquals(entry.getValue(), commonDefault(path), path);
             assertRange(NublarConfig.COMMON_SPEC, path, 0, 64);
         }
+    }
+
+    @Test
+    void fossilYieldUsesDefaultsBeforeTheServerFileLoads() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        var sample = new DNAData();
+        sample.setQuality(Quality.PRISTINE);
+        sample.setFossilPiece(FossilPiece.TYRANNOSAURUS_SKULL);
+        assertEquals(0.45, sample.getDnaPercentage(), TOLERANCE);
     }
 
     private static void assertFossilDouble(String key, double expected, double max) {
@@ -175,7 +187,6 @@ class NublarConfigTest {
         common.set("fossils.quality_spread.same", 0.2);
         common.set("fossils.quality_spread.up", 0.3);
         common.set("fossils.quality_spread.down", 0.5);
-        common.set("fossils.special_piece_yield_multiplier", 2.0);
         common.set("fossils.amber_max_yield", 60.0);
         common.set("fossils.fortune_tier_up_chance", 0.125);
         common.set("fossils.periods.jurassic.rarity", 0.0);
@@ -188,7 +199,6 @@ class NublarConfigTest {
             assertEquals(0.2, NublarConfig.qualitySpreadSame(), TOLERANCE);
             assertEquals(0.3, NublarConfig.qualitySpreadUp(), TOLERANCE);
             assertEquals(0.5, NublarConfig.qualitySpreadDown(), TOLERANCE);
-            assertEquals(2.0, NublarConfig.specialPieceYieldMultiplier(), TOLERANCE);
             assertEquals(60.0, NublarConfig.amberMaxYieldPercent(), TOLERANCE);
             assertEquals(0.125, NublarConfig.fortuneTierUpChancePerLevel(), TOLERANCE);
             assertEquals(2.95, NublarConfig.periodRarity("cretaceous"), TOLERANCE);
@@ -320,6 +330,8 @@ class NublarConfigTest {
         common.set("fossils.column_top_y", 60);
         common.set("fossils.periods.jurassic.length_my", 30);
         CommentedConfig server = defaults(NublarConfig.SERVER_SPEC);
+        server.set("fossils.qualities.pristine.dna_yield", 18.0);
+        server.set("fossils.special_piece_yield_multiplier", 2.0);
         server.set("scan.fence_sensor_interval_ticks", 40);
         server.set("processor.base_run_time_ticks", 1200);
         NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
@@ -333,7 +345,8 @@ class NublarConfigTest {
             assertEquals(List.of(Map.entry("carboniferous", 60), Map.entry("jurassic", 30),
                     Map.entry("cretaceous", 79)), NublarConfig.periodLengthsOldestFirst());
             assertEquals(40, NublarConfig.fenceSensorScanIntervalTicks());
-            assertEquals(30.0, NublarConfig.getQuality("pristine").dnaYield().get(), TOLERANCE);
+            assertEquals(2.0, NublarConfig.specialPieceYieldMultiplier(), TOLERANCE);
+            assertEquals(18.0, NublarConfig.getQuality("pristine").yieldPercent(), TOLERANCE);
         } finally {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             NublarConfig.SERVER_SPEC.acceptConfig(null);
@@ -440,8 +453,16 @@ class NublarConfigTest {
     private static void assertQuality(String quality, int weight, double dnaYield) {
         String base = "fossils.qualities." + quality + ".";
         assertEquals(weight, commonDefault(base + "weight"), base + "weight");
-        assertEquals(dnaYield, (double) commonDefault(base + "dna_yield"), TOLERANCE,
-                base + "dna_yield");
+        assertServerYield(base + "dna_yield", dnaYield, 100.0);
+    }
+
+    private static void assertServerYield(String key, double expected, double max) {
+        assertFalse(NublarConfig.COMMON_SPEC.getSpec().contains(key), key);
+        var value = valueSpec(NublarConfig.SERVER_SPEC, key);
+        assertEquals(expected, (double) value.getDefault(), TOLERANCE, key);
+        ModConfigSpec.Range<Double> range = value.getRange();
+        assertEquals(0.0, range.getMin(), TOLERANCE, key);
+        assertEquals(max, range.getMax(), TOLERANCE, key);
     }
 
     private static void assertRange(ModConfigSpec spec, String path, int min, int max) {
