@@ -929,7 +929,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | `fossils.amber_max_yield` | 80 |
 | `fossils.fortune_tier_up_chance` | 0.075 per level |
 | `fossils.periods.<name>.rarity` | Cretaceous 2.95, Jurassic 2.8 |
-| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 0.2, `small_cluster` 0.1, `skeleton_cluster` 0.05, `amber` 0.05 |
+| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 0.27, `small_cluster` 0.134, `skeleton_cluster` 0.067, `amber` 0.05 (lead, 2026-12-01: raised so a desert gives about 2 fossil blocks per chunk; tuned in the M1 playtest) |
 | `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
 | `worldgen.amber_ore` | true |
 
