@@ -7,6 +7,7 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +24,14 @@ import java.util.stream.Collectors;
 public final class SpeciesValidation {
     /** A key that starts with this is a note, such as {@code _basis}, not a field. */
     private static final String NOTE_PREFIX = "_";
-    private static final Set<String> ROOT_KEYS = keysOf(SpeciesData.MAP_CODEC);
+    /**
+     * The loaders' load-condition keys at the root of a data file. The loader reads them and the
+     * codec skips them. A file whose conditions are met reaches the listener with Fabric's key
+     * still in it (NeoForge removes its own key), and neither loader removes the other's key.
+     */
+    private static final Set<String> LOAD_CONDITION_KEYS =
+            Set.of("fabric:load_conditions", "neoforge:conditions");
+    private static final Set<String> ROOT_KEYS = rootKeys();
     /** The known keys of each block and each nested record, by its path in the file. */
     private static final Map<String, Set<String>> RECORD_KEYS = recordKeys();
 
@@ -60,7 +68,9 @@ public final class SpeciesValidation {
      * records. A key is named by its path: {@code stats.max_helth},
      * {@code group.dominance_weights.rank}, or with the list index counted from 0,
      * {@code behaviour.sleep_windows[1].nap}. A key that starts with {@code _} is a note and never
-     * counts, at any level. The keys of the free-form maps {@code fossil.biomes} and
+     * counts, at any level. A loader's load-condition key at the root,
+     * {@code fabric:load_conditions} or {@code neoforge:conditions}, never counts: the loader
+     * reads it, not the codec. The keys of the free-form maps {@code fossil.biomes} and
      * {@code diet.prey_preferences} are data, not checked. The known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
      * cannot drift from them.
@@ -259,6 +269,12 @@ public final class SpeciesValidation {
                 MIN_DAYS_WITHOUT_NEED);
         breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
                 MIN_DAYS_WITHOUT_NEED);
+    }
+
+    private static Set<String> rootKeys() {
+        Set<String> keys = new HashSet<>(keysOf(SpeciesData.MAP_CODEC));
+        keys.addAll(LOAD_CONDITION_KEYS);
+        return Set.copyOf(keys);
     }
 
     private static Set<String> keysOf(MapCodec<?> codec) {

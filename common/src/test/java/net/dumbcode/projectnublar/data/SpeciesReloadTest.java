@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -317,6 +318,31 @@ class SpeciesReloadTest {
 
         assertEquals(Map.of(), loaded);
         assertEquals(List.of(), log);
+    }
+
+    /**
+     * A loader hands on a file whose load conditions are met. Fabric keeps
+     * {@code fabric:load_conditions} in it, and neither loader removes the other loader's key.
+     * The file loads with its own values, not the built-in file's, and logs nothing.
+     */
+    @Test
+    void aFileWithMetLoadConditionsLoadsWithItsOwnValues() {
+        JsonObject cow = cowFile("pack");
+        cow.add("fabric:load_conditions", JsonParser.parseString(
+                "[{\"condition\": \"projectnublar:feature_enabled\", \"feature\": \"breeding\"}]"));
+        JsonObject sheep = speciesFile("minecraft:sheep");
+        sheep.addProperty("clade", "pack");
+        sheep.add("neoforge:conditions", JsonParser.parseString(
+                "[{\"type\": \"projectnublar:feature_enabled\", \"feature\": \"breeding\"}]"));
+        List<String> log = new ArrayList<>();
+
+        Map<EntityType<?>, SpeciesData> loaded = decode(Map.of(COW_FILE, cow, SHEEP_FILE, sheep),
+                builtIn(COW_FILE, cowFile("built_in")), log);
+
+        assertEquals(List.of(), log);
+        assertEquals(Set.of(EntityTypes.COW, EntityTypes.SHEEP), loaded.keySet());
+        assertEquals(Optional.of("pack"), loaded.get(EntityTypes.COW).clade());
+        assertEquals(Optional.of("pack"), loaded.get(EntityTypes.SHEEP).clade());
     }
 
     @Test

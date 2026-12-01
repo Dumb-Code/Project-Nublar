@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.api.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -96,6 +97,22 @@ class SpeciesValidationTest {
                 .getAsJsonObject().addProperty("_note", "the night sleep");
 
         assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    /**
+     * Only the loaders' load-condition keys at the root are not unknown keys. A near miss at the
+     * root and a load-condition key inside a block are still named.
+     */
+    @Test
+    void aRealUnknownKeyBesideTheLoadConditionsIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        json.add("fabric:load_conditions", new JsonArray());
+        json.add("neoforge:conditions", new JsonArray());
+        json.add("fabric:load_condition", new JsonArray());
+        json.getAsJsonObject("stats").add("neoforge:conditions", new JsonArray());
+
+        assertEquals(List.of("stats.neoforge:conditions", "fabric:load_condition"),
+                SpeciesValidation.unknownKeys(json));
     }
 
     /** {@code fossil.biomes} and {@code diet.prey_preferences} are maps: their keys are data. */
