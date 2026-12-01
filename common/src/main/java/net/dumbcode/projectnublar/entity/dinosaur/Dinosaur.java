@@ -544,7 +544,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * {@code /summon} loads an animal with no saved bars, which read as 0, and it starved at its
      * first new day. Last, the days without food and water that the loaded data held become the
      * animal's counts ({@link #restoreNeedCounts}), before this tick's needs code counts on from
-     * them.
+     * them, and an animal with a thirst bar below its maximum is thirsty again
+     * ({@link #restoreThirstyFlag}).
      */
     private void onFirstServerTick() {
         if (!this.scaleModeFixed) {
@@ -563,6 +564,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.fillNeedBars();
         }
         this.restoreNeedCounts();
+        this.restoreThirstyFlag();
+    }
+
+    /**
+     * Sets the {@code IS_THIRSTY} memory, which the walk to water and the drink need, when the
+     * thirst bar is below its maximum. The memory is not saved. A thirst tick lowers the bar and
+     * sets it, and a drink fills the bar, so a bar below its maximum is the state that the memory
+     * stood for. A load on the day of the save runs no new day: without this, an animal with no
+     * thirst time left that day ignored water until the next dawn. No thirst tick is taken here.
+     */
+    private void restoreThirstyFlag() {
+        if (DinoNeedsUtils.getCurrentThirst(this) < DinoNeedsUtils.getMaxThirst(this)) {
+            BrainUtil.setMemory(this, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+        }
     }
 
     /**

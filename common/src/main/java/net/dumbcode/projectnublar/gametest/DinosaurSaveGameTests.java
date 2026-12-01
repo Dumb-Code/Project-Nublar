@@ -34,6 +34,7 @@ import java.util.List;
  * <li>{@code daycountsurvivessaveandload}</li>
  * <li>{@code starveddinosaurstaysdeadaftersaveandload}</li>
  * <li>{@code needtimesandcountssurvivesaveandload}</li>
+ * <li>{@code thirstydinosaurstaysthirstyaftersaveandload}</li>
  * </ul>
  */
 public final class DinosaurSaveGameTests {
@@ -59,6 +60,8 @@ public final class DinosaurSaveGameTests {
     private static final String DAY_COUNT_KEY = "day_count";
     /** The save key of a dinosaur's hunger bar ({@code Dinosaur.addAdditionalSaveData}). */
     private static final String HUNGER_BAR_KEY = "hunger_bar";
+    /** The save key of a dinosaur's thirst bar ({@code Dinosaur.addAdditionalSaveData}). */
+    private static final String THIRST_BAR_KEY = "thirst_bar";
     /**
      * The save keys of a dinosaur's hunger and thirst times and days without food and water
      * ({@code Dinosaur.addAdditionalSaveData}).
@@ -137,6 +140,9 @@ public final class DinosaurSaveGameTests {
     private static final BlockPos SAVED_BEFORE_THIS_FIX_POS = new BlockPos(12, FLOOR_Y, 18);
     private static final BlockPos BAD_VALUES_POS = new BlockPos(18, FLOOR_Y, 18);
     private static final BlockPos RELOADED_BEFORE_FIRST_TICK_POS = new BlockPos(6, FLOOR_Y, 12);
+    /** thirstyDinosaurStaysThirstyAfterSaveAndLoad: where each of its two animals loads. */
+    private static final BlockPos THIRSTY_POS = new BlockPos(6, FLOOR_Y, 12);
+    private static final BlockPos WATERED_POS = new BlockPos(18, FLOOR_Y, 12);
 
     private DinosaurSaveGameTests() {
         throw new AssertionError("no instances");
@@ -487,6 +493,83 @@ public final class DinosaurSaveGameTests {
                 "the copy with bad need values saved hunger_times " + hungerTimes);
     }
 
+    /**
+     * A thirsty dinosaur stays thirsty through a save and a load on the day of its save, and the
+     * load takes no thirst tick. The {@code IS_THIRSTY} memory, which the walk to water and the
+     * drink need, is not saved. A load on the day of the save runs no new day, so before the fix
+     * an animal with no thirst time left that day got the memory again only at the next dawn: it
+     * ignored water until then. A Velociraptor is summoned on the morning of day 3; the thirst
+     * tick of its first new day makes it thirsty. It is saved and discarded, and two animals load
+     * from copies of that save with today's day and no hunger or thirst time left today:
+     * <ul>
+     * <li>{@code thirsty}, the save as it is: it has the memory, and its thirst is the saved
+     * thirst;</li>
+     * <li>{@code watered}, with a full thirst bar, as an animal that drank after its last thirst
+     * tick: it does not have the memory.</li>
+     * </ul>
+     */
+    public static void thirstyDinosaurStaysThirstyAfterSaveAndLoad(GameTestHelper helper) {
+        helper.setTime(DAY_THREE_MORNING);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur original = HerdGameTests.summon(helper, type, SAVED_POS);
+        ThirstCopies[] copies = new ThirstCopies[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    helper.assertTrue(isThirsty(original),
+                            "the summoned Velociraptor is not thirsty after its new day");
+                    float maxThirst = DinoNeedsUtils.getMaxThirst(original);
+                    CompoundTag saved = withNoTimesLeft(save(helper, original));
+                    original.discard();
+                    copies[0] = loadThirstCopies(helper, saved, maxThirst);
+                })
+                .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    ThirstCopies loaded = copies[0];
+                    String thirstyName = "the thirsty copy loaded on the day of its save";
+                    helper.assertTrue(isThirsty(loaded.thirsty()), thirstyName + " is not thirsty");
+                    float thirst = DinoNeedsUtils.getCurrentThirst(loaded.thirsty());
+                    helper.assertTrue(thirst >= loaded.savedThirst(), thirstyName
+                            + " took a thirst tick: thirst " + thirst + ", saved "
+                            + loaded.savedThirst());
+                    helper.assertFalse(isThirsty(loaded.watered()),
+                            "the copy with a full thirst bar is thirsty");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * thirstyDinosaurStaysThirstyAfterSaveAndLoad: loads the thirsty copy of {@code saved}, whose
+     * thirst bar must be below {@code maxThirst}, and the copy with the bar at {@code maxThirst}.
+     */
+    private static ThirstCopies loadThirstCopies(GameTestHelper helper, CompoundTag saved,
+                                                 float maxThirst) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        float savedThirst = saved.getFloatOr(THIRST_BAR_KEY, maxThirst);
+        helper.assertTrue(savedThirst < maxThirst, "the summoned Velociraptor saved thirst "
+                + savedThirst + ", not below its maximum " + maxThirst);
+        CompoundTag watered = saved.copy();
+        watered.putFloat(THIRST_BAR_KEY, maxThirst);
+        return new ThirstCopies(
+                HerdGameTests.loadDinosaur(helper, type, saved.copy(), THIRSTY_POS), savedThirst,
+                HerdGameTests.loadDinosaur(helper, type, watered, WATERED_POS));
+    }
+
+    /**
+     * thirstyDinosaurStaysThirstyAfterSaveAndLoad: a copy of {@code saved} without the UUID
+     * ({@link #copyOf}) and with no hunger or thirst time left today.
+     */
+    private static CompoundTag withNoTimesLeft(CompoundTag saved) {
+        CompoundTag copy = copyOf(saved);
+        putTimes(copy, HUNGER_TIMES_KEY, List.of());
+        putTimes(copy, THIRST_TIMES_KEY, List.of());
+        return copy;
+    }
+
+    /** Whether {@code animal} has the {@code IS_THIRSTY} memory. */
+    private static boolean isThirsty(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
+    }
+
     /** Saves {@code animal} as vanilla saves an entity in a chunk, without its type id. */
     static CompoundTag save(GameTestHelper helper, Dinosaur animal) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
@@ -544,5 +627,12 @@ public final class DinosaurSaveGameTests {
     private record NeedCopies(Dinosaur kept, Dinosaur starvesAtDawn, Dinosaur diesOfThirstAtDawn,
                               Dinosaur fedYesterday, Dinosaur savedBeforeThisFix,
                               Dinosaur badValues, Dinosaur reloadedBeforeFirstTick) {
+    }
+
+    /**
+     * thirstyDinosaurStaysThirstyAfterSaveAndLoad: the two animals loaded from copies of one save,
+     * and the thirst that the thirsty copy's data held.
+     */
+    private record ThirstCopies(Dinosaur thirsty, float savedThirst, Dinosaur watered) {
     }
 }

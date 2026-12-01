@@ -102,6 +102,8 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
         TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
+        TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
+                () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
     }
 
     private GameTestInit() {
