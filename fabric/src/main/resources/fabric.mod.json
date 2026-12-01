@@ -27,6 +27,11 @@
             "net.dumbcode.projectnublar.clientgametest.VelociraptorClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FencePowerAndRepairClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GallimimusHerdClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.FossilOreLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.FossilItemsTabClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.FossilWorldCountClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.FossilPouchClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DnaLabelClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineChainClientGameTest"
         ]
     },

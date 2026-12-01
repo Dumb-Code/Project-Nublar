@@ -1,0 +1,217 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.DnaState;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Shows the tooltips of a fossil, a test tube from a fossil and an unidentified test tube from
+ * amber, for the backlog lines "Each DNA item shows its state" and "A tube from a fossil shows its
+ * species" (Fabric half; the lead checks NeoForge).
+ *
+ * <p>Code checks, on the tooltip lines the game draws ({@code Screen.getTooltipFromItem}) in the
+ * client language: every key used has a translation; the fossil shows its species, piece,
+ * quality, biome group and DNA yield, and no state line; the fossil tube shows its species,
+ * "34.5% DNA" and "Identified", in that order; the amber tube's name and lines never name the
+ * Velociraptor, and its lines show "Unknown species", "34.5% DNA" and "Unidentified".
+ *
+ * <ul>
+ * <li>{@code f1_1_tooltip_fossil.png} shows one bone item near the centre of a dark screen with
+ * a tooltip box beside it. The box reads, top to bottom: the name "Common Tyrannosaurus Rex
+ * Skull Fossil" in green, then "Tyrannosaurus Rex", "Skull", "Common", "Desert" and
+ * "DNA yield: 15%" (Common 10 % times 1.5 for a special piece, at the default config). No line
+ * says "Identified", "Unidentified" or "Full".</li>
+ * <li>{@code f1_1_tooltip_fossil_tube.png} shows a test tube with the tooltip "Tyrannosaurus Rex
+ * Test Tube", then the lines "Tyrannosaurus Rex", "34.5% DNA" and "Identified".</li>
+ * <li>{@code f1_1_tooltip_unidentified_tube.png} shows a test tube with the tooltip
+ * "Unidentified Test Tube", then the lines "Unknown species", "34.5% DNA" and "Unidentified".
+ * The word Velociraptor appears nowhere.</li>
+ * </ul>
+ */
+public final class DnaLabelClientGameTest implements FabricClientGameTest {
+    /** The T. rex tube of the plan's GameTest {@code aFossilTubeShowsSpeciesPercentAndState}. */
+    private static final double TUBE_DNA = 0.345D;
+    private static final String TUBE_PERCENT = "34.5";
+    private static final String IDENTIFIED = "dna_state.projectnublar.identified";
+    private static final String UNIDENTIFIED = "dna_state.projectnublar.unidentified";
+    private static final String FULL = "dna_state.projectnublar.full";
+    private static final String UNKNOWN_SPECIES = "tooltip.projectnublar.unknown_species";
+    private static final String DNA_PERCENT = "tooltip.projectnublar.dna_percent";
+    private static final String DNA_YIELD = "tooltip.projectnublar.dna_yield";
+    private static final String UNIDENTIFIED_TUBE = "item.projectnublar.test_tube_unidentified";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(DnaLabelClientGameTest.class)) {
+            return;
+        }
+        try (TestSingleplayerContext world = context.worldBuilder()
+                .adjustSettings(ClientGameTestScreenshots::configureWorld)
+                .create()) {
+            world.getConnection().waitForChunksRender();
+            context.runOnClient(DnaLabelClientGameTest::checkKeys);
+
+            ItemStack fossil = FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
+                    FossilPiece.TYRANNOSAURUS_SKULL, Quality.COMMON, BiomeGroup.DESERT);
+            context.runOnClient(client -> checkFossil(client, fossil));
+            show(context, fossil, "f1_1_tooltip_fossil");
+
+            ItemStack fossilTube = tube(EntityInit.TYRANNOSAURUS_REX.get(), DnaSource.FOSSIL,
+                    DnaState.IDENTIFIED);
+            context.runOnClient(client -> checkFossilTube(client, fossilTube));
+            show(context, fossilTube, "f1_1_tooltip_fossil_tube");
+
+            ItemStack amberTube = tube(EntityInit.VELOCIRAPTOR.get(), DnaSource.AMBER,
+                    DnaState.UNIDENTIFIED);
+            context.runOnClient(client -> checkAmberTube(client, amberTube));
+            show(context, amberTube, "f1_1_tooltip_unidentified_tube");
+        }
+    }
+
+    private static void checkKeys(Minecraft client) {
+        List<String> keys = List.of(IDENTIFIED, UNIDENTIFIED, FULL, UNKNOWN_SPECIES, DNA_PERCENT,
+                DNA_YIELD, UNIDENTIFIED_TUBE, "item.projectnublar.fossil",
+                "piece.projectnublar.tyrannosaurus_skull", "quality.projectnublar.common",
+                "biome_group.projectnublar.desert");
+        for (String key : keys) {
+            require(Language.getInstance().has(key), "No translation for " + key);
+        }
+        require(TUBE_PERCENT.equals(DNAData.percentText(TUBE_DNA)),
+                "0.345 shows as " + DNAData.percentText(TUBE_DNA) + ", not " + TUBE_PERCENT);
+    }
+
+    private static ItemStack tube(EntityType<?> species, DnaSource source, DnaState state) {
+        DNAData data = new DNAData();
+        data.setEntityType(species);
+        data.setDnaPercentage(TUBE_DNA);
+        data.setSource(source);
+        data.setState(state);
+        ItemStack stack = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        data.saveTo(stack);
+        return stack;
+    }
+
+    private static void checkFossil(Minecraft client, ItemStack fossil) {
+        List<String> lines = lines(client, fossil);
+        String species = EntityInit.TYRANNOSAURUS_REX.get().getDescription().getString();
+        String piece = text("piece.projectnublar.tyrannosaurus_skull");
+        String quality = text("quality.projectnublar.common");
+        String name = lines.getFirst();
+        require(name.contains(species) && name.contains(piece) && name.contains(quality),
+                "Fossil name " + name + " lacks the species, piece or quality");
+        String yield = Component.translatable(DNA_YIELD,
+                DNAData.percentText(DNAData.fromStack(fossil).getDnaPercentage())).getString();
+        List<String> body = lines.subList(1, lines.size());
+        for (String expected : List.of(species, piece, quality,
+                text("biome_group.projectnublar.desert"), yield)) {
+            require(body.contains(expected), "Fossil tooltip " + lines + " lacks " + expected);
+        }
+        for (String state : List.of(text(IDENTIFIED), text(UNIDENTIFIED), text(FULL))) {
+            require(!body.contains(state), "Fossil tooltip shows a state line " + state);
+        }
+    }
+
+    private static void checkFossilTube(Minecraft client, ItemStack tube) {
+        List<String> lines = lines(client, tube);
+        String species = EntityInit.TYRANNOSAURUS_REX.get().getDescription().getString();
+        require(lines.getFirst().contains(species), "Tube name " + lines.getFirst()
+                + " lacks " + species);
+        List<String> body = lines.subList(1, lines.size());
+        int speciesLine = body.indexOf(species);
+        int percentLine = body.indexOf(Component.translatable(DNA_PERCENT, TUBE_PERCENT)
+                .getString());
+        int stateLine = body.indexOf(text(IDENTIFIED));
+        require(speciesLine >= 0 && speciesLine < percentLine && percentLine < stateLine,
+                "Fossil tube tooltip " + lines + " lacks species, percent and Identified in order");
+    }
+
+    private static void checkAmberTube(Minecraft client, ItemStack tube) {
+        List<String> lines = lines(client, tube);
+        String hidden = EntityInit.VELOCIRAPTOR.get().getDescription().getString();
+        for (String line : lines) {
+            require(!line.contains(hidden), "Amber tube tooltip names its species: " + line);
+        }
+        require(lines.getFirst().equals(text(UNIDENTIFIED_TUBE)),
+                "Amber tube name " + lines.getFirst() + " is not the unidentified tube name");
+        List<String> body = lines.subList(1, lines.size());
+        for (String expected : List.of(text(UNKNOWN_SPECIES),
+                Component.translatable(DNA_PERCENT, TUBE_PERCENT).getString(),
+                text(UNIDENTIFIED))) {
+            require(body.contains(expected), "Amber tube tooltip " + lines + " lacks " + expected);
+        }
+    }
+
+    private static List<String> lines(Minecraft client, ItemStack stack) {
+        List<Component> components = Screen.getTooltipFromItem(client, stack);
+        List<String> lines = new ArrayList<>(components.size());
+        for (Component component : components) {
+            lines.add(component.getString());
+        }
+        return lines;
+    }
+
+    private static String text(String key) {
+        return Component.translatable(key).getString();
+    }
+
+    private static void show(ClientGameTestContext context, ItemStack stack, String screenshot) {
+        context.runOnClient(client -> client.gui.setScreen(new TooltipStage(stack)));
+        context.waitForScreen(TooltipStage.class);
+        context.getInput().setCursorPos(2D, 2D);
+        context.waitTicks(2);
+        ClientGameTestScreenshots.capture(context, screenshot);
+        context.runOnClient(client -> client.gui.setScreen(null));
+    }
+
+    private static void require(boolean passed, String message) {
+        if (!passed) {
+            throw new IllegalStateException(message);
+        }
+    }
+
+    /**
+     * A plain screen that draws one item at its centre and the item's tooltip beside it, through
+     * the same call a container screen makes for the hovered slot.
+     */
+    private static final class TooltipStage extends Screen {
+        private final ItemStack stack;
+
+        private TooltipStage(ItemStack stack) {
+            super(Component.empty());
+            this.stack = stack;
+        }
+
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+                                       float partialTick) {
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            int x = width / 2 - 8;
+            int y = height / 2 - 8;
+            graphics.item(stack, x, y);
+            graphics.setTooltipForNextFrame(font, stack, x + 16, y);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+}

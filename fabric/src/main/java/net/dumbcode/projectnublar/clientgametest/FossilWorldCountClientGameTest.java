@@ -1,0 +1,538 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.DepthBand;
+import net.dumbcode.projectnublar.api.fossil.FossilTable;
+import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
+import net.dumbcode.projectnublar.block.AmberOreBlock;
+import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.worldgen.FossilForm;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.FixedBiomeSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Generates four worlds with one fixed seed (default, single-biome desert, single-biome badlands
+ * and single-biome jungle), counts every fossil and amber ore in the same 100 chunks of each
+ * (chunks 0 to 9 on x and z), and writes the ore amount report (lead answer G1). Lines: "100
+ * chunks in a listed biome at the right depth ... an unlisted biome gives zero" and "A debug count
+ * over a badlands column: Dilophosaurus only from y -20 to 30, no fossil from y 31 to 34".
+ *
+ * <p>Code checks, per world: all 100 chunks generate in full; every fossil ore lies in its
+ * species' depth band and carries a biome group its species lists; every amber ore carries the
+ * period of its layer. Desert: more than zero fossil ores, all of the desert group. Badlands:
+ * from y -20 to 30 only Dilophosaurus, Dilophosaurus only there, none from y 31 to 34, and at
+ * least one Dilophosaurus. Jungle: zero fossil and zero amber ores, in chunks that hold stone.
+ * The report is written before the checks fail, so its numbers survive a failed run.
+ *
+ * <p>Report: {@code build/playtest/F1.1/ore-amount.txt} in the repository (found from the run
+ * folder {@code fabric/build/run/clientGameTest}): per world the fossil ores per chunk (mean over
+ * the 100 chunks) by species, the amber ores per chunk, and the config values of the run.
+ *
+ * <ul>
+ * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
+ * by night vision: the stone, sandstone or deepslate in front of a fossil vein is cut away, so
+ * several fossil ores (host stone with a bone overlay) of one vein stand in or on the back wall
+ * near the centre of the picture. No block shows the magenta and black missing texture.</li>
+ * </ul>
+ */
+public final class FossilWorldCountClientGameTest implements FabricClientGameTest {
+    // GUESS: the plan asks for "a fixed seed" and names none; any fixed number serves.
+    private static final String SEED = "20261130";
+    /** "100 chunks" (plan, playtest row 3): chunks 0 to 9 on x and on z. */
+    private static final int CHUNKS_PER_SIDE = 10;
+    private static final int CHUNK_COUNT = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE;
+    // GUESS: 6,000 ticks (5 minutes) for 100 new chunks; a player PC generates them well within it.
+    private static final int GENERATION_TIMEOUT_TICKS = 6_000;
+    /** The badlands column of the backlog line: Dilophosaurus layers, then the empty gap. */
+    private static final int DILOPHOSAURUS_MIN_Y = -20;
+    private static final int DILOPHOSAURUS_MAX_Y = 30;
+    private static final int GAP_MIN_Y = 31;
+    private static final int GAP_MAX_Y = 34;
+    private static final Identifier DILOPHOSAURUS = Constants.modLoc("dilophosaurus");
+    /** Half the side of the cube around a fossil in which the vein for the picture is counted. */
+    private static final int VEIN_RADIUS = 2;
+    /** Half the side of the pocket cut in front of the vein. */
+    private static final int POCKET_RADIUS = 3;
+    private static final int POCKET_DEPTH = 5;
+    private static final int MAX_LISTED_VIOLATIONS = 20;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(FossilWorldCountClientGameTest.class)) {
+            return;
+        }
+        List<WorldCount> counts = new ArrayList<>();
+        for (Scene scene : Scene.values()) {
+            try (TestSingleplayerContext world = context.worldBuilder()
+                    .setUseConsistentSettings(false)
+                    .adjustSettings(settings(scene))
+                    .create()) {
+                counts.add(generateAndCount(world, scene));
+                if (scene == Scene.DESERT) {
+                    photographVein(context, world, counts.getLast());
+                }
+            }
+        }
+        Path root = context.computeOnClient(
+                client -> repositoryRoot(client.gameDirectory.toPath()));
+        writeReport(root.resolve("build/playtest/F1.1/ore-amount.txt"), counts);
+        List<String> failures = new ArrayList<>();
+        for (WorldCount count : counts) {
+            failures.addAll(count.violations());
+        }
+        if (!failures.isEmpty()) {
+            throw new IllegalStateException(failures.size() + " fossil world checks failed: "
+                    + String.join("; ", failures.subList(0,
+                    Math.min(failures.size(), MAX_LISTED_VIOLATIONS))));
+        }
+    }
+
+    private static Consumer<WorldCreationUiState> settings(Scene scene) {
+        return settings -> {
+            settings.setGameMode(SelectedGameMode.CREATIVE);
+            settings.getGameRules().set(GameRules.SEND_COMMAND_FEEDBACK, false, null);
+            settings.setSeed(SEED);
+            Registry<WorldPreset> presets = settings.getSettings().worldgenLoadContext()
+                    .lookupOrThrow(Registries.WORLD_PRESET);
+            if (scene.biome == null) {
+                settings.setWorldType(new WorldTypeEntry(presets.getOrThrow(WorldPresets.NORMAL)));
+                return;
+            }
+            settings.setWorldType(new WorldTypeEntry(
+                    presets.getOrThrow(WorldPresets.SINGLE_BIOME_SURFACE)));
+            // What the Single Biome preset's editor does when a player picks the biome.
+            settings.updateDimensions((registries, dimensions) -> dimensions
+                    .replaceOverworldGenerator(registries, new NoiseBasedChunkGenerator(
+                            new FixedBiomeSource(registries.lookupOrThrow(Registries.BIOME)
+                                    .getOrThrow(scene.biome)),
+                            registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+                                    .getOrThrow(NoiseGeneratorSettings.OVERWORLD))));
+        };
+    }
+
+    // --- Generation and count ----------------------------------------------------------------
+
+    private static WorldCount generateAndCount(TestSingleplayerContext world, Scene scene) {
+        int lastBlock = CHUNKS_PER_SIDE * SectionPos.SECTION_SIZE - 1;
+        world.getServer().runCommand("forceload add 0 0 " + lastBlock + " " + lastBlock);
+        world.getServer().waitFor(server -> loadedChunks(server.overworld()) == CHUNK_COUNT,
+                GENERATION_TIMEOUT_TICKS);
+        return world.getServer().computeOnServer(server -> count(server.overworld(), scene));
+    }
+
+    private static int loadedChunks(ServerLevel level) {
+        int loaded = 0;
+        for (int x = 0; x < CHUNKS_PER_SIDE; x++) {
+            for (int z = 0; z < CHUNKS_PER_SIDE; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) != null) {
+                    loaded++;
+                }
+            }
+        }
+        return loaded;
+    }
+
+    private static WorldCount count(ServerLevel level, Scene scene) {
+        FossilTable table = FossilTable.current();
+        Map<Identifier, FossilTable.Entry> entries = new HashMap<>();
+        for (FossilTable.Entry entry : table.species()) {
+            entries.put(entry.species(), entry);
+        }
+        Tally tally = new Tally(scene, table, entries);
+        for (int chunkX = 0; chunkX < CHUNKS_PER_SIDE; chunkX++) {
+            for (int chunkZ = 0; chunkZ < CHUNKS_PER_SIDE; chunkZ++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+                if (chunk == null) {
+                    tally.violation("Chunk " + chunkX + ", " + chunkZ + " is not loaded");
+                    continue;
+                }
+                tally.chunks++;
+                scanChunk(chunk, tally);
+            }
+        }
+        tally.finish();
+        return tally.result();
+    }
+
+    private static void scanChunk(LevelChunk chunk, Tally tally) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int baseX = chunk.getPos().getMinBlockX();
+        int baseZ = chunk.getPos().getMinBlockZ();
+        for (int index = 0; index < sections.length; index++) {
+            LevelChunkSection section = sections[index];
+            if (section.hasOnlyAir()) {
+                continue;
+            }
+            if (section.maybeHas(state -> state.is(Blocks.STONE))) {
+                tally.stoneSections++;
+            }
+            if (!section.maybeHas(FossilWorldCountClientGameTest::isOre)) {
+                continue;
+            }
+            int baseY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(index));
+            for (int y = 0; y < SectionPos.SECTION_SIZE; y++) {
+                for (int z = 0; z < SectionPos.SECTION_SIZE; z++) {
+                    for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
+                        BlockState state = section.getBlockState(x, y, z);
+                        if (isOre(state)) {
+                            tally.add(new BlockPos(baseX + x, baseY + y, baseZ + z), state);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isOre(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof FossilBlock || block instanceof AmberOreBlock;
+    }
+
+    // --- The desert picture --------------------------------------------------------------------
+
+    private static void photographVein(ClientGameTestContext context, TestSingleplayerContext world,
+                                       WorldCount desert) {
+        BlockPos vein = desert.showcase();
+        if (vein == null) {
+            // The desert check already fails on zero fossils; there is nothing to show.
+            return;
+        }
+        world.getServer().runOnServer(server -> {
+            cutPocket(server.overworld(), vein);
+            ServerPlayer player = world.getConnection().getServerPlayer();
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+        });
+        world.getServer().runCommand("effect give @p minecraft:night_vision infinite 0 true");
+        double eyeHeight = world.getServer().computeOnServer(server -> (double) world
+                .getConnection().getServerPlayer().getEyeHeight());
+        double x = vein.getX() + 0.5D;
+        double z = vein.getZ() - POCKET_DEPTH + 0.5D;
+        double feetY = vein.getY() + 0.5D - eyeHeight;
+        world.getServer().runCommand(String.format(Locale.ROOT,
+                "tp @p %.2f %.2f %.2f facing %.2f %.2f %.2f", x, feetY, z, x,
+                vein.getY() + 0.5D, vein.getZ() + 0.5D));
+        world.getConnection().waitForClientboundPackets();
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(2);
+        boolean shown = context.computeOnClient(client -> client.level.getBlockState(vein)
+                .getBlock() instanceof FossilBlock);
+        require(shown, "The client does not show the desert fossil at " + vein);
+        ClientGameTestScreenshots.capture(context, "f1_1_desert_exposed_vein");
+    }
+
+    /**
+     * Clears every block that is not a fossil ore in a box that runs from the vein's own layer
+     * {@value #POCKET_DEPTH} blocks to the north, so the vein faces an open pocket.
+     */
+    private static void cutPocket(ServerLevel level, BlockPos vein) {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : BlockPos.betweenClosed(
+                vein.offset(-POCKET_RADIUS, -POCKET_RADIUS, -POCKET_DEPTH),
+                vein.offset(POCKET_RADIUS, POCKET_RADIUS, -1))) {
+            if (!(level.getBlockState(pos).getBlock() instanceof FossilBlock)) {
+                level.setBlock(pos, air, Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    // --- The report ----------------------------------------------------------------------------
+
+    private static Path repositoryRoot(Path gameDirectory) {
+        // The run folder is <repository>/fabric/build/run/clientGameTest.
+        Path root = gameDirectory.toAbsolutePath().normalize().getParent().getParent()
+                .getParent().getParent();
+        require(Files.isRegularFile(root.resolve("settings.gradle")), "No repository at " + root
+                + " above the run folder " + gameDirectory);
+        return root;
+    }
+
+    private static void writeReport(Path file, List<WorldCount> counts) {
+        StringBuilder text = new StringBuilder();
+        text.append("F1.1 ore amount report (FossilWorldCountClientGameTest, Fabric client)\n");
+        text.append("Seed ").append(SEED).append("; chunks 0 to 9 on x and z (")
+                .append(CHUNK_COUNT).append(" chunks per world); per chunk = mean over the")
+                .append(" chunks.\n\n");
+        for (WorldCount count : counts) {
+            appendWorld(text, count);
+        }
+        appendConfig(text);
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, text);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write the ore amount report " + file, e);
+        }
+        Constants.LOG.info("Wrote the F1.1 ore amount report to {}", file);
+    }
+
+    private static void appendWorld(StringBuilder text, WorldCount count) {
+        text.append("World: ").append(count.name()).append(" (").append(count.chunks())
+                .append(" chunks)\n");
+        text.append("  fossil blocks per chunk: ").append(perChunk(count.fossils(), count))
+                .append(" (").append(count.fossils()).append(" blocks)\n");
+        for (Map.Entry<Identifier, Integer> species : count.bySpecies().entrySet()) {
+            text.append("    ").append(species.getKey().getPath()).append(": ")
+                    .append(perChunk(species.getValue(), count)).append(" (")
+                    .append(species.getValue()).append(")\n");
+        }
+        text.append("  amber ores per chunk: ").append(perChunk(count.amber(), count))
+                .append(" (").append(count.amber()).append(" blocks)\n");
+        text.append("  checks: ").append(count.violations().isEmpty() ? "pass"
+                : count.violations().size() + " failed").append("\n\n");
+    }
+
+    private static String perChunk(int blocks, WorldCount count) {
+        return count.chunks() == 0 ? "n/a"
+                : String.format(Locale.ROOT, "%.2f", (double) blocks / count.chunks());
+    }
+
+    private static void appendConfig(StringBuilder text) {
+        text.append("Config values of this run\n");
+        List<String> keys = new ArrayList<>();
+        for (FossilForm form : FossilForm.values()) {
+            keys.add(form.configKey());
+        }
+        keys.add("amber");
+        for (String key : keys) {
+            text.append("  fossils.ore_rarity.").append(key).append(" = ")
+                    .append(NublarConfig.oreRarity(key)).append('\n');
+            text.append("  fossils.vein_size.").append(key).append(" = ")
+                    .append(NublarConfig.veinSize(key)).append('\n');
+        }
+        for (Map.Entry<String, Integer> period : NublarConfig.periodLengthsOldestFirst()) {
+            text.append("  fossils.periods.").append(period.getKey()).append(".rarity = ")
+                    .append(NublarConfig.periodRarity(period.getKey())).append('\n');
+        }
+        for (Quality quality : Quality.values()) {
+            NublarConfig.QualityWeights values = NublarConfig.getQuality(quality.getName());
+            text.append("  fossils.qualities.").append(quality.getName()).append(".weight = ")
+                    .append(values == null ? "missing" : values.weight().getAsInt()).append('\n');
+        }
+        text.append("  fossils.quality_spread same / up / down = ")
+                .append(NublarConfig.qualitySpreadSame()).append(" / ")
+                .append(NublarConfig.qualitySpreadUp()).append(" / ")
+                .append(NublarConfig.qualitySpreadDown()).append('\n');
+        text.append("  fossils.column_bottom_y / column_top_y = ")
+                .append(NublarConfig.fossilColumnBottomY()).append(" / ")
+                .append(NublarConfig.fossilColumnTopY()).append('\n');
+    }
+
+    private static void require(boolean passed, String message) {
+        if (!passed) {
+            throw new IllegalStateException(message);
+        }
+    }
+
+    // --- Types ---------------------------------------------------------------------------------
+
+    /** The four worlds of playtest row 3, with the group each single-biome world must give. */
+    private enum Scene {
+        DEFAULT("default", null, null),
+        DESERT("single-biome desert", Biomes.DESERT, BiomeGroup.DESERT),
+        BADLANDS("single-biome badlands", Biomes.BADLANDS, BiomeGroup.BADLANDS),
+        JUNGLE("single-biome jungle", Biomes.JUNGLE, null);
+
+        private final String label;
+        private final @Nullable ResourceKey<Biome> biome;
+        private final @Nullable BiomeGroup group;
+
+        Scene(String label, @Nullable ResourceKey<Biome> biome, @Nullable BiomeGroup group) {
+            this.label = label;
+            this.biome = biome;
+            this.group = group;
+        }
+    }
+
+    /** The counts of one world and every failed check. */
+    private record WorldCount(String name, int chunks, int fossils,
+                              Map<Identifier, Integer> bySpecies, int amber,
+                              List<String> violations, @Nullable BlockPos showcase) {
+    }
+
+    /** Counts and checks the ores of one world while its chunks are scanned. Server thread only. */
+    private static final class Tally {
+        private final Scene scene;
+        private final FossilTable table;
+        private final Map<Identifier, FossilTable.Entry> entries;
+        private final Map<Identifier, Integer> bySpecies = new LinkedHashMap<>();
+        private final List<BlockPos> fossilPositions = new ArrayList<>();
+        private final List<String> violations = new ArrayList<>();
+        private int chunks;
+        private int stoneSections;
+        private int fossils;
+        private int amber;
+        private int dilophosaurus;
+
+        private Tally(Scene scene, FossilTable table, Map<Identifier, FossilTable.Entry> entries) {
+            this.scene = scene;
+            this.table = table;
+            this.entries = entries;
+            for (Identifier species : SpeciesPieces.species()) {
+                bySpecies.put(species, 0);
+            }
+        }
+
+        void violation(String message) {
+            violations.add(scene.label + ": " + message);
+        }
+
+        void add(BlockPos pos, BlockState state) {
+            if (state.getBlock() instanceof FossilBlock block) {
+                addFossil(pos, state, block);
+            } else {
+                addAmber(pos, state);
+            }
+        }
+
+        private void addFossil(BlockPos pos, BlockState state, FossilBlock block) {
+            fossils++;
+            fossilPositions.add(pos);
+            Identifier species = block.species();
+            bySpecies.merge(species, 1, Integer::sum);
+            BiomeGroup group = state.getValue(FossilBlock.BIOME_GROUP);
+            FossilTable.Entry entry = entries.get(species);
+            int y = pos.getY();
+            if (entry == null) {
+                violation(species + " fossil at " + pos + " has no fossil table entry");
+            } else if (y < entry.depth().minY() || y > entry.depth().maxY()) {
+                violation(species + " fossil at " + pos + " is outside its depth " + entry.depth());
+            } else if (entry.biomePercent().getOrDefault(group, 0) <= 0) {
+                violation(species + " fossil at " + pos + " has unlisted group " + group);
+            }
+            if (scene.group != null && group != scene.group) {
+                violation("Fossil at " + pos + " has group " + group + ", not " + scene.group);
+            }
+            if (scene == Scene.BADLANDS) {
+                checkBadlandsColumn(pos, species);
+            }
+        }
+
+        private void checkBadlandsColumn(BlockPos pos, Identifier species) {
+            int y = pos.getY();
+            boolean isDilophosaurus = species.equals(DILOPHOSAURUS);
+            boolean inDilophosaurusLayers = y >= DILOPHOSAURUS_MIN_Y && y <= DILOPHOSAURUS_MAX_Y;
+            if (isDilophosaurus) {
+                dilophosaurus++;
+            }
+            if (y >= GAP_MIN_Y && y <= GAP_MAX_Y) {
+                violation(species + " fossil at " + pos + " lies in the empty layers 31 to 34");
+            } else if (inDilophosaurusLayers != isDilophosaurus) {
+                violation(species + " fossil at " + pos
+                        + " breaks the rule: only Dilophosaurus from y -20 to 30");
+            }
+        }
+
+        private void addAmber(BlockPos pos, BlockState state) {
+            amber++;
+            DepthBand layer = table.depthBandAt(pos.getY());
+            DepthBand saved = state.getValue(AmberOreBlock.DEPTH_BAND);
+            if (layer != saved) {
+                violation("Amber at " + pos + " records " + saved + " in the " + layer + " layer");
+            }
+            BiomeGroup group = state.getValue(AmberOreBlock.BIOME_GROUP);
+            if (scene.group != null && group != scene.group) {
+                violation("Amber at " + pos + " has group " + group + ", not " + scene.group);
+            }
+        }
+
+        void finish() {
+            if (chunks != CHUNK_COUNT) {
+                violation("Counted " + chunks + " chunks, not " + CHUNK_COUNT);
+            }
+            switch (scene) {
+                case DEFAULT -> {
+                    // Mixed biomes: only the per-block checks apply.
+                }
+                case DESERT -> {
+                    if (fossils == 0) {
+                        violation("No fossil ore in 100 desert chunks");
+                    }
+                }
+                case BADLANDS -> {
+                    // GUESS: at least one Dilophosaurus in 100 badlands chunks. N6 puts about 2
+                    // fossil blocks per desert chunk; its layers hold about half the column.
+                    if (dilophosaurus == 0) {
+                        violation("No Dilophosaurus fossil in 100 badlands chunks");
+                    }
+                }
+                case JUNGLE -> {
+                    if (fossils != 0 || amber != 0) {
+                        violation(fossils + " fossil and " + amber + " amber ores in the jungle");
+                    }
+                    if (stoneSections == 0) {
+                        violation("The jungle chunks hold no stone to test");
+                    }
+                }
+            }
+        }
+
+        WorldCount result() {
+            return new WorldCount(scene.label, chunks, fossils,
+                    Collections.unmodifiableMap(new LinkedHashMap<>(bySpecies)), amber,
+                    List.copyOf(violations), scene == Scene.DESERT ? densestVein() : null);
+        }
+
+        /** The fossil with the most fossils within {@value #VEIN_RADIUS} blocks, or null. */
+        private @Nullable BlockPos densestVein() {
+            BlockPos best = null;
+            int bestCount = 0;
+            for (BlockPos center : fossilPositions) {
+                int near = 0;
+                for (BlockPos other : fossilPositions) {
+                    if (Math.abs(other.getX() - center.getX()) <= VEIN_RADIUS
+                            && Math.abs(other.getY() - center.getY()) <= VEIN_RADIUS
+                            && Math.abs(other.getZ() - center.getZ()) <= VEIN_RADIUS) {
+                        near++;
+                    }
+                }
+                if (near > bestCount) {
+                    best = center;
+                    bestCount = near;
+                }
+            }
+            return best;
+        }
+    }
+}
