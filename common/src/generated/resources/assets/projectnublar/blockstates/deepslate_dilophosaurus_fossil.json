@@ -1,88 +1,3868 @@
 {
   "variants": {
-    "piece=bipedal_arm,quality=common": {
-      "model": "projectnublar:block/deepslate_bipedal_arm_fossilized"
-    },
-    "piece=bipedal_arm,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_bipedal_arm_fragmented"
-    },
-    "piece=bipedal_arm,quality=poor": {
-      "model": "projectnublar:block/deepslate_bipedal_arm_poor"
-    },
-    "piece=bipedal_arm,quality=pristine": {
-      "model": "projectnublar:block/deepslate_bipedal_arm_fresh"
-    },
-    "piece=bipedal_leg,quality=common": {
-      "model": "projectnublar:block/deepslate_bipedal_leg_fossilized"
-    },
-    "piece=bipedal_leg,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_bipedal_leg_fragmented"
-    },
-    "piece=bipedal_leg,quality=poor": {
-      "model": "projectnublar:block/deepslate_bipedal_leg_poor"
-    },
-    "piece=bipedal_leg,quality=pristine": {
-      "model": "projectnublar:block/deepslate_bipedal_leg_fresh"
-    },
-    "piece=dilophosaurus_skull,quality=common": {
-      "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
-    },
-    "piece=dilophosaurus_skull,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented"
-    },
-    "piece=dilophosaurus_skull,quality=poor": {
-      "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor"
-    },
-    "piece=dilophosaurus_skull,quality=pristine": {
-      "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh"
-    },
-    "piece=neck,quality=common": {
-      "model": "projectnublar:block/deepslate_neck_fossilized"
-    },
-    "piece=neck,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_neck_fragmented"
-    },
-    "piece=neck,quality=poor": {
-      "model": "projectnublar:block/deepslate_neck_poor"
-    },
-    "piece=neck,quality=pristine": {
-      "model": "projectnublar:block/deepslate_neck_fresh"
-    },
-    "piece=pelvis,quality=common": {
-      "model": "projectnublar:block/deepslate_pelvis_fossilized"
-    },
-    "piece=pelvis,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_pelvis_fragmented"
-    },
-    "piece=pelvis,quality=poor": {
-      "model": "projectnublar:block/deepslate_pelvis_poor"
-    },
-    "piece=pelvis,quality=pristine": {
-      "model": "projectnublar:block/deepslate_pelvis_fresh"
-    },
-    "piece=ribcage,quality=common": {
-      "model": "projectnublar:block/deepslate_ribcage_fossilized"
-    },
-    "piece=ribcage,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_ribcage_fragmented"
-    },
-    "piece=ribcage,quality=poor": {
-      "model": "projectnublar:block/deepslate_ribcage_poor"
-    },
-    "piece=ribcage,quality=pristine": {
-      "model": "projectnublar:block/deepslate_ribcage_fresh"
-    },
-    "piece=tail,quality=common": {
-      "model": "projectnublar:block/deepslate_tail_fossilized"
-    },
-    "piece=tail,quality=fragmented": {
-      "model": "projectnublar:block/deepslate_tail_fragmented"
-    },
-    "piece=tail,quality=poor": {
-      "model": "projectnublar:block/deepslate_tail_poor"
-    },
-    "piece=tail,quality=pristine": {
-      "model": "projectnublar:block/deepslate_tail_fresh"
-    }
+    "piece=bipedal_arm,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_arm,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_arm,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_arm,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_arm_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_leg,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_leg,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_leg,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=bipedal_leg,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_bipedal_leg_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=dilophosaurus_skull,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=dilophosaurus_skull,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=dilophosaurus_skull,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=dilophosaurus_skull,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_dilophosaurus_skull_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=neck,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=neck,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=neck,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=neck,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_neck_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=pelvis,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=pelvis,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=pelvis,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=pelvis,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_pelvis_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=ribcage,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=ribcage,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=ribcage,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=ribcage,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_ribcage_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=tail,quality=common": [
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fossilized",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=tail,quality=fragmented": [
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fragmented",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=tail,quality=poor": [
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_poor",
+        "x": 90,
+        "y": 270
+      }
+    ],
+    "piece=tail,quality=pristine": [
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_15",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_43",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh_72",
+        "x": 90,
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh"
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "y": 270
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "x": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "x": 90,
+        "y": 180
+      },
+      {
+        "model": "projectnublar:block/deepslate_tail_fresh",
+        "x": 90,
+        "y": 270
+      }
+    ]
   }
 }

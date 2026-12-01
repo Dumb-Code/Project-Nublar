@@ -5,6 +5,12 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import com.mojang.math.Quadrant;
+import java.util.EnumMap;
+import net.minecraft.client.data.models.MultiVariant;
+import net.minecraft.client.renderer.block.dispatch.Variant;
+import net.minecraft.client.renderer.item.ItemModel;
+import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -279,28 +285,61 @@ public class ModModelProvider extends ModelProvider {
         for (FossilBase base : FossilBase.values()) {
             for (FossilPiece piece : FossilPiece.values()) {
                 for (Quality quality : Quality.values()) {
-                    var textures = new TextureMapping()
-                            .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
-                            .put(OVERLAY, new Material(Constants.modLoc(piece.texturePath(quality))));
-                    FOSSIL_BASE.create(fossilModel(base, piece, quality), textures,
-                            blocks.modelOutput);
+                    for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
+                        String overlay = ModFossilOverlayProvider.texturePath(piece, quality, level);
+                        var textures = new TextureMapping()
+                                .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
+                                .put(OVERLAY, new Material(Constants.modLoc(overlay)));
+                        FOSSIL_BASE.create(fossilModel(base, piece, quality, level), textures,
+                                blocks.modelOutput);
+                    }
                 }
             }
         }
         for (FossilBlock ore : FossilBlocks.fossilOres()) {
             blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(ore).with(
                     PropertyDispatch.initial(ore.piece(), FossilBlock.QUALITY)
-                            .generate((piece, quality) -> BlockModelGenerators.plainVariant(
-                                    fossilModel(ore.base(), piece, quality)))));
-            var state = ore.defaultBlockState();
-            items.itemModelOutput.accept(ore.asItem(), ItemModelUtils.plainModel(fossilModel(
-                    ore.base(), state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY))));
+                            .generate((piece, quality) ->
+                                    fossilVariants(ore.base(), piece, quality))));
+            items.itemModelOutput.accept(ore.asItem(), fossilOreItem(ore));
         }
     }
 
-    private static Identifier fossilModel(FossilBase base, FossilPiece piece, Quality quality) {
+    private static MultiVariant fossilVariants(FossilBase base, FossilPiece piece,
+                                              Quality quality) {
+        var variants = WeightedList.<Variant>builder();
+        for (int level : ModFossilOverlayProvider.OPACITY_LEVELS) {
+            var model = new Variant(fossilModel(base, piece, quality, level));
+            for (Quadrant x : List.of(Quadrant.R0, Quadrant.R90)) {
+                for (Quadrant y : Quadrant.values()) {
+                    variants.add(model.withXRot(x).withYRot(y), 1);
+                }
+            }
+        }
+        return new MultiVariant(variants.build());
+    }
+
+    private static ItemModel.Unbaked fossilOreItem(FossilBlock ore) {
+        var state = ore.defaultBlockState();
+        var fallback = ItemModelUtils.plainModel(fossilModel(ore.base(),
+                state.getValue(ore.piece()), state.getValue(FossilBlock.QUALITY), 100));
+        var pieces = new EnumMap<FossilPiece, ItemModel.Unbaked>(FossilPiece.class);
+        for (FossilPiece piece : ore.piece().getPossibleValues()) {
+            var qualities = new EnumMap<Quality, ItemModel.Unbaked>(Quality.class);
+            for (Quality quality : Quality.values()) {
+                qualities.put(quality, ItemModelUtils.plainModel(
+                        fossilModel(ore.base(), piece, quality, 100)));
+            }
+            pieces.put(piece, ItemModelUtils.selectBlockItemProperty(
+                    FossilBlock.QUALITY, fallback, qualities));
+        }
+        return ItemModelUtils.selectBlockItemProperty(ore.piece(), fallback, pieces);
+    }
+
+    private static Identifier fossilModel(FossilBase base, FossilPiece piece, Quality quality,
+                                         int level) {
         return Constants.modLoc("block/" + base.getName() + "_" + piece.getSerializedName()
-                + "_" + quality.artFolder());
+                + "_" + quality.artFolder() + (level == 100 ? "" : "_" + level));
     }
 
     /** The host stone with the amber overlay on top. */

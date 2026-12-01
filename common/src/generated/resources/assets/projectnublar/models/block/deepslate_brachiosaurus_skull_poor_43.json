@@ -1,0 +1,7 @@
+{
+  "parent": "projectnublar:block/fossil_base",
+  "textures": {
+    "0": "minecraft:block/deepslate",
+    "1": "projectnublar:block/fossil_overlay_opacity/43/brachiosaurus/poor/brachiosaurus_skull"
+  }
+}
