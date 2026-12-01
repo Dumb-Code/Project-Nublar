@@ -155,12 +155,5 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
             biomePercent = Object2IntMaps.unmodifiable(new Object2IntArrayMap<>(biomePercent));
             Objects.requireNonNull(set);
         }
-
-        /** Creates an entry from biome percentages supplied as a regular map. */
-        public Entry(Identifier species, Band depth, double periodRarity,
-                     Map<BiomeGroup, Integer> biomePercent, FossilSet set, double amberWeight) {
-            this(species, depth, periodRarity, new Object2IntArrayMap<>(biomePercent),
-                    set, amberWeight);
-        }
     }
 }

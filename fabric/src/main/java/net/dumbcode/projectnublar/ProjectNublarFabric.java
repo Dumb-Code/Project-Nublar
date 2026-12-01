@@ -58,8 +58,6 @@ public class ProjectNublarFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         ProjectNublar.init();
-        ResourceLoader.get(PackType.SERVER_DATA).addListenerOrdering(
-                Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
         SensorTypesInit.init();
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.
@@ -85,6 +83,8 @@ public class ProjectNublarFabric implements ModInitializer {
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.
                         ? InteractionResult.FAIL
                         : InteractionResult.PASS);
+        ResourceLoader.get(PackType.SERVER_DATA).addListenerOrdering(
+                Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 FossilPouchItem.tryEmptyInto(level, player, hand, hit.getBlockPos())
                         ? InteractionResult.SUCCESS : InteractionResult.PASS);

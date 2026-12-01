@@ -86,7 +86,9 @@ public final class FossilSetReloadListener extends SimpleJsonResourceReloadListe
         return sets;
     }
 
-    /** Publishes the join when the species listener applies, after the fossil sets on both loaders. */
+    /**
+     * Publishes the join when the species listener applies, after the fossil sets on both loaders.
+     */
     static void rebuildTable() {
         if (!NublarConfig.COMMON_SPEC.isLoaded()) {
             FossilTable.publish(FossilTable.EMPTY);

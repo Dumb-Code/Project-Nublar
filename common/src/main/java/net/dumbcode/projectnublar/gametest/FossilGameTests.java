@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -444,8 +445,10 @@ public final class FossilGameTests {
         var full = pouchSkulls(64, BiomeGroup.DESERT);
         var level = helper.getLevel();
         var player = new ServerPlayer(level.getServer(), level,
-                new GameProfile(UUID.randomUUID(), "pickup-test"), ClientInformation.createDefault()) {
+                new GameProfile(UUID.randomUUID(), "pickup-test"),
+                ClientInformation.createDefault()) {
             private int takePackets;
+            private int lastTakeAmount;
 
             @Override
             public GameType gameMode() {
@@ -455,6 +458,7 @@ public final class FossilGameTests {
             @Override
             public void take(Entity entity, int amount) {
                 takePackets++;
+                lastTakeAmount = amount;
                 super.take(entity, amount);
             }
         };
@@ -512,7 +516,11 @@ public final class FossilGameTests {
         player.getInventory().setItem(1, amber.copyWithCount(63));
         int before = player.getStats().getValue(Stats.ITEM_PICKED_UP, amber.getItem());
         split = pickupEntity(player, amber.copy());
+        beforeSplit = player.takePackets;
         split.playerTouch(player);
+        helper.assertTrue(player.takePackets - beforeSplit == 1 && player.lastTakeAmount == 2,
+                "Expected one take packet for two amber, got " + (player.takePackets - beforeSplit)
+                        + " packets with last amount " + player.lastTakeAmount);
         slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
         int credit = player.getStats().getValue(Stats.ITEM_PICKED_UP, amber.getItem()) - before;
         helper.assertTrue(split.getItem().getCount() == 1 && hasContents(pouch, slots)
@@ -1093,7 +1101,8 @@ public final class FossilGameTests {
         FossilTable.Entry entry(String name, int percent, Band depth) {
             var id = Constants.modLoc(name);
             return new FossilTable.Entry(id, depth, 1,
-                    Map.of(BiomeGroup.DESERT, percent), FossilSetReloadListener.sets().get(id), 0);
+                    new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, percent)),
+                    FossilSetReloadListener.sets().get(id), 0);
         }
 
         FossilTable table(int percent) {
@@ -1328,7 +1337,8 @@ public final class FossilGameTests {
         var slab = new Slab(helper, Biomes.RIVER);
         var entry = slab.entry("tyrannosaurus_rex", 100);
         var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(),
-                1, Map.of(BiomeGroup.RIVER, 100), entry.set(), 0)), Map.of(), 1);
+                1, new Object2IntArrayMap<>(Map.of(BiomeGroup.RIVER, 100)), entry.set(), 0)),
+                Map.of(), 1);
         var level = helper.getLevel();
         for (FossilBase base : FossilBase.values()) {
             slab.fill(base.getBlock());

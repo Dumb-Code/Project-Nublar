@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.mojang.serialization.JsonOps;
+import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -87,10 +88,11 @@ class SpeciesSelectorTest {
     private static FossilTable twoSpecies(double firstWeight, double secondWeight,
                                          int firstBiomePercent) {
         Band depth = new Band(0, 8);
-        var biomes = Map.of(BiomeGroup.DESERT, 75);
+        var biomes = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 75));
         FossilSet set = shipped.species().getFirst().set();
         var first = new FossilTable.Entry(Constants.modLoc("brachiosaurus"), depth, 1,
-                Map.of(BiomeGroup.DESERT, firstBiomePercent), set, firstWeight);
+                new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, firstBiomePercent)),
+                set, firstWeight);
         var second = new FossilTable.Entry(Constants.modLoc("triceratops"), depth, 1,
                 biomes, set, secondWeight);
         return new FossilTable(List.of(second, first), Map.of(DepthBand.CRETACEOUS, depth), 1);
