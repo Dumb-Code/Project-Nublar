@@ -1,9 +1,9 @@
 package net.dumbcode.projectnublar.worldgen;
 
 import com.mojang.serialization.Codec;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.util.FossilUtils;
 import net.minecraft.core.BlockPos;
@@ -19,7 +19,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 
-import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -28,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * A fossil vein. Its shape is the vanilla ore shape: a chain of spheres along a random line
@@ -50,8 +50,8 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         FossilConfiguration fossilConfiguration = context.config();
 
         float randomAngle = randomsource.nextFloat() * (float)Math.PI;
-        float veinHalfLength = (float)fossilConfiguration.size / 8.0F;
-        int boundingRadius = Mth.ceil(((float)fossilConfiguration.size / 16.0F * 2.0F + 1.0F) / 2.0F);
+        float veinHalfLength = (float)fossilConfiguration.size() / 8.0F;
+        int boundingRadius = Mth.ceil(((float)fossilConfiguration.size() / 16.0F * 2.0F + 1.0F) / 2.0F);
         double startX = (double)blockpos.getX() + Math.sin((double)randomAngle) * (double)veinHalfLength;
         double endX = (double)blockpos.getX() - Math.sin((double)randomAngle) * (double)veinHalfLength;
         double StartZ = (double)blockpos.getZ() + Math.cos((double)randomAngle) * (double)veinHalfLength;
@@ -83,7 +83,7 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         int i = 0;
         BitSet bitset = new BitSet(width * height * width);
         BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
-        int veinSize = config.size;
+        int veinSize = config.size();
 
         //Generate the sphere chain
         // Each sphere stores: [centerX, centerY, centerZ, radius]
@@ -132,19 +132,25 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         // One quality and one species per vein
         Optional<Quality> quality = pickQuality(random);
         Optional<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> species = pickSpecies(random, period);
-        if (quality.isEmpty() || species.isEmpty() || !FossilCollection.COLLECTIONS.containsKey(species.get().getKey())) {
+        if (quality.isEmpty() || species.isEmpty()) {
             return false;
         }
         LinkedHashMap<String, Integer> pieceWeights = FossilUtils.pieceWeights(species.get().getValue());
-        if (pieceWeights.values().stream().mapToInt(Integer::intValue).sum() <= 0) {
+        Identifier speciesId = species.get().getKey();
+        Quality veinQuality = quality.get();
+        if (FossilBlocks.fossil(speciesId, config.base()) == null) {
             return false;
         }
-        Map<String, FossilConfiguration.TargetBlockState> targetsByPiece = targetsByPiece(config, species.get().getKey());
-        if (targetsByPiece.isEmpty()) {
+        List<String> pieces = List.copyOf(pieceWeights.keySet());
+        ToIntFunction<String> weightOf = pieceWeights::get;
+        int totalWeight = FossilRolls.totalWeight(pieces, weightOf);
+
+        if (totalWeight <= 0) {
             return false;
         }
 
         try (BulkSectionAccess bulksectionaccess = new BulkSectionAccess(level)) {
+            Function<BlockPos, BlockState> adjacent = bulksectionaccess::getBlockState;
             for(int sphereIndex = 0; sphereIndex < veinSize; ++sphereIndex) {
                 double radius = sphereData[sphereIndex * 4 + 3];
                 if (!(radius < (double)0.0F)) {
@@ -179,9 +185,12 @@ public class FossilFeature extends Feature<FossilConfiguration> {
                                                         int localZ = SectionPos.sectionRelative(pZ);
                                                         BlockState blockstate = levelchunksection.getBlockState(localX, localY, localZ);
                                                         // One piece per block; no target for that piece places nothing here
-                                                        FossilConfiguration.TargetBlockState target = targetsByPiece.get(pickPiece(random, pieceWeights));
-                                                        if (target != null && canPlaceOre(blockstate, bulksectionaccess::getBlockState, random, config, target, blockpos$mutableblockpos)) {
-                                                            levelchunksection.setBlockState(localX, localY, localZ, target.state.setValue(FossilBlock.QUALITY, quality.get()), false);
+                                                        String piece = FossilRolls.pickWeighted(
+                                                                random.nextInt(totalWeight), pieces, weightOf);
+                                                        BlockState target = FossilBlocks.state(speciesId,
+                                                                config.base(), piece, veinQuality, BiomeGroup.DESERT);
+                                                        if (target != null && canPlaceOre(blockstate, adjacent, random, config, blockpos$mutableblockpos)) {
+                                                            levelchunksection.setBlockState(localX, localY, localZ, target, false);
                                                             ++i;
                                                         }
                                                     }
@@ -240,27 +249,10 @@ public class FossilFeature extends Feature<FossilConfiguration> {
         return Optional.of(FossilRolls.pickWeighted(random.nextInt(total), candidates, weights::get));
     }
 
-    /** Picks one piece name by weight. */
-    static String pickPiece(RandomSource random, LinkedHashMap<String, Integer> weights) {
-        List<String> pieces = new ArrayList<>(weights.keySet());
-        return FossilRolls.pickWeighted(random.nextInt(FossilRolls.totalWeight(pieces, weights::get)), pieces, weights::get);
-    }
-
-    /** The targets of this species, keyed by piece name. */
-    private static Map<String, FossilConfiguration.TargetBlockState> targetsByPiece(FossilConfiguration config, Identifier entityType) {
-        Map<String, FossilConfiguration.TargetBlockState> targets = new HashMap<>();
-        for (FossilConfiguration.TargetBlockState target : config.targetStates) {
-            if (target.state.getBlock() instanceof FossilBlock block && block.getEntityType().equals(entityType)) {
-                targets.put(block.getFossilPiece().getSerializedName(), target);
-            }
-        }
-        return targets;
-    }
-
-    public static boolean canPlaceOre(BlockState state, Function<BlockPos, BlockState> adjacentStateAccessor, RandomSource random, FossilConfiguration config, FossilConfiguration.TargetBlockState targetState, BlockPos.MutableBlockPos mutablePos) {
-        if (!targetState.target.test(state, random)) {
+    private static boolean canPlaceOre(BlockState state, Function<BlockPos, BlockState> adjacentStateAccessor, RandomSource random, FossilConfiguration config, BlockPos.MutableBlockPos mutablePos) {
+        if (!config.target().test(state, random)) {
             return false;
-        } else if (shouldSkipAirCheck(random, config.discardChanceOnAirExposure)) {
+        } else if (shouldSkipAirCheck(random, config.discardChanceOnAirExposure())) {
             return true;
         } else {
             return !isAdjacentToAir(adjacentStateAccessor, mutablePos);

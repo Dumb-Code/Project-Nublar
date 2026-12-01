@@ -105,7 +105,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("generatoronpartfillseachmachine", 200),
             machineTest("loadconditionfollowsfeatureswitch", 20),
             fossilTest("amberoredropsamberwithitsorigin", 20),
-            fossilTest("ambertooltiphidesthespecies", 20));
+            fossilTest("ambertooltiphidesthespecies", 20),
+            fossilTest("everyspecieshasablockforitspiecesonly", 20),
+            fossilTest("silktouchdropstheorewithitsstate", 20),
+            fossilTest("aminedoregivesitsfossil", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

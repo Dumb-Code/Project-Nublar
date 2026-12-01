@@ -1,0 +1,76 @@
+{
+  "variants": {
+    "piece=brachiosaurus_skull,quality=common": {
+      "model": "projectnublar:block/deepslate_brachiosaurus_skull_fossilized"
+    },
+    "piece=brachiosaurus_skull,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_brachiosaurus_skull_fragmented"
+    },
+    "piece=brachiosaurus_skull,quality=poor": {
+      "model": "projectnublar:block/deepslate_brachiosaurus_skull_poor"
+    },
+    "piece=brachiosaurus_skull,quality=pristine": {
+      "model": "projectnublar:block/deepslate_brachiosaurus_skull_fresh"
+    },
+    "piece=pelvis,quality=common": {
+      "model": "projectnublar:block/deepslate_pelvis_fossilized"
+    },
+    "piece=pelvis,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_pelvis_fragmented"
+    },
+    "piece=pelvis,quality=poor": {
+      "model": "projectnublar:block/deepslate_pelvis_poor"
+    },
+    "piece=pelvis,quality=pristine": {
+      "model": "projectnublar:block/deepslate_pelvis_fresh"
+    },
+    "piece=quadruped_leg,quality=common": {
+      "model": "projectnublar:block/deepslate_quadruped_leg_fossilized"
+    },
+    "piece=quadruped_leg,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_quadruped_leg_fragmented"
+    },
+    "piece=quadruped_leg,quality=poor": {
+      "model": "projectnublar:block/deepslate_quadruped_leg_poor"
+    },
+    "piece=quadruped_leg,quality=pristine": {
+      "model": "projectnublar:block/deepslate_quadruped_leg_fresh"
+    },
+    "piece=ribcage,quality=common": {
+      "model": "projectnublar:block/deepslate_ribcage_fossilized"
+    },
+    "piece=ribcage,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_ribcage_fragmented"
+    },
+    "piece=ribcage,quality=poor": {
+      "model": "projectnublar:block/deepslate_ribcage_poor"
+    },
+    "piece=ribcage,quality=pristine": {
+      "model": "projectnublar:block/deepslate_ribcage_fresh"
+    },
+    "piece=sauropod_neck,quality=common": {
+      "model": "projectnublar:block/deepslate_sauropod_neck_fossilized"
+    },
+    "piece=sauropod_neck,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_sauropod_neck_fragmented"
+    },
+    "piece=sauropod_neck,quality=poor": {
+      "model": "projectnublar:block/deepslate_sauropod_neck_poor"
+    },
+    "piece=sauropod_neck,quality=pristine": {
+      "model": "projectnublar:block/deepslate_sauropod_neck_fresh"
+    },
+    "piece=tail,quality=common": {
+      "model": "projectnublar:block/deepslate_tail_fossilized"
+    },
+    "piece=tail,quality=fragmented": {
+      "model": "projectnublar:block/deepslate_tail_fragmented"
+    },
+    "piece=tail,quality=poor": {
+      "model": "projectnublar:block/deepslate_tail_poor"
+    },
+    "piece=tail,quality=pristine": {
+      "model": "projectnublar:block/deepslate_tail_fresh"
+    }
+  }
+}

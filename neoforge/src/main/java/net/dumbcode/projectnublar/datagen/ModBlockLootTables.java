@@ -14,13 +14,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.loot.BlockLootSubProvider;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.storage.loot.LootPool;
-import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.CopyBlockState;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 
 import java.util.Set;
 import java.util.stream.Stream;
@@ -37,7 +33,6 @@ public class ModBlockLootTables extends BlockLootSubProvider {
     @Override
     protected void generate() {
 
-        this.getBlockStream().filter(this::shouldDropSelf).filter(b -> b instanceof FossilBlock).map(b -> (FossilBlock) b).forEach(this::fossilDrops);
         Stream.of(
                         BlockInit.PROCESSOR,
                         BlockInit.SEQUENCER,
@@ -52,6 +47,7 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                 .map(DeferredSupplier::get)
                 .forEach(this::dropSelf);
         FossilBlocks.amberOres().forEach(this::amberDrops);
+        FossilBlocks.fossilOres().forEach(this::fossilDrops);
     }
 
     @Override
@@ -64,17 +60,14 @@ public class ModBlockLootTables extends BlockLootSubProvider {
         return BuiltInRegistries.BLOCK.stream().filter(block -> BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(Constants.MODID));
     }
 
-    protected boolean shouldDropSelf(Block block) {
-        return shouldGenerateLoot(block);
+    private void fossilDrops(FossilBlock block) {
+        var fossil = LootItem.lootTableItem(ItemInit.FOSSIL_ITEM.get())
+                .apply(FossilItemFunction.fossilItem());
+        add(block, createSilkTouchDispatchTable(block, applyExplosionCondition(block, fossil))
+                .apply(CopyBlockState.copyState(block).copy(block.PIECE).copy(FossilBlock.QUALITY)
+                        .copy(FossilBlock.BIOME_GROUP).when(hasSilkTouch())));
     }
 
-    protected void fossilDrops(FossilBlock block) {
-        ItemLike pItem = block.asItem();
-        this.add(block, LootTable.lootTable().withPool(
-                this.applyExplosionCondition(pItem, LootPool.lootPool()
-                        .apply(FossilItemFunction.fossilItem())
-                        .setRolls(ConstantValue.exactly(1.0F)).add(LootItem.lootTableItem(pItem)))));
-    }
     protected boolean shouldGenerateLoot(Block block) {
         return block.asItem() != Items.AIR;
     }

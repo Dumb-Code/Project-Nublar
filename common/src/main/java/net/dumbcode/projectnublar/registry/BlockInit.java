@@ -7,8 +7,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.block.EggPrinterBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
@@ -37,12 +35,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
- * Registers every mod block and block-entity type, plus the per-species fossil block collections.
- *
- * <p>The registered id strings are registry contracts and must never change. The
- * {@link FossilCollection} field must stay declared here and in this position: its creation runs
- * during class initialization and registers the fossil blocks, their items and the amber blocks
- * as a side effect.
+ * Registers every mod block and block-entity type, including the fossil ores.
  *
  * <p>On 26.2 a block's properties must carry its registry key before the block is built, and so
  * must its item's. {@link #registerBlock} is the only place here that builds block properties.
@@ -52,10 +45,6 @@ public class BlockInit {
             DeferredRegister.create(Constants.MODID, Registries.BLOCK);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Constants.MODID, Registries.BLOCK_ENTITY_TYPE);
-
-    public static FossilCollection TYRANNOSAURUS_REX_FOSSILS = FossilCollection.create(
-            EntityInit.TYRANNOSAURUS_REX.getId(), "cretaceous",
-            SpeciesPieces.of(EntityInit.TYRANNOSAURUS_REX.getId()));
 
     static {
         FossilBlocks.init();

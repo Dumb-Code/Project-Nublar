@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar;
 
 import java.util.List;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -125,13 +125,12 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
      * alpha byte, because 26.2 multiplies the alpha channel of a tint as well.
      */
     private static void registerFossilTint() {
-        BlockTintSource byBase = state -> switch (((FossilBlock) state.getBlock()).getBase()) {
+        BlockTintSource byBase = state -> switch (((FossilBlock) state.getBlock()).base()) {
             case SANDSTONE -> 0xFFE5D38C;
             case DEEPSLATE -> 0xFF4F4F56;
             case STONE -> 0xFFFFFFFF;
         };
         List<BlockTintSource> tints = List.of(byBase);
-        FossilCollection.COLLECTIONS.values().forEach(collection ->
-                collection.blocks().forEach(block -> BlockColorRegistry.register(tints, block.get())));
+        FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
     }
 }

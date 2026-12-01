@@ -1,28 +1,42 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
+import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /** Server tests for fossil data and placement. */
@@ -105,6 +119,81 @@ public final class FossilGameTests {
                                 "biome_group.projectnublar.river")),
                 "Expected only Amber, Unknown species and River, got " + lines);
         helper.succeed();
+    }
+
+    /** Checks the registered species-specific state definitions across all three host stones. */
+    public static void everySpeciesHasABlockForItsPiecesOnly(GameTestHelper helper) {
+        int total = 0;
+        for (Identifier species : SpeciesPieces.species()) {
+            for (FossilBase base : FossilBase.values()) {
+                FossilBlock ore = FossilBlocks.fossil(species, base);
+                helper.assertTrue(ore != null, "Missing ore for " + species + " in " + base);
+                var definition = ore.getStateDefinition();
+                helper.assertTrue(definition.getProperty("piece") == ore.PIECE
+                        && ore.PIECE.getPossibleValues()
+                        .equals(SpeciesPieces.of(species)), "Wrong pieces for " + ore);
+                var defaults = ore.defaultBlockState();
+                helper.assertTrue(defaults.getValue(ore.PIECE) == SpeciesPieces.of(species).getFirst()
+                                && defaults.getValue(FossilBlock.QUALITY) == Quality.COMMON
+                                && defaults.getValue(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT,
+                        "Wrong default state for " + ore);
+                int count = definition.getPossibleStates().size();
+                helper.assertTrue(count == SpeciesPieces.statesPerBlock(species),
+                        "Wrong state count for " + ore + ": " + count);
+                total += count;
+            }
+        }
+        helper.assertTrue(FossilBlocks.fossilOres().size() == 18 && total == 4536,
+                "Expected 18 fossil ores with 4536 states, got " + total + " states");
+        helper.succeed();
+    }
+
+    /** Checks the Silk Touch item's copied properties and its actual placement in the level. */
+    public static void silkTouchDropsTheOreWithItsState(GameTestHelper helper) {
+        BlockState ore = velociraptorOre();
+        ItemStack pick = new ItemStack(Items.IRON_PICKAXE);
+        pick.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH), 1);
+        ItemStack drop = mineFossil(helper, ore, pick);
+        helper.assertTrue(drop.getItem() == ore.getBlock().asItem(), "Expected the ore item");
+        var copied = drop.get(DataComponents.BLOCK_STATE);
+        helper.assertTrue(copied != null && copied.properties().equals(Map.of(
+                "piece", "velociraptor_skull", "quality", "pristine", "biome_group", "badlands")),
+                "Wrong Silk Touch state: " + copied);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 2, 1));
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, drop, hit);
+        ((BlockItem) drop.getItem()).place(context);
+        helper.assertTrue(helper.getLevel().getBlockState(pos).equals(ore),
+                "Placing the Silk Touch drop lost its state");
+        helper.succeed();
+    }
+
+    /** Checks that normal mining yields one fossil with the mined skull's identity. */
+    public static void aMinedOreGivesItsFossil(GameTestHelper helper) {
+        ItemStack drop = mineFossil(helper, velociraptorOre(), new ItemStack(Items.IRON_PICKAXE));
+        var dna = drop.get(DataComponentInit.DNA_DATA.get());
+        helper.assertTrue(drop.getItem() == ItemInit.FOSSIL_ITEM.get() && dna != null
+                        && dna.getEntityType() == EntityInit.VELOCIRAPTOR.get()
+                        && dna.getFossilPiece() == FossilPiece.VELOCIRAPTOR_SKULL
+                        && dna.getQuality() == Quality.PRISTINE,
+                "Expected a pristine Velociraptor skull, got " + drop);
+        helper.succeed();
+    }
+
+    private static BlockState velociraptorOre() {
+        return FossilBlocks.state(EntityInit.VELOCIRAPTOR.getId(), FossilBase.STONE,
+                FossilPiece.VELOCIRAPTOR_SKULL.getSerializedName(), Quality.PRISTINE,
+                BiomeGroup.BADLANDS);
+    }
+
+    private static ItemStack mineFossil(GameTestHelper helper, BlockState ore, ItemStack pick) {
+        var drops = Block.getDrops(ore, helper.getLevel(), helper.absolutePos(BlockPos.ZERO),
+                null, null, pick);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().getCount() == 1,
+                "Expected exactly one drop, got " + drops);
+        return drops.getFirst();
     }
 
     private static ItemStack mineAmber(GameTestHelper helper, ItemStack pick) {

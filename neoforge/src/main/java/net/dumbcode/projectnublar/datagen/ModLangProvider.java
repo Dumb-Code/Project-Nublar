@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -60,7 +61,6 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
-        add("item." + Constants.MODID + ".fossil_ore", "%1$s %2$s");
         add("dna_percentage." + Constants.MODID, "DNA Percentage: %1$s");
         add("container." + Constants.MODID + ".processor", "Fossil Processor");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
@@ -105,6 +105,17 @@ public class ModLangProvider extends LanguageProvider {
         ).forEach(this::itemLang);
         add(ItemInit.AMBER_ITEM.get(), "Amber");
         add("tooltip.projectnublar.unknown_species", "Unknown species");
+        add("item.projectnublar.fossil_ore", "%1$s %2$s %3$s Fossil Ore");
+        for (var entity : EntityInit.ENTITIES) {
+            for (FossilBase base : FossilBase.values()) {
+                FossilBlock ore = FossilBlocks.fossil(entity.getId(), base);
+                if (ore != null) {
+                    String prefix = base == FossilBase.STONE ? ""
+                            : StringUtils.capitalize(base.getName()) + " ";
+                    add(ore, prefix + checkReplace(entity) + " Fossil Ore");
+                }
+            }
+        }
     }
 
     /**
@@ -120,6 +131,10 @@ public class ModLangProvider extends LanguageProvider {
     protected void blockLang(DeferredSupplier<Block> entry) {
         if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
             addBlock(entry, "Amber Ore");
+            return;
+        }
+        if (entry.get() instanceof FossilBlock) {
+            // The ore names are generated with the entity translations.
             return;
         }
         addBlock(entry, checkReplace(entry));

@@ -94,6 +94,12 @@ public final class GameTestInit {
                 () -> FossilGameTests::amberOreDropsAmberWithItsOrigin);
         TEST_FUNCTIONS.register("ambertooltiphidesthespecies",
                 () -> FossilGameTests::amberTooltipHidesTheSpecies);
+        TEST_FUNCTIONS.register("everyspecieshasablockforitspiecesonly",
+                () -> FossilGameTests::everySpeciesHasABlockForItsPiecesOnly);
+        TEST_FUNCTIONS.register("silktouchdropstheorewithitsstate",
+                () -> FossilGameTests::silkTouchDropsTheOreWithItsState);
+        TEST_FUNCTIONS.register("aminedoregivesitsfossil",
+                () -> FossilGameTests::aMinedOreGivesItsFossil);
     }
 
     private GameTestInit() {

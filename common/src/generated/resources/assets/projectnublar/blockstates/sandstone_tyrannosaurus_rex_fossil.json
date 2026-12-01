@@ -1,0 +1,112 @@
+{
+  "variants": {
+    "piece=bipedal_arm,quality=common": {
+      "model": "projectnublar:block/sandstone_bipedal_arm_fossilized"
+    },
+    "piece=bipedal_arm,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_bipedal_arm_fragmented"
+    },
+    "piece=bipedal_arm,quality=poor": {
+      "model": "projectnublar:block/sandstone_bipedal_arm_poor"
+    },
+    "piece=bipedal_arm,quality=pristine": {
+      "model": "projectnublar:block/sandstone_bipedal_arm_fresh"
+    },
+    "piece=bipedal_leg,quality=common": {
+      "model": "projectnublar:block/sandstone_bipedal_leg_fossilized"
+    },
+    "piece=bipedal_leg,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_bipedal_leg_fragmented"
+    },
+    "piece=bipedal_leg,quality=poor": {
+      "model": "projectnublar:block/sandstone_bipedal_leg_poor"
+    },
+    "piece=bipedal_leg,quality=pristine": {
+      "model": "projectnublar:block/sandstone_bipedal_leg_fresh"
+    },
+    "piece=neck,quality=common": {
+      "model": "projectnublar:block/sandstone_neck_fossilized"
+    },
+    "piece=neck,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_neck_fragmented"
+    },
+    "piece=neck,quality=poor": {
+      "model": "projectnublar:block/sandstone_neck_poor"
+    },
+    "piece=neck,quality=pristine": {
+      "model": "projectnublar:block/sandstone_neck_fresh"
+    },
+    "piece=ribcage,quality=common": {
+      "model": "projectnublar:block/sandstone_ribcage_fossilized"
+    },
+    "piece=ribcage,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_ribcage_fragmented"
+    },
+    "piece=ribcage,quality=poor": {
+      "model": "projectnublar:block/sandstone_ribcage_poor"
+    },
+    "piece=ribcage,quality=pristine": {
+      "model": "projectnublar:block/sandstone_ribcage_fresh"
+    },
+    "piece=tail,quality=common": {
+      "model": "projectnublar:block/sandstone_tail_fossilized"
+    },
+    "piece=tail,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_tail_fragmented"
+    },
+    "piece=tail,quality=poor": {
+      "model": "projectnublar:block/sandstone_tail_poor"
+    },
+    "piece=tail,quality=pristine": {
+      "model": "projectnublar:block/sandstone_tail_fresh"
+    },
+    "piece=tyrannosaurus_foot,quality=common": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_foot_fossilized"
+    },
+    "piece=tyrannosaurus_foot,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_foot_fragmented"
+    },
+    "piece=tyrannosaurus_foot,quality=poor": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_foot_poor"
+    },
+    "piece=tyrannosaurus_foot,quality=pristine": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_foot_fresh"
+    },
+    "piece=tyrannosaurus_hand,quality=common": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_hand_fossilized"
+    },
+    "piece=tyrannosaurus_hand,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_hand_fragmented"
+    },
+    "piece=tyrannosaurus_hand,quality=poor": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_hand_poor"
+    },
+    "piece=tyrannosaurus_hand,quality=pristine": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_hand_fresh"
+    },
+    "piece=tyrannosaurus_pelvis,quality=common": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_pelvis_fossilized"
+    },
+    "piece=tyrannosaurus_pelvis,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_pelvis_fragmented"
+    },
+    "piece=tyrannosaurus_pelvis,quality=poor": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_pelvis_poor"
+    },
+    "piece=tyrannosaurus_pelvis,quality=pristine": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_pelvis_fresh"
+    },
+    "piece=tyrannosaurus_skull,quality=common": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_skull_fossilized"
+    },
+    "piece=tyrannosaurus_skull,quality=fragmented": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_skull_fragmented"
+    },
+    "piece=tyrannosaurus_skull,quality=poor": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_skull_poor"
+    },
+    "piece=tyrannosaurus_skull,quality=pristine": {
+      "model": "projectnublar:block/sandstone_tyrannosaurus_skull_fresh"
+    }
+  }
+}

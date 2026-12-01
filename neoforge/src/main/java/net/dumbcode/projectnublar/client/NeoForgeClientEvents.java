@@ -2,7 +2,7 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -43,14 +43,13 @@ public final class NeoForgeClientEvents {
      */
     @SubscribeEvent
     public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
-        BlockTintSource byBase = state -> switch (((FossilBlock) state.getBlock()).getBase()) {
+        BlockTintSource byBase = state -> switch (((FossilBlock) state.getBlock()).base()) {
             case SANDSTONE -> 0xFFE5D38C;
             case DEEPSLATE -> 0xFF4F4F56;
             case STONE -> 0xFFFFFFFF;
         };
         List<BlockTintSource> tints = List.of(byBase);
-        FossilCollection.COLLECTIONS.values().forEach(collection ->
-                collection.blocks().forEach(block -> event.register(tints, block.get())));
+        FossilBlocks.fossilOres().forEach(block -> event.register(tints, block));
     }
 
     /**

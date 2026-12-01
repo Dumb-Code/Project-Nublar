@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.FeatureInit;
 import net.dumbcode.projectnublar.registry.TagInit;
@@ -73,15 +72,10 @@ public class ModWorldGenProvider extends DatapackBuiltinEntriesProvider {
         }
     }
 
-    /** A vein of size 15 whose targets are every fossil block of this stone from every collection of this period. */
+    /** A vein of size 15 in the given host stone. */
     public static void createFossilDepositConfiguredFeature(FossilBase base, String period, RuleTest ruleTest, BootstrapContext<ConfiguredFeature<?, ?>> context) {
-        List<FossilConfiguration.TargetBlockState> targets = FossilCollection.COLLECTIONS.values().stream()
-                .filter(collection -> collection.period().equals(period))
-                .flatMap(collection -> collection.fossilBlocks().get(base).values().stream())
-                .map(block -> FossilConfiguration.target(ruleTest, block.get().defaultBlockState()))
-                .toList();
         context.register(configuredKey(base, period),
-                new ConfiguredFeature<>(FeatureInit.FOSSIL_FEATURE.get(), new FossilConfiguration(targets, 15)));
+                new ConfiguredFeature<>(FeatureInit.FOSSIL_FEATURE.get(), new FossilConfiguration(ruleTest, base, 15, 0.0F)));
     }
 
     /** The fossil ore switch goes first: with the switch off, a new chunk skips the whole vein. */

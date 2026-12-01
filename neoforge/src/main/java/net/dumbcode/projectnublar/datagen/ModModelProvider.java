@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.datagen;
 import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.FossilBlock;
@@ -75,9 +74,6 @@ public class ModModelProvider extends ModelProvider {
 
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
-        FossilCollection.COLLECTIONS.values().forEach(collection -> {
-            collection.blocks().forEach(block -> fossilBlock(blockModels, (FossilBlock) block.get()));
-        });
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
         particleOnlyBlock(blockModels, BlockInit.PROCESSOR.get(), "block/processor");
         particleOnlyBlock(blockModels, BlockInit.SEQUENCER.get(), "block/sequencer");
@@ -125,13 +121,6 @@ public class ModModelProvider extends ModelProvider {
                 )
                 .map(block -> block.get().asItem())
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
-        FossilCollection.COLLECTIONS.values().forEach(collection -> {
-            collection.fossilItems().forEach((base, pieces) -> pieces.forEach((piece, items) -> {
-                String blockId = FossilCollection.blockId(collection.entityType(), base, piece);
-                items.forEach((quality, item) ->
-                        parentItem(itemModels, item.get(), Constants.modLoc("block/" + blockId + "_" + quality.getName())));
-            }));
-        });
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
         // The Processor's item is drawn by GeckoLib's special item renderer; its base model
@@ -155,6 +144,7 @@ public class ModModelProvider extends ModelProvider {
             parentItem(itemModels, ore.asItem(), ModelLocationUtils.getModelLocation(ore));
         }
         itemModels.generateFlatItem(ItemInit.AMBER_ITEM.get(), ModelTemplates.FLAT_ITEM);
+        fossilOres(blockModels, itemModels);
     }
 
     /**
@@ -284,19 +274,33 @@ public class ModModelProvider extends ModelProvider {
                         ItemModelUtils.plainModel(empty))));
     }
 
-    /**
-     * One model per quality, named {@code block/<block id>_<quality>}: the host stone with the
-     * piece's overlay for that quality on top. The block state picks the model by quality.
-     */
-    private static void fossilBlock(BlockModelGenerators blockModels, FossilBlock block) {
-        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
-                PropertyDispatch.initial(FossilBlock.QUALITY).generate((Quality quality) -> {
-                    TextureMapping textures = new TextureMapping()
-                            .put(STONE, TextureMapping.getBlockTexture(block.getBase().getBlock()))
-                            .put(OVERLAY, new Material(Constants.modLoc(block.getFossilPiece().texturePath(quality))));
-                    return BlockModelGenerators.plainVariant(FOSSIL_BASE.createWithSuffix(
-                            block, "_" + quality.getName(), textures, blockModels.modelOutput));
-                })));
+    /** Shares each host, piece and quality model across all species with that piece. */
+    private static void fossilOres(BlockModelGenerators blocks, ItemModelGenerators items) {
+        for (FossilBase base : FossilBase.values()) {
+            for (FossilPiece piece : FossilPiece.values()) {
+                for (Quality quality : Quality.values()) {
+                    var textures = new TextureMapping()
+                            .put(STONE, TextureMapping.getBlockTexture(base.getBlock()))
+                            .put(OVERLAY, new Material(Constants.modLoc(piece.texturePath(quality))));
+                    FOSSIL_BASE.create(fossilModel(base, piece, quality), textures,
+                            blocks.modelOutput);
+                }
+            }
+        }
+        for (FossilBlock ore : FossilBlocks.fossilOres()) {
+            blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(ore).with(
+                    PropertyDispatch.initial(ore.PIECE, FossilBlock.QUALITY)
+                            .generate((piece, quality) -> BlockModelGenerators.plainVariant(
+                                    fossilModel(ore.base(), piece, quality)))));
+            var state = ore.defaultBlockState();
+            items.itemModelOutput.accept(ore.asItem(), ItemModelUtils.plainModel(fossilModel(
+                    ore.base(), state.getValue(ore.PIECE), state.getValue(FossilBlock.QUALITY))));
+        }
+    }
+
+    private static Identifier fossilModel(FossilBase base, FossilPiece piece, Quality quality) {
+        return Constants.modLoc("block/" + base.getName() + "_" + piece.getSerializedName()
+                + "_" + quality.artFolder());
     }
 
     /** The host stone with the amber overlay on top. */

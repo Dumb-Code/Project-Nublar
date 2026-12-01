@@ -8,9 +8,6 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
-import net.dumbcode.projectnublar.api.fossil.FossilCollection;
-import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,14 +31,10 @@ public class CreativeTabInit {
             CREATIVE_MODE_TABS.register(Constants.MODID + "_fossil_ores",
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".fossil_ores"))
-                            .icon(() -> new ItemStack(BlockInit.TYRANNOSAURUS_REX_FOSSILS
-                                    .item(FossilBase.STONE, FossilPiece.TYRANNOSAURUS_SKULL, Quality.PRISTINE).get()))
+                            .icon(() -> new ItemStack(FossilBlocks.fossil(
+                                    EntityInit.TYRANNOSAURUS_REX.getId(), FossilBase.STONE)))
                             .displayItems((itemDisplayParameters, output) -> {
-                                // Every ore item (stone, piece, quality order), then every amber block.
-                                FossilCollection.COLLECTIONS.values().forEach(collection ->
-                                        collection.fossilItems().values().forEach(pieces ->
-                                                pieces.values().forEach(qualities ->
-                                                        qualities.values().forEach(item -> output.accept(item.get())))));
+                                FossilBlocks.fossilOres().forEach(output::accept);
                                 FossilBlocks.amberOres().forEach(output::accept);
                             })
                             .build());

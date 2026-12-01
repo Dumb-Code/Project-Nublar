@@ -1,0 +1,76 @@
+{
+  "variants": {
+    "piece=neck,quality=common": {
+      "model": "projectnublar:block/stone_neck_fossilized"
+    },
+    "piece=neck,quality=fragmented": {
+      "model": "projectnublar:block/stone_neck_fragmented"
+    },
+    "piece=neck,quality=poor": {
+      "model": "projectnublar:block/stone_neck_poor"
+    },
+    "piece=neck,quality=pristine": {
+      "model": "projectnublar:block/stone_neck_fresh"
+    },
+    "piece=pelvis,quality=common": {
+      "model": "projectnublar:block/stone_pelvis_fossilized"
+    },
+    "piece=pelvis,quality=fragmented": {
+      "model": "projectnublar:block/stone_pelvis_fragmented"
+    },
+    "piece=pelvis,quality=poor": {
+      "model": "projectnublar:block/stone_pelvis_poor"
+    },
+    "piece=pelvis,quality=pristine": {
+      "model": "projectnublar:block/stone_pelvis_fresh"
+    },
+    "piece=quadruped_leg,quality=common": {
+      "model": "projectnublar:block/stone_quadruped_leg_fossilized"
+    },
+    "piece=quadruped_leg,quality=fragmented": {
+      "model": "projectnublar:block/stone_quadruped_leg_fragmented"
+    },
+    "piece=quadruped_leg,quality=poor": {
+      "model": "projectnublar:block/stone_quadruped_leg_poor"
+    },
+    "piece=quadruped_leg,quality=pristine": {
+      "model": "projectnublar:block/stone_quadruped_leg_fresh"
+    },
+    "piece=ribcage,quality=common": {
+      "model": "projectnublar:block/stone_ribcage_fossilized"
+    },
+    "piece=ribcage,quality=fragmented": {
+      "model": "projectnublar:block/stone_ribcage_fragmented"
+    },
+    "piece=ribcage,quality=poor": {
+      "model": "projectnublar:block/stone_ribcage_poor"
+    },
+    "piece=ribcage,quality=pristine": {
+      "model": "projectnublar:block/stone_ribcage_fresh"
+    },
+    "piece=tail,quality=common": {
+      "model": "projectnublar:block/stone_tail_fossilized"
+    },
+    "piece=tail,quality=fragmented": {
+      "model": "projectnublar:block/stone_tail_fragmented"
+    },
+    "piece=tail,quality=poor": {
+      "model": "projectnublar:block/stone_tail_poor"
+    },
+    "piece=tail,quality=pristine": {
+      "model": "projectnublar:block/stone_tail_fresh"
+    },
+    "piece=triceratops_skull,quality=common": {
+      "model": "projectnublar:block/stone_triceratops_skull_fossilized"
+    },
+    "piece=triceratops_skull,quality=fragmented": {
+      "model": "projectnublar:block/stone_triceratops_skull_fragmented"
+    },
+    "piece=triceratops_skull,quality=poor": {
+      "model": "projectnublar:block/stone_triceratops_skull_poor"
+    },
+    "piece=triceratops_skull,quality=pristine": {
+      "model": "projectnublar:block/stone_triceratops_skull_fresh"
+    }
+  }
+}
