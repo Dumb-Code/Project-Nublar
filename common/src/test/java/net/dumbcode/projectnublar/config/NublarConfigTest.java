@@ -22,6 +22,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.worldgen.placement.FossilColumnPlacement;
+import net.dumbcode.projectnublar.worldgen.placement.FossilCountPlacement;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -50,28 +54,14 @@ class NublarConfigTest {
     void commonSpecHoldsEveryKeyWithItsDefault() {
         assertEquals(true, commonDefault("features.breeding"));
 
-        String rex = "fossils.species.tyrannosaurus_rex.";
-        assertEquals("biped", commonDefault(rex + "pieces"));
-        assertEquals(List.of("tyrannosaurus_skull", "tyrannosaurus_foot", "tyrannosaurus_hand",
-                "tyrannosaurus_pelvis"), commonDefault(rex + "special_pieces"));
-        assertEquals(List.of(1, 2, 2, 1), commonDefault(rex + "special_weights"));
-        assertEquals(1, commonDefault(rex + "weight"));
-        assertEquals(List.of("cretaceous"), commonDefault(rex + "periods"));
-        assertEquals(List.of("minecraft:desert", "minecraft:forest"),
-                commonDefault(rex + "biomes"));
-
-        assertEquals(List.of("ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"),
-                commonDefault("fossils.sets.biped.pieces"));
-        assertEquals(List.of(1, 2, 2, 1, 1), commonDefault("fossils.sets.biped.weights"));
-
         assertEquals(-20, commonDefault("fossils.column_bottom_y"));
         assertRange(NublarConfig.COMMON_SPEC, "fossils.column_bottom_y", -64, 319);
         assertEquals(75, commonDefault("fossils.column_top_y"));
         assertRange(NublarConfig.COMMON_SPEC, "fossils.column_top_y", -64, 319);
 
-        assertPeriod("carboniferous", 2, 20, 0.5, 60);
-        assertPeriod("jurassic", -12, 10, 0.4, 56);
-        assertPeriod("cretaceous", 40, 56, 0.4, 79);
+        assertPeriod("carboniferous", 60);
+        assertPeriod("jurassic", 56);
+        assertPeriod("cretaceous", 79);
 
         assertQuality("fragmented", 40, 5.0);
         assertQuality("poor", 20, 7.5);
@@ -81,6 +71,18 @@ class NublarConfigTest {
         assertEquals(true, commonDefault("power.team_reborn_energy_bridge"));
         assertEquals(true, commonDefault("size.use_scale_attribute"));
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
+    }
+
+    @Test
+    void theOldFossilKeysAreGone() {
+        var spec = NublarConfig.COMMON_SPEC.getSpec();
+        assertFalse(spec.contains("fossils.species"));
+        assertFalse(spec.contains("fossils.sets"));
+        for (String period : List.of("carboniferous", "jurassic", "cretaceous")) {
+            for (String key : List.of("min_y", "max_y", "rarity_mod")) {
+                assertFalse(spec.contains("fossils.periods." + period + "." + key));
+            }
+        }
     }
 
     @Test
@@ -115,6 +117,31 @@ class NublarConfigTest {
         ModConfigSpec.Range<Double> range = valueSpec(NublarConfig.COMMON_SPEC, path).getRange();
         assertEquals(0.0, range.getMin(), TOLERANCE, path);
         assertEquals(max, range.getMax(), TOLERANCE, path);
+    }
+
+    @Test
+    void existingPlacementModifiersReadTheCurrentFile() {
+        var amber = new FossilCountPlacement("amber", false);
+        var column = FossilColumnPlacement.INSTANCE;
+        var random = RandomSource.create(0);
+        var origin = new BlockPos(15, 40, -16);
+        var config = defaults(NublarConfig.COMMON_SPEC);
+        config.set("fossils.ore_rarity.amber", 0.0);
+        config.set("fossils.column_bottom_y", 5);
+        config.set("fossils.column_top_y", 4);
+        try {
+            NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
+            assertEquals(0, amber.getPositions(null, random, origin).count());
+            assertEquals(0, column.getPositions(null, random, origin).count());
+
+            config.set("fossils.ore_rarity.amber", 2.0);
+            config.set("fossils.column_top_y", 5);
+            NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(config));
+            assertEquals(List.of(origin, origin), amber.getPositions(null, random, origin).toList());
+            assertEquals(List.of(origin.atY(5)), column.getPositions(null, random, origin).toList());
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
     }
 
     @Test
@@ -307,7 +334,6 @@ class NublarConfigTest {
                     Map.entry("cretaceous", 79)), NublarConfig.periodLengthsOldestFirst());
             assertEquals(40, NublarConfig.fenceSensorScanIntervalTicks());
             assertEquals(30.0, NublarConfig.getQuality("pristine").dnaYield().get(), TOLERANCE);
-            assertEquals("cretaceous", NublarConfig.getPeriod(48));
         } finally {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             NublarConfig.SERVER_SPEC.acceptConfig(null);
@@ -405,13 +431,8 @@ class NublarConfigTest {
                 path + " is not a key of the spec");
     }
 
-    private static void assertPeriod(String period, int minY, int maxY, double rarity,
-                                     int lengthMy) {
+    private static void assertPeriod(String period, int lengthMy) {
         String base = "fossils.periods." + period + ".";
-        assertEquals(minY, commonDefault(base + "min_y"), base + "min_y");
-        assertEquals(maxY, commonDefault(base + "max_y"), base + "max_y");
-        assertEquals(rarity, (double) commonDefault(base + "rarity_mod"), TOLERANCE,
-                base + "rarity_mod");
         assertEquals(lengthMy, commonDefault(base + "length_my"), base + "length_my");
         assertRange(NublarConfig.COMMON_SPEC, base + "length_my", 1, 1000);
     }

@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +24,18 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.api.fossil.FossilSet;
+import net.dumbcode.projectnublar.api.fossil.FossilTable;
+import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
+import net.dumbcode.projectnublar.data.FossilSetReloadListener;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.registry.FeatureInit;
+import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
+import net.dumbcode.projectnublar.worldgen.FossilDepthBands.Band;
+import net.dumbcode.projectnublar.worldgen.FossilForm;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
@@ -421,6 +435,289 @@ public final class FossilGameTests {
         checkPlainFossil(helper, plain);
         DNAData.CODEC.parse(NbtOps.INSTANCE, new CompoundTag()).getOrThrow().saveTo(plain);
         checkPlainFossil(helper, plain);
+        helper.succeed();
+    }
+
+    /** A 16 by 8 by 16 volume inside this test's arena. */
+    private static final class Slab {
+        private final GameTestHelper helper;
+        private final BlockPos start;
+        private final RandomSource random = RandomSource.create(0);
+
+        Slab(GameTestHelper helper) {
+            this.helper = helper;
+            start = helper.absolutePos(new BlockPos(2, 2, 2));
+            fill(Blocks.STONE);
+        }
+
+        BlockPos center() {
+            return start.offset(8, 4, 8);
+        }
+
+        BlockPos position(int index) {
+            return start.offset(index % 16, index / 256, index / 16 % 16);
+        }
+
+        Iterable<BlockPos> positions() {
+            return BlockPos.betweenClosed(start, start.offset(15, 7, 15));
+        }
+
+        void fill(Block host) {
+            for (var pos : positions()) {
+                helper.getLevel().setBlock(pos, host.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+
+        List<BlockState> fossils() {
+            var states = new ArrayList<BlockState>();
+            for (var pos : positions()) {
+                var state = helper.getLevel().getBlockState(pos);
+                if (state.getBlock() instanceof FossilBlock) {
+                    states.add(state);
+                }
+            }
+            return states;
+        }
+
+        FossilTable.Entry entry(String name, int percent) {
+            var id = Constants.modLoc(name);
+            return new FossilTable.Entry(id, new Band(start.getY(), start.getY() + 7), 1,
+                    Map.of(BiomeGroup.DESERT, percent), FossilSetReloadListener.sets().get(id), 0);
+        }
+
+        FossilTable table(int percent) {
+            return new FossilTable(List.of(entry("tyrannosaurus_rex", percent)), Map.of(), 1);
+        }
+
+        boolean place(FossilForm form, BlockPos pos, BiomeGroup group, FossilTable table) {
+            return FeatureInit.FOSSIL_FEATURE.get().tryVein(helper.getLevel(), random, pos, group,
+                    table, new FossilConfiguration(form, 0));
+        }
+    }
+
+    /** Checks the snapshot published at server startup. */
+    public static void serverPublishesSixFossilSpecies(GameTestHelper helper) {
+        helper.assertTrue(FossilTable.current().species().size() == 6,
+                "Expected six published species, got " + FossilTable.current().species());
+        helper.succeed();
+    }
+
+    /** Checks 1,000 independent single-block attempts against the 75% target. */
+    public static void fossilOreAmountMatchesTheTarget(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var table = slab.table(75);
+        for (int i = 0; i < 1000; i++) {
+            slab.place(FossilForm.SINGLE_ORE, slab.position(i), BiomeGroup.DESERT, table);
+        }
+        int count = slab.fossils().size();
+        helper.assertTrue(count >= 600 && count <= 900, "Expected 750 ± 20%, got " + count);
+        helper.succeed();
+    }
+
+    /** Checks the configured feature's biome lookup and an unlisted group in an injected table. */
+    public static void noFossilOreInAnUnlistedBiome(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        helper.setBiome(Biomes.THE_VOID);
+        var level = helper.getLevel();
+        var single = level.registryAccess().lookupOrThrow(Registries.CONFIGURED_FEATURE)
+                .getValueOrThrow(ResourceKey.create(Registries.CONFIGURED_FEATURE,
+                        Constants.modLoc("single_ore")));
+        var table = slab.table(100);
+        for (int i = 0; i < 200; i++) {
+            var pos = slab.position(i);
+            helper.assertTrue(BiomeGroup.of(level.getBiome(pos)) == null, "Expected void biome");
+            helper.assertTrue(!single.place(level, level.getChunkSource().getGenerator(),
+                    slab.random, pos), "Configured fossil generated in the void");
+            slab.place(FossilForm.SINGLE_ORE, pos, BiomeGroup.SWAMP, table);
+        }
+        helper.assertTrue(slab.fossils().isEmpty(), "Found fossil in an unlisted biome");
+        helper.succeed();
+    }
+
+    /** Checks twenty populated clusters against the species selected for their origin cells. */
+    public static void aVeinHoldsOneSpecies(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var table = new FossilTable(List.of(slab.entry("tyrannosaurus_rex", 100),
+                slab.entry("velociraptor", 100)), Map.of(), 1);
+        int veins = 0;
+        for (int i = 0; i < 1000 && veins < 20; i++) {
+            slab.fill(Blocks.STONE);
+            var origin = slab.start.offset(2 + i % 12, 4, 2 + i / 12 % 12);
+            var expected = SpeciesSelector.pick(helper.getLevel().getSeed(), origin,
+                    BiomeGroup.DESERT, table).species();
+            slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, table);
+            var fossils = slab.fossils();
+            for (var state : fossils) {
+                helper.assertTrue(((FossilBlock) state.getBlock()).species().equals(expected),
+                        "Fossil does not belong to its cell's species");
+            }
+            if (!fossils.isEmpty()) {
+                veins++;
+            }
+        }
+        helper.assertTrue(veins == 20, "Expected twenty populated veins");
+        helper.succeed();
+    }
+
+    /** Checks missing-piece weight and a set with no available piece. */
+    public static void aPieceWithoutABlockStaysStone(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var missing = new FossilSet.Entry("tooth_without_sprite", 50, 1);
+        var entry = slab.entry("tyrannosaurus_rex", 100);
+        var mixed = new FossilSet(List.of(new FossilSet.Entry("ribcage", 50, 1), missing));
+        var diagnostics = new ArrayList<String>();
+        var record = SpeciesRegistry.get(EntityInit.TYRANNOSAURUS_REX.get());
+        var loaded = FossilTable.build(List.of(record), Map.of(entry.species(), mixed),
+                Map.of(), ignored -> 1, diagnostics::add);
+        helper.assertTrue(diagnostics.size() == 1 && diagnostics.getFirst().contains(missing.piece())
+                        && diagnostics.getFirst().contains(entry.species().toString()),
+                "Expected one set/piece warning, got " + diagnostics);
+        helper.assertTrue(loaded.species().getFirst().set().totalWeight() == 100,
+                "Missing piece lost its weight at table build time");
+
+        var origin = slab.center();
+        slab.random.setSeed(182);
+        slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, withSet(entry, mixed));
+        // The second candidate in generation order falls between two successful rolls.
+        var level = helper.getLevel();
+        helper.assertTrue(level.getBlockState(origin.offset(0, -1, -1)).getBlock()
+                        instanceof FossilBlock
+                        && level.getBlockState(origin.offset(0, -1, 0)).is(Blocks.STONE)
+                        && level.getBlockState(origin.offset(-1, -2, -1)).getBlock()
+                        instanceof FossilBlock, "Expected a stone gap in generation order");
+        for (var state : slab.fossils()) {
+            helper.assertTrue(((FossilBlock) state.getBlock()).species().equals(entry.species()),
+                    "Wrong species replaced a missing piece");
+        }
+        slab.fill(Blocks.STONE);
+        var absent = withSet(entry, new FossilSet(List.of(missing)));
+        for (FossilForm form : FossilForm.values()) {
+            slab.place(form, origin, BiomeGroup.DESERT, absent);
+        }
+        helper.assertTrue(slab.fossils().isEmpty(), "All-missing set placed an ore");
+        helper.succeed();
+    }
+
+    private static FossilTable withSet(FossilTable.Entry entry, FossilSet set) {
+        return new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(), 1,
+                entry.biomePercent(), set, 0)), Map.of(), 1);
+    }
+
+    /** Checks the range of qualities in twenty multi-block clusters. */
+    public static void veinBlocksStayNearTheBaseQuality(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var table = slab.table(100);
+        int veins = 0;
+        for (int i = 0; i < 1000 && veins < 20; i++) {
+            slab.fill(Blocks.STONE);
+            slab.place(FossilForm.SMALL_CLUSTER, slab.center(), BiomeGroup.DESERT, table);
+            var fossils = slab.fossils();
+            if (fossils.size() < 2) {
+                continue;
+            }
+            int min = Integer.MAX_VALUE;
+            int max = Integer.MIN_VALUE;
+            for (var state : fossils) {
+                int rank = state.getValue(FossilBlock.QUALITY).getValue();
+                min = Math.min(min, rank);
+                max = Math.max(max, rank);
+            }
+            helper.assertTrue(max - min <= 2, "Qualities differ by more than two tiers");
+            veins++;
+        }
+        helper.assertTrue(veins == 20, "Expected twenty multi-block veins");
+        helper.succeed();
+    }
+
+    /** Checks the shipped T. rex anatomy across fifty fresh skeleton clusters. */
+    public static void aSkeletonClusterHoldsOneAnimal(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var table = slab.table(100);
+        for (int i = 0; i < 50; i++) {
+            slab.fill(Blocks.STONE);
+            slab.place(FossilForm.SKELETON_CLUSTER, slab.center(), BiomeGroup.DESERT, table);
+            var counts = new HashMap<String, Integer>();
+            for (var state : slab.fossils()) {
+                var block = (FossilBlock) state.getBlock();
+                counts.merge(state.getValue(block.piece()).getSerializedName(), 1, Integer::sum);
+            }
+            helper.assertTrue(!counts.isEmpty(), "Empty skeleton");
+            int extra = 0;
+            for (var piece : table.species().getFirst().set().pieces()) {
+                extra += Math.max(0, counts.getOrDefault(piece.piece(), 0) - piece.quantityMax());
+            }
+            helper.assertTrue(extra <= 1, "Too many pieces in one skeleton: " + counts);
+        }
+        helper.succeed();
+    }
+
+    /** Checks rows of air, dirt and stone, alternate hosts and the saved biome group. */
+    public static void aVeinWritesOnlyHostStone(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var entry = slab.entry("tyrannosaurus_rex", 100);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(),
+                1, Map.of(BiomeGroup.RIVER, 100), entry.set(), 0)), Map.of(), 1);
+        var level = helper.getLevel();
+        for (FossilBase base : FossilBase.values()) {
+            slab.fill(base.getBlock());
+            for (var pos : slab.positions()) {
+                Block host = base == FossilBase.STONE ? switch (Math.floorMod(pos.getZ(), 3)) {
+                    case 0 -> Blocks.AIR;
+                    case 1 -> Blocks.DIRT;
+                    default -> Blocks.STONE;
+                } : base.getBlock();
+                level.setBlock(pos, host.defaultBlockState(), Block.UPDATE_CLIENTS);
+                slab.place(FossilForm.SINGLE_ORE, pos, BiomeGroup.RIVER, table);
+                BlockState state = level.getBlockState(pos);
+                if (host == base.getBlock()) {
+                    helper.assertTrue(state.is(FossilBlocks.fossil(entry.species(), base)) && state.getValue(FossilBlock.BIOME_GROUP)
+                            == BiomeGroup.RIVER, "Wrong fossil host or biome at " + pos);
+                } else {
+                    helper.assertTrue(state.is(host), "Changed a non-host at " + pos);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Checks that a cell outside its species' depth band stays stone. */
+    public static void aCellWithNoValidSpeciesPlacesNothing(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var entry = slab.entry("tyrannosaurus_rex", 100);
+        var band = new Band(slab.start.getY() - 2, slab.start.getY() - 1);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), band, 1,
+                entry.biomePercent(), entry.set(), 0)), Map.of(), 1);
+        for (int i = 0; i < 200; i++) {
+            slab.place(FossilForm.SINGLE_ORE, slab.position(i), BiomeGroup.DESERT, table);
+        }
+        helper.assertTrue(slab.fossils().isEmpty(), "Found ore outside its species' depth");
+        helper.succeed();
+    }
+
+    /** Checks each host-specific amber state and both origin properties. */
+    public static void amberOreStoresDepthBandAndBiomeGroup(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        for (FossilBase base : FossilBase.values()) {
+            slab.fill(base.getBlock());
+            boolean placed = false;
+            for (int i = 0; i < 200 && !placed; i++) {
+                placed = FeatureInit.AMBER_ORE.get().tryVein(level, slab.random, slab.center(),
+                        BiomeGroup.RIVER, DepthBand.JURASSIC);
+            }
+            int count = 0;
+            for (var pos : slab.positions()) {
+                var state = level.getBlockState(pos);
+                if (!state.is(base.getBlock())) {
+                    helper.assertTrue(state.is(FossilBlocks.amber(base))
+                                    && state.getValue(AmberOreBlock.DEPTH_BAND) == DepthBand.JURASSIC
+                                    && state.getValue(AmberOreBlock.BIOME_GROUP) == BiomeGroup.RIVER,
+                            "Wrong amber state at " + pos);
+                    count++;
+                }
+            }
+            helper.assertTrue(count > 0, "Expected amber in " + base);
+        }
         helper.succeed();
     }
 

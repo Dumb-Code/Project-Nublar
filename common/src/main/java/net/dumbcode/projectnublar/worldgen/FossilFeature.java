@@ -1,271 +1,106 @@
 package net.dumbcode.projectnublar.worldgen;
 
 import com.mojang.serialization.Codec;
+import java.util.List;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.FossilBase;
+import net.dumbcode.projectnublar.api.fossil.FossilRarity;
+import net.dumbcode.projectnublar.api.fossil.FossilSet;
+import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.api.fossil.QualitySpread;
+import net.dumbcode.projectnublar.api.fossil.SkeletonPieces;
+import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.util.FossilUtils;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
-import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.BulkSectionAccess;
-import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 
-import java.util.BitSet;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.function.ToIntFunction;
+/** Stateless fossil generation from one snapshot and one species per vein. */
+public final class FossilFeature extends Feature<FossilConfiguration> {
+    private static final List<Quality> QUALITY_ORDER = List.of(Quality.values());
 
-/**
- * A fossil vein. Its shape is the vanilla ore shape: a chain of spheres along a random line
- * through the origin.
- *
- * <p>Each vein holds one species and one quality. The species is picked by weight from the species
- * of the period at the vein's depth; the quality is picked by weight from the four qualities.
- * Each block of the vein then rolls its own piece from the species' piece weights, and becomes the
- * target block of that species and piece when the stone there can take it.
- */
-public class FossilFeature extends Feature<FossilConfiguration> {
-
+    /** Creates the registered fossil feature. */
     public FossilFeature(Codec<FossilConfiguration> codec) {
         super(codec);
     }
+
+    @Override
     public boolean place(FeaturePlaceContext<FossilConfiguration> context) {
-        RandomSource randomsource = context.random();
-        BlockPos blockpos = context.origin();
-        WorldGenLevel worldgenlevel = context.level();
-        FossilConfiguration fossilConfiguration = context.config();
-
-        float randomAngle = randomsource.nextFloat() * (float)Math.PI;
-        float veinHalfLength = (float)fossilConfiguration.size() / 8.0F;
-        int boundingRadius = Mth.ceil(((float)fossilConfiguration.size() / 16.0F * 2.0F + 1.0F) / 2.0F);
-        double startX = (double)blockpos.getX() + Math.sin((double)randomAngle) * (double)veinHalfLength;
-        double endX = (double)blockpos.getX() - Math.sin((double)randomAngle) * (double)veinHalfLength;
-        double StartZ = (double)blockpos.getZ() + Math.cos((double)randomAngle) * (double)veinHalfLength;
-        double endZ = (double)blockpos.getZ() - Math.cos((double)randomAngle) * (double)veinHalfLength;
-
-        double startY = (double)(blockpos.getY() + randomsource.nextInt(3) - 2);
-        double endY = (double)(blockpos.getY() + randomsource.nextInt(3) - 2);
-
-        int minX = blockpos.getX() - Mth.ceil(veinHalfLength) - boundingRadius;
-        int minY = blockpos.getY() - 2 - boundingRadius;
-        int minZ = blockpos.getZ() - Mth.ceil(veinHalfLength) - boundingRadius;
-
-        int width = 2 * (Mth.ceil(veinHalfLength) + boundingRadius);
-        int height = 2 * (2 + boundingRadius);
-        // The species is chosen by the depth of the vein origin, which the height placement keeps inside a period band
-        String period = NublarConfig.getPeriod(blockpos.getY());
-
-        for(int x = minX; x <= minX + width; ++x) {
-            for(int z = minZ; z <= minZ + width; ++z) {
-                if (minY <= worldgenlevel.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z)) {
-                    return this.doPlace(worldgenlevel, randomsource, fossilConfiguration, period, startX, endX, StartZ, endZ, startY, endY, minX, minY, minZ, width, height);
-                }
-            }
-        }
-
-        return false;
-    }
-    protected boolean doPlace(WorldGenLevel level, RandomSource random, FossilConfiguration config, String period, double minX, double maxX, double minZ, double maxZ, double minY, double maxY, int x, int y, int z, int width, int height) {
-        int i = 0;
-        BitSet bitset = new BitSet(width * height * width);
-        BlockPos.MutableBlockPos blockpos$mutableblockpos = new BlockPos.MutableBlockPos();
-        int veinSize = config.size();
-
-        //Generate the sphere chain
-        // Each sphere stores: [centerX, centerY, centerZ, radius]
-        double[] sphereData = new double[veinSize * 4];
-        for(int step = 0; step < veinSize; ++step) {
-            // Interpolation progress along the vein (0 → 1)
-            float progress = (float)step / (float)veinSize;
-            // Interpolate position along vein line
-            double centerX = Mth.lerp((double)progress, minX, maxX);
-            double centerY = Mth.lerp((double)progress, minY, maxY);
-            double centerZ = Mth.lerp((double)progress, minZ, maxZ);
-            // Random radius scaling
-            double randomScale = random.nextDouble() * (double)veinSize / (double)16.0F;
-            // Makes vein thicker in middle, thinner at ends
-            double radius = ((double)(Mth.sin((float)Math.PI * progress) + 1.0F) * randomScale + (double)1.0F) / (double)2.0F;
-            sphereData[step * 4 + 0] = centerX;
-            sphereData[step * 4 + 1] = centerY;
-            sphereData[step * 4 + 2] = centerZ;
-            sphereData[step * 4 + 3] = radius;
-        }
-
-        //cull overlapping spheres
-        for(int a = 0; a < veinSize - 1; ++a) {
-            if (!(sphereData[a * 4 + 3] <= (double)0.0F)) {
-                for(int b = a + 1; b < veinSize; ++b) {
-                    if (!(sphereData[b * 4 + 3] <= (double)0.0F)) {
-                        //Distance between centers
-                        double dX = sphereData[a * 4 + 0] - sphereData[b * 4 + 0];
-                        double dY = sphereData[a * 4 + 1] - sphereData[b * 4 + 1];
-                        double dZ = sphereData[a * 4 + 2] - sphereData[b * 4 + 2];
-                        double radiusDiff = sphereData[a * 4 + 3] - sphereData[b * 4 + 3];
-                        // If one sphere fully contains the other
-                        if (radiusDiff * radiusDiff > dX * dX + dY * dY + dZ * dZ) {
-                            // Kill the smaller one
-                            if (radiusDiff > (double)0.0F) {
-                                sphereData[b * 4 + 3] = (double)-1.0F;
-                            } else {
-                                sphereData[a * 4 + 3] = (double)-1.0F;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // One quality and one species per vein
-        Optional<Quality> quality = pickQuality(random);
-        Optional<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> species = pickSpecies(random, period);
-        if (quality.isEmpty() || species.isEmpty()) {
-            return false;
-        }
-        LinkedHashMap<String, Integer> pieceWeights = FossilUtils.pieceWeights(species.get().getValue());
-        Identifier speciesId = species.get().getKey();
-        Quality veinQuality = quality.get();
-        if (FossilBlocks.fossil(speciesId, config.base()) == null) {
-            return false;
-        }
-        List<String> pieces = List.copyOf(pieceWeights.keySet());
-        ToIntFunction<String> weightOf = pieceWeights::get;
-        int totalWeight = FossilRolls.totalWeight(pieces, weightOf);
-
-        if (totalWeight <= 0) {
-            return false;
-        }
-
-        try (BulkSectionAccess bulksectionaccess = new BulkSectionAccess(level)) {
-            Function<BlockPos, BlockState> adjacent = bulksectionaccess::getBlockState;
-            for(int sphereIndex = 0; sphereIndex < veinSize; ++sphereIndex) {
-                double radius = sphereData[sphereIndex * 4 + 3];
-                if (!(radius < (double)0.0F)) {
-                    double centerX = sphereData[sphereIndex * 4 + 0];
-                    double centerY = sphereData[sphereIndex * 4 + 1];
-                    double centerZ = sphereData[sphereIndex * 4 + 2];
-                    int minSphereX = Math.max(Mth.floor(centerX - radius), x);
-                    int minSphereY = Math.max(Mth.floor(centerY - radius), y);
-                    int minSphereZ = Math.max(Mth.floor(centerZ - radius), z);
-                    int maxSphereX = Math.max(Mth.floor(centerX + radius), minSphereX);
-                    int maxSphereY = Math.max(Mth.floor(centerY + radius), minSphereY);
-                    int maxSphereZ = Math.max(Mth.floor(centerZ + radius), minSphereZ);
-
-                    for(int pX = minSphereX; pX <= maxSphereX; ++pX) {
-                        double normalisedX = ((double)pX + (double)0.5F - centerX) / radius;
-                        if (normalisedX * normalisedX < (double)1.0F) {
-                            for(int pY = minSphereY; pY <= maxSphereY; ++pY) {
-                                double normalisedY = ((double)pY + (double)0.5F - centerY) / radius;
-                                if (normalisedX * normalisedX + normalisedY * normalisedY < (double)1.0F) {
-                                    for(int pZ = minSphereZ; pZ <= maxSphereZ; ++pZ) {
-                                        double normalisedZ = ((double)pZ + (double)0.5F - centerZ) / radius;
-                                        if (normalisedX * normalisedX + normalisedY * normalisedY + normalisedZ * normalisedZ < (double)1.0F && !level.isOutsideBuildHeight(pY)) {
-                                            int bitIndex = pX - x + (pY - y) * width + (pZ - z) * width * height;
-                                            if (!bitset.get(bitIndex)) {
-                                                bitset.set(bitIndex);
-                                                blockpos$mutableblockpos.set(pX, pY, pZ);
-                                                if (level.ensureCanWrite(blockpos$mutableblockpos)) {
-                                                    LevelChunkSection levelchunksection = bulksectionaccess.getSection(blockpos$mutableblockpos);
-                                                    if (levelchunksection != null) {
-                                                        int localX = SectionPos.sectionRelative(pX);
-                                                        int localY = SectionPos.sectionRelative(pY);
-                                                        int localZ = SectionPos.sectionRelative(pZ);
-                                                        BlockState blockstate = levelchunksection.getBlockState(localX, localY, localZ);
-                                                        // One piece per block; no target for that piece places nothing here
-                                                        String piece = FossilRolls.pickWeighted(
-                                                                random.nextInt(totalWeight), pieces, weightOf);
-                                                        BlockState target = FossilBlocks.state(speciesId,
-                                                                config.base(), piece, veinQuality, BiomeGroup.DESERT);
-                                                        if (target != null && canPlaceOre(blockstate, adjacent, random, config, blockpos$mutableblockpos)) {
-                                                            levelchunksection.setBlockState(localX, localY, localZ, target, false);
-                                                            ++i;
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return i > 0;
+        var group = BiomeGroup.of(context.level().getBiome(context.origin()));
+        return group != null && tryVein(context.level(), context.random(), context.origin(),
+                group, FossilTable.current(), context.config());
     }
 
-    /**
-     * Picks the vein's quality by the configured quality weights. The weights are read once so a config reload
-     * mid-roll cannot change the total.
-     *
-     * @return empty when the weights add up to 0 or less, so a config value never crashes chunk generation
-     */
-    static Optional<Quality> pickQuality(RandomSource random) {
-        List<Quality> qualities = List.of(Quality.values());
-        Map<Quality, Integer> weights = new EnumMap<>(Quality.class);
-        for (Quality quality : qualities) {
-            weights.put(quality, NublarConfig.getQuality(quality.getName()).weight().get());
+    /** Places a vein using the supplied table, returning true if any host block changed. */
+    public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
+                           BiomeGroup group, FossilTable table, FossilConfiguration config) {
+        var form = config.form();
+        int size = NublarConfig.veinSize(form.configKey());
+        if (size <= 0 || level.isOutsideBuildHeight(origin)) {
+            return false;
         }
-        int total = FossilRolls.totalWeight(qualities, weights::get);
+        var species = SpeciesSelector.pick(level.getSeed(), origin, group, table);
+        if (species == null) {
+            return false;
+        }
+        double chance = FossilRarity.veinChance(species.periodRarity(), table.maxPeriodRarity(),
+                species.biomePercent().get(group));
+        if (random.nextDouble() >= chance) {
+            return false;
+        }
+
+        // QualitySpread reads a weight more than once. Keep all reads in that roll consistent.
+        int[] weights = new int[QUALITY_ORDER.size()];
+        for (int i = 0; i < weights.length; i++) {
+            weights[i] = NublarConfig.getQuality(QUALITY_ORDER.get(i).getName()).weight().getAsInt();
+        }
+        Quality base = QualitySpread.base(quality -> weights[quality.ordinal()], random);
+        if (base == null) {
+            return false;
+        }
+        double same = NublarConfig.qualitySpreadSame();
+        double up = NublarConfig.qualitySpreadUp();
+        double down = NublarConfig.qualitySpreadDown();
+        if (same + up + down == 0) {
+            return false;
+        }
+        var set = species.set();
+        int total = set.totalWeight();
         if (total <= 0) {
-            return Optional.empty();
-        }
-        return Optional.of(FossilRolls.pickWeighted(random.nextInt(total), qualities, weights::get));
-    }
-
-    /**
-     * Picks the vein's species by weight from the species configured for this period. The weights are read once so
-     * a config reload mid-roll cannot change the total.
-     *
-     * @return empty when no species has this period or their weights add up to 0
-     */
-    static Optional<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> pickSpecies(RandomSource random, String period) {
-        List<Map.Entry<Identifier, NublarConfig.SpeciesFossils>> candidates = NublarConfig.getFossils().entrySet().stream()
-                .filter(entry -> entry.getValue().getPeriods().get().contains(period))
-                .toList();
-        Map<Map.Entry<Identifier, NublarConfig.SpeciesFossils>, Integer> weights = new HashMap<>();
-        for (Map.Entry<Identifier, NublarConfig.SpeciesFossils> entry : candidates) {
-            weights.put(entry, entry.getValue().getWeight().get());
-        }
-        int total = FossilRolls.totalWeight(candidates, weights::get);
-        if (total <= 0) {
-            return Optional.empty();
-        }
-        return Optional.of(FossilRolls.pickWeighted(random.nextInt(total), candidates, weights::get));
-    }
-
-    private static boolean canPlaceOre(BlockState state, Function<BlockPos, BlockState> adjacentStateAccessor, RandomSource random, FossilConfiguration config, BlockPos.MutableBlockPos mutablePos) {
-        if (!config.target().test(state, random)) {
             return false;
-        } else if (shouldSkipAirCheck(random, config.discardChanceOnAirExposure())) {
-            return true;
-        } else {
-            return !isAdjacentToAir(adjacentStateAccessor, mutablePos);
         }
-    }
-    protected static boolean shouldSkipAirCheck(RandomSource random, float chance) {
-        if (chance <= 0.0F) {
-            return true;
-        } else if (chance >= 1.0F) {
-            return false;
-        } else {
-            return random.nextFloat() >= chance;
+        var positions = VeinShape.positions(origin, size, random);
+        var plan = form.skeleton() ? SkeletonPieces.plan(set, Math.min(size, positions.size()),
+                NublarConfig.fossilOverMaxChance(), random) : List.<FossilSet.Entry>of();
+        int limit = form.skeleton() ? plan.size() : positions.size();
+        Function<BlockPos, BlockState> adjacent = level::getBlockState;
+        float discard = config.discardChanceOnAirExposure();
+        boolean placed = false;
+        for (int i = 0; i < limit; i++) {
+            var pos = positions.get(i);
+            if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)) {
+                continue;
+            }
+            var host = FossilBase.hostOf(level.getBlockState(pos));
+            if (host == null) {
+                continue;
+            }
+            var piece = form.skeleton() ? plan.get(i) : FossilRolls.pickWeighted(
+                    random.nextInt(total), set.pieces(), FossilSet.Entry::weight);
+            var quality = QualitySpread.near(base, random.nextDouble(), same, up, down);
+            var state = FossilBlocks.state(species.species(), host, piece.piece(), quality, group);
+            if (state != null && (discard <= 0 || random.nextFloat() >= discard
+                    || !isAdjacentToAir(adjacent, pos))) {
+                placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            }
         }
+        return placed;
     }
-
 }

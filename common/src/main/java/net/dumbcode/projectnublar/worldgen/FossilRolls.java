@@ -3,15 +3,11 @@ package net.dumbcode.projectnublar.worldgen;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
-/**
- * The two dice rolls of fossil worldgen: a weighted pick (quality, piece) and a rarity test.
- *
- * <p>The class is pure on purpose. It takes the random number as an argument and has no Minecraft import, so unit
- * tests can pin the exact boundaries. {@code FossilFeature} cannot load outside the game, so its rolls live here.
- */
+/** Stateless weighted picks for fossil pieces and quality. */
 public final class FossilRolls {
 
     private FossilRolls() {
+        throw new AssertionError("No instances");
     }
 
     /**
@@ -23,7 +19,8 @@ public final class FossilRolls {
      */
     public static <T> int totalWeight(List<T> candidates, ToIntFunction<? super T> weight) {
         int total = 0;
-        for (T candidate : candidates) {
+        for (int i = 0; i < candidates.size(); i++) {
+            T candidate = candidates.get(i);
             total += weight.applyAsInt(candidate);
         }
         return total;
@@ -52,23 +49,13 @@ public final class FossilRolls {
             throw new IllegalArgumentException("Roll " + roll + " is outside [0, " + total + ")");
         }
         int upTo = 0;
-        for (T candidate : candidates) {
+        for (int i = 0; i < candidates.size(); i++) {
+            T candidate = candidates.get(i);
             upTo += weight.applyAsInt(candidate);
             if (roll < upTo) {
                 return candidate;
             }
         }
         throw new IllegalStateException("Unreachable: roll " + roll + " is below the total " + total);
-    }
-
-    /**
-     * Tests a rarity chance against a roll.
-     *
-     * @param chance the chance in {@code [0, 1]}; 0 never passes and 1 always passes for a roll below 1
-     * @param roll   a roll in {@code [0, 1)}, such as {@code random.nextDouble()}
-     * @return true when {@code roll < chance}
-     */
-    public static boolean passesRarity(double chance, double roll) {
-        return roll < chance;
     }
 }

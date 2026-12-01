@@ -11,9 +11,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.fossil.FossilPiece;
-import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.biome.Biomes;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -111,21 +108,6 @@ public final class NublarConfig {
         return common.breeding.getAsBoolean();
     }
 
-    /** The configured species, keyed by entity type id, in file order; an unmodifiable view. */
-    public static Map<Identifier, SpeciesFossils> getFossils() {
-        return common.fossils;
-    }
-
-    /**
-     * The piece set with this name.
-     *
-     * @param setName the set name, for example {@code biped}
-     * @return the set, or {@code null} when no set has this name
-     */
-    public static @Nullable PieceSet getSet(String setName) {
-        return common.sets.get(setName);
-    }
-
     /**
      * The weight and DNA yield of a fossil quality.
      *
@@ -187,35 +169,6 @@ public final class NublarConfig {
     public static int veinSize(String key) {
         OreSettings ore = common.ores.get(key);
         return ore == null ? 0 : ore.size().getAsInt();
-    }
-
-    /** The first period whose depth band holds this y, in file order, or {@code "unknown"}. */
-    public static String getPeriod(int y) {
-        for (Map.Entry<String, PeriodDepth> entry : common.periods.entrySet()) {
-            PeriodDepth depth = entry.getValue();
-            if (y >= depth.minY().getAsInt() && y <= depth.maxY().getAsInt()) {
-                return entry.getKey();
-            }
-        }
-        return "unknown";
-    }
-
-    /** The placement chance of a vein in this period; 0 for an unknown period. */
-    public static double rarityModifier(String period) {
-        PeriodDepth depth = common.periods.get(period);
-        return depth == null ? 0.0 : depth.rarityModifier().getAsDouble();
-    }
-
-    /** The lowest y of this period; -64 for an unknown period. */
-    public static int minY(String period) {
-        PeriodDepth depth = common.periods.get(period);
-        return depth == null ? -64 : depth.minY().getAsInt();
-    }
-
-    /** The highest y of this period; 64 for an unknown period. */
-    public static int maxY(String period) {
-        PeriodDepth depth = common.periods.get(period);
-        return depth == null ? 64 : depth.maxY().getAsInt();
     }
 
     /**
@@ -317,8 +270,8 @@ public final class NublarConfig {
      */
     public static List<Map.Entry<String, Integer>> periodLengthsOldestFirst() {
         List<Map.Entry<String, Integer>> lengths = new ArrayList<>(common.periods.size());
-        for (Map.Entry<String, PeriodDepth> entry : common.periods.entrySet()) {
-            lengths.add(Map.entry(entry.getKey(), entry.getValue().lengthMy().getAsInt()));
+        for (Map.Entry<String, ModConfigSpec.IntValue> entry : common.periods.entrySet()) {
+            lengths.add(Map.entry(entry.getKey(), entry.getValue().getAsInt()));
         }
         return List.copyOf(lengths);
     }
@@ -340,8 +293,6 @@ public final class NublarConfig {
     /** The values of the common file; the static block builds the one instance. */
     private static final class Common {
         private final ModConfigSpec.BooleanValue breeding;
-        private final Map<Identifier, SpeciesFossils> fossils;
-        private final Map<String, PieceSet> sets;
         private final ModConfigSpec.IntValue columnBottomY;
         private final ModConfigSpec.IntValue columnTopY;
         private final ModConfigSpec.DoubleValue fossilOverMaxChance;
@@ -353,11 +304,8 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue fortuneTierUpChancePerLevel;
         private final Map<String, ModConfigSpec.DoubleValue> periodRarities;
         private final Map<String, OreSettings> ores;
-        /**
-         * Oldest first, the order {@link NublarConfig#periodLengthsOldestFirst} keeps. Also the
-         * order in which {@link NublarConfig#getPeriod} tests the bands: the first match wins.
-         */
-        private final Map<String, PeriodDepth> periods;
+        /** Period lengths, oldest first. */
+        private final Map<String, ModConfigSpec.IntValue> periods;
         private final Map<String, QualityWeights> qualities;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
@@ -374,13 +322,10 @@ public final class NublarConfig {
                     .comment("The lowest y of the fossil column. The column splits into one",
                             "depth band per period, by period length (length_my), the",
                             "youngest on top. A species file with no depth pair of its own",
-                            "takes its period's band. Read at each data pack load. No",
-                            "worldgen reads the bands yet: the veins use min_y and max_y.")
+                            "takes its period's band. Read at each data pack load.")
                     .defineInRange("column_bottom_y", -20, -64, 319);
             columnTopY = builder.comment("The highest y of the fossil column.")
                     .defineInRange("column_top_y", 75, -64, 319);
-            fossils = defineSpecies(builder);
-            sets = defineSets(builder);
             periods = definePeriods(builder);
             qualities = defineQualities(builder);
             fossilOverMaxChance = builder
@@ -460,77 +405,21 @@ public final class NublarConfig {
                             .defineInRange("vein_size." + key, size, 0, 64)));
         }
 
-        private static Map<Identifier, SpeciesFossils> defineSpecies(
+        private static Map<String, ModConfigSpec.IntValue> definePeriods(
                 ModConfigSpec.Builder builder) {
-            Map<Identifier, SpeciesFossils> species = new LinkedHashMap<>();
-            builder.comment("defines the configured information for each type of fossil")
-                    .push("species");
-            builder.push("tyrannosaurus_rex");
-            species.put(Constants.modLoc("tyrannosaurus_rex"), new SpeciesFossils(builder, "biped",
-                    List.of(FossilPiece.TYRANNOSAURUS_SKULL.getSerializedName(),
-                            FossilPiece.TYRANNOSAURUS_FOOT.getSerializedName(),
-                            FossilPiece.TYRANNOSAURUS_HAND.getSerializedName(),
-                            FossilPiece.TYRANNOSAURUS_PELVIS.getSerializedName()),
-                    List.of(1, 2, 2, 1),
-                    1, List.of("cretaceous"),
-                    List.of(Biomes.DESERT.identifier(), Biomes.FOREST.identifier())));
-            builder.pop();
-            builder.pop();
-            return Collections.unmodifiableMap(species);
-        }
-
-        private static Map<String, PieceSet> defineSets(ModConfigSpec.Builder builder) {
-            Map<String, PieceSet> sets = new HashMap<>();
-            builder.comment("Fossil Piece Sets").push("sets");
-            builder.push("biped");
-            sets.put("biped", new PieceSet(
-                    builder.defineListAllowEmpty("pieces",
-                            List.of("ribcage", "bipedal_arm", "bipedal_leg", "tail", "neck"),
-                            s -> s instanceof String st && FossilPiece.byName(st) != null),
-                    builder.defineListAllowEmpty("weights", List.of(1, 2, 2, 1, 1),
-                            o -> o instanceof Integer)));
-            builder.pop();
-            builder.pop();
-            return Collections.unmodifiableMap(sets);
-        }
-
-        private static Map<String, PeriodDepth> definePeriods(ModConfigSpec.Builder builder) {
-            Map<String, PeriodDepth> periods = new LinkedHashMap<>();
-            builder.comment("defines the depths of each time period for generation, this",
-                            "list is incomplete and the values are examples, DC team to",
-                            "populate a full list once the systems are in place to do so")
-                    .push("periods");
-            // Oldest first: the fossil column split puts the first period at the bottom.
-            periods.put("carboniferous", definePeriod(builder, "carboniferous",
-                    new PeriodDefaults(2, 20, 0.5, 60)));
-            periods.put("jurassic", definePeriod(builder, "jurassic",
-                    new PeriodDefaults(-12, 10, 0.4, 56)));
-            periods.put("cretaceous", definePeriod(builder, "cretaceous",
-                    new PeriodDefaults(40, 56, 0.4, 79)));
+            Map<String, ModConfigSpec.IntValue> periods = new LinkedHashMap<>();
+            builder.push("periods");
+            periods.put("carboniferous", defineLength(builder, "carboniferous", 60));
+            periods.put("jurassic", defineLength(builder, "jurassic", 56));
+            periods.put("cretaceous", defineLength(builder, "cretaceous", 79));
             builder.pop();
             return Collections.unmodifiableMap(periods);
         }
 
-        private static PeriodDepth definePeriod(ModConfigSpec.Builder builder, String period,
-                                                PeriodDefaults defaults) {
-            builder.push(period);
-            PeriodDepth depth = new PeriodDepth(
-                    builder.comment("the min y level that this period generates in")
-                            .defineInRange("min_y", defaults.minY(), -64, 255),
-                    builder.comment("the max y level that this period generates in")
-                            .defineInRange("max_y", defaults.maxY(), -64, 255),
-                    builder.comment("the rarity modifier to apply to the \"will generate\" method",
-                                    "of this vein")
-                            .defineInRange("rarity_mod", defaults.rarity(), 0.0, 1.0),
-                    builder.comment("The length of this period in million years: its share",
-                                    "of the fossil column.")
-                            .defineInRange("length_my", defaults.lengthMy(), 1, 1000));
-            builder.pop();
-            return depth;
-        }
-
-        /** The defaults of one period's keys under {@code fossils.periods.<name>}. */
-        private record PeriodDefaults(int minY, int maxY, double rarity, int lengthMy) {
+        private static ModConfigSpec.IntValue defineLength(ModConfigSpec.Builder builder,
+                                                           String period, int lengthMy) {
+            return builder.comment("Length in million years, used to split the fossil column.")
+                    .defineInRange(period + ".length_my", lengthMy, 1, 1000);
         }
 
         private static Map<String, QualityWeights> defineQualities(ModConfigSpec.Builder builder) {
@@ -582,95 +471,6 @@ public final class NublarConfig {
                             Short.MAX_VALUE);
             builder.pop();
         }
-    }
-
-    /** The fossil settings of one species, under {@code fossils.species.<entity path>}. */
-    public static final class SpeciesFossils {
-        private final ModConfigSpec.ConfigValue<String> pieces;
-        private final ModConfigSpec.ConfigValue<List<? extends String>> specialPieces;
-        private final ModConfigSpec.ConfigValue<List<? extends Integer>> specialWeights;
-        private final ModConfigSpec.IntValue weight;
-        private final ModConfigSpec.ConfigValue<List<? extends String>> periods;
-        private final ModConfigSpec.ConfigValue<List<? extends String>> biomes;
-
-        private SpeciesFossils(ModConfigSpec.Builder builder, String setName,
-                               List<String> specialPieces, List<Integer> specialWeights, int weight,
-                               List<String> periods, List<Identifier> biomes) {
-            this.pieces = builder.comment("The pieces that make up this fossil")
-                    .define("pieces", setName);
-            this.specialPieces = builder
-                    .comment("optional field to include if a species has a special",
-                            "identifiable fossil type")
-                    .defineListAllowEmpty("special_pieces", specialPieces,
-                            o -> o instanceof String s && FossilPiece.byName(s) != null);
-            this.specialWeights = builder.comment("The weights of the special pieces")
-                    .defineListAllowEmpty("special_weights", specialWeights,
-                            o -> o instanceof Integer);
-            this.weight = builder
-                    .comment("the lower the number the more rare the fossil; (weight /",
-                            "total weights) = percentage chance this fossil type generating")
-                    .defineInRange("weight", weight, 0, Integer.MAX_VALUE);
-            this.periods = builder.comment("The time period that this fossil type belongs to")
-                    .defineListAllowEmpty("periods", periods, o -> o instanceof String);
-            this.biomes = builder.comment("all acceptable biomes for this fossil to generate in")
-                    .defineListAllowEmpty("biomes",
-                            biomes.stream().map(Identifier::toString).toList(),
-                            o -> o instanceof String);
-        }
-
-        /** The name of the piece set of this species. */
-        public ModConfigSpec.ConfigValue<String> getPieces() {
-            return pieces;
-        }
-
-        /** The species' own pieces, which generate next to the pieces of its set. */
-        public ModConfigSpec.ConfigValue<List<? extends String>> getSpecialPieces() {
-            return specialPieces;
-        }
-
-        /** The weights of the special pieces, in the same order. */
-        public ModConfigSpec.ConfigValue<List<? extends Integer>> getSpecialWeights() {
-            return specialWeights;
-        }
-
-        /** The weight of this species among the species of a period. */
-        public ModConfigSpec.IntValue getWeight() {
-            return weight;
-        }
-
-        /** The periods this species generates in. */
-        public ModConfigSpec.ConfigValue<List<? extends String>> getPeriods() {
-            return periods;
-        }
-
-        /** The biomes of this species; stored, not read. */
-        public ModConfigSpec.ConfigValue<List<? extends String>> getBiomes() {
-            return biomes;
-        }
-    }
-
-    /**
-     * A shared piece set and the weight of each piece, under {@code fossils.sets.<name>}.
-     *
-     * @param pieces  the piece names
-     * @param weights the weight of each piece, in the same order
-     */
-    public record PieceSet(ModConfigSpec.ConfigValue<List<? extends String>> pieces,
-                           ModConfigSpec.ConfigValue<List<? extends Integer>> weights) {
-    }
-
-    /**
-     * The depth band, rarity and length of one period, under {@code fossils.periods.<name>}.
-     *
-     * @param minY           the lowest y of the band
-     * @param maxY           the highest y of the band
-     * @param rarityModifier the chance that a vein of this period is placed
-     * @param lengthMy       the length of the period in million years, its share of the fossil
-     *                       column
-     */
-    public record PeriodDepth(ModConfigSpec.IntValue minY, ModConfigSpec.IntValue maxY,
-                              ModConfigSpec.DoubleValue rarityModifier,
-                              ModConfigSpec.IntValue lengthMy) {
     }
 
     /**

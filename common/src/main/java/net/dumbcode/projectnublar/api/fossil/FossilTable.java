@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -45,6 +48,7 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
             }
         }
         List<Entry> species = new ArrayList<>();
+        Map<Identifier, Set<String>> warned = new HashMap<>();
         double maxRarity = 0;
         for (SpeciesData record : records) {
             Identifier id = record.entityType();
@@ -64,6 +68,14 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
             } else if (SpeciesPieces.of(id).isEmpty()) {
                 log.accept("Species " + id + " left out of fossil table: no block pieces");
             } else {
+                for (FossilSet.Entry piece : set.pieces()) {
+                    if (SpeciesPieces.blockPiece(id, piece.piece()) == null
+                            && warned.computeIfAbsent(setId, ignored -> new HashSet<>())
+                                    .add(piece.piece())) {
+                        log.accept("Fossil set " + setId + " piece " + piece.piece()
+                                + " has no block for " + id + "; its positions stay host stone");
+                    }
+                }
                 double rarity = periodRarity.applyAsDouble(fossil.period());
                 species.add(new Entry(id, depth, rarity, biomePercent(fossil), set,
                         fossil.amberWeight().orElse(0.0)));
@@ -84,16 +96,16 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
         return percents;
     }
 
-    /** Returns the species with a positive percentage in this group at this inclusive depth. */
+    /** Returns a caller-owned list of species with a positive percentage at this depth and group. */
     public List<Entry> validAt(int y, BiomeGroup group) {
-        List<Entry> matches = new ArrayList<>();
+        List<Entry> matches = new ArrayList<>(species.size());
         for (int i = 0; i < species.size(); i++) {
             Entry entry = species.get(i);
             if (contains(entry.depth(), y) && entry.biomePercent().getOrDefault(group, 0) > 0) {
                 matches.add(entry);
             }
         }
-        return List.copyOf(matches);
+        return matches;
     }
 
     /** Returns the period of this layer, or null outside the configured bands. */

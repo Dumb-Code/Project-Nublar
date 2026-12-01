@@ -112,6 +112,26 @@ public final class GameTestInit {
                 () -> FossilGameTests::theFossilItemsTabHoldsEveryFossilInFourQualities);
         TEST_FUNCTIONS.register("afossilnamesqualityspeciesandpiece",
                 () -> FossilGameTests::aFossilNamesQualitySpeciesAndPiece);
+        TEST_FUNCTIONS.register("serverpublishessixfossilspecies",
+                () -> FossilGameTests::serverPublishesSixFossilSpecies);
+        TEST_FUNCTIONS.register("fossiloreamountmatchesthetarget",
+                () -> FossilGameTests::fossilOreAmountMatchesTheTarget);
+        TEST_FUNCTIONS.register("nofossiloreinanunlistedbiome",
+                () -> FossilGameTests::noFossilOreInAnUnlistedBiome);
+        TEST_FUNCTIONS.register("aveinholdsonespecies",
+                () -> FossilGameTests::aVeinHoldsOneSpecies);
+        TEST_FUNCTIONS.register("apiecewithoutablockstaysstone",
+                () -> FossilGameTests::aPieceWithoutABlockStaysStone);
+        TEST_FUNCTIONS.register("veinblocksstaynearthebasequality",
+                () -> FossilGameTests::veinBlocksStayNearTheBaseQuality);
+        TEST_FUNCTIONS.register("askeletonclusterholdsoneanimal",
+                () -> FossilGameTests::aSkeletonClusterHoldsOneAnimal);
+        TEST_FUNCTIONS.register("aveinwritesonlyhoststone",
+                () -> FossilGameTests::aVeinWritesOnlyHostStone);
+        TEST_FUNCTIONS.register("acellwithnovalidspeciesplacesnothing",
+                () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
+        TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
+                () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
     }
 
     private GameTestInit() {

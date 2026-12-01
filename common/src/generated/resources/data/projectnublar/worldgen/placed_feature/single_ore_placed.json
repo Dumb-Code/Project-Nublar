@@ -1,20 +1,20 @@
 {
-  "feature": "projectnublar:deepslate_cretaceous_fossils",
+  "feature": "projectnublar:single_ore",
   "placement": [
     {
       "type": "projectnublar:config_switch",
       "switch": "fossil_ore"
     },
     {
-      "type": "projectnublar:fossil_filter",
-      "period": "cretaceous"
+      "type": "projectnublar:fossil_count",
+      "key": "single_ore",
+      "scaled_by_period_rarity": true
     },
     {
       "type": "minecraft:in_square"
     },
     {
-      "type": "projectnublar:fossil_height",
-      "period": "cretaceous"
+      "type": "projectnublar:fossil_column"
     },
     {
       "type": "minecraft:biome"

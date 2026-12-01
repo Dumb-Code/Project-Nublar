@@ -39,13 +39,14 @@ import net.neoforged.fml.config.ModConfig;
 public class ProjectNublarFabric implements ModInitializer {
 
     /**
-     * The fossil vein placed features of {@code worldgen/placed_feature} in the generated
-     * resources, one per host stone; NeoForge adds the same three through its biome modifiers.
+     * The three fossil forms and amber ore from the generated placed-feature registry.
+     * NeoForge adds the same four entries through its biome modifiers.
      */
     private static final List<String> FOSSIL_VEINS = List.of(
-            "stone_cretaceous_fossils_placed",
-            "sandstone_cretaceous_fossils_placed",
-            "deepslate_cretaceous_fossils_placed");
+            "single_ore_placed",
+            "small_cluster_placed",
+            "skeleton_cluster_placed",
+            "amber_ore_placed");
 
     /** Creates the entry point; Fabric Loader calls it before {@link #onInitialize()}. */
     public ProjectNublarFabric() {

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "projectnublar:small_cluster_placed",
+  "step": "underground_ores"
+}
