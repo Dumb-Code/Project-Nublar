@@ -9,10 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import net.minecraft.resources.Identifier;
@@ -45,6 +49,40 @@ class FossilArtFilesTest {
     @Test
     void amberItemSpriteExists() throws IOException {
         assertImage("item/amber.png");
+    }
+
+    @Test
+    void thePouchSpriteIsAHardEdgedSixteenBySixteen() throws IOException {
+        URL pouch = resource("item/fossil_pouch.png");
+        BufferedImage sprite = ImageIO.read(pouch);
+        assertNotNull(sprite, "Fossil pouch must be a readable image");
+        assertEquals(16, sprite.getWidth());
+        assertEquals(16, sprite.getHeight());
+
+        Set<Integer> palette = new HashSet<>();
+        int opaquePixels = 0;
+        for (int y = 0; y < sprite.getHeight(); y++) {
+            for (int x = 0; x < sprite.getWidth(); x++) {
+                int pixel = sprite.getRGB(x, y);
+                palette.add(pixel);
+                int alpha = pixel >>> 24;
+                if (alpha == 255) {
+                    opaquePixels++;
+                } else {
+                    assertEquals(0, alpha, "Partial alpha at " + x + ", " + y);
+                }
+            }
+        }
+        assertTrue(palette.size() <= 12, "Pouch colours: " + palette.size());
+        assertTrue(opaquePixels >= 60, "Opaque pouch pixels: " + opaquePixels);
+
+        String bundlePath = "/assets/minecraft/textures/item/bundle.png";
+        try (InputStream bundle = FossilArtFilesTest.class.getResourceAsStream(bundlePath);
+                InputStream picked = pouch.openStream()) {
+            assertNotNull(bundle, bundlePath);
+            assertFalse(Arrays.equals(bundle.readAllBytes(), picked.readAllBytes()),
+                    "Fossil pouch is byte-equal to the vanilla bundle");
+        }
     }
 
     @Test
