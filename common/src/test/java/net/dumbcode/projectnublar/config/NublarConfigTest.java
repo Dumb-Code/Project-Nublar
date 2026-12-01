@@ -150,6 +150,11 @@ class NublarConfigTest {
         missingServer.removeAll(rowKeys(NublarConfig.SERVER_FILE));
         assertEquals(Set.of(), missingServer,
                 "keys of " + NublarConfig.SERVER_FILE + " with no row in the config reference");
+
+        Set<String> missingClient = new TreeSet<>(keysOf(NublarConfig.CLIENT_SPEC));
+        missingClient.removeAll(rowKeys(NublarConfig.CLIENT_FILE));
+        assertEquals(Set.of(), missingClient,
+                "keys of " + NublarConfig.CLIENT_FILE + " with no row in the config reference");
     }
 
     @Test
@@ -163,6 +168,11 @@ class NublarConfigTest {
         unknownServer.removeAll(keysOf(NublarConfig.SERVER_SPEC));
         assertEquals(Set.of(), unknownServer,
                 "rows of the " + NublarConfig.SERVER_FILE + " table that name no key");
+
+        Set<String> unknownClient = new TreeSet<>(rowKeys(NublarConfig.CLIENT_FILE));
+        unknownClient.removeAll(keysOf(NublarConfig.CLIENT_SPEC));
+        assertEquals(Set.of(), unknownClient,
+                "rows of the " + NublarConfig.CLIENT_FILE + " table that name no key");
     }
 
     @Test
@@ -252,6 +262,26 @@ class NublarConfigTest {
             assertEquals(30, NublarConfig.machineBaseDrawFePerTick());
         } finally {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void clientSpecHoldsEveryKeyWithItsDefault() {
+        String key = "machines.renderer_view_distance";
+        assertEquals(Set.of(key), keysOf(NublarConfig.CLIENT_SPEC));
+        assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
+    }
+
+    @Test
+    void theClientFileValueReachesItsGetter() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("machines.renderer_view_distance", 64);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertEquals(64, NublarConfig.machineRendererViewDistance());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
         }
     }
 

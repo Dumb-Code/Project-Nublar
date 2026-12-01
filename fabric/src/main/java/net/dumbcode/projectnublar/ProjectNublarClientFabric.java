@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar;
 
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.block.FossilBlock;
@@ -10,8 +11,11 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
@@ -23,6 +27,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
 import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -30,6 +35,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.fml.config.ModConfig;
 
 /**
  * The Fabric client entry point: the {@code client} entrypoint in {@code fabric.mod.json}, run on
@@ -50,6 +56,10 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     /**
      * Registers the client side. The menu screens wait for {@code CLIENT_STARTED}, the moment
      * NeoForge registers them too (its first client tick).
+     *
+     * <p>The client config file is registered here, not in {@code ProjectNublarFabric}: Forge
+     * Config API Port opens a client file as soon as it is registered, so a dedicated server
+     * would write one.
      */
     @Override
     public void onInitializeClient() {
@@ -65,6 +75,10 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
         MachineClientHooks.register();
+        ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
+                NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
+                TestMachineRenderer::new);
     }
 
     /**

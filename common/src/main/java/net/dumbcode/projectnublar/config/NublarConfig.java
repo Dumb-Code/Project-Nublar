@@ -72,6 +72,17 @@ public final class NublarConfig {
     public static final ModConfigSpec SERVER_SPEC;
 
     /**
+     * The file name of {@link #CLIENT_SPEC}, in the {@code config} folder of each player's game.
+     */
+    public static final String CLIENT_FILE = "projectnublar-client.toml";
+
+    /**
+     * The spec of the client file ({@link #CLIENT_FILE}), registered as type CLIENT on the
+     * physical client only: each player's own view settings, which no server reads or sends.
+     */
+    public static final ModConfigSpec CLIENT_SPEC;
+
+    /**
      * {@code size.use_scale_attribute}: whether the scale attribute sets dinosaur size. Public so
      * that a GameTest can set it.
      */
@@ -79,6 +90,7 @@ public final class NublarConfig {
 
     private static final Common common;
     private static final Server server;
+    private static final Client client;
 
     private static final Consumer<String> UNKNOWN_SWITCH_LOG =
             message -> Constants.LOG.warn("{}", message);
@@ -93,6 +105,9 @@ public final class NublarConfig {
         server = serverPair.getLeft();
         SERVER_SPEC = serverPair.getRight();
         USE_SCALE_ATTRIBUTE = common.useScaleAttribute;
+        Pair<Client, ModConfigSpec> clientPair = new ModConfigSpec.Builder().configure(Client::new);
+        client = clientPair.getLeft();
+        CLIENT_SPEC = clientPair.getRight();
     }
 
     private NublarConfig() {
@@ -202,6 +217,19 @@ public final class NublarConfig {
      */
     public static int machineBaseDrawFePerTick() {
         return common.machineBaseDrawFePerTick.getAsInt();
+    }
+
+    /**
+     * How far from a working machine its block entity renderer draws it
+     * ({@code machines.renderer_view_distance} in the client file), measured from the centre of
+     * its master cell. A farther working machine is not drawn; an idle machine draws through its
+     * block model at any distance. Call it on the client only: the renderer reads it each frame
+     * for each working machine.
+     *
+     * @return the distance in blocks, 16 to 128
+     */
+    public static int machineRendererViewDistance() {
+        return client.rendererViewDistance.getAsInt();
     }
 
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
@@ -541,6 +569,22 @@ public final class NublarConfig {
                             "At most 32767: the screen gets the value as a 16-bit number.")
                     .defineInRange("base_run_time_ticks", PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT, 1,
                             Short.MAX_VALUE);
+            builder.pop();
+        }
+    }
+
+    /** The values of the client file; the static block builds the one instance. */
+    private static final class Client {
+        private final ModConfigSpec.IntValue rendererViewDistance;
+
+        private Client(ModConfigSpec.Builder builder) {
+            builder.push("machines");
+            rendererViewDistance = builder
+                    .comment("How far away, in blocks, a working lab machine is drawn. A",
+                            "working machine farther away is not drawn. An idle machine",
+                            "draws as a normal block at any distance. A lower value costs",
+                            "less frame time where many machines work.")
+                    .defineInRange("renderer_view_distance", 48, 16, 128);
             builder.pop();
         }
     }

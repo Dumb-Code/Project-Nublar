@@ -1,0 +1,343 @@
+package net.dumbcode.projectnublar.client.machine;
+
+import com.geckolib.animation.state.BoneSnapshot;
+import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.cache.model.ModelProperties;
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.GeoBlockRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.WeakHashMap;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachinePart;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The base of every framework machine's block entity renderer. A machine package extends it once,
+ * gives it its {@link MachineLook} and registers it for its master's block entity type.
+ * <p>
+ * <b>When it draws.</b> Only while the master's block state has {@link MachineBlock#ANIMATED}
+ * true: while the machine is unfinished, while it works and for a short time after. Otherwise the
+ * block model draws the machine like any block, and this renderer stops at its first check
+ * ({@link #shouldRender}). It also stops for a machine farther than
+ * {@code NublarConfig.machineRendererViewDistance()} blocks from the camera.
+ * <p>
+ * <b>What it draws.</b> The look's GeckoLib model, turned to the machine's facing, with the bones
+ * of every part that is not placed hidden ({@code hiddenBones}) and the bones that
+ * {@link #addHiddenBones} adds for upgrade looks. The hidden set of each machine is built again
+ * only when the master's block state or a synced upgrade tier changes; the renderer keeps the
+ * last state and tiers beside the set. The texture is the look's dark texture while the machine
+ * is dark ({@code MachineBlockEntity.isDark()}) and the look has one, else its texture. No machine
+ * clip exists: a subclass moves bones in code from synced values such as
+ * {@code MachineBlockEntity.progressFraction}, through {@link #addPoseData} and
+ * {@link #poseBones}.
+ * <p>
+ * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
+ * ({@link MachineRenderBounds}, D413). On NeoForge, {@link #getRenderBoundingBox} overrides
+ * {@code IBlockEntityRendererExtension.getRenderBoundingBox}, and the game tests the box against
+ * the view. Fabric has no box: {@link #shouldRenderOffScreen} is true, so the game asks
+ * {@link #shouldRender} for each machine each frame wherever it stands, and the {@code ANIMATED}
+ * check keeps an idle machine free (T12, ruling D-j). NeoForge asks the same with the box.
+ * <p>
+ * <b>Hooks.</b> At each frame the game calls {@link #addRenderData}, which calls
+ * {@link #addPoseData}, and then {@link #adjustModelBonesForRender}, which hides the bones and
+ * then calls {@link #poseBones}. A rebuild of the hidden set calls {@link #addHiddenBones}.
+ * <p>
+ * Client render thread only.
+ *
+ * @param <T> the machine's master block entity class
+ */
+public abstract class MachineRenderer<T extends MachineBlockEntity>
+        extends GeoBlockRenderer<T, BlockEntityRenderState> {
+    /** The bones to hide in this frame: the machine's cached hidden set. */
+    private static final DataTicket<String[]> HIDDEN_BONES =
+            DataTicket.create("projectnublar_machine_hidden_bones", String[].class);
+    /** The texture of this frame: the look's texture or its dark texture. */
+    private static final DataTicket<Identifier> TEXTURE =
+            DataTicket.create("projectnublar_machine_texture", Identifier.class);
+    /** No bone to hide. */
+    private static final String[] NO_BONES = new String[0];
+    /**
+     * The box of a model with no visible bounds: the game draws the machine whatever the camera
+     * faces. NeoForge reads a box with six infinite sides as its own {@code AABB.INFINITE}.
+     */
+    private static final AABB EVERYWHERE = new AABB(Double.NEGATIVE_INFINITY,
+            Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+            Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+
+    private final MachineLook look;
+    /**
+     * What this renderer keeps for each machine between frames. The keys are weak, so a block
+     * entity that its level drops leaves the map; block entities compare by identity.
+     */
+    private final Map<T, MachineView> views = new WeakHashMap<>();
+    /** True once the missing visible bounds of the model have been logged. */
+    private boolean warnedNoBounds;
+
+    /**
+     * Makes the renderer of one machine type.
+     *
+     * @param context the renderer context that the game gives
+     * @param look    the machine's model and textures
+     */
+    protected MachineRenderer(BlockEntityRendererProvider.Context context, MachineLook look) {
+        super(context, new LookModel<>(look));
+        this.look = look;
+    }
+
+    /**
+     * Returns the bones of the parts that are not placed: the bone of each part of the list whose
+     * bit is not set in the mask. Bits for parts that the list does not have are ignored.
+     *
+     * @param parts     the machine's parts, in part order
+     * @param partsMask the placed parts, one bit per part index
+     * @return a new set, which the caller may change
+     */
+    static Set<String> hiddenBones(List<MachinePart> parts, int partsMask) {
+        Set<String> hidden = new HashSet<>();
+        for (int part = 0; part < parts.size(); part++) {
+            if ((partsMask & (1 << part)) == 0) {
+                hidden.add(parts.get(part).bone());
+            }
+        }
+        return hidden;
+    }
+
+    /**
+     * Adds the bones that the machine's upgrades hide, such as the tanks of a tier that is not
+     * installed. The renderer calls it only when it builds the hidden set again, that is when the
+     * master's block state or a synced upgrade tier ({@code machine.tier(i)}) changes, so what it
+     * adds must depend on those alone. The set already holds the bones of the parts that are not
+     * placed. The base adds nothing.
+     *
+     * @param machine the machine
+     * @param hidden  the bones to hide; add to it
+     */
+    protected void addHiddenBones(T machine, Set<String> hidden) {
+    }
+
+    /**
+     * Stores in the render state what {@link #poseBones} needs from the machine in this frame,
+     * such as the share of a run that is done
+     * ({@code machine.progressFraction(task, gameTime, partialTick)}). The game calls it for each
+     * frame that draws the machine. The base stores nothing.
+     *
+     * @param machine     the machine
+     * @param renderState the render state of this frame
+     * @param partialTick the part of the next tick that has passed, 0 to 1
+     */
+    protected void addPoseData(T machine, BlockEntityRenderState renderState, float partialTick) {
+    }
+
+    /**
+     * Moves bones in code for this frame, after the bones that the machine does not show are
+     * hidden. It reads what {@link #addPoseData} stored ({@code pass.getGeckolibData}). The base
+     * moves nothing.
+     *
+     * @param pass      this frame's render pass
+     * @param snapshots the bones' snapshots of this frame
+     */
+    protected void poseBones(RenderPassInfo<BlockEntityRenderState> pass, BoneSnapshots snapshots) {
+    }
+
+    /**
+     * Stores the machine's hidden bones and texture for this frame, then calls
+     * {@link #addPoseData}.
+     */
+    @Override
+    public final void addRenderData(T machine, @Nullable Void relatedObject,
+            BlockEntityRenderState renderState, float partialTick) {
+        renderState.addGeckolibData(HIDDEN_BONES, view(machine).hiddenBones);
+        renderState.addGeckolibData(TEXTURE, texture(machine.isDark()));
+        addPoseData(machine, renderState, partialTick);
+    }
+
+    /**
+     * Hides the bones of this frame's hidden set with their children, then calls
+     * {@link #poseBones}.
+     */
+    @Override
+    public final void adjustModelBonesForRender(RenderPassInfo<BlockEntityRenderState> pass,
+            BoneSnapshots snapshots) {
+        for (String bone : pass.getOrDefaultGeckolibData(HIDDEN_BONES, NO_BONES)) {
+            // GeckoLib's own lookup returns an Optional; a bone the model lacks has no snapshot.
+            BoneSnapshot snapshot = snapshots.get(bone).orElse(null);
+            if (snapshot != null) {
+                snapshot.skipRender(true).skipChildrenRender(true);
+            }
+        }
+        poseBones(pass, snapshots);
+    }
+
+    /**
+     * Returns true only while the master's block state has {@code ANIMATED} true and the master
+     * cell's centre is within {@link #getViewDistance()} blocks of the camera.
+     */
+    @Override
+    public final boolean shouldRender(T machine, Vec3 cameraPosition) {
+        if (!machine.getBlockState().getValueOrElse(MachineBlock.ANIMATED, Boolean.FALSE)) {
+            return false;
+        }
+        double viewDistance = getViewDistance();
+        return machine.getBlockPos().distToCenterSqr(cameraPosition) < viewDistance * viewDistance;
+    }
+
+    /** Returns {@code machines.renderer_view_distance} of the client file, 48 blocks by default. */
+    @Override
+    public final int getViewDistance() {
+        return NublarConfig.machineRendererViewDistance();
+    }
+
+    /**
+     * Returns true: the game asks {@link #shouldRender} for each machine each frame, not only for
+     * machines whose master's chunk section is in view, because a machine reaches past its master
+     * cell (T12, ruling D-j).
+     */
+    @Override
+    public final boolean shouldRenderOffScreen() {
+        return true;
+    }
+
+    /**
+     * Returns the machine's render box ({@link MachineRenderBounds}), built again only when the
+     * master's block state changes. NeoForge calls it each frame to test the box against the
+     * view; there it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric
+     * never calls it. A model with no visible bounds gives a box that is always in view, and one
+     * warning in the log.
+     *
+     * @param machine the machine
+     * @return the box in world coordinates
+     */
+    public AABB getRenderBoundingBox(T machine) {
+        return view(machine).box;
+    }
+
+    /** Returns the texture of a machine that is dark or not. */
+    private Identifier texture(boolean dark) {
+        Identifier darkTexture = this.look.darkTexture();
+        return dark && darkTexture != null ? darkTexture : this.look.texture();
+    }
+
+    /** Returns the machine's view, built again first when its block state or a tier changed. */
+    private MachineView view(T machine) {
+        MachineView view = this.views.get(machine);
+        if (view == null) {
+            view = new MachineView(machine.definition().upgrades().size());
+            this.views.put(machine, view);
+        }
+        BlockState state = machine.getBlockState();
+        boolean tiersChanged = view.takeTiers(machine);
+        if (tiersChanged || state != view.state) {
+            rebuild(view, machine, state);
+        }
+        return view;
+    }
+
+    private void rebuild(MachineView view, T machine, BlockState state) {
+        Set<String> hidden = hiddenBones(machine.definition().parts(),
+                state.getValue(MachineBlock.PARTS));
+        addHiddenBones(machine, hidden);
+        view.hiddenBones = hidden.toArray(NO_BONES);
+        view.box = renderBox(machine.getBlockPos(), state.getValue(MachineBlock.FACING));
+        view.state = state;
+    }
+
+    /** Returns the render box from the loaded geo model's visible bounds. */
+    private AABB renderBox(BlockPos master, Direction facing) {
+        ModelProperties properties =
+                GeckoLibResources.getBakedModels().getModel(this.look.model()).properties();
+        Float width = properties.visibleBoundsWidth();
+        Float height = properties.visibleBoundsHeight();
+        Vec3 offset = properties.visibleBoundsOffset();
+        // Written as "not at least 0" so that NaN fails too.
+        if (width == null || height == null || offset == null
+                || !(width >= 0.0F && height >= 0.0F)) {
+            if (!this.warnedNoBounds) {
+                this.warnedNoBounds = true;
+                Constants.LOG.warn("Machine model {} has no valid visible_bounds_width,"
+                        + " visible_bounds_height and visible_bounds_offset; its machines draw"
+                        + " whatever the camera faces", this.look.model());
+            }
+            return EVERYWHERE;
+        }
+        return MachineRenderBounds.box(master, facing, width, height, (float) offset.x,
+                (float) offset.y, (float) offset.z);
+    }
+
+    /**
+     * What a renderer keeps for one machine between frames: the last block state and synced
+     * tiers, and the hidden bones and render box built from them.
+     */
+    private static final class MachineView {
+        private final int[] tiers;
+        private @Nullable BlockState state;
+        private String[] hiddenBones = NO_BONES;
+        private AABB box = EVERYWHERE;
+
+        MachineView(int upgradeSlots) {
+            this.tiers = new int[upgradeSlots];
+        }
+
+        /** Takes the machine's synced tiers; returns true when one differs from the last. */
+        boolean takeTiers(MachineBlockEntity machine) {
+            boolean changed = false;
+            for (int i = 0; i < this.tiers.length; i++) {
+                int tier = machine.tier(i);
+                if (tier != this.tiers[i]) {
+                    this.tiers[i] = tier;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+    }
+
+    /**
+     * The GeckoLib model of a {@link MachineLook}: its model file, and the texture that
+     * {@link MachineRenderer#addRenderData} chose for the frame.
+     */
+    private static final class LookModel<M extends MachineBlockEntity> extends GeoModel<M> {
+        private final MachineLook look;
+
+        LookModel(MachineLook look) {
+            this.look = Objects.requireNonNull(look, "look");
+        }
+
+        @Override
+        public Identifier getModelResource(GeoRenderState renderState) {
+            return this.look.model();
+        }
+
+        @Override
+        public Identifier getTextureResource(GeoRenderState renderState) {
+            return renderState.getOrDefaultGeckolibData(TEXTURE, this.look.texture());
+        }
+
+        /**
+         * Returns the model's id, as GeckoLib's defaulted models do. No machine clip exists and a
+         * machine registers no animation controller, so GeckoLib never reads this file.
+         */
+        @Override
+        public Identifier getAnimationResource(M machine) {
+            return this.look.model();
+        }
+    }
+}

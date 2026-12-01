@@ -73,6 +73,17 @@ Notes:
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 - `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` set the power draw of the lab machines on the shared machine framework (F1.10). A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. A faster chip or bulb tier draws base draw × speed × factor, rounded to whole FE, where the speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. An idle machine draws nothing. No lab machine is on the framework yet (each moves in its own package, F1.3 to F1.8), so the two keys have no effect in game yet.
 
+## `config/projectnublar-client.toml`
+
+| Key | Default | Type | Section 11 ref | Added by |
+| --- | --- | --- | --- | --- |
+| `machines.renderer_view_distance` | `48` | int, 16..128 | 11.8 | F1.10 |
+
+Notes:
+
+- The client file is a CLIENT config. Only the physical client loads it, at game start. A dedicated server does not make or read it. Each player sets their own value, and the server does not send it.
+- `machines.renderer_view_distance` is how far away, in blocks from the machine's centre, a working lab machine on the shared machine framework is drawn. A working machine farther away is not drawn. An idle machine draws as a normal block at any distance. A lower value costs less frame time where many machines work. The game reads the value each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the key has no effect in game yet.
+
 ## For server owners
 
 ### How far the server sends dinosaurs
