@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
@@ -46,6 +48,7 @@ import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -67,6 +70,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -408,6 +412,12 @@ public final class FossilGameTests {
         entity.playerTouch(player);
         helper.assertTrue(!entity.isRemoved() && ItemStack.matches(entity.getItem(), fossil),
                 "Collected a fossil during its pickup delay");
+        entity.setPickUpDelay(-1);
+        entity.playerTouch(player);
+        helper.assertTrue(!entity.isRemoved() && ItemStack.matches(entity.getItem(), fossil)
+                        && hasContents(player.getMainHandItem(), List.of())
+                        && player.getInventory().countItem(fossil.getItem()) == 0,
+                "Collected a fossil with pickup delay -1");
         entity.setNoPickUpDelay();
         entity.setTarget(helper.makeMockPlayer(GameType.SURVIVAL).getUUID());
         entity.playerTouch(player);
@@ -432,7 +442,23 @@ public final class FossilGameTests {
     /** Checks a full pouch passes a fossil to the normal inventory. */
     public static void aFullPouchSendsTheRestToTheInventory(GameTestHelper helper) {
         var full = pouchSkulls(64, BiomeGroup.DESERT);
-        var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var level = helper.getLevel();
+        var player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "pickup-test"), ClientInformation.createDefault()) {
+            private int takePackets;
+
+            @Override
+            public GameType gameMode() {
+                return GameType.SURVIVAL;
+            }
+
+            @Override
+            public void take(Entity entity, int amount) {
+                takePackets++;
+                super.take(entity, amount);
+            }
+        };
+        GameType.SURVIVAL.updatePlayerAbilities(player.getAbilities());
         var pouch = new ItemStack(ItemInit.FOSSIL_POUCH.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, pouch);
         for (int i = 0; i < FossilPouchItem.SLOTS; i++) {
@@ -462,7 +488,10 @@ public final class FossilGameTests {
         slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(63));
         pouch.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
         split = pickupEntity(player, amber.copy());
+        int beforeSplit = player.takePackets;
         split.playerTouch(player);
+        helper.assertTrue(player.takePackets - beforeSplit == 1,
+                "Split pickup sent " + (player.takePackets - beforeSplit) + " take packets");
         slots.set(FossilPouchItem.SLOTS - 1, amber.copyWithCount(64));
         helper.assertTrue(split.isRemoved() && hasContents(pouch, slots)
                         && player.getInventory().countItem(amber.getItem()) == 2,
@@ -1145,6 +1174,14 @@ public final class FossilGameTests {
                         "Desert fossil vein crossed into the void at " + pos);
             }
         }
+        var plains = new Slab(helper, Biomes.PLAINS);
+        var destination = plains.center();
+        helper.assertTrue(BiomeGroup.of(level.getBiome(destination)) == BiomeGroup.PLAINS,
+                "Expected a plains destination");
+        // Inject an accepted desert origin to isolate the destination check.
+        helper.assertTrue(!plains.place(FossilForm.SINGLE_ORE, destination, BiomeGroup.DESERT,
+                        plains.table(100)) && level.getBlockState(destination).is(Blocks.STONE),
+                "Desert-only species placed a fossil in plains");
         helper.succeed();
     }
 

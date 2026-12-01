@@ -16,6 +16,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -42,6 +43,7 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void addReloadListeners(AddServerReloadListenersEvent event) {
         NeoForgePlatformHelper.serverReloadListeners().forEach(event::addListener);
+        event.addDependency(Constants.modLoc("fossil_sets"), Constants.modLoc("species"));
     }
 
     /**
@@ -98,7 +100,7 @@ public final class NeoForgeGameEvents {
         var entity = event.getItemEntity();
         var picked = entity.getItem();
         if (!FossilPouchItem.accepts(picked) || event.canPickup().isFalse()
-                || entity.hasPickUpDelay()) {
+                || entity.pickupDelay != 0) {
             return;
         }
         var player = event.getPlayer();
@@ -106,18 +108,23 @@ public final class NeoForgeGameEvents {
         if (target != null && !target.equals(player.getUUID())) {
             return;
         }
-        var item = picked.getItem();
+        var original = picked.copy();
         int moved = FossilPouchPickup.collect(player, picked);
         if (moved == 0) {
             return;
         }
-        player.take(entity, moved);
+        event.setCanPickup(TriState.FALSE);
+        // Inventory.add can fill a partial stack and still report false when items remain.
+        boolean inventoryAccepted = !picked.isEmpty() && player.getInventory().add(picked);
+        int collected = original.getCount() - picked.getCount();
+        EventHooks.fireItemPickupPost(entity, player, original);
+        player.take(entity, collected);
         if (picked.isEmpty()) {
-            event.setCanPickup(TriState.FALSE);
             entity.discard();
-            picked.setCount(moved);
+            picked.setCount(collected);
         }
-        player.awardStat(Stats.ITEM_PICKED_UP.get(item), moved);
+        player.awardStat(Stats.ITEM_PICKED_UP.get(original.getItem()),
+                inventoryAccepted ? collected : moved);
         player.onItemPickup(entity);
     }
 

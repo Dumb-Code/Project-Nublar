@@ -67,8 +67,8 @@ import org.jetbrains.annotations.Nullable;
  * as JSON, so this listener logs nothing for it and loads no built-in file because of it. Its
  * species takes another file for its entity type, or the fallback of {@link SpeciesRegistry}.
  *
- * <p>The listener reads no other listener's data, so the order in which a loader runs the
- * listeners does not matter. Vanilla scans the files on a worker thread and calls {@link #apply}
+ * <p>Both loaders order this listener after fossil sets so the joined table uses one load.
+ * Vanilla scans the files on a worker thread and calls {@link #apply}
  * on the thread that drives the load; {@link SpeciesRegistry#replace} is safe from any thread.
  */
 public final class SpeciesReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {

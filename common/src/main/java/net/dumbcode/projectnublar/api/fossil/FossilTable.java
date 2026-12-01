@@ -1,5 +1,8 @@
 package net.dumbcode.projectnublar.api.fossil;
 
+import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -84,12 +87,12 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
         return new FossilTable(species, bands, maxRarity);
     }
 
-    private static Map<BiomeGroup, Integer> biomePercent(SpeciesData.Fossil fossil) {
-        Map<BiomeGroup, Integer> percents = new EnumMap<>(BiomeGroup.class);
+    private static Object2IntMap<BiomeGroup> biomePercent(SpeciesData.Fossil fossil) {
+        var percents = new Object2IntArrayMap<BiomeGroup>();
         fossil.biomes().forEach((name, percent) -> {
             BiomeGroup group = BiomeGroup.byName(name);
             if (group != null) {
-                percents.put(group, percent);
+                percents.put(group, percent.intValue());
             }
         });
         return percents;
@@ -144,13 +147,20 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
      * @param amberWeight the relative weight for amber selection
      */
     public record Entry(Identifier species, Band depth, double periodRarity,
-                        Map<BiomeGroup, Integer> biomePercent, FossilSet set, double amberWeight) {
+                        Object2IntMap<BiomeGroup> biomePercent, FossilSet set, double amberWeight) {
         /** Retains an immutable biome map and requires the joined species data. */
         public Entry {
             Objects.requireNonNull(species);
             Objects.requireNonNull(depth);
-            biomePercent = Map.copyOf(biomePercent);
+            biomePercent = Object2IntMaps.unmodifiable(new Object2IntArrayMap<>(biomePercent));
             Objects.requireNonNull(set);
+        }
+
+        /** Creates an entry from biome percentages supplied as a regular map. */
+        public Entry(Identifier species, Band depth, double periodRarity,
+                     Map<BiomeGroup, Integer> biomePercent, FossilSet set, double amberWeight) {
+            this(species, depth, periodRarity, new Object2IntArrayMap<>(biomePercent),
+                    set, amberWeight);
         }
     }
 }

@@ -54,8 +54,8 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             return false;
         }
         var quality = VeinQuality.pick(random);
-        return quality != null && placeBlocks(level, random, origin, group, species, config,
-                size, quality);
+        return quality != null && placeBlocks(level, random, config,
+                new Vein(origin, group, species, size, quality));
     }
 
     private static @Nullable FossilTable.Entry pickAccepted(long seed, BlockPos origin,
@@ -65,7 +65,7 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
             return null;
         }
         double chance = FossilRarity.veinChance(species.periodRarity(), table.maxPeriodRarity(),
-                species.biomePercent().get(group));
+                species.biomePercent().getInt(group));
         return random.nextDouble() < chance ? species : null;
     }
 
@@ -88,17 +88,20 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         }
     }
 
-    private static boolean placeBlocks(WorldGenLevel level, RandomSource random, BlockPos origin,
-            BiomeGroup group, FossilTable.Entry species, FossilConfiguration config, int size,
-            VeinQuality quality) {
+    private record Vein(BlockPos origin, BiomeGroup group, FossilTable.Entry species, int size,
+                        VeinQuality quality) {}
+
+    private static boolean placeBlocks(WorldGenLevel level, RandomSource random,
+            FossilConfiguration config, Vein vein) {
         var form = config.form();
+        var species = vein.species();
         var set = species.set();
         int total = set.totalWeight();
         if (total <= 0) {
             return false;
         }
-        var positions = VeinShape.positions(origin, size, random);
-        var plan = form.skeleton() ? SkeletonPieces.plan(set, size,
+        var positions = VeinShape.positions(vein.origin(), vein.size(), random);
+        var plan = form.skeleton() ? SkeletonPieces.plan(set, vein.size(),
                 NublarConfig.fossilOverMaxChance(), random) : List.<FossilSet.Entry>of();
         int limit = form.skeleton() ? plan.size() : positions.size();
         float discard = config.discardChanceOnAirExposure();
@@ -115,13 +118,13 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
                 continue;
             }
             var destination = BiomeGroup.of(level.getBiome(pos));
-            if (destination == null || species.biomePercent().getOrDefault(destination, 0) <= 0) {
+            if (destination == null || species.biomePercent().getInt(destination) <= 0) {
                 continue;
             }
             var piece = form.skeleton() ? plan.get(i) : FossilRolls.pickWeighted(
                     random.nextInt(total), set.pieces(), FossilSet.Entry::weight);
             var state = FossilBlocks.state(species.species(), host, piece.piece(),
-                    quality.forBlock(form, random), group);
+                    vein.quality().forBlock(form, random), vein.group());
             if (state != null && (adjacent == null || random.nextFloat() >= discard
                     || !isAdjacentToAir(adjacent, pos))) {
                 placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);

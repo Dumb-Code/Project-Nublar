@@ -57,7 +57,6 @@ public final class FossilSetReloadListener extends SimpleJsonResourceReloadListe
     protected void apply(Map<Identifier, JsonElement> files, ResourceManager manager,
                          ProfilerFiller profiler) {
         sets = decodeAll(files, message -> Constants.LOG.error("{}", message));
-        rebuildTable();
     }
 
     /** Returns an immutable map of valid sets and sends one diagnostic per rejected file. */
@@ -87,7 +86,7 @@ public final class FossilSetReloadListener extends SimpleJsonResourceReloadListe
         return sets;
     }
 
-    /** Publishes a snapshot after either input changes on the server reload apply thread. */
+    /** Publishes the join when the species listener applies, after the fossil sets on both loaders. */
     static void rebuildTable() {
         if (!NublarConfig.COMMON_SPEC.isLoaded()) {
             FossilTable.publish(FossilTable.EMPTY);

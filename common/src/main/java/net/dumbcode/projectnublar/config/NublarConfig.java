@@ -357,9 +357,9 @@ public final class NublarConfig {
                     definePeriodRarity(builder, "jurassic", 2.8),
                     definePeriodRarity(builder, "cretaceous", 2.95));
             ores = Map.ofEntries(
-                    defineOre(builder, "single_ore", 0.2, 1),
-                    defineOre(builder, "small_cluster", 0.1, 4),
-                    defineOre(builder, "skeleton_cluster", 0.05, 15),
+                    defineOre(builder, "single_ore", 0.27, 1),
+                    defineOre(builder, "small_cluster", 0.134, 4),
+                    defineOre(builder, "skeleton_cluster", 0.067, 15),
                     defineOre(builder, "amber", 0.05, 3));
             builder.pop();
 
