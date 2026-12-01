@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:soundsplayonedgesonly",
+  "max_ticks": 320,
+  "structure": "projectnublar:herd_arena"
+}

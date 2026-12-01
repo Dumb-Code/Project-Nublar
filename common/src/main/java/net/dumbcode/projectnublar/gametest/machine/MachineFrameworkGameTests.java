@@ -110,7 +110,10 @@ import org.jetbrains.annotations.Nullable;
  * {@code halfpowerrunsathalfspeedandsyncsonedges} (5 + 220 ticks). The upgrade tests: 20 for
  * those that check in their first tick; 40 for {@code slotandrightclickgivethesametierandlook}
  * and {@code afasterchipdrawsmore}, which wait for the first working tick; 260 for
- * {@code takingtheupgradeoutreturnstobasetier} (about 2 + 200 ticks).
+ * {@code takingtheupgradeoutreturnstobasetier} (about 2 + 200 ticks). The fault tests: 20 for
+ * {@code faultbitshowsinthemenu}, which waits for the first rules check; 140 for
+ * {@code powerlosspuffssmokeandgoesdark} (about 10 + 20 + 30 + 2 + 20 ticks) and 320 for
+ * {@code soundsplayonedgesonly} (about 200 + 10 + 20 + 20 ticks).
  * <p>
  * {@link #assertUpdateTagRoundTrip} is public: each machine package checks its own block entity's
  * update tag with it.
@@ -187,6 +190,8 @@ public final class MachineFrameworkGameTests {
     private static final int CHIP_UPGRADE = TestMachine.CHIP_UPGRADE;
     /** The test machine's run time with a gold chip, tier 2. */
     private static final int GOLD_RUN_TIME_TICKS = TestMachineBlockEntity.TIER_2_RUN_TIME_TICKS;
+    /** The progress after which {@code soundsPlayOnEdgesOnly} watches the steady run. */
+    private static final int SOUND_WATCH_FROM_TICKS = 2;
 
     private MachineFrameworkGameTests() {
         throw new AssertionError("No instances");
@@ -1001,9 +1006,9 @@ public final class MachineFrameworkGameTests {
      * D434, IF5: every field that a renderer or a screen reads survives the update tag. The test
      * machine holds an iron chip and runs one cobblestone; at 80 progress ticks its buffer is
      * emptied, so {@code NO_POWER} is set and the run stops. A fresh block entity that loads the
-     * update tag gives the same {@code isActive}, {@code isPowered}, {@code issueMask}, tier of
-     * each upgrade slot and clock of each task. After a refill, while the run goes on, it does
-     * again.
+     * update tag gives the same {@code isActive}, {@code isPowered}, {@code issueMask},
+     * {@code isDark}, tier of each upgrade slot and clock of each task. After a refill, while the
+     * run goes on, it does again.
      */
     public static void updateTagRoundTripKeepsEveryRenderedField(GameTestHelper helper) {
         TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
@@ -1411,6 +1416,126 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * Acceptance, "a power loss puffs smoke and shows the dark model" (the flag; the look is the
+     * renderer's). A working machine with one cobblestone and 10 base draws in its buffer runs
+     * dry; until its power-stall grace ends it sends no puff and is not dark. At the
+     * {@code NO_POWER} edge it is dark and has sent 1 puff; 19 ticks later 2, and 20 ticks later 3
+     * ({@code POWER_LOSS_PUFFS}), and a fresh block entity loaded from its update tag is dark too.
+     * 10 ticks later there is still no fourth puff. After a refill the machine is not dark, has
+     * sent exactly one more puff, and its update tag agrees; 20 ticks later still no more.
+     */
+    public static void powerLossPuffsSmokeAndGoesDark(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int lossPuffs = MachineBlockEntity.POWER_LOSS_PUFFS;
+        int lastPuffTicks = (lossPuffs - 1) * MachineBlockEntity.PUFF_INTERVAL_TICKS;
+        machine.getEnergyStorage().setEnergy(EARLY_PROGRESS_TICKS * baseDraw(helper));
+        fillInput(machine, 1);
+        List<Function<MachineBlockEntity, Object>> readers = renderedFields(machine);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, EARLY_PROGRESS_TICKS))
+                .thenExecuteAfter(MachineBlockEntity.POWER_STALL_GRACE_TICKS - GRACE_MARGIN_TICKS,
+                        () -> assertFault(helper, machine, false, 0, "within the grace"))
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(),
+                        "the machine without power is not dark"))
+                .thenExecute(() -> assertFault(helper, machine, true, 1, "at the power loss"))
+                .thenExecuteAfter(lastPuffTicks - 1, () -> assertFault(helper, machine, true,
+                        lossPuffs - 1, (lastPuffTicks - 1) + " ticks after the power loss"))
+                .thenExecuteAfter(1, () -> {
+                    assertFault(helper, machine, true, lossPuffs,
+                            lastPuffTicks + " ticks after the power loss");
+                    TestMachineBlockEntity copy = freshCopy(machine);
+                    assertUpdateTagRoundTrip(helper, machine, copy, readers);
+                    helper.assertTrue(copy.isDark(), "the copy loaded from the update tag of the"
+                            + " machine without power is not dark");
+                })
+                .thenExecuteAfter(MachineBlockEntity.PUFF_INTERVAL_TICKS, () -> {
+                    assertFault(helper, machine, true, lossPuffs, "after the last loss puff");
+                    machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!machine.isDark(),
+                        "the refilled machine is still dark"))
+                .thenExecute(() -> {
+                    assertFault(helper, machine, false, lossPuffs + 1, "when the power is back");
+                    assertUpdateTagRoundTrip(helper, machine, freshCopy(machine), readers);
+                })
+                .thenExecuteAfter(2 * MachineBlockEntity.PUFF_INTERVAL_TICKS,
+                        () -> assertFault(helper, machine, false, lossPuffs + 1,
+                                "while the refilled machine works"))
+                .thenSucceed();
+    }
+
+    /**
+     * Acceptance, "a machine plays a start event on the work edge ... no sound packet goes out
+     * while state is steady". One full 200-tick run with a full buffer: at progress 2 the start
+     * sound has played once; at progress 199 still once, and no other sound has played; after
+     * the run the finished sound has played once. Then a power loss: once the machine has
+     * stopped, 10 base draws and one more cobblestone start a second run (start 2), which runs
+     * dry; at the {@code NO_POWER} edge the power-down sound has played once, and 20 ticks later
+     * still once. (A cobblestone put in before the machine stops would continue the work with no
+     * new start sound.)
+     */
+    public static void soundsPlayOnEdgesOnly(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        int draw = baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertProgress(helper, machine, SOUND_WATCH_FROM_TICKS))
+                .thenExecute(() -> assertSounds(helper, machine, 1, 0, 0,
+                        "at progress " + SOUND_WATCH_FROM_TICKS))
+                .thenWaitUntil(() -> assertProgress(helper, machine,
+                        TestMachineBlockEntity.BASE_RUN_TIME_TICKS - 1))
+                .thenExecute(() -> assertSounds(helper, machine, 1, 0, 0,
+                        "at progress " + (TestMachineBlockEntity.BASE_RUN_TIME_TICKS - 1)))
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecute(() -> assertSounds(helper, machine, 1, 1, 0, "after the run"))
+                .thenWaitUntil(() -> helper.assertTrue(!machine.isActive(),
+                        "the machine with no input still works"))
+                .thenExecute(() -> {
+                    assertSounds(helper, machine, 1, 1, 0, "when the machine stopped");
+                    machine.getEnergyStorage().setEnergy(EARLY_PROGRESS_TICKS * draw);
+                    fillInput(machine, 1);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(),
+                        "the machine without power is not dark"))
+                .thenExecute(() -> assertSounds(helper, machine, 2, 1, 1, "at the power loss"))
+                .thenExecuteAfter(2 * MachineBlockEntity.PUFF_INTERVAL_TICKS,
+                        () -> assertSounds(helper, machine, 2, 1, 1, "while the machine is dark"))
+                .thenSucceed();
+    }
+
+    /**
+     * The server half of "a fault bit shows its reason in the warning tab". A machine with 64
+     * stone in its output, one cobblestone and a full buffer, with a menu open: the menu's
+     * {@code DATA_ISSUES} slot gets the {@code OUTPUT_FULL} bit, and {@code MachineIssue.top} of
+     * it is {@code OUTPUT_FULL}.
+     */
+    public static void faultBitShowsInTheMenu(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        TestMachineBlockEntity machine = assemble(helper, master);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        machine.setItem(TestMachine.SLOT_OUTPUT, new ItemStack(Items.STONE, 64));
+        fillInput(machine, 1);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        TestMachineMenu menu = assertMenuOpen(helper, player, machine);
+        int outputFull = 1 << MachineIssue.OUTPUT_FULL.bit();
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(
+                        (menu.data(MachineMenu.DATA_ISSUES) & outputFull) != 0,
+                        "the issues data slot " + menu.data(MachineMenu.DATA_ISSUES)
+                                + " has no OUTPUT_FULL bit"))
+                .thenExecute(() -> helper.assertValueEqual(
+                        MachineIssue.top(menu.data(MachineMenu.DATA_ISSUES)),
+                        MachineIssue.OUTPUT_FULL, "the top issue of the issues data slot"))
+                .thenSucceed();
+    }
+
+    /**
      * Checks that every field a client draws or shows survives the update tag. It writes
      * {@code filled.getUpdateTag}, loads it into {@code fresh} the way a client loads a block
      * entity packet ({@code loadWithComponents}), and fails the test when a reader gives another
@@ -1442,8 +1567,8 @@ public final class MachineFrameworkGameTests {
 
     /**
      * Returns the test machine's readers for {@link #assertUpdateTagRoundTrip}:
-     * {@code isActive}, {@code isPowered}, {@code issueMask}, the tier of each upgrade slot and
-     * the clock of each task.
+     * {@code isActive}, {@code isPowered}, {@code issueMask}, {@code isDark}, the tier of each
+     * upgrade slot and the clock of each task.
      */
     private static List<Function<MachineBlockEntity, Object>> renderedFields(
             TestMachineBlockEntity machine) {
@@ -1451,6 +1576,7 @@ public final class MachineFrameworkGameTests {
         readers.add(MachineBlockEntity::isActive);
         readers.add(MachineBlockEntity::isPowered);
         readers.add(MachineBlockEntity::issueMask);
+        readers.add(MachineBlockEntity::isDark);
         for (int i = 0; i < machine.definition().upgrades().size(); i++) {
             int upgradeSlot = i;
             readers.add(loaded -> loaded.tier(upgradeSlot));
@@ -1529,6 +1655,25 @@ public final class MachineFrameworkGameTests {
             int expected) {
         helper.assertValueEqual(machine.tasks().getFirst().progressTicks(), expected,
                 "progress ticks of the test machine's task");
+    }
+
+    /** Checks the dark flag and the puffs that the test machine has sent. */
+    private static void assertFault(GameTestHelper helper, TestMachineBlockEntity machine,
+            boolean dark, int puffs, String when) {
+        helper.assertTrue(machine.isDark() == dark, "the machine is " + (dark ? "not " : "")
+                + "dark " + when);
+        helper.assertValueEqual(machine.puffs(), puffs, "fault smoke puffs " + when);
+    }
+
+    /** Checks how many times the test machine played each of its state sounds. */
+    private static void assertSounds(GameTestHelper helper, TestMachineBlockEntity machine,
+            int start, int finished, int powerDown, String when) {
+        helper.assertTrue(machine.startSounds() == start
+                        && machine.finishedSounds() == finished
+                        && machine.powerDownSounds() == powerDown,
+                "sounds " + when + ": start " + machine.startSounds() + ", finished "
+                        + machine.finishedSounds() + ", power down " + machine.powerDownSounds()
+                        + "; expected " + start + ", " + finished + ", " + powerDown);
     }
 
     private static void assertIssue(GameTestHelper helper, TestMachineBlockEntity machine,

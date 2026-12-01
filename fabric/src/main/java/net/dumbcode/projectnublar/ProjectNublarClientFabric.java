@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -63,6 +64,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientRecipeSynchronizedEvent.EVENT.register((client, recipes) -> storeRecipes(recipes));
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
+        MachineClientHooks.register();
     }
 
     /**

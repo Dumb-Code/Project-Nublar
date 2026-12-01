@@ -4,6 +4,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -108,6 +109,7 @@ public final class NeoForgeClientEvents {
      * Queues the menu screens for the first client tick, before any menu can open (Fabric registers
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
+     * Last, it queues the machine framework's client hooks for the client thread.
      *
      * @param event the client setup event
      */
@@ -115,6 +117,7 @@ public final class NeoForgeClientEvents {
     public static void clientSetup(FMLClientSetupEvent event) {
         Minecraft.getInstance().execute(ClientRegistrationHolder::menuScreens);
         CommonClientClass.initClient();
+        event.enqueueWork(MachineClientHooks::register);
     }
 
     private NeoForgeClientEvents() {

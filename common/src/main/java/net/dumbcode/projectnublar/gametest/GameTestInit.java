@@ -169,6 +169,12 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::anOutageStopsTheMachineAfterTheGrace);
         TEST_FUNCTIONS.register("halfpowerrunsathalfspeedandsyncsonedges",
                 () -> MachineFrameworkGameTests::halfPowerRunsAtHalfSpeedAndSyncsOnEdges);
+        TEST_FUNCTIONS.register("powerlosspuffssmokeandgoesdark",
+                () -> MachineFrameworkGameTests::powerLossPuffsSmokeAndGoesDark);
+        TEST_FUNCTIONS.register("soundsplayonedgesonly",
+                () -> MachineFrameworkGameTests::soundsPlayOnEdgesOnly);
+        TEST_FUNCTIONS.register("faultbitshowsinthemenu",
+                () -> MachineFrameworkGameTests::faultBitShowsInTheMenu);
     }
 
     private GameTestInit() {

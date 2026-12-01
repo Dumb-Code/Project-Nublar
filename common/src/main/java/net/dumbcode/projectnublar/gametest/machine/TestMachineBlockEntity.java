@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest.machine;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.fluid.DefaultFluidTank;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
@@ -10,6 +11,8 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,6 +35,10 @@ import org.jetbrains.annotations.Nullable;
  * {@link MachineLookupCache}. Unlike a machine package, which shares one static cache among all
  * its machines, each test machine keeps its own, so that a GameTest counts the lookups of its own
  * machine only ({@link #lookupCalls}) while other tests run beside it.
+ * <p>
+ * It counts its fault smoke puffs and its state sounds by kind, so that a GameTest checks when
+ * they play ({@link #puffs}, {@link #startSounds}, {@link #finishedSounds},
+ * {@link #powerDownSounds}). The counters count on the server only.
  */
 public final class TestMachineBlockEntity extends MachineBlockEntity {
     /** The tank size in mB, a fixture value. */
@@ -55,6 +62,10 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     private final Function<Item, Item> recipeLookup = this::findRecipe;
     private int lookupCalls;
     private int upgradeChanges;
+    private int puffs;
+    private int startSounds;
+    private int finishedSounds;
+    private int powerDownSounds;
 
     /**
      * Makes the block entity; the test machine's block entity type calls this.
@@ -115,6 +126,46 @@ public final class TestMachineBlockEntity extends MachineBlockEntity {
     @Override
     protected void onUpgradeChanged(int upgradeSlot, int oldTier, int newTier) {
         this.upgradeChanges++;
+    }
+
+    /** Returns how many fault smoke puffs this machine sent. A GameTest reads it. */
+    public int puffs() {
+        return this.puffs;
+    }
+
+    /** Returns how many times this machine played its start sound. A GameTest reads it. */
+    public int startSounds() {
+        return this.startSounds;
+    }
+
+    /** Returns how many times this machine played its finished sound. A GameTest reads it. */
+    public int finishedSounds() {
+        return this.finishedSounds;
+    }
+
+    /** Returns how many times this machine played its power-down sound. A GameTest reads it. */
+    public int powerDownSounds() {
+        return this.powerDownSounds;
+    }
+
+    /** Sends the puff, then counts it. */
+    @Override
+    protected void puffSmoke(ServerLevel level) {
+        super.puffSmoke(level);
+        this.puffs++;
+    }
+
+    /** Plays the sound, then counts it by its kind in {@link TestMachine#SOUNDS}. */
+    @Override
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        super.playStateSound(event);
+        if (event == TestMachine.SOUNDS.start()) {
+            this.startSounds++;
+        } else if (event == TestMachine.SOUNDS.finished()) {
+            this.finishedSounds++;
+        } else if (event == TestMachine.SOUNDS.powerDown()) {
+            this.powerDownSounds++;
+        }
     }
 
     /** Returns the result of the item in slot 0, or null when the slot is empty or has none. */

@@ -8,6 +8,8 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -32,6 +34,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
@@ -101,6 +105,15 @@ import org.jetbrains.annotations.Nullable;
  * {@link #onUpgradeChanged} when the tier changes. Upgrade slots are numbered by their index in
  * {@code definition().upgrades()}, never by their layout slot.
  * <p>
+ * <b>Fault feedback and sounds.</b> They hang on the edges above, never on a steady tick. On
+ * the server: the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}), plays the
+ * definition's {@code powerDown} sound and puffs smoke {@link #POWER_LOSS_PUFFS} times, one each
+ * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back puffs once. The work edge
+ * plays the {@code start} sound, and each run that ends plays {@code finished}. Every sound goes
+ * through {@link #playStateSound}. On the client, the loop sound starts from the synced
+ * {@code ACTIVE} through the client sync listener ({@link #setClientSyncListener}), so this
+ * common class names no client class.
+ * <p>
  * Game-thread only, as every block entity.
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
@@ -125,6 +138,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public static final int SYNC_DELAY_TICKS = 2;
     /** The ticks that a machine keeps its working look ({@code ANIMATED}) after work stops. */
     public static final int ACTIVE_LOOK_TICKS = 60;
+    /** The smoke puffs of one power loss (backlog "Fault effect": 3 puffs over 20 ticks). */
+    public static final int POWER_LOSS_PUFFS = 3;
+    /** The ticks between two smoke puffs of one power loss. */
+    public static final int PUFF_INTERVAL_TICKS = 10;
 
     /** The save key of the slot count, a frozen save contract. */
     private static final String SLOT_COUNT_TAG = "slot_count";
@@ -161,6 +178,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * depend on the look.
      */
     private static final int ANIMATED_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    /** The volume of a state sound: vanilla's neutral 1. */
+    private static final float STATE_SOUND_VOLUME = 1.0F;
+    /** The pitch of a state sound: vanilla's neutral 1. */
+    private static final float STATE_SOUND_PITCH = 1.0F;
+
+    /**
+     * What the client does after each sync ({@link #setClientSyncListener}); nothing until the
+     * client set-up sets it. Set and read on the client thread only.
+     */
+    private static Consumer<MachineBlockEntity> clientSyncListener = machine -> {
+    };
 
     private final MachineDefinition definition;
     private final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
@@ -174,6 +202,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private final RunClock[] clocks;
     /** The stacks of the slots that show in the world, as the last sync had them. */
     private final ItemStack[] shownStacks;
+    /** The fault smoke puffs still to come; server only. */
+    private final FaultSmoke faultSmoke = new FaultSmoke();
     private NonNullList<ItemStack> items;
     /** The tasks, made at the first {@link #tasks()} call; null until then. */
     private @Nullable List<MachineTask> tasks;
@@ -506,6 +536,79 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns true when the machine shows its dark model: its {@code NO_POWER} bit is set
+     * ({@link #issueMask}). On the client, the last synced bit.
+     */
+    public boolean isDark() {
+        return (this.issueMask & NO_POWER_BIT) != 0;
+    }
+
+    /**
+     * Returns how many smoke puffs of a power loss are due by a game time: none before the loss,
+     * one at the loss, then one more each {@link #PUFF_INTERVAL_TICKS}, at most
+     * {@link #POWER_LOSS_PUFFS}; never fewer than {@code puffsDone}. The caller sends the
+     * difference to {@code puffsDone} and keeps the result as its new count.
+     *
+     * @param gameTime    the game time now
+     * @param powerLostAt the game time of the power loss
+     * @param puffsDone   the puffs of this loss that have gone out
+     * @return the puffs that have gone out once the due ones are sent
+     */
+    static int puffsDue(long gameTime, long powerLostAt, int puffsDone) {
+        if (gameTime < powerLostAt) {
+            return puffsDone;
+        }
+        long sinceLoss = (gameTime - powerLostAt) / PUFF_INTERVAL_TICKS + 1;
+        return Math.max(puffsDone, (int) Math.min(POWER_LOSS_PUFFS, sinceLoss));
+    }
+
+    /**
+     * Sends one fault smoke puff: one {@code sendParticles} of vanilla large smoke, centred over
+     * the machine's footprint just above its top row (G11). The work loop calls it on the server
+     * at each puff that {@link #puffsDue} gives, and once when the power is back. A subclass may
+     * add to it and call {@code super}.
+     *
+     * @param level the machine's level
+     */
+    protected void puffSmoke(ServerLevel level) {
+        BlockState state = getBlockState();
+        if (state.getBlock() instanceof MachineBlock machine) {
+            FaultSmoke.send(level, machine, this.worldPosition,
+                    state.getValue(MachineBlock.FACING));
+        }
+    }
+
+    /**
+     * Plays one of the definition's state sounds ({@link MachineDefinition#sounds}) at the
+     * master, to the players near it: one {@code level.playSound(null, ...)} in
+     * {@code SoundSource.BLOCKS}. The work loop calls it on the server on an edge only: the
+     * {@code start} sound when the machine starts to work, {@code finished} when a run ends, and
+     * {@code powerDown} when {@code NO_POWER} is set. A subclass may count or add to it and call
+     * {@code super}.
+     *
+     * @param event the sound; null plays nothing, as does a call on the client or outside a level
+     */
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        if (event == null || this.level == null || this.level.isClientSide()) {
+            return;
+        }
+        this.level.playSound(null, this.worldPosition, event.get(), SoundSource.BLOCKS,
+                STATE_SOUND_VOLUME, STATE_SOUND_PITCH);
+    }
+
+    /**
+     * Sets what the client does after each sync of any machine: the base calls the listener on
+     * the client, with the block entity, once the update tag is read ({@link #readSync}). The
+     * client set-up sets it, so this common class names no client class. Call it on the client
+     * thread.
+     *
+     * @param listener what to do after a sync
+     */
+    public static void setClientSyncListener(Consumer<MachineBlockEntity> listener) {
+        clientSyncListener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
      * Returns the clock of a task's run: on the server, the clock that the next sync sends; on the
      * client, the last synced clock. A task that has not run since the machine loaded has a
      * stopped clock at its saved progress.
@@ -796,6 +899,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             boolean runEnded = paid && task.running() && task.advance();
             if (runEnded) {
                 markRulesDirty();
+                playStateSound(this.definition.sounds().finished());
             }
             updateClock(i, task, this.working && task.running(), runEnded, now);
         }
@@ -861,10 +965,31 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void setIssueMask(int mask) {
-        if (mask != this.issueMask) {
-            this.issueMask = mask;
-            markSyncDirty();
+        if (mask == this.issueMask) {
+            return;
         }
+        boolean wasDark = isDark();
+        this.issueMask = mask;
+        markSyncDirty();
+        if (isDark() != wasDark) {
+            darkChanged();
+        }
+    }
+
+    /**
+     * Acts on an edge of {@code NO_POWER}: to set, it starts the loss puffs and plays the
+     * {@code powerDown} sound; to clear (the power is back, or no task can run any more), it asks
+     * for the one puff of the power back. The work loop sends the puffs ({@link #puffSmoke}).
+     */
+    private void darkChanged() {
+        if (!isDark()) {
+            this.faultSmoke.powerBack();
+            return;
+        }
+        if (this.level != null) {
+            this.faultSmoke.powerLost(this.level.getGameTime());
+        }
+        playStateSound(this.definition.sounds().powerDown());
     }
 
     /**
@@ -886,14 +1011,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Sets the flags from this tick, then the master's {@code ANIMATED}, then sends a sync that is
-     * due. An {@code ANIMATED} change is a block change, which sends the update tag with it, so
-     * it also sends a pending sync early.
+     * Sets the flags from this tick (the work edge plays the {@code start} sound), then the
+     * master's {@code ANIMATED}, then sends a sync that is due and the smoke puffs that are due.
+     * An {@code ANIMATED} change is a block change, which sends the update tag with it, so it also
+     * sends a pending sync early.
      */
     private void updateEdges(Level level, long now) {
         boolean working = this.working;
         int newFlags = (working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
         if (newFlags != this.flags) {
+            if ((newFlags & ~this.flags & FLAG_ACTIVE) != 0) {
+                playStateSound(this.definition.sounds().start());
+            }
             this.flags = newFlags;
             markSyncDirty();
         }
@@ -908,8 +1037,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             countSync();
             level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
-        // The next tick must run for a sync that is not due yet or for the end of the look.
-        this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working);
+        sendDuePuffs(level, now);
+        // The next tick must run for a sync that is not due yet, for the end of the look or for
+        // a puff still to come.
+        this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working)
+                || this.faultSmoke.pending();
+    }
+
+    /** Sends the fault smoke puffs that are due now ({@link #puffSmoke}). */
+    private void sendDuePuffs(Level level, long now) {
+        if (!this.faultSmoke.pending() || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        for (int puffs = this.faultSmoke.takeDue(now); puffs > 0; puffs--) {
+            puffSmoke(serverLevel);
+        }
     }
 
     private void countSync() {
@@ -1042,7 +1184,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Reads an update tag through {@link #readSync}, or a save. From a save it reads the slots at
+     * Reads an update tag through {@link #readSync}, then, on the client, calls the client sync
+     * listener ({@link #setClientSyncListener}); or reads a save. From a save it reads the slots at
      * their saved count and fits them to the layout (one warning when the counts differ), the
      * stored energy (cut to the buffer size), the progress of each task, then the subclass's data
      * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
@@ -1055,6 +1198,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         ValueInput sync = input.child(SYNC_TAG).orElse(null);
         if (sync != null) {
             readSync(sync);
+            if (this.level != null && this.level.isClientSide()) {
+                clientSyncListener.accept(this);
+            }
             return;
         }
         super.loadAdditional(input);

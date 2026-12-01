@@ -2,11 +2,13 @@ package net.dumbcode.projectnublar.gametest.machine;
 
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.MachineSounds;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.shapes.Shapes;
 
@@ -15,8 +17,9 @@ import net.minecraft.world.phys.shapes.Shapes;
  * 2 rows, 1 column and 1 deep; the {@code base} part on the master cell and the {@code top} part
  * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
  * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
- * 4,000 FE. One task ({@code TestMachineBlockEntity}). These are fixture values, not game balance;
- * the slot positions are the vanilla furnace's.
+ * 4,000 FE. One task ({@code TestMachineBlockEntity}). Vanilla click sounds stand for its work
+ * sounds. These are fixture values, not game balance; the slot positions are the vanilla
+ * furnace's.
  * <p>
  * Nothing here touches a registry when the class loads, so unit tests can read the layout.
  */
@@ -49,6 +52,16 @@ public final class TestMachine {
             new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
 
     /**
+     * The work sounds: four vanilla clicks, fixture values (T7). Each is its own supplier, so the
+     * test machine tells them apart by identity. A supplier reads its event only when it plays.
+     */
+    public static final MachineSounds SOUNDS = new MachineSounds(
+            () -> SoundEvents.STONE_BUTTON_CLICK_ON,
+            () -> SoundEvents.UI_BUTTON_CLICK.value(),
+            () -> SoundEvents.LEVER_CLICK,
+            () -> SoundEvents.STONE_BUTTON_CLICK_OFF);
+
+    /**
      * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
      * only its own kind of upgrade.
      */
@@ -73,6 +86,7 @@ public final class TestMachine {
             .upgrade(TANK_SLOT)
             .energyCapacityFe(ENERGY_CAPACITY_FE)
             .tasks(1)
+            .sounds(SOUNDS)
             .build();
 
     private TestMachine() {
