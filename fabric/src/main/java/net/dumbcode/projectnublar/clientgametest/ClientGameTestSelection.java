@@ -22,17 +22,15 @@ final class ClientGameTestSelection {
     }
 
     /**
-     * Returns whether {@code testClass} runs: always when the property is blank or unset, else
-     * when one of its comma-separated names is the simple name of {@code testClass}.
+     * Returns whether {@code testClass} runs. An unset or empty property runs every test.
+     * Otherwise, the test runs when the selection includes its simple class name.
      *
-     * @throws IllegalArgumentException when a non-blank name in the property is not the simple
-     *                                  class name of one of this mod's client GameTest
-     *                                  entrypoints; the run fails instead of passing with every
-     *                                  test skipped
+     * @throws IllegalArgumentException when a non-empty selection has no names or names a test
+     *                                  outside this mod's client GameTest entrypoints
      */
     static boolean shouldRun(Class<?> testClass) {
         String selection = System.getProperty(PROPERTY, "");
-        if (selection.isBlank()) {
+        if (selection.isEmpty()) {
             return true;
         }
         String name = testClass.getSimpleName();
@@ -58,6 +56,11 @@ final class ClientGameTestSelection {
                         + " the client GameTests are " + registered);
             }
             names.add(name);
+        }
+        if (names.isEmpty()) {
+            throw new IllegalArgumentException("No client GameTest names in " + PROPERTY + "="
+                    + selection + " (NUBLAR_TESTS, -PclientGameTests). The client GameTests are "
+                    + registered);
         }
         return names;
     }

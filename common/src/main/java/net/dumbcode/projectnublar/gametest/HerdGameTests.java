@@ -49,11 +49,9 @@ import java.util.Map;
 
 /**
  * GameTests for herds (plan B18 and the herd movement redesign), for the size of an animal at
- * each growth stage and for the species stats an animal takes. The lead runs them one at a time
- * in a creative world started from {@code runClient}, except the tests below the list that run
- * only on the GameTest server. On the GameTest server each test has an
- * empty environment of its own ({@code ModGameTestProvider}), so it is its own batch
- * and runs alone, as on 1.20.1; 26.2 runs the tests of one environment together, 5 blocks apart, and
+ * each growth stage and for the species stats an animal takes. On the GameTest server each test
+ * has an empty environment of its own ({@code ModGameTestProvider}), so it is its own batch and
+ * runs alone, as on 1.20.1. In 26.2, tests in one environment run together 5 blocks apart, so
  * neighbouring herds would merge. A test's animals stay in the world after it ends, so on the
  * GameTest server each herd test first removes the dinosaurs near its arena
  * ({@link #removeLeftoverDinosaurs}); in a normal world it removes nothing.
@@ -87,15 +85,20 @@ import java.util.Map;
  * <li>{@code eatstopswithoutadiet}</li>
  * <li>{@code eatleavesfoodoutsideitsdiet}</li>
  * </ul>
- * These tests run only on the GameTest server and, with {@code /test run} in a normal world, fail
- * at once and change nothing: the tests that set the world's clock
- * ({@link #requireClockChangeAllowed}: {@code grazingherdholdshardminimum},
- * {@code grazingmembersstayput}, {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
+ * Guarded tests refuse to run outside the GameTest server, including in a {@code runClient}
+ * world. They fail before changing that world.
+ * <ul>
+ * <li>The clock guard ({@link #requireClockChangeAllowed}) covers
+ * {@code grazingherdholdshardminimum}, {@code grazingmembersstayput},
+ * {@code smallleadermoveskeepgraze}, {@code stackedmembersseparate},
  * {@code herdtravelsalongtrail}, {@code herdcrossesforest}, {@code herdpassescorridor},
- * {@code memberneverenterslowgap}, {@code herdskirtswater}, {@code summoneddinosaurlivespastdawn},
- * {@code summoneddinosaurlivespastdawnafteralateclock}), the two tests beside a leftover herd
- * ({@link LeftoverDinosaurCleanup}) and the three tests that replace the species records
- * ({@link SpeciesRecordSwap}).
+ * {@code memberneverenterslowgap}, {@code herdskirtswater}, {@code summoneddinosaurlivespastdawn}
+ * and {@code summoneddinosaurlivespastdawnafteralateclock}.</li>
+ * <li>{@link LeftoverDinosaurCleanup} guards {@code deadmemberleavesitsherdbesidealeftoverherd}
+ * and {@code twentyformoneherdbesidealeftoverherd}.</li>
+ * <li>{@link SpeciesRecordSwap} guards {@code specieschangereachesalivinganimal},
+ * {@code aspecieswithnorecordusesthefallback} and {@code eatstopswithoutadiet}.</li>
+ * </ul>
  * The arenas {@code herd_track}, {@code herd_forest}, {@code herd_shore}, {@code herd_corridor} and
  * {@code herd_lowgap} come from {@code tools/gametest-templates/make_templates.py}. {@code herd_arena} (the
  * 24 x 24 formation arena) does not come from that script. Every herd test first checks that its animals stand

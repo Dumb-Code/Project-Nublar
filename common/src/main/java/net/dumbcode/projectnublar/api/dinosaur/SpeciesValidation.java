@@ -25,9 +25,9 @@ public final class SpeciesValidation {
     /** A key that starts with this is a note, such as {@code _basis}, not a field. */
     private static final String NOTE_PREFIX = "_";
     /**
-     * The loaders' load-condition keys at the root of a data file. The loader reads them and the
-     * codec skips them. A file whose conditions are met reaches the listener with Fabric's key
-     * still in it (NeoForge removes its own key), and neither loader removes the other's key.
+     * The loaders' load-condition keys at the root of a data file. Each loader reads its own
+     * key and ignores the other. The species codec skips both keys. When a file's conditions
+     * are met, Fabric leaves its key in the file and NeoForge removes its own key.
      */
     private static final Set<String> LOAD_CONDITION_KEYS =
             Set.of("fabric:load_conditions", "neoforge:conditions");
@@ -46,8 +46,8 @@ public final class SpeciesValidation {
     private static final double WEIGHT_SUM_TOLERANCE = 0.001;
     private static final double MAX_WEIGHT = 1;
     /**
-     * The highest eat or drink rate per day. A safety ceiling, not a balance value: each dawn
-     * {@code Dinosaur.processNewDay} adds one schedule entry per unit of rate for every animal.
+     * The safety ceiling for a species' daily eat and drink rates. It bounds each animal's
+     * hunger and thirst ticks per day, including one tick of each at day rollover.
      */
     private static final double MAX_RATE_PER_DAY = 100;
     private static final String RATE_RULE = "above 0 and at most " + MAX_RATE_PER_DAY
@@ -68,9 +68,9 @@ public final class SpeciesValidation {
      * records. A key is named by its path: {@code stats.max_helth},
      * {@code group.dominance_weights.rank}, or with the list index counted from 0,
      * {@code behaviour.sleep_windows[1].nap}. A key that starts with {@code _} is a note and never
-     * counts, at any level. A loader's load-condition key at the root,
-     * {@code fabric:load_conditions} or {@code neoforge:conditions}, never counts: the loader
-     * reads it, not the codec. The keys of the free-form maps {@code fossil.biomes} and
+     * counts, at any level. Both root load-condition keys are allowed. Fabric reads only
+     * {@code fabric:load_conditions}, and NeoForge reads only {@code neoforge:conditions}.
+     * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes} and
      * {@code diet.prey_preferences} are data, not checked. The known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
      * cannot drift from them.

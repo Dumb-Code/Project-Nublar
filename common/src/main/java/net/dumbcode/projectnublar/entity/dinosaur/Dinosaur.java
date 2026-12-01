@@ -209,8 +209,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Save keys of {@link #hungerSchedule} and {@link #thirstSchedule}: the times of day, in
      * ticks, of the hunger and thirst ticks left today, so after a load on the same day the animal
-     * gets hungry and thirsty at the same times. Written always, also when empty. A missing list,
-     * or one that {@link #NEED_TIMES_CODEC} refuses, loads as empty.
+     * gets hungry and thirsty at the same times. Written always, also when empty.
+     * {@link #readNeedTimes} skips non-number entries and keeps the decoded times if they pass
+     * validation. A missing list or one with no usable decode result loads as empty.
      */
     private static final String HUNGER_TIMES_KEY = "hunger_times";
     private static final String THIRST_TIMES_KEY = "thirst_times";
@@ -231,9 +232,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** {@link #loadedDaysWithoutFood} or {@link #loadedDaysWithoutWater} with no count loaded. */
     private static final int NO_COUNT = -1;
     /**
-     * Codec of {@link #HUNGER_TIMES_KEY} and {@link #THIRST_TIMES_KEY}: a list of at most
-     * {@link #MAX_NEED_TIMES} times of day, each from 0 to {@link #DAY_LENGTH} - 1. It refuses a
-     * longer list, or one with a time outside a day, as a whole: such a list gives no times.
+     * Codec of {@link #HUNGER_TIMES_KEY} and {@link #THIRST_TIMES_KEY}. Validation rejects all
+     * decoded times if there are more than {@link #MAX_NEED_TIMES} or if any time is outside
+     * 0 to {@link #DAY_LENGTH} - 1.
      */
     private static final Codec<List<Long>> NEED_TIMES_CODEC =
             Codec.LONG.listOf().validate(Dinosaur::checkNeedTimes);
@@ -890,8 +891,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Replaces the content of {@code times} with the list under {@code key}: empty when the key
-     * is missing or {@link #NEED_TIMES_CODEC} refuses the list.
+     * Replaces the content of {@code times} with the decoded list under {@code key}. A non-number
+     * entry produces a decode problem, and the reader returns the remaining times if they pass
+     * {@link #NEED_TIMES_CODEC} validation. The list stays empty if the key is missing or the
+     * reader returns no result.
      */
     private static void readNeedTimes(ValueInput input, String key, List<Long> times) {
         times.clear();
@@ -1443,11 +1446,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Day rollover: bumps the days-without-food/water counters, resets the daily memories,
      * applies one hunger/thirst tick, and rolls a fresh random hunger/thirst schedule inside the
-     * species' active hours. The new schedule replaces any times left from an earlier day, as a
-     * save loaded on a later day holds them; an animal that ticked all day used its times before
-     * dawn. Only the new times still ahead of the time of day are kept, so an animal whose new
-     * day runs late in the day (the first tick after a summon or a hatch, or a load on a later
-     * day) gets the day's remaining ticks, not its earlier ones at once. An animal that dies of
+     * species' active hours. The new schedule replaces any times left from an earlier day, such
+     * as those saved before dawn or those a nocturnal animal misses when sleep skips the night.
+     * Missed times give no need ticks. Only new times at or after the current time of day are
+     * kept, so an animal whose new day runs late (the first tick after a summon or a hatch, or
+     * a load on a later day) gets only the day's remaining ticks. An animal that dies of
      * thirst or hunger here gets no further step: no hunger tick after a thirst death, and no new
      * times (the lead's decision D466).
      */

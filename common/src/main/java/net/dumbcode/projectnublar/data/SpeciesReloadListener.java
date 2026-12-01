@@ -174,8 +174,8 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
     /**
      * Returns the JSON of the mod's built-in species file with the id {@code fileId}:
      * {@code /data/<namespace>/species/<path>.json} on the mod's class path. Empty when the
-     * namespace is not {@link Constants#MODID}, when there is no such file, and when the file is
-     * not valid JSON (logged as an error: the mod jar is broken).
+     * namespace is not {@link Constants#MODID}, when there is no such file, or when opening or
+     * parsing the file fails. A read or parse failure is logged as an error.
      *
      * @param fileId the file id of a species file
      * @return the parsed JSON, or empty
@@ -193,7 +193,7 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 return Optional.of(StrictJsonParser.parse(reader));
             }
-        } catch (IOException | JsonParseException e) {
+        } catch (IOException | IllegalArgumentException | JsonParseException e) {
             Constants.LOG.error("Could not read the mod's built-in species file {}", path, e);
             return Optional.empty();
         }
