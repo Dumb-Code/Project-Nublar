@@ -132,9 +132,10 @@ public class MachinePartBlock extends BaseEntityBlock {
 
     /**
      * Returns true when this cell's master is gone for good, so the cell may remove itself: the
-     * cell index is outside the footprint, or the master cell is loaded and holds no master of
-     * this machine with the same facing. A master cell in a chunk that is not loaded is not gone
-     * (the master may stand there): this returns false. It never loads a chunk.
+     * cell index is outside the footprint, the master cell is outside the world's bounds (a
+     * command can place such a cell), or the master cell is loaded and holds no master of this
+     * machine with the same facing. A master cell in a chunk that is not loaded is not gone (the
+     * master may stand there): this returns false. It never loads a chunk.
      *
      * @param level the level, or any block getter
      * @param pos   the cell's position
@@ -146,6 +147,9 @@ public class MachinePartBlock extends BaseEntityBlock {
             return true;
         }
         BlockPos masterPos = masterPos(state, pos);
+        if (level instanceof Level world && !world.isInValidBounds(masterPos)) {
+            return true;
+        }
         return isLoaded(level, masterPos) && !holdsMaster(level.getBlockState(masterPos), state);
     }
 
@@ -285,7 +289,11 @@ public class MachinePartBlock extends BaseEntityBlock {
         return master == null ? List.of() : master.getDrops(params);
     }
 
-    /** Removes the master after this cell is removed; the master then removes the other cells. */
+    /**
+     * Removes the master after this cell is removed; the master then removes the other cells. A
+     * master in a chunk that is not loaded stays; it finds this cell gone when its block entity
+     * loads ({@code MachineBlock.checkPartCells}).
+     */
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
             boolean movedByPiston) {

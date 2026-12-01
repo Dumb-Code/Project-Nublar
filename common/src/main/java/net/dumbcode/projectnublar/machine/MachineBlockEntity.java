@@ -77,27 +77,32 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>Work loop.</b> The machine's jobs are its {@link MachineTask}s ({@link #createTasks}). The
  * server ticks the master ({@link #serverTick}): it checks the rules (each task's
- * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change or a power
- * event ({@link #markRulesDirty}), and it returns at once when nothing is dirty, no task runs and
- * no sync or look change is pending, so an idle machine costs three field reads per tick. While a
- * task runs, each tick takes {@link #powerDraw} from the buffer and advances every running task by
- * one tick; a tick that the buffer cannot pay advances nothing. The machine starts to work at its
- * first paid tick and stops when no task can run, or when it has had
- * {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a row; then it sets {@code NO_POWER}, and the
- * runs keep their progress. So a supply below the draw slows the work and flips nothing.
+ * {@code canRun}, then {@link #findIssues}) only after a slot change, a tier change, a change of
+ * the placed parts, a power event ({@link #markRulesDirty}) or a data reload, and it returns at
+ * once when nothing is dirty, no task runs and no sync or look change is pending, so an idle
+ * machine costs a few field reads per tick. Only a finished machine runs a task: an unfinished
+ * one takes items and energy from outside but does no work. While a task runs, each tick takes
+ * {@link #powerDraw} from the buffer and advances every running task by one tick; a tick that the
+ * buffer cannot pay advances nothing. The machine starts to work at its first paid tick and stops
+ * when no task can run, or when it has had {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a
+ * row; then it sets {@code NO_POWER}, and the runs keep their progress. So a supply below the
+ * draw slows the work and flips nothing. At its first tick after it is made or loaded, the master
+ * also checks that every part cell stands, so a cell removed while the master's chunk was not
+ * loaded removes the machine by the break rule.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
- * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works and for
- * {@link #ACTIVE_LOOK_TICKS} after its work stops; the block entity renderer draws it then, and
- * the block model at all other times. The update tag ({@link #writeSync}) holds the flags
- * ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue mask, the upgrade tiers and one
- * {@link RunClock} per task, and no save data. The server sends it only on an edge: work starts or
- * stops, a run ends or changes its run time, the power flag, an issue or a tier changes, or a slot
- * that shows in the world ({@link #slotShowsInWorld}) changes. The changes of
- * {@link #SYNC_DELAY_TICKS} ticks go out as one block update ({@link #markSyncDirty}). The client
- * works out the progress from the clock and its game time ({@link #progressFraction}). An open
- * menu gets the values that its screen shows through {@link #menuData}. The server decides every
- * edge from the values it reads, never from a count of change callbacks.
+ * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
+ * is dark ({@code NO_POWER}) and for {@link #ACTIVE_LOOK_TICKS} after its work stops; the block
+ * entity renderer draws it then, and the block model at all other times. The update tag
+ * ({@link #writeSync}) holds the flags ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue
+ * mask, the upgrade tiers and one {@link RunClock} per task, and no save data. The server sends
+ * it only on an edge: work starts or stops, a run ends or changes its run time, a clock runs
+ * {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress, the power flag, an issue or a
+ * tier changes, or a slot that shows in the world ({@link #slotShowsInWorld}) changes. The
+ * changes of {@link #SYNC_DELAY_TICKS} ticks go out as one block update ({@link #markSyncDirty}).
+ * The client works out the progress from the clock and its game time ({@link #progressFraction}).
+ * An open menu gets the values that its screen shows through {@link #menuData}. The server
+ * decides every edge from the values it reads, never from a count of change callbacks.
  * <p>
  * <b>Upgrades.</b> Each {@link UpgradeSlot} of the definition holds one upgrade item, which a
  * player puts in through its menu slot or with a use on the machine ({@link #installUpgrade}).
@@ -108,11 +113,12 @@ import org.jetbrains.annotations.Nullable;
  * <b>Fault feedback and sounds.</b> They hang on the edges above, never on a steady tick. On
  * the server: the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}), plays the
  * definition's {@code powerDown} sound and puffs smoke {@link #POWER_LOSS_PUFFS} times, one each
- * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back puffs once. The work edge
- * plays the {@code start} sound, and each run that ends plays {@code finished}. Every sound goes
- * through {@link #playStateSound}. On the client, the loop sound starts from the synced
- * {@code ACTIVE} through the client sync listener ({@link #setClientSyncListener}), so this
- * common class names no client class.
+ * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back, when the machine works
+ * again, puffs once. The work edge plays the {@code start} sound, and each run that ends plays
+ * {@code finished}. The save keeps the work state and {@code NO_POWER}, so a load replays none of
+ * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
+ * starts from the synced {@code ACTIVE} through the client sync listener
+ * ({@link #setClientSyncListener}), so this common class names no client class.
  * <p>
  * <b>Hover box.</b> On the client, the machine gives its hover box lines
  * ({@link #addHoverLines}) from the synced fields only: name, state and installed upgrades.
@@ -125,8 +131,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
     /**
-     * The flag bit of a machine that works or whose buffer holds at least one tick of the base
-     * draw ({@link #isPowered}).
+     * The flag bit of a machine that works, or of an idle machine whose buffer holds at least one
+     * tick of the base draw ({@link #isPowered}).
      */
     public static final int FLAG_POWERED = 2;
     /**
@@ -139,6 +145,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public static final int POWER_STALL_GRACE_TICKS = 20;
     /** The most ticks between a sync-worthy change and the block update that sends it. */
     public static final int SYNC_DELAY_TICKS = 2;
+    /**
+     * The most ticks by which a running task's synced clock may run ahead of its counted
+     * progress before the server sends a new clock at the counted progress. Under a supply
+     * below the draw only the paid ticks add progress while the clock counts every tick, so the
+     * hover box and the status panel would run ahead of the menu's bar; with this limit they
+     * run ahead by at most one second and sync once per limit of lead, not on each tick. A
+     * technical default: one second.
+     */
+    public static final int CLOCK_LEAD_LIMIT_TICKS = 20;
     /**
      * The language key of a machine's progress text, "Working NN %"; its argument is a percent.
      * The hover box and the machine screen share it.
@@ -164,6 +179,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String ENERGY_TAG = "energy";
     /** The save key of the tasks' progress ticks, in task order, a frozen save contract. */
     private static final String PROGRESS_TAG = "task_progress";
+    /** The save key of the work state ({@link #isActive}), so a load sends no start edge. */
+    private static final String WORKING_TAG = "working";
+    /** The save key of {@code NO_POWER}, so a load sends no power-loss edge. */
+    private static final String NO_POWER_TAG = "no_power";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
     /** The sync key of the flags. */
@@ -228,6 +247,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private @Nullable List<MachineTask> tasks;
     /** True when the rules must be checked at the next tick; a new or loaded machine checks. */
     private boolean rulesDirty = true;
+    /**
+     * The data load count ({@code MachineLookupCache.dataLoadCount}) at the last rules check; a
+     * new count after a {@code /reload} makes the rules dirty once.
+     */
+    private int rulesDataLoad = MachineLookupCache.dataLoadCount();
+    /**
+     * True once the work loop has found every part cell in place since the block entity was
+     * made or loaded ({@code MachineBlock.checkPartCells}).
+     */
+    private boolean cellsChecked;
     /** The tasks whose last {@code canRun} check said yes. */
     private int runningTasks;
     /**
@@ -312,16 +341,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns true when the slot's layout entry lets the item in: the role is not extract only
-     * and the entry's {@code accepts} test passes. Hoppers and the loaders' item wrappers ask
-     * this for every insert; a player's slot asks the same ({@link MachineSlot#mayPlace}).
+     * Returns true when the slot's layout entry lets the item in ({@link SlotEntry#canInsert}):
+     * the role is not extract only and the entry's {@code accepts} test passes. Hoppers and the
+     * loaders' item wrappers ask this for every insert; a player's slot asks the same entry
+     * ({@link MachineSlot#mayPlace}).
      *
      * @return false for a slot outside the layout
      */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         SlotEntry entry = entry(slot);
-        return entry != null && !entry.role().extractOnly() && entry.accepts().test(stack);
+        return entry != null && entry.canInsert(stack);
     }
 
     /**
@@ -484,8 +514,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Makes the machine's tasks, in the order that the save lists them. The base calls it once,
-     * at the first {@link #tasks()} call and never from the constructor, so a subclass may make
-     * tasks that read its own fields.
+     * at the first {@link #tasks()} call and never from the constructor. That call can come while
+     * the block entity loads, before {@link #loadMachine} has read the subclass's saved fields,
+     * and on the client, where the status display and the hover box read the tasks' names. So a
+     * task reads the machine's fields when it is asked ({@code canRun}, {@code runTimeTicks}),
+     * never in its constructor, and making it must be safe on the client.
      *
      * @return the tasks, as many as the definition's {@code taskCount}; never null and with no
      *         null element
@@ -563,10 +596,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns true when the machine worked at the last tick that checked it, or its buffer held
-     * at least one tick of the base-tier draw ({@link #baseDraw}) then. A machine whose supply
-     * pays its draw as it comes in is powered, also with an empty buffer. On the client, the last
-     * synced flag.
+     * Returns true when the machine worked at the last tick that checked it, or, for a machine
+     * with no task to run ({@link #isIdle}), its buffer held at least one tick of the base-tier
+     * draw ({@link #baseDraw}) then. A machine whose supply pays its draw as it comes in is
+     * powered, also with an empty buffer. A machine with a task to run that does not work, which
+     * includes every machine with {@code NO_POWER}, is not powered, so the status panel's dot and
+     * its "No power" text agree. On the client, the last synced flag.
      */
     public boolean isPowered() {
         return (this.flags & FLAG_POWERED) != 0;
@@ -781,11 +816,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * ({@link #canPlaceItem}), the same test as its menu slot. The slot's old item goes back to
      * the player's inventory, or drops at the player when the inventory is full. The slot change
      * goes through {@code setItem}, so a tier change calls {@link #onUpgradeChanged}. On the
-     * client it changes nothing, so the client's use agrees with the server's.
+     * client it changes nothing, so the client's use agrees with the server's. On the server a
+     * locked machine that the player cannot open ({@code canOpen}) changes nothing either: the
+     * lock guards the upgrade slots as it guards the menu.
      *
      * @param player the player who uses the stack
      * @param hand   the hand that holds the stack
-     * @return true when an upgrade slot takes the stack; false, with no change, when none does
+     * @return true when an upgrade slot takes the stack, also when the lock refuses the player;
+     *         false, with no change, when no slot takes it
      */
     public boolean installUpgrade(Player player, InteractionHand hand) {
         return UpgradeInstaller.install(this, player, hand);
@@ -822,9 +860,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * {@link #baseDraw}, the task's base and current run times, and the run-cost factor
      * ({@code NublarConfig.runCostFactor}) of the highest tier among the upgrade slots whose kind
      * raises the run cost. The fastest task has the highest draw. With turbo on, both run times
-     * are the turbo time, so the draw is the base draw times the factor. Allocates nothing.
+     * are the turbo time, so the draw is the base draw times the factor. The draw is at most the
+     * buffer's size ({@code energyCapacityFe}), because a tick is paid from the buffer: a larger
+     * configured draw takes the whole full buffer per tick. Allocates nothing.
      *
-     * @return the draw, at least 0
+     * @return the draw, 0 to the buffer's size
      */
     public int powerDraw() {
         if (isIdle()) {
@@ -841,7 +881,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                         task.currentBaseRunTimeTicks(), task.currentRunTimeTicks(), factor));
             }
         }
-        return draw;
+        return Math.min(draw, this.energy.getCapacity());
     }
 
     /** Returns the highest tier among the upgrade slots whose kind raises the run cost. */
@@ -872,9 +912,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return this.energy.getEnergy() >= baseDraw();
     }
 
-    /** Returns the {@link #FLAG_POWERED} value now: the machine works or holds the base draw. */
+    /**
+     * Returns the {@link #FLAG_POWERED} value now: the machine works, or it is idle and holds the
+     * base draw. A stalled machine ({@code NO_POWER}) has a task to run, so it is not powered.
+     */
     private boolean powered() {
-        return this.working || holdsBaseDraw();
+        return this.working || (isIdle() && holdsBaseDraw());
     }
 
     /**
@@ -936,15 +979,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Takes the new block state, as vanilla does, and asks the next tick to check the edges: a
-     * placed part can finish the machine, which ends its unfinished look.
+     * placed part can finish the machine, which ends its unfinished look. A change of the parts
+     * mask also asks for a rules check, because only a finished machine runs its tasks: the last
+     * part starts a machine that its input and buffer already hold work for.
      */
     // Deprecated in 26.2, but the chunk still calls it on each state change of the master, also
     // the parts mask that the part-placing code sets.
     @SuppressWarnings("deprecation")
     @Override
     public void setBlockState(BlockState state) {
+        int partsBefore = partsMask();
         super.setBlockState(state);
         this.edgesPending = true;
+        if (partsMask() != partsBefore) {
+            markRulesDirty();
+        }
     }
 
     /**
@@ -953,18 +1002,29 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * time and the draw follow the tier) and calls {@link #onUpgradeChanged}.
      */
     private void refreshSyncedSlots() {
-        List<UpgradeSlot> upgrades = this.definition.upgrades();
-        for (int i = 0; i < upgrades.size(); i++) {
-            int tier = tierInSlot(upgrades.get(i));
+        for (int i = 0; i < this.tiers.length; i++) {
             int oldTier = this.tiers[i];
+            int tier = readTier(i);
             if (tier != oldTier) {
-                this.tiers[i] = tier;
                 markRulesDirty();
                 markSyncDirty();
                 onUpgradeChanged(i, oldTier, tier);
             }
         }
         refreshShownStacks();
+    }
+
+    /**
+     * Sets an upgrade slot's tier from the item in its layout slot ({@link #tierInSlot}), with no
+     * hook. A slot change ({@link #refreshSyncedSlots}) and a load both read the tiers here.
+     *
+     * @param upgradeSlot the index of the upgrade slot in {@code definition().upgrades()}
+     * @return the tier now
+     */
+    private int readTier(int upgradeSlot) {
+        int tier = tierInSlot(this.definition.upgrades().get(upgradeSlot));
+        this.tiers[upgradeSlot] = tier;
+        return tier;
     }
 
     /** Updates the copies of the slots that show in the world; a change marks the sync dirty. */
@@ -980,8 +1040,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Ticks the machine's work; the master block's server ticker calls it every tick. In order:
-     * when the rules are not dirty, no task runs and no edge is pending, it returns at once. When
-     * the rules are dirty, it asks each task's {@code canRun} and then {@link #findIssues}, once.
+     * at its first tick after the block entity is made or loaded, it checks that every part cell
+     * stands, and a machine with a cell gone (removed while this chunk was not loaded) is removed
+     * by the break rule. A data load ({@code /reload}) since the last rules check makes the rules
+     * dirty. When the rules are not dirty, no task runs and no edge is pending, it returns at
+     * once. When the rules are dirty, it asks each task's {@code canRun} (none runs while the
+     * machine is unfinished) and then {@link #findIssues}, once.
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
      * by one tick, ending a run at its run time; when the buffer holds less, it advances nothing,
      * and after {@link #POWER_STALL_GRACE_TICKS} such ticks in a row it stops the work and sets
@@ -1000,6 +1064,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     private void work(Level level) {
+        if (!this.cellsChecked) {
+            this.cellsChecked = checkPartCells(level);
+            if (isRemoved()) {
+                return;
+            }
+        }
+        int dataLoad = MachineLookupCache.dataLoadCount();
+        if (dataLoad != this.rulesDataLoad) {
+            this.rulesDataLoad = dataLoad;
+            this.rulesDirty = true;
+        }
         if (!this.rulesDirty && this.runningTasks == 0 && !this.edgesPending) {
             return;
         }
@@ -1026,16 +1101,36 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Checks once, after a make or a load, that every part cell of the machine stands
+     * ({@code MachineBlock.checkPartCells}); a cell gone removes the machine. It loads no chunk.
+     *
+     * @return true when the check is done; false while a cell's chunk is not loaded, so the next
+     *         tick checks again
+     */
+    private boolean checkPartCells(Level level) {
+        BlockState state = getBlockState();
+        return !(level instanceof ServerLevel serverLevel)
+                || !(state.getBlock() instanceof MachineBlock machine)
+                || machine.checkPartCells(serverLevel, this.worldPosition, state);
+    }
+
+    /**
      * Updates the upgrade tiers, then asks each task's {@code canRun}, then {@link #findIssues}.
-     * {@code NO_POWER} stays as the last tick left it while a task can run; with no task to run
-     * it clears.
+     * An unfinished machine asks no {@code canRun}: none of its tasks runs, so a hopper or a cable
+     * can fill it but it does no work. {@code NO_POWER} stays as the last tick left it while a
+     * task can run; with no task to run it clears.
      */
     private void checkRules(List<MachineTask> all) {
         refreshSyncedSlots();
+        boolean assembled = isAssembled();
         int running = 0;
         for (int i = 0; i < all.size(); i++) {
             MachineTask task = all.get(i);
-            task.checkRules();
+            if (assembled) {
+                task.checkRules();
+            } else {
+                task.clearRunning();
+            }
             if (task.running()) {
                 running++;
             }
@@ -1094,12 +1189,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Acts on an edge of {@code NO_POWER}: to set, it starts the loss puffs and plays the
-     * {@code powerDown} sound; to clear (the power is back, or no task can run any more), it asks
-     * for the one puff of the power back. The work loop sends the puffs ({@link #puffSmoke}).
+     * {@code powerDown} sound; to clear because the power is back and the machine works again,
+     * it asks for the one puff of the power back. A clear because no task can run any more (the
+     * input was taken out) puffs nothing. The work loop sends the puffs ({@link #puffSmoke}).
      */
     private void darkChanged() {
         if (!isDark()) {
-            this.faultSmoke.powerBack();
+            if (this.working) {
+                this.faultSmoke.powerBack();
+            }
             return;
         }
         if (this.level != null) {
@@ -1110,17 +1208,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Gives a task a new clock on an edge of its run: the task starts or stops running (the work
-     * starts or stops, or {@code canRun} changes), its run ended, or its run time changed (a tier
-     * change, turbo). The new clock's edge is now, at the counted progress, so a clock never runs
-     * on from a time when the machine was not loaded. Between edges the clock stays: under a
-     * supply below the draw, only the paid ticks add progress while the clock counts every tick,
-     * so a client's bar runs ahead until the next edge sets it right.
+     * starts or stops, or {@code canRun} changes), its run ended, its run time changed (a tier
+     * change, turbo), or the clock has run {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted
+     * progress. The new clock's edge is now, at the counted progress, so a clock never runs on
+     * from a time when the machine was not loaded. Under a supply below the draw, only the paid
+     * ticks add progress while the clock counts every tick, so a client's bar runs ahead by at
+     * most the limit before a new clock sets it right.
      */
     private void updateClock(int index, MachineTask task, boolean running, boolean runEnded,
             long now) {
         RunClock clock = this.clocks[index];
         int runTime = task.currentRunTimeTicks();
-        if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime) {
+        boolean tooFarAhead = running
+                && clock.ticksAt(now) - task.progressTicks() >= CLOCK_LEAD_LIMIT_TICKS;
+        if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime
+                || tooFarAhead) {
             this.clocks[index] = new RunClock(now, task.progressTicks(), runTime, running);
             markSyncDirty();
         }
@@ -1144,7 +1246,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
-        boolean animated = animated(assembled, working, now, this.lastWorkGameTime);
+        boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime);
         if (state.getValue(MachineBlock.ANIMATED) != animated) {
             countSync();
             level.setBlock(this.worldPosition, state.setValue(MachineBlock.ANIMATED, animated),
@@ -1177,11 +1279,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the master's {@code ANIMATED} value: true while the machine is not fully
-     * assembled, while it works, and for {@link #ACTIVE_LOOK_TICKS} ticks after its last tick of
-     * work.
+     * assembled, while it works or is dark ({@code NO_POWER}), so that the renderer draws its
+     * dark look for as long as the power is out, and for {@link #ACTIVE_LOOK_TICKS} ticks after
+     * its last tick of work.
      *
      * @param assembled     whether every part is placed
-     * @param active        whether the machine works
+     * @param active        whether the machine works or is dark
      * @param gameTime      the game time now
      * @param workStoppedAt the game time of the last tick of work; {@code Long.MIN_VALUE} for a
      *                      machine that has not worked
@@ -1281,8 +1384,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Writes the slot count, the slots, the stored energy, the progress of each task, then the
-     * subclass's data ({@link #saveMachine}). It never writes sync data.
+     * Writes the slot count, the slots, the stored energy, the progress of each task, whether the
+     * machine works and whether it has {@code NO_POWER}, then the subclass's data
+     * ({@link #saveMachine}). It never writes sync data.
      */
     @Override
     protected final void saveAdditional(ValueOutput output) {
@@ -1296,6 +1400,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             progress[i] = all.get(i).progressTicks();
         }
         output.putIntArray(PROGRESS_TAG, progress);
+        output.putBoolean(WORKING_TAG, this.working);
+        output.putBoolean(NO_POWER_TAG, isDark());
         saveMachine(output);
     }
 
@@ -1306,7 +1412,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * stored energy (cut to the buffer size), the progress of each task, then the subclass's data
      * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
      * energy has none; a task with no saved progress starts at 0. Each task gets a stopped clock
-     * at its saved progress, since game time went on while the machine was not loaded. The rules
+     * at its saved progress, since game time went on while the machine was not loaded. The work
+     * state, {@code NO_POWER} and the flags come back as they were saved, without the edge code,
+     * so a load plays no {@code start} or {@code powerDown} sound and puffs no smoke. The rules
      * are checked again at the next tick.
      */
     @Override
@@ -1335,9 +1443,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         loadMachine(input);
         // A load is not an upgrade change: take the tiers without the hook.
-        List<UpgradeSlot> upgrades = this.definition.upgrades();
-        for (int i = 0; i < upgrades.size(); i++) {
-            this.tiers[i] = tierInSlot(upgrades.get(i));
+        for (int i = 0; i < this.tiers.length; i++) {
+            readTier(i);
         }
         refreshShownStacks();
         for (int i = 0; i < all.size(); i++) {
@@ -1345,6 +1452,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.clocks[i] = new RunClock(0L, task.progressTicks(), task.currentRunTimeTicks(),
                     false);
         }
+        this.working = input.getBooleanOr(WORKING_TAG, false);
+        this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
+        this.flags = (this.working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
         this.rulesDirty = true;
     }
 
@@ -1356,9 +1466,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Writes the subclass's own data; the base has written the slots already. The base writes
      * nothing here. The base keys are reserved, so a subclass must not write them:
-     * {@code slot_count}, {@code energy}, {@code Items} and {@code task_progress} in the save,
-     * and the top-level {@code sync}, which marks an update tag ({@link #loadAdditional}). The
-     * vanilla container keys ({@code CustomName} and the lock) are taken too.
+     * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working}
+     * and {@code no_power} in the save, and the top-level {@code sync}, which marks an update tag
+     * ({@link #loadAdditional}). The vanilla container keys ({@code CustomName} and the lock) are
+     * taken too.
      *
      * @param output where the block entity is saved
      */

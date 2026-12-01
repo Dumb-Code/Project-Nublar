@@ -117,6 +117,20 @@ class MachineDefinitionTest {
     }
 
     @Test
+    void anUpgradeSlotTakesNoOutsideInsert() {
+        MachineLayout hopperFedEnvironment = MachineLayout.builder(NAME)
+                .slot(new SlotEntry(0, 8, 18, SlotRole.ENVIRONMENT, ANY, true, false,
+                        SlotEntry.ALL_SIDES))
+                .build();
+
+        assertRefusedNamingTheMachine(() -> MachineDefinition.builder(NAME)
+                .part(part("base", 0))
+                .layout(hopperFedEnvironment)
+                .upgrade(new UpgradeSlot("chip", 0, UpgradeKind.CHIP))
+                .build());
+    }
+
+    @Test
     void aFootprintAboveTwelveCellsIsRefused() {
         assertDoesNotThrow(() -> baseBuilder().rows(2).columns(3).depth(2).build());
         assertRefusedNamingTheMachine(() -> baseBuilder().rows(13).build());

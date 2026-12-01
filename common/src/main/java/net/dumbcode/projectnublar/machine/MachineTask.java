@@ -8,10 +8,11 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
  * A machine makes its tasks once ({@link MachineBlockEntity#createTasks}), and its work loop
  * ({@link MachineBlockEntity#serverTick}) drives them.
  * <p>
- * A task runs while its last {@link #canRun} check said yes. The work loop checks again only
- * after a slot change, a tier change or a power event ({@link MachineBlockEntity#markRulesDirty}),
- * never on each tick. Each powered tick adds one to the progress of every running task; when the
- * progress reaches the run time, the loop calls {@link #finish} and the progress goes back to 0.
+ * A task runs while its machine is finished and its last {@link #canRun} check said yes. The work
+ * loop checks again only after a slot change, a tier change, a change of the placed parts, a
+ * power event ({@link MachineBlockEntity#markRulesDirty}) or a data reload, never on each tick.
+ * Each powered tick adds one to the progress of every running task; when the progress reaches
+ * the run time, the loop calls {@link #finish} and the progress goes back to 0.
  * A run that stops, for lack of power or because {@code canRun} turned false, keeps its progress
  * and goes on from there when it can run again.
  * <p>
@@ -21,6 +22,9 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
  * Game-thread only.
  */
 public abstract class MachineTask {
+    /** The most progress that a save can give: one below the largest int, so a tick can add one. */
+    static final int MAX_LOADED_PROGRESS_TICKS = Integer.MAX_VALUE - 1;
+
     private final String nameKey;
     private int progressTicks;
     private boolean running;
@@ -113,6 +117,14 @@ public abstract class MachineTask {
     }
 
     /**
+     * Marks the task as not running without asking {@link #canRun}; the progress stays as it is.
+     * The work loop calls it in place of {@link #checkRules} while the machine is unfinished.
+     */
+    void clearRunning() {
+        this.running = false;
+    }
+
+    /**
      * Adds one tick of progress; when the progress reaches the run time, ends the run: the
      * progress goes back to 0 and {@link #finish} runs.
      *
@@ -131,9 +143,11 @@ public abstract class MachineTask {
     /**
      * Sets the progress from a save.
      *
-     * @param ticks the saved progress; a value below 0 counts as 0
+     * @param ticks the saved progress; a value below 0 counts as 0, and a value above
+     *              {@link #MAX_LOADED_PROGRESS_TICKS} as that value, so the next tick's progress
+     *              does not wrap below 0
      */
     void loadProgress(int ticks) {
-        this.progressTicks = Math.max(0, ticks);
+        this.progressTicks = Math.clamp(ticks, 0, MAX_LOADED_PROGRESS_TICKS);
     }
 }

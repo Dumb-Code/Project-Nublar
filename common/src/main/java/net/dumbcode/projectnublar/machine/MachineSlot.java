@@ -44,12 +44,13 @@ public final class MachineSlot extends Slot {
     }
 
     /**
-     * Returns false for an extract-only role (output, result); else the entry's item test. It
-     * reads only the entry, not the definition's upgrade slots, so the entry of an upgrade slot
-     * must repeat the upgrade kind test.
+     * Returns the entry's insert rule ({@link SlotEntry#canInsert}): false for an extract-only
+     * role (output, result); else the entry's item test. It reads only the entry, not the
+     * definition's upgrade slots, so the entry of an upgrade slot must repeat the upgrade kind
+     * test.
      */
     @Override
     public boolean mayPlace(ItemStack stack) {
-        return !this.entry.role().extractOnly() && this.entry.accepts().test(stack);
+        return this.entry.canInsert(stack);
     }
 }

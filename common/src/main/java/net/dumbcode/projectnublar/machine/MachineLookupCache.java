@@ -68,6 +68,15 @@ public final class MachineLookupCache<R> {
     }
 
     /**
+     * Returns the count of {@link #clearAll} calls: it changes at each data pack load and each
+     * {@code /reload}. A machine compares it with the count at its last rules check, so that an
+     * idle machine checks its rules once after a reload. Safe from any thread.
+     */
+    static int dataLoadCount() {
+        return dataLoads.get();
+    }
+
+    /**
      * Returns the server data reload listener that calls {@link #clearAll} on each data pack load
      * and each {@code /reload}. One instance serves every reload.
      */

@@ -31,9 +31,11 @@ import net.minecraft.world.phys.Vec3;
  * the {@code DATA_} indices of this class; their count comes from the machine's definition
  * ({@link #dataSlotCount}), so the client menu and the server menu have the same count.
  * <p>
- * The menu stays valid only while its block entity still stands at its position and the player
- * is within the vanilla container distance of it (D434). Shift-click moves a machine slot's stack
- * into the player inventory, and a player stack into the machine slots that take it.
+ * The menu stays valid only while its block entity still stands at its position and the player's
+ * eyes are at most {@link #TAB_REACH_BLOCKS} blocks from the centre of its master cell (D434: the
+ * screen closes when the player is more than 8 blocks away), the same test as a tab's reach
+ * ({@link #isInTabReach}). Shift-click moves a machine slot's stack into the player inventory,
+ * and a player stack into the machine slots that take it.
  * <p>
  * <b>Linked-machine tabs.</b> The server menu shows one tab per machine of the machine's network
  * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk, in chain
@@ -42,7 +44,8 @@ import net.minecraft.world.phys.Vec3;
  * {@link #TAB_CHECK_TICKS} ticks and sends them again when they changed. A tab is in reach
  * ({@link #isInTabReach}) when the player's eyes are at most {@link #TAB_REACH_BLOCKS} blocks
  * from the centre of the machine's master cell (D475); beyond that the tab says "Too far". The
- * client menu keeps the tabs that the server sent ({@link #tabs}).
+ * open machine's own tab is always in reach while its menu is valid, because both use that test.
+ * The client menu keeps the tabs that the server sent ({@link #tabs}).
  * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
  * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
@@ -63,9 +66,9 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     /** The ticks between two checks of the linked-machine tabs on the server. */
     public static final int TAB_CHECK_TICKS = 20;
     /**
-     * The most blocks from the player's eyes to the centre of a linked machine's master cell at
-     * which its tab is in reach (D475: "more than 8 blocks away" is too far). It is less than the
-     * vanilla menu distance, so a menu opened from a tab stays open.
+     * The most blocks from the player's eyes to the centre of a machine's master cell at which
+     * its tab is in reach and its open menu stays valid (D434 and D475: "more than 8 blocks away"
+     * is too far).
      */
     public static final int TAB_REACH_BLOCKS = 8;
     private static final double TAB_REACH_SQUARED = (double) TAB_REACH_BLOCKS * TAB_REACH_BLOCKS;
@@ -302,10 +305,12 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Returns true when a linked machine's tab is in reach: its menu would stay valid for the
-     * player ({@code Container.stillValidBlockEntity}), and the player's eyes are at most
-     * {@link #TAB_REACH_BLOCKS} blocks from the centre of its master cell. The tab list and the
-     * server's check of a tab switch both use it.
+     * Returns true when a machine is in reach of the player: the vanilla container test passes
+     * ({@code Container.stillValidBlockEntity}: the block entity stands and the player is within
+     * the vanilla container distance), and the player's eyes are at most
+     * {@link #TAB_REACH_BLOCKS} blocks from the centre of its master cell. The tab list, the
+     * server's check of a tab switch and the open menu's validity ({@link #stillValid}) all use
+     * it.
      *
      * @param machine the linked machine's master block entity
      * @param player  the player whose menu shows the tab
@@ -319,11 +324,12 @@ public abstract class MachineMenu extends AbstractContainerMenu {
 
     /**
      * Returns true while the block entity at the machine's position is this menu's machine and
-     * the player is within the vanilla container distance of it.
+     * the machine is in reach of the player ({@link #isInTabReach}): its eyes at most
+     * {@link #TAB_REACH_BLOCKS} blocks from the centre of the master cell (D434).
      */
     @Override
     public boolean stillValid(Player player) {
-        return Container.stillValidBlockEntity(this.machine, player);
+        return isInTabReach(this.machine, player);
     }
 
     /**

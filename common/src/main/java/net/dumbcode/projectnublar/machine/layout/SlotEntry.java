@@ -42,4 +42,17 @@ public record SlotEntry(int index, int x, int y, SlotRole role, Predicate<ItemSt
                             + " has a bit above the six faces");
         }
     }
+
+    /**
+     * Returns true when the slot lets the item in: the role is not extract only and the
+     * {@code accepts} test passes. The machine's container ({@code canPlaceItem}), which hoppers
+     * and the loaders' item wrappers ask, and the player's menu slot ({@code MachineSlot}) both
+     * use it.
+     *
+     * @param stack the item to put in
+     * @return true when the slot takes the item
+     */
+    public boolean canInsert(ItemStack stack) {
+        return !this.role.extractOnly() && this.accepts.test(stack);
+    }
 }

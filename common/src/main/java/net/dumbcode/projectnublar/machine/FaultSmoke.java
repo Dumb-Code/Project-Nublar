@@ -10,8 +10,9 @@ import net.minecraft.server.level.ServerLevel;
  * above the machine. A power loss ({@code NO_POWER} set) asks for
  * {@link MachineBlockEntity#POWER_LOSS_PUFFS} puffs, one each
  * {@link MachineBlockEntity#PUFF_INTERVAL_TICKS} from the loss
- * ({@link MachineBlockEntity#puffsDue}); the power back ({@code NO_POWER} cleared) asks for one
- * puff and drops the loss puffs that are still to come. The master's block entity keeps one and
+ * ({@link MachineBlockEntity#puffsDue}); the power back ({@code NO_POWER} cleared by a paid
+ * tick, so the machine works again) asks for one puff and drops the loss puffs that are still to
+ * come. The master's block entity keeps one and
  * asks it for the due puffs at each tick of its work loop while puffs are pending.
  * <p>
  * Server only. Game-thread only.
@@ -28,8 +29,8 @@ final class FaultSmoke {
      */
     private static final double PUFF_SPREAD_BLOCKS = 0.25;
     /**
-     * How far above the top of the machine a puff starts, in blocks. Vanilla's lava fizz starts
-     * its smoke 0.2 above the block.
+     * How far above the top of the machine a puff starts, in blocks. A start value: vanilla's
+     * lava fizz starts its smoke 0.2 above the block.
      */
     private static final double PUFF_HEIGHT_BLOCKS = 0.2;
     /** The particles' speed: none, as in vanilla's lava fizz; large smoke rises on its own. */

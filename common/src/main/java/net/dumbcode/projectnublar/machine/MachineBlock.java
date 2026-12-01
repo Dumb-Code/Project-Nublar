@@ -35,7 +35,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,7 +67,8 @@ public class MachineBlock extends BaseEntityBlock {
     /**
      * True while the block entity renderer draws the machine; false when the block model does.
      * The master's block entity sets it, only on its edges: true while the machine is unfinished,
-     * while it works and for {@code MachineBlockEntity.ACTIVE_LOOK_TICKS} after its work stops.
+     * while it works, while it is dark ({@code NO_POWER}) and for
+     * {@code MachineBlockEntity.ACTIVE_LOOK_TICKS} after its work stops.
      */
     public static final BooleanProperty ANIMATED = BooleanProperty.create("animated");
     /** The message that names the part a player must place first; its argument is the part. */
@@ -207,26 +210,33 @@ public class MachineBlock extends BaseEntityBlock {
 
     /**
      * Handles a use on any cell of this machine, with the master's state. A part item of this
-     * machine passes, so the item's own {@code useOn} places its part. On an unfinished machine
-     * the main hand also passes when the off hand holds a part item of this machine, so the off
-     * hand gets its turn; any other use shows the first missing part above the hotbar and ends
-     * the use (D461). On a finished machine an upgrade that an upgrade slot takes goes in, the
-     * slot's old upgrade goes back to the player, and the use ends; any other stack asks for the
-     * empty-hand use, which opens the menu.
+     * machine passes, so the item's own {@code useOn} places its part, unless its part is placed
+     * already: then the use asks for the empty-hand use, so a spare part opens a finished
+     * machine's menu. The base part always passes, because its item places a new machine. On an
+     * unfinished machine the main hand also passes when the off hand holds a part of this machine
+     * that can go on now ({@link MachineAssembly#canPlace}), so the off hand gets its turn; any
+     * other use shows the first missing part above the hotbar and ends the use (D461). On a
+     * finished machine an upgrade that an upgrade slot takes goes in, the slot's old upgrade goes
+     * back to the player, and the use ends; any other stack asks for the empty-hand use, which
+     * opens the menu.
      *
      * @param hand        the hand that uses its stack
      * @param masterState the master's block state
      * @param level       the level
      * @param masterPos   the master cell
      * @param player      the player
-     * @return {@code PASS} for a part item of this machine, or for the main hand with a part item
-     *         of this machine in the off hand; {@code SUCCESS} on an unfinished machine and for an
-     *         upgrade that goes in; else {@code TRY_WITH_EMPTY_HAND}
+     * @return {@code PASS} for a part item of this machine that is the base or not placed yet, or
+     *         for the main hand with a part that can go on now in the off hand; {@code SUCCESS} on
+     *         an unfinished machine and for an upgrade that goes in; else
+     *         {@code TRY_WITH_EMPTY_HAND}
      */
     InteractionResult useOnMaster(InteractionHand hand, BlockState masterState, Level level,
             BlockPos masterPos, Player player) {
-        if (isPartItem(player.getItemInHand(hand))) {
-            return InteractionResult.PASS;
+        ItemStack held = player.getItemInHand(hand);
+        if (isPartItem(held)) {
+            return isSparePart(held, masterState)
+                    ? InteractionResult.TRY_WITH_EMPTY_HAND
+                    : InteractionResult.PASS;
         }
         if (isAssembled(masterState)) {
             return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
@@ -234,7 +244,8 @@ public class MachineBlock extends BaseEntityBlock {
                     ? InteractionResult.SUCCESS
                     : InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (hand == InteractionHand.MAIN_HAND && isPartItem(player.getOffhandItem())) {
+        if (hand == InteractionHand.MAIN_HAND
+                && canPlaceNow(player.getOffhandItem(), masterState)) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
@@ -269,6 +280,22 @@ public class MachineBlock extends BaseEntityBlock {
 
     private boolean isPartItem(ItemStack stack) {
         return stack.getItem() instanceof MachinePartItem item && item.machine() == this;
+    }
+
+    /**
+     * Returns true when the stack is a part item of this machine, not the base, whose part the
+     * master's {@link #PARTS} already holds.
+     */
+    private boolean isSparePart(ItemStack stack, BlockState masterState) {
+        return stack.getItem() instanceof MachinePartItem item && item.machine() == this
+                && item.part() != 0 && (masterState.getValue(PARTS) & (1 << item.part())) != 0;
+    }
+
+    /** Returns true when the stack is a part item of this machine that can go on now. */
+    private boolean canPlaceNow(ItemStack stack, BlockState masterState) {
+        return stack.getItem() instanceof MachinePartItem item && item.machine() == this
+                && MachineAssembly.canPlace(masterState.getValue(PARTS), item.part(),
+                        this.definition.parts().get(item.part()).requiresMask());
     }
 
     private boolean isAssembled(BlockState masterState) {
@@ -355,6 +382,56 @@ public class MachineBlock extends BaseEntityBlock {
                 air.updateNeighbourShapes(level, cellPos, Block.UPDATE_CLIENTS);
             }
         }
+    }
+
+    /**
+     * Returns true when no entity that blocks building (a player, a mob) stands in the space that
+     * a new parts mask adds to the machine: the shape of {@code newPartsMask} less the shape of
+     * the parts that stand now. A part goes on only then, so it never closes around an entity.
+     *
+     * @param level        the level
+     * @param masterPos    the master cell
+     * @param masterState  the master's block state now
+     * @param newPartsMask the parts mask with the new part
+     * @return true when the added space holds no such entity
+     */
+    boolean isUnobstructed(Level level, BlockPos masterPos, BlockState masterState,
+            int newPartsMask) {
+        Direction facing = masterState.getValue(FACING);
+        // Cell 0's shape is the whole machine's shape, relative to the master cell.
+        VoxelShape added = Shapes.join(this.shapes.cellShape(newPartsMask, facing, 0),
+                this.shapes.cellShape(masterState.getValue(PARTS), facing, 0),
+                BooleanOp.ONLY_FIRST);
+        return added.isEmpty() || level.isUnobstructed(null, added.move(masterPos));
+    }
+
+    /**
+     * Checks that every part cell of the machine stands, for a master whose block entity was just
+     * made or loaded. A part cell removed while the master's chunk was not loaded could not
+     * remove the master ({@code MachinePartBlock.affectNeighborsAfterRemoval} loads no chunk), so
+     * the master finds the gap here and the machine goes by the break rule: the master breaks
+     * with drops, so its slots and its placed parts drop once, and the other cells go with it. It
+     * loads no chunk.
+     *
+     * @param level       the server level
+     * @param masterPos   the master cell
+     * @param masterState the master's block state
+     * @return true when the check is done: every cell stands, or the machine was removed; false
+     *         when a cell's chunk is not loaded, so the caller checks again later
+     */
+    boolean checkPartCells(ServerLevel level, BlockPos masterPos, BlockState masterState) {
+        Direction facing = masterState.getValue(FACING);
+        for (int cell = 1; cell < this.definition.cellCount(); cell++) {
+            BlockPos cellPos = cellPos(masterPos, facing, cell);
+            if (!level.isLoaded(cellPos)) {
+                return false;
+            }
+            if (!isPartOf(level.getBlockState(cellPos), cellPos, masterPos)) {
+                level.destroyBlock(masterPos, true);
+                return true;
+            }
+        }
+        return true;
     }
 
     private boolean isPartOf(BlockState cellState, BlockPos cellPos, BlockPos masterPos) {

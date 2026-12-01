@@ -57,6 +57,11 @@ public class MachinePartItem extends Item {
         return this.machine.get();
     }
 
+    /** Returns the part's index in the machine's definition; 0 is the base, which places it. */
+    int part() {
+        return this.part;
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (this.part != 0) {
@@ -140,8 +145,9 @@ public class MachinePartItem extends Item {
     }
 
     /**
-     * Adds this part to the machine of the used cell, when the part is not placed yet and every
-     * part that it needs is.
+     * Adds this part to the machine of the used cell, when the part is not placed yet, every part
+     * that it needs is, and no entity stands in the space that the part fills
+     * ({@link MachineBlock#isUnobstructed}).
      */
     private InteractionResult addPart(UseOnContext context) {
         Level level = context.getLevel();
@@ -165,9 +171,13 @@ public class MachinePartItem extends Item {
             }
             return InteractionResult.FAIL;
         }
+        int withPart = placed | (1 << this.part);
+        if (!master.isUnobstructed(level, masterPos, masterState, withPart)) {
+            return InteractionResult.FAIL;
+        }
         if (!level.isClientSide()) {
-            level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS,
-                    placed | (1 << this.part)), Block.UPDATE_ALL);
+            level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS, withPart),
+                    Block.UPDATE_ALL);
             context.getItemInHand().consume(1, context.getPlayer());
         }
         return InteractionResult.SUCCESS;

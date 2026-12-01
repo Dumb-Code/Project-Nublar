@@ -18,12 +18,14 @@ final class UpgradeInstaller {
 
     /**
      * Puts one item of the held stack into the first upgrade slot that takes it and gives the
-     * slot's old item back to the player. See {@link MachineBlockEntity#installUpgrade}.
+     * slot's old item back to the player. See {@link MachineBlockEntity#installUpgrade}. On the
+     * server a locked machine that the player cannot open ({@code canOpen}, which shows the
+     * lock's message) changes nothing, and the use still ends.
      *
      * @param machine the machine
      * @param player  the player who uses the stack
      * @param hand    the hand that holds the stack
-     * @return true when an upgrade slot takes the stack
+     * @return true when an upgrade slot takes the stack, also when the lock refuses the player
      */
     static boolean install(MachineBlockEntity machine, Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
@@ -33,6 +35,10 @@ final class UpgradeInstaller {
         }
         Level level = machine.getLevel();
         if (level != null && level.isClientSide()) {
+            return true;
+        }
+        if (!machine.canOpen(player)) {
+            // The lock's message shows once; asking for the empty-hand use would show it again.
             return true;
         }
         ItemStack old = machine.getItem(upgrade.slot());

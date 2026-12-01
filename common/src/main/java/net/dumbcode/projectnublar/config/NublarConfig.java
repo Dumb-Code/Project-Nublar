@@ -218,7 +218,9 @@ public final class NublarConfig {
 
     /**
      * The energy that a framework machine draws per working tick at its base tier
-     * ({@code power.machine_base_draw_fe_per_tick}), unless its package sets its own draw.
+     * ({@code power.machine_base_draw_fe_per_tick}), unless its package sets its own draw. A
+     * machine cuts its whole draw to its energy buffer's size, because it pays each tick from
+     * the buffer ({@code MachineBlockEntity.powerDraw}).
      *
      * @return the draw in FE per tick, 0 to 10,000
      */
@@ -474,7 +476,8 @@ public final class NublarConfig {
             machineBaseDrawFePerTick = builder
                     .comment("The energy in FE that a lab machine draws per working tick at",
                             "its base tier, unless the machine sets its own draw. An idle",
-                            "machine draws nothing.")
+                            "machine draws nothing. A draw above a machine's energy buffer",
+                            "size is cut to that size.")
                     .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
             builder.pop();
 

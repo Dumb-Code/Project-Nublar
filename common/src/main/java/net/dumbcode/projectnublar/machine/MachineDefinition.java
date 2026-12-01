@@ -74,7 +74,10 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
      *                                  parts, part 0 needs a part, a part needs a part that is
      *                                  not before it, the footprint is not 1 to 12 cells, it has
      *                                  more than 3 upgrade slots, an upgrade slot is not an
-     *                                  {@code ENVIRONMENT} entry of the layout, the energy
+     *                                  {@code ENVIRONMENT} entry of the layout or its entry has
+     *                                  {@code outsideInsert} (only the menu slot holds an
+     *                                  upgrade to one item, so a hopper could stack them), the
+     *                                  energy
      *                                  buffer is below 0, the task count is below 0 or the best
      *                                  upgrades are neither none nor one per upgrade slot
      */
@@ -160,6 +163,11 @@ public record MachineDefinition(String name, int rows, int columns, int depth,
                 throw new IllegalArgumentException("machine " + name + ": upgrade "
                         + upgrade.name() + " uses slot " + slot + ", which is not an "
                         + SlotRole.ENVIRONMENT + " entry of layout " + layout.name());
+            }
+            if (slots.get(slot).outsideInsert()) {
+                throw new IllegalArgumentException("machine " + name + ": upgrade "
+                        + upgrade.name() + " uses slot " + slot + ", whose entry takes items"
+                        + " from outside; an upgrade slot takes them from a player only");
             }
         }
     }
