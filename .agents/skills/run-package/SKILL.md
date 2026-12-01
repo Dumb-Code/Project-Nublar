@@ -62,6 +62,7 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 
 ## Art and side work
 - Art: for an agent-made art row, put what there is to look at in one folder: client GameTest screenshots (see "Agent playtest"), and still frames of the clip previews, cut with ffmpeg once the lead has agreed to it. A fresh Opus subagent looks at them. Its notes join the one fix pass. With nothing to look at, send the row to the lead's check in game. Motion and sound are the lead's to check.
+- Mock-ups and concept pictures for a decision: `codex exec` (Astra) draws them by code from the mod's real art files, by the "Concept renders" rules in `CLAUDE.md`, and delivers one HTML file with the pictures embedded. A fresh Opus on high looks at the result before the lead sees it. Opus draws one only as the fallback.
 - Side work: while waiting for the lead, give an Opus subagent the next item of the side list on its own branch. A fresh Opus reviews it. Add it to the next decisions list.
 - Milestone: before a milestone gate, an Opus subagent scans the specs, the backlog and the Art list for lines that disagree, and adds them to the decisions list.
 - Milestone: then run "Agent playtest" on the exit gate's lines before the tester plays the gate.
