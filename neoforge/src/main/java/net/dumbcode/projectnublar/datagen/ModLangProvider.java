@@ -5,10 +5,13 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -146,7 +149,8 @@ public class ModLangProvider extends LanguageProvider {
 
     /**
      * The shared machine framework's texts: the "add the part first" message, the names of the
-     * GameTest-only test machine's blocks and part items, and the netherite tank upgrade's name.
+     * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
+     * seven machine issues and the machine screen texts (status bar, progress label).
      */
     private void addMachineFramework() {
         add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
@@ -156,5 +160,16 @@ public class ModLangProvider extends LanguageProvider {
         addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
         addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
         itemLang(ItemInit.NETHERITE_TANK_UPGRADE);
+        add(MachineIssue.NO_POWER.translationKey(), "No power");
+        add(MachineIssue.NO_INPUT.translationKey(), "No input");
+        add(MachineIssue.OUTPUT_FULL.translationKey(), "Output full");
+        add(MachineIssue.WRONG_FILTER.translationKey(), "Wrong filter");
+        add(MachineIssue.NO_PLANT_MATTER.translationKey(), "No plant matter");
+        add(MachineIssue.NO_EGG.translationKey(), "No egg");
+        add(MachineIssue.SPECIES_MISSING.translationKey(), "Species missing");
+        add(StatusBarWidget.ENERGY_KEY, "Energy: %s %%");
+        add(StatusBarWidget.RUNNING_KEY, "Running");
+        add(StatusBarWidget.NOT_RUNNING_KEY, "Not running");
+        add(MachineScreen.WORKING_KEY, "Working %s %%");
     }
 }

@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
 import net.dumbcode.projectnublar.gui.widget.EditBox;
@@ -51,8 +52,8 @@ class WidgetSpriteFilesTest {
             ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE,
             EditBox.FRAME_SPRITE,
             EditBox.FRAME_FOCUSED_SPRITE,
-            // No class draws these two yet: the machine screen base (Task 15) and F1.4's dialog.
-            Identifier.fromNamespaceAndPath("projectnublar", "machine/warning_tab"),
+            MachineScreen.WARNING_TAB_SPRITE,
+            // No class draws this one yet: F1.4 writes the dialog widget.
             Identifier.fromNamespaceAndPath("projectnublar", "machine/slot_dialog"));
 
     @Test
