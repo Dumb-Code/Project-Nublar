@@ -14,7 +14,8 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 - If no tool can start a session, run the package here and name that in the decisions list.
 - One package for each controller session. The controller reads its whole history again on every step, so a long session costs more on each step.
 - Before a package starts, read this session's context size (`get_usage`, `context.tokensUsed`). Over 200,000 tokens: bring the ledger and the plan status up to date, then hand the package to a fresh Opus session as above.
-- During a package, check again at each task boundary. Over 400,000 tokens: finish the task in work, write the ledger, then hand the rest of the package to a fresh Opus session. Its brief names the ledger, the task plan and the next task.
+- A session can start another session only on a turn that the lead's own message began. On a turn woken by an agent, a Codex exit or another session, never try a hand-off: the app refuses it (seen 2026-12-01).
+- During a package there is no hand-off. The session compacts by itself at 600,000 tokens (`.claude/settings.json`), and compaction drops detail. So the ledger gets, as each arrives: the lead's instructions and rejections in the lead's words, each Codex session id with its task, each subagent id that may be resumed, and every ruling. After a compaction, read the ledger before the next dispatch.
 - If no tool reports the context size, skip the check.
 
 ## Agent types
