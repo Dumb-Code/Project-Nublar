@@ -114,11 +114,14 @@ import org.jetbrains.annotations.Nullable;
  * {@code ACTIVE} through the client sync listener ({@link #setClientSyncListener}), so this
  * common class names no client class.
  * <p>
+ * <b>Hover box.</b> On the client, the machine gives its hover box lines
+ * ({@link #addHoverLines}) from the synced fields only: name, state and installed upgrades.
+ * <p>
  * Game-thread only, as every block entity.
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
-        BalmEnergyStorageProvider, BalmFluidTankProvider {
+        BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider {
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
     /**
@@ -136,6 +139,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public static final int POWER_STALL_GRACE_TICKS = 20;
     /** The most ticks between a sync-worthy change and the block update that sends it. */
     public static final int SYNC_DELAY_TICKS = 2;
+    /**
+     * The language key of a machine's progress text, "Working NN %"; its argument is a percent.
+     * The hover box and the machine screen share it.
+     */
+    public static final String WORKING_KEY = "gui.projectnublar.machine.working";
+    /** The language key of the hover box state of a machine with no fault and no run, "Idle". */
+    public static final String IDLE_KEY = "gui.projectnublar.machine.idle";
+    /**
+     * The language key of a hover box upgrade line, "%s: tier %s": the kind's name
+     * ({@link UpgradeKind#translationKey}) and the tier.
+     */
+    public static final String UPGRADE_TIER_KEY = "gui.projectnublar.machine.upgrade_tier";
     /** The ticks that a machine keeps its working look ({@code ANIMATED}) after work stops. */
     public static final int ACTIVE_LOOK_TICKS = 60;
     /** The smoke puffs of one power loss (backlog "Fault effect": 3 puffs over 20 ticks). */
@@ -182,6 +197,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final float STATE_SOUND_VOLUME = 1.0F;
     /** The pitch of a state sound: vanilla's neutral 1. */
     private static final float STATE_SOUND_PITCH = 1.0F;
+    /** The percent of a whole run, for the "Working NN %" line. */
+    private static final int FULL_PERCENT = 100;
 
     /**
      * What the client does after each sync ({@link #setClientSyncListener}); nothing until the
@@ -649,6 +666,66 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     public float progressFraction(int task, long gameTime, float partialTick) {
         return this.clocks[task].fractionAt(gameTime, partialTick);
+    }
+
+    /**
+     * Gives the hover box lines from the synced fields: the machine's name; its state
+     * ({@link #stateKey}): the top issue's words in the fault colour, "Working NN %" for the first
+     * task whose synced clock runs, or "Idle"; then one line per upgrade slot that holds an
+     * upgrade, "Chip: tier 2", in the detail colour.
+     *
+     * @param lines    takes each line in order
+     * @param gameTime the client level's game time, for the progress of the running task
+     */
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        lines.accept(getDisplayName());
+        int task = firstRunningTask();
+        String stateKey = stateKey(this.issueMask, task >= 0);
+        if (MachineIssue.top(this.issueMask) != null) {
+            lines.accept(Component.translatable(stateKey).withColor(FAULT_COLOUR));
+        } else if (task >= 0) {
+            int percent = (int) (progressFraction(task, gameTime, 0.0F) * FULL_PERCENT);
+            lines.accept(Component.translatable(stateKey, percent));
+        } else {
+            lines.accept(Component.translatable(stateKey));
+        }
+        List<UpgradeSlot> upgrades = this.definition.upgrades();
+        for (int i = 0; i < upgrades.size(); i++) {
+            int tier = this.tiers[i];
+            if (tier > 0) {
+                Component kind = Component.translatable(upgrades.get(i).kind().translationKey());
+                lines.accept(Component.translatable(UPGRADE_TIER_KEY, kind, tier)
+                        .withColor(DETAIL_COLOUR));
+            }
+        }
+    }
+
+    /**
+     * Returns the language key of a machine's hover box state: the top issue's words
+     * ({@link MachineIssue#top}) when the mask sets an issue, so a fault wins over work; else
+     * {@link #WORKING_KEY} when a task runs; else {@link #IDLE_KEY}.
+     *
+     * @param issueMask the machine's issue mask; bits that name no issue are ignored
+     * @param running   whether a task of the machine runs
+     * @return the language key
+     */
+    static String stateKey(int issueMask, boolean running) {
+        MachineIssue top = MachineIssue.top(issueMask);
+        if (top != null) {
+            return top.translationKey();
+        }
+        return running ? WORKING_KEY : IDLE_KEY;
+    }
+
+    /** Returns the index of the first task whose clock runs, or -1 when none runs. */
+    private int firstRunningTask() {
+        for (int i = 0; i < this.clocks.length; i++) {
+            if (this.clocks[i].running()) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**

@@ -63,7 +63,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public abstract class MachineScreen<M extends MachineMenu> extends AbstractContainerScreen<M> {
     /** The language key of a machine's progress text, "Working NN %"; its argument is a percent. */
-    public static final String WORKING_KEY = "gui.projectnublar.machine.working";
+    public static final String WORKING_KEY = MachineBlockEntity.WORKING_KEY;
     /** The sprite of the warning tab, nine-sliced to the tab's width (Task 13's art). */
     public static final Identifier WARNING_TAB_SPRITE = Constants.modLoc("machine/warning_tab");
     /** The colour of the vanilla container labels. */

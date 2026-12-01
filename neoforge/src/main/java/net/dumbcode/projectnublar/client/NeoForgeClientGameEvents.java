@@ -2,9 +2,11 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
@@ -15,14 +17,16 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 
 /**
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
- * server's breeding switch and species projection. FML loads this class on the physical client
+ * server's breeding switch and species projection; the end of each client tick counts the machine
+ * hover box look ({@link HoverBoxOverlay#clientTick}). FML loads this class on the physical client
  * only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus from
- * the event type, and both events here are game-bus events.
+ * the event type, and every event here is a game-bus event.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */
@@ -62,6 +66,17 @@ public final class NeoForgeClientGameEvents {
     public static void clearSpeciesSync(ClientPlayerNetworkEvent.LoggingOut event) {
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
+    }
+
+    /**
+     * Counts the hover box look and takes the lines of the box that shows
+     * ({@link HoverBoxOverlay#clientTick}), at the end of each client tick.
+     *
+     * @param event the end of a client tick
+     */
+    @SubscribeEvent
+    public static void tickHoverBox(ClientTickEvent.Post event) {
+        HoverBoxOverlay.clientTick(Minecraft.getInstance());
     }
 
     /**

@@ -6,6 +6,8 @@ import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The coal and creative generators. The coal generator burns one fuel item every 20 ticks for 4
@@ -48,7 +51,12 @@ import java.util.List;
  * Balm storages to Team Reborn Energy). So it does not find a block that has Team Reborn Energy
  * only, and the 1.20.1 energy library did reach those blocks.
  */
-public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements BalmEnergyStorageProvider {
+public class GeneratorBlockEntity extends SyncingContainerBlockEntity
+        implements BalmEnergyStorageProvider, HoverInfoProvider {
+    /** The language key of the hover box state of a generator that makes energy, "Burning". */
+    public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
+    /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
+    public static final String ENERGY_KEY = "gui.projectnublar.generator.energy";
     private static final String FUEL_TAG = "fuel";
     private static final int CONTAINER_SIZE = 1;
     private static final int STORED_ENERGY_DATA_INDEX = 0;
@@ -115,6 +123,27 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
         } else {
             tickFuelGenerator(level, pos, state, be);
         }
+    }
+
+    /**
+     * Gives the hover box lines from what the client has: the block's name; "Burning" while the
+     * creative generator runs or the coal generator's fuel slot (synced) holds fuel, else "Idle";
+     * then the stored energy. The stored energy is the client's own count: the generator ticks on
+     * the client too, and its energy is not in the sync data. The network summary is F1.11's.
+     *
+     * @param lines    takes each line in order
+     * @param gameTime the client level's game time; unused
+     */
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        BlockState state = getBlockState();
+        lines.accept(state.getBlock().getName());
+        boolean burning = state.getBlock() == BlockInit.CREATIVE_GENERATOR.get()
+                || !fuelStack.isEmpty();
+        lines.accept(Component.translatable(burning ? BURNING_KEY : MachineBlockEntity.IDLE_KEY));
+        EnergyStorage storage = getEnergyStorage();
+        int stored = storage == null ? 0 : storage.getEnergy();
+        lines.accept(Component.translatable(ENERGY_KEY, stored).withColor(DETAIL_COLOUR));
     }
 
     @Override

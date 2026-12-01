@@ -78,11 +78,16 @@ Notes:
 | Key | Default | Type | Section 11 ref | Added by |
 | --- | --- | --- | --- | --- |
 | `machines.renderer_view_distance` | `48` | int, 16..128 | 11.8 | F1.10 |
+| `hover_box.enabled` | `true` | boolean | 11.8 | F1.10 |
+| `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
+| `hover_box.offset_y` | `8` | int, -200..200 | 11.8 | F1.10 |
 
 Notes:
 
 - The client file is a CLIENT config. Only the physical client loads it, at game start. A dedicated server does not make or read it. Each player sets their own value, and the server does not send it.
 - `machines.renderer_view_distance` is how far away, in blocks from the machine's centre, a working lab machine on the shared machine framework is drawn. A working machine farther away is not drawn. An idle machine draws as a normal block at any distance. A lower value costs less frame time where many machines work. The game reads the value each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the key has no effect in game yet.
+- `hover_box.enabled` shows or hides the hover box. When it is `true`, a player who looks at a lab machine or a generator for 5 ticks sees its name, its state and its installed upgrades near the crosshair. No box shows while a screen is open.
+- `hover_box.offset_x` and `hover_box.offset_y` move the hover box. They are the distance, in GUI pixels, from the screen centre to the start of the box text. A negative value moves the box left or up. The box always stays on the screen. The defaults are start values for the playtest.
 
 ## For server owners
 

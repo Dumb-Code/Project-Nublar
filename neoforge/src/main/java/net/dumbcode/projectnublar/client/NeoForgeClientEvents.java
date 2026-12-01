@@ -4,6 +4,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilCollection;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -22,17 +23,19 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
  * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
- * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
- * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
- * names client classes.
+ * test tube, the client handlers of the clientbound payloads and the machine hover box HUD layer.
+ * FML loads this class on the physical client only ({@code value = Dist.CLIENT}), so it is the
+ * one place on NeoForge that names client classes.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
@@ -134,6 +137,18 @@ public final class NeoForgeClientEvents {
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+    }
+
+    /**
+     * Registers the machine hover box ({@link HoverBoxOverlay}) as a HUD layer above the
+     * crosshair.
+     *
+     * @param event the GUI layer registration event
+     */
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, HoverBoxOverlay.LAYER_ID,
+                HoverBoxOverlay::extract);
     }
 
     private NeoForgeClientEvents() {

@@ -5,13 +5,16 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilPieces;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -173,5 +176,11 @@ public class ModLangProvider extends LanguageProvider {
         add(StatusBarWidget.NOT_RUNNING_KEY, "Not running");
         add(MachineScreen.WORKING_KEY, "Working %s %%");
         add(TabBarWidget.TOO_FAR_KEY, "Too far");
+        add(MachineBlockEntity.IDLE_KEY, "Idle");
+        add(MachineBlockEntity.UPGRADE_TIER_KEY, "%s: tier %s");
+        add(UpgradeKind.CHIP.translationKey(), "Chip");
+        add(UpgradeKind.TANK.translationKey(), "Tank");
+        add(GeneratorBlockEntity.BURNING_KEY, "Burning");
+        add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
     }
 }

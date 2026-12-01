@@ -232,6 +232,36 @@ public final class NublarConfig {
         return client.rendererViewDistance.getAsInt();
     }
 
+    /**
+     * Whether the hover box shows near the crosshair when the player looks at a machine or a
+     * generator ({@code hover_box.enabled} in the client file). Call it on the client only.
+     */
+    public static boolean hoverBoxEnabled() {
+        return client.hoverBoxEnabled.getAsBoolean();
+    }
+
+    /**
+     * How far right of the screen centre the hover box text starts
+     * ({@code hover_box.offset_x} in the client file); a negative value moves it left. Call it on
+     * the client only.
+     *
+     * @return the offset in GUI pixels, -200 to 200
+     */
+    public static int hoverBoxOffsetX() {
+        return client.hoverBoxOffsetX.getAsInt();
+    }
+
+    /**
+     * How far below the screen centre the hover box text starts
+     * ({@code hover_box.offset_y} in the client file); a negative value moves it up. Call it on
+     * the client only.
+     *
+     * @return the offset in GUI pixels, -200 to 200
+     */
+    public static int hoverBoxOffsetY() {
+        return client.hoverBoxOffsetY.getAsInt();
+    }
+
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
     public static boolean useScaleAttribute() {
         return USE_SCALE_ATTRIBUTE.getAsBoolean();
@@ -576,6 +606,9 @@ public final class NublarConfig {
     /** The values of the client file; the static block builds the one instance. */
     private static final class Client {
         private final ModConfigSpec.IntValue rendererViewDistance;
+        private final ModConfigSpec.BooleanValue hoverBoxEnabled;
+        private final ModConfigSpec.IntValue hoverBoxOffsetX;
+        private final ModConfigSpec.IntValue hoverBoxOffsetY;
 
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
@@ -585,6 +618,20 @@ public final class NublarConfig {
                             "draws as a normal block at any distance. A lower value costs",
                             "less frame time where many machines work.")
                     .defineInRange("renderer_view_distance", 48, 16, 128);
+            builder.pop();
+            builder.push("hover_box");
+            hoverBoxEnabled = builder
+                    .comment("Show the hover box: the state of a machine or a generator near",
+                            "the crosshair after you look at it for 5 ticks.")
+                    .define("enabled", true);
+            hoverBoxOffsetX = builder
+                    .comment("How far right of the screen centre, in GUI pixels, the hover box",
+                            "text starts. A negative value moves it left.")
+                    .defineInRange("offset_x", 8, -200, 200);
+            hoverBoxOffsetY = builder
+                    .comment("How far below the screen centre, in GUI pixels, the hover box",
+                            "text starts. A negative value moves it up.")
+                    .defineInRange("offset_y", 8, -200, 200);
             builder.pop();
         }
     }

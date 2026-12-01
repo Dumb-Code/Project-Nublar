@@ -268,9 +268,35 @@ class NublarConfigTest {
     @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
-        assertEquals(Set.of(key), keysOf(NublarConfig.CLIENT_SPEC));
+        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y"),
+                keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
+    }
+
+    @Test
+    void theHoverBoxKeysHaveTheirDefaultsAndRanges() {
+        assertEquals(true, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.enabled").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.offset_x").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.offset_y").getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, "hover_box.offset_x", -200, 200);
+        assertRange(NublarConfig.CLIENT_SPEC, "hover_box.offset_y", -200, 200);
+    }
+
+    @Test
+    void theHoverBoxValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("hover_box.enabled", false);
+        client.set("hover_box.offset_x", -12);
+        client.set("hover_box.offset_y", 30);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.hoverBoxEnabled());
+            assertEquals(-12, NublarConfig.hoverBoxOffsetX());
+            assertEquals(30, NublarConfig.hoverBoxOffsetY());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
     }
 
     @Test

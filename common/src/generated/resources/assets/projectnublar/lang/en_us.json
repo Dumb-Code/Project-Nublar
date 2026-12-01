@@ -53,6 +53,10 @@
   "entity.projectnublar.triceratops": "Triceratops",
   "entity.projectnublar.tyrannosaurus_rex": "Tyrannosaurus Rex",
   "entity.projectnublar.velociraptor": "Velociraptor",
+  "gui.projectnublar.generator.burning": "Burning",
+  "gui.projectnublar.generator.energy": "Energy: %s FE",
+  "gui.projectnublar.machine.idle": "Idle",
+  "gui.projectnublar.machine.upgrade_tier": "%s: tier %s",
   "gui.projectnublar.machine.working": "Working %s %%",
   "gui.projectnublar.status_bar.energy": "Energy: %s %%",
   "gui.projectnublar.status_bar.not_running": "Not running",
@@ -129,5 +133,7 @@
   "quality.projectnublar.common": "Common",
   "quality.projectnublar.fragmented": "Fragmented",
   "quality.projectnublar.poor": "Poor",
-  "quality.projectnublar.pristine": "Pristine"
+  "quality.projectnublar.pristine": "Pristine",
+  "upgrade_kind.projectnublar.chip": "Chip",
+  "upgrade_kind.projectnublar.tank": "Tank"
 }
