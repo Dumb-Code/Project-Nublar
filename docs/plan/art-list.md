@@ -2548,7 +2548,7 @@ Each feeder gets a close clip. No model has one yet. Until the artist makes it, 
 | Feeder 5, Low Herbivore Feeder: model and texture | Low herbivore hatch for the Triceratops and the Gallimimus | Needs export | F3.3 | REPO Feeder 5/ |
 | Feeder 6, Very Tall Herbivore Feeder: model and texture | Very tall hatch for the Brachiosaurus | Needs export | F3.3 | REPO Feeder 6/ |
 | Feeder 1, Small Carnivore Feeder: model | Small carnivore hatch. Its five meat pieces are bones of their own on the platform, so the meat can disappear piece by piece | Done | F3.3 | MOD/geo/block/carnivore_feeder_one.geo.json. REPO Feeder 1/Feeder 1.bbmodel |
-| Fish Feeder | Aquatic species are Release 1 | Not in Beta | F3.3 | REPO Fish Feeder/ |
+| Fish Feeder | Aquatic species are Release 1 | Not in Beta | R03 | REPO Fish Feeder/ |
 
 ### Skins and textures
 
@@ -2794,7 +2794,7 @@ The things that Release 1 adds (backlog R01 to R03). Each row is a group of asse
 | Paleobotanist villager skin | Trades plants | Not in Beta | R01 | Missing |
 | Compsognathus, Microceratus, Parasaurolophus, Mosasaurus: model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures | Four new species | Not in Beta | R02 | REPO (check per species) |
 | Fossil item sprites and ore overlays for the four species | Fossils to find | Not in Beta | R03 | Missing |
-| Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R03 | Missing |
+| Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R03 | REPO machines/feeders/Fish Feeder/: model, 2 textures and the clips `Idle` and `Idle(Without fishes)` exist. Missing: hatch clip, sounds, GUI |
 
 ---
 

@@ -3108,7 +3108,7 @@ Playtests tune the detection levels and the trust values.
 | Dilophosaurus | Intimidate display, then spit if the player stays | Hoot during the frill display |
 | Triceratops | Roar, then ram wind-up and ram | Snort (domination display) |
 | Brachiosaurus | Bellow | Bellow |
-| Gallimimus | Alarm call | Alarm screech |
+| Gallimimus | None: it flees at once (D218). The alarm call plays as it starts to run | Alarm screech |
 
 - **Sit.** The sit clip plays for "stay".
 - **Effects.** Spit particles on a roar, breath rings and screen shake on a large roar, air trails on attacks, Dilophosaurus spit blob and splash.

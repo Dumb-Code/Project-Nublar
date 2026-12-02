@@ -1459,7 +1459,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 - The machine tabs (F1.10). Disease risk. Hybrids. Special-gene effects (F2.7). Skin rendering (F2.2).
 - Gene JSON. Gene definitions stay a Java registry in Beta. Data-pack gene editing comes after Beta.
-- Size-linked stats.
+- Size-linked stats: a bigger animal does not also hit harder or get more health from its size. The size gene keeps its own D45 trade-off (slower, hungrier). Each gene has its own effect.
 - Mutation in the Sequencer.
 
 #### In scope: thresholds and edit rules
@@ -2956,9 +2956,9 @@ F2.0 builds one brain skeleton for every dinosaur: an activity ladder, need and 
 - **Size:** L (part A) + M (part B) + M (feeding together, contentment, behaviour genes).
 - **Depends on:**
   - Part A: F2.1 part A, F2.5 part A, M0.B00 (species data).
-  - Feeding together: F2.4 (feeder registry, grazing search), F3.3 (feeder edges).
+  - Feeding together: F2.4 (feeder registry, grazing search). F3.3 writes the edges of its new feeders later. Until then, the existing Carnivore Feeder gives its open edges from its block box.
   - Behaviour genes: F1.5 (`GenomeEffects`).
-  - Part B: F2.4, F2.5 part B, F2.6, F3.3.
+  - Part B: F2.4, F2.5 part B, F2.6. Part B needs no F3.3 feeder, because F3.3 comes after M2 (it depends on F3.1, which depends on M2).
 - **Design:** codebase analysis sections 11.6, 11.9, 11.10, 11.12, 11.16, 7.3.
 - **Specs:** feature spec F2.0 "Dinosaur behaviour", with its sections "Feeding together", "Contentment" and "How genes change behaviour".
 - **Touches:**
@@ -3133,7 +3133,7 @@ Spec F2.0 "Feeding together".
   - An edge that faces a wall, a fence, deep water or a block the eater cannot stand on gives no spots.
   - Each spot is a stand point from which the head touches the tray (F2.4 head contact).
 - [ ] **Spot claims on the feeder registry.** The F2.4 per-level feeder registry gains, per feeder:
-  - Its open edges. F3.3 writes them on load and on a neighbour block change.
+  - Its open edges. F3.3 writes them on load and on a neighbour block change. Before F3.3, the existing Carnivore Feeder gives the edges of its block box.
   - A claim per spot (eater id, game time of expiry).
   - A wait queue (eater id, group id, dominance, join time).
   - A claim lasts `feeding.claim_ticks`: it frees after 100 ticks (5 s) if the animal has not arrived. The claimer refreshes it every 20 ticks while it walks to the spot or eats.
@@ -3321,7 +3321,7 @@ See Art list → each species. Shared with F2.3.
 
 #### Acceptance, part B (both loaders, sped-up clock)
 
-- **Healthy-state test.** A herd of 6 Gallimimus in a closed 48 × 48 paddock runs for 3 in-game days (72,000 ticks). The paddock has grass, water, a stocked herbivore feeder and a vanilla wall fence.
+- **Healthy-state test.** A herd of 6 Gallimimus in a closed 48 × 48 paddock runs for 3 in-game days (72,000 ticks). The paddock has grass, low leaves, water and a vanilla wall fence. It has no herbivore feeder: those come in F3.3, after M2.
   - Every member stays CALM the whole time. No need enters URGENT.
   - Each member sleeps once per night window and wakes.
   - The herd makes at least one journey per day inside the fence.
@@ -3329,8 +3329,8 @@ See Art list → each species. Shared with F2.3.
   - HealthyState is true for every member at every 1,200-tick sample.
 - **Healthy-state test, other species.** The same test for each species at its group minimum, with the right food:
   - Tyrannosaurus 1 with a stocked carnivore feeder. Velociraptor 3 with a carnivore feeder. Dilophosaurus 1.
-  - Triceratops 4 with low plants. Brachiosaurus 3 with tall trees or a tall feeder in open ground.
-  - The M3 gate runs it again with a powered electric fence (F3.1).
+  - Triceratops 4 with low plants. Brachiosaurus 3 with tall trees in open ground.
+  - The M3 gate runs it again with a powered electric fence (F3.1) and the F3.3 herbivore feeders.
 - **Thirst transitions.** Remove the water from a healthy Triceratops herd.
   - Each member passes WANTS (walks to the old water and searches), URGENT (runs, no sleep) and HARMFUL (loses health).
   - Put water back: all return to SATISFIED and CALM within one in-game day. No member attacks the fence.
@@ -3343,10 +3343,7 @@ See Art list → each species. Shared with F2.3.
   - Remove 1 of 3 instead: the pair below the minimum of 3 calls to gather but gets no alone stress, stays CALM and can breed (D271).
 - **Shifted herbivore.** A Triceratops with nocturnal +60 % in a herd of 4 sleeps 18,000 to 22,000 and 5,000 to 7,000, alone. The other three sleep 16,000 to 24,000 together.
 - **Stamina transitions.** A T. rex chases a sprinting player to zero stamina, stops, rests and does not hunt again during its cooldown (F2.4 test, linked).
-- **Shared feeder.** Eight Gallimimus, hunger at 0.3, share one Herbivore Feeder with one open long side.
-  - At most 3 eat at once (the spot count). The others wait within 6 blocks with idle acts. The leader eats in the first round.
-  - All eight reach full hunger within 5 minutes (6,000 ticks, proposal, lead decides: it assumes the F2.4 bite rate fills a Gallimimus in 30 s).
-  - No two animals claim one spot. No animal attacks another.
+- **Shared herbivore feeder:** tested in F3.3, which builds the herbivore feeders (eight Gallimimus at one Low Herbivore Feeder).
 - **Shared carnivore feeder.** A Velociraptor pack of 4 and a stocked Carnivore Feeder: the leader eats first, the others follow by rank, then by wait time. A T. rex pair at one feeder eats side by side if the edge fits both, else the leader first.
 - **Herd at one tree.** A herd of six Gallimimus around one oak, with grass and low leaves in their reach band, eats from six different blocks. No two claim one block at the same time. Their stand points keep the 2.2-block spacing.
 - **Idle grazing.** A content Gallimimus herd of 6 with hunger at 0.9 on a grass field idles by grazing.
@@ -3881,7 +3878,7 @@ F2.3 gives each species its own clips, sounds and visual effects, with no borrow
 - Aquatic breach and dive effects (Release 1 and later).
 - Animation speed that follows body size (D14).
 - The `tranqed` clip (F4.3).
-- The crouch before a pounce (F2.5, deferred).
+- The crouch before a pounce (D53). In Beta, raptors leap with the `pounce` clip. The Art list row "Crouch-then-leap" is the only place this waits. No code until that clip exists.
 - A play clip. Play uses the run clip and the Velociraptor pounce.
 - Turn lean (D337): a damped spring rolls the body by turn rate times speed, before the leg IK. It can come after Beta, once the leg IK works on its own.
 
@@ -4129,7 +4126,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Dilophosaurus: hoot during the frill display.
   - Triceratops: snort (domination display).
   - Brachiosaurus: bellow.
-  - Gallimimus: alarm screech.
+  - Gallimimus: alarm screech, played as it starts to flee. It gives no warning (D218).
 - The snort effect needs no clip. It plays over the idle or the sniff clip.
 - [ ] Footsteps play in time through GeckoLib 5 keyframe events.
   - Every walk and run clip carries footstep keyframes (Art list rows).
@@ -4297,7 +4294,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - A hurt animal below 30 % health limps with its own limp clip.
 - Each species plays its own nest, mating, contact and hatchling sounds, and its own yawn, sneeze and snort sounds.
 - Unit test: no two species register the same sound file, apart from the shared carnivore eat sound. No clip file is a byte copy of another species' clip.
-- A Gallimimus warns with its own calling clip and sound. A Velociraptor's warning plays a Velociraptor sound, not the T. rex roar.
+- A Gallimimus gives no warning: it plays its own `calling` clip and alarm screech as it starts to flee (D218, D230). A Velociraptor's warning plays a Velociraptor sound, not the T. rex roar.
 - Footsteps play in time with walk and run for all six species.
 - A loaded Velociraptor clip with a missing bone logs one line that lists the model's bones.
 - The clip-file unit test passes for all six species. No new or changed clip, and no code layer, bends a joint past its bend budget.
@@ -4723,7 +4720,7 @@ GameTests on both loaders.
 **Feeding together (F2.0 tests, linked)**
 
 - A herd of six Gallimimus around one oak eats from six different blocks. None overlap.
-- Eight Gallimimus share one Herbivore Feeder. At most the spot count eats at once, and all reach full hunger within 5 minutes (proposal, lead decides).
+- Four Velociraptors share the existing Carnivore Feeder. At most the spot count eats at once, and the leader eats first. The shared herbivore feeder test is in F3.3.
 - A content Gallimimus herd idles by grazing. Hunger rises slowly. No grass block is removed.
 
 #### Today in the code
@@ -4763,21 +4760,19 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 #### Not in Beta
 
 - Turf wars and false eggs. Leave `StartTurfWar` and `LargeCarnivoreFight` disconnected with a note, or remove them.
-- The crouch before a pounce, until F2.3 has a crouch clip. The JC3 pounce math is a reference for it.
+- The crouch before a pounce (D53). It waits on the Art list row "Crouch-then-leap" (see F2.3). No code until that clip exists. The JC3 pounce math is then a reference for it.
 - A scriptable breeding pipeline.
 - Every young rolled at mating.
 - A breeding cap of 4 within 16 blocks. Beta has no breeding cap.
 - Leaves that cost 8 for a desperate animal.
 - Mutation from sibling breeding.
-- The leader's fight chase as an urgent trip. It stops being one once combat exists.
-- The leader's water and food detour on a journey.
 
 #### Boundary between the parts
 
 - **Part A** owns group formation, joining, herd travel, spacing and the herd clips (calling at a journey start, sentry, startled).
 - **Part B** owns leaders, dominance contests, calls, pack hunting and breeding.
 - Part B reads part A's groups and does not change how a herd moves.
-- The herd fight chase stays in part A and is deferred.
+- The herd fight chase: fight chases are excepted from herd decision 16 (D36), so part A has no fight-chase rule. F2.6 builds the herd's response once flee and attack exist (herd decision 32, see F2.6 "Herd while its leader fights").
 
 #### Starting point
 
@@ -4799,7 +4794,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
   - At night or for a longer rest, members may spread out and lie down.
   - The wedge re-forms when the leader is up. Night pauses a journey until morning.
 - **Urgent journeys:** an unplanned walk out of the herd area is an urgent journey. A leader dragged out starts one.
-- **Need detours:** a follower steps off a journey to eat or drink only at the urgent band (below 25 %), then rejoins. Fight chases are the other exception to the urgent-journey rule.
+- **Need detours:** a member, the leader too, steps off a journey to eat or drink only at the urgent band (below 25 %, D36), then rejoins. Fight chases are the other exception to the urgent-journey rule.
 - **Rest on a journey:** on a roaming journey a follower rests only at critical stamina. On an urgent trip it rests when tired.
 
 ##### Herd area and grazing
@@ -4901,6 +4896,7 @@ Build in this order.
   - At the shore, each member claims a drinking spot along the water edge with the F2.0 spot model and drinks. Members with no spot wait as at a herd meal.
   - All regroup after the drink, and the herd returns to its area. No new clips: drink and walk.
   - A member whose own thirst is urgent still takes the D36 detour.
+  - With the herd meal journey (F2.0 "A herd gathers at one source", D385) and the D36 detour, this covers the leader's water and food detour that herd decision 30 deferred. There is no other detour.
 - [ ] Before each path search, set the node multiplier to `min(1, cap ÷ (max(follow range, 16) × 16))`.
   - Cap from species data, start 200.
   - Check that a 24-block leg still finds its path per species.
@@ -5241,7 +5237,7 @@ Connect `ThreatDisplay`:
 | Velociraptor | `roar` | Attack |
 | Triceratops | `roar`, then `ramwindup` | `ram` |
 | Brachiosaurus | `roar` | Tail whip and stomp |
-| Gallimimus | `calling` | Flees |
+| Gallimimus | None (D218). It plays `calling` with its alarm screech (D230) as it starts to run | Flees at once |
 | Dilophosaurus | its intimidate clip | `spit` (F2.7) |
 
 - Each warning plays the species' own sound.
@@ -5255,6 +5251,12 @@ Connect `ThreatDisplay`:
 - The three carnivores stand or retreat by threat. Each adds the summed threat of its pair or pack to its own. It stands unless the attacker's threat is more than 2 × that sum.
 - A standing animal retreats from an attacker with more than 2 × its threat.
 - **Aggressive mood:** notice range × 1.5 and warning cooldown halved. A standing species attacks a player outside its personal space after a warning. A fleeing species still flees.
+
+#### Herd while its leader fights
+
+- Herd decision 32 is built here, because flee and attack now exist. A leader's fight is not an urgent trip for its herd (D36).
+- The herd moves a short way from the fight, waits for the leader, and regroups when the fight ends.
+- If the threat comes toward the herd, a flee species' herd flees (herd decision 32). A standing species' herd stands, by the flee-or-stand rule above (for example D50: the Brachiosaurus never flees).
 
 #### Personal space and young
 
@@ -5355,10 +5357,11 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - Unit test: one roll per player per episode.
 - A still animal with camouflage is detected less often. An animal with thermal detection finds a player behind a wall within range.
 - A dinosaur plays its threat display before the first hit. A player who leaves the personal space during it takes no hit.
-- Each species warns with its own clip and its own sound. A Gallimimus warns with `calling`.
+- Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
 - A Triceratops charges after `ramwindup`. A Gallimimus flees.
 - A Brachiosaurus that a player hits roars, then whips its tail. It does not flee.
+- A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
 - A Gallimimus runs as soon as a noticed player enters its personal space, with no warning.
 - A scared species never fights back. A neutral one does when hurt.
@@ -6122,6 +6125,7 @@ The clips are the ones in each model file.
 - A Brachiosaurus eats from the Very Tall Herbivore Feeder at head height. A Triceratops eats from the Low Herbivore Feeder.
 - Eight Gallimimus, hunger at 0.3, share one Low Herbivore Feeder with one open long side.
   - At most 3 eat at once (spot count, proposal, lead decides). The others wait within 6 blocks.
+  - The leader eats in the first round. No animal attacks another.
   - All reach full hunger within 5 minutes (proposal, lead decides).
   - An unused spot claim frees after 5 s. No two claim one spot.
 - A Triceratops and two Gallimimus share one Low Herbivore Feeder by body width. A feeder against a wall gives no spot on that side.
@@ -7928,3 +7932,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-30 (Ice and Fire CE and Jupiter review):** D434. F1.10: a machine screen closes when the machine is broken or the player walks away, and each machine gets a sync round-trip test. F1.1: two sauropod neck textures get their right name, and biome groups take optional common biome tags. F3.1: wire geometry uses double maths. F2.1: a click on any part acts once and is tested through the real click path. BH.1: an asset reference test, client checks for items, screens and species, audit records, and Nublar's own config screen with no config library. BH.2: release jars without GameTests. Release 2: a flight stamina pointer.
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
 - **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks. The Poor fossil look is the Common bone broken in two. The fossil pouch screen has a leather strap-banner look. Old fossil ore in pre-M1 worlds is lost (D482). Agents make each machine's glow mask with its dark texture (D483).
+- **2026-12-02 (deferred-items review fixes):** The M2 tests need no F3.3 feeder: the Gallimimus healthy-state paddock grazes, and the shared herbivore feeder test is in F3.3 only. The raptor crouch waits on its Art list row only (D53). F2.6 adds herd decision 32: a herd moves off and waits while its leader fights. The herd water trip, herd meals and the D36 detour cover the leader's detour. A Gallimimus gives no warning and plays its alarm call as it flees (D218, D230). Size-linked stats name the out part. The Art list shows the Fish Feeder model and textures that exist.
