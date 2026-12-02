@@ -1,15 +1,20 @@
 package net.dumbcode.projectnublar.energy;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.config.ModConfig;
 import org.jetbrains.annotations.Nullable;
@@ -28,15 +33,20 @@ import team.reborn.energy.api.EnergyStorage;
  * storage through Balm's fallback, the single source of that storage. At the core it returns null
  * and Balm's fallback answers, as before.
  *
- * <p>When the key is {@code false}, every block of the four machines and the other three Nublar
- * storage block entities get an explicit {@code EnergyStorage.SIDED} provider that returns
- * {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the block's own
- * provider first and goes on to the fallback providers when that one returns null, so a null
- * provider would let Balm's fallback serve every Nublar storage. A non-null {@code EMPTY} stops the
- * lookup there. A Team Reborn Energy cable can still draw a connection to a Nublar block, but no
- * energy moves: {@code EMPTY} accepts and gives nothing. A block has one provider at most: Fabric
- * API keeps the first registration for a block and ignores a later one with a warning, so the
- * machine blocks are registered once, by block, in either case.
+ * <p>A framework machine ({@code net.dumbcode.projectnublar.machine}) needs no provider of its own
+ * while the key is {@code true}: each of its cells has a block entity that hands out the master's
+ * storage, so Balm's fallback answers at every cell.
+ *
+ * <p>When the key is {@code false}, every block of the four machines, the other three Nublar
+ * storage block entities, and the master and part block entities of every framework machine
+ * ({@code MachineDefinitions.all()}) get an explicit {@code EnergyStorage.SIDED} provider that
+ * returns {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the
+ * block's own provider first and goes on to the fallback providers when that one returns null, so
+ * a null provider would let Balm's fallback serve every Nublar storage. A non-null {@code EMPTY}
+ * stops the lookup there. A Team Reborn Energy cable can still draw a connection to a Nublar
+ * block, but no energy moves: {@code EMPTY} accepts and gives nothing. A block has one provider at
+ * most: Fabric API keeps the first registration for a block and ignores a later one with a
+ * warning, so the machine blocks are registered once, by block, in either case.
  *
  * <p>The switch never touches Nublar-to-Nublar power: the generator fills Nublar neighbours
  * through the direct {@code BalmEnergyStorageProvider} path, not through this lookup.
@@ -84,7 +94,25 @@ public final class TeamRebornEnergySwitch {
                     BlockInit.GENERATOR.get(),
                     BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(),
                     BlockInit.FEEDER_BLOCK_ENTITY.get());
+            BlockEntityType<?>[] framework = frameworkBlockEntityTypes();
+            if (framework.length > 0) {
+                EnergyStorage.SIDED.registerForBlockEntities(
+                        (blockEntity, side) -> EnergyStorage.EMPTY, framework);
+            }
         }
+    }
+
+    /**
+     * The master and part block entity types of every framework machine
+     * ({@link MachineDefinitions#all()}), two per machine.
+     */
+    private static BlockEntityType<?>[] frameworkBlockEntityTypes() {
+        List<BlockEntityType<?>> types = new ArrayList<>();
+        for (MachineRegistration<?> machine : MachineDefinitions.all()) {
+            types.add(machine.masterType().get());
+            types.add(machine.partType().get());
+        }
+        return types.toArray(new BlockEntityType<?>[0]);
     }
 
     /**

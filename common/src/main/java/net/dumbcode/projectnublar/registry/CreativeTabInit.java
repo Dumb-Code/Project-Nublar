@@ -99,6 +99,7 @@ public class CreativeTabInit {
                                 output.accept(ItemInit.IRON_TANK_UPGRADE.get());
                                 output.accept(ItemInit.GOLD_TANK_UPGRADE.get());
                                 output.accept(ItemInit.DIAMOND_TANK_UPGRADE.get());
+                                output.accept(ItemInit.NETHERITE_TANK_UPGRADE.get());
                                 output.accept(ItemInit.IRON_COMPUTER_CHIP.get());
                                 output.accept(ItemInit.GOLD_COMPUTER_CHIP.get());
                                 output.accept(ItemInit.DIAMOND_COMPUTER_CHIP.get());

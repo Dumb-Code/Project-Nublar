@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gui.widget;
 
+import net.dumbcode.projectnublar.gui.NublarGuiConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
@@ -12,10 +13,12 @@ import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
@@ -35,9 +38,12 @@ public class EditBox extends AbstractWidget implements Renderable {
     private static final String CURSOR_APPEND_CHARACTER = "_";
     /** ARGB with full alpha: 26.2 skips text whose colour has alpha 0 (1.20.1 made such colours opaque). */
     public static final int DEFAULT_TEXT_COLOR = 0xFFE0E0E0;
-    private static final int BORDER_COLOR_FOCUSED = -1;
-    private static final int BORDER_COLOR = -6250336;
-    private static final int BACKGROUND_COLOR = -16777216;
+    /** The nine-sliced frame of a box at rest (D289). */
+    public static final Identifier FRAME_SPRITE =
+            Identifier.fromNamespaceAndPath(NublarGuiConstants.MODID, "widget/text_box");
+    /** The frame of a focused box: a second border line inside the first (D354). */
+    public static final Identifier FRAME_FOCUSED_SPRITE =
+            Identifier.fromNamespaceAndPath(NublarGuiConstants.MODID, "widget/text_box_focused");
     private final Font font;
     public String value;
     private int maxLength;
@@ -374,9 +380,10 @@ public class EditBox extends AbstractWidget implements Renderable {
     public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         if (this.isVisible()) {
             if (this.isBordered()) {
-                int i = this.isFocused() ? -1 : -6250336;
-                guiGraphics.fill(this.getX() - 1, this.getY() - 1, this.getX() + this.width + 1, this.getY() + this.height + 1, i);
-                guiGraphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, -16777216);
+                // The frame covers the box and 1 px around it, as the old code-drawn border did.
+                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                        this.isFocused() ? FRAME_FOCUSED_SPRITE : FRAME_SPRITE,
+                        this.getX() - 1, this.getY() - 1, this.width + 2, this.height + 2);
             }
 
             int i2 = this.isEditable ? this.textColor : this.textColorUneditable;

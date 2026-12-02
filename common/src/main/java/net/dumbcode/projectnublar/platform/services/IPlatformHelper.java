@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
 
@@ -57,10 +59,24 @@ public interface IPlatformHelper {
     MenuType<IncubatorMenu> registerIncubatorMenu();
 
     /**
-     * Opens a menu for the player and sends {@code pos} to the client, where the sequencer or
-     * incubator menu type's client factory reads it.
+     * Opens a menu for the player and sends {@code pos} to the client, where the client factory
+     * of the menu type reads it: the sequencer, the incubator and every menu type made by
+     * {@link #createPositionedMenuType}.
      */
     void openMenu(ServerPlayer player, MenuProvider provider, BlockPos pos);
+
+    /**
+     * Creates a menu type whose client menu is made from the block position that
+     * {@link #openMenu} sends with the menu. NeoForge reads the position from the open-screen
+     * data; Fabric uses an extended menu type with the {@link BlockPos} stream codec. A menu of
+     * such a type opens only through {@link #openMenu}.
+     *
+     * @param factory makes the client menu from the position
+     * @param <M>     the menu class
+     * @return the menu type, to register under the menu registry
+     */
+    <M extends AbstractContainerMenu> MenuType<M> createPositionedMenuType(
+            PositionedMenuFactory<M> factory);
 
     /**
      * Offers energy to a block of another mod through the loader's energy lookup. The generator
@@ -134,4 +150,21 @@ public interface IPlatformHelper {
      */
     void registerEntityDataSerializer(Identifier id, EntityDataSerializer<?> serializer);
 
+    /**
+     * Makes the client menu of a {@link #createPositionedMenuType} menu type.
+     *
+     * @param <M> the menu class
+     */
+    @FunctionalInterface
+    interface PositionedMenuFactory<M extends AbstractContainerMenu> {
+        /**
+         * Makes the client menu.
+         *
+         * @param containerId the menu id that the server sent
+         * @param inventory   the client player's inventory
+         * @param pos         the block position that the server sent with the menu
+         * @return the menu
+         */
+        M create(int containerId, Inventory inventory, BlockPos pos);
+    }
 }

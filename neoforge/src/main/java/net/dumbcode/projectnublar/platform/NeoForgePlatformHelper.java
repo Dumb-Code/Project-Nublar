@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
@@ -91,6 +92,15 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public void openMenu(ServerPlayer player, MenuProvider provider, BlockPos pos) {
         player.openMenu(provider, buf -> buf.writeBlockPos(pos));
+    }
+
+    /** Creates a menu type whose client factory reads the position that {@link #openMenu} wrote. */
+    @Override
+    public <M extends AbstractContainerMenu> MenuType<M> createPositionedMenuType(
+            PositionedMenuFactory<M> factory) {
+        return IMenuTypeExtension.create(
+                (containerId, inventory, buf) -> factory.create(containerId, inventory,
+                        buf.readBlockPos()));
     }
 
     /**

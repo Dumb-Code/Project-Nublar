@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:ingots/copper",
+    "D": "#c:gems/diamond",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "RDR",
+    "OCO",
+    "RDR"
+  ],
+  "result": {
+    "id": "projectnublar:diamond_computer_chip"
+  }
+}

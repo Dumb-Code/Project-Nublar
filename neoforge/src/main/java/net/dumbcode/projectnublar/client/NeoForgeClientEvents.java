@@ -3,10 +3,16 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -17,8 +23,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
@@ -54,6 +64,8 @@ public final class NeoForgeClientEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
+                TestMachineRenderer::new);
     }
 
     /**
@@ -100,6 +112,7 @@ public final class NeoForgeClientEvents {
      * Queues the menu screens for the first client tick, before any menu can open (Fabric registers
      * them on {@code CLIENT_STARTED}, the same moment), then registers the colour layers and gene
      * widgets. Each dinosaur's model picks its own gender's base texture, so no texture loads here.
+     * Last, it queues the machine framework's client hooks for the client thread.
      *
      * @param event the client setup event
      */
@@ -107,6 +120,40 @@ public final class NeoForgeClientEvents {
     public static void clientSetup(FMLClientSetupEvent event) {
         Minecraft.getInstance().execute(ClientRegistrationHolder::menuScreens);
         CommonClientClass.initClient();
+        event.enqueueWork(MachineClientHooks::register);
+    }
+
+    /**
+     * Registers the screen of the GameTest-only test machine's menu.
+     *
+     * @param event the menu screen registration event
+     */
+    @SubscribeEvent
+    public static void registerMachineScreens(RegisterMenuScreensEvent event) {
+        event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+    }
+
+    /**
+     * Registers the machine hover box ({@link HoverBoxOverlay}) as a HUD layer above the
+     * crosshair.
+     *
+     * @param event the GUI layer registration event
+     */
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, HoverBoxOverlay.LAYER_ID,
+                HoverBoxOverlay::extract);
+    }
+
+    /**
+     * Registers the machine keys ({@link MachineKeys}) and their "Project Nublar" category.
+     *
+     * @param event the key mapping registration event
+     */
+    @SubscribeEvent
+    public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+        event.registerCategory(MachineKeys.CATEGORY);
+        event.register(MachineKeys.TOGGLE_STATUS_DISPLAY);
     }
 
     private NeoForgeClientEvents() {

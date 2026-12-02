@@ -1,6 +1,6 @@
 # Config reference
 
-This page lists every TOML config key of the mod, but not data pack values. The class `NublarConfig` defines both files with a `ModConfigSpec`, on both loaders.
+This page lists every TOML config key of the mod, but not data pack values. On both loaders, `NublarConfig` defines a `ModConfigSpec` for each of the common, server and client files.
 
 A unit test (`NublarConfigTest`) reads the keys from the specs and fails when a key has no row in the tables below, or when a row names no key.
 
@@ -40,6 +40,8 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.amber` | `3` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
+| `power.run_cost_factor` | `[1.05, 1.10, 1.15]` | list of 3 numbers, each 1.0..2.0 | 11.8 | F1.10 |
+| `power.machine_base_draw_fe_per_tick` | `20` | int, 0..10000 | 11.8 | F1.10 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 | `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
@@ -75,6 +77,27 @@ Notes:
 - `fossils.ore_rarity` sets the base vein attempts per chunk. Period rarity and biome percentage apply to fossil veins. Amber uses its own rate in eligible biomes. `fossils.vein_size` sets the number of candidate block positions per vein. A rarity or size of 0 places nothing for that form.
 - `fossils.qualities.<quality>.weight` selects the base quality for a fossil vein. `fossils.quality_spread.same`, `.up` and `.down` weight each block's quality relative to that base. A zero total for either roll disables fossil vein placement.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
+- `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` set the power draw of the lab machines on the shared machine framework (F1.10). A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. A faster chip or bulb tier draws base draw × speed × factor, rounded to whole FE, where the speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing. No lab machine is on the framework yet (each moves in its own package, F1.3 to F1.8), so the two keys have no effect in game yet.
+
+## `config/projectnublar-client.toml`
+
+| Key | Default | Type | Section 11 ref | Added by |
+| --- | --- | --- | --- | --- |
+| `machines.renderer_view_distance` | `48` | int, 16..128 | 11.8 | F1.10 |
+| `hover_box.enabled` | `true` | boolean | 11.8 | F1.10 |
+| `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
+| `hover_box.offset_y` | `8` | int, -200..200 | 11.8 | F1.10 |
+| `status_display.enabled` | `true` | boolean | 11.8 | F1.10 |
+| `status_display.range` | `8` | int, 1..32 | 11.8 | F1.10 |
+
+Notes:
+
+- The client file is a CLIENT config. Only the physical client loads it, at game start. A dedicated server does not make or read it. Each player sets their own value, and the server does not send it.
+- `machines.renderer_view_distance` is how far away, in blocks from the centre of the machine's master cell, a working lab machine on the shared machine framework moves its parts. A working or dark machine farther away is drawn still, in its rest pose, with its dark look when it has no power. An idle machine draws as a normal block at any distance. A lower value costs less frame time where many machines work. The game reads the value each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the key has no effect in game yet.
+- `hover_box.enabled` shows or hides the hover box. When it is `true`, a player who looks at a lab machine or a generator for 5 ticks sees its name, its state and its installed upgrades near the crosshair. No box shows while a screen is open.
+- `hover_box.offset_x` and `hover_box.offset_y` move the hover box. They are the distance, in GUI pixels, from the screen centre to the start of the box text. A negative value moves the box left or up. The box always stays on the screen. The defaults are start values for the playtest.
+- `status_display.enabled` shows or hides the status panels. When it is `true`, each finished lab machine (all its parts placed) within `status_display.range` blocks of you shows a panel half a block above it: a power dot (a bolt, or a bolt with a slash when the machine has no power), each task's name, progress in percent and bar, and the top fault in red. The "Toggle status display" key (Controls, Project Nublar, unbound by default) switches this value and saves the file. It changes only your own view.
+- `status_display.range` is how far away, in blocks from the centre of the machine's master cell, a lab machine shows its status panel. The game reads both values each frame. No lab machine is on the framework yet (F1.3 to F1.8), so the keys have no effect in game yet.
 
 ## For server owners
 

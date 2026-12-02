@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "animated=false": {
+      "model": "projectnublar:block/gametest_machine_idle"
+    },
+    "animated=true": {
+      "model": "projectnublar:block/gametest_machine_empty"
+    }
+  }
+}

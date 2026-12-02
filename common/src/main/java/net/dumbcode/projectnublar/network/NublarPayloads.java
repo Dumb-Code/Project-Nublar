@@ -5,9 +5,12 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
+import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -55,12 +58,16 @@ public final class NublarPayloads {
     public static final List<Entry<?>> SERVERBOUND = List.of(
             new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC, UpdateEditInfoPacket::handle),
             new Entry<>(UpdateIncubatorSlotPacket.TYPE, UpdateIncubatorSlotPacket.STREAM_CODEC, UpdateIncubatorSlotPacket::handle),
-            new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle));
+            new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle),
+            new Entry<>(SwitchMachineTabPayload.TYPE, SwitchMachineTabPayload.STREAM_CODEC,
+                    SwitchMachineTabPayload::handle));
 
     /** The server-to-client payloads. */
     public static final List<ClientboundEntry<?>> CLIENTBOUND = List.of(
             new ClientboundEntry<>(SpeciesSyncPayload.TYPE, SpeciesSyncPayload.STREAM_CODEC,
-                    NublarPayloads::acceptSpeciesSync));
+                    NublarPayloads::acceptSpeciesSync),
+            new ClientboundEntry<>(MachineTabsPayload.TYPE, MachineTabsPayload.STREAM_CODEC,
+                    MachineMenu::acceptClientTabs));
 
     private NublarPayloads() {
     }

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.data;
 
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.MachineLookupCache;
 import net.dumbcode.projectnublar.platform.Services;
 
 /**
@@ -16,6 +17,8 @@ public final class NublarReloadListeners {
                 new FossilSetReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("species"),
                 new SpeciesReloadListener());
+        Services.PLATFORM.registerServerReloadListener(Constants.modLoc("machine_lookup_cache"),
+                MachineLookupCache.reloadListener());
     }
 
     private NublarReloadListeners() {

@@ -5,6 +5,8 @@ import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
@@ -18,8 +20,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
@@ -126,6 +130,27 @@ public final class NeoForgeGameEvents {
         player.awardStat(Stats.ITEM_PICKED_UP.get(original.getItem()),
                 inventoryAccepted ? collected : moved);
         player.onItemPickup(entity);
+    }
+
+    /**
+     * Registers the machine framework's tester commands ({@link MachineCommand}).
+     *
+     * @param event the command registration event of a server start or a {@code /reload}
+     */
+    @SubscribeEvent
+    public static void registerMachineCommands(RegisterCommandsEvent event) {
+        MachineCommand.register(event.getDispatcher());
+    }
+
+    /**
+     * Turns the machine turbo off at each server start, so turbo that a tester turned on in one
+     * world does not carry into the next world of the same game ({@link MachineTurbo}).
+     *
+     * @param event the start of a server, before its first tick
+     */
+    @SubscribeEvent
+    public static void resetMachineTurbo(ServerStartingEvent event) {
+        MachineTurbo.set(false);
     }
 
     private NeoForgeGameEvents() {

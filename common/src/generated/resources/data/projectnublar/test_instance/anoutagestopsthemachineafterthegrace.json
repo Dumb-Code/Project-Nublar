@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anoutagestopsthemachineafterthegrace",
+  "max_ticks": 60,
+  "structure": "projectnublar:herd_arena"
+}

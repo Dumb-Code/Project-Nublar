@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:ingots/copper",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "ROR",
+    "OCO",
+    "ROR"
+  ],
+  "result": {
+    "id": "projectnublar:gold_computer_chip"
+  }
+}

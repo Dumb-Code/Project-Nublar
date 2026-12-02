@@ -1,27 +1,42 @@
 package net.dumbcode.projectnublar;
 
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.recipe.v1.sync.ClientRecipeSynchronizedEvent;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.recipe.v1.sync.SynchronizedRecipes;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -29,6 +44,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.fml.config.ModConfig;
 
 /**
  * The Fabric client entry point: the {@code client} entrypoint in {@code fabric.mod.json}, run on
@@ -49,6 +65,10 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     /**
      * Registers the client side. The menu screens wait for {@code CLIENT_STARTED}, the moment
      * NeoForge registers them too (its first client tick).
+     *
+     * <p>The client config file is registered here, not in {@code ProjectNublarFabric}: Forge
+     * Config API Port opens a client file as soon as it is registered, so a dedicated server
+     * would write one.
      */
     @Override
     public void onInitializeClient() {
@@ -63,6 +83,21 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientRecipeSynchronizedEvent.EVENT.register((client, recipes) -> storeRecipes(recipes));
         NublarPayloads.CLIENTBOUND.forEach(ProjectNublarClientFabric::registerClientReceiver);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forgetServerData());
+        MachineClientHooks.register();
+        ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
+                NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
+                TestMachineRenderer::new);
+        ClientLifecycleEvents.CLIENT_STARTED.register(
+                client -> MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new));
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
+        ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);
+        // The controls screen lists only registered categories; the record that vanilla registers
+        // equals MachineKeys.CATEGORY, which the key holds.
+        KeyMapping.Category.register(MachineKeys.CATEGORY.id());
+        KeyMappingHelper.registerKeyMapping(MachineKeys.TOGGLE_STATUS_DISPLAY);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> MachineKeys.clientTick());
     }
 
     /**

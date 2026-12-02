@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gui.widget;
 
+import net.dumbcode.projectnublar.gui.NublarGuiConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
@@ -27,14 +28,18 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * A filterable dropdown: a vanilla-EditBox-style filter line plus an expandable four-row entry
- * list with a proportional scrollbar.
+ * A filterable dropdown: a filter line plus an expandable four-row entry list with a proportional
+ * scroll bar. The filter line and the list are drawn in the Nublar text box frame
+ * ({@link EditBox#FRAME_SPRITE}, {@link EditBox#FRAME_FOCUSED_SPRITE} while the filter has focus),
+ * the row under the mouse in {@link #HOVERED_ROW_SPRITE}, and the scroll bar with the Nublar
+ * scroll bar sprites of {@link ScrollingButtonListWidget} (D289).
  *
  * <p>The class intentionally keeps four tightly-coupled concerns in one place, because they share
  * mutable state ({@code value} drives the filtering, {@code insertText} resets the scroll):
@@ -51,16 +56,29 @@ import java.util.stream.Stream;
  *
  */
 public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.SelectionEntry<T>> extends AbstractWidget implements GuiEventListener {
-    // The arrows are the same pixels as 1.20.1 resource_packs.png at u/v (114,5) and (82,20), 11x7:
+    private static final int ARROW_WIDTH = 11;
+    private static final int ARROW_HEIGHT = 7;
+    // The vanilla arrows are the pixels of 1.20.1 resource_packs.png at u/v (114,5) and (82,20):
     // 26.2 split that sheet into 32x32 sprites, and those regions lie in move_up and move_down.
-    private static final Identifier ARROW_UP_SPRITE = Identifier.withDefaultNamespace("transferable_list/move_up");
-    private static final Identifier ARROW_DOWN_SPRITE = Identifier.withDefaultNamespace("transferable_list/move_down");
+    private static final int VANILLA_SHEET_SIZE = 32;
+    private static final int VANILLA_ARROW_U = 18;
+    private static final int VANILLA_UP_V = 5;
+    private static final int VANILLA_DOWN_V = 20;
     private static final int ENTRY_HEIGHT = 18;
+    /**
+     * The frame of the list row under the mouse: the Nublar highlighted button (D289), whose
+     * second border line marks the row, not only its colour (D354).
+     */
+    public static final Identifier HOVERED_ROW_SPRITE =
+            Identifier.fromNamespaceAndPath(NublarGuiConstants.MODID, "widget/button_highlighted");
+    /** The rows that the open list shows at once; more rows add the scroll bar. */
+    private static final int VISIBLE_ENTRIES = 4;
 
     private final Component title;
     private final Consumer<T> selectCallback;
     private final List<E> entries = new ArrayList<>();
     private final Font font;
+    private final DropdownSprites arrows;
     private List<E> entriesFiltered = new ArrayList<>();
     private E selected = null;
     private boolean extended = false;
@@ -103,11 +121,24 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
     private BiPredicate<String, E> filter;
     private BiFunction<String, Integer, FormattedCharSequence> formatter = (p_94147_, p_94148_) -> FormattedCharSequence.forward(p_94147_, Style.EMPTY);
 
+    /** Creates a dropdown with the Nublar arrows ({@link DropdownSprites#NUBLAR}). */
     public FilteredSelectionWidget(int x, int y, int width, Component title, Consumer<T> selectCallback) {
+        this(x, y, width, title, selectCallback, DropdownSprites.NUBLAR);
+    }
+
+    /**
+     * Creates a dropdown that draws the given arrows.
+     *
+     * @param arrows the open and close arrows, for example {@link DropdownSprites#VANILLA}
+     * @throws NullPointerException if {@code arrows} is {@code null}
+     */
+    public FilteredSelectionWidget(int x, int y, int width, Component title,
+            Consumer<T> selectCallback, DropdownSprites arrows) {
         super(x, y, width, ENTRY_HEIGHT, Component.literal(""));
         this.title = title;
         this.selectCallback = selectCallback;
         this.font = Minecraft.getInstance().font;
+        this.arrows = Objects.requireNonNull(arrows, "arrows");
     }
 
     @Override
@@ -120,17 +151,19 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
         // TODO(DEAD): the collapsed-state title render (render(...)) was already commented out
         // in the original; only the filter line and the arrow icon are drawn.
         if (extended) {
-            int boxHeight = Math.max(1, ENTRY_HEIGHT * Math.min(entriesFiltered.size(), 4)) + 2;
+            int boxHeight = Math.max(1,
+                    ENTRY_HEIGHT * Math.min(entriesFiltered.size(), VISIBLE_ENTRIES)) + 2;
 
             // The open list must be drawn last by its screen: 26.2 has no z offset to lift it over later widgets.
-            guiGraphics.fill(x, y + ENTRY_HEIGHT - 1, x + width, y + ENTRY_HEIGHT + boxHeight - 1, 0xFFFFFFFF);
-            guiGraphics.fill(x + 1, y + ENTRY_HEIGHT, x + width - 1, y + ENTRY_HEIGHT + boxHeight - 2, 0xFF000000);
+            // The list box is the text box frame (D289), on the place of the old code-drawn box.
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, EditBox.FRAME_SPRITE,
+                    x, y + ENTRY_HEIGHT - 1, width, boxHeight);
 
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_UP_SPRITE, 32, 32, 18, 5, x + width - 14, y + 1, 11, 7);
+            extractArrow(guiGraphics, true, x + width - 14, y + 1);
 
             E hoverEntry = getEntryAtPosition(mouseX, mouseY);
 
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < VISIBLE_ENTRIES; i++) {
                 int idx = i + scrollOffset;
                 if (idx < entriesFiltered.size()) {
                     int entryY = y + ((i + 1) * ENTRY_HEIGHT);
@@ -140,15 +173,52 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
                 }
             }
 
-            if (entriesFiltered.size() > 4) {
-                int scrollY = Math.round(y + ENTRY_HEIGHT + (scrollOffset * ENTRY_HEIGHT * 4F / entriesFiltered.size()));
-                int barHeight = Math.round(4F * ENTRY_HEIGHT * 4F / entriesFiltered.size());
-
-                guiGraphics.fill(x + width - 5, scrollY, x + width - 1, scrollY + barHeight, 0xFF666666);
-                guiGraphics.fill(x + width - 4, scrollY + 1, x + width - 2, scrollY + barHeight - 1, 0xFFAAAAAA);
+            if (entriesFiltered.size() > VISIBLE_ENTRIES) {
+                extractScrollBar(guiGraphics, mouseX, mouseY, boxHeight);
             }
         } else {
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, ARROW_DOWN_SPRITE, 32, 32, 18, 20, x + width - 14, y + 1, 11, 7);
+            extractArrow(guiGraphics, false, x + width - 14, y + 1);
+        }
+    }
+
+    /**
+     * Draws the Nublar scroll bar (D289) 1 px inside the right edge of the open list, as tall as
+     * its four rows. The thumb's length and place are the old code-drawn bar's; the thumb is never
+     * shorter than its two slanted ends. It is highlighted while the mouse is over the list,
+     * because the wheel scrolls it from anywhere over the list.
+     */
+    private void extractScrollBar(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY,
+            int boxHeight) {
+        int x = this.getX() + this.width - ScrollingButtonListWidget.SCROLL_BAR_WIDTH - 1;
+        int trackY = this.getY() + ENTRY_HEIGHT;
+        int trackHeight = VISIBLE_ENTRIES * ENTRY_HEIGHT;
+        int hiddenRows = entriesFiltered.size() - VISIBLE_ENTRIES;
+        int thumbHeight = Mth.clamp(trackHeight * VISIBLE_ENTRIES / entriesFiltered.size(),
+                ScrollingButtonListWidget.MIN_THUMB_HEIGHT, trackHeight);
+        int thumbY = trackY + (trackHeight - thumbHeight) * Mth.clamp(scrollOffset, 0, hiddenRows)
+                / hiddenRows;
+        boolean overList = mouseX >= this.getX() && mouseX < this.getX() + this.width
+                && mouseY >= trackY - 1 && mouseY < trackY - 1 + boxHeight;
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
+                x, trackY, ScrollingButtonListWidget.SCROLL_BAR_WIDTH, trackHeight);
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, overList
+                        ? ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE
+                        : ScrollingButtonListWidget.SCROLL_THUMB_SPRITE,
+                x, thumbY, ScrollingButtonListWidget.SCROLL_BAR_WIDTH, thumbHeight);
+    }
+
+    /** Draws the up arrow of an open list or the down arrow of a closed one, 11 x 7 at x, y. */
+    private void extractArrow(GuiGraphicsExtractor guiGraphics, boolean open, int x, int y) {
+        Identifier sprite = open ? arrows.up() : arrows.down();
+        if (arrows.equals(DropdownSprites.VANILLA)) {
+            int v = open ? VANILLA_UP_V : VANILLA_DOWN_V;
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite,
+                    VANILLA_SHEET_SIZE, VANILLA_SHEET_SIZE, VANILLA_ARROW_U, v,
+                    x, y, ARROW_WIDTH, ARROW_HEIGHT);
+        } else {
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite,
+                    x, y, ARROW_WIDTH, ARROW_HEIGHT);
         }
     }
 
@@ -619,9 +689,11 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
         int y = this.getY();
         if (this.isVisible()) {
             if (this.isBordered()) {
-                int i = this.isFocused() ? -1 : -6250336;
-                guiGraphics.fill(x - 1, y - 1, x + this.width + 1, y + this.height + 1, i);
-                guiGraphics.fill(x, y, x + this.width, y + this.height, -16777216);
+                // The Nublar text box frame (D289) covers the box and 1 px around it, as the old
+                // code-drawn border did; a focused filter draws a second border line (D354).
+                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                        this.isFocused() ? EditBox.FRAME_FOCUSED_SPRITE : EditBox.FRAME_SPRITE,
+                        x - 1, y - 1, this.width + 2, this.height + 2);
             }
 
             int i2 = this.isEditable ? this.textColor : this.textColorUneditable;
@@ -878,7 +950,8 @@ public class FilteredSelectionWidget<T, E extends FilteredSelectionWidget.Select
 
         public void render(GuiGraphicsExtractor guiGraphics, @Nullable Component title, int x, int y, int width, boolean hovered, int fgColor, float alpha) {
             if (hovered) {
-                guiGraphics.fill(x, y, x + width, y + ENTRY_HEIGHT, 0xFFA0A0A0);
+                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, HOVERED_ROW_SPRITE,
+                        x, y, width, ENTRY_HEIGHT);
             }
 
             Font font = Minecraft.getInstance().font;

@@ -7,6 +7,21 @@ import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
+import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.client.machine.StatusDisplay;
+import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.command.MachineCommand;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
@@ -124,6 +139,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
+        addMachineFramework();
     }
 
     /**
@@ -171,5 +187,53 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /**
+     * The shared machine framework's texts: the "add the part first" message, the names of the
+     * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
+     * seven machine issues, the machine screen texts (status bar, progress label), the hover box
+     * texts, the status panel's task line with the test machine's task name, the status
+     * display key with its category, the names of the test machine's creative pair and the
+     * answers of the machine tester commands.
+     */
+    private void addMachineFramework() {
+        add(MachineBlock.PART_FIRST_KEY, "Add the %s first");
+        MachineRegistration<?> testMachine = TestMachineInit.MACHINE;
+        addBlock(testMachine.block(), "Test Machine");
+        addBlock(testMachine.partBlock(), "Test Machine Part");
+        addItem(testMachine.partItems().get(TestMachine.BASE), "Test Machine Base");
+        addItem(testMachine.partItems().get(TestMachine.TOP), "Test Machine Top");
+        itemLang(ItemInit.NETHERITE_TANK_UPGRADE);
+        add(MachineIssue.NO_POWER.translationKey(), "No power");
+        add(MachineIssue.NO_INPUT.translationKey(), "No input");
+        add(MachineIssue.OUTPUT_FULL.translationKey(), "Output full");
+        add(MachineIssue.WRONG_FILTER.translationKey(), "Wrong filter");
+        add(MachineIssue.NO_PLANT_MATTER.translationKey(), "No plant matter");
+        add(MachineIssue.NO_EGG.translationKey(), "No egg");
+        add(MachineIssue.SPECIES_MISSING.translationKey(), "Species missing");
+        add(StatusBarWidget.ENERGY_KEY, "Energy: %s %%");
+        add(StatusBarWidget.RUNNING_KEY, "Running");
+        add(StatusBarWidget.NOT_RUNNING_KEY, "Not running");
+        add(MachineScreen.WORKING_KEY, "Working %s %%");
+        add(TabBarWidget.TOO_FAR_KEY, "Too far");
+        add(MachineBlockEntity.IDLE_KEY, "Idle");
+        add(MachineBlockEntity.UPGRADE_TIER_KEY, "%s: tier %s");
+        add(UpgradeKind.CHIP.translationKey(), "Chip");
+        add(UpgradeKind.TANK.translationKey(), "Tank");
+        add(GeneratorBlockEntity.BURNING_KEY, "Burning");
+        add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
+        add(StatusDisplay.TASK_KEY, "%s %s %%");
+        add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
+        add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");
+        add(MachineKeys.CATEGORY_NAME, "Project Nublar");
+        addItem(testMachine.assembledItem(), "Test Machine (Assembled)");
+        addItem(testMachine.maxUpgradedItem(), "Test Machine (Max Upgraded)");
+        add(MachineCommand.TURBO_ON_KEY, "Machine turbo is on: every job takes %s ticks");
+        add(MachineCommand.TURBO_OFF_KEY, "Machine turbo is off");
+        add(MachineCommand.RIG_KEY, "Rigged the %s at %s, %s, %s");
+        add(MachineCommand.RIG_NONE_KEY, "No %s within %s blocks");
+        add(MachineCommand.KIT_KEY, "Gave %s machine test items");
+        add(MachineCommand.UNKNOWN_KEY, "No machine is named %s");
     }
 }

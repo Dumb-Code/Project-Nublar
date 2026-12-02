@@ -33,7 +33,18 @@
             "net.dumbcode.projectnublar.clientgametest.FossilPouchClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DnaLabelClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineChainClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.RelogKeepsDeadAndDayClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.RelogKeepsDeadAndDayClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineWideFontClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineFaultClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineTabsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineHoverBoxClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineStatusDisplayClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.WidgetSpritesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineIdleLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineTesterToolsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineStatusBarClientGameTest"
         ]
     },
     "depends": {

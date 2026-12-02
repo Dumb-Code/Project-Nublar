@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:bucket",
+    "I": "#c:ingots/iron",
+    "L": "#c:glass_blocks/colorless"
+  },
+  "pattern": [
+    "ILI",
+    "LBL",
+    "ILI"
+  ],
+  "result": {
+    "id": "projectnublar:iron_tank_upgrade"
+  }
+}

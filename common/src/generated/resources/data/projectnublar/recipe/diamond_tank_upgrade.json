@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:bucket",
+    "D": "#c:gems/diamond",
+    "L": "#c:glass_blocks/colorless",
+    "O": "#c:ingots/gold"
+  },
+  "pattern": [
+    "ODO",
+    "LBL",
+    "ODO"
+  ],
+  "result": {
+    "id": "projectnublar:diamond_tank_upgrade"
+  }
+}

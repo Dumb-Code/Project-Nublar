@@ -15,8 +15,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The mod's two TOML config files and a typed getter for each key. Each loader registers both
- * specs under the file names {@link #COMMON_FILE} and {@link #SERVER_FILE}.
+ * The mod's three TOML config files and typed access to their keys.
  *
  * <ul>
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
@@ -25,6 +24,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
  *       the Processor run time. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
+ *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
+ *       settings. Only the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
@@ -37,6 +38,12 @@ import org.jetbrains.annotations.Nullable;
  * the file; a value of the wrong type takes the default.
  *
  * <p>The ore rarity and vein size defaults are starting values for the M1 playtest.
+ *
+ * <p>The common power keys set the framework's base draw
+ * ({@code power.machine_base_draw_fe_per_tick}, 20 FE per working tick by default, 0 to 10,000)
+ * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
+ * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
+ * one for each tier from 1 to 3. An invalid list takes the full default list on load.
  */
 public final class NublarConfig {
 
@@ -71,6 +78,17 @@ public final class NublarConfig {
     public static final ModConfigSpec SERVER_SPEC;
 
     /**
+     * The file name of {@link #CLIENT_SPEC}, in the {@code config} folder of each player's game.
+     */
+    public static final String CLIENT_FILE = "projectnublar-client.toml";
+
+    /**
+     * The spec of the client file ({@link #CLIENT_FILE}), registered as type CLIENT on the
+     * physical client only: each player's own view settings, which no server reads or sends.
+     */
+    public static final ModConfigSpec CLIENT_SPEC;
+
+    /**
      * {@code size.use_scale_attribute}: whether the scale attribute sets dinosaur size. Public so
      * that a GameTest can set it.
      */
@@ -78,6 +96,7 @@ public final class NublarConfig {
 
     private static final Common common;
     private static final Server server;
+    private static final Client client;
 
     private static final Consumer<String> UNKNOWN_SWITCH_LOG =
             message -> Constants.LOG.warn("{}", message);
@@ -92,6 +111,9 @@ public final class NublarConfig {
         server = serverPair.getLeft();
         SERVER_SPEC = serverPair.getRight();
         USE_SCALE_ATTRIBUTE = common.useScaleAttribute;
+        Pair<Client, ModConfigSpec> clientPair = new ModConfigSpec.Builder().configure(Client::new);
+        client = clientPair.getLeft();
+        CLIENT_SPEC = clientPair.getRight();
     }
 
     private NublarConfig() {
@@ -182,6 +204,116 @@ public final class NublarConfig {
      */
     public static boolean teamRebornEnergyBridge() {
         return common.teamRebornEnergyBridge.getAsBoolean();
+    }
+
+    /**
+     * The run-cost factor of an upgrade tier ({@code power.run_cost_factor}). The draw of a faster
+     * chip or bulb tier is multiplied by it, so with the defaults each run costs 5, 10 or 15 %
+     * more energy (D141). Tier 0, the base tier, does not read the file.
+     *
+     * @param tier the highest upgrade tier that raises the run cost; 0 for none
+     * @return 1.0 for tier 0; the file value of tiers 1 to 3, 1.0 to 2.0; the tier 3 value for a
+     *         higher tier
+     * @throws IllegalArgumentException if {@code tier} is below 0
+     */
+    public static double runCostFactor(int tier) {
+        if (tier < 0) {
+            throw new IllegalArgumentException("upgrade tier " + tier + " is below 0");
+        }
+        if (tier == 0) {
+            return 1.0;
+        }
+        // The load-time correction keeps exactly 3 factors (Common.isRunCostFactorList).
+        return common.runCostFactor.get().get(Math.min(tier, Common.RUN_COST_TIERS) - 1)
+                .doubleValue();
+    }
+
+    /**
+     * The energy that a framework machine draws per working tick at its base tier
+     * ({@code power.machine_base_draw_fe_per_tick}), unless its package sets its own draw. A
+     * machine cuts its whole draw to its energy buffer's size, because it pays each tick from
+     * the buffer ({@code MachineBlockEntity.powerDraw}).
+     *
+     * @return the draw in FE per tick, 0 to 10,000
+     */
+    public static int machineBaseDrawFePerTick() {
+        return common.machineBaseDrawFePerTick.getAsInt();
+    }
+
+    /**
+     * How far from a working machine its block entity renderer moves its model
+     * ({@code machines.renderer_view_distance} in the client file), measured from the centre of
+     * its master cell. A farther working or dark machine draws its model in its rest pose, with
+     * no moving parts; an idle machine draws through its block model at any distance. Call it on
+     * the client only: the renderer reads it each frame for each working machine.
+     *
+     * @return the distance in blocks, 16 to 128
+     */
+    public static int machineRendererViewDistance() {
+        return client.rendererViewDistance.getAsInt();
+    }
+
+    /**
+     * Whether the hover box shows near the crosshair when the player looks at a machine or a
+     * generator ({@code hover_box.enabled} in the client file). Call it on the client only.
+     */
+    public static boolean hoverBoxEnabled() {
+        return client.hoverBoxEnabled.getAsBoolean();
+    }
+
+    /**
+     * How far right of the screen centre the hover box text starts
+     * ({@code hover_box.offset_x} in the client file); a negative value moves it left. Call it on
+     * the client only.
+     *
+     * @return the offset in GUI pixels, -200 to 200
+     */
+    public static int hoverBoxOffsetX() {
+        return client.hoverBoxOffsetX.getAsInt();
+    }
+
+    /**
+     * How far below the screen centre the hover box text starts
+     * ({@code hover_box.offset_y} in the client file); a negative value moves it up. Call it on
+     * the client only.
+     *
+     * @return the offset in GUI pixels, -200 to 200
+     */
+    public static int hoverBoxOffsetY() {
+        return client.hoverBoxOffsetY.getAsInt();
+    }
+
+    /**
+     * Whether the status panels show above the machines near the player
+     * ({@code status_display.enabled} in the client file). Call it on the client only: the
+     * machine renderer reads it each frame for each machine.
+     */
+    public static boolean statusDisplayEnabled() {
+        return client.statusDisplayEnabled.getAsBoolean();
+    }
+
+    /**
+     * How far from the camera a machine shows its status panel ({@code status_display.range} in
+     * the client file), measured from the centre of its master cell. Call it on the client only.
+     *
+     * @return the range in blocks, 1 to 32
+     */
+    public static int statusDisplayRange() {
+        return client.statusDisplayRange.getAsInt();
+    }
+
+    /**
+     * Flips {@code status_display.enabled} in the client file and saves the file: the status
+     * display key's action. Call it on the client thread, after the client file has loaded.
+     *
+     * @return the new value
+     * @throws IllegalStateException if the client file has not loaded
+     */
+    public static boolean toggleStatusDisplay() {
+        boolean enabled = !client.statusDisplayEnabled.getAsBoolean();
+        client.statusDisplayEnabled.set(enabled);
+        client.statusDisplayEnabled.save();
+        return enabled;
     }
 
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
@@ -295,6 +427,11 @@ public final class NublarConfig {
 
     /** The values of the common file; the static block builds the one instance. */
     private static final class Common {
+        /** The upgrade tiers with a factor in {@code power.run_cost_factor}, 1 to 3. */
+        private static final int RUN_COST_TIERS = 3;
+        private static final double RUN_COST_FACTOR_MIN = 1.0;
+        private static final double RUN_COST_FACTOR_MAX = 2.0;
+
         private final ModConfigSpec.BooleanValue breeding;
         private final ModConfigSpec.IntValue columnBottomY;
         private final ModConfigSpec.IntValue columnTopY;
@@ -310,6 +447,9 @@ public final class NublarConfig {
         private final Map<String, ModConfigSpec.IntValue> periods;
         private final Map<String, ModConfigSpec.IntValue> qualityWeights;
         private final ModConfigSpec.BooleanValue teamRebornEnergyBridge;
+        /** Numbers, not doubles: TOML reads a whole number such as {@code 2} as an integer. */
+        private final ModConfigSpec.ConfigValue<List<? extends Number>> runCostFactor;
+        private final ModConfigSpec.IntValue machineBaseDrawFePerTick;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
@@ -371,6 +511,20 @@ public final class NublarConfig {
                             "generator does not push energy into Team Reborn Energy",
                             "blocks. NeoForge ignores this key.")
                     .define("team_reborn_energy_bridge", true);
+            runCostFactor = builder
+                    .comment("The run-cost factor of upgrade tiers 1, 2 and 3. A chip or bulb",
+                            "tier that makes a machine faster draws base draw x speed x",
+                            "factor FE per tick, so each run costs this much more energy.",
+                            "Three numbers, each 1.0 to 2.0; a list that breaks this rule",
+                            "takes the default.")
+                    .<List<? extends Number>>define("run_cost_factor", List.of(1.05, 1.10, 1.15),
+                            Common::isRunCostFactorList);
+            machineBaseDrawFePerTick = builder
+                    .comment("The energy in FE that a lab machine draws per working tick at",
+                            "its base tier, unless the machine sets its own draw. An idle",
+                            "machine draws nothing. A draw above a machine's energy buffer",
+                            "size is cut to that size.")
+                    .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
             builder.pop();
 
             builder.push("size");
@@ -431,6 +585,30 @@ public final class NublarConfig {
                     .defineInRange("qualities." + quality + ".weight", weight, 0,
                             Integer.MAX_VALUE));
         }
+
+        /**
+         * Whether a {@code power.run_cost_factor} value holds one factor from 1.0 to 2.0 for each
+         * of the tiers 1 to 3. One test of the whole list, not {@code defineList}: the list test
+         * of {@code defineList} does not check the size, so a short list passes at every load
+         * and is never corrected, and tier 3 then has no factor. Here a bad list takes the
+         * default.
+         */
+        private static boolean isRunCostFactorList(Object saved) {
+            if (!(saved instanceof List<?> factors) || factors.size() != RUN_COST_TIERS) {
+                return false;
+            }
+            for (Object factor : factors) {
+                if (!(factor instanceof Number number)) {
+                    return false;
+                }
+                double value = number.doubleValue();
+                // Written as "not inside" so that NaN fails too.
+                if (!(value >= RUN_COST_FACTOR_MIN && value <= RUN_COST_FACTOR_MAX)) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     /** The values of the server file; the static block builds the one instance. */
@@ -479,6 +657,52 @@ public final class NublarConfig {
                     .defineInRange("qualities." + quality + ".dna_yield", defaultYield, 0.0, 100.0);
             return Map.entry(quality, new QualityWeights(common.qualityWeights.get(quality),
                     dnaYield));
+        }
+    }
+
+    /** The values of the client file; the static block builds the one instance. */
+    private static final class Client {
+        private final ModConfigSpec.IntValue rendererViewDistance;
+        private final ModConfigSpec.BooleanValue hoverBoxEnabled;
+        private final ModConfigSpec.IntValue hoverBoxOffsetX;
+        private final ModConfigSpec.IntValue hoverBoxOffsetY;
+        private final ModConfigSpec.BooleanValue statusDisplayEnabled;
+        private final ModConfigSpec.IntValue statusDisplayRange;
+
+        private Client(ModConfigSpec.Builder builder) {
+            builder.push("machines");
+            rendererViewDistance = builder
+                    .comment("How far away, in blocks, a working lab machine moves its",
+                            "parts. A working machine farther away is drawn still, in its",
+                            "rest pose. An idle machine draws as a normal block at any",
+                            "distance. A lower value costs less frame time where many",
+                            "machines work.")
+                    .defineInRange("renderer_view_distance", 48, 16, 128);
+            builder.pop();
+            builder.push("hover_box");
+            hoverBoxEnabled = builder
+                    .comment("Show the hover box: the state of a machine or a generator near",
+                            "the crosshair after you look at it for 5 ticks.")
+                    .define("enabled", true);
+            hoverBoxOffsetX = builder
+                    .comment("How far right of the screen centre, in GUI pixels, the hover box",
+                            "text starts. A negative value moves it left.")
+                    .defineInRange("offset_x", 8, -200, 200);
+            hoverBoxOffsetY = builder
+                    .comment("How far below the screen centre, in GUI pixels, the hover box",
+                            "text starts. A negative value moves it up.")
+                    .defineInRange("offset_y", 8, -200, 200);
+            builder.pop();
+            builder.push("status_display");
+            statusDisplayEnabled = builder
+                    .comment("Show a status panel above each finished lab machine near you:",
+                            "the power dot, the progress of each task and the top fault. The",
+                            "status display key switches it and saves this value.")
+                    .define("enabled", true);
+            statusDisplayRange = builder
+                    .comment("How far away, in blocks, a lab machine shows its status panel.")
+                    .defineInRange("range", 8, 1, 32);
+            builder.pop();
         }
     }
 

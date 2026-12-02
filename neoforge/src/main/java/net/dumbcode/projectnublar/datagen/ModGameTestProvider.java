@@ -4,6 +4,8 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
@@ -37,8 +39,9 @@ import java.util.stream.Collectors;
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
  * runs alone, as every test did on 1.20.1. A test's animals stay in the world after it ends, so
  * on the GameTest server each herd test first removes the dinosaurs near its arena
- * ({@code HerdGameTests}). The machine tests share {@code minecraft:default}. The scale test has
- * {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
+ * ({@code HerdGameTests}). Most machine tests share {@code minecraft:default}.
+ * {@code machinechainsmoke} uses {@code projectnublar:machinechainsmoke} to isolate turbo. The
+ * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
  * The nineteen species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other sixteen check the loaded ones.
  *
@@ -63,6 +66,23 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /** The empty environment of {@code scalefollowsgrowthstage}; its own batch, nothing else. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> SCALE_SWITCH =
             environment("scale_switch");
+
+    /**
+     * The environments of the tests that use the static machine turbo: turbo is on for their
+     * batch and off at its end, also when a test fails or times out ({@link TurboTestEnvironment}).
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
+            Set.of(environment("machinechainsmoke"),
+                    environment("turbofinisheseachjobintwentyticks"));
+
+    /**
+     * The environments of the tests that set the static machine network lookup: the lookup set
+     * when their batch starts is put back at its end, also when a test fails, times out or is
+     * stopped ({@link NetworkLookupTestEnvironment}).
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>>
+            NETWORK_LOOKUP_ENVIRONMENTS = Set.of(environment("tabslinkmachinesofonenetwork"),
+                    environment("alockedmachinetabkeepstheopenmenu"));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -148,7 +168,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("anunmodifiableslotconsumesbothpouchclicks", 20),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
-            machineTest("machinechainsmoke", 450),
+            // An environment of its own (F1.10): its first stage turns the static turbo on.
+            new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
+                    environment("machinechainsmoke"), true),
             machineTest("generatoronpartfillseachmachine", 200),
             machineTest("loadconditionfollowsfeatureswitch", 20),
             speciesTest("dinosaurdiesonceofthirstandhunger"),
@@ -156,7 +178,73 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("dinosauraliveatdawngetseveryneedtick"),
             speciesTest("severaldueneedtimesgiveonetickeach"),
             speciesTest("deaddinosaurgetsnodueneedtick"),
-            speciesTest("thirstydinosaurstaysthirstyaftersaveandload"));
+            speciesTest("thirstydinosaurstaysthirstyaftersaveandload"),
+            machineTest("partsplaceonlyinorder", 20),
+            machineTest("breakinganypartdropsslotsonceandparts", 20),
+            machineTest("creativebreakdropsslotsbutnoparts", 20),
+            machineTest("orphanpartremovesitself", 20),
+            machineTest("brokenmachinepartsbuildanother", 20),
+            machineTest("breakingonemachineleavesitsneighbour", 20),
+            machineTest("machinegivesnocomparatorsignal", 40),
+            machineTest("asavedpartsvaluebeyondthedefinitionloads", 20),
+            machineTest("asavedslotcountthatdiffersloadsandresizes", 20),
+            machineTest("useonanypartopensthemasterscreen", 20),
+            machineTest("unfinishedmachineopensnoscreen", 20),
+            machineTest("offhandpartgoesonanunfinishedmachine", 20),
+            machineTest("screencloseswhenblockbreaksorplayerleaves", 20),
+            machineTest("twoplayersonemachine", 20),
+            machineTest("shiftclickmovestotherightslots", 20),
+            machineTest("menuslotcountequalsthelayout", 20),
+            machineTest("hopperonapartreachesthemaster", 140),
+            machineTest("hoppercannotpushintotheoutputorpullthechip", 60),
+            machineTest("generatoronanypartfillsthemachine", 20),
+            machineTest("fluidentersthroughapart", 20),
+            machineTest("apartwithnomasteroffersnothing", 20),
+            machineTest("machinedrawspoweronlywhileitworks", 320),
+            machineTest("nopowernoprogress", 300),
+            machineTest("emptymachinerunsnolookup", 340),
+            machineTest("outputfullstopsthemachine", 60),
+            machineTest("idlemachinesendsnopacketsandusesthestaticmodel", 140),
+            machineTest("workingmachinesyncsonedgesonly", 320),
+            machineTest("activelookendssixtyticksafterwork", 300),
+            machineTest("updatetagroundtripkeepseveryrenderedfield", 140),
+            machineTest("menuprogressispermille", 140),
+            machineTest("updatetagholdsnoslots", 20),
+            machineTest("goldchipoverironreturnstheironchip", 20),
+            machineTest("slotandrightclickgivethesametierandlook", 40),
+            machineTest("afasterchipdrawsmore", 40),
+            machineTest("shiftclickmovesonechiponly", 20),
+            machineTest("upgradeslotrefusesotheritems", 20),
+            machineTest("takingtheupgradeoutreturnstobasetier", 260),
+            machineTest("afullinventorydropstheoldupgrade", 20),
+            machineTest("anoutagestopsthemachineafterthegrace", 60),
+            machineTest("halfpowerrunsathalfspeedandsyncsonedges", 260),
+            machineTest("powerlosspuffssmokeandgoesdark", 140),
+            machineTest("soundsplayonedgesonly", 320),
+            machineTest("faultbitshowsinthemenu", 20),
+            machineTest("apartcelloutsidethefootprintisafullcube", 20),
+            // Environments of their own: the tests set the static machine network lookup.
+            new TestEntry("tabslinkmachinesofonenetwork", HerdGameTests.ARENA, 40,
+                    environment("tabslinkmachinesofonenetwork"), true),
+            new TestEntry("alockedmachinetabkeepstheopenmenu", HerdGameTests.ARENA, 20,
+                    environment("alockedmachinetabkeepstheopenmenu"), true),
+            machineTest("creativeitemsplaceafullmachine", 20),
+            machineTest("rigfillsthemachine", 20),
+            // An environment of its own: the test turns the static turbo on.
+            new TestEntry("turbofinisheseachjobintwentyticks", HerdGameTests.ARENA, 40,
+                    environment("turbofinisheseachjobintwentyticks"), true),
+            machineTest("anentityinthepartsspaceblocksthepart", 20),
+            machineTest("aloadedmachineplaysnoedgeagain", 100),
+            machineTest("acellgonewhilethemasterwasunloadedbreaksthemachine", 20),
+            // An environment of its own: a reload empties the lookup caches of every machine.
+            new TestEntry("areloadwakesanidlemachineonce", HerdGameTests.ARENA, 60,
+                    environment("areloadwakesanidlemachineonce"), true),
+            machineTest("abaseonlymachinedoesnowork", 60),
+            machineTest("amachinewithnopowerstaysdark", 120),
+            machineTest("astalledmachineshowsnopower", 100),
+            machineTest("amachinewithacellabovetheworldisremoved", 20),
+            machineTest("thelastpartclearsthehint", 20),
+            machineTest("coalgeneratorburnsonlywithroom", 80));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
@@ -183,14 +271,29 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         return "Project Nublar GameTests";
     }
 
-    /** Registers each mod environment the tests name as an empty {@code minecraft:all_of}. */
+    /**
+     * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
+     * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
+     * ({@code projectnublar:machine_turbo}), and the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which
+     * get the network lookup environment ({@code projectnublar:machine_network_lookup}).
+     */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
                 .map(TestEntry::environment)
                 .filter(key -> key.identifier().getNamespace().equals(Constants.MODID))
                 .distinct()
-                .forEach(key -> context.register(key,
-                        new TestEnvironmentDefinition.AllOf(List.of())));
+                .forEach(key -> context.register(key, environmentFor(key)));
+    }
+
+    private static TestEnvironmentDefinition<?> environmentFor(
+            ResourceKey<TestEnvironmentDefinition<?>> key) {
+        if (TURBO_ENVIRONMENTS.contains(key)) {
+            return new TurboTestEnvironment();
+        }
+        if (NETWORK_LOOKUP_ENVIRONMENTS.contains(key)) {
+            return new NetworkLookupTestEnvironment();
+        }
+        return new TestEnvironmentDefinition.AllOf(List.of());
     }
 
     /**

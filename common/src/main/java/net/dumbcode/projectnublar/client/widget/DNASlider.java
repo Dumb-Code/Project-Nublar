@@ -1,17 +1,25 @@
 package net.dumbcode.projectnublar.client.widget;
 
 
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.gui.widget.EditBox;
 import net.dumbcode.projectnublar.gui.widget.NGLSlider;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 
+/**
+ * One DNA source slider of the Sequencer's basic Edit tab: a select box at the left, then a
+ * slider for the source's share. Drawn with the Nublar sprites (D289).
+ */
 public class DNASlider extends NGLSlider {
+    /** The width of the handle in GUI pixels. */
+    private static final int HANDLE_WIDTH = 10;
+    /** The track's top edge below the slider's top edge, in GUI pixels. */
+    private static final int TRACK_TOP = 3;
     boolean selected = false;
     int buttonWidth = 16;
     int buttonHeight = 16;
@@ -93,11 +101,15 @@ public class DNASlider extends NGLSlider {
     }
 
 
+    /**
+     * Draws the handle with the Nublar slider handle sprite (D289), 10 px wide and as tall as the
+     * slider: highlighted while hovered or changing the value.
+     */
     @Override
     public void renderSliderBar(GuiGraphicsExtractor guiGraphics) {
         int posX = (this.getX() + buttonWidth - 1) + (int) (this.value * (double) (this.width - buttonWidth - 9));
-        SequencerScreen.drawBorder(guiGraphics, posX, this.getY(), 10, height, Constants.BORDER_COLOR, 1);
-        guiGraphics.fill(posX + 1, this.getY() + 1, posX + 9, getY() + height - 1, 0xFF193B59);
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, getHandleSprite(), posX, this.getY(),
+                HANDLE_WIDTH, this.height);
     }
 
     /**
@@ -111,13 +123,21 @@ public class DNASlider extends NGLSlider {
         output.acceptScrollingWithDefaultCenter(message, i, j, this.getY(), this.getY() + this.getHeight());
     }
 
+    /**
+     * Draws the select box and the track. The select box is the Nublar text box frame, and the
+     * focused frame while selected: lighter, with a second border line, so a shape marks the
+     * choice and not only a colour (D354). The track is the Nublar slider track (D289), highlighted
+     * while focused but not changing the value.
+     */
     @Override
     public void renderSliderBackground(GuiGraphicsExtractor guiGraphics) {
-        SequencerScreen.drawBorder(guiGraphics, getX(), getY(), buttonWidth, buttonHeight, Constants.BORDER_COLOR, 1);
-        guiGraphics.fill(getX() + 1, getY() + 1, getX() + buttonWidth - 1, getY() + buttonHeight - 1, selected ? Constants.BORDER_COLOR : 0xFF193B59);
-        SequencerScreen.drawBorder(guiGraphics, getX() + buttonWidth, getY() + 3, width - buttonWidth, barHeight, Constants.BORDER_COLOR, 1);
-        guiGraphics.fill(getX() + buttonWidth, getY() + 4, getX() + width - 1, getY() + 2 + barHeight, 0xFF193B59);
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                selected ? EditBox.FRAME_FOCUSED_SPRITE : EditBox.FRAME_SPRITE,
+                getX(), getY(), buttonWidth, buttonHeight);
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, getSprite(), getX() + buttonWidth,
+                getY() + TRACK_TOP, width - buttonWidth, barHeight);
     }
+
     public interface OnClick {
         void onClick(DNASlider widget, boolean selected);
     }

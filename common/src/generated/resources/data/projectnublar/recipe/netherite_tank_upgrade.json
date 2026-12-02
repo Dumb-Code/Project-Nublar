@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "projectnublar:diamond_tank_upgrade",
+    "#c:ingots/netherite"
+  ],
+  "result": {
+    "id": "projectnublar:netherite_tank_upgrade"
+  }
+}

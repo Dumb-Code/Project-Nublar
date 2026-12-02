@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:tabslinkmachinesofonenetwork",
+  "function": "projectnublar:tabslinkmachinesofonenetwork",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

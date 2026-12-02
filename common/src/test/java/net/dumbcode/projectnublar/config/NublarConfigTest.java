@@ -72,6 +72,9 @@ class NublarConfigTest {
         assertQuality("pristine", 4, 30.0);
 
         assertEquals(true, commonDefault("power.team_reborn_energy_bridge"));
+        assertEquals(List.of(1.05, 1.10, 1.15), commonDefault("power.run_cost_factor"));
+        assertEquals(20, commonDefault("power.machine_base_draw_fe_per_tick"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.machine_base_draw_fe_per_tick", 0, 10_000);
         assertEquals(true, commonDefault("size.use_scale_attribute"));
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
     }
@@ -282,6 +285,11 @@ class NublarConfigTest {
         missingServer.removeAll(rowKeys(NublarConfig.SERVER_FILE));
         assertEquals(Set.of(), missingServer,
                 "keys of " + NublarConfig.SERVER_FILE + " with no row in the config reference");
+
+        Set<String> missingClient = new TreeSet<>(keysOf(NublarConfig.CLIENT_SPEC));
+        missingClient.removeAll(rowKeys(NublarConfig.CLIENT_FILE));
+        assertEquals(Set.of(), missingClient,
+                "keys of " + NublarConfig.CLIENT_FILE + " with no row in the config reference");
     }
 
     @Test
@@ -295,6 +303,11 @@ class NublarConfigTest {
         unknownServer.removeAll(keysOf(NublarConfig.SERVER_SPEC));
         assertEquals(Set.of(), unknownServer,
                 "rows of the " + NublarConfig.SERVER_FILE + " table that name no key");
+
+        Set<String> unknownClient = new TreeSet<>(rowKeys(NublarConfig.CLIENT_FILE));
+        unknownClient.removeAll(keysOf(NublarConfig.CLIENT_SPEC));
+        assertEquals(Set.of(), unknownClient,
+                "rows of the " + NublarConfig.CLIENT_FILE + " table that name no key");
     }
 
     @Test
@@ -351,6 +364,135 @@ class NublarConfigTest {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
             NublarConfig.SERVER_SPEC.acceptConfig(null);
         }
+    }
+
+    /** One factor per upgrade tier 1 to 3, each 1.0 to 2.0; a broken list takes the default. */
+    @Test
+    void theRunCostFactorHoldsThreeFactorsFromOneToTwo() {
+        String key = "power.run_cost_factor";
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(1.05, 3.0, 1.15)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(1.2, 1.4)));
+        assertEquals(List.of(1.05, 1.10, 1.15),
+                correctedCommon(key, List.of(1.2, 1.4, 1.6, 1.8)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, List.of(0.99, 1.4, 1.6)));
+        assertEquals(List.of(1.05, 1.10, 1.15),
+                correctedCommon(key, List.of(1.2, Double.NaN, 1.6)));
+        assertEquals(List.of(1.05, 1.10, 1.15), correctedCommon(key, "fast"));
+        assertEquals(List.of(1.0, 1.5, 2.0), correctedCommon(key, List.of(1.0, 1.5, 2.0)));
+        // TOML reads "[1, 2, 2]" as whole numbers; they are factors too.
+        assertEquals(List.of(1, 2, 2), correctedCommon(key, List.of(1, 2, 2)));
+    }
+
+    @Test
+    void theRunCostFactorFollowsTheTier() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("power.run_cost_factor", List.of(1.2, 1.4, 1.6));
+        common.set("power.machine_base_draw_fe_per_tick", 30);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            assertEquals(1.0, NublarConfig.runCostFactor(0), TOLERANCE);
+            assertEquals(1.2, NublarConfig.runCostFactor(1), TOLERANCE);
+            assertEquals(1.4, NublarConfig.runCostFactor(2), TOLERANCE);
+            assertEquals(1.6, NublarConfig.runCostFactor(3), TOLERANCE);
+            assertEquals(1.6, NublarConfig.runCostFactor(4), TOLERANCE);
+            assertThrows(IllegalArgumentException.class, () -> NublarConfig.runCostFactor(-1));
+            assertEquals(30, NublarConfig.machineBaseDrawFePerTick());
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void clientSpecHoldsEveryKeyWithItsDefault() {
+        String key = "machines.renderer_view_distance";
+        assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
+                "status_display.enabled", "status_display.range"),
+                keysOf(NublarConfig.CLIENT_SPEC));
+        assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
+    }
+
+    @Test
+    void theStatusDisplayKeysHaveTheirDefaultsAndRange() {
+        assertEquals(true,
+                valueSpec(NublarConfig.CLIENT_SPEC, "status_display.enabled").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "status_display.range").getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, "status_display.range", 1, 32);
+    }
+
+    @Test
+    void theStatusDisplayValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("status_display.enabled", false);
+        client.set("status_display.range", 20);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.statusDisplayEnabled());
+            assertEquals(20, NublarConfig.statusDisplayRange());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theToggleFlipsTheStatusDisplayInTheFile() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.toggleStatusDisplay());
+            assertFalse(NublarConfig.statusDisplayEnabled());
+            assertEquals(false, client.get("status_display.enabled"));
+            assertTrue(NublarConfig.toggleStatusDisplay());
+            assertTrue(NublarConfig.statusDisplayEnabled());
+            assertEquals(true, client.get("status_display.enabled"));
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theClientFileValueReachesItsGetter() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("machines.renderer_view_distance", 64);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertEquals(64, NublarConfig.machineRendererViewDistance());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theHoverBoxKeysHaveTheirDefaultsAndRanges() {
+        assertEquals(true, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.enabled").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.offset_x").getDefault());
+        assertEquals(8, valueSpec(NublarConfig.CLIENT_SPEC, "hover_box.offset_y").getDefault());
+        assertRange(NublarConfig.CLIENT_SPEC, "hover_box.offset_x", -200, 200);
+        assertRange(NublarConfig.CLIENT_SPEC, "hover_box.offset_y", -200, 200);
+    }
+
+    @Test
+    void theHoverBoxValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("hover_box.enabled", false);
+        client.set("hover_box.offset_x", -12);
+        client.set("hover_box.offset_y", 30);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertFalse(NublarConfig.hoverBoxEnabled());
+            assertEquals(-12, NublarConfig.hoverBoxOffsetX());
+            assertEquals(30, NublarConfig.hoverBoxOffsetY());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    /** Runs the load-time correction on a common file whose {@code path} is {@code value}. */
+    private static Object correctedCommon(String path, Object value) {
+        CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
+        config.set(path, value);
+        NublarConfig.COMMON_SPEC.correct(config);
+        return config.get(path);
     }
 
     /** Every key of the spec as a dotted path, such as {@code scan.fence_sensor_interval_ticks}. */

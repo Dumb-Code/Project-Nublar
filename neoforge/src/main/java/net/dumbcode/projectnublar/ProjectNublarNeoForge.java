@@ -35,6 +35,9 @@ public class ProjectNublarNeoForge {
      * themselves), registers SmartBrainLib's sensor types, the data-load condition type and the
      * common and server config files, and adds the data generation listener.
      *
+     * <p>It also registers the client config file ({@code NublarConfig.CLIENT_SPEC}), which only
+     * the physical client loads.
+     *
      * @param modBus    this mod's event bus; it fires {@link GatherDataEvent.Client} and the
      *                  registry events, so the data generation listener and the condition type's
      *                  deferred register attach to it
@@ -48,6 +51,8 @@ public class ProjectNublarNeoForge {
                 NublarConfig.COMMON_FILE);
         container.registerConfig(ModConfig.Type.SERVER, NublarConfig.SERVER_SPEC,
                 NublarConfig.SERVER_FILE);
+        container.registerConfig(ModConfig.Type.CLIENT, NublarConfig.CLIENT_SPEC,
+                NublarConfig.CLIENT_FILE);
         modBus.addListener(GatherDataEvent.Client.class, ProjectNublarNeoForge::gatherData);
     }
 

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "minecraft:bucket",
+    "L": "#c:glass_blocks/colorless",
+    "O": "#c:ingots/gold"
+  },
+  "pattern": [
+    "OLO",
+    "LBL",
+    "OLO"
+  ],
+  "result": {
+    "id": "projectnublar:gold_tank_upgrade"
+  }
+}

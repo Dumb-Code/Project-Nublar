@@ -1,0 +1,24 @@
+/**
+ * The client side of the shared machine framework. Both loaders' client set-up call
+ * {@code MachineClientHooks.register()}, which hooks this package into the common block entity
+ * ({@code MachineBlockEntity.setClientSyncListener}), so common code names no client class. It
+ * holds the work loop sound ({@code MachineLoopSound}) and the renderer base
+ * ({@code MachineRenderer}), with a machine's looks ({@code MachineLook}) and its render box
+ * ({@code MachineRenderBounds}), the ids of the shared status sprites
+ * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar, the
+ * warning tab, labels that fit and the linked-machine tabs. It also hands the tab lists from the
+ * server to the open machine menu ({@code MachineMenu.setClientTabsListener}). The renderer base
+ * also draws each near machine's status panel ({@code StatusDisplay}, cut with
+ * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches.
+ * <p>For a machine moving onto the framework, extend {@link MachineScreen} for its menu and
+ * supply the machine-specific layout and content. Extend {@link MachineRenderer} and give it a
+ * {@link MachineLook} with the GeckoLib model, normal texture and optional dark texture.
+ * Supply the block model for the non-{@code ANIMATED} state, with
+ * {@code "ambientocclusion": false} and the default face shade, so the game lights it as the
+ * renderer lights the GeckoLib model ({@code BlockFaceLighting}), and use the model's visible
+ * bounds for the render box. Register
+ * the screen for the menu type and the renderer for the master block entity type on both loaders.
+ * Use {@code TestMachineScreen} and {@code TestMachineRenderer} as examples.
+ * <p>Every class here runs on the client thread only.
+ */
+package net.dumbcode.projectnublar.client.machine;

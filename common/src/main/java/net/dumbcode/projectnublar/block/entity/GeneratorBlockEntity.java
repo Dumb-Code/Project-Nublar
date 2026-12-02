@@ -6,12 +6,17 @@ import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.machine.HoverInfoProvider;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.EnergySync;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -27,6 +32,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The coal and creative generators. The coal generator burns one fuel item every 20 ticks for 4
@@ -36,6 +42,14 @@ import java.util.List;
  * <p>The storage takes no energy from outside ({@code canFill()} follows
  * {@link GeneratorBlock#getEnergyInput()}, 0 for both generators) and gives up to
  * {@link GeneratorBlock#getEnergyOutput()} per drain. The stored energy is not saved, as on 1.20.1.
+ *
+ * <p>Sync: the generator ticks on the server only. Its update tag holds the saved fuel plus two
+ * values that a save never holds: whether the coal generator burns (its last burn check, every
+ * 20 ticks, burned a fuel item; a full buffer burns nothing) and the stored energy. A block
+ * update sends them when the burning flag changes, and when the energy changes by the
+ * {@link EnergySync} rule: at once when it reaches or leaves 0 or full, else at most once a
+ * second and only for a change of at least 1 % of the capacity. The hover box shows the synced
+ * values.
  *
  * <p>Push path: a neighbour that is a {@link BalmEnergyStorageProvider} (every Nublar block that
  * holds energy) is filled directly in common code, so Nublar-to-Nublar power never depends on a
@@ -48,8 +62,17 @@ import java.util.List;
  * Balm storages to Team Reborn Energy). So it does not find a block that has Team Reborn Energy
  * only, and the 1.20.1 energy library did reach those blocks.
  */
-public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements BalmEnergyStorageProvider {
+public class GeneratorBlockEntity extends SyncingContainerBlockEntity
+        implements BalmEnergyStorageProvider, HoverInfoProvider {
+    /** The language key of the hover box state of a generator that makes energy, "Burning". */
+    public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
+    /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
+    public static final String ENERGY_KEY = "gui.projectnublar.generator.energy";
     private static final String FUEL_TAG = "fuel";
+    /** The update tag key of the synced stored energy in FE; a save never has it. */
+    private static final String SYNCED_ENERGY_TAG = "synced_energy";
+    /** The update tag key of the synced burning flag; a save never has it. */
+    private static final String SYNCED_BURNING_TAG = "synced_burning";
     private static final int CONTAINER_SIZE = 1;
     private static final int STORED_ENERGY_DATA_INDEX = 0;
     private static final int MAX_ENERGY_DATA_INDEX = 1;
@@ -61,6 +84,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
 
     private EnergyStorage energyStorage;
     private ItemStack fuelStack = ItemStack.EMPTY;
+    /** On the server, true while the coal generator burns: its last burn check burned fuel. */
+    private boolean burning;
+    /** On the server, the burning flag that the last sync sent; on the client, the synced one. */
+    private boolean syncedBurning;
+    /** On the server, the stored energy that the last sync sent; on the client, the synced one. */
+    private int syncedEnergy;
+    /** The game time from which a small energy change may sync again ({@link EnergySync}). */
+    private long nextEnergySyncTick;
 
     public GeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.GENERATOR.get(), pos, state);
@@ -96,6 +127,21 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
     @Override
     protected void loadData(ValueInput input) {
         fuelStack = input.read(FUEL_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        // Only an update tag holds these; a loaded save has synced nothing yet.
+        this.syncedEnergy = input.getIntOr(SYNCED_ENERGY_TAG, 0);
+        this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
+    }
+
+    /**
+     * Returns the sync data: the saved data plus the synced stored energy and burning flag, which
+     * {@link #loadData} reads on the client.
+     */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt(SYNCED_ENERGY_TAG, this.syncedEnergy);
+        tag.putBoolean(SYNCED_BURNING_TAG, this.syncedBurning);
+        return tag;
     }
 
     @Override
@@ -108,13 +154,72 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
         return this.energyStorage;
     }
 
-    /** Runs one generator tick: makes energy, then pushes it into the neighbours. */
+    /**
+     * Runs one generator tick on the server: makes energy, pushes it into the neighbours, then
+     * sends the burning flag and the stored energy when they changed ({@link #syncShownState}).
+     */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         if (state.getBlock() == BlockInit.CREATIVE_GENERATOR.get()) {
             tickCreativeGenerator(level, pos);
         } else {
             tickFuelGenerator(level, pos, state, be);
         }
+        syncShownState(level, pos, state);
+    }
+
+    /**
+     * Gives the hover box lines from the synced fields: the block's name; "Burning" while it is
+     * the creative generator or the coal generator burns, else "Idle"; then the stored energy.
+     * The network summary is F1.11's.
+     *
+     * @param lines    takes each line in order
+     * @param gameTime the client level's game time; unused
+     */
+    @Override
+    public void addHoverLines(Consumer<Component> lines, long gameTime) {
+        lines.accept(getBlockState().getBlock().getName());
+        String state = isBurning() ? BURNING_KEY : MachineBlockEntity.IDLE_KEY;
+        lines.accept(Component.translatable(state));
+        lines.accept(Component.translatable(ENERGY_KEY, this.syncedEnergy)
+                .withColor(DETAIL_COLOUR));
+    }
+
+    /**
+     * Returns the synced energy and burning flag in one value: the name does not change, so the
+     * lines change only with those two.
+     *
+     * @param gameTime the client level's game time; unused
+     * @return the key of the lines now
+     */
+    @Override
+    public long hoverLinesKey(long gameTime) {
+        return ((long) this.syncedEnergy << 1) | (isBurning() ? 1L : 0L);
+    }
+
+    /** Returns true for the creative generator, or while the coal generator burns (synced). */
+    private boolean isBurning() {
+        return getBlockState().getBlock() == BlockInit.CREATIVE_GENERATOR.get()
+                || this.syncedBurning;
+    }
+
+    /**
+     * Sends a block update with the burning flag and the stored energy when the flag changed or
+     * the energy change is due by the {@link EnergySync} rule, and keeps both as the synced
+     * values.
+     */
+    private void syncShownState(Level level, BlockPos pos, BlockState state) {
+        EnergyStorage storage = getEnergyStorage();
+        int stored = storage.getEnergy();
+        long gameTime = level.getGameTime();
+        boolean energyDue = EnergySync.isDue(this.syncedEnergy, stored, storage.getCapacity(),
+                gameTime >= this.nextEnergySyncTick);
+        if (!energyDue && this.burning == this.syncedBurning) {
+            return;
+        }
+        this.syncedEnergy = stored;
+        this.syncedBurning = this.burning;
+        this.nextEnergySyncTick = gameTime + EnergySync.INTERVAL_TICKS;
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
     }
 
     @Override
@@ -183,8 +288,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
     }
 
     private void tickFuelGenerator(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
-        if (!fuelStack.isEmpty()) {
-            burnFuelItemIfReady(level);
+        if (level.getGameTime() % FUEL_BURN_INTERVAL_TICKS == 0) {
+            this.burning = burnFuelItemIfRoom();
         }
         pushToNeighbours(
                 level,
@@ -192,15 +297,23 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
                 Math.min(
                         ((GeneratorBlock) state.getBlock()).getEnergyOutput(),
                         be.getEnergyStorage().getEnergy()));
-        updateBlock();
     }
 
-    private void burnFuelItemIfReady(Level level) {
-        if (level.getGameTime() % FUEL_BURN_INTERVAL_TICKS == 0
-                && getEnergyStorage().getEnergy() < getEnergyStorage().getCapacity()) {
-            fuelStack.shrink(1);
-            generate(ENERGY_PER_FUEL_ITEM);
+    /**
+     * Burns one fuel item for {@link #ENERGY_PER_FUEL_ITEM} energy when the slot holds fuel and
+     * the buffer is not full, and marks the slot change for saving.
+     *
+     * @return true when an item burned
+     */
+    private boolean burnFuelItemIfRoom() {
+        EnergyStorage storage = getEnergyStorage();
+        if (fuelStack.isEmpty() || storage.getEnergy() >= storage.getCapacity()) {
+            return false;
         }
+        fuelStack.shrink(1);
+        generate(ENERGY_PER_FUEL_ITEM);
+        setChanged();
+        return true;
     }
 
     /**
@@ -210,7 +323,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity implements
     private void generate(int amount) {
         EnergyStorage storage = getEnergyStorage();
         storage.setEnergy(Math.min(storage.getCapacity(), storage.getEnergy() + amount));
-        updateBlock();
     }
 
     /**

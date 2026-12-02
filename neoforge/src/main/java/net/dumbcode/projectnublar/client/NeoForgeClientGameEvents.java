@@ -2,9 +2,12 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.Recipe;
@@ -15,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 
 /**
@@ -62,6 +66,28 @@ public final class NeoForgeClientGameEvents {
     public static void clearSpeciesSync(ClientPlayerNetworkEvent.LoggingOut event) {
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
+    }
+
+    /**
+     * Counts the hover box look and takes the lines of the box that shows
+     * ({@link HoverBoxOverlay#clientTick}), at the end of each client tick.
+     *
+     * @param event the end of a client tick
+     */
+    @SubscribeEvent
+    public static void tickHoverBox(ClientTickEvent.Post event) {
+        HoverBoxOverlay.clientTick(Minecraft.getInstance());
+    }
+
+    /**
+     * Acts on the machine key presses since the last tick ({@link MachineKeys#clientTick}), at
+     * the end of each client tick.
+     *
+     * @param event the end of a client tick
+     */
+    @SubscribeEvent
+    public static void tickMachineKeys(ClientTickEvent.Post event) {
+        MachineKeys.clientTick();
     }
 
     /**
