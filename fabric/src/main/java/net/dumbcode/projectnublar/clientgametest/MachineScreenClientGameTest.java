@@ -188,6 +188,9 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
             return !blits(client, state, sprite).isEmpty();
         }
 
+        /** Float slack for tiled pieces, whose UVs are computed and can pass the edge. */
+        private static final float UV_EPSILON = 1.0E-5F;
+
         static List<BlitRenderState> blits(Minecraft client, GuiRenderState state, Identifier id) {
             var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
             var sprite = atlas.getSprite(id);
@@ -196,8 +199,10 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
             state.forEachElement(element -> {
                 if (element instanceof BlitRenderState blit
                         && blit.textureSetup().texure0() == atlas.getTextureView()
-                        && blit.u0() >= sprite.getU0() && blit.u1() <= sprite.getU1()
-                        && blit.v0() >= sprite.getV0() && blit.v1() <= sprite.getV1()) {
+                        && blit.u0() >= sprite.getU0() - UV_EPSILON
+                        && blit.u1() <= sprite.getU1() + UV_EPSILON
+                        && blit.v0() >= sprite.getV0() - UV_EPSILON
+                        && blit.v1() <= sprite.getV1() + UV_EPSILON) {
                     found.add(blit);
                 }
             }, GuiRenderState.TraverseRange.ALL);

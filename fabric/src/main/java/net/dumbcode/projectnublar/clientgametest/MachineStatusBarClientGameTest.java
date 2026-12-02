@@ -12,6 +12,12 @@ import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.TiledBlitRenderState;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -65,13 +71,16 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
                     "The status bar does not touch the full left edge of the panel");
             require(GuiProbe.hasSprite(client, state, MachineSprites.STATUS_BAR),
                     "The status bar frame was not drawn");
-            var fill = GuiProbe.blits(client, state, MachineSprites.STATUS_BAR_FILL);
+            List<int[]> fill = fillSpans(client, state);
             int track = bar.getHeight() - 6;
-            int fillHeight = fill.stream().mapToInt(draw -> draw.y1() - draw.y0()).sum();
-            int fillBottom = fill.stream().mapToInt(draw -> draw.y1()).max().orElse(0);
+            int fillHeight = fill.stream().mapToInt(span -> span[1] - span[0]).sum();
+            int fillBottom = fill.stream().mapToInt(span -> span[1]).max().orElse(0);
             require(fillHeight == menu.data(MachineMenu.DATA_ENERGY_PER_MILLE) * track / 1000
                             && (fill.isEmpty() || fillBottom == top + track + 3),
-                    "The green fill does not rise from the bottom to the synced energy level");
+                    "The green fill does not rise from the bottom to the synced energy level: fill "
+                            + fillHeight + " px, bottom " + fillBottom + ", per-mille "
+                            + menu.data(MachineMenu.DATA_ENERGY_PER_MILLE) + ", track " + track
+                            + ", top " + top + ", blits " + fill.size());
             var tick = GuiProbe.blits(client, state, MachineSprites.STATUS_BAR_TICK);
             require(expected.running
                             ? tick.size() == 1 && tick.getFirst().y0() == top + 3
@@ -79,6 +88,28 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
                     "The red tick did not match the running state");
         });
         fixture.capture(expected.screenshot);
+    }
+
+    /**
+     * Returns the vertical spans {y0, y1} of the green fill. The fill sprite tiles, so it is
+     * drawn as a {@link TiledBlitRenderState}, not a plain blit; both kinds count.
+     */
+    private static List<int[]> fillSpans(Minecraft client, GuiRenderState state) {
+        var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        var sprite = atlas.getSprite(MachineSprites.STATUS_BAR_FILL);
+        List<int[]> spans = new ArrayList<>();
+        for (var blit : GuiProbe.blits(client, state, MachineSprites.STATUS_BAR_FILL)) {
+            spans.add(new int[] {blit.y0(), blit.y1()});
+        }
+        state.forEachElement(element -> {
+            if (element instanceof TiledBlitRenderState tile
+                    && tile.textureSetup().texure0() == atlas.getTextureView()
+                    && tile.u0() >= sprite.getU0() && tile.u1() <= sprite.getU1()
+                    && tile.v0() >= sprite.getV0() && tile.v1() <= sprite.getV1()) {
+                spans.add(new int[] {tile.y0(), tile.y1()});
+            }
+        }, GuiRenderState.TraverseRange.ALL);
+        return spans;
     }
 
     private enum Readout {
