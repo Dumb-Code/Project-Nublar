@@ -31,6 +31,25 @@ class ArchitectureTest {
     /** Packages meant for client-only code: any package with a segment named {@code client}. */
     private static final String CLIENT_PACKAGES = "..client..";
 
+    /**
+     * Packages that a dedicated server does not have, and the loaders' own packages. The client
+     * packages are the ones in the Minecraft 26.2 client jar and its libraries that the server jar
+     * and its bundled libraries lack.
+     */
+    private static final String[] CLIENT_ONLY_LIBRARIES = {
+        "net.minecraft.client..",
+        "net.minecraft.realms..",
+        "com.mojang.blaze3d..",
+        "com.mojang.realmsclient..",
+        "com.mojang.blocklist..",
+        "com.mojang.patchy..",
+        "com.mojang.text2speech..",
+        "com.jcraft..",
+        "org.lwjgl..",
+        "net.neoforged..",
+        "net.fabricmc..",
+    };
+
     /** The classes that used reflection when the rule was added; nested classes included. */
     private static final Set<String> REFLECTION_ALLOWED =
             Set.of("net.dumbcode.projectnublar.gametest.MachineGameTests");
@@ -41,8 +60,7 @@ class ArchitectureTest {
     @Test
     void sideNeutralCodeUsesNoClientOrLoaderClass() {
         DescribedPredicate<JavaClass> clientOrLoader =
-                resideInAnyPackage("net.minecraft.client..", "net.neoforged..", "net.fabricmc..")
-                        .and(not(configApi()));
+                resideInAnyPackage(CLIENT_ONLY_LIBRARIES).and(not(configApi()));
         ArchRule rule =
                 noClasses()
                         .that()
