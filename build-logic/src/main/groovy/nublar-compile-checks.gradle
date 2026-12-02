@@ -59,9 +59,12 @@ tasks.withType(JavaCompile).configureEach {
         demotedToWarning.each { warn(it) }
         // NullAway checks only packages marked @NullMarked in their package-info.java (today:
         // machine.layout). Off for test compiles: a test shares its package, and so its marking,
-        // with the code under test, but tests handle nulls on purpose.
+        // with the code under test, but tests handle nulls on purpose. SystemOut is off there too:
+        // a unit test may print. compileTestJava is the only task that compiles test code; the
+        // GameTests (common gametest, Fabric clientgametest) are main code and keep both checks.
         if (name == 'compileTestJava') {
             disable('NullAway')
+            disable('SystemOut')
         } else {
             error('NullAway')
         }
