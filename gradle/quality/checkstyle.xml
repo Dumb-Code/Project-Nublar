@@ -55,7 +55,12 @@
         <module name="PatternVariableName"/>
         <module name="RecordComponentName"/>
         <module name="StaticVariableName"/>
-        <module name="ConstantName"/>
+        <!-- A static final field is UPPER_SNAKE_CASE when it is a constant and lowerCamelCase when
+             it is not (a mutable collection); Checkstyle cannot tell which, so both pass and only
+             mixed forms fail. -->
+        <module name="ConstantName">
+            <property name="format" value="^([A-Z][A-Z0-9]*(_[A-Z0-9]+)*|[a-z][a-zA-Z0-9]*)$"/>
+        </module>
         <module name="ClassTypeParameterName">
             <property name="format" value="(^[A-Z][0-9]?$)|(^[A-Z][a-zA-Z0-9]*T$)"/>
         </module>
