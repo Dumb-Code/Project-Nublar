@@ -29,6 +29,9 @@ dependencies {
     compileOnly "dev.architectury:architectury-neoforge:${architectury_api_version}"
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+    // Structure rules in ArchitectureTest. The core library with plain JUnit tests: archunit-junit5
+    // would raise the JUnit Platform to 1.14 under the pinned 1.10 launcher.
+    testImplementation 'com.tngtech.archunit:archunit:1.5.1'
 }
 
 // Unit tests may use Minecraft value classes (for example Vec3); the main compile classpath holds Minecraft.
@@ -46,6 +49,15 @@ test {
     inputs.files(rootProject.file('docs/config-reference.md'), rootProject.file('docs/species-data-reference.md'))
             .withPropertyName('referencePages')
             .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ArchitectureTest's frozen violations: the ones in today's code, which do not fail. Only a new
+    // one fails. -PrefreezeArchitecture rewrites the store from the current code; commit the result.
+    def architectureStore = file('src/test/archunit-store')
+    inputs.files(fileTree(architectureStore)).withPropertyName('architectureStore').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'archunit.freeze.store.default.path', architectureStore.absolutePath
+    def refreeze = providers.gradleProperty('refreezeArchitecture').present
+    systemProperty 'archunit.freeze.store.default.allowStoreCreation', refreeze
+    systemProperty 'archunit.freeze.store.default.allowStoreUpdate', refreeze
+    systemProperty 'archunit.freeze.refreeze', refreeze
     // CI evidence: print one count line per run, and fail when the run finds no test.
     afterSuite { desc, result ->
         if (!desc.parent) {

@@ -1,0 +1,4 @@
+#
+#Wed Dec 02 12:35:35 PST 2026
+classes\ should\ not\ depend\ on\ a\ package\ that\ depends\ back\ on\ theirs=49e7ef4c-20c0-47e3-84c7-d6896686f686
+no\ classes\ that\ reside\ outside\ of\ package\ '..client..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['net.minecraft.client..',\ 'net.neoforged..',\ 'net.fabricmc..']\ and\ not\ name\ starting\ with\ 'net.neoforged.neoforge.common.ModConfigSpec',\ because\ common\ code\ outside\ client\ packages\ runs\ on\ a\ dedicated\ server\ and\ on\ both\ loaders=85ef6593-4e60-44f5-a6c8-40b0283651e5
