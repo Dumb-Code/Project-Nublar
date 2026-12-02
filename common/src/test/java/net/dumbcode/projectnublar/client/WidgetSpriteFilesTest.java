@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
 import net.dumbcode.projectnublar.gui.widget.EditBox;
+import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
 import net.dumbcode.projectnublar.gui.widget.SliderSprites;
 import net.minecraft.resources.Identifier;
@@ -55,6 +56,11 @@ class WidgetSpriteFilesTest {
             MachineScreen.WARNING_TAB_SPRITE,
             // No class draws this one yet: F1.4 writes the dialog widget.
             Identifier.fromNamespaceAndPath("projectnublar", "machine/slot_dialog"));
+
+    @Test
+    void dropdownRowUnderTheMouseUsesTheHighlightedButtonFrame() {
+        assertEquals(BorderedButton.HIGHLIGHTED_SPRITE, FilteredSelectionWidget.HOVERED_ROW_SPRITE);
+    }
 
     @Test
     void everySpriteIdHasItsFile() throws IOException {

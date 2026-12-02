@@ -32,7 +32,7 @@ public class ScrollingButtonListWidget<T extends GuiEventListener> extends Paren
     /** Width of the scroll bar in GUI pixels (start value: the style reference's bar width). */
     public static final int SCROLL_BAR_WIDTH = 4;
     /** Shortest thumb in GUI pixels: its two slanted ends take 3 px each. */
-    private static final int MIN_THUMB_HEIGHT = 8;
+    static final int MIN_THUMB_HEIGHT = 8;
     public int currentY = 0;
     public int scroll = 0;
     private List<AbstractButton> buttons = new ArrayList<>();

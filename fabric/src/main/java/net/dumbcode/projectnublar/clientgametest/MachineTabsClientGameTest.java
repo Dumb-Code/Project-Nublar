@@ -24,7 +24,8 @@ import net.minecraft.network.chat.Component;
  * {@code f110_p05_first}: the three linked tabs start at the top-left edge. The first tab
  * sits two pixels lower and overlaps the screen. The third tab is grey.
  * {@code f110_p05_second}: the screen stays open with the second tab now overlapping its edge.
- * {@code f110_p05_too_far}: the grey third tab shows “Too far” and the second stays selected.
+ * {@code f110_p05_too_far}: the grey third tab shows “Too far” in the Nublar hover frame and the
+ * second stays selected.
  * Only the Processor active and inactive sprite pair is shown. The unrelated fourth machine
  * has no tab in any view.
  */
@@ -79,6 +80,7 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
             String expected = Component.translatable(TabBarWidget.TOO_FAR_KEY).getString();
             require(GuiProbe.text(state).stream().anyMatch(text -> text.value().equals(expected)),
                     "The out-of-reach machine does not show the Too far tooltip");
+            MachineScreenClientGameTest.requireHoverFrame(client, state, "The Too far tooltip");
         });
         fixture.capture("f110_p05_too_far");
         var selected = context.computeOnClient(Fixture::screen);

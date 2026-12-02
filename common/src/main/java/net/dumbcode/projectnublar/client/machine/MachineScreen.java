@@ -20,10 +20,11 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.BelowOrAboveWidgetTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
@@ -47,6 +48,8 @@ import org.jetbrains.annotations.Nullable;
  *       {@code machine/warning_tab} sprite with a "!" and the top issue's words. Its tooltip lists
  *       every set issue in fault order and it narrates the top one, so a shape and a word carry
  *       the meaning, not the colour (D354);</li>
+ *   <li>the tooltips of the warning tab and the tab row in the Nublar hover frame
+ *       ({@link MachineTooltip}), drawn last, over the screen's content;</li>
  *   <li>labels that fit their box ({@link #label}, D353): the title and the inventory title
  *       already use it;</li>
  *   <li>the linked-machine tabs along the top-left outside edge, in chain order, the first one
@@ -85,6 +88,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     private @Nullable StatusBarWidget statusBar;
     private @Nullable WarningTab warningTab;
     private @Nullable TabBarWidget tabBar;
+    /** The tooltip of the warning tab and the tab row; made in {@link #init()}. */
+    private @Nullable MachineTooltip tooltip;
     /** The menu's tab list that {@link #tabBar} shows; null until the first {@link #showTabs}. */
     private @Nullable List<MachineTabsPayload.Tab> shownTabs;
     /** The master cell of each tab of {@link #tabBar}, by tab index. */
@@ -117,6 +122,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         super.init();
         // A resource reload lays the screen out again and can change the font, so cut again.
         this.cutLabels.clear();
+        this.tooltip = new MachineTooltip(this.font);
         this.statusBar = addRenderableWidget(new StatusBarWidget(
                 this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight,
                 MachineSprites.STATUS_BAR, MachineSprites.STATUS_BAR_FILL,
@@ -188,7 +194,9 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
 
     /**
      * Keeps the mouse position for {@link #label}, the warning tab in step with the issues and the
-     * tab row in step with the menu's tabs.
+     * tab row in step with the menu's tabs, then draws the screen and, last, the tooltip of the
+     * warning tab or the tab row ({@link #extractWidgetTooltip}). A subclass that draws after
+     * {@code super} draws in the tooltip's stratum.
      */
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
@@ -203,6 +211,39 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             showTabs(this.menu.tabs());
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        extractWidgetTooltip(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * Draws the tooltip of the warning tab or of the tab under the mouse in the Nublar hover frame,
+     * where the vanilla widget tooltip stood: beside the mouse, or below the warning tab while it
+     * has keyboard focus.
+     */
+    private void extractWidgetTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (this.tooltip == null) {
+            return;
+        }
+        WarningTab warning = this.warningTab;
+        Component warningText = warning == null || !warning.visible ? null : warning.tooltip();
+        if (warningText != null) {
+            boolean keyboard = !warning.isHovered() && warning.isFocused()
+                    && this.minecraft.getLastInputType().isKeyboard();
+            if (warning.isHovered() || keyboard) {
+                // Vanilla makes a new positioner each frame too; it holds the widget's rectangle.
+                this.tooltip.show(warningText);
+                this.tooltip.extract(graphics, keyboard
+                        ? new BelowOrAboveWidgetTooltipPositioner(warning.getRectangle())
+                        : new MenuTooltipPositioner(warning.getRectangle()), mouseX, mouseY);
+                return;
+            }
+        }
+        TabBarWidget row = this.tabBar;
+        Component tabText = row == null ? null : row.hoveredTooltip();
+        if (tabText != null) {
+            this.tooltip.show(tabText);
+            this.tooltip.extract(graphics, new MenuTooltipPositioner(row.getRectangle()),
+                    mouseX, mouseY);
+        }
     }
 
     /** Darkens the world behind the screen (the vanilla background call), then the machine art. */
@@ -312,6 +353,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         /** The issue mask that the tab shows; -1 until the first {@link #show}. */
         private int shownMask = -1;
         private String reasonText = "";
+        /** Every set issue in fault order, one per line; null while the tab is hidden. */
+        private @Nullable Component tooltipText;
 
         WarningTab(int x, int y, int room, Font font) {
             super(x, y, 0, HEIGHT, Component.empty());
@@ -333,7 +376,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             MachineIssue top = MachineIssue.top(issueMask);
             this.visible = top != null;
             if (top == null) {
-                setTooltip(null);
+                this.tooltipText = null;
                 return;
             }
             Component reason = Component.translatable(top.translationKey());
@@ -347,7 +390,15 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
                 reasons.add(Component.translatable(issue.translationKey()));
             }
             // The tab narrates the top issue itself, so the list adds no narration of its own.
-            setTooltip(Tooltip.create(CommonComponents.joinLines(reasons), null));
+            this.tooltipText = CommonComponents.joinLines(reasons);
+        }
+
+        /**
+         * Returns the tooltip text: every set issue in fault order, one per line. The same object
+         * comes back until the issues change.
+         */
+        @Nullable Component tooltip() {
+            return this.tooltipText;
         }
 
         @Override

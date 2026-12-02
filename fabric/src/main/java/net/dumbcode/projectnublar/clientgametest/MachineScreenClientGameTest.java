@@ -6,6 +6,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
+import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
@@ -37,9 +38,13 @@ import net.minecraft.world.item.Items;
  * “Output full”.
  * {@code f110_p03_no_power}: the same framed warning with “No power”.
  * {@code f110_p03_resized}: the open menu is recentered. Both issue bits are set on the client
- * menu. The hovered warning reads “No power” and its tooltip lists “No power” above “Output full”.
+ * menu. The hovered warning reads “No power” and its tooltip lists “No power” above “Output full”
+ * in the Nublar hover frame, not the vanilla tooltip frame.
  */
 public final class MachineScreenClientGameTest implements FabricClientGameTest {
+    private static final Identifier VANILLA_TOOLTIP_FRAME =
+            Identifier.withDefaultNamespace("tooltip/frame");
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -105,10 +110,23 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
                         && tooltip.stream().anyMatch(bottom -> bottom.value().equals("Output full")
                                 && bottom.x() == top.x() && bottom.y() > top.y()));
             }, 40);
+            context.runOnClient(client -> requireHoverFrame(client,
+                    GuiProbe.screen(client, opened, x, y), "The warning tooltip"));
             fixture.capture("f110_p03_resized");
         } finally {
             context.getInput().resizeWindow(before.width(), before.height());
         }
+    }
+
+    /**
+     * Requires a tooltip drawn in the Nublar hover frame ({@code machine/hover_box}) and none in
+     * the vanilla tooltip frame.
+     */
+    static void requireHoverFrame(Minecraft client, GuiRenderState state, String what) {
+        require(GuiProbe.hasSprite(client, state, MachineSprites.HOVER_BOX),
+                what + " was not drawn in the Nublar hover frame");
+        require(!GuiProbe.hasSprite(client, state, VANILLA_TOOLTIP_FRAME),
+                what + " drew the vanilla tooltip frame");
     }
 
     private static AbstractWidget checkWarning(Minecraft client, MachineIssue issue) {

@@ -6,7 +6,6 @@ import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -14,6 +13,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A row of tabs along the top edge of a screen, one per linked machine (G2). The first tab starts
@@ -26,11 +26,12 @@ import net.minecraft.resources.Identifier;
  *       it, not only its colour;</li>
  *   <li>a tab that is not enabled (a machine out of reach) draws its inactive sprite at 55 %
  *       brightness and {@link #FAR_DROP} px lower than a closed tab, so its place marks it too
- *       (D475). It cannot be clicked, and its tooltip says "Too far".</li>
+ *       (D475). It cannot be clicked, and its tooltip text says "Too far".</li>
  * </ul>
  * A click on a closed, enabled tab plays the vanilla click and calls {@code onSelect} with the
  * tab's index. A click on the open tab or a far tab does nothing, and no click on a tab reaches
- * what lies under it. The tooltip names the tab under the mouse; the narration names the tab
+ * what lies under it. The row draws no tooltip itself: {@link #hoveredTooltip} gives the text of
+ * the tab under the mouse, and the screen draws it in its own frame. The narration names the tab
  * under the mouse, else the open one, and adds "Too far" for a far tab.
  * <p>
  * Draw the row after the screen's background, so the open tab covers the screen's edge. The
@@ -60,8 +61,8 @@ public class TabBarWidget extends AbstractWidget {
     private final List<Tab> tabs;
     private final int openIndex;
     private final IntConsumer onSelect;
-    /** The tooltip of each tab, by index, made once. */
-    private final Tooltip[] tooltips;
+    /** The tooltip text of each tab, by index, made once. */
+    private final Component[] tooltips;
     /** The narration of each tab, by index, made once. */
     private final Component[] narrations;
     /** The tab under the mouse at the last frame; -1 for none. */
@@ -90,13 +91,12 @@ public class TabBarWidget extends AbstractWidget {
         }
         this.openIndex = openIndex;
         this.onSelect = Objects.requireNonNull(onSelect, "onSelect");
-        this.tooltips = new Tooltip[this.tabs.size()];
+        this.tooltips = new Component[this.tabs.size()];
         this.narrations = new Component[this.tabs.size()];
         Component tooFar = Component.translatable(TOO_FAR_KEY);
         for (int i = 0; i < this.tabs.size(); i++) {
             Tab tab = this.tabs.get(i);
-            // The widget narrates the tab itself, so the tooltips add no narration of their own.
-            this.tooltips[i] = Tooltip.create(tab.enabled() ? tab.name() : tooFar, null);
+            this.tooltips[i] = tab.enabled() ? tab.name() : tooFar;
             this.narrations[i] = tab.enabled()
                     ? tab.name()
                     : CommonComponents.joinForNarration(tab.name(), tooFar);
@@ -140,11 +140,7 @@ public class TabBarWidget extends AbstractWidget {
     @Override
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
             float partialTick) {
-        int hovered = isHovered() ? tabAt(mouseX, mouseY) : -1;
-        if (hovered != this.hoveredIndex) {
-            this.hoveredIndex = hovered;
-            setTooltip(hovered < 0 ? null : this.tooltips[hovered]);
-        }
+        this.hoveredIndex = isHovered() ? tabAt(mouseX, mouseY) : -1;
         for (int i = 0; i < this.tabs.size(); i++) {
             Tab tab = this.tabs.get(i);
             int x = getX() + i * TAB_SPACING;
@@ -159,6 +155,16 @@ public class TabBarWidget extends AbstractWidget {
                         tabTop(i), TAB_WIDTH, CLOSED_HEIGHT, FAR_TINT);
             }
         }
+    }
+
+    /**
+     * Returns the tooltip text of the tab under the mouse at the last frame: the machine's name,
+     * or "Too far" for a far tab. The same object comes back each frame for one tab.
+     *
+     * @return the text, or null when the mouse was on no tab
+     */
+    public @Nullable Component hoveredTooltip() {
+        return this.hoveredIndex < 0 ? null : this.tooltips[this.hoveredIndex];
     }
 
     /** Returns true only over a tab's sprite, not over the gaps and the screen below the tabs. */
@@ -204,7 +210,7 @@ public class TabBarWidget extends AbstractWidget {
      * @param activeSprite   the sprite of the open tab, {@link #TAB_WIDTH} × {@link #OPEN_HEIGHT}
      * @param inactiveSprite the sprite of a closed or far tab, {@link #TAB_WIDTH} ×
      *                       {@link #CLOSED_HEIGHT}
-     * @param name           the machine's name, for the tooltip and the narration
+     * @param name           the machine's name, for the tooltip text and the narration
      * @param enabled        false for a machine out of reach: the tab is grey, lower and not
      *                       clickable
      */

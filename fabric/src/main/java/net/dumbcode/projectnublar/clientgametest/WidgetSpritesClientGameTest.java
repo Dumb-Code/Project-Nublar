@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
+import net.dumbcode.projectnublar.client.widget.DNASlider;
 import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -42,16 +43,19 @@ import org.lwjgl.glfw.GLFW;
 /**
  * P8. The Sequencer's Nublar widget sprites on each tab that draws them.
  * <p>
+ * {@code f110_p08_dna_sliders} shows the basic Edit tab's DNA sliders: the select boxes in the
+ * text box frame, the Nublar slider tracks and handles.
  * {@code f110_p08_slider_normal} shows a percentage gene's slider in Advanced Edit.
  * {@code f110_p08_slider_highlight} shows its highlighted handle under the pointer.
  * {@code f110_p08_slider_track} shows the highlighted track after arrow-key navigation.
  * {@code f110_p08_dropdown_closed} and {@code f110_p08_dropdown_open}: the Color editor's
- * closed down arrow and open up arrow, with the open filter focused.
+ * closed down arrow and open up arrow, with the open filter focused in the focused text box frame,
+ * the list in the text box frame and its scroll bar. {@code f110_p08_dropdown_row}: the row under
+ * the pointer in the highlighted button frame and the ribbed thumb.
  * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the framed Sequence
  * details beside the SSD sample list, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
- * tab's Begin button at rest and under the pointer. Only ColorPickerWidget's EditBox draws
- * {@code text_box_focused}. No Sequencer widget draws it, so the file check covers that sprite.
+ * tab's Begin button at rest and under the pointer.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -153,6 +157,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     private static void checkSliders(Fixture fixture) {
         click(fixture, atPanel(fixture, 210, 10));
+        fixture.context.runOnClient(client -> require(screen(client).children().stream()
+                        .anyMatch(child -> child instanceof DNASlider slider && slider.visible),
+                "The basic Edit tab shows no DNA slider"));
+        capture(fixture, "f110_p08_dna_sliders", AWAY, List.of(EditBox.FRAME_SPRITE,
+                SliderSprites.NUBLAR.track(), SliderSprites.NUBLAR.handle()));
         click(fixture, atPanel(fixture, 49, 13));
         GuiPoint gene = fixture.context.computeOnClient(client -> center(
                 screen(client).geneButtons.stream().filter(button -> button.active
@@ -203,12 +212,21 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, arrow);
         GuiPoint filter = atPanel(fixture, 255, 44);
         click(fixture, filter);
-        fixture.context.runOnClient(client -> {
+        GuiPoint row = fixture.context.computeOnClient(client -> {
             var dropdown = dropdown(screen(client));
             require(dropdown.isExtended() && dropdown.isFocused(),
                     "The Color dropdown should be open with its text filter focused");
+            require(dropdown.stream().count() > 4,
+                    "The Color dropdown needs more than four rows to show its scroll bar");
+            return new GuiPoint(dropdown.getX() + 10, dropdown.getY() + 27);
         });
-        capture(fixture, "f110_p08_dropdown_open", filter, List.of(DropdownSprites.NUBLAR.up()));
+        capture(fixture, "f110_p08_dropdown_open", filter, List.of(DropdownSprites.NUBLAR.up(),
+                EditBox.FRAME_FOCUSED_SPRITE, EditBox.FRAME_SPRITE,
+                ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
+                ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
+        capture(fixture, "f110_p08_dropdown_row", row, List.of(
+                FilteredSelectionWidget.HOVERED_ROW_SPRITE,
+                ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
     }
 
     private static FilteredSelectionWidget<?, ?> dropdown(SequencerScreen screen) {
