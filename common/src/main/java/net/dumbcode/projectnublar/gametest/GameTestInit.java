@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
@@ -203,6 +204,10 @@ public final class GameTestInit {
                 () -> MachineStateGameTests::aStalledMachineShowsNoPower);
         TEST_FUNCTIONS.register("amachinewithacellabovetheworldisremoved",
                 () -> MachineStateGameTests::aMachineWithACellAboveTheWorldIsRemoved);
+        TEST_FUNCTIONS.register("thelastpartclearsthehint",
+                () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
+        TEST_FUNCTIONS.register("coalgeneratorburnsonlywithroom",
+                () -> GeneratorGameTests::coalGeneratorBurnsOnlyWithRoom);
     }
 
     private GameTestInit() {

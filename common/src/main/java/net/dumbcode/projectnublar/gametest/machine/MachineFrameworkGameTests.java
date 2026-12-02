@@ -582,6 +582,38 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
+     * The top that finishes a machine clears "Add the top first" above the hotbar: a menu player
+     * whose empty-hand use showed the message places the top, and the last message above its
+     * hotbar is then an empty one. A mock server player with no connection places the top of a
+     * second machine: the clear sends it nothing, and the top goes on.
+     */
+    public static void theLastPartClearsTheHint(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        ServerPlayer player = makeMenuPlayer(helper, master);
+        use(helper, player, master, Direction.NORTH);
+        helper.assertValueEqual(partFirstMessages(player, topItem()), 1,
+                "\"Add the top first\" messages before the top goes on");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+        use(helper, player, master, Direction.UP);
+
+        assertParts(helper, master, 3);
+        Component last = lastOverlayMessage(player);
+        helper.assertTrue(last != null && last.getString().isEmpty(),
+                "the last message above the hotbar is " + last + ", not an empty one");
+
+        BlockPos second = new BlockPos(9, FLOOR_Y, 3);
+        placeBase(helper, second);
+        // No standAt: moving a server player resets its connection's position.
+        ServerPlayer noConnection = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        noConnection.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+        use(helper, noConnection, second, Direction.UP);
+        assertParts(helper, second, 3);
+        helper.succeed();
+    }
+
+    /**
      * D434: a menu stays valid only while its machine stands and its player is near. A player
      * opens a machine and the machine is broken: after the player's next tick the menu is
      * closed. The player opens a second machine and stands with its eyes 7.9 blocks from the
@@ -1649,6 +1681,17 @@ public final class MachineFrameworkGameTests {
             }
         }
         return count;
+    }
+
+    /** Returns the last message above the hotbar that a menu player got, or null for none. */
+    private static @Nullable Component lastOverlayMessage(ServerPlayer player) {
+        Component last = null;
+        for (Packet<?> packet : ((RecordingPacketListener) player.connection).sent()) {
+            if (packet instanceof ClientboundSystemChatPacket chat && chat.overlay()) {
+                last = chat.content();
+            }
+        }
+        return last;
     }
 
     private static boolean isPartFirst(Component message, Item part) {

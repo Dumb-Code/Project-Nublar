@@ -43,6 +43,7 @@ class MachineLangKeysTest {
             MachineBlockEntity.IDLE_KEY,
             MachineBlockEntity.UPGRADE_TIER_KEY,
             GeneratorBlockEntity.BURNING_KEY,
+            GeneratorBlockEntity.ENERGY_KEY,
             StatusDisplay.TASK_KEY,
             TestMachineBlockEntity.TASK_NAME_KEY,
             "block.projectnublar.coal_generator",

@@ -13,8 +13,10 @@
  * <p>For a machine moving onto the framework, extend {@link MachineScreen} for its menu and
  * supply the machine-specific layout and content. Extend {@link MachineRenderer} and give it a
  * {@link MachineLook} with the GeckoLib model, normal texture and optional dark texture.
- * Supply the block model for the non-{@code ANIMATED} state and use the model's visible bounds
- * for the render box. Register
+ * Supply the block model for the non-{@code ANIMATED} state, with
+ * {@code "ambientocclusion": false} and the default face shade, so the game lights it as the
+ * renderer lights the GeckoLib model ({@code BlockFaceLighting}), and use the model's visible
+ * bounds for the render box. Register
  * the screen for the menu type and the renderer for the master block entity type on both loaders.
  * Use {@code TestMachineScreen} and {@code TestMachineRenderer} as examples.
  * <p>Every class here runs on the client thread only.

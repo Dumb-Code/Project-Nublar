@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.machine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -18,7 +19,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Playtest P9 for the test machine: the block model that an idle machine shows
  * ({@code ANIMATED} false) has the same cubes as the geo model that the renderer draws at rest,
- * so a machine does not change its look when it goes idle.
+ * and is lit the way the renderer lights the geo model, so a machine does not change its look or
+ * its brightness when it goes idle.
  */
 class TestMachineIdleModelTest {
     private static final String IDLE_MODEL =
@@ -56,6 +58,24 @@ class TestMachineIdleModelTest {
         }
 
         assertEquals(geoCubes, idleCubes);
+    }
+
+    /**
+     * The renderer lights the model as the game lights a block model with no ambient occlusion
+     * and the default face shade ({@code MachineRenderer}, "One brightness"), so the idle model
+     * turns ambient occlusion off and no face turns its shade off.
+     */
+    @Test
+    void theIdleModelIsLitFlatWithFaceShade() throws IOException {
+        JsonObject model = read(IDLE_MODEL);
+        assertTrue(model.has("ambientocclusion")
+                && !model.get("ambientocclusion").getAsBoolean(),
+                "the idle model sets \"ambientocclusion\": false");
+        for (JsonElement element : model.getAsJsonArray("elements")) {
+            JsonObject cube = element.getAsJsonObject();
+            assertTrue(!cube.has("shade") || cube.get("shade").getAsBoolean(),
+                    "an element turns its face shade off: " + cube);
+        }
     }
 
     private static String cube(int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {

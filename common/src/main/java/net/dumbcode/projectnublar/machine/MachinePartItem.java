@@ -147,7 +147,8 @@ public class MachinePartItem extends Item {
     /**
      * Adds this part to the machine of the used cell, when the part is not placed yet, every part
      * that it needs is, and no entity stands in the space that the part fills
-     * ({@link MachineBlock#isUnobstructed}).
+     * ({@link MachineBlock#isUnobstructed}). The part that finishes the machine clears the
+     * player's "Add the &lt;part&gt; first" message ({@link MachineBlock#clearPartFirst}).
      */
     private InteractionResult addPart(UseOnContext context) {
         Level level = context.getLevel();
@@ -179,6 +180,9 @@ public class MachinePartItem extends Item {
             level.setBlock(masterPos, masterState.setValue(MachineBlock.PARTS, withPart),
                     Block.UPDATE_ALL);
             context.getItemInHand().consume(1, context.getPlayer());
+            if (MachineAssembly.isComplete(withPart, master.definition().parts().size())) {
+                MachineBlock.clearPartFirst(context.getPlayer());
+            }
         }
         return InteractionResult.SUCCESS;
     }

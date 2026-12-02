@@ -187,7 +187,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("abaseonlymachinedoesnowork", 60),
             machineTest("amachinewithnopowerstaysdark", 120),
             machineTest("astalledmachineshowsnopower", 100),
-            machineTest("amachinewithacellabovetheworldisremoved", 20));
+            machineTest("amachinewithacellabovetheworldisremoved", 20),
+            machineTest("thelastpartclearsthehint", 20),
+            machineTest("coalgeneratorburnsonlywithroom", 80));
 
     private static final RegistrySetBuilder BUILDER = new RegistrySetBuilder()
             .add(Registries.TEST_ENVIRONMENT, ModGameTestProvider::environments)

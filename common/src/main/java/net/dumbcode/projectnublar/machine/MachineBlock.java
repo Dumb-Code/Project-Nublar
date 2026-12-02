@@ -325,6 +325,19 @@ public class MachineBlock extends BaseEntityBlock {
     }
 
     /**
+     * Clears the text above the hotbar of the player whose part finished the machine, so an "Add
+     * the &lt;part&gt; first" message stays no longer than its reason. On the server only; a
+     * player with no connection (a GameTest's mock player) or none at all gets nothing.
+     *
+     * @param player the player who placed the last part, or null
+     */
+    static void clearPartFirst(@Nullable Player player) {
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null) {
+            serverPlayer.sendOverlayMessage(Component.empty());
+        }
+    }
+
+    /**
      * Returns "Add the &lt;part&gt; first" for a part: the action-bar message of a refused use
      * and the state line of an unfinished machine's hover box.
      *

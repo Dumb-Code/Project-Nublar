@@ -188,6 +188,7 @@ public class ModLangProvider extends LanguageProvider {
         add(UpgradeKind.CHIP.translationKey(), "Chip");
         add(UpgradeKind.TANK.translationKey(), "Tank");
         add(GeneratorBlockEntity.BURNING_KEY, "Burning");
+        add(GeneratorBlockEntity.ENERGY_KEY, "Energy: %s FE");
         add(StatusDisplay.TASK_KEY, "%s %s %%");
         add(TestMachineBlockEntity.TASK_NAME_KEY, "Make stone");
         add(MachineKeys.TOGGLE_STATUS_DISPLAY_NAME, "Toggle status display");

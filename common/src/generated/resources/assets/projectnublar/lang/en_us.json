@@ -60,6 +60,7 @@
   "entity.projectnublar.tyrannosaurus_rex": "Tyrannosaurus Rex",
   "entity.projectnublar.velociraptor": "Velociraptor",
   "gui.projectnublar.generator.burning": "Burning",
+  "gui.projectnublar.generator.energy": "Energy: %s FE",
   "gui.projectnublar.machine.idle": "Idle",
   "gui.projectnublar.machine.upgrade_tier": "%s: tier %s",
   "gui.projectnublar.machine.working": "Working %s %%",
