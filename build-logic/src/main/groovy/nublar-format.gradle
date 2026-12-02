@@ -70,7 +70,7 @@ def findAddedJavaFiles = {
 if (!gradle.ext.has('nublarAddedJavaFiles')) {
     def found = findAddedJavaFiles()
     if (found == null) {
-        logger.lifecycle('Formatter: skipped, git or the baseline commit in gradle/quality/format-baseline.txt is missing.')
+        logger.warn('WARNING: the formatter and style checks (spotlessCheck, checkstyle) did not run: git or the baseline commit in gradle/quality/format-baseline.txt is missing (a shallow clone or a source copy).')
     }
     gradle.ext.nublarAddedJavaFiles = found ?: new TreeSet<String>()
 }

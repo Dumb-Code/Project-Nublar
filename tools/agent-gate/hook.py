@@ -8,6 +8,10 @@ Usage (the hook input JSON arrives on stdin):
   python hook.py check [--dir PATH]
                             the gate without a hook, for the controller and the Codex lane
 
+The gate (GATE_TASKS) compiles common and both loaders, runs the unit tests, and runs every
+module's formatter check (spotlessCheck) and Checkstyle (checkstyleMain, checkstyleTest). The
+last two cover only Java files added after the formatter's baseline commit.
+
 Shell command matching is best effort, as the Claude Code hook documentation says: a shell can
 build a command in ways a small tokenizer cannot see. Out of scope: eval, backtick and $( )
 command substitution inside quotes, aliases, functions, variables that hold a command, and
@@ -52,8 +56,15 @@ LOADED_LOG_TRIM_BYTES = 256 * 1024
 BUILDER_AGENT_TYPE = "nublar-builder"
 LAUNCHER = "tools/client-gametest/run_on_hidden_desktop.py"
 JDK25_FOLDER = "eclipse_adoptium-25-amd64-windows.2"
-GATE_TASKS = (":common:compileJava", ":common:compileTestJava", ":fabric:compileJava",
-              ":neoforge:compileJava", ":common:test")
+# The gate compiles common and both loaders, runs the unit tests, and runs the formatter check and
+# Checkstyle of every module. Those two check only Java files added after the baseline commit in
+# gradle/quality/format-baseline.txt, so a builder's badly formatted new file is refused here.
+MODULES = ("common", "nublar-gui", "fabric", "neoforge")
+GATE_TASKS = ((":common:compileJava", ":common:compileTestJava", ":fabric:compileJava",
+               ":neoforge:compileJava", ":common:test")
+              + tuple(f":{module}:spotlessCheck" for module in MODULES)
+              + tuple(f":{module}:{task}" for module in MODULES
+                      for task in ("checkstyleMain", "checkstyleTest")))
 
 CLIENT_GAMETEST_REASON = (
     "Never run the Gradle task runClientGameTest directly: its game window opens on the lead's "
@@ -84,6 +95,7 @@ CLIENT_GAMETEST_WORDS = ("run", "Client", "Game", "Test")
 NESTING_LIMIT = 3
 
 JAVAC_ERROR = re.compile(r"\.java:\d+: error:")
+CHECKSTYLE_ERROR = re.compile(r"\[ant:checkstyle\] \[ERROR\]")
 TEST_FAILED = re.compile(r"^\S.* > .+ FAILED\s*$")
 
 
@@ -786,7 +798,8 @@ def run_gradle(top, limit):
 
 
 def failure_excerpt(output):
-    """Compiler errors, failed tests with their messages, and Gradle's 'What went wrong' block."""
+    """Compiler errors, Checkstyle errors, failed tests with their messages, and Gradle's 'What
+    went wrong' block (which holds the formatter's file list and diff)."""
     lines = output.splitlines()
     block, in_block = [], False
     for line in lines:
@@ -804,6 +817,8 @@ def failure_excerpt(output):
             break
         if JAVAC_ERROR.search(line) and not errors_in_block:
             picked.extend(lines[i:i + 4])
+        elif CHECKSTYLE_ERROR.search(line):
+            picked.append(line)
         elif TEST_FAILED.search(line):
             picked.append(line)
             j = i + 1

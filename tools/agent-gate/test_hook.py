@@ -545,6 +545,27 @@ class GateTest(unittest.TestCase):
         for task in hook.GATE_TASKS + ("--offline", "--daemon", "-Dorg.gradle.daemon.idletimeout=600000"):
             self.assertIn(task, self.gradle_calls()[0])
 
+    def test_gate_checks_format_and_style_of_every_module(self):
+        for module in ("common", "nublar-gui", "fabric", "neoforge"):
+            for task in ("spotlessCheck", "checkstyleMain", "checkstyleTest"):
+                with self.subTest(module=module, task=task):
+                    self.assertIn(f":{module}:{task}", hook.GATE_TASKS)
+        self.assertIsNone(self.handback())
+        for task in (":common:spotlessCheck", ":neoforge:checkstyleMain"):
+            self.assertIn(task, self.gradle_calls()[0])
+
+    def test_excerpt_keeps_checkstyle_errors(self):
+        output = "\n".join([
+            "> Task :common:checkstyleMain FAILED",
+            "[ant:checkstyle] [ERROR] C:\\repo\\common\\src\\main\\java\\A.java:3:8: Name 'a_b' must match. [MethodName]",
+            "* What went wrong:",
+            "Execution failed for task ':common:checkstyleMain'.",
+            "* Try:",
+        ])
+        excerpt = hook.failure_excerpt(output)
+        self.assertIn("[MethodName]", excerpt)
+        self.assertIn("Execution failed for task ':common:checkstyleMain'.", excerpt)
+
     def test_common_change_still_compiles_both_loaders(self):
         self.assertIsNone(self.handback())
         self.touch()
