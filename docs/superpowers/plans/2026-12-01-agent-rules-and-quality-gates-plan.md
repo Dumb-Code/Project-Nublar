@@ -17,7 +17,24 @@ First slice, built 2026-12-02. Done and committed locally:
 - [x] 1.9 Builder gate in both lanes. `tools/agent-gate/hook.py`: when the build inputs changed since a passing run, it compiles common, fabric and neoforge and runs `:common:test`. A Claude builder meets it when it reports; the controller runs `hook.py check` after every builder report and every Codex exit. Measured: about 15 s after a change, under 1 s with no change.
 - [x] Path guard: a subagent cannot edit `.claude/`, the root `CLAUDE.md`, `docs/plan/` or `tools/plan-tracker/`.
 
-Not done in this slice: 0.1 (the table of changed rules starts with Phase 2), 1.1 to 1.6 (tool trial, formatter, compiler and style checks, structure tests, null checks), 1.10 (CI does not run the Python tests or a datagen check yet; it does run the two new Gradle checks through `build`), Phases 2 to 5.
+Second slice, the tool trial, built and merged 2026-12-02 (merge `697a76c`). All six tools passed on this build (Gradle 9.8.2, JDK 25, both loaders):
+
+- [x] 1.1 Trial. Result: about +15 s on a clean build, about +1 s on the agent gate. No tool is in a runtime classpath or in either mod jar.
+- [x] 1.2 Formatter: Spotless 8.12.0 with google-java-format 2.0.0, 4-space style, on Java files added after the baseline commit in `gradle/quality/format-baseline.txt` only (decision 3 a). A moved or renamed old file is not new.
+- [x] 1.3 Compiler checks: Error Prone 2.53.0 with 17 checks promoted to errors on all code; javac lint as warnings (javac cannot fail on chosen categories only). Not enforced: missing `@Override` (8 cases exist only on the NeoForge compile) and raw types (warning only). Those two written rules stay.
+- [x] 1.4 Structure tests: ArchUnit 1.5.1 in `:common:test`. New client-only or loader use in side-neutral common code, a new package cycle, and new reflection fail. Today's cases are frozen in `common/src/test/archunit-store/`; a solved entry leaves the store on a normal run.
+- [x] 1.5 Style: Checkstyle 14.5.0 on new files: naming, braces, one top-level type, no wildcard imports as errors; method over 55 code lines, file over 1000 lines and more than 7 parameters as warnings.
+- [x] 1.6 Null checks: NullAway 0.14.4 in JSpecify mode on the one `@NullMarked` package `machine.layout`. Keep. More packages can be marked one at a time.
+- [x] 1.9 The agent gate now also runs the formatter and style checks.
+- [x] 1.10 in part: CI fetches full history, so the formatter and style checks run there. Still open: the Python tests of the gate in CI, and the datagen check.
+
+Keep in mind:
+- The formatter baseline is a commit id. If that commit ever becomes unreachable (for example after a squash merge of M1), the formatter and style checks skip with a WARNING line. Move the baseline to the merge commit then.
+- A package that adds Java files runs `spotlessApply` on its new files before it reports; the gate refuses a badly formatted new file.
+- `-PrefreezeArchitecture` accepts every current structure violation. Controller only, and then run `:common:updateProtectedFiles`.
+- Error Prone reports three findings in today's code as warnings: `DinoData.removeEntity` (a real bug, already marked `TODO(BUG)`), one unused result in `FossilGameTests`, and one false positive in `Dinosaur`.
+
+Not done yet: 0.1 (the table of changed rules starts with Phase 2), the rest of 1.10, Phases 2 to 5.
 
 Not proved yet: the hooks inside a live session. Hooks are read when a session starts. The scripts were tested by hand and by 41 unit tests; the first package run is the live test.
 

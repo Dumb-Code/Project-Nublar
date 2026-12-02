@@ -73,7 +73,9 @@ class ArchitectureTest {
         checkWithAdvice(
                 FreezingArchRule.freeze(rule),
                 "To fix: move the new client or loader use into a client package or behind a"
-                        + " platform service; never re-freeze the store to pass.");
+                        + " platform service; never re-freeze the store to pass. If the code is"
+                        + " old and was only removed and put back, restore"
+                        + " common/src/test/archunit-store/ from git.");
     }
 
     @Test
@@ -82,7 +84,8 @@ class ArchitectureTest {
         checkWithAdvice(
                 FreezingArchRule.freeze(rule),
                 "To fix: remove the new package dependency that closes the cycle; never re-freeze"
-                        + " the store to pass.");
+                        + " the store to pass. If the dependency is old and was only removed and"
+                        + " put back, restore common/src/test/archunit-store/ from git.");
     }
 
     @Test

@@ -59,7 +59,10 @@
         <module name="LocalFinalVariableName"/>
         <module name="PatternVariableName"/>
         <module name="RecordComponentName"/>
-        <module name="StaticVariableName"/>
+        <!-- A mixin's static member may use the prefix$name form too. -->
+        <module name="StaticVariableName">
+            <property name="format" value="^[a-z][a-zA-Z0-9]*(\$[a-z][a-zA-Z0-9]*)?$"/>
+        </module>
         <!-- A static final field is UPPER_SNAKE_CASE when it is a constant and lowerCamelCase when
              it is not (a mutable collection); Checkstyle cannot tell which, so both pass and only
              mixed forms fail. -->

@@ -849,7 +849,7 @@ def store_pass_if_unchanged(top, file, stamp):
 
 
 def run_gate(top, limit, agent_id=None):
-    """Runs the full gate (three-module compile and :common:test) in the checkout `top` unless the
+    """Runs the full gate (every task in GATE_TASKS: compiles, format, style, unit tests) in `top` unless the
     current source stamp has passed before. Returns (status, message, excerpt): status is skip,
     pass, fail or timeout. Errors before the build result propagate; after it, none do."""
     file = passes_file(top)
