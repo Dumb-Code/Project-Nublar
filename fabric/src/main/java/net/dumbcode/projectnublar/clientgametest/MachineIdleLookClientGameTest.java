@@ -53,16 +53,18 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
             fixture.world.getServer().waitFor(server ->
                     Fixture.machine(server.overworld(), Fixture.MASTER)
                             .getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
+            fixture.view(4.5, -60, -3.5, 1.0);
             fixture.context.waitFor(client -> {
                 var machine = Fixture.machine(client.level, Fixture.MASTER);
-                return !machine.isActive() && machine.getBlockState().getValue(MachineBlock.ANIMATED)
+                return !machine.isActive()
+                        && machine.getBlockState().getValue(MachineBlock.ANIMATED)
                         && machine.progressFraction(0, client.level.getGameTime(), 0F) == 0F;
             }, 30);
             fixture.capture("f110_p09_animated_at_rest");
             fixture.context.waitFor(client -> !Fixture.machine(client.level, Fixture.MASTER)
                     .getBlockState().getValue(MachineBlock.ANIMATED), 100);
             fixture.requireParts(3, true);
-            fixture.world.getConnection().waitForChunksRender();
+            fixture.view(4.5, -60, -3.5, 1.0);
             fixture.context.runOnClient(MachineIdleLookClientGameTest::checkStaticModel);
             fixture.capture("f110_p09_static");
         } finally {
@@ -100,8 +102,9 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
                 .shownChipTier() == 0);
         fixture.closeScreen();
         fixture.context.runOnClient(client -> require(client.player.getMainHandItem()
-                .is(ItemInit.GOLD_COMPUTER_CHIP.get()), "Slot removal did not return the gold chip"));
-        fixture.use(Fixture.MASTER.above(), Direction.NORTH);
+                .is(ItemInit.GOLD_COMPUTER_CHIP.get()),
+                "Slot removal did not return the gold chip"));
+        fixture.click(Fixture.MASTER.above(), Direction.NORTH);
         fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER)
                 .shownChipTier() == 2);
         fixture.context.runOnClient(client -> require(client.gui.screen() == null,
@@ -114,13 +117,15 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
     private static void swapChipWithSelectedHotbarSlot(Fixture fixture) {
         fixture.context.runOnClient(client -> client.gameMode.handleContainerInput(
                 Fixture.screen(client).getMenu().containerId, TestMachine.SLOT_CHIP,
-                client.player.getInventory().getSelectedSlot(), ContainerInput.SWAP, client.player));
+                client.player.getInventory().getSelectedSlot(), ContainerInput.SWAP,
+                client.player));
         fixture.sync();
     }
 
     private static void checkChip(Fixture fixture, String screenshot) {
         fixture.change(machine -> require(machine.shownChipTier() == 2
-                        && machine.getItem(TestMachine.SLOT_CHIP).is(ItemInit.GOLD_COMPUTER_CHIP.get()),
+                        && machine.getItem(TestMachine.SLOT_CHIP)
+                                .is(ItemInit.GOLD_COMPUTER_CHIP.get()),
                 "The installed chip or its tier differs on the server"));
         fixture.context.waitFor(client -> {
             var stack = Fixture.screen(client).getMenu().getSlot(TestMachine.SLOT_CHIP).getItem();

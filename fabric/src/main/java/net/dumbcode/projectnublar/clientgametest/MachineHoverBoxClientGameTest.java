@@ -55,7 +55,8 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
 
     private static void exerciseHover(Fixture fixture, ModConfigSpec.BooleanValue setting) {
         fixture.change(machine -> {
-            machine.setItem(TestMachine.SLOT_CHIP, new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()));
+            machine.setItem(TestMachine.SLOT_CHIP,
+                    new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()));
             machine.setItem(TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
             machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
         });

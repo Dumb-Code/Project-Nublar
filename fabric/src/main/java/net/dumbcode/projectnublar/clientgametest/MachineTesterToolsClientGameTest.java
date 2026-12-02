@@ -30,10 +30,10 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
             Fixture fixture = new Fixture(context, world);
             fixture.command("execute as @p at @s run projectnublar machine kit");
             selectKitPart(fixture, partStack(TestMachine.BASE).getItem());
-            fixture.use(Fixture.MASTER.below(), Direction.UP);
+            fixture.click(Fixture.MASTER.below(), Direction.UP);
             fixture.requireParts(1, false);
             selectKitPart(fixture, partStack(TestMachine.TOP).getItem());
-            fixture.use(Fixture.MASTER, Direction.UP);
+            fixture.click(Fixture.MASTER, Direction.NORTH);
             fixture.requireParts(3, true);
             fixture.hold(ItemStack.EMPTY);
             fixture.open(Fixture.MASTER);
@@ -77,8 +77,9 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
                             && machine.getEnergyStorage().getEnergy() > 0,
                     "Rig did not fill the input and supply power");
         });
-        fixture.world.getServer().waitFor(server -> Fixture.machine(server.overworld(), Fixture.MASTER)
-                .getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
+        fixture.world.getServer().waitFor(server ->
+                Fixture.machine(server.overworld(), Fixture.MASTER)
+                        .getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
         fixture.world.getServer().runOnServer(server -> {
             var machine = Fixture.machine(server.overworld(), Fixture.MASTER);
             require(server.overworld().getGameTime() - beforeRig <= 40

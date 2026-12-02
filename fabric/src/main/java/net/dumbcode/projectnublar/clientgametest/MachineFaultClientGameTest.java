@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,12 +46,21 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             checkLoss(fixture, 1, "f110_p04_loss_05");
             waitForFaultAge(fixture, lostAt, 25);
             checkLoss(fixture, 3, "f110_p04_loss_25");
+            waitForFaultAge(fixture, lostAt, MachineBlockEntity.ACTIVE_LOOK_TICKS + 10);
+            context.runOnClient(client -> {
+                var machine = Fixture.machine(client.level, Fixture.MASTER);
+                require(machine.isDark() && machine.getBlockState().getValue(MachineBlock.ANIMATED),
+                        "The unpowered machine lost its dark animated appearance");
+            });
+            fixture.change(machine -> require(machine.puffs() == 3,
+                    "The prolonged power fault should still have exactly three puffs"));
             restart(fixture);
         }
     }
 
     private static void waitForFaultAge(Fixture fixture, long lostAt, int age) {
-        fixture.world.getServer().waitFor(server -> server.overworld().getGameTime() >= lostAt + age);
+        fixture.world.getServer().waitFor(server ->
+                server.overworld().getGameTime() >= lostAt + age);
     }
 
     private static void checkLoss(Fixture fixture, int expectedPuffs, String screenshot) {
@@ -66,7 +76,8 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
     }
 
     private static void restart(Fixture fixture) {
-        fixture.change(machine -> machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE));
+        fixture.change(machine ->
+                machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE));
         fixture.context.waitFor(client -> {
             var machine = Fixture.machine(client.level, Fixture.MASTER);
             return machine.isActive() && machine.isPowered() && !machine.isDark();

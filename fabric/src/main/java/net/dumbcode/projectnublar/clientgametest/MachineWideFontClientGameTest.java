@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -175,11 +176,15 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
         checkLabel(client, text, 8, 6, TestMachine.LAYOUT.width() - 16, "Test Machine", true);
         checkLabel(client, text, TestMachine.LAYOUT.inventoryX(),
                 TestMachine.LAYOUT.inventoryY() - 12,
-                TestMachine.LAYOUT.width() - TestMachine.LAYOUT.inventoryX() - 8, "Inventory", false);
+                TestMachine.LAYOUT.width() - TestMachine.LAYOUT.inventoryX() - 8,
+                "Inventory", false);
         checkLabel(client, text, 78, 58, 86, "Working ", false);
         var bar = screen.children().stream().filter(StatusBarWidget.class::isInstance)
                 .map(StatusBarWidget.class::cast).findFirst().orElseThrow();
         var tabs = MachineTabsClientGameTest.row(screen);
+        var warning = GuiProbe.blits(client, state, MachineScreen.WARNING_TAB_SPRITE);
+        require(!warning.isEmpty() && warning.stream().allMatch(blit -> blit.x1() <= 320),
+                "The warning tab is missing or extends past the 320-pixel GUI");
         require(bar.visible && bar.getX() >= 0 && bar.getY() + bar.getHeight() <= screen.height
                         && tabs.visible && tabs.getY() >= 0 && tabs.getX() + tabs.getWidth() <= 320,
                 "The status bar or linked tab row is outside the 320-pixel GUI");
@@ -192,7 +197,8 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
     private static void checkLabel(Minecraft client, List<GuiProbe.DrawnText> text,
             int x, int y, int boxWidth, String prefix, boolean cut) {
         var line = text.stream().filter(label -> label.x() == x && label.y() == y)
-                .findFirst().orElseThrow(() -> new IllegalStateException("Missing label " + prefix));
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Missing label " + prefix));
         require(line.value().startsWith(prefix) && line.value().endsWith("…") == cut
                         && client.font.width(line.value()) <= boxWidth,
                 "Label exceeds its box or has the wrong ellipsis: " + line.value());

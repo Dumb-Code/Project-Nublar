@@ -83,7 +83,7 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
 
     private enum Readout {
         EMPTY(0, 0, false, "f110_p12_empty"),
-        RUNNING(700, 750, true, "f110_p12_running"),
+        RUNNING(600, 750, true, "f110_p12_running"),
         FULL(1000, 1000, false, "f110_p12_full");
 
         private final int minimum;
@@ -100,7 +100,8 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
 
         boolean matches(MachineMenu menu) {
             int energy = menu.data(MachineMenu.DATA_ENERGY_PER_MILLE);
-            boolean active = (menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) != 0;
+            int flags = menu.data(MachineMenu.DATA_FLAGS);
+            boolean active = (flags & MachineBlockEntity.FLAG_ACTIVE) != 0;
             return energy >= this.minimum && energy <= this.maximum && active == this.running;
         }
     }

@@ -117,21 +117,25 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     private static void view(Fixture fixture, int blocks) {
         fixture.view(4.5, -60, 0.5 - blocks, 1.55);
         fixture.context.runOnClient(client -> {
-            double distance = client.player.getEyePosition().distanceTo(Vec3.atCenterOf(Fixture.MASTER));
+            double distance = client.player.getEyePosition()
+                    .distanceTo(Vec3.atCenterOf(Fixture.MASTER));
             require(Math.abs(distance - blocks) < 0.25, "Unexpected camera distance " + distance);
         });
     }
 
     private static void checkPanel(Minecraft client, boolean powered) {
         PanelDraw draws = extract(client);
-        Identifier dot = powered ? MachineSprites.POWER_ON_TEXTURE : MachineSprites.POWER_OFF_TEXTURE;
-        Identifier other = powered ? MachineSprites.POWER_OFF_TEXTURE : MachineSprites.POWER_ON_TEXTURE;
+        Identifier dot = powered
+                ? MachineSprites.POWER_ON_TEXTURE : MachineSprites.POWER_OFF_TEXTURE;
+        Identifier other = powered
+                ? MachineSprites.POWER_OFF_TEXTURE : MachineSprites.POWER_ON_TEXTURE;
         String noPower = Component.translatable(MachineIssue.NO_POWER.translationKey()).getString();
         require(draws.has(MachineSprites.STATUS_PANEL_TEXTURE)
                         && draws.has(MachineSprites.PANEL_BAR_TRACK_TEXTURE)
                         && draws.has(MachineSprites.PANEL_BAR_FILL_TEXTURE)
                         && draws.has(dot) && !draws.has(other)
-                        && draws.lines.stream().anyMatch(line -> line.matches("Make stone [1-9][0-9]? %"))
+                        && draws.lines.stream()
+                                .anyMatch(line -> line.matches("Make stone [1-9][0-9]? %"))
                         && draws.lines.contains(noPower) != powered,
                 "The submitted panel is missing its frame, progress, correct power icon or fault");
     }

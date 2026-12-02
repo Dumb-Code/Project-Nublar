@@ -21,7 +21,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * P1. Assembly through the normal block-use packets.
@@ -42,7 +44,8 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             fixture.placeBase(partStack(TestMachine.BASE));
             fixture.requireParts(1, false);
             fixture.hold(ItemStack.EMPTY);
-            fixture.use(Fixture.MASTER, Direction.NORTH);
+            fixture.click(Fixture.MASTER, Direction.NORTH);
+            fixture.view(4.5, -60, -3.5, 1.0);
             context.runOnClient(client -> {
                 require(client.gui.screen() == null, "An unfinished machine opened a screen");
                 GuiRenderState state = new GuiRenderState();
@@ -60,11 +63,14 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             fixture.placeTop(partStack(TestMachine.TOP));
             fixture.requireParts(3, true);
             fixture.hold(ItemStack.EMPTY);
+            fixture.view(4.5, -60, -3.5, 1.0);
             fixture.capture("f110_p01_assembled");
-            fixture.open(Fixture.MASTER.above());
+            fixture.click(Fixture.MASTER.above(), Direction.NORTH);
+            fixture.awaitOpen();
             fixture.capture("f110_p01_upper_cell");
             fixture.closeScreen();
-            fixture.open(Fixture.MASTER);
+            fixture.click(Fixture.MASTER, Direction.NORTH);
+            fixture.awaitOpen();
         }
     }
 
@@ -119,17 +125,31 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             this.world.getServer().runOnServer(server -> this.world.getConnection()
                     .getServerPlayer().setItemInHand(InteractionHand.MAIN_HAND, stack));
             this.world.getConnection().waitForClientboundPackets();
-            this.context.waitFor(client -> ItemStack.matches(client.player.getMainHandItem(), stack));
+            this.context.waitFor(client ->
+                    ItemStack.matches(client.player.getMainHandItem(), stack));
         }
 
         void placeBase(ItemStack stack) {
             hold(stack);
-            use(MASTER.below(), Direction.UP);
+            click(MASTER.below(), Direction.UP);
         }
 
         void placeTop(ItemStack stack) {
             hold(stack);
-            use(MASTER, Direction.UP);
+            click(MASTER, Direction.NORTH);
+        }
+
+        void click(BlockPos pos, Direction face) {
+            Vec3 target = Vec3.atCenterOf(pos).add(face.getStepX() * 0.5,
+                    face.getStepY() * 0.5, face.getStepZ() * 0.5);
+            command("execute anchored eyes run tp @p 4.5 -60 -3.5 facing "
+                    + target.x + " " + target.y + " " + target.z);
+            this.world.getConnection().waitForClientboundPackets();
+            this.context.waitFor(client -> client.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)
+                    && hit.getDirection() == face, 20);
+            this.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            sync();
         }
 
         void use(BlockPos pos, Direction face) {
@@ -174,7 +194,8 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             require(machine.partsMask() == mask && machine.isAssembled() == assembled
                             && level.getBlockState(MASTER).getValue(MachineBlock.PARTS) == mask,
                     "Unexpected test machine parts at " + MASTER + ", expected mask " + mask);
-            require(level.getBlockState(MASTER.above()).is(TestMachineInit.MACHINE.partBlock().get()),
+            require(level.getBlockState(MASTER.above())
+                            .is(TestMachineInit.MACHINE.partBlock().get()),
                     "The upper part cell is missing");
         }
 
@@ -185,12 +206,17 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
 
         static TestMachineBlockEntity machine(BlockGetter level, BlockPos pos) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
-            require(blockEntity instanceof TestMachineBlockEntity, "Missing test machine at " + pos);
+            require(blockEntity instanceof TestMachineBlockEntity,
+                    "Missing test machine at " + pos);
             return (TestMachineBlockEntity) blockEntity;
         }
 
         void open(BlockPos cell) {
             use(cell, Direction.NORTH);
+            awaitOpen();
+        }
+
+        private void awaitOpen() {
             this.context.waitForScreen(TestMachineScreen.class);
             this.context.runOnClient(client -> require(screen(client).getMenu().machine()
                             .getBlockPos().equals(MASTER),

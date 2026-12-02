@@ -25,7 +25,8 @@ import net.minecraft.network.chat.Component;
  * sits two pixels lower and overlaps the screen. The third tab is grey.
  * {@code f110_p05_second}: the screen stays open with the second tab now overlapping its edge.
  * {@code f110_p05_too_far}: the grey third tab shows “Too far” and the second stays selected.
- * The unrelated fourth machine has no tab in any view.
+ * Only the Processor active and inactive sprite pair is shown. The unrelated fourth machine
+ * has no tab in any view.
  */
 public final class MachineTabsClientGameTest implements FabricClientGameTest {
     private static final BlockPos NEAR = Fixture.MASTER.east(3);
@@ -123,7 +124,8 @@ public final class MachineTabsClientGameTest implements FabricClientGameTest {
             List<Tab> tabs = screen.getMenu().tabs();
             require(tabs.stream().map(Tab::master).toList()
                             .equals(List.of(Fixture.MASTER, NEAR, FAR))
-                            && tabs.get(0).inReach() && tabs.get(1).inReach() && !tabs.get(2).inReach(),
+                            && tabs.get(0).inReach() && tabs.get(1).inReach()
+                            && !tabs.get(2).inReach(),
                     "Expected two enabled tabs and one far tab in chain order");
             var state = GuiProbe.screen(client, screen, 0, 0);
             TabBarWidget row = row(screen);

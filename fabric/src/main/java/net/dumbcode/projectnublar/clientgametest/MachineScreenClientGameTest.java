@@ -36,8 +36,8 @@ import net.minecraft.world.item.Items;
  * {@code f110_p03_output_full}: a dimmed world behind the screen and a warning with “!” and
  * “Output full”.
  * {@code f110_p03_no_power}: the same framed warning with “No power”.
- * {@code f110_p03_resized}: the same open menu, recentered after resizing, still showing
- * “No power” as the leading warning.
+ * {@code f110_p03_resized}: the open menu is recentered. Both issue bits are set on the client
+ * menu. The hovered warning reads “No power” and its tooltip lists “No power” above “Output full”.
  */
 public final class MachineScreenClientGameTest implements FabricClientGameTest {
     @Override
@@ -81,27 +81,44 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         try {
             context.getInput().resizeWindow(before.width() == 800 ? 900 : 800, 480);
             context.waitFor(client -> Fixture.screen(client).width != beforeWidth);
-            context.runOnClient(client -> {
+            int both = MachineIssue.maskOf(MachineIssue.OUTPUT_FULL, MachineIssue.NO_POWER);
+            var tab = context.computeOnClient(client -> {
                 require(Fixture.screen(client) == opened, "Resize replaced the open screen");
                 // The test recipe clears No Power when its output blocks the task. Supply both
                 // bits at the menu's data entry point to exercise the screen's priority rule.
-                opened.getMenu().setData(MachineMenu.DATA_ISSUES,
-                        MachineIssue.maskOf(MachineIssue.OUTPUT_FULL, MachineIssue.NO_POWER));
-                checkWarning(client, MachineIssue.NO_POWER);
+                opened.getMenu().setData(MachineMenu.DATA_ISSUES, both);
+                require(opened.getMenu().data(MachineMenu.DATA_ISSUES) == both,
+                        "The resized menu did not retain both issues");
+                return checkWarning(client, MachineIssue.NO_POWER);
             });
+            int x = context.computeOnClient(client -> tab.getX() + tab.getWidth() / 2);
+            int y = context.computeOnClient(client -> tab.getY() + tab.getHeight() / 2);
+            var beforeHover = context.computeOnClient(client ->
+                    GuiProbe.text(GuiProbe.screen(client, opened, 0, 0)));
+            fixture.pointAtGui(x, y);
+            context.waitFor(client -> {
+                require(opened.getMenu().data(MachineMenu.DATA_ISSUES) == both,
+                        "The combined issues changed before the tooltip appeared");
+                var tooltip = new ArrayList<>(GuiProbe.text(GuiProbe.screen(client, opened, x, y)));
+                tooltip.removeAll(beforeHover);
+                return tooltip.stream().anyMatch(top -> top.value().equals("No power")
+                        && tooltip.stream().anyMatch(bottom -> bottom.value().equals("Output full")
+                                && bottom.x() == top.x() && bottom.y() > top.y()));
+            }, 40);
             fixture.capture("f110_p03_resized");
         } finally {
             context.getInput().resizeWindow(before.width(), before.height());
         }
     }
 
-    private static void checkWarning(Minecraft client, MachineIssue issue) {
+    private static AbstractWidget checkWarning(Minecraft client, MachineIssue issue) {
         TestMachineScreen screen = Fixture.screen(client);
         GuiRenderState state = GuiProbe.screen(client, screen, 0, 0);
         Component reason = Component.translatable(issue.translationKey());
-        require(screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget
-                        && widget.visible && widget.getMessage().equals(reason)),
-                "No visible warning widget for " + reason.getString());
+        var tab = screen.children().stream().filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast)
+                .filter(widget -> widget.visible && widget.getMessage().equals(reason)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Missing warning " + reason));
         require(GuiProbe.hasSprite(client, state, MachineScreen.WARNING_TAB_SPRITE)
                         && GuiProbe.text(state).stream().anyMatch(line -> line.value().equals("!"))
                         && GuiProbe.text(state).stream()
@@ -113,11 +130,13 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
                 rectangles.add(rectangle);
             }
         }, GuiRenderState.TraverseRange.ALL);
-        require(rectangles.stream().anyMatch(rectangle -> rectangle.pipeline() == RenderPipelines.GUI
+        require(rectangles.stream().anyMatch(rectangle ->
+                        rectangle.pipeline() == RenderPipelines.GUI
                         && rectangle.x0() == 0 && rectangle.y0() == 0
                         && rectangle.x1() >= screen.width && rectangle.y1() >= screen.height
                         && (rectangle.col1() >>> 24) > 0),
                 "The machine screen did not shade the world behind it");
+        return tab;
     }
 
     private record WindowSize(int width, int height) {
