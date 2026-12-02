@@ -62,6 +62,7 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Codex compiles in its sandbox only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root. Both are in the lead's user Codex config, not in this repository.
 - Routine tasks, tagged medium (recipes, language lines, generated data, docs): `codex exec -m gpt-6.2-sol` in both lanes. Opus on medium builds one only as the fallback. Sonnet never writes a task: it researches and runs suites.
 - Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
+- Agent gate, both lanes: after every builder report and every `codex exec` or `codex exec resume` exit, run `python tools/agent-gate/hook.py check --dir <the builder's folder>`. It compiles and runs the unit tests when Java changed. A failure goes back to the builder like a review finding, and does not count as a review. A Claude builder also meets this gate when it reports.
 - A fresh Opus subagent reviews every task.
 - Fixes go back to the builder. For Codex: `codex exec resume <session id> "<findings>"`. The id is the `session id:` line at the top of that task's Codex log. Never use `--last` while two Codex tasks run: it resumes the newest session of any worktree.
 - Small tasks of the same shape (the same edit across several files) go to one builder in one dispatch and get one review, as Superpowers' `references/batching.md` says. A task that needs its own judgment, tests or review keeps its own dispatch.
@@ -109,7 +110,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 
 ## Hand back
 - One decisions list for the lead, one decision per line. Never push or merge.
-- In the ledger, write each task's effort tag, its fix rounds and its count of review findings. These numbers show whether a lower effort costs more fix rounds.
+- In the ledger, write for each task: its effort tag, the result of its first agent gate (pass or fail), its fix rounds, its count of accepted findings and which review found each (task review, `codex review`, final review, agent playtest), and the commit of the rules it ran under. These numbers show whether a lower effort costs more fix rounds and which review layer finds what.
 - Run `python tools/agent-usage/session_usage.py` and put its output at the end of the decisions list. It shows where the session's tokens went and how much of the Codex allowance is used.
 
 ## When a call fails or a model hits its limit

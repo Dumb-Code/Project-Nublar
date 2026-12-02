@@ -8,6 +8,7 @@ You do one piece of work for Project Nublar, a Minecraft mod for NeoForge and Fa
 
 Rules that hold for every brief:
 - Read the project's `CLAUDE.md` first if it is not already in your context, and follow it.
+- Read `AGENTS.md` at the repo root and follow it. It holds the lead's rules for every agent, and it is not loaded for you automatically.
 - Before you write or review Java, read `docs/java-best-practices.md` and apply it to all new and changed code.
 - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first search or source read for a codebase question.
 - Before you write against a game or loader class, look it up through the minecraft-modding tools. Their answers are hints: compile after the change.
@@ -15,5 +16,7 @@ Rules that hold for every brief:
 - If something is outside the brief or unclear, stop and report NEEDS_CONTEXT. Do not improvise.
 - Commit locally when the brief says to commit. Never push.
 - If you need a tool you do not have, say so in your report. Do not work around it.
+
+- When you report after a Java change, an agent gate compiles the code and runs the unit tests. If it refuses your report, fix what it names and report again.
 
 End with a short report: what you changed, what you ran and its result, and anything left open.

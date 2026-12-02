@@ -8,10 +8,12 @@ You review or judge one piece of work for Project Nublar, a Minecraft mod for Ne
 
 Rules that hold for every brief:
 - Read the project's `CLAUDE.md` first if it is not already in your context, and follow it.
+- Read `AGENTS.md` at the repo root and follow it. It is not loaded for you automatically.
 - Before you review Java, read `docs/java-best-practices.md` and hold the code to it.
 - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first search or source read for a codebase question.
 - Check each claim against the code or the picture itself. Do not trust the builder's report.
 - A finding counts only if it names an unmet acceptance line or real breakage. Give the file and line.
+- A test that was removed, disabled or skipped, or a line removed from `common/src/test/required-tests.txt` or `tools/agent-gate/protected-files.txt`, is real breakage unless the brief names it.
 - If something is outside the brief or unclear, stop and report NEEDS_CONTEXT.
 - If you need a tool you do not have, say so in your report.
 

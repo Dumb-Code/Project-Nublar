@@ -2,7 +2,24 @@
 
 Suggested session title: "Agent rules: move enforceable rules into build gates and hooks".
 
-Status: draft, revision 3. The lead answered the three decisions on 2026-12-01 (see "Decisions"). Nothing here is started; it waits for the lead's go. Sources: `reports/Agent quality rules beyond Minecraft.md`, and the notes and the Codex review in `research_notes/Agent quality rules beyond Minecraft/`.
+Status: revision 3, in work. The lead answered the three decisions on 2026-12-01 and started the first slice on 2026-12-02 (see "Progress"). The rest waits for a gap between packages. Sources: `reports/Agent quality rules beyond Minecraft.md`, and the notes and the Codex review in `research_notes/Agent quality rules beyond Minecraft/`.
+
+## Progress
+
+First slice, built 2026-12-02. Done and committed locally:
+
+- [x] 0.3 `AGENTS.md` gap. The builder and reviewer definitions now tell the agent to read `AGENTS.md`. No import in `CLAUDE.md`: that would also bind the controller, which must edit the plan docs.
+- [x] 0.4 `.claude/settings.json` is tracked, with no machine-specific path, so a worktree gets the hooks.
+- [x] 0.5 The package skill's ledger line now records the first gate result, accepted findings by review layer, and the rules commit.
+- [x] 0.2 in part: an `InstructionsLoaded` hook logs every rule file each session and subagent loads, to `build/agent-gate/instructions-loaded.jsonl`. The table per route is filled from the first package that runs with it. Codex loading is not logged.
+- [x] 1.7 Bans. A hook denies push, merge, pull, `gh pr merge` and branch deletion for subagents, and a direct `runClientGameTest` for every caller. The main session is asked before a push or a branch deletion. Not a permission deny rule: controllers merge package branches, and the lead sometimes asks for a push.
+- [x] 1.8 Test protection. `:common:test` fails when a test in `common/src/test/required-tests.txt` did not run or was skipped; `:common:check` fails when a file in `tools/agent-gate/protected-files.txt` is missing. Only a command-line `--tests` filter exempts a run.
+- [x] 1.9 Builder gate in both lanes. `tools/agent-gate/hook.py`: when the build inputs changed since a passing run, it compiles common, fabric and neoforge and runs `:common:test`. A Claude builder meets it when it reports; the controller runs `hook.py check` after every builder report and every Codex exit. Measured: about 15 s after a change, under 1 s with no change.
+- [x] Path guard: a subagent cannot edit `.claude/`, the root `CLAUDE.md`, `docs/plan/` or `tools/plan-tracker/`.
+
+Not done in this slice: 0.1 (the table of changed rules starts with Phase 2), 1.1 to 1.6 (tool trial, formatter, compiler and style checks, structure tests, null checks), 1.10 (CI does not run the Python tests or a datagen check yet; it does run the two new Gradle checks through `build`), Phases 2 to 5.
+
+Not proved yet: the hooks inside a live session. Hooks are read when a session starts. The scripts were tested by hand and by 41 unit tests; the first package run is the live test.
 
 ## Goal
 

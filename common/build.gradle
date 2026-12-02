@@ -55,6 +55,9 @@ test {
     }
 }
 
+// Fails the run when a listed unit test, GameTest file or golden picture goes missing (see the script).
+apply from: rootProject.file('gradle/required-tests.gradle')
+
 configurations {
     commonJava {
         canBeResolved = false

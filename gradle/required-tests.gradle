@@ -1,0 +1,170 @@
+// Test protection, applied to :common. A count of zero tests is caught by common/build.gradle;
+// these checks catch the quieter losses: a unit test that is deleted, renamed or skipped, and a
+// GameTest file or golden picture that is removed. An agent that changes tests on purpose runs
+// updateRequiredTests or updateProtectedFiles and commits the new list with the change.
+
+def requiredTestsFile = file('src/test/required-tests.txt')
+def protectedFilesList = rootProject.file('tools/agent-gate/protected-files.txt')
+
+// Filled by the test listener; read after the run. Plain sets: this build does not use the configuration cache.
+def ranTests = new TreeSet<String>()
+def skippedTests = new TreeSet<String>()
+def updatingRequiredTests = false
+
+// One list entry per test method: a parameterized or dynamic test reports one leaf per invocation
+// under a method-level parent, and the list keeps the method once, without its parameter suffix.
+def requiredTestId = { TestDescriptor leaf ->
+    def node = leaf
+    while (node.parent != null && node.parent.className == leaf.className && node.parent.name != leaf.className) {
+        node = node.parent
+    }
+    def name = node.name
+    int paren = name.indexOf('(')
+    "${leaf.className}#${paren >= 0 ? name.substring(0, paren) : name}".toString()
+}
+
+// Only a run cut down on the command line (--tests) is exempt: a filter, include, exclude or tag
+// rule written into a build script would silently drop tests from every run, so it must fail.
+def isFilteredRun = { Test task ->
+    def filter = task.filter
+    filter.hasProperty('commandLineIncludePatterns') && !filter.commandLineIncludePatterns.empty
+}
+
+def readList = { File list ->
+    list.exists() ? list.readLines().collect { it.trim() }.findAll { it && !it.startsWith('#') } : []
+}
+
+// LF and a sorted list, so a rewrite with nothing changed leaves no diff.
+def writeList = { File list, Collection<String> lines ->
+    list.parentFile.mkdirs()
+    list.setText(lines.collect { it + '\n' }.join(''), 'UTF-8')
+}
+
+gradle.taskGraph.whenReady { graph ->
+    updatingRequiredTests = graph.hasTask("${project.path}:updateRequiredTests")
+}
+
+tasks.named('test', Test) { Test task ->
+    // An edit to the list alone must re-run the check.
+    task.inputs.files(requiredTestsFile).withPropertyName('requiredTests').withPathSensitivity(PathSensitivity.RELATIVE)
+    // The rewrite needs a fresh full run to read the names from.
+    task.outputs.upToDateWhen { !updatingRequiredTests }
+
+    task.afterTest { TestDescriptor desc, TestResult result ->
+        def id = requiredTestId(desc)
+        if (result.resultType == TestResult.ResultType.SKIPPED) {
+            skippedTests << id
+        } else {
+            ranTests << id
+        }
+    }
+
+    task.doLast {
+        if (updatingRequiredTests) {
+            return
+        }
+        if (isFilteredRun(task)) {
+            println "Required tests: check skipped, this run was filtered on purpose."
+            return
+        }
+        def required = readList(requiredTestsFile)
+        if (required.empty) {
+            throw new GradleException("Required tests: ${rootProject.relativePath(requiredTestsFile)} is missing or empty. Run :common:updateRequiredTests.")
+        }
+        def missing = required.findAll { !ranTests.contains(it) }
+        def added = ranTests.findAll { !required.contains(it) }
+        if (!missing.empty) {
+            def lines = missing.collect { "  ${it} (${skippedTests.contains(it) ? 'skipped' : 'did not run'})" }
+            throw new GradleException("Required tests: ${missing.size()} listed test(s) did not run or were skipped:\n" +
+                    lines.join('\n') + "\nRestore them. If the removal or rename is intended, run :common:updateRequiredTests and commit the list.")
+        }
+        println "Required tests: all ${required.size()} listed tests ran; ${added.size()} new test(s) not in the list."
+    }
+}
+
+tasks.register('updateRequiredTests') {
+    group = 'verification'
+    description = 'Rewrites src/test/required-tests.txt from a full unit test run.'
+    dependsOn tasks.named('test')
+    doLast {
+        if (isFilteredRun(tasks.test)) {
+            throw new GradleException('updateRequiredTests needs a full test run; remove the test filter.')
+        }
+        def stillSkipped = skippedTests.findAll { !ranTests.contains(it) }
+        if (!stillSkipped.empty) {
+            println "Not listed, because they were skipped: ${stillSkipped.join(', ')}"
+        }
+        writeList(requiredTestsFile, ranTests)
+        println "Required tests: wrote ${ranTests.size()} tests to ${rootProject.relativePath(requiredTestsFile)}"
+    }
+}
+
+// The files the GameTests and the client GameTest picture checks depend on. Each pair is a folder
+// under the repository root and an Ant pattern inside it. Names only: a golden picture may change,
+// but it may not vanish.
+def protectedFilePatterns = [
+        ['common/src/generated/resources', 'data/*/test_instance/**/*.json'],
+        ['common/src/generated/resources', 'data/*/test_environment/**/*.json'],
+        ['common/src/main/java', '**/gametest/**/*.java'],
+        ['common/src/main/java', '**/*GameTest*.java'],
+        ['fabric/src/main/java', '**/clientgametest/**/*.java'],
+        ['fabric/src/main/java', '**/*GameTest*.java'],
+        ['neoforge/src/main/java', '**/*GameTest*.java'],
+        ['fabric/src/main/resources', 'templates/**/*.png'],
+        ['fabric/src/main/resources', 'fabric.mod.json'],
+]
+
+// Structure templates are found through the test instances that name them, so an unused structure is not protected.
+def referencedStructures = {
+    def found = new TreeSet<String>()
+    def instances = fileTree(rootProject.file('common/src/generated/resources')) { include 'data/*/test_instance/**/*.json' }
+    instances.each { File json ->
+        def structure = new groovy.json.JsonSlurper().parse(json).structure
+        if (structure instanceof String && structure.contains(':') && !structure.startsWith('minecraft:')) {
+            def (namespace, path) = structure.split(':', 2)
+            def relative = "data/${namespace}/structure/${path}.nbt"
+            def generated = "common/src/generated/resources/${relative}"
+            found << (rootProject.file(generated).exists() ? generated : "common/src/main/resources/${relative}")
+        }
+    }
+    found
+}
+
+def checkProtectedFiles = tasks.register('checkProtectedFiles') {
+    group = 'verification'
+    description = 'Fails when a file in tools/agent-gate/protected-files.txt is missing.'
+    doLast {
+        def listed = readList(protectedFilesList)
+        if (listed.empty) {
+            throw new GradleException("Protected files: ${rootProject.relativePath(protectedFilesList)} is missing or empty. Run :common:updateProtectedFiles.")
+        }
+        def missing = listed.findAll { !rootProject.file(it).exists() }
+        if (!missing.empty) {
+            throw new GradleException("Protected files: ${missing.size()} listed file(s) are missing:\n" +
+                    missing.collect { "  ${it}" }.join('\n') +
+                    "\nRestore them. If the removal is intended, run :common:updateProtectedFiles and commit the list.")
+        }
+        println "Protected files: all ${listed.size()} listed files exist."
+    }
+}
+
+tasks.named('check') {
+    dependsOn checkProtectedFiles
+}
+
+tasks.register('updateProtectedFiles') {
+    group = 'verification'
+    description = 'Rewrites tools/agent-gate/protected-files.txt from the current tree.'
+    doLast {
+        def found = new TreeSet<String>()
+        protectedFilePatterns.each { pair ->
+            def base = rootProject.file(pair[0])
+            fileTree(base) { include pair[1] }.each { File f ->
+                found << rootProject.relativePath(f).replace('\\', '/')
+            }
+        }
+        found.addAll(referencedStructures())
+        writeList(protectedFilesList, found)
+        println "Protected files: wrote ${found.size()} paths to ${rootProject.relativePath(protectedFilesList)}"
+    }
+}
