@@ -2,7 +2,8 @@
 
 Apply this checklist to all Java that you write or review in this repo. An agent that hands Java
 work to a subagent passes this file on. It merges seven sources (listed at the end) and resolves
-their conflicts for this codebase. "EJ n" is Effective Java item n.
+their conflicts for this codebase. "EJ n" is Effective Java item n. Where the build enforces a
+rule, the rule says so; the checks are in `gradle/quality/` and `build-logic/`.
 
 ## Precedence
 
@@ -18,9 +19,6 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
 
 | Topic | Oracle 1999 | Google | This repo |
 | --- | --- | --- | --- |
-| Indent | 4 spaces | 2 spaces | **4 spaces, never tabs** |
-| Continuation indent | 8 spaces, or align | +4 minimum | **8 spaces, or align with the open bracket** (both in use) |
-| Line length | 80 | 100 | **100** for new lines; do not rewrap old lines |
 | Where to declare locals | top of block | near first use | **near first use** (EJ 57 agrees) |
 | File header comment | class, version, date, copyright | licence only | **none**; git holds history |
 | Flag comments | `XXX`, `FIXME` | `TODO: link - text` | **`TODO(TAG): text`** (tags in use: `BUG`, `DEAD`) |
@@ -41,43 +39,42 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
 
 ## Formatting
 
-- One statement per line. One variable per declaration (`int a, b;` is out, except in a `for` header).
-- Braces on every `if`, `else`, `for`, `do` and `while`, also for one-line bodies.
-- K&R braces: `{` at the end of the line, `}` on its own line; `} else {`, `} catch (...) {` on one line.
-- An empty catch block with no comment saying why is never allowed (see Exceptions).
-- Wrapping: break at the highest syntactic level; break before an operator (also `.` and `::`);
-  break after `=` and after a comma; keep a method name attached to its `(`; never break around `->`.
-- Spaces: after a keyword before `(` (`if (`), none between a method name and `(`; around binary and
-  ternary operators and `->`; after commas, semicolons in `for`, and a cast's `)`; none around `.` or `::`.
-- One blank line between members and between logical sections of a method. No boxes of asterisks.
-- No wildcard imports. Static imports in one group, then the rest; ASCII order inside each group.
-- `long` literals use uppercase `L`. Numeric literals of 5 or more digits use `_` (`100_000`).
-  Array brackets go on the type: `String[] args`.
-- Modifier order: `public protected private abstract default static final sealed non-sealed
-  transient volatile synchronized native strictfp`.
-- Annotations on classes and methods: one per line above the declaration; `@Override` may share
-  the line only if it is the single annotation. Type-use annotations (`@Nullable`) go right before the type.
+The build owns layout in new files. `spotlessCheck` and Checkstyle fail a Java file that was added
+after the baseline in `gradle/quality/format-baseline.txt` when its layout, imports or name case
+are wrong. Run `./gradlew spotlessApply` on your new files before you report. The formatter never
+touches an older file, and you must not reformat one.
+
+In an older file, follow the layout of the code around your change: 4 spaces, K&R braces, braces
+on every block, no wildcard imports, 100 columns for new lines. Do not rewrap old lines.
+
+In every file, because no tool checks them:
+
+- One blank line between logical sections of a method. No boxes of asterisks.
+- Numeric literals of 5 or more digits use `_` (`100_000`).
 
 ## Naming
 
-- Classes and interfaces: UpperCamelCase nouns (interfaces may be adjectives such as `-able`).
-- Methods, lowerCamelCase: actions are verbs (`spawnEgg`); booleans `isX()`/`hasX()`; accessors
-  a noun or `getX()`, matching the class; conversions `toX()`; views `asX()`; static factories
-  `of`/`from`/`valueOf` (may share), `create`/`newInstance` (always new), `getInstance`.
-- Fields, parameters, locals: lowerCamelCase. No prefixes or suffixes (`mName`, `_name`, `sName`).
-- Constants: UPPER_SNAKE_CASE, only for `static final` fields that are deeply immutable. A mutable
-  collection or a non-empty array is not a constant.
-- Packages: lowercase, no underscores. Test classes: `<ClassUnderTest>Test`.
+Checkstyle fails a wrong name case in a new file: types, methods, fields, parameters, locals,
+constants, packages and type variables. It does not know what a name means, so these stay yours:
+
+- Methods: actions are verbs (`spawnEgg`); booleans `isX()`/`hasX()`; accessors a noun or `getX()`,
+  matching the class; conversions `toX()`; views `asX()`; static factories `of`/`from`/`valueOf`
+  (may share), `create`/`newInstance` (always new), `getInstance`.
+- No prefixes (`mName`, `sName`). A mixin member uses the `projectnublar$name` form.
+- UPPER_SNAKE_CASE only for `static final` fields that are deeply immutable. A mutable collection
+  or a non-empty array is not a constant.
+- Test classes: `<ClassUnderTest>Test`.
 - Acronyms as words in new names (`XmlHttpRequest`, not `XMLHTTPRequest`), unless the name joins
   an existing family; keep existing names such as `DNAData` as they are.
 - Descriptive whole words; no cryptic abbreviations. Short names only in small scopes (loop
   counters, one-line lambdas); name stream lambda parameters for the element. Put the unit in the
   name when it is not obvious (`delayTicks`, `radiusBlocks`).
-- Type variables: one capital letter (`T`, `E`, `K`, `V`, `R`), or a class-style name plus `T`.
 
 ## Files and class layout
 
-- One top-level class per file, named like the file. Keep files well under 2000 lines.
+- One top-level class per file, named like the file. The build warns when a new file passes 1000
+  lines: split a logic file that keeps growing. A data table is exempt; its first line is
+  `// Data table: no file length reminder.`
 - Order: package, imports, class Javadoc, class.
 - Inside a class: static fields, instance fields, constructors, then methods grouped by
   feature (not by visibility, not in the order they were added). Overloads stay together.
@@ -156,11 +153,13 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
 
 ## Methods (EJ 49-58)
 
-- One job per method. Aim for about 10-20 lines; split when a method does more than one thing,
-  not to hit a number. Reduce nesting with guard clauses (early `return`, `continue`).
+- One job per method. Split when a method does more than one thing, not to hit a number. The
+  build warns above 55 code lines in a new file. Reduce nesting with guard clauses (early
+  `return`, `continue`).
 - Check parameters at the API boundary and fail fast, also ones that are only stored:
   `Objects.requireNonNull`, `Objects.checkIndex`. Private helpers may use `assert`.
-- 4 or fewer parameters. Bundle parameters that travel together into a `record`. Avoid adjacent
+- Keep parameter lists short; the build warns above 7 in a new file. Bundle parameters that
+  travel together into a `record`. Avoid adjacent
   parameters of one type that a caller can swap. Use an enum or two methods, not a boolean flag.
 - Return empty collections or `Optional`, not `null`. Where `null` stays (Minecraft APIs, hot
   fields), mark it `@Nullable`.
@@ -182,8 +181,9 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
 
 - `@Override` on every method that overrides or implements a supertype method.
 - Switch on one value with many constants: a switch expression with `->` arms, no fall-through.
-  On an enum or sealed type, omit `default` so a new constant fails to compile. An old `:` switch
-  needs `break` or a `// fall through` comment, and a `default`.
+  On an enum or sealed type, omit `default` so a new constant fails to compile; the build fails an
+  enum switch that misses a constant or has a needless `default`. An old `:` switch on other
+  values needs `break` or a `// fall through` comment, and a `default`.
 - Lambdas over anonymous classes; keep a lambda to 1-3 lines, else move it to a named method. An
   anonymous class only for an abstract class, a multi-method interface or a body that needs itself.
 - Method references (`Entity::isAlive`) only where shorter and clearer than the lambda.
@@ -233,10 +233,11 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
   cause (`UncheckedIOException` for `IOException`). First try to prevent it by validating.
 - Declare each checked exception by name; never `throws Exception`; never list unchecked
   exceptions in `throws`, document them with `@throws`.
-- Catch the narrowest type. Never catch `Exception` or `Throwable` except at a top-level
-  boundary that logs and recovers (data loading, a datapack entry).
+- Catch the narrowest type. Catch `Exception` only at a top-level boundary that logs and recovers
+  (data loading, a datapack entry). Never catch `Throwable` or `Error`.
 - Never swallow an exception. Log it with context through `Constants.LOG`, or rethrow wrapped with
-  the cause. If ignoring it is truly right, write `catch (X _)` with a comment that says why.
+  the cause. If ignoring it is truly right, write `catch (X _)` with a comment that says why. The
+  build fails an empty catch with no comment, and `System.out` or `printStackTrace` in main code.
 - Detail messages carry the failing values (id, position, file) so a log alone can explain the
   failure; no secrets. Never parse `getMessage()`; give a custom exception accessor methods.
 - Leave the object in its prior state when an operation fails (failure atomicity), or document
@@ -282,6 +283,24 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
   null check for a game-thread-only field.
 - Never depend on thread timing: no busy-waiting, `Thread.yield()` or thread priorities.
 
+## Platform rules (Minecraft 26.2, NeoForge and Fabric, GeckoLib 5)
+
+No general Java source knows these. Each was read from the game's classes or the loader docs.
+
+- Client-only classes (`net.minecraft.client`, `com.mojang.blaze3d`, `org.lwjgl`) do not exist on a
+  dedicated server. In common code, use them only from a `client` package. On NeoForge, register
+  clientbound payload handlers through `RegisterClientPayloadHandlersEvent`.
+- A payload has a size limit: 1 MiB to the client, under 32 KiB to the server (NeoForge 26.1
+  docs). Design a packet to stay far below it.
+- A GeckoLib 5 renderer draws from the extracted render state. It does not read the entity:
+  pass what it needs through the render state.
+- Vanilla ground navigation has no search budget per tick, and its own stuck check only stops the
+  mob; nothing asks for a new path. Its node limit is 16 x the follow range. The mod's budgets and
+  stuck rule are what bound it.
+- Never run a path search or read blocks off the game thread: off-thread chunk reads return null
+  or block, and the navigation region holds live chunks, not a copy.
+- Game speed is not linear in the speed attribute. Set and check speeds in game.
+
 ## Brain behaviours (SmartBrainLib)
 
 These rules apply to every `ExtendedBehaviour`, sensor and scoring method of the dinosaur brain.
@@ -300,6 +319,10 @@ These rules apply to every `ExtendedBehaviour`, sensor and scoring method of the
   so an option does not win only because its raw unit is larger.
 - The current choice keeps a margin (hysteresis), so the animal does not switch between two nearly
   equal options every tick. `ContextSteering` headings and the run gait already do this.
+- A behaviour stops after 60 ticks unless it calls `runFor` or `noTimeout`.
+- A sensor scans every 20 ticks by default, and every sensor is due on its first tick, so animals
+  that load together scan together. To spread them, phase the first due time. `scanRate` changes
+  only the period, and an `onlyScanIf` time gate can stop a sensor for good.
 - `shouldKeepRunning`, `tick` and sensor scans are tick paths: the Performance rules apply.
 
 ## Tests
@@ -314,7 +337,8 @@ These rules apply to every `ExtendedBehaviour`, sensor and scoring method of the
 - YAGNI: no speculative abstraction, feature or extension point. Refactor toward an abstraction
   when duplication or untestable logic makes the simple version fail, not before.
 - Clear over clever. No circular dependencies between packages; common code never references
-  loader or client-only classes.
+  loader or client-only classes. Structure tests in `:common:test` fail a new case (the old
+  cases are frozen in `common/src/test/archunit-store/`). Fix the new dependency; never re-freeze.
 - Keep dependencies current and free of known vulnerabilities; add none without a reason.
 
 ## Sources

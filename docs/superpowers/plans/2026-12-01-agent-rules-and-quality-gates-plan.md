@@ -34,7 +34,16 @@ Keep in mind:
 - `-PrefreezeArchitecture` accepts every current structure violation. Controller only, and then run `:common:updateProtectedFiles`.
 - Error Prone reports three findings in today's code as warnings: `DinoData.removeEntity` (a real bug, already marked `TODO(BUG)`), one unused result in `FossilGameTests`, and one false positive in `Dinosaur`.
 
-Not done yet: 0.1 (the table of changed rules starts with Phase 2), the rest of 1.10, Phases 2 to 5.
+Phase 2, first pass, 2026-12-02. `docs/java-best-practices.md` now says where the build enforces a rule:
+
+- [x] 2.1 Layout and name case: the formatter and Checkstyle own them in new files. One short paragraph covers older files. Three layout rows left the conflict table.
+- [x] 2.2 Rules that a build check now proves say so in place (empty catch, `System.out`, enum switch, structure rules). Their text stays short, because the check gives the reason at the failure.
+- [x] 2.5 Numbers: the method, parameter and file-size rules now name the build's reminders (55 code lines, 7 parameters, 1000 lines). Broad catch: `Exception` only at a boundary that logs and recovers; never `Throwable` or `Error`.
+- [x] 2.6 Platform rules added: client-only classes, payload size, GeckoLib 5 render state, vanilla navigation limits, off-thread world reads, speed; and two SmartBrainLib defaults (60-tick run time, 20-tick sensor scan with the first-tick fact).
+- [x] 2.7 Javadoc: no change (decision 1).
+- [ ] 2.3 General Java with no tool (about 50 items): kept. The file did not get shorter: 331 lines before, 358 after, because the platform rules are new. These items leave only if the lead wants them gone.
+
+Not done yet: 0.1 as a table, the rest of 1.10, Phases 3 to 5.
 
 Not proved yet: the hooks inside a live session. Hooks are read when a session starts. The scripts were tested by hand and by 41 unit tests; the first package run is the live test.
 
