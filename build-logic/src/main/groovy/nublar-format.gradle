@@ -1,0 +1,58 @@
+// Formatter for NEW Java files only (lead's decision 3a, 2026-12-01). google-java-format in AOSP
+// style (4 spaces, 100 columns) checks each Java file under this project's src/ that the baseline
+// commit in gradle/quality/format-baseline.txt does not hold: files added after it, committed or
+// not. A file that the baseline holds is never formatted or reported, even when it is edited.
+// When git or the baseline commit is missing (a shallow CI checkout, a source zip), the check
+// skips with one printed line. Run `spotlessApply` to format the new files.
+plugins {
+    id 'com.diffplug.spotless'
+}
+
+// Runs git in the repository root; returns its output, or null when git fails or is missing.
+def runGit = { List<String> arguments ->
+    try {
+        def result = providers.exec {
+            commandLine(['git', '-C', rootDir.absolutePath] + arguments)
+            ignoreExitValue = true
+        }
+        return result.result.get().exitValue == 0 ? result.standardOutput.asText.get() : null
+    } catch (GradleException ignored) {
+        // git is not installed: the same outcome as a missing baseline.
+        return null
+    }
+}
+
+// Repository-relative paths ('/' separators) of the Java files added after the baseline, or null
+// when the baseline cannot be resolved.
+def findAddedJavaFiles = {
+    def baselineFile = rootProject.file('gradle/quality/format-baseline.txt')
+    def baseline = baselineFile.readLines().collect { it.trim() }.find { it && !it.startsWith('#') }
+    if (baseline == null || runGit(['rev-parse', '--verify', '--quiet', "${baseline}^{commit}".toString()]) == null) {
+        return null
+    }
+    // -M: a moved or renamed old file is not new. The working tree side includes uncommitted edits.
+    def added = runGit(['diff', '-z', '--name-only', '--diff-filter=A', '-M', baseline, '--', '*.java'])
+    def untracked = runGit(['ls-files', '-z', '--others', '--exclude-standard', '--', '*.java'])
+    if (added == null || untracked == null) {
+        return null
+    }
+    return (added.split('\0') + untracked.split('\0')).findAll { it } as SortedSet<String>
+}
+
+// One git query per build, shared by the four projects, so the skip line prints once.
+if (!gradle.ext.has('nublarAddedJavaFiles')) {
+    def found = findAddedJavaFiles()
+    if (found == null) {
+        logger.lifecycle('Formatter: skipped, git or the baseline commit in gradle/quality/format-baseline.txt is missing.')
+    }
+    gradle.ext.nublarAddedJavaFiles = found ?: new TreeSet<String>()
+}
+
+def sourcePrefix = rootProject.relativePath(project.file('src')).replace('\\', '/') + '/'
+
+spotless {
+    java {
+        target files(gradle.ext.nublarAddedJavaFiles.findAll { it.startsWith(sourcePrefix) }.collect { rootProject.file(it) })
+        googleJavaFormat('2.0.0').aosp()
+    }
+}

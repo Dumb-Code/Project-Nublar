@@ -1,3 +1,12 @@
 plugins {
     id 'groovy-gradle-plugin'
 }
+
+repositories {
+    gradlePluginPortal()
+}
+
+dependencies {
+    // Build-time code checks used by the convention plugins; none reaches a mod jar.
+    implementation 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'
+}
