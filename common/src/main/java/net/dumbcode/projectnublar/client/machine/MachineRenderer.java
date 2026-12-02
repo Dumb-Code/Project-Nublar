@@ -48,9 +48,10 @@ import org.jetbrains.annotations.Nullable;
  * data and no bone moves, so a far machine stays in view and costs little. The texture follows
  * the dark state at any distance.
  * <p>
- * <b>Status panel.</b> Each machine within {@code status_display.range} blocks of the camera
- * shows its {@link StatusDisplay} above it while {@code status_display.enabled} is on, whether or
- * not it is {@code ANIMATED}. A machine that shows neither the model nor the panel stops the
+ * <b>Status panel.</b> Each machine that has all its parts and stands within
+ * {@code status_display.range} blocks of the camera shows its {@link StatusDisplay} above it
+ * while {@code status_display.enabled} is on, whether or not it is {@code ANIMATED}. An
+ * unfinished machine shows none. A machine that shows neither the model nor the panel stops the
  * renderer at its first check ({@link #shouldRender}); one that shows only the panel skips the
  * GeckoLib work ({@link #extractRenderState}).
  * <p>
@@ -226,7 +227,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     @Override
     public final boolean shouldRender(T machine, Vec3 cameraPosition) {
         return drawsModel(machine)
-                || showsStatus(machine.getBlockPos().distToCenterSqr(cameraPosition));
+                || showsStatus(machine, machine.getBlockPos().distToCenterSqr(cameraPosition));
     }
 
     /**
@@ -250,7 +251,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         } else {
             BlockEntityRenderState.extractBase(machine, renderState, breakProgress);
         }
-        if (showsStatus(distanceSqr)) {
+        if (showsStatus(machine, distanceSqr)) {
             MachineView view = view(machine);
             StatusDisplay status = view.status;
             if (status.update(machine,
@@ -291,10 +292,13 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         return distanceSqr < viewDistance * viewDistance;
     }
 
-    /** Returns true when a machine this far from the camera shows its status panel. */
-    private static boolean showsStatus(double distanceSqr) {
+    /**
+     * Returns true when the machine, this far from the camera, shows its status panel: only a
+     * machine with all its parts does.
+     */
+    private static boolean showsStatus(MachineBlockEntity machine, double distanceSqr) {
         return StatusDisplay.visible(distanceSqr, NublarConfig.statusDisplayRange(),
-                NublarConfig.statusDisplayEnabled());
+                NublarConfig.statusDisplayEnabled(), machine.isAssembled());
     }
 
     /**

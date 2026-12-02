@@ -681,9 +681,9 @@ public final class NublarConfig {
             builder.pop();
             builder.push("status_display");
             statusDisplayEnabled = builder
-                    .comment("Show a status panel above each lab machine near you: the power",
-                            "dot, the progress of each task and the top fault. The status",
-                            "display key switches it and saves this value.")
+                    .comment("Show a status panel above each finished lab machine near you:",
+                            "the power dot, the progress of each task and the top fault. The",
+                            "status display key switches it and saves this value.")
                     .define("enabled", true);
             statusDisplayRange = builder
                     .comment("How far away, in blocks, a lab machine shows its status panel.")

@@ -132,17 +132,21 @@ public final class StatusDisplay {
     }
 
     /**
-     * Returns true when a machine shows its status panel: the display is on and the machine is
-     * no farther than the range.
+     * Returns true when a machine shows its status panel: the display is on, the machine has all
+     * its parts and it is no farther than the range. An unfinished machine does not run, so it
+     * shows no task lines.
      *
      * @param distanceSqr the squared distance from the camera to the machine's master cell
      *                    centre, in blocks
      * @param rangeBlocks the range ({@code status_display.range})
      * @param enabled     the switch ({@code status_display.enabled})
+     * @param assembled   whether the machine has all its parts
+     *                    ({@code MachineBlockEntity.isAssembled()})
      * @return whether the panel shows
      */
-    public static boolean visible(double distanceSqr, int rangeBlocks, boolean enabled) {
-        return enabled && distanceSqr <= (double) rangeBlocks * rangeBlocks;
+    public static boolean visible(double distanceSqr, int rangeBlocks, boolean enabled,
+            boolean assembled) {
+        return enabled && assembled && distanceSqr <= (double) rangeBlocks * rangeBlocks;
     }
 
     /**

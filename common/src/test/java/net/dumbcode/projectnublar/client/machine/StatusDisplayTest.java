@@ -7,22 +7,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which machines show a status panel, and how long a panel bar's fill is: a machine within the
- * range shows a panel, a farther one does not, the switch hides them all, and the fill stays
- * inside the bar.
+ * Which machines show a status panel, and how long a panel bar's fill is: a finished machine
+ * within the range shows a panel, a farther one does not, an unfinished one does not, the switch
+ * hides them all, and the fill stays inside the bar.
  */
 class StatusDisplayTest {
 
     @Test
     void eightBlocksShowsAndNineDoesNot() {
-        assertTrue(StatusDisplay.visible(64.0, 8, true), "8 blocks away at range 8");
-        assertFalse(StatusDisplay.visible(81.0, 8, true), "9 blocks away at range 8");
+        assertTrue(StatusDisplay.visible(64.0, 8, true, true), "8 blocks away at range 8");
+        assertFalse(StatusDisplay.visible(81.0, 8, true, true), "9 blocks away at range 8");
     }
 
     @Test
     void offShowsNothing() {
-        assertFalse(StatusDisplay.visible(0.0, 8, false));
-        assertFalse(StatusDisplay.visible(64.0, 32, false));
+        assertFalse(StatusDisplay.visible(0.0, 8, false, true));
+        assertFalse(StatusDisplay.visible(64.0, 32, false, true));
+    }
+
+    @Test
+    void anUnfinishedMachineShowsNoPanel() {
+        assertFalse(StatusDisplay.visible(0.0, 8, true, false), "a base alone, close by");
+        assertFalse(StatusDisplay.visible(64.0, 32, true, false), "a base alone, in range");
     }
 
     @Test
