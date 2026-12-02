@@ -22,6 +22,8 @@ import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
+import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.menutypes.ProcessorMenu;
 import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -38,6 +40,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -110,6 +113,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int MATTER_COUNT = 16;
     private static final int EGG_SLOT = 0;
     private static final int READOUT_TIMEOUT_TICKS = 120;
+    // The golden progress steps. Both machines advance one step per tick.
+    private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
+    private static final int PRINTER_PREVIEW_PROGRESS = 2;
     private static final int M0_HATCH_GROWTH_STAGE = 4;
     // The Synthesis tab hitbox in SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
@@ -200,12 +206,13 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
 
     private static void processFossils(ClientGameTestContext context, TestSingleplayerContext world,
                                        ProcessorBlockEntity processor, DNAData fossil) {
+        openMachine(context, world, PROCESSOR);
         world.getServer().runOnServer(server -> loadProcessor(processor, fossil));
-        captureMachine(context, world, PROCESSOR, new MachineView("m0_lab_processor",
-                STANDARD_PANEL, PROCESSOR_PARTS,
-                screen -> screen instanceof ProcessorScreen processorScreen
-                        && processorScreen.getMenu().getDataSlot(
-                                ProcessorBlockEntity.DATA_COOKING_PROGRESS) >= 100));
+        captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
+                new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
+                        screen -> screen instanceof ProcessorScreen processorScreen
+                                && isProcessorPreview(processorScreen.getMenu())));
+        closeMachine(context, world);
         world.getServer().runOnServer(server -> processor.setItem(
                 ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
                 new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get())));
@@ -404,11 +411,10 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                  EggPrinterBlockEntity printer) {
         openMachine(context, world, PRINTER);
         world.getServer().runOnServer(server -> loadPrinter(printer));
-        captureReadout(context, new MachineView("m0_lab_egg_printer", PRINTER_PANEL,
-                PRINTING_PARTS,
-                screen -> screen instanceof EggPrinterScreen printerScreen
-                        && printerScreen.getMenu().getDataSlot(
-                                EggPrinterBlockEntity.DATA_PROGRESS) >= 2));
+        captureFrozenReadout(context, world, MachineChainClientGameTest::isPrinterPreview,
+                new MachineView("m0_lab_egg_printer", PRINTER_PANEL, PRINTING_PARTS,
+                        screen -> screen instanceof EggPrinterScreen printerScreen
+                                && isPrinterPreview(printerScreen.getMenu())));
         closeMachine(context, world);
         world.getServer().waitFor(server -> !printer.getItem(
                 EggPrinterBlockEntity.SLOT_EGG_OUTPUT).isEmpty(), 20);
@@ -575,6 +581,33 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> view.readout().test(client.gui.screen()), READOUT_TIMEOUT_TICKS);
         ClientGameTestScreenshots.captureAndCompare(context, view.screenshot(), view.region(),
                 view.parts());
+    }
+
+    /**
+     * Captures a running machine at one exact progress step. Every compared region takes a new
+     * frame some ticks after the last, so block entities stay frozen until all are compared.
+     */
+    private static void captureFrozenReadout(ClientGameTestContext context,
+                                             TestSingleplayerContext world,
+                                             Predicate<AbstractContainerMenu> preview,
+                                             MachineView view) {
+        TestServerConnection connection = world.getConnection();
+        world.getServer().waitFor(
+                server -> preview.test(connection.getServerPlayer().containerMenu),
+                READOUT_TIMEOUT_TICKS);
+        world.getServer().runCommand("tick freeze");
+        captureReadout(context, view);
+        world.getServer().runCommand("tick unfreeze");
+    }
+
+    private static boolean isProcessorPreview(AbstractContainerMenu menu) {
+        return menu instanceof ProcessorMenu processor && processor.getDataSlot(
+                ProcessorBlockEntity.DATA_COOKING_PROGRESS) == PROCESSOR_PREVIEW_PROGRESS;
+    }
+
+    private static boolean isPrinterPreview(AbstractContainerMenu menu) {
+        return menu instanceof EggPrinterMenu printer && printer.getDataSlot(
+                EggPrinterBlockEntity.DATA_PROGRESS) == PRINTER_PREVIEW_PROGRESS;
     }
 
     private static void closeMachine(ClientGameTestContext context, TestSingleplayerContext world) {
