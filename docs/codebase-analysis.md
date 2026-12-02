@@ -1924,6 +1924,7 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 **M1 follow-ups, decided by the project lead on 2026-10-12:**
 
 - The advancements also include the first amber, the first 50% genome, the first edit and the first embryo (D148).
+- Each species has three advancements: first hatched, first raised to adult and first tamed (D493).
 
 **M4 and follow-up open items, decided by the project lead on 2026-10-12:**
 
@@ -2039,6 +2040,9 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - Visual effects: the F2.3 effect list stays, with two changes.
   - The Gallimimus gets blood drips and a bloody mouth.
   - Screen shake is for the Tyrannosaurus, the Triceratops and the Brachiosaurus.
+  - A footstep gives the view one short downward dip. A roar shakes the view with smooth noise (D490).
+  - Footsteps and stomps shake only a player who stands on the ground. Roars shake each player in range (D489).
+  - Drink drips, plant bits and ground chips bounce one time and then settle.
 
 **Superseded on 2026-10-12 by the M2 open-items pass:**
 
@@ -2076,6 +2080,7 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - At zero hunger, the animal loses a fixed quantity of health at an interval, as a starving player does. The default is 1 health each 4 seconds.
 - As a result, a large animal lives longer than a small animal. With the values of section 11.16, a Velociraptor lives about 2.3 minutes and a Tyrannosaurus about 10 minutes.
 - The damage and the interval are config values. Playtests set them. The project lead decided this rule on 2026-10-06.
+- A hungry animal that is not yet starving is short-tempered. It warns a player in its space sooner, and it attacks if the player stays (D492).
 
 **Carnivores:**
 
@@ -2218,6 +2223,9 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - Warnings and defence:
   - The Brachiosaurus defends itself. After a roar warning, it attacks with a tail whip and a stomp (D13, D50).
   - The Dilophosaurus warns with its "intimidate" clip, converted from the repository. If the player stays, it spits.
+  - The spit blinds for 30 seconds and gives a short nausea. Water washes the spit and its effects off (D499).
+  - A big stomp and a close Tyrannosaurus roar slow the player for about 2 seconds (D499).
+  - Each status effect has its own server switch. The default is on (D499).
   - A roar scares passive mobs and villagers near the animal for a few seconds.
   - Villagers flee from loose carnivores, as they flee from zombies (D19).
 - Detection:
@@ -2228,11 +2236,17 @@ The immunity gene stays in Beta. The design document says that immunity is resis
   - Each animal has a circle around it. Body size sets the radius. A noticed player inside the circle gets a warning, then an attack.
   - The defaults include Tyrannosaurus 10 blocks and Velociraptor 6 blocks. These are config values.
   - Young provoke always: a noticed player near a baby provokes its parents at any distance where they can see the player.
+  - The guarding parents attack a player who breaks a nest block or an egg (D498).
+  - Stress increases when a player breaks a feeder, a nest block or a feeding tree inside the personal space of an animal (D498).
   - The detection range stays separate from personal space.
   - The project lead did not decide on a home territory or on the paddock as a territory.
 - Taming:
   - Trust increases while the player is near a calm animal. Hand-feeding (right-click with its food) gives a large increase.
   - Trust increases only while stress is below 20. The project lead dropped the rule of zero stress.
+  - An animal that eats from a feeder trusts the last player who filled that feeder by hand a little more. A hopper fill gives no trust (D495).
+  - A stressed animal refuses food. It plays its warning, and its stress increases a little. A stressed carnivore can snap at the player (D497).
+  - A tamed animal has four commands: follow, stay, defend and go there (D496). While it follows, it runs when it is far behind.
+  - Two server switches are on by default. Wild dinosaurs can target players. Tamed dinosaurs can attack other players (D488).
 
 **Superseded on 2026-10-12 by the M2 open-items pass:**
 
@@ -2456,6 +2470,7 @@ The fence keeps one addition to the original: posts, the wire spool and the fenc
 - A hunt of live bait decreases the stress of the carnivore.
 - The "Dino Feed" item of the design document is not in Beta.
 - The tablet is not in Beta.
+- The tablet and the tracking beacon can get an animated in-hand model. The lead decides each hand item when its plan starts (D494).
 - Plants are in Release 1. In Beta, herbivores eat vanilla plants.
 - Two kinds of vehicle are in Beta: ground vehicles that the player drives, and tour vehicles.
 - The Beta vehicles are the Jeep Wrangler and the 1992 Ford Explorer.
@@ -2581,6 +2596,8 @@ Vehicles:
 - aircraft and boats
 - the enclosure marker and the park signs
 - diseases and their treatment
+- riding, planned later for the Triceratops, the Gallimimus and the Brachiosaurus (D487)
+- a coloured light flash for a fence short circuit or a lab accident (D491)
 
 ### 11.14 Decisions that stay open
 
@@ -2922,7 +2939,7 @@ Points for gameplay:
 
 ## 12. Reference mod surveys
 
-Three surveys read other mods for patterns that Nublar can use. A fourth survey checked animation tools and references (12.4). A fifth read a visual and sound overhaul pack and the three client mods that it uses (12.5). A sixth read an animation library (12.6). A seventh returned to one creature mod after its port to 26.1.2 and read its config library (12.7). Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
+Three surveys read other mods for patterns that Nublar can use. A fourth survey checked animation tools and references (12.4). A fifth read a visual and sound overhaul pack and the three client mods that it uses (12.5). A sixth read an animation library (12.6). A seventh returned to one creature mod after its port to 26.1.2 and read its config library (12.7). An eighth read a dinosaur mod and its animation library (12.8). Each survey has a full report in `reports/` and a folder of research notes in `research_notes/`. This section gives the results that matter for the plan. The reports have the evidence, the clean-room specifications and the repository facts.
 
 The surveys use the same labels as the reports:
 
@@ -3267,6 +3284,30 @@ The main results:
 | 3 | One act per click on any part, tested through the real click path | F2.1 | A right-click on a carcass's tail harvests once |
 | 4 | Client checks for item icons, machine screens and each species | BH.1 | A blank screen or purple icon is found before the lead plays |
 | 5 | Biome groups take optional common tags, and a test fails on an empty group | F1.1 | A biome from another mod joins the right fossil group |
+
+### 12.8 Archie's Dinosaurs and Astemir Re-Lib (2026-12-02)
+
+Full report: [Archie's Dinosaurs and Astemir Re-Lib](../reports/Archies%20Dinosaurs%20and%20Astemir%20Re-Lib%20for%20the%20plan.md).
+
+The research read Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988 (Fabric 1.21.1) as decompiled source. It also read the wiki, the mod pages and the showcase video. Two source audits compared each statement with the code.
+
+The main results:
+
+- Nublar's plan already has most of what the two mods do well. Examples are leg IK, tail lag, head look, hit markers, screen shake, path limits and the pack alarm.
+- The "territories" of the library are world generation. They are not animal behaviour. The rule of no home territory stays (D165, D166).
+- Three library systems stay out: the Bedrock-format particle runtime, the post-processing effects and the player animation system. Vanilla particles and GeckoLib give the planned effects.
+- The game loop of the mod does not fit Nublar. That loop is find, fight, tame, ride and craft armour. Taming details, one command and feedback effects fit.
+- The lead answered 13 decisions on 2026-12-02 (D487 to D499). Seven improvements and eight checks go into F2.3, F2.5, F2.6 and BH.1. Nublar adds no dependency.
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | A footstep shake is one dip, and only for a player on the ground | F2.3 | Each footfall moves the view down one time. A player in the air feels no footstep |
+| 2 | An interrupted blend starts from the pose on screen | F2.3 | The body does not snap when an attack starts in the first ticks of a walk |
+| 3 | Status effects with server switches, and water that washes the spit off | F2.6, F2.7 | A stomp or a close roar slows the player. A blinded player clears the spit in water |
+| 4 | A go-there command, feeder trust and a refused feed | F2.6 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
+| 5 | A hungry animal warns before it starves | F2.4 | A short-tempered animal tells the player that the paddock needs food |
 
 ---
 
