@@ -2866,6 +2866,7 @@ F1.12 makes every lab item craftable in survival from vanilla materials, adds th
 - **Upgrades.** The player crafts each upgrade fresh. A higher tier never uses up the lower tier.
 - **Recipe book.** Lab part recipes unlock when the player picks up the first fossil or amber.
 - **Advancements.** Each step of the chain has one.
+- **Species milestones (D493).** Each species has three advancements: first hatched, first raised to adult and first tamed. First hatched lands here. First raised to adult lands with F2.1, and first tamed with F2.6.
 
 #### Not in Beta
 
@@ -4000,6 +4001,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - For a clip that is already in the mod, it only reports the joints past budget, until that species' joint fix is in. Many Done clips bend past today's budgets.
 - [ ] A clip check in the unit tests (D344). It poses every clip of every species with GeckoLib 5's own clip evaluation, on the mod's model. It fails on:
   - [ ] In-game check (D427): play one smooth (catmull-rom) clip on both loaders and compare it with Blockbench. All six species' clip files use smooth keyframes, and GeckoLib issue 917 reports that they play as linear on 26.2.
+    - Use the clips with the most unevenly spaced keys: Velociraptor (22.9 % of keys), Triceratops (20.7 %) and Brachiosaurus (16.9 %). GeckoLib's smooth easing takes no key times. Add no curve code unless the comparison shows a visible difference.
   - a planted foot that sinks under the ground or moves forward (a touch-down skid)
   - a loop clip whose last pose differs from its first
   - a part whose corner comes out through the face of another part, apart from the face where the two join at rest
@@ -4061,6 +4063,8 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Nothing that a layer added carries into the next frame. Unit test: a layer that adds a fixed angle to a bone that no clip keys gives the same pose after 1 frame and after 200.
   - Each layer has a bone list, a weight from 0 to 1 that scales all that it adds, and a fade. The roar rule and the control bones change the weight through the fade, so no layer pops on or off. Fade length: value open, set in the task plan.
   - A layer at weight 0 reads and writes no bone.
+  - An action that interrupts a blend starts its own blend from the pose on screen, not from the first frame of the clip it replaces. Today a main clip that starts within the walk's ease-in takes the walk's first frame (`DinoAnimator` class comment).
+  - Checks on GeckoLib 5.5.8, before the layers are built: does a clip that fades out still fire its sound and particle markers (doubled footsteps in a walk-to-idle blend); does the clock of a hidden clip keep running; does a one-shot hold its last frame while it blends out.
   - Every layer that keeps state steps it on the client tick, as the tail lag does. A draw evaluates the state forward by the partial tick and writes nothing back. So an animal that another mod's preview draws twice in one frame moves the same as one drawn once.
   - Restart: the D397 rule now covers every layer that keeps state (head look, footfall bounce, the breathing damper, tail lag). A layer starts at rest on the first tick an animal is in view, after a move of more than 16 blocks in one tick, after its weight was 0, and after the animal's layers did not run for more than 10 ticks. The 10 ticks is AzureLib's value, a start value.
 - [ ] Head overlay (D341):
@@ -4192,6 +4196,9 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Distance (D395): a footstep or roar adds its amount times (1 − distance ÷ range)². A far animal shakes less, and past the range it adds nothing. At level 1 the view rolls by at most 4° and tilts by at most 2.5°. Both are start values, set in playtest.
   - Accessibility (D396): the shake is multiplied by the vanilla Distortion Effects setting (Accessibility Settings). At 0 % the camera does not shake. `client.screen_shake` stays as the off switch. Check the option on 26.2.
   - The task plan tunes the amounts in a playtest.
+  - Ground impacts (D489): a footstep or a stomp shakes only a player who stands on the ground, or whose mount does. A player who jumps, falls or flies gets none. A roar shakes every player in range.
+  - Footstep shape (D490): a footstep does not use the noise. It gives the view one short downward dip that settles in about 0.4 s, stronger for a heavier animal. Roars keep the noise. Start values: about 1° at the feet of a mid-size animal, and a straight-line fall-off with distance. This changes D324 for footsteps only.
+  - Check in the playtest whether young animals shake the screen. Start value: adults only.
 - [ ] Roar breath rings (D399):
   - During a large roar, faint rings of air leave the mouth and widen as they move away, so the roar shows as well as sounds.
   - Species: T. rex, Triceratops and Brachiosaurus, the same three as screen shake.
@@ -4203,9 +4210,12 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Mouth effects start at the jaw or snout bone of the bone map. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
   - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.5 (Fabric) and 5.5.6 (NeoForge). The position is the bone's pivot.
   - Per species, the effect bone is the existing bone whose pivot sits nearest the tip, for example a snout bone for the drink splash.
+  - Where that pivot is too far from the tip, species data gives an offset from the bone, so spit, breath and drips start at the jaw tip or the sole and not inside the head. No model change.
+  - An effect that must stay on a moving animal uses the vanilla entity-following emitter (`TrackingEmitter`). Check it on 26.2.
   - One listener object per animal, reused each frame. The renderer adds it only on frames where an effect can start: in water, eating or running. GeckoLib's own objects for it are the F2.2 exception (D343). Effects spawn on the client tick from the last frame's positions.
   - Within 32 blocks only, as the code layers.
 - [ ] Mouth and body particles, each from its trigger in the table: roar spit, drink drips and the snout splash, blood drips, plant bits, foggy breath, and the yawn, sneeze and snort effects.
+  - Drink drips, plant bits and ground chips bounce once and settle: a particle keeps 10 to 20 % of its speed after it hits a block, then slows quickly. Roar spit disappears when it hits something. Vanilla particles do not bounce, so the particle classes add it. Start values, set in playtest.
 - [ ] Dilophosaurus spit: the splash particles and the blob, drawn on the F2.6 projectile.
 - [ ] Air trails on arm and tail swipes, from attack clip events.
 - [ ] Splash rings and water ripples where a leg, the snout or the tail crosses the water surface.
@@ -4380,6 +4390,7 @@ F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each n
 - **Hunting.** A carnivore picks its prey and scavenges carcasses. A tired predator stops its chase, so prey and players can escape.
 - **Sleep.** Animals sleep in their window, one at a time. A starving animal or an animal with a hunter near stays awake.
 - **Neglect.** A starving or thirsty animal loses health, turns aggressive and dies. It never attacks a fence.
+- **Hungry warning (D492).** A hungry animal that is not yet starving is short-tempered: it warns a player in its space sooner, and it attacks if the player stays. The task plan sets the need band and the values.
 - **Performance.** A park of 100 dinosaurs keeps 20 ticks per second (BH.1 Load B tests it). This package's own gate is one paddock under 25 ms.
 
 #### Not in Beta
@@ -4522,6 +4533,8 @@ Stress start values for playtest (proposal, lead decides):
 - **Omnivore:** the Gallimimus diet tag holds plants and small meat (dropped meat, eggs). It uses both feeder kinds.
 
 ##### Head contact and arrival
+
+- Check for tall animals: does the arrival test need a height allowance of half the body height for an animal taller than 2 blocks? Vanilla allows 1 block. Test a Brachiosaurus on a slope.
 
 - Eating and drinking count only when the head touches the food, water or feeder. Feeders follow the same rule.
 - The animal finds a stand point from which its mouth reaches. Each species has a reach envelope and a contact tolerance.
@@ -5041,6 +5054,8 @@ Clutch size and nest hatch rate:
 
 - Adults guard nests and young.
 - Eggs count as young. Parents that see a player near their eggs warn and attack, as for young.
+- A player who breaks a nest block or an egg becomes the target of the guarding parents at once (D498).
+- A player who breaks a feeder, a nest block or a tree that an animal eats from, inside that animal's personal space, raises its stress (D498). The F2.0 stress rules decide what follows.
 - A bred young is male or female at 50/50.
 - Young do not count toward the group size until they are adult.
 - Each young saves its parents' UUIDs.
@@ -5234,6 +5249,8 @@ Connect `ThreatDisplay`:
 - The display lasts the clip length. If the target leaves the personal space or follow range, the display ends with no attack.
 - After damage, the display is skipped. The cooldown starts at its end, so each fight opens with one display at most.
 - Start value: cooldown 200 to 400 ticks.
+- Charge details for the Triceratops ram: the charge starts only when the target is 6 blocks or more away. The animal stops and turns until it faces the target within 15°, or until 15 ticks pass. It plays the warning, then runs with a time limit of 7 to 9 s and refreshes its path every 4 to 8 ticks. The charge ends if the target leaves follow range. Start values, set in the task plan.
+- During a strike with a sweep or a stomp, the animal does not turn. The task plan sets this per attack.
 
 ##### Warnings per species
 
@@ -5292,7 +5309,7 @@ Connect `ThreatDisplay`:
 
 #### Taming
 
-- Only calm, low-stress animals can be tamed. The owner is safe. Commands: follow, stay, defend.
+- Only calm, low-stress animals can be tamed. The owner is safe. Commands: follow, stay, defend, go there (D496).
 - The bond breaks on hunger or stress. Owner safety ends above the stress threshold.
 - **Trust:**
   - Trust rises while the player is near a calm animal.
@@ -5301,10 +5318,14 @@ Connect `ThreatDisplay`:
   - Values: 100 trust tames. A player within 16 blocks gets +1 per minute. Decay is −10 per in-game day (D286).
   - A hand-feed gives +10, at most once per 2,400 ticks for each animal, and only while its hunger is 75 % or lower (D286).
   - A calm animal lets a sneaking player who holds its food into its personal space with no warning. Any other act, or stress of 20 or more, brings back the warning (D287).
+  - Feeder trust (D495): an animal that eats from a feeder gives a small trust gain to the last player who filled that feeder by hand, with the hand-feed cooldown. A hopper fill gives none. The feeder stores that player (F3.3). Start value +2, set in playtest.
+  - A badly timed feed (D497): an animal with stress of 20 or more refuses the food. It plays its warning display and gains a little stress. A stressed carnivore may also snap at the player. A feed alone never starts a full attack.
 - **Reputation:** `PLAYER_REPUTATION` holds one capped integer per player, with a daily decay and a threshold. The `tamability` gene scales the threshold.
 - **Commands:**
   - Commands are one synced value. Each owner use cycles it with an action-bar message.
   - Follow starts at 7 blocks, stops at 2 and teleports beyond 18 to a checked spot.
+  - While it follows, the animal sprints when it falls well behind the owner and walks again when it is close, with a gap between the two limits. The task plan sets the two distances.
+  - Go there (D496): the owner points at a block, and the tamed animal walks there and stays. The task plan sets the input and the range.
   - In defend mode, the animal copies the owner's last attacker or victim as its target while it follows. Use the vanilla tamable pattern.
 - **Packet checks:** the owner UUID equals the sender, the distance is inside follow range, and one packet per player per tick.
 
@@ -5326,10 +5347,18 @@ Connect `ThreatDisplay`:
 - It needs a target inside 10 blocks and 20 ticks of line of sight in a row.
 - The `spit` clip plays through the pose state. A server event at tick 20 of the 40-tick clip fires a projectile at 1.5 blocks per tick.
 - The aim rises by 0.2 × horizontal distance.
-- A hit does 4 damage and 600 ticks of blindness, plus Poison with the poison gene.
+- A hit does 4 damage and 600 ticks of blindness, plus a short Nausea, plus Poison with the poison gene (D499).
 - The projectile ignores the shooter's species except the target.
 - The next spit waits 40 ticks. A blind target gets a bite.
 - F2.3 draws the splash and the blob.
+- Water washes the spit off (D499): a player who goes into water loses the blindness and the other spit effects at once. Use the wash check of the coats (D366 to D372).
+
+#### Status effects on the player (D499)
+
+- A big stomp slows the player for about 2 s: the Brachiosaurus stomp and the Triceratops ram hit.
+- A T. rex roar within a few blocks slows the player for about 2 s.
+- Venom attacks use one effect set: blindness, nausea and poison. The Dilophosaurus spit is the first.
+- Each status effect has its own switch, all on by default, so players are not annoyed by an effect that repeats. The switches are server settings: the server owner sets them for all players.
 
 #### Config (defaults)
 
@@ -5348,6 +5377,10 @@ Connect `ThreatDisplay`:
 | `taming.sneak_feed_approach` | true |
 | `personal_space_radius` (species data) | Start values above |
 | `vanilla.mobs_fear_dinosaurs` | true |
+| `targeting.wild_target_players` (D488) | true |
+| `targeting.tamed_attack_other_players` (D488) | true |
+| `taming.feeder_trust` (D495) | 2 |
+| `effects_on_player.slowness`, `.blindness`, `.nausea`, `.poison` (D499) | all true |
 
 #### Produces
 
@@ -6695,6 +6728,7 @@ Each fast path has three switches. They apply to the part index, the column cach
 - A client config with three low-effects switches: particles (all, reduced, none), screen shake, glow layers.
   - The particle switch can follow vanilla instead (proposal, lead decides, D329). The vanilla Particles setting (All, Decreased, Minimal) already thins particles that spawn through `ClientLevel.addParticle`. Nublar particles then use that path, and the mod keeps only an off switch. Check this on 26.2.
 - One "Effects quality" preset, Low, Medium or High, sets the switches at once, and footprint life with them (D356). The single switches stay for fine control. Default High: all on. Low: particles reduced, screen shake off, short footprints; glow layers stay on. Medium: between them, set in the task plan (proposal, lead decides).
+- Check for the Low preset: a heavy effect that is off gets a cheap stand-in where the effect carries game feedback, for example a stomp. The task plan lists them.
 - The config screen shows a cost label, low, medium or high, next to each effect switch, so a player knows what to turn off first (D356).
   - The screen is Nublar's own, built with `nublar-gui`. Nublar adds no config library (D434).
   - One entry screen has a local, a server and a client part. Each row has a Reset button. A badge names the side that a value belongs to. A greyed button says why it is off.
@@ -6895,6 +6929,9 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - Gene mutation in the Sequencer and sibling-breeding mutation.
 - Gene editing by data pack (D30).
 - Turn lean, once the F2.1 leg IK works on its own (D337).
+- Riding for the Triceratops, the Gallimimus and the Brachiosaurus (D487).
+- A coloured light flash for a fence short circuit or a lab accident. It needs own post-processing shaders, which D355 rules out today (D491).
+- An animated in-hand model for the tablet and the tracking beacon (D494).
 - Digsite wishes that section 11.3 does not select: librarians that sell maps, Nitwits at digsites, trailer houses, Hatchery and Paleobotany Lab structures.
 - One random block per second for slow world jobs, if an R01 plant spreads.
 
@@ -7862,6 +7899,26 @@ These rows come from the lead's answers to the review of every deferred, left-ou
 | D485 | F2.1, F2.3, F2.6, F4.1, F4.2 | Five game-facing items with art or a survey verdict only: wound overlays, baby health on a square-root curve, dialogue NPCs, vehicles that break leaves, and what a standing herd does when a threat comes toward it while its leader fights | Answered 2026-12-02 (lead): wounds come into Beta, but their design stays open for discussion with the lead. Maximum health follows the square root of the growth fraction (F2.1). A paleontologist dialogue screen (F4.1) and leaf and vine breaking by driven vehicles (F4.2) come into Beta, as draft designs marked proposals. A standing species' herd stands; a flee species' herd flees | Answered |
 | D486 | F1.4, F1.8, F1.10, F2.1, F2.5, F2.6 | Seven items out of Beta on a reference-mod survey verdict only: a 3-charge DNA carrier, light that warms an egg, a machine that keeps its contents when broken, upgrade cards, taming by stun, a leader stat bonus, a leaf path cost for a desperate animal | Answered 2026-12-02 (lead): all seven stay out of Beta | Answered |
 
+### D487 and later: Archie's Dinosaurs and Astemir Re-Lib research of 2026-12-02
+
+These rows come from the lead's answers to the research on the mod Archie's Dinosaurs and its library Astemir Re-Lib (`reports/Archies Dinosaurs and Astemir Re-Lib for the plan.md`). Both are reference only: no code is copied and no dependency is added.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D487 | Unassigned backlog | Do players ride dinosaurs? The plan had no ruling. | Answered 2026-12-02 (lead): later, for the Triceratops, the Gallimimus and the Brachiosaurus only. An Unassigned row holds it. No design now | Answered |
+| D488 | M0.B00, F2.4, F2.6 | Should a server be able to stop wild dinosaurs from targeting players, and tamed dinosaurs from attacking other players? | Answered 2026-12-02 (lead): two server switches, both on by default: `targeting.wild_target_players` and `targeting.tamed_attack_other_players` | Answered |
+| D489 | F2.3 | Does a footstep or a stomp shake the screen of a player who is in the air? | Answered 2026-12-02 (lead): no. Footsteps and stomps shake only a player who stands on the ground, or whose mount does. Roars shake every player in range. This adds to D324 | Answered |
+| D490 | F2.3 | Which shape does a footstep shake have? D324 uses smooth noise for footsteps and roars. | Answered 2026-12-02 (lead): one short downward dip of the view per footstep, stronger for a heavier animal. Roars keep the noise. This changes D324 for footsteps | Answered |
+| D491 | Unassigned backlog | Should a big moment light its surroundings in colour? It needs own post-processing shaders, which D355 rules out. | Answered 2026-12-02 (lead): not now. A fence short circuit or a lab accident may need it, so an Unassigned row holds it | Answered |
+| D492 | F2.4, F2.6 | Does a hungry animal warn before it reaches starving and turns aggressive? | Answered 2026-12-02 (lead): yes. A hungry animal is short-tempered: it warns a player in its space sooner, and it attacks if the player stays | Answered |
+| D493 | F1.12, F2.1, F2.6 | Should each species have its own advancements? | Answered 2026-12-02 (lead): three per species: first hatched, first raised to adult and first tamed. No defeat step | Answered |
+| D494 | Global constraints, Unassigned backlog | Which hand items get an animated in-hand model of their own? | Answered 2026-12-02 (lead): decided per item when the item is planned. The tablet and the tracking beacon rows note that they may use one | Answered |
+| D495 | F2.6, F3.3 | Does eating from a feeder build trust in the player who filled it? | Answered 2026-12-02 (lead): yes, a small amount for the last player who filled it by hand. A hopper fill gives none | Answered |
+| D496 | F2.6 | Should a tamed animal have a "go there" command? | Answered 2026-12-02 (lead): yes, in Beta, as a fourth command beside follow, stay and defend | Answered |
+| D497 | F2.6 | What happens when a player offers food to a stressed animal? | Answered 2026-12-02 (lead): it refuses, plays its warning display and gains a little stress. A stressed carnivore may also snap at the player | Answered |
+| D498 | F2.0, F2.5, F2.6 | Does an animal react when the player breaks what it uses? | Answered 2026-12-02 (lead): its stress rises when the player breaks a feeder, a nest block or a tree it eats from inside its personal space. Parents defend a broken nest or egg at once | Answered |
+| D499 | F2.6, F2.7 | Do dinosaur attacks put status effects on the player? | Answered 2026-12-02 (lead): a big stomp and a close T. rex roar slow the player for about 2 s. Venom attacks use blindness, nausea and poison. The Dilophosaurus spit keeps 600 ticks of blindness, and water washes the spit and its effects off. The spit also gives a short nausea. Each status effect has its own server switch, on by default | Answered |
+
 ---
 
 ## Change log
@@ -7984,3 +8041,4 @@ These rows come from the lead's answers to the review of every deferred, left-ou
 - **2026-12-02 (deferred-items review fixes):** The M2 tests need no F3.3 feeder: the Gallimimus healthy-state paddock grazes, and the shared herbivore feeder test is in F3.3 only. The raptor crouch waits on its Art list row only (D53). F2.6 adds herd decision 32: a herd moves off and waits while its leader fights. The herd water trip, herd meals and the D36 detour cover the leader's detour. A Gallimimus gives no warning and plays its alarm call as it flees (D218, D230). Size-linked stats name the out part. The Art list shows the Fish Feeder model and textures that exist.
 - **2026-12-02 (deferred-items tidy-up):** Items that waited for "later" with no home are on the Unassigned list or the Candidates: vehicle damage (D206), gene data packs (D30), turn lean (D337), control-room alarms (D28), nest fossils, petrified logs and forest, plant amber, sea lamprey ore, nest hatch speed-ups, the four digsite wishes, helicopters and the FMTV truck, storm generator failure and Paleo-Illager raids. The "Not in Beta" lines that had no reason now give one. The egg-sample and failed-egg tissue tests move to F2.7, and the Large Generator recipe test to F3.4. R03 owns the Release 1 fossil sets. Old pointers are fixed: look-around (D333, D341), lysine (D170), the D78 tag row (D83), the guns art row (Blocked, D08).
 - **2026-12-02 (lead answers on deferred items):** D484 to D486. The Pteranodon moves to Release 1 as package R02e, with the dive splash; flight still waits for its clips (D392). The Mosasaurus package R02d gets the breach splash and decides live birth. Wounds come into Beta; their design is still open. F2.1 grows maximum health on a square-root curve. F4.1 adds a paleontologist dialogue screen, and F4.2 lets driven vehicles break leaves and vines (both draft designs, proposals). A standing herd stands when a threat comes toward it. Seven survey items stay out.
+- **2026-12-02 (Archie's Dinosaurs and Astemir Re-Lib research):** D487 to D499. F2.3: footsteps shake as one downward dip and only for a player on the ground, drips bounce, effects can start at an offset from a bone, an interrupted blend starts from the pose on screen, three GeckoLib checks, named clips for the D427 check. F2.4: a hungry animal warns. F2.5: parents defend a broken nest, and a tall-animal arrival check. F2.6: charge details, a go-there command, a catch-up sprint, feeder trust, a refused feed, status effects with switches, water washes the spit off, two targeting switches. F1.12: species milestones. Unassigned: riding for three species, a coloured light flash, animated in-hand models. BH.1: a Low preset stand-in check.

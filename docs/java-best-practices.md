@@ -255,6 +255,9 @@ their conflicts for this codebase. "EJ n" is Effective Java item n.
 - Remove obsolete references: evict cache and map entries on entity removal and chunk unload;
   unregister listeners; never hold a `Level`, `Entity` or client player in a static field. Use a
   `WeakHashMap` only when an entry should live exactly as long as its key. Do not null out locals.
+- Never write a value that counts down every tick into synced entity data. Sync an end game-time
+  or a flag once, and let each side count. A per-tick synced counter marks the entity data dirty
+  on every tick for every animal.
 
 ## Threads (EJ 78-84)
 

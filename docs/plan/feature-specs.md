@@ -1423,6 +1423,7 @@ F1.12 makes every lab item craftable in survival, and its advancements guide the
 
 - **Recipes.** The player crafts every part, upgrade and tool from vanilla materials. Better tiers cost better metals.
 - **Advancements.** They pop up at each step of the chain.
+- **Species milestones** (D493). Each species has three advancements: first hatched, first raised to adult and first tamed.
 - **Goal.** A new player can reach a hatched baby with no creative mode and no trades.
 - **Unlock.** The recipe book unlocks the lab parts when the player picks up the first fossil or amber.
 
@@ -1536,6 +1537,7 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 | Gallimimus | Omnivore | Diurnal: 22:00 to 06:00 | 6, herd of 6 to 12 | 5 blocks (startles at 6) | Flees. The herd bolts as one |
 
 - A player near an animal's young or eggs provokes it at any distance it can see. Herbivores also guard their herd area.
+- A player who breaks a nest block or an egg is attacked by the guarding parents at once. A player who breaks a feeder, a nest block or a tree that an animal eats from, close to that animal, raises its stress (D498).
 - "Stands or retreats": a carnivore adds its group's threat to its own. It retreats from an attacker whose threat is more than 2 × its own.
 - The personal-space radii are config start values by body size. Playtests tune them.
 
@@ -1626,7 +1628,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 | Play: content young chase each other (no damage) | Two content young of one species are near each other in idle time (proposal, lead decides) | Another activity starts |
 | Courting and mating | A calm male and female, a built nest or a free laying spot near, the fertility roll passes | Mating is done. Both get a cooldown |
 | Nest building and egg laying | A mated female, 1 in-game day (24,000 ticks) after mating | The clutch is laid |
-| Tame commands: follow, stay, defend | Trust reaches the taming line | Hunger or stress breaks the bond |
+| Tame commands: follow, stay, defend, go there | Trust reaches the taming line | Hunger or stress breaks the bond |
 
 - Babies call twice as often.
 - Loneliness is a cause of stress, not a need of its own.
@@ -1634,6 +1636,11 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - Mating has two more gates: full health, and no own young under half grown within 16 blocks.
 - The female builds a nest from vanilla blocks of her surroundings, then lays her eggs in it (F2.5).
 - Trust rises while a player is near a calm animal, and hand-feeding gives a big boost. Trust rises only while stress is below 20. A hand-feed counts once per 2 minutes for each animal, and only while its hunger is 75 % or lower.
+- An animal that eats from a feeder trusts the last player who filled it by hand a little more. A hopper fill gives none (D495).
+- A stressed animal refuses offered food. It plays its warning and gains a little stress, and a stressed carnivore may snap at the player (D497).
+- The owner can send a tamed animal to a block: it walks there and stays (D496). A tamed animal that falls behind its owner runs to catch up.
+- Riding is not in Beta. It is planned later for the Triceratops, the Gallimimus and the Brachiosaurus (D487).
+- Two server switches, both on by default: wild dinosaurs may target players, and tamed dinosaurs may attack other players (D488).
 
 ##### Which activity wins
 
@@ -1803,7 +1810,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Calls | Hoots and soft calls about every 2 to 3 minutes |
 | Pace | Medium (speed 0.55). Stands still for long spells |
 | Player near | Personal space 6 blocks. Intimidate display with the frill open, and a hoot as a warning |
-| Player stays | It spits at up to 10 blocks. The spit blinds. It bites a blinded player |
+| Player stays | It spits at up to 10 blocks. The spit blinds for 30 s and gives a short nausea. Going into water washes the spit and its effects off (D499). It bites a blinded player |
 
 ##### Triceratops (healthy routine)
 
@@ -2086,7 +2093,7 @@ The hover box names the problem. The animal's body and voice show it without a l
 | State | All species |
 | --- | --- |
 | Content | Idle pool with sits and rests, grazing or feeding at a calm pace, soft calls, sleep at night with Zzz and bubbles |
-| Hungry | Sniffs air and ground, heads for food, carnivores stalk. After a meal: plant bits, blood drips, bloody mouth |
+| Hungry | Sniffs air and ground, heads for food, carnivores stalk. Short-tempered: it warns a player in its space sooner and attacks if the player stays (D492). After a meal: plant bits, blood drips, bloody mouth |
 | Thirsty | Walks to water, drinks, water drips |
 | Tired | Yawns, lies down, slow walk. A predator gives up its chase |
 | Lonely | Calls to gather more often, looks around |
@@ -2728,6 +2735,10 @@ The species sections below list what each species needs. The Art list gives the 
 #### Dinosaur effects (all in Beta)
 
 Every effect in the matrix is in Beta. Screen shake has a config switch.
+
+- **Screen shake** (D489, D490). A footstep gives the view one short downward dip, stronger for a heavier animal. A roar shakes the view with smooth noise. Footsteps and stomps shake only a player who stands on the ground. Roars shake every player in range.
+- **Status effects** (D499). A big stomp and a close T. rex roar slow the player for about 2 s. Venom uses blindness, nausea and poison. Each effect has its own server switch.
+- **Drips and chips.** Drink drips, plant bits and ground chips bounce once and settle.
 
 | Effect | T. rex | Raptor | Dilo | Trike | Brachio | Galli |
 | --- | --- | --- | --- | --- | --- | --- |
