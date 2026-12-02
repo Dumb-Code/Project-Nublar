@@ -13,6 +13,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Full history, so the formatter's baseline commit resolves and the formatter and
+          # Checkstyle run instead of skipping (gradle/quality/format-baseline.txt).
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

@@ -1,0 +1,74 @@
+// Compiler checks on every Java compile of the four projects (common, nublar-gui and the two loader
+// compiles that recompile them, main and test).
+//
+// javac lint: every category is shown as a warning, except two. this-escape: Minecraft's menu,
+// block entity and entity constructors must call inherited methods (addSlot,
+// registerDefaultState), so it fires on nearly every such class. classfile: it reports Guava's and
+// Gson's annotation classes missing from the classpath, a library matter. No -Werror: javac 25
+// cannot make only some categories errors, and today's code has raw type, unchecked and
+// deprecation warnings.
+//
+// Error Prone: its default ERROR checks stay errors. The checks listed in promotedToError had no
+// finding on the 2026-12-02 code and catch real faults, so they are errors too. All other warning
+// checks are off: today's code gives several hundred findings per compile, most of them style.
+// The three default errors that today's code breaks are warnings until the code is fixed.
+plugins {
+    id 'net.ltgt.errorprone'
+}
+
+dependencies {
+    errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+    // NullAway reads the JSpecify annotations that Minecraft 26.2 already puts on the compile classpath.
+    errorprone 'com.uber.nullaway:nullaway:0.14.4'
+}
+
+def promotedToError = [
+        'BoxedPrimitiveEquality',      // == on boxed values
+        'CatchAndPrintStackTrace',     // printStackTrace in a catch
+        'ClassCanBeStatic',            // inner class that needs no outer instance
+        'EmptyCatch',                  // catch block with nothing in it
+        'EqualsUnsafeCast',            // equals casts without an instanceof test
+        'FallThrough',                 // switch case falls through with no comment
+        'Finalize',                    // finalize() override
+        'LongLiteralLowerCaseSuffix',  // 10l instead of 10L
+        'MissingCasesInEnumSwitch',    // enum switch statement misses constants and has no default
+        'ModifyCollectionInEnhancedForLoop',
+        'MultipleTopLevelClasses',     // more than one top-level type in a file
+        'NarrowingCompoundAssignment', // int += long silently narrows
+        'NonOverridingEquals',         // equals(Foo) that does not override equals(Object)
+        'StreamResourceLeak',          // Files.lines/list/walk outside try-with-resources
+        'SystemOut',                   // System.out, System.err, printStackTrace()
+        'ThreadPriorityCheck',         // Thread.yield or thread priorities
+        'UnnecessaryDefaultInEnumSwitch', // default on a switch that covers every constant
+]
+
+// Default errors with findings in today's code (see the trial report); warnings until fixed.
+def demotedToWarning = [
+        'CollectionIncompatibleType',  // DinoData.removeEntity, a known TODO(BUG)
+        'IdentityBinaryExpression',    // Dinosaur.getVoicePitch: two random calls, a false positive
+        'ReturnValueIgnored',          // FossilGameTests: LootItemFunction.apply result unused
+]
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs.add('-Xlint:all,-this-escape,-classfile')
+    options.errorprone {
+        disableAllWarnings = true
+        // Generated sources (annotation processor output) are not ours to fix.
+        excludedPaths = '.*[/\\\\]build[/\\\\]generated[/\\\\].*'
+        promotedToError.each { error(it) }
+        demotedToWarning.each { warn(it) }
+        // NullAway checks only packages marked @NullMarked in their package-info.java (today:
+        // machine.layout). Off for test compiles: a test shares its package, and so its marking,
+        // with the code under test, but tests handle nulls on purpose. SystemOut is off there too:
+        // a unit test may print. compileTestJava is the only task that compiles test code; the
+        // GameTests (common gametest, Fabric clientgametest) are main code and keep both checks.
+        if (name == 'compileTestJava') {
+            disable('NullAway')
+            disable('SystemOut')
+        } else {
+            error('NullAway')
+        }
+        option('NullAway:OnlyNullMarked', 'true')
+        option('NullAway:JSpecifyMode', 'true')
+    }
+}

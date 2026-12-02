@@ -1,0 +1,3 @@
+# The formatter checks only Java files that this commit's tree does not hold (lead's decision 3a,
+# 2026-12-01): files added after it. Files that the commit holds are never formatted or reported.
+30c88c3f4a490da6c1eec947921af90aa730b539

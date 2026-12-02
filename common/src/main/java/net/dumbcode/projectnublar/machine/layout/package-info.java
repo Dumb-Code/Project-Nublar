@@ -8,5 +8,11 @@
  * <p>
  * This package never imports {@code net.dumbcode.projectnublar.machine}: the machine package
  * uses the layout, not the other way round.
+ * <p>
+ * Types in this package are not null unless marked {@code @Nullable}; NullAway checks this at
+ * compile time.
  */
+@NullMarked
 package net.dumbcode.projectnublar.machine.layout;
+
+import org.jspecify.annotations.NullMarked;

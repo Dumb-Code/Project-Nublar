@@ -1,0 +1,4 @@
+#
+#Wed Dec 02 13:39:56 PST 2026
+classes\ should\ not\ depend\ on\ a\ package\ that\ depends\ back\ on\ theirs=49e7ef4c-20c0-47e3-84c7-d6896686f686
+no\ classes\ that\ reside\ outside\ of\ package\ '..client..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['net.minecraft.client..',\ 'net.minecraft.realms..',\ 'com.mojang.blaze3d..',\ 'com.mojang.realmsclient..',\ 'com.mojang.blocklist..',\ 'com.mojang.patchy..',\ 'com.mojang.text2speech..',\ 'com.jcraft..',\ 'org.lwjgl..',\ 'net.neoforged..',\ 'net.fabricmc..']\ and\ not\ name\ starting\ with\ 'net.neoforged.neoforge.common.ModConfigSpec',\ because\ common\ code\ outside\ client\ packages\ runs\ on\ a\ dedicated\ server\ and\ on\ both\ loaders=04890557-ed3f-458c-aea2-9a387ce68442

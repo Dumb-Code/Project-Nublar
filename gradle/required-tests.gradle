@@ -112,6 +112,10 @@ def protectedFilePatterns = [
         ['neoforge/src/main/java', '**/*GameTest*.java'],
         ['fabric/src/main/resources', 'templates/**/*.png'],
         ['fabric/src/main/resources', 'fabric.mod.json'],
+        // The code checks' configuration and ArchUnit's frozen violations.
+        ['gradle/quality', 'checkstyle.xml'],
+        ['gradle/quality', 'format-baseline.txt'],
+        ['common/src/test/archunit-store', '**/*'],
 ]
 
 // Structure templates are found through the test instances that name them, so an unused structure is not protected.

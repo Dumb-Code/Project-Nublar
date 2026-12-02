@@ -1,0 +1,85 @@
+// Formatter for NEW Java files only (lead's decision 3a, 2026-12-01). google-java-format in AOSP
+// style (4 spaces, 100 columns) checks each Java file under this project's src/ that the baseline
+// commit in gradle/quality/format-baseline.txt does not hold: files added after it, committed or
+// not. A file that the baseline holds is never formatted or reported, even when it is edited,
+// moved or renamed.
+// When git or the baseline commit is missing (a shallow CI checkout, a source zip), the check
+// skips with one printed line. Run `spotlessApply` to format the new files.
+plugins {
+    id 'com.diffplug.spotless'
+}
+
+// Runs git in the repository root, with extra environment variables; returns its output, or null
+// when git fails or is missing.
+def runGit = { List<String> arguments, Map<String, String> extraEnvironment = [:] ->
+    try {
+        def result = providers.exec {
+            commandLine(['git', '-C', rootDir.absolutePath] + arguments)
+            extraEnvironment.each { key, value -> environment(key, value) }
+            ignoreExitValue = true
+        }
+        return result.result.get().exitValue == 0 ? result.standardOutput.asText.get() : null
+    } catch (GradleException ignored) {
+        // git is not installed: the same outcome as a missing baseline.
+        return null
+    }
+}
+
+// The working tree's Java files, committed or not, that git's rename detection does not match to a
+// file of the baseline. They are staged into a copy of the index, so an unstaged move counts as a
+// move too; the real index is never touched. git's default threshold applies: a file at least 50 %
+// similar to a file it replaced is a move or rename and stays old. A file rewritten by more than
+// half, or a copy of a file that still exists, counts as new code. Returns null when git fails.
+def addedSince = { String baseline ->
+    def indexPath = runGit(['rev-parse', '--git-path', 'index'])?.trim()
+    if (indexPath == null) {
+        return null
+    }
+    def realIndex = new File(indexPath).absolute ? new File(indexPath) : new File(rootDir, indexPath)
+    def tempIndex = File.createTempFile('nublar-format-index', '.tmp')
+    try {
+        if (realIndex.exists()) {
+            java.nio.file.Files.copy(realIndex.toPath(), tempIndex.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } else {
+            tempIndex.delete()
+        }
+        def tempEnvironment = [GIT_INDEX_FILE: tempIndex.absolutePath]
+        if (runGit(['add', '-A', '--', '*.java'], tempEnvironment) == null) {
+            return null
+        }
+        def added = runGit(['diff', '--cached', '-z', '-M', '--name-only', '--diff-filter=A', baseline, '--', '*.java'], tempEnvironment)
+        return added == null ? null : added.split('\0').findAll { it } as SortedSet<String>
+    } finally {
+        tempIndex.delete()
+        new File(tempIndex.absolutePath + '.lock').delete()
+    }
+}
+
+// Repository-relative paths ('/' separators) of the Java files added after the baseline, or null
+// when the baseline cannot be resolved.
+def findAddedJavaFiles = {
+    def baselineFile = rootProject.file('gradle/quality/format-baseline.txt')
+    def baseline = baselineFile.readLines().collect { it.trim() }.find { it && !it.startsWith('#') }
+    if (baseline == null || runGit(['rev-parse', '--verify', '--quiet', "${baseline}^{commit}".toString()]) == null) {
+        return null
+    }
+    return addedSince(baseline)
+}
+
+// One git query per build, shared by the four projects, so the skip line prints once.
+if (!gradle.ext.has('nublarAddedJavaFiles')) {
+    def found = findAddedJavaFiles()
+    if (found == null) {
+        logger.warn('WARNING: the formatter and style checks (spotlessCheck, checkstyle) did not run: git or the baseline commit in gradle/quality/format-baseline.txt is missing (a shallow clone or a source copy).')
+    }
+    gradle.ext.nublarAddedJavaFiles = found ?: new TreeSet<String>()
+}
+
+def sourcePrefix = rootProject.relativePath(project.file('src')).replace('\\', '/') + '/'
+
+spotless {
+    java {
+        target files(gradle.ext.nublarAddedJavaFiles.findAll { it.startsWith(sourcePrefix) }.collect { rootProject.file(it) })
+        googleJavaFormat('2.0.0').aosp()
+    }
+}

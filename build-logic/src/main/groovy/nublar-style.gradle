@@ -1,0 +1,19 @@
+// Checkstyle on the Java files that the formatter checks: files added after the baseline commit in
+// gradle/quality/format-baseline.txt (see nublar-format.gradle). Old files are never reported, so
+// no baseline of today's findings is kept. The rules and the size reminders (warnings only) are in
+// gradle/quality/checkstyle.xml.
+plugins {
+    id 'checkstyle'
+    id 'nublar-format'
+}
+
+checkstyle {
+    toolVersion = '14.5.0'
+    configFile = rootProject.file('gradle/quality/checkstyle.xml')
+}
+
+def addedFiles = gradle.ext.nublarAddedJavaFiles.collect { rootProject.file(it) } as Set<File>
+
+tasks.withType(Checkstyle).configureEach {
+    include { FileTreeElement element -> element.directory || addedFiles.contains(element.file) }
+}
