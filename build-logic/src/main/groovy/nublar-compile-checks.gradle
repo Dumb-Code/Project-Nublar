@@ -1,10 +1,12 @@
 // Compiler checks on every Java compile of the four projects (common, nublar-gui and the two loader
 // compiles that recompile them, main and test).
 //
-// javac lint: every category is shown as a warning, except this-escape: Minecraft's menu, block
-// entity and entity constructors must call inherited methods (addSlot, registerDefaultState), so
-// it fires on nearly every such class. No -Werror: javac 25 cannot make only some categories
-// errors, and today's code has raw type, unchecked and deprecation warnings.
+// javac lint: every category is shown as a warning, except two. this-escape: Minecraft's menu,
+// block entity and entity constructors must call inherited methods (addSlot,
+// registerDefaultState), so it fires on nearly every such class. classfile: it reports Guava's and
+// Gson's annotation classes missing from the classpath, a library matter. No -Werror: javac 25
+// cannot make only some categories errors, and today's code has raw type, unchecked and
+// deprecation warnings.
 //
 // Error Prone: its default ERROR checks stay errors. The checks listed in promotedToError had no
 // finding on the 2026-12-02 code and catch real faults, so they are errors too. All other warning
@@ -46,7 +48,7 @@ def demotedToWarning = [
 ]
 
 tasks.withType(JavaCompile).configureEach {
-    options.compilerArgs.add('-Xlint:all,-this-escape')
+    options.compilerArgs.add('-Xlint:all,-this-escape,-classfile')
     options.errorprone {
         disableAllWarnings = true
         // Generated sources (annotation processor output) are not ours to fix.
