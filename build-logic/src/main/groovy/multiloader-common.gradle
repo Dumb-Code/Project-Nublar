@@ -3,6 +3,7 @@ plugins {
     id 'maven-publish'
     id 'nublar-format'
     id 'nublar-compile-checks'
+    id 'nublar-style'
 }
 
 base {
