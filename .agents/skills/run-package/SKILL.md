@@ -102,7 +102,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 - Golden pictures: a picture of a GUI screen or of a still block scene that both judges passed becomes a template in the test's resources. From then on the test compares by code with `assertScreenshotEquals` (`TestScreenshotComparisonOptions`, one `withRegion` for each screen part), and a picture that matches its template goes to no judge. A scene with a moving animal or particles keeps the judges. A failed comparison goes to the judges with the template beside it.
 - Fix: failed tests and failed pictures go to the builder, as in "Build each task". Rerun the failed tests after each fix. Five rounds at most, then the line goes to the lead's list.
 - Hand to the lead: the in-game list holds only
-  - what agents cannot judge: motion, sound, feel and balance, the NeoForge client, multiplayer and the dedicated server;
+  - what agents cannot judge: motion, sound, feel and balance, the NeoForge client. Never a multiplayer check or a two-player check, also when a task plan lists one (lead, 2026-12-01);
   - judge splits, and lines still failing after five rounds.
   - Each line names the agent result and the screenshot folder.
 - Limits: client GameTests run on Fabric only. The game window never shows on the lead's screen and never takes focus (hidden desktop, see Run), and the test never uses the lead's mouse, keyboard or screen. Never start the lead's own playtest client (`runClient`) without the lead's go, and never use computer use for a playtest.
