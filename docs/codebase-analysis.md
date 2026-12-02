@@ -647,7 +647,7 @@ The rewrite already agrees with the times for the processor, drives, synthesis, 
 
 - **Roadmap ("Release Plan").** Beta is Tyrannosaurus, Velociraptor, Brachiosaurus, Triceratops and Dilophosaurus.
 - Release 1 adds Compsognathus, Gallimimus, Microceratus, Mosasaurus, Parasaurolophus and five plants.
-- Pteranodon is in Release 2. The summary page of the design document lists it in Release 1.
+- Pteranodon is in Release 2. The summary page of the design document lists it in Release 1. The plan puts it in Release 1 (D484).
 - The plan continues through Releases 2 to 13, X and NVR.
 - Issue #6 gives hunger and saturation values for each clade and size class.
 - Issue #1 gives the fossil rarity formula: ore rarity x period rarity x species weight x piece weight x quality weight.
@@ -3255,7 +3255,7 @@ The main results:
 - Nublar does not have the other fault classes of that port: GUI blit calls, text with alpha 0, old post-effect files, missing client recipes.
 - Nublar has one client GameTest. Ice and Fire CE has 6 client tests and 35 server tests, compiled only on request and kept out of the release jar.
 - Jupiter is no replacement for Nublar's TOML configs. Its generated screen for Nublar's files drops number ranges and cannot edit the two fossil piece lists. Nublar's own config screen takes four ideas from it.
-- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 2 Pteranodon.
+- Ice and Fire CE's new gameplay is mostly a flight rework. It has no place in Beta. Its values are kept for the Release 1 Pteranodon (R02e, D484).
 - The report gives specifications IF1 to IF7. The lead took every change on 2026-11-30 (D434). The faults are fixed with their packages. Nublar adds no config library: "no new dependencies, only pull the code that would benefit Project Nublar".
 
 #### Top changes

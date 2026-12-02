@@ -125,15 +125,15 @@ Status words:
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
-| Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
+| Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **37** | **172** | **73** | **465** | **42** | **1** |
+| **Total (without guns)** | **254** | **37** | **172** | **73** | **466** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1043 (guns not included).
-- **Work left:** 747 rows (465 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1044 (guns not included).
+- **Work left:** 748 rows (466 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 254.
-- **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 37 rows not in Beta (6 of them Release 1 groups).
+- **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 36 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -2619,11 +2619,11 @@ Milestone: World and vehicles.
 - **Paleo-Illager:** it gets its own skin on the vindicator model. Its guards are vanilla pillagers and vindicators.
 - **Friendly camps:** a vanilla iron golem guards the camp. The golem holds its fossil like a poppy. The renderer draws the fossil item sprite, so it needs no new art.
 
-**To make (7)**
+**To make (8)**
 
 - Models (4): Dig site buildings: exposed bones, quarries, sleeping tents, machine tents, trailers, storage boxes; Dig site sizes: empty, small, large with machines; Paleontologist lab building (default, spruce, desert); Paleo-Illager site.
 - Skins (1): Paleo-Illager.
-- Sprites (2): Digsite map item; Digsite map marker.
+- Sprites (3): Digsite map item; Digsite map marker; Dialogue panel.
 
 **To import (1)**
 
@@ -2659,6 +2659,7 @@ Milestone: World and vehicles.
 | --- | --- | --- | --- | --- |
 | Digsite map item | A map leads to a digsite | Missing | F4.1 | None |
 | Digsite map marker | Icon on the map | Missing | F4.1 | None |
+| Dialogue panel | Paleontologist dialogue screen (D485) | Missing | F4.1 | None. Agent makes it (D310) |
 | Ancient plight effect icon | Not selected for Beta | Not in Beta | F4.1 | None |
 
 **Changed since last review:** The team builder makes all digsite structures and the lab house. No workstation block. Paleo-Illager has its own skin. Friendly camps have an iron golem that holds a fossil.
@@ -2792,8 +2793,8 @@ The things that Release 1 adds (backlog R01 to R03). Each row is a group of asse
 | Five plants: Cycad, Serenna Veriformans, West Indian Lilac, Heliconia, Horsetail (block models, textures, item sprites) | Plants grow in the world and on farms | Not in Beta | R01 | REPO plants/: block textures for all five; models for the cycad and serenna only; item sprites for the cycad and the lilac berries |
 | Four wood sets and the petrified tree (logs, planks, stairs, slabs, fences, doors, trapdoors, signs) | Building blocks | Not in Beta | R01 | Names not set |
 | Paleobotanist villager skin | Trades plants | Not in Beta | R01 | Missing |
-| Compsognathus, Microceratus, Parasaurolophus, Mosasaurus: model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures | Four new species | Not in Beta | R02 | REPO (check per species) |
-| Fossil item sprites and ore overlays for the four species | Fossils to find | Not in Beta | R03 | Missing |
+| Compsognathus, Microceratus, Parasaurolophus, Mosasaurus, Pteranodon (D484): model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures | Five new species | Not in Beta | R02 | REPO (check per species) |
+| Fossil item sprites and ore overlays for the five species (the Pteranodon's with R02e) | Fossils to find | Not in Beta | R03 | Missing |
 | Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R03 | REPO machines/feeders/Fish Feeder/: model, 2 textures and the clips `Idle` and `Idle(Without fishes)` exist. Missing: hatch clip, sounds, GUI |
 
 ---

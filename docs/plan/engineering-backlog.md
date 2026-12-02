@@ -4,7 +4,7 @@ Mirror of the shared page sub-tab "Engineering backlog" under "Beta and Release 
 
 This page is the master backlog for the Beta and Release 1 of Project Nublar. It sets the milestones, the work packages, their scope and their order.
 
-- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and four species.
+- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and five species.
 - **Page status:** draft for the lead's review, rebuilt by milestone.
 - **Master copy:** the "Engineering backlog" tab of the shared Codebase Analysis page. This file mirrors it. The overview tab holds Beta at a glance, the gameplay loop, the player journey and the species roster. The Art list tab tracks every art asset.
 
@@ -266,7 +266,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, balance, release | BH.1 (cleanup and performance), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
-| Release 1 | Plants and wood, four species, their fossils | R01, R02, R03 | Each R package passes its acceptance |
+| Release 1 | Plants and wood, five species (with the Pteranodon), their fossils | R01, R02, R03 | Each R package passes its acceptance |
 
 - M1 gate: each machine also matches the video.
 - M2 goal: each species has its own art. M2 gate: each species uses its own clips, sounds, skins and effects.
@@ -1273,7 +1273,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 
 #### Not in Beta
 
-- A DNA carrier with 3 synthesis charges.
+- A DNA carrier with 3 synthesis charges. Drives stay the only store of sequenced DNA (D486).
 - The DNA server block.
 - The Ender SSD.
 
@@ -2048,10 +2048,10 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 #### Not in Beta
 
 - A bedding block that speeds a natural hatch (Unassigned backlog).
-- Light that warms an egg outside an Incubator.
+- Light that warms an egg outside an Incubator. The Incubator stays the only lab hatch path (D486).
 - A failed run that spawns a hostile mob.
 - A temperature slider for the male chance.
-- Live-bearers.
+- Live-bearers. No Beta species bears live young. R02d decides it for the Mosasaurus (D484).
 
 #### Parts and building
 
@@ -2456,7 +2456,8 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 
 #### Not in Beta
 
-- Factory lanes, a six-face side screen, upgrade cards, a kept-contents cache after a break, a walled multi-block.
+- Factory lanes, a six-face side screen, a walled multi-block.
+- Upgrade cards: upgrades stay items in each machine's upgrade slots, each with its own look. A kept-contents cache: a broken machine drops what is inside (D486).
 - A power meter block.
 - One recipe type with a machine id for all machines. The task plan picks the recipe shape.
 - A list of upgrades that block each other.
@@ -3387,8 +3388,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 #### Not in Beta
 
 - A live tuning command for scale and eye height. It would only help tune sizes, and the size targets are set (D11). Species data reloads with /reload.
-- Baby health on a square-root curve. A young animal's health and stats still grow with age in Beta (section 11.9); only the square-root curve is out.
-- A leader stat bonus: the leader gets no extra health, damage or speed. In Beta, dominance only decides which animal leads (F2.5 part B).
+- A leader stat bonus: the leader gets no extra health, damage or speed. In Beta, dominance only decides which animal leads (F2.5 part B, D486).
 - Hand-authored hitbox lists per pose. This is the fallback if the bake slips.
 
 #### Scope, part A: core
@@ -3399,6 +3399,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - Smooth growth: age is the growth clock minus the birth stamp, from 0 to `growth_days` × 24,000 ticks.
   - No code counts age per tick.
   - Size, hitbox and stats interpolate. No step thresholds.
+  - Maximum health follows the square root of the growth fraction, so a young animal gets tougher early: at 25 % grown it has 50 % of the way from hatchling to adult health, at 50 % grown 71 % (D485). Hatchling health is `max_health` × 0.08, the hatchling size ratio (proposal, lead decides). The other stats stay linear, and size follows its D155 curve.
+  - When growth raises maximum health, current health rises by the same amount (proposal, lead decides).
   - F1.5 scales the end point by the `size` gene and the variation.
   - Fix the four flags read from one key.
 - A hatched animal starts at growth fraction 0 (completes F1.9).
@@ -3620,6 +3622,7 @@ See Art list → each species, and Fossils and amber. Not done until those rows 
 - Each summoned species has the stats of its data file.
 - A T. rex reaches full size after 45 in-game days with a sped-up clock (GameTest).
 - The hitbox grows with the model.
+- Unit test: at growth fractions 0.25, 0.5 and 1, maximum health is 50 %, 71 % and 100 % of the way from hatchling to adult health (D485). A growth step that raises maximum health raises current health by the same amount.
 - An adult T. rex does not path through a 1-wide gap.
 - A baby T. rex walks around a 3-deep pond when a land route exists.
 - An adult Triceratops walks through a 1-deep river at a little under its land speed. A Triceratops hatchling swims in it with no bobbing.
@@ -3877,7 +3880,7 @@ F2.3 gives each species its own clips, sounds and visual effects, with no borrow
 
 #### Not in Beta
 
-- Aquatic breach and dive effects (Release 1 and later).
+- Aquatic breach and dive effects: they come with the Mosasaurus (R02d) and the Pteranodon (R02e) in Release 1 (D484).
 - Animation speed that follows body size (D14).
 - The `tranqed` clip (F4.3).
 - The crouch before a pounce (D53). In Beta, raptors leap with the `pounce` clip. The Art list row "Crouch-then-leap" is the only place this waits. No code until that clip exists.
@@ -4766,7 +4769,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - A scriptable breeding pipeline. Breeding is in Beta (part B) with one fixed rule in code; only a data-driven pipeline is out.
 - Every young rolled at mating.
 - A breeding cap of 4 within 16 blocks. Beta has no breeding cap.
-- Leaves as a path cost of 8 for a desperate animal. In Beta, leaves pass or break by species config (part A), and need does not change that. Herds come first.
+- Leaves as a path cost of 8 for a desperate animal. In Beta, leaves pass or break by species config (part A), and need does not change that. Herds come first (D486).
 - Mutation from sibling breeding.
 
 #### Boundary between the parts
@@ -5190,7 +5193,7 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 
 - Scent and scent trails. No scent config keys.
 - Home territory. Personal space replaces `territory_radius` and `Mob.restrictTo` (both removed).
-- Taming by stun and calming food. Taming is in Beta: a player tames a calm animal (section 11.10). Stun waits on the guns (D08).
+- Taming by stun and calming food. Taming is in Beta: a player tames a calm animal (section 11.10). Stun waits on the guns (D08, D486).
 - Movement-based vision.
 
 #### Scope owned elsewhere
@@ -5259,7 +5262,7 @@ Connect `ThreatDisplay`:
 
 - Herd decision 32 is built here, because flee and attack now exist. A leader's fight is not an urgent trip for its herd (D36).
 - The herd moves a short way from the fight, waits for the leader, and regroups when the fight ends.
-- If the threat comes toward the herd, a flee species' herd flees (herd decision 32). A standing species' herd stands, by the flee-or-stand rule above (for example D50: the Brachiosaurus never flees).
+- If the threat comes toward the herd, a flee species' herd flees (herd decision 32). A standing species' herd stands, by the flee-or-stand rule above (D50, D485).
 
 #### Personal space and young
 
@@ -6236,7 +6239,6 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 #### Not in Beta
 
 - Paleo-Illagers in raids and patrols (Candidates). Paleo-Illagers are in Beta, but only as digsite guards (section 11.3).
-- Dialogue NPCs. A trade screen covers Beta.
 - A new workstation block.
 - A flat-site grid test. "One per N chunks" placement.
 - A worldgen switch for digsites. Only the breeding switch ships.
@@ -6273,6 +6275,16 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
   - A part trade rolls its part when the trade appears.
   - So a player can skip the gold gate by trade.
 - [ ] A fossil that it sells is of a local species: a species valid for the fossil generation near the villager.
+- [ ] Dialogue screen (D485, proposal, lead decides). A right-click opens it before the trades. Sneaking with a right-click opens the trades at once. The allowed hook is the loader's entity-interact event (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`). It passes through when the player holds a name tag, a lead or a villager spawn egg.
+  - Trade sends a packet, and the server runs the vanilla open path: no trade for a baby, a sleeping villager, one that already trades or one with no offers. Reputation and Hero of the Village prices apply.
+  - While the dialogue is open, the villager stands still and looks at the player, as in a trade: the dialogue sets the villager's trading player. Trade clears it, then runs the vanilla open path. Goodbye or closing the screen clears it.
+  - It shows the villager's name, one greeting line and four buttons: Trade, Digsites, Fossils, Goodbye.
+  - Trade opens the vanilla trade screen with the same offers.
+  - Digsites gives a line about digsites and the maps that it sells.
+  - Fossils gives a tip that names one local species (the species rule of its fossil trades) and that species' depth band from the species data.
+  - The server picks each line, at random from 3 to 5 lang keys per topic and profession level, and sends the key and its arguments. The client shows them. Text only, no voice.
+  - Vanilla buttons, and one new panel sprite (Art list → Digsites and villagers, agent makes it, D310).
+  - Paleo-Illagers have no dialogue.
 - [ ] Hero of the Village gift: 1 to 3 empty test tubes or 1 empty syringe.
 - [ ] Golem gifts: about once per in-game day, a paleontologist within 4 blocks gives a golem one fragmented fossil of a local species.
   - The golem holds it like a poppy and drops it on death.
@@ -6332,6 +6344,7 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 - A bought map points to it. 20 map trades each lead to a digsite.
 - An illager site attacks and, once cleared, yields fossils. Its guards are pillagers and vindicators, and it has no iron golem.
 - A paleontologist next to an assembled Sequencer takes it as its job site.
+- A right-click on a paleontologist opens the dialogue screen. Trade opens the same offers as a sneak right-click. Fossils names a species whose fossils generate near the villager, with its depth band (D485).
 - A cartographer and a wandering trader can offer a digsite map and a species map, at a higher price than the paleontologist.
 - A golem that holds a fossil drops it on death. A paleontologist sells only fossils of species that generate near its village.
 - No digsite overlaps a village.
@@ -6368,7 +6381,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 - Fuel.
 - Abstract tour data.
 - Per-box hitbox entities, custom collision, boost pads, upgrades, physics bodies.
-- Camera distance keys: they need a NeoForge-only camera event. Breaking leaves and vines: section 11.12 does not ask for it.
+- Camera distance keys: they need a NeoForge-only camera event.
 
 #### Scope: Assembly
 
@@ -6395,6 +6408,11 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 - [ ] Dye tints the colours of the vehicle, and the vehicle uses up the dye. The artist marks the parts that take the tint (Art list question 20).
 - [ ] Vehicles have no health. No damage, wrecks or repair in Beta.
 - [ ] Hits: below `vehicles.hurt_speed`, a vehicle pushes mobs and players aside with no damage. Above it, the hit does damage scaled by speed.
+- [ ] Leaves and vines (D485, proposal, lead decides). Each tick, a vehicle with a driver that moves faster than `vehicles.foliage_break_speed` (start 4 blocks per second) breaks the leaves and vines inside its collision box, grown to the front by the distance it covers in 10 ticks at its speed. The driver's client may still bump a leaf for one round trip.
+  - Blocks in the tags `minecraft:leaves` and `projectnublar:vehicle_breakable` (vines, glow lichen) only. Never logs.
+  - Leaves with `persistent` true (player-placed) stay. A block without that property counts as natural.
+  - Before each break, code checks `ServerPlayer.mayInteract(level, pos)` (spawn protection, world border) and the adventure-mode rule. It then fires the loader's player break event (NeoForge `BlockEvent.BreakEvent`, Fabric `PlayerBlockBreakEvents.BEFORE`), so claim mods apply. A cancelled event skips the block. Then `level.destroyBlock(pos, true, driver)` runs, which drops as an empty-hand break.
+  - An Explorer on its track or in driverless mode breaks nothing, with or without a player in seat 0.
 - [ ] A vehicle stops at an electric fence like at a wall. A live fence also shocks the driver once.
 - [ ] Dinosaurs never board. `projectnublar:vehicle_may_autoboard` is empty.
   - Do not override `canCollideWith`. Override `canBeCollidedWith` only on the tour vehicle.
@@ -6492,6 +6510,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 | --- | --- |
 | `vehicles.stop_seconds` | Set in the task plan |
 | `vehicles.hurt_speed` | Set in the task plan |
+| `vehicles.foliage_break_speed` | 4 blocks per second (proposal, lead decides) |
 | Handling records | Per vehicle, see "Vehicle base" |
 | `vehicles.drift_min_speed` | 0.6 of top speed (proposal, lead decides) |
 | `vehicles.drift_small_ticks`, `vehicles.drift_full_ticks` | 20, 40 (proposal, lead decides) |
@@ -6522,6 +6541,7 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 - A player assembles a Jeep from a Jeep body, 4 wheels and seats, in that order. Then the player drives it around a paddock. The body and each wheel show on the model when the player places them.
 - An Explorer needs the Tour Computer after its seats. Before that part, it is not a vehicle that a player can drive.
 - A fifth wheel used on a body does nothing, and the player keeps the item.
+- A Jeep driven at speed into a jungle breaks the leaves and vines in its path and stops at the first log. Player-placed leaves stay. A break event that a listener cancels, as a claim mod does, breaks nothing (GameTest). An Explorer on its track breaks nothing (D485).
 - The Explorer completes a laid loop with two stops unattended and carries a passenger.
 - A Jeep at full speed drifts through a turn with jump held, with tyre smoke. After a 2 s drift and release, it goes faster than its top speed for 2 s.
 - A drift that hits a block ends with no boost.
@@ -6762,7 +6782,7 @@ BH.2 tunes the balance with outside players and publishes the Beta.
 
 ## Release 1
 
-**Goal:** plants and wood sets, the petrified tree, and the four Release Plan species not in Beta, with their fossils and digsites.
+**Goal:** plants and wood sets, the petrified tree, and five species not in Beta (the four Release Plan species and the Pteranodon, D484), with their fossils and digsites.
 
 **Exit gate (playtest):** each R package passes its acceptance on both loaders.
 
@@ -6797,45 +6817,51 @@ R01 adds five plants, four wood sets and the petrified tree.
 
 ### R02: Release 1 species
 
-R02 adds the four Release 1 species.
+R02 adds the five Release 1 species.
 
 - **Size:** XL per species
 - **Depends on:** Beta released
 - **Specs:** section 7.3 (Release Plan), 8.5
 
-**In game:** four new species hatch, live and behave like the Beta species. The Mosasaurus lives in water.
+**In game:** five new species hatch, live and behave like the Beta species. The Mosasaurus lives in water. The Pteranodon flies.
 
 #### Scope
 
-- Species: Compsognathus, Microceratus, Parasaurolophus, Mosasaurus.
+- Species: Compsognathus, Microceratus, Parasaurolophus, Mosasaurus, Pteranodon.
 - Each species needs:
   - A stat card from the lead, or interim values with a basis.
-  - A species JSON. Its fossil set and digsite entries are in R03.
+  - A species JSON. Its fossil set and digsite entries are in R03 (the Pteranodon's with R02e).
   - A model and its full clip list (F2.3 rule).
   - Complete skin sets per gender, and its own sounds.
   - Diet, prey preferences and AI particulars.
-- The Mosasaurus is its own XL package, R02d. Schedule it last.
+- The Mosasaurus is its own XL package, R02d. Schedule it after the three land species (proposal, lead decides).
   - It needs aquatic movement. The aquatic enclosure rule and the Fish Feeder come from R03 (D264).
   - Fences do not apply underwater.
+  - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
+  - Live birth or eggs: decide when R02d is planned. The Mosasaurus bore live young (D484). The Candidates list has a live-bearer machine.
+- The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
+  - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
+  - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
+  - Dive splash (Dino VFX, D484): it uses the F2.3 water splash system. Its trigger is set in the flight design, once the dive clip exists (D392). No splash art exists yet.
 
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.6 pass for the new species.
+- **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.6 pass for the new species. The Pteranodon's acceptance is set when its clips exist (D392).
 
 ### R03: Release 1 systems
 
 R03 adds the world data for the new species and the water systems that the Mosasaurus needs.
 
 - **Size:** L
-- **Depends on:** R02 (species data). R02d (the Mosasaurus) depends on the R03 water systems, so R03's water part lands before R02d.
+- **Depends on:** R02 land species (species data); the Pteranodon's fossil data lands with R02e. R02d (the Mosasaurus) depends on the R03 water systems, so R03's water part lands before R02d.
 - **Specs:** sections 11.13, 7.3. The Fish Feeder follows the F3.3 feeder rules.
 
 **In game:** each new species has fossils to find and digsites that hold them. A Mosasaurus lives in a water enclosure and eats from a Fish Feeder.
 
 #### Scope
 
-- A fossil set and digsite entries for each new species (F1.1 and F4.1 data only). R02 owns the species data itself.
+- A fossil set and digsite entries for each new species (F1.1 and F4.1 data only). R02 owns the species data itself. The Pteranodon's fossil set lands with the R02e species data.
 - Gene data for any vanilla animal that Minecraft adds after 26.2.
 - The Fish Feeder: a feeder that floats on water and drops fish for aquatic carnivores, with the F3.3 spot model, hatch clip and sounds (D264).
 - The aquatic enclosure rule: a water body is an enclosure when solid blocks or fences close its shore. A Mosasaurus never leaves water. Fences do not apply underwater.
@@ -6843,15 +6869,12 @@ R03 adds the world data for the new species and the water systems that the Mosas
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance (both loaders):** each new species has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils. A Mosasaurus in a closed water enclosure eats from a Fish Feeder and stays inside for one in-game day.
+- **Acceptance (both loaders):** each new species except the Pteranodon (R02e) has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils. A Mosasaurus in a closed water enclosure eats from a Fish Feeder and stays inside for one in-game day.
 
 ### Unassigned backlog
 
 These items are not in Beta and not in Release 1. Section 11.13, a register row or a package's "Not in Beta" list puts each one here. The lead assigns each one.
 
-- Pteranodon (the Release Plan says Release 2).
-  - Once its clips exist (idle, walk, takeoff, flap, soar, land, dive, fall, air death), study JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392).
-  - A second reference then is the flight stamina of Ice and Fire CE: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - The tablet, the DNA server, hybrids, false eggs.
 - Gates, the overhanging fence, backup generators.
 - Trace and generic fossils (trackways included), terracotta host stone, the drill extractor. Nest-site sediment and nest fossils.
@@ -7697,7 +7720,7 @@ These rows come from the Recrafted research (`reports/Recrafted visual and sound
 | D389 | F2.4 | A hunt that makes no progress for 200 ticks ends. How does it fit the stamina chase? | Answered 2026-11-04 (lead): "Stamina-aware". Holding the gap at a full sprint counts as progress, so sprint chases still end by stamina | Answered |
 | D390 | F2.0 | The temperament table lets a hungry or aggressive herbivore hunt, against F2.1. Add a diet rule? | Answered 2026-11-04 (lead): "Add the diet rule". Only species whose diet includes meat hunt | Answered |
 | D391 | BH.1 | Which dev tools from JurassiCraft 3.1.0 go in? | Answered 2026-11-04 (lead): the save round-trip check only | Answered |
-| D392 | Release 2 | JurassiCraft 3.1.0 flight is a reference for the Pteranodon, which has no clips yet. What goes into the plan? | Answered 2026-11-04 (lead): "One-line pointer". No design and no tasks until the clips exist | Answered |
+| D392 | R02e (Release 2 until D484) | JurassiCraft 3.1.0 flight is a reference for the Pteranodon, which has no clips yet. What goes into the plan? | Answered 2026-11-04 (lead): "One-line pointer". No design and no tasks until the clips exist | Answered |
 | D393 | F2.1 | The plan had full leg IK within 16 blocks and none past 32. With the body pose synced to every distance, where does the leg work stop? | Answered 2026-11-04 (lead): "full IK within 32 and cheaper at 48 and none past 64", then "Three steps to 64". Full IK within 32, every other tick from 32 to 48, a leg root shift from 48 to 64, nothing past 64. Part C (body pose) splits out of part B. The ground sampler stays in part B, because the leg IK needs it | Answered |
 | D394 | F2.3 | Many T. rex breath and growl recordings are tied to an action such as walk, run or attack. One breath row and one growl row cannot hold them. Should the T. rex get action rows? | Answered 2026-11-06 (lead): "Add action rows too", then "Yes, build all six". Six Art list rows: walk breath, run breath, attack breath, idle growl, walk growl, eat growl. The lead heard them and left attack breath Missing. Rates are start values for playtest. Other species get these rows when their sounds are reviewed | Answered |
 | D395 | F2.3 | The shake rule (D324) says "in range" but not how distance counts. A T. rex 30 blocks away would shake the camera as much as one next to the player. Should each footstep and roar add its amount times (1 − distance ÷ range)², with a largest view roll of 4° and tilt of 2.5° at level 1 as start values? | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted | Answered |
@@ -7829,6 +7852,16 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D482 | F1.1 | F1.1 replaces the 27 old T. rex fossil ore blocks (108 items) and the 3 old amber blocks with the new block layout. What happens to them in a world made before M1? | Answered 2026-11-30 (lead): "A, accept the loss". No conversion and no legacy blocks. Old ore in the ground becomes air, old ore items are deleted on load, dug-up fossils keep their bone. These ids are the one exception to the rule that registered ids never change | Answered |
 | D483 | F1.3, F1.4, F1.7, F1.8, Art list | The four machine glow masks (powered look) are Missing with no maker named, and agents make the dark textures. Who makes the glow masks? | Answered 2026-11-30 (lead): an agent, together with the dark texture: one map of each machine's lamp, screen, readout and tank pixels gives both | Answered |
 
+### D484 and later: deferred-items review of 2026-12-02
+
+These rows come from the lead's answers to the review of every deferred, left-out, blocked or ruled-out item (`reports/Deferred and ruled-out items review.md`).
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D484 | R02, F1.8, F2.3 | The aquatic breach and dive effects had no home, and the Pteranodon was on the Unassigned list (Release 2 by D392). Where do they go? Does the Mosasaurus bear live young? | Answered 2026-12-02 (lead): the breach splash goes into the Mosasaurus package R02d, and the dive splash into a new Pteranodon package R02e. The Pteranodon moves to Release 1. D392 still holds: no flight design or tasks until its clips exist. Live birth for the Mosasaurus is decided when R02d is planned | Answered |
+| D485 | F2.1, F2.3, F2.6, F4.1, F4.2 | Five game-facing items with art or a survey verdict only: wound overlays, baby health on a square-root curve, dialogue NPCs, vehicles that break leaves, and what a standing herd does when a threat comes toward it while its leader fights | Answered 2026-12-02 (lead): wounds come into Beta, but their design stays open for discussion with the lead. Maximum health follows the square root of the growth fraction (F2.1). A paleontologist dialogue screen (F4.1) and leaf and vine breaking by driven vehicles (F4.2) come into Beta, as draft designs marked proposals. A standing species' herd stands; a flee species' herd flees | Answered |
+| D486 | F1.4, F1.8, F1.10, F2.1, F2.5, F2.6 | Seven items out of Beta on a reference-mod survey verdict only: a 3-charge DNA carrier, light that warms an egg, a machine that keeps its contents when broken, upgrade cards, taming by stun, a leader stat bonus, a leaf path cost for a desperate animal | Answered 2026-12-02 (lead): all seven stay out of Beta | Answered |
+
 ---
 
 ## Change log
@@ -7950,3 +7983,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks. The Poor fossil look is the Common bone broken in two. The fossil pouch screen has a leather strap-banner look. Old fossil ore in pre-M1 worlds is lost (D482). Agents make each machine's glow mask with its dark texture (D483).
 - **2026-12-02 (deferred-items review fixes):** The M2 tests need no F3.3 feeder: the Gallimimus healthy-state paddock grazes, and the shared herbivore feeder test is in F3.3 only. The raptor crouch waits on its Art list row only (D53). F2.6 adds herd decision 32: a herd moves off and waits while its leader fights. The herd water trip, herd meals and the D36 detour cover the leader's detour. A Gallimimus gives no warning and plays its alarm call as it flees (D218, D230). Size-linked stats name the out part. The Art list shows the Fish Feeder model and textures that exist.
 - **2026-12-02 (deferred-items tidy-up):** Items that waited for "later" with no home are on the Unassigned list or the Candidates: vehicle damage (D206), gene data packs (D30), turn lean (D337), control-room alarms (D28), nest fossils, petrified logs and forest, plant amber, sea lamprey ore, nest hatch speed-ups, the four digsite wishes, helicopters and the FMTV truck, storm generator failure and Paleo-Illager raids. The "Not in Beta" lines that had no reason now give one. The egg-sample and failed-egg tissue tests move to F2.7, and the Large Generator recipe test to F3.4. R03 owns the Release 1 fossil sets. Old pointers are fixed: look-around (D333, D341), lysine (D170), the D78 tag row (D83), the guns art row (Blocked, D08).
+- **2026-12-02 (lead answers on deferred items):** D484 to D486. The Pteranodon moves to Release 1 as package R02e, with the dive splash; flight still waits for its clips (D392). The Mosasaurus package R02d gets the breach splash and decides live birth. Wounds come into Beta; their design is still open. F2.1 grows maximum health on a square-root curve. F4.1 adds a paleontologist dialogue screen, and F4.2 lets driven vehicles break leaves and vines (both draft designs, proposals). A standing herd stands when a threat comes toward it. Seven survey items stay out.

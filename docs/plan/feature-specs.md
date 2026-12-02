@@ -2311,7 +2311,7 @@ F2.1 gives the six species their own stats, smooth growth, real-size bodies, hit
 #### Behaviour
 
 - **Clone variation.** Each clone differs in stats, size (with gender weights), layer colours and rare morphs. The roll happens at hatch.
-- **Growth.** Growth is smooth, with no steps. Size, hitbox and stats grow with the animal.
+- **Growth.** Growth is smooth, with no steps. Size, hitbox and stats grow with the animal. Health grows faster early: at a quarter grown, a young animal already has half of the way to adult health (D485).
 - **Movement box.** It covers torso and legs. An animal fits any gap that its body fits.
 - **Hit parts.** They cover the visible body: one head, a neck chain, two torso parts, one part per leg, a tail chain.
   - No arm parts and no frill part.
@@ -3785,6 +3785,12 @@ These are start values that playtests tune.
 
 #### Screen
 
+- **Dialogue first (D485, proposal, lead decides).** A right-click on a paleontologist opens a short dialogue screen: its greeting and four buttons, Trade, Digsites, Fossils and Goodbye.
+    - Trade opens the vanilla trade screen with the same offers.
+    - Digsites: a line about digsites and the maps it sells.
+    - Fossils: a tip that names one local species and its fossil depth, for example "Tyrannosaurus bones lie in stone between y 40 and 75 around here."
+    - Each topic has a few lines, picked at random. Text only, no voice.
+    - Vanilla buttons and one new panel sprite, which an agent makes.
 - The vanilla trade screen.
 
 #### Sounds
@@ -3847,6 +3853,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 
 #### Collisions
 
+- **Leaves and vines (D485, proposal, lead decides).** A driven vehicle that moves faster than about 4 blocks per second (proposal, lead decides) breaks the leaves and vines in its path, so it can drive through a jungle. It never breaks logs, and it leaves player-placed leaves alone. A broken block drops what it drops when a player breaks it by hand.
 - Below a speed threshold, a vehicle pushes mobs and players aside with no damage.
 - Above it, a vehicle hurts what it hits, more at a higher speed. The threshold is a config value.
 - A vehicle that meets an electric fence stops like at a wall. A live fence shocks the driver once.
