@@ -2759,6 +2759,7 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 | Air trails on attack clips | bite | claws, pounce | bite | horns, ram | tail whip, neck | kick |
 | Screen shake near a large walker or roar | yes | no | no | yes | yes | no |
 | Snow cover overlay while sitting or sleeping in snow | yes | yes | yes | yes | yes | yes |
+| Wound where a hit lands, and a scar after some heal (D485) | yes | yes | yes | yes | yes | yes |
 | Splash rings in water | yes | yes | yes | yes | yes | yes |
 | Wet skin below the waterline and on the back in rain | yes | yes | yes | yes | yes | yes |
 | Sand, dirt and mud coats | yes | yes | yes | yes | yes | yes |
@@ -2784,6 +2785,7 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 - **Snow builds up** (D366, D373). The longer an animal rests in snow or in snowfall, the more snow lies on its back and runs part way down its upper sides. Legs stay clear. Once it moves, the snow fades slowly. In a warm biome it melts fast, and in water it is gone at once.
 - **Overlays in steps** (D367, D373). Snow, coats and blood show in 4 steps, as patches. Skin holds little, as on elephants, rhinos and crocodilians, so the skin pattern still shows at the last step. Blood stays in small patches at the front of the jaws.
 - **Blood fades** (D369). A bloody mouth or claws step down over time after feeding or a fight, and clear at once when the animal drinks or swims.
+- **Wounds** (D485). A hit leaves a wound where it lands: a bite, a scratch or a bruise, by the kind of attack. The wound has the size of what struck, so a Velociraptor's claws leave a small scratch on a Triceratops and a large one on a Gallimimus. A wound can spread over more than one body part, and a bite wider than a neck closes round it, with tooth marks on both sides. An animal shows at most 8 wounds. They fade as it heals, and are gone at full health or after one in-game day. A bad bite or scratch (20 % or more of maximum health) heals into a pale scar that stays. A smaller one leaves a scar that fades over 7 in-game days. The decals are placeholders until the artist draws the real ones.
 - **Wet skin** (D368). After a swim, the parts that were under water look a little darker. In rain the back does too. The skin dries in about 20 to 60 s, faster in sunlight or near fire.
 - **Ground coats** (D370 to D373). Walking on sand, dirt or mud coats the feet and shins, faster at a run. Resting on it coats the belly. No coat reaches the back or flanks. Red sand gives a reddish coat. Mud builds faster and stays longer. Each coat fades once the animal leaves its ground, and water washes off the parts under the surface. Two can show at once, for example muddy feet and a dusty belly. Grass gives no coat.
 

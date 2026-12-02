@@ -111,7 +111,7 @@ Status words:
 | Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
 | Brachiosaurus | 25 | 2 | 27 | 2 | 38 | 15 | 0 |
 | Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
-| Dinosaur effects | 0 | 1 | 0 | 0 | 32 | 0 | 0 |
+| Dinosaur effects | 0 | 1 | 0 | 0 | 34 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 9 | 1 | 0 | 0 | 10 | 3 | 0 |
@@ -127,13 +127,13 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **37** | **172** | **73** | **466** | **42** | **1** |
+| **Total (without guns)** | **254** | **37** | **172** | **73** | **468** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1044 (guns not included).
-- **Work left:** 748 rows (466 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1046 (guns not included).
+- **Work left:** 750 rows (468 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 254.
-- **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 36 rows not in Beta (6 of them Release 1 groups).
+- **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -678,7 +678,7 @@ The only male art is the older set REPO textures/old/male (13 layers, older numb
 | Female: nostrils | Fixed layer | Done | F2.2 | female/nostrils.png |
 | Female: claws | Fixed layer | Done | F2.2 | female/claws.png |
 | Female: frill open look | Threat display | Done | F2.2 | dilophosaurus_frill_open.png (flattened file) |
-| Damage overlays (cuts, scars) | Wound look | Not in Beta | F2.3 | REPO textures/_skins/damage |
+| Damage overlays (cuts, scars) | Full-body wound and scar layers, 3 steps each | Not in Beta | F2.3 | REPO textures/_skins/damage. They fit the asset repo's older dilophosaurus_adult model, not the mod's v2 model. Beta wounds are decals (D485) |
 
 ### Skins and textures: JPTG set (JP3/Sorna group)
 
@@ -1403,9 +1403,9 @@ Milestone: Dinosaurs.
 - **Where effects start:** mouth effects at the jaw or snout, splashes and ripples where a body part crosses the water (D339). The sprites stay the same.
 - **Today in the code:** the mod has no custom particle type.
 
-**To make (32)**
+**To make (34)**
 
-- Effects: mouth and body (17): Roar spit particle; Roar breath rings; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look.
+- Effects: mouth and body (19): Roar spit particle; Roar breath rings; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look; Wound decals; Scar decals.
 - Effects: movement (5): Footprint: small biped, large biped, quadruped, sauropod; Air trails.
 - Effects: environment and sleep (10): Body coat mask: Tyrannosaurus, Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
 
@@ -1438,6 +1438,8 @@ Milestone: Dinosaurs.
 | Sneeze effect | Sneeze puff | Missing | F2.3 | None. Agent makes it (D330). |
 | Snort effect | Snort puff from the nostrils | Missing | F2.3 | None. Agent makes it (D330). |
 | Camouflage look | Camouflage gene: hard to see while still | Missing | F2.7 | None. A texture or a code effect: artist and developer decide |
+| Wound decals: bite, bruise, bruises, scratch, small scratch | A wound where a hit lands, on every Project Nublar animal (D485) | Missing | F2.3 | Agent makes it (D330) from REPO dinosaurs/_common/textures/damage_overlay_*.png (five 16 × 16 tiles). Placeholder until the artist draws the real files. |
+| Scar decals: bite, scratch, small scratch | A pale scar where a bite or scratch healed (D485) | Missing | F2.3 | Agent makes it (D330): pale recolours of the bite, scratch and small scratch tiles, cream as the Dilophosaurus scar skins. Placeholder until the artist draws the real files. |
 
 ### Effects: movement
 
@@ -1465,9 +1467,8 @@ Milestone: Dinosaurs.
 | Water ripples | Ripples when a large dinosaur is near water | Missing | F2.3 | None. Agent makes it (D330). |
 | Sleep Zzz | Sleeping animal | Missing | F2.3 | None. Agent makes it (D330). |
 | Sleep bubbles | Sleeping animal | Missing | F2.3 | None. Agent makes it (D330). |
-| Wound overlays (cuts, scars) | Wound look | Not in Beta | F2.3 | REPO dinosaurs/_common/textures/damage_overlay_*.png |
 
-**Changed since last review:** Body impacts reuse the dust trail frames, and herd footsteps reuse each species' footstep sounds, so neither adds a row (D404, D405). Each overlay row is one grey fill-order mask; code makes the 4 steps (D367). The snow cover rows became body coat masks: one mask per species serves snow and the sand, dirt and mud coats, so mud needs no row of its own and is in Beta (D370). Wet skin needs no art: it darkens the skin colour (D368). All effects are in Beta. The Gallimimus gets blood drips and a bloody mouth. Screen shake stays with the three large species. All three carnivores get bloody claws. The dust trail is agent-made dust sprites, tinted by the ground (D340). Its 4 frames are in the mod, to check in game.
+**Changed since last review:** Body impacts reuse the dust trail frames, and herd footsteps reuse each species' footstep sounds, so neither adds a row (D404, D405). Each overlay row is one grey fill-order mask; code makes the 4 steps (D367). The snow cover rows became body coat masks: one mask per species serves snow and the sand, dirt and mud coats, so mud needs no row of its own and is in Beta (D370). Wet skin needs no art: it darkens the skin colour (D368). All effects are in Beta. The Gallimimus gets blood drips and a bloody mouth. Screen shake stays with the three large species. All three carnivores get bloody claws. The dust trail is agent-made dust sprites, tinted by the ground (D340). Its 4 frames are in the mod, to check in game. Wounds are in Beta, as agent-made wound and scar decals (D485).
 
 ---
 
