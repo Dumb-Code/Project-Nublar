@@ -2,13 +2,26 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -17,10 +30,13 @@ import net.minecraft.world.item.Items;
  * <p>
  * {@code f110_p04_loss_05}: the initial large smoke puff lingering just above the top cube.
  * {@code f110_p04_loss_25}: the same machine, with smoke from the later puffs.
- * {@code f110_p04_restart}: the resumed machine with one new puff. The test fixture uses the
- * same iron texture in the fault and running states.
+ * {@code f110_p04_restart}: the resumed machine with one new puff. The status panel and hover
+ * box show the running machine with the power warning cleared. The fixture uses the same iron
+ * texture in the fault and running states.
  */
 public final class MachineFaultClientGameTest implements FabricClientGameTest {
+    private static final int RESTART_TIMEOUT_TICKS = 10;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -78,15 +94,63 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
     private static void restart(Fixture fixture) {
         fixture.change(machine ->
                 machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE));
-        fixture.context.waitFor(client -> {
-            var machine = Fixture.machine(client.level, Fixture.MASTER);
-            return machine.isActive() && machine.isPowered() && !machine.isDark();
-        });
+        var problems = fixture.context.computeOnClient(MachineFaultClientGameTest::restartProblems);
+        for (int tick = 0; !problems.isEmpty() && tick < RESTART_TIMEOUT_TICKS; tick++) {
+            fixture.context.waitTick();
+            problems = fixture.context.computeOnClient(MachineFaultClientGameTest::restartProblems);
+        }
+        require(problems.isEmpty(), "Restart after " + RESTART_TIMEOUT_TICKS + " client ticks: "
+                + String.join(", ", problems));
         fixture.change(machine -> require(machine.puffs() == 4,
                 "Restart must send exactly one additional puff"));
         fixture.capture("f110_p04_restart");
         fixture.context.waitTicks(12);
         fixture.change(machine -> require(machine.puffs() == 4,
                 "Restart smoke repeated while the machine was powered"));
+    }
+
+    private static List<String> restartProblems(Minecraft client) {
+        var machine = Fixture.machine(client.level, Fixture.MASTER);
+        List<String> problems = new ArrayList<>();
+        if (!machine.isActive() || !machine.isPowered() || machine.isDark()) {
+            problems.add("client machine has not resumed");
+        }
+        String noPower = Component.translatable(MachineIssue.NO_POWER.translationKey()).getString();
+        var dispatcher = client.getBlockEntityRenderDispatcher();
+        // MachineRenderer is registered for the off-screen block entity pass.
+        var state = dispatcher.tryExtractRenderState(machine, 0F, null, true);
+        PanelText panel = new PanelText();
+        if (state != null) {
+            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            dispatcher.submit(state, new PoseStack(), panel, camera);
+        }
+        checkReadout(problems, "status panel", panel.lines, noPower);
+
+        GuiRenderState hud = new GuiRenderState();
+        HoverBoxOverlay.extract(new GuiGraphicsExtractor(client, hud, 0, 0),
+                client.getDeltaTracker());
+        var hoverLines = GuiProbe.text(hud).stream().map(GuiProbe.DrawnText::value).toList();
+        checkReadout(problems, "hover box", hoverLines, noPower);
+        return problems;
+    }
+
+    private static void checkReadout(List<String> problems, String name, List<String> lines,
+            String noPower) {
+        if (lines.isEmpty()) {
+            problems.add(name + " drew no text");
+        } else if (lines.stream().anyMatch(line -> line.contains(noPower))) {
+            problems.add(name + " still shows " + noPower);
+        }
+    }
+
+    private static final class PanelText extends SubmitNodeStorage {
+        private final List<String> lines = new ArrayList<>();
+
+        @Override
+        public void submitText(PoseStack pose, float x, float y, FormattedCharSequence text,
+                boolean shadow, Font.DisplayMode mode, int light, int color, int background,
+                int outlineColor) {
+            this.lines.add(GuiProbe.string(text));
+        }
     }
 }
