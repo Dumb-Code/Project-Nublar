@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -320,9 +321,20 @@ public class MachineBlock extends BaseEntityBlock {
      * @param part   the index of the part to name
      */
     void sendPartFirst(Player player, int part) {
+        player.sendOverlayMessage(partFirstMessage(part));
+    }
+
+    /**
+     * Returns "Add the &lt;part&gt; first" for a part: the action-bar message of a refused use
+     * and the state line of an unfinished machine's hover box.
+     *
+     * @param part the index of the part to name
+     * @return the message
+     */
+    MutableComponent partFirstMessage(int part) {
         MachinePartItem item = registration().partItems().get(part).get();
-        player.sendOverlayMessage(Component.translatable(PART_FIRST_KEY,
-                Component.translatable(item.getDescriptionId())));
+        return Component.translatable(PART_FIRST_KEY,
+                Component.translatable(item.getDescriptionId()));
     }
 
     /**

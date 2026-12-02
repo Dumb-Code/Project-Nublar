@@ -64,6 +64,8 @@ import org.jetbrains.annotations.Nullable;
 public abstract class MachineScreen<M extends MachineMenu> extends AbstractContainerScreen<M> {
     /** The language key of a machine's progress text, "Working NN %"; its argument is a percent. */
     public static final String WORKING_KEY = MachineBlockEntity.WORKING_KEY;
+    /** The language key of a machine's progress text while no task runs, "Idle". */
+    public static final String IDLE_KEY = MachineBlockEntity.IDLE_KEY;
     /** The sprite of the warning tab, nine-sliced to the tab's width (Task 13's art). */
     public static final Identifier WARNING_TAB_SPRITE = Constants.modLoc("machine/warning_tab");
     /** The colour of the vanilla container labels. */
@@ -176,8 +178,11 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         return this.menu.data(MachineMenu.DATA_ENERGY_PER_MILLE);
     }
 
-    /** Returns true while a task of the machine advances, as the server last sent it. */
-    private boolean machineRuns() {
+    /**
+     * Returns true while a task of the machine advances, as the server last sent it: the progress
+     * label shows "Working NN %" only then.
+     */
+    protected boolean machineRuns() {
         return (this.menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) != 0;
     }
 

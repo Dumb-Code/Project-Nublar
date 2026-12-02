@@ -32,8 +32,9 @@ import net.minecraft.server.packs.PackType;
 /**
  * P2. Actual label draw bounds with a larger vanilla bitmap font in a 320-pixel GUI.
  * <p>
- * {@code f110_p02_wide_font}: the long title ends in an ellipsis, the Working and Inventory
- * labels fit, and both the status bar and the linked tabs stay inside the viewport.
+ * {@code f110_p02_wide_font}: the long title ends in an ellipsis, the Idle progress label (the
+ * machine has no input, so the warning tab shows) and the Inventory label fit, and both the
+ * status bar and the linked tabs stay inside the viewport.
  */
 public final class MachineWideFontClientGameTest implements FabricClientGameTest {
     private static final String VANILLA_BITMAP_FONT = "font/include/default.json";
@@ -178,7 +179,7 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
                 TestMachine.LAYOUT.inventoryY() - 12,
                 TestMachine.LAYOUT.width() - TestMachine.LAYOUT.inventoryX() - 8,
                 "Inventory", false);
-        checkLabel(client, text, 78, 58, 86, "Working ", false);
+        checkLabel(client, text, 78, 58, 86, "Idle", false);
         var bar = screen.children().stream().filter(StatusBarWidget.class::isInstance)
                 .map(StatusBarWidget.class::cast).findFirst().orElseThrow();
         var tabs = MachineTabsClientGameTest.row(screen);

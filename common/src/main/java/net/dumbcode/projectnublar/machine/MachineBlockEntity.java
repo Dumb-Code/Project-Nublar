@@ -711,9 +711,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Gives the hover box lines from the synced fields: the machine's name; its state
-     * ({@link #stateKey}): the top issue's words in the fault colour, "Working NN %" for the first
-     * task whose synced clock runs, or "Idle"; then one line per upgrade slot that holds an
-     * upgrade, "Chip: tier 2", in the detail colour.
+     * ({@link #stateKey}): "Add the &lt;part&gt; first" in the fault colour on an unfinished
+     * machine, the top issue's words in the fault colour, "Working NN %" for the first task whose
+     * synced clock runs, or "Idle"; then one line per upgrade slot that holds an upgrade,
+     * "Chip: tier 2", in the detail colour.
      *
      * @param lines    takes each line in order
      * @param gameTime the client level's game time, for the progress of the running task
@@ -722,8 +723,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
         lines.accept(getDisplayName());
         int task = firstRunningTask();
-        String stateKey = stateKey(this.issueMask, task >= 0);
-        if (WORKING_KEY.equals(stateKey)) {
+        String stateKey = stateKey(isAssembled(), this.issueMask, task >= 0);
+        if (MachineBlock.PART_FIRST_KEY.equals(stateKey)
+                && getBlockState().getBlock() instanceof MachineBlock machine) {
+            int missing = MachineAssembly.firstMissing(partsMask(),
+                    this.definition.fullPartsMask());
+            lines.accept(machine.partFirstMessage(missing).withColor(FAULT_COLOUR));
+        } else if (WORKING_KEY.equals(stateKey)) {
             lines.accept(Component.translatable(stateKey, runPercent(task, gameTime)));
         } else if (IDLE_KEY.equals(stateKey)) {
             lines.accept(Component.translatable(stateKey));
@@ -742,15 +748,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns the language key of a machine's hover box state: the top issue's words
-     * ({@link MachineIssue#top}) when the mask sets an issue, so a fault wins over work; else
-     * {@link #WORKING_KEY} when a task runs; else {@link #IDLE_KEY}.
+     * Returns the language key of a machine's hover box state: {@link MachineBlock#PART_FIRST_KEY}
+     * on an unfinished machine, which does no work, so its missing part is the reason and not an
+     * issue such as "No input"; else the top issue's words ({@link MachineIssue#top}) when the
+     * mask sets an issue, so a fault wins over work; else {@link #WORKING_KEY} when a task runs;
+     * else {@link #IDLE_KEY}.
      *
+     * @param assembled whether every part of the machine is placed
      * @param issueMask the machine's issue mask; bits that name no issue are ignored
      * @param running   whether a task of the machine runs
      * @return the language key
      */
-    static String stateKey(int issueMask, boolean running) {
+    static String stateKey(boolean assembled, int issueMask, boolean running) {
+        if (!assembled) {
+            return MachineBlock.PART_FIRST_KEY;
+        }
         MachineIssue top = MachineIssue.top(issueMask);
         if (top != null) {
             return top.translationKey();

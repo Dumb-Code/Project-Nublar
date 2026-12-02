@@ -18,7 +18,8 @@ import net.minecraft.world.entity.player.Inventory;
  * The panel is the vanilla generic container background ({@code generic_54.png}): its top edge,
  * one plain row of it stretched over the machine area, and its player inventory part. Each slot
  * of the layout gets the vanilla slot frame. On it go the title, a progress label
- * ("Working 42 %"), and the base's status bar and warning tab. It is a test fixture, not art.
+ * ("Working 42 %" while a task runs, else "Idle"), and the base's status bar and warning tab.
+ * It is a test fixture, not art.
  */
 public final class TestMachineScreen extends MachineScreen<TestMachineMenu> {
     private static final Identifier BACKGROUND =
@@ -47,9 +48,13 @@ public final class TestMachineScreen extends MachineScreen<TestMachineMenu> {
     /** The progress label's box: a quarter more than the vanilla width (D353). */
     private static final int PROGRESS_BOX_WIDTH = TextFit.roomFor(PROGRESS_VANILLA_WIDTH);
     private static final int PER_MILLE_PER_PERCENT = 10;
+    /** The {@link #shownPercent} of the "Idle" label. */
+    private static final int IDLE_PERCENT = -1;
+    /** The {@link #shownPercent} before the first frame. */
+    private static final int NOTHING_SHOWN = -2;
 
-    /** The percent that the progress label shows; -1 until the first frame. */
-    private int shownPercent = -1;
+    /** The percent that the progress label shows, or {@link #IDLE_PERCENT} for "Idle". */
+    private int shownPercent = NOTHING_SHOWN;
     private Component progressText = Component.empty();
 
     /**
@@ -88,14 +93,21 @@ public final class TestMachineScreen extends MachineScreen<TestMachineMenu> {
         }
     }
 
-    /** Draws the title, the inventory title and the progress label ("Working NN %"). */
+    /**
+     * Draws the title, the inventory title and the progress label: "Working NN %" while a task
+     * runs, else "Idle", also when a stopped task keeps its progress.
+     */
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         super.extractLabels(graphics, mouseX, mouseY);
-        int percent = this.menu.data(MachineMenu.DATA_FIRST_TASK) / PER_MILLE_PER_PERCENT;
+        int percent = machineRuns()
+                ? this.menu.data(MachineMenu.DATA_FIRST_TASK) / PER_MILLE_PER_PERCENT
+                : IDLE_PERCENT;
         if (percent != this.shownPercent) {
             this.shownPercent = percent;
-            this.progressText = Component.translatable(WORKING_KEY, percent);
+            this.progressText = percent == IDLE_PERCENT
+                    ? Component.translatable(IDLE_KEY)
+                    : Component.translatable(WORKING_KEY, percent);
         }
         label(graphics, this.progressText, PROGRESS_X, PROGRESS_Y, PROGRESS_BOX_WIDTH,
                 LABEL_COLOUR);
