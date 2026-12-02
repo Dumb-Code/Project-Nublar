@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Agent Rules Plan</title>
+<link rel="stylesheet" href="htmlplan.css">
+<script src="htmlplan.js" defer></script>
+<body>
+<header>
+  <h1>Agent Rules and Quality Gates in Nublar</h1>
+  <doc-changes new="6" changed="9"></doc-changes>
+  <details class="thread"><summary>Why · 3 requests</summary>
+    <doc-quote via="prompt" from="the lead">I like the conclusion with having too many rules, so see how we can action that without impacting the output and the multi agent workflow</doc-quote>
+    <doc-quote via="prompt" from="the lead">You also need to come up with a proper comprehensive plan that allows us to action the revised and compacted report</doc-quote>
+    <doc-quote via="prompt" from="the lead">FEEL FREE TO DISAGREE AND PUSHBACK</doc-quote>
+  </details>
+</header>
+<main>
+<doc-plan>
+
+  <doc-claim>
+    <p>The build stops faulty agent code in the two lanes.</p>
+    <doc-flow caption="A gate in the build gets each writer. A hook gets only a Claude agent.">
+<script type="text/plain">
+cb   = Claude builder / nublar-builder
+cx   = Codex builder / codex exec
+cr   = Codex fix / codex exec resume
++ gate = Build gate / all checks [green]
+ci   = CI / build.yml
+| cb | .    | .  |
+| cx | gate | ci |
+| cr | .    | .  |
+cb -> gate : report
+cx -> gate : exit
+cr -> gate : exit
+gate -> ci : same checks
+</script>
+    </doc-flow>
+
+    <doc-claim>
+      <p>Today the build fails only when it finds zero unit tests.</p>
+      <doc-code src="common/build.gradle" lines="49-55" hl="53">
+        <doc-pin line="53" tone="warn" title="Zero is the only limit">A suite with half its tests still passes.</doc-pin>
+      </doc-code>
+      <doc-note tone="info">The plan adds a list of the required test names. A removed test or a skipped test then fails the build. The test writer can add a test.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>One trial for each tool decides which tools stay.</p>
+      <doc-mock frame="terminal" title="tool trial · sketch of the result sheet" w="470"><template><span class="dim">build: Gradle 9.8.2 · Loom 1.19.3 · ModDevGradle 2.0.148 · JDK 25</span>
+
+<b>tool            clean   incr   findings  result</b>
+formatter       <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+compiler lint   <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+bug checks      <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+style checks    <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+structure test  <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+null checks     <span class="dim">?</span>       <span class="dim">?</span>      <span class="dim">?</span>         <span class="y">not run</span>
+
+<span class="dim">A tool that fails leaves the plan. Its written rules stay.</span></template></doc-mock>
+      <doc-note tone="risk"><strong>Not known</strong> No person ran these tools on this build. The two loaders compile the common sources again, and GeckoLib adds interfaces to game classes.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The formatter can format only a full file.</p>
+      <doc-code src="docs/plan/engineering-backlog.md" lines="102-106" hl="106" wrap>
+        <doc-pin line="106" tone="warn" title="The rule that the formatter breaks">One changed line makes the formatter change the full file.</doc-pin>
+      </doc-code>
+      <doc-ask id="formatter">
+        <p>How must the formatter work with old files?</p>
+        <label><input type="radio" name="formatter" value="new-only" checked> New files only <small>the layout rules stay written for old files</small></label>
+        <label><input type="radio" name="formatter" value="format-all"> One commit formats the full repo <small>then the formatter owns the layout</small></label>
+        <label><input type="radio" name="formatter" value="none"> No formatter <small>all layout rules stay written</small></label>
+      </doc-ask>
+      <div data-if="formatter=format-all"><doc-note tone="warn">Then the layout rules leave the checklist, and one commit touches each Java file.</doc-note></div>
+    </doc-claim>
+
+    <doc-claim>
+      <p>Permission rules refuse a push, a merge and a branch delete.</p>
+      <doc-code title=".claude/settings.json · sketch" lang="json">
+<script type="text/plain">
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(git merge:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git branch -d:*)",
+      "Bash(./gradlew :fabric:runClientGameTest:*)"
+    ]
+  }
+}
+</script>
+      </doc-code>
+      <doc-note tone="info">Codex gets the same bans from <code>AGENTS.md</code> and its sandbox, as now. A test tries each ban with a safe command. The launcher for the hidden desktop must still run.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The controller runs the gate when a builder reports.</p>
+      <doc-calls title="Builder gate" caption="The same gate runs for the two lanes and for a fix that resumes.">
+<script type="text/plain">
+  run-package controller                         @ .agents/skills/run-package/SKILL.md:58
+    Claude builder reports                       @ .agents/skills/run-package/SKILL.md:59
++     gate: compile and :common:test             -- a hook on the report call, before the report arrives
+    codex exec exits                             @ .agents/skills/run-package/SKILL.md:60
++     gate: compile and :common:test             -- the controller runs it on the worktree
+    codex exec resume exits                      @ .agents/skills/run-package/SKILL.md:66
++     gate: compile and :common:test
+?   compile only, if the run is longer than 3 minutes   -- the suite runner keeps the tests
+</script>
+      </doc-calls>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>A written rule leaves only after its gate fails a faulty specimen.</p>
+    <doc-machine name="rule" caption="One rule class for each commit. One revert restores a class.">
+<script type="text/plain">
+machine rule initial written
+state written        # An agent reads the rule in a prompt.
+state gated          # The gate fails the faulty specimen and passes the correct one.
+state removed        # The rule is out of the checklist. The gate holds it.
+state kept final     # No tool can hold it. The rule stays written.
+
+| written | gated | removed |
+| kept    | .     | .       |
+
+written -gate->   gated   : specimen pair
+gated   -cut->    removed : one commit
+removed -fault->  written : restore
+written -notool-> kept    : no gate
+</script>
+    </doc-machine>
+
+    <doc-claim>
+      <p>Approximately one third of the Java checklist moves to tools.</p>
+      <doc-code src="docs/java-best-practices.md" lines="44-57" wrap>
+        <doc-pin line="44" tone="ok" title="A tool can hold these">The layout, import and modifier rules are the largest group that moves.</doc-pin>
+      </doc-code>
+      <doc-note tone="info">The checklist has 331 lines. The safe result is approximately 200 to 250 lines. The first estimate of 100 lines was wrong.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>Rules that guard saves, packets and threads stay written.</p>
+      <doc-code src="docs/java-best-practices.md" lines="259-264" wrap>
+        <doc-pin line="261" tone="risk" title="No tool proves this">A wrong thread or a bad packet does not fail a compile.</doc-pin>
+      </doc-code>
+      <doc-note tone="warn">Five correct trial runs are weak proof. A rule that the model obeys 4 times in 5 passes that trial 1 time in 3.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The Javadoc rule comes from the Global constraints of the plan.</p>
+      <doc-code src="docs/plan/engineering-backlog.md" lines="91-95" hl="94" wrap>
+        <doc-pin line="94" tone="info" title="The source of the rule">The checklist only repeats this line.</doc-pin>
+      </doc-code>
+      <doc-ask id="javadoc">
+        <p>Which methods must have Javadoc?</p>
+        <label><input type="radio" name="javadoc" value="keep" checked> No change <small>each public method that is not an override</small></label>
+        <label><input type="radio" name="javadoc" value="narrow"> Public types, and methods with a contract that is not clear <small>a tool examines the form</small></label>
+      </doc-ask>
+      <doc-note tone="info">Game code and application code from professional teams document 18 % to 31 % of such methods. Libraries with a public API document approximately 80 %.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>Three numbers in the checklist change to agree with professional code.</p>
+      <doc-code diff file="docs/java-best-practices.md" wrap>
+<script type="text/plain">
+@@ -80,1 +80,2 @@
+-- One top-level class per file, named like the file. Keep files well under 2000 lines.
++- One top-level class per file, named like the file. The build gives a warning when a logic
++  file grows past 1000 lines. Data tables, generated output and test fixtures are exempt.
+@@ -159,2 +160,2 @@
+-- One job per method. Aim for about 10-20 lines; split when a method does more than one thing,
+-  not to hit a number. Reduce nesting with guard clauses (early `return`, `continue`).
++- One job per method. Split when a method does more than one thing. The build gives a
++  warning at 55 lines. Reduce nesting with guard clauses (early `return`, `continue`).
+@@ -163,1 +164,1 @@
+-- 4 or fewer parameters. Bundle parameters that travel together into a `record`. Avoid adjacent
++- The build gives a warning above 7 parameters. Bundle parameters that travel together into a `record`. Avoid adjacent
+</script>
+      </doc-code>
+      <doc-note tone="info">The rule about broad catches stays. Only <code>Throwable</code> and <code>Error</code> get a stricter rule.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The checklist gets the platform rules that it lacks.</p>
+      <doc-code title="docs/java-best-practices.md · sketch of the new section" lang="md" wrap>
+<script type="text/plain">
+## Platform rules (Minecraft 26.2, GeckoLib 5, SmartBrainLib)
+
+- Client code starts only from the client entry class or behind a side check.
+  Register clientbound payload handlers through the client handler event.
+- A payload handler changes game state on the game thread only. Payloads have a
+  size limit: 1 MiB to the client, less than 32 KiB to the server.
+- Call `setChanged` after you change an attachment. Do not set a synced
+  attachment on each tick: the full value goes to each client again.
+- A behaviour stops after 60 ticks unless it sets `runFor` or `noTimeout`.
+  A sensor scans one time in 20 ticks unless it sets a different rate.
+- A GeckoLib renderer reads the extracted render state only, not the entity.
+</script>
+      </doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Each agent route loads each rule that it needs.</p>
+    <doc-mock frame="terminal" title="rule load table · sketch" w="470"><template><b>route                 CLAUDE.md  AGENTS.md  java rules</b>
+controller            <span class="g">yes</span>        <span class="r">no</span>         <span class="dim">?</span>
+Claude builder        <span class="g">yes</span>        <span class="r">no</span>         <span class="g">yes</span>
+Claude reviewer       <span class="g">yes</span>        <span class="r">no</span>         <span class="g">yes</span>
+claude -p             <span class="dim">?</span>          <span class="dim">?</span>          <span class="dim">?</span>
+codex exec            <span class="dim">-</span>          <span class="g">yes</span>        <span class="dim">?</span>
+codex exec resume     <span class="dim">-</span>          <span class="dim">?</span>          <span class="dim">?</span>
+
+<span class="dim">yes and no come from the documents. A load record must confirm each cell.</span></template></doc-mock>
+
+    <doc-claim>
+      <p>Claude agents do not read <code>AGENTS.md</code> today.</p>
+      <doc-code src="AGENTS.md" lines="1-8" wrap>
+        <doc-pin line="6" tone="warn" title="Only Codex gets these">Claude Code skips this file when <code>CLAUDE.md</code> is there.</doc-pin>
+      </doc-code>
+      <doc-note tone="info">The default repair is one import line in <code>CLAUDE.md</code>. The lead makes that edit, because agents must not touch that file.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>A new worktree does not get the hook settings.</p>
+      <doc-mock frame="terminal" title="git status" w="440"><template><span class="dim">></span> git status --short .claude/settings.json
+<span class="r">??</span> .claude/settings.json
+
+<span class="dim">The file is not in git. A worktree starts with no hooks.</span></template></doc-mock>
+    </doc-claim>
+
+    <doc-claim>
+      <p>A reviewer reads the full checklist but can report little from it.</p>
+      <doc-code src=".claude/agents/nublar-reviewer.md" lines="9-15" hl="11,14" wrap>
+        <doc-pin line="11" tone="info" title="124 rules to read"></doc-pin>
+        <doc-pin line="14" tone="warn" title="A strict filter">Current Opus models obey a filter like this word for word.</doc-pin>
+      </doc-code>
+      <doc-note tone="idea">The filter stays. A reviewer can add a short list of notes. A note does not start a fix round and does not go to the lead as a decision.</doc-note>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>A check fails only on a clip, sprite or effect that an agent made.</p>
+    <doc-code title="check scope · sketch" lang="yaml">
+<script type="text/plain">
+# One clip file can hold clips from an artist and clips from an agent.
+# So the check selects by clip ID, not by file.
+agent_clips:
+  - file: gallimimus.animation.json
+    clip: drink            # Art list row D331, made by an agent
+agent_sprites:
+  - textures/particle/dust_0.png   # D330
+  - textures/particle/dust_1.png
+artist_clips: report       # the clip check gives a report line, not a failure (D344)
+unknown_sprite: skip       # the sprite check does not measure it
+</script>
+    </doc-code>
+
+    <doc-claim>
+      <p>The clip checks go into the F2.3 unit test.</p>
+      <doc-code src="docs/plan/engineering-backlog.md" lines="3999-4008" wrap>
+        <doc-pin line="3999" tone="info" title="The home that the lead chose (D344)">The plan adds checks here. It makes no second tool.</doc-pin>
+        <doc-pin line="4000" tone="warn" title="Do this first (D427)">Smooth keys can play as linear keys on 26.2.</doc-pin>
+      </doc-code>
+      <doc-ask id="clipscope">
+        <p>Which clips does the new clip check examine?</p>
+        <label><input type="radio" name="clipscope" value="all-report" checked> All clips, as D344 says <small>artist clips get a report only, not a failure</small></label>
+        <label><input type="radio" name="clipscope" value="agent"> Only clips that agents made or repaired</label>
+      </doc-ask>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The check measures the full drift of a foot during its stance.</p>
+      <doc-code title="clip check additions · sketch" lang="java">
+<script type="text/plain">
+// For each stance window that the clip declares:
+Vec3 start = soleWorldPosition(clip, foot, stance.startTick());   // root travel included
+double drift = 0;
+for (double t = stance.startTick(); t <= stance.endTick(); t += 0.25) {   // samples between ticks
+    drift = Math.max(drift, soleWorldPosition(clip, foot, t).distanceTo(start));
+}
+assertTrue(drift <= MAX_STANCE_DRIFT, clip + " " + foot + " slides " + drift);
+
+// A test with no valid bones or samples must fail, not pass.
+assertFalse(stanceWindows.isEmpty(), clip + " declares no stance window");
+</script>
+      </doc-code>
+      <doc-note tone="warn">The limit is a project value. No source gives a limit for a creature. Stride and gait numbers give a warning only.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The sprite tool gets a pass or fail mode for agent sprites.</p>
+      <doc-code src="tools/art-check/sprite_sheet.py" lines="29-46">
+        <doc-pin line="29" tone="info" title="Today: facts only">The tool prints measured values and has no limits.</doc-pin>
+      </doc-code>
+      <doc-note tone="info">Each asset type gets its own profile. Approved exceptions stay: effects that are part transparent, GUI parts, ore alpha, and tint masks with white pixels.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The effect test runs the real emitter at each Particles level.</p>
+      <doc-code title="effect test · sketch" lang="java">
+<script type="text/plain">
+@ParameterizedTest
+@EnumSource(ParticleStatus.class)            // ALL, DECREASED, MINIMAL
+void dustStaysInBudget(ParticleStatus level) {
+    client.setParticles(level);
+    Herd herd = spawnRunningHerd(TYRANNOSAURUS, 20);
+    runTicks(200);
+    assertTrue(liveDustParticles() <= budgetFor(level));   // a project value
+    if (level == ParticleStatus.MINIMAL) {
+        assertEquals(0, liveDustParticles());
+    }
+}
+</script>
+      </doc-code>
+      <doc-note tone="info">The approved values in the backlog are the specification. A table that a test only reads proves nothing about the emitter.</doc-note>
+    </doc-claim>
+
+    <doc-claim>
+      <p>The approved dust and the approved shake do not change.</p>
+      <doc-code src="docs/plan/art-list.md" lines="1401" wrap>
+        <doc-pin line="1401" tone="ok" title="Approved (D330, D340)">Four frames, shown by age, 30 % paler than the ground.</doc-pin>
+      </doc-code>
+      <doc-note tone="info">One sentence in the backlog is wrong: campfire smoke in the game does not show its frames by age. The plan corrects that sentence only.</doc-note>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>One serious regression restores its rule immediately.</p>
+    <doc-code title="package ledger · sketch of the new columns" lang="md" wrap>
+<script type="text/plain">
+| Task | Effort | First build | Fix rounds | Accepted findings | Found by        | Rules commit |
+|------|--------|-------------|------------|-------------------|-----------------|--------------|
+| T3   | xhigh  | pass        | 1          | 2                 | Opus task review| a1b2c3d      |
+| T4   | high   | fail        | 2          | 1                 | codex review    | a1b2c3d      |
+| T5   | medium | pass        | 0          | 0                 | -               | a1b2c3d      |
+</script>
+    </doc-code>
+
+    <doc-note tone="warn"><strong>Serious</strong> A save that does not load. A packet that the server must refuse but accepts. A motion fault that a person sees. A gate that an agent switched off.</doc-note>
+    <doc-note tone="info">The flow has three review layers. Research supports two. No data shows that the third is waste. The plan removes no layer.</doc-note>
+
+    <doc-claim>
+      <p>An old save file must load after a change of format.</p>
+      <doc-code title="save migration test · sketch" lang="java">
+<script type="text/plain">
+@Test
+void loadsSaveFromPreviousFormat() {
+    CompoundTag old = readFixture("saves/dinosaur_v1.nbt");     // kept in test resources
+    Dinosaur loaded = DinosaurData.CODEC.parse(NbtOps.INSTANCE, old).getOrThrow();
+    assertEquals(60.0f, loaded.health());                        // an old field must not drop out
+}
+</script>
+      </doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim aux="shared">
+    <p>Shared: one row for each rule that the plan changes.</p>
+    <doc-schema id="rulerow" lang="yaml" title="rule change row · sketch">
+<script type="text/plain">
+id: FMT-01                      # one ID for each changed rule
+rule: "No wildcard imports"     # the text that leaves the checklist
+owner: build                    # build | hook | permission | written
+gate: ":common:checkstyleMain"  # the command that fails
+faulty_specimen: specimens/fmt01_bad.java      # must fail
+correct_specimen: specimens/fmt01_good.java    # must pass
+lanes_tested: [claude, codex, codex-resume]
+removed_in: null                # the commit that removes the text
+restored_in: null               # filled if a regression brings it back
+</script>
+    </doc-schema>
+  </doc-claim>
+
+  <doc-claim aux="scope">
+    <p>Not changing: artist work, the package flow, and decisions that the lead made.</p>
+    <ul>
+      <li>No check fails on a clip that an artist made. The clip check gives a report line for it, as D344 says.</li>
+      <li>No check reads, measures or judges a texture or a sprite that an artist made.</li>
+      <li><code>CLAUDE.md</code> (45 lines) and the run-package skill (122 lines) keep their text. They are short and specific to the project.</li>
+      <li><code>AGENTS.md</code> stays complete as the rule file for Codex.</li>
+      <li>The roles, the file paths, the two lanes and the three review layers stay.</li>
+      <li>The dust look and tint (D330, D340), the shake switch (D396) and the home of the clip check (D344) stay.</li>
+      <li>The mod gets no new runtime dependency. All tools run at build time.</li>
+      <li>The plan gives no promise of better output from fewer rules. No study shows that.</li>
+    </ul>
+  </doc-claim>
+
+</doc-plan>
+</main>
+</body></html>
