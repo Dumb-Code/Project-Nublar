@@ -100,14 +100,14 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
 
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
         fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER).isDark());
-        fixture.context.runOnClient(client -> checkPanel(client, false));
+        awaitPanel(fixture, false);
         fixture.capture("f110_p07_unpowered");
 
         view(fixture, 12);
         fixture.context.runOnClient(MachineStatusDisplayClientGameTest::checkHidden);
         fixture.capture("f110_p07_far");
         view(fixture, 6);
-        fixture.context.runOnClient(client -> checkPanel(client, false));
+        awaitPanel(fixture, false);
         fixture.context.getInput().pressKey(GLFW.GLFW_KEY_F8);
         fixture.context.waitFor(client -> !NublarConfig.statusDisplayEnabled());
         fixture.context.runOnClient(MachineStatusDisplayClientGameTest::checkHidden);
@@ -124,20 +124,49 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
     }
 
     private static void checkPanel(Minecraft client, boolean powered) {
+        String problem = panelProblem(client, powered);
+        require(problem == null, "The submitted panel is wrong: " + problem);
+    }
+
+    /**
+     * Waits up to 10 client ticks for the panel to show the wanted power state, because the
+     * panel rebuilds its lines once per game tick after a sync, then checks it.
+     */
+    private static void awaitPanel(Fixture fixture, boolean powered) {
+        for (int tick = 0; tick < 10; tick++) {
+            if (fixture.context.computeOnClient(client -> panelProblem(client, powered)) == null) {
+                break;
+            }
+            fixture.context.waitTick();
+        }
+        fixture.context.runOnClient(client -> checkPanel(client, powered));
+    }
+
+    /** Returns null when the panel is right, else the first missing part. */
+    private static String panelProblem(Minecraft client, boolean powered) {
         PanelDraw draws = extract(client);
         Identifier dot = powered
                 ? MachineSprites.POWER_ON_TEXTURE : MachineSprites.POWER_OFF_TEXTURE;
         Identifier other = powered
                 ? MachineSprites.POWER_OFF_TEXTURE : MachineSprites.POWER_ON_TEXTURE;
         String noPower = Component.translatable(MachineIssue.NO_POWER.translationKey()).getString();
-        require(draws.has(MachineSprites.STATUS_PANEL_TEXTURE)
-                        && draws.has(MachineSprites.PANEL_BAR_TRACK_TEXTURE)
-                        && draws.has(MachineSprites.PANEL_BAR_FILL_TEXTURE)
-                        && draws.has(dot) && !draws.has(other)
-                        && draws.lines.stream()
-                                .anyMatch(line -> line.matches("Make stone [1-9][0-9]? %"))
-                        && draws.lines.contains(noPower) != powered,
-                "The submitted panel is missing its frame, progress, correct power icon or fault");
+        if (!draws.has(MachineSprites.STATUS_PANEL_TEXTURE)) {
+            return "no frame";
+        }
+        if (!draws.has(MachineSprites.PANEL_BAR_TRACK_TEXTURE)
+                || !draws.has(MachineSprites.PANEL_BAR_FILL_TEXTURE)) {
+            return "no progress bar";
+        }
+        if (!draws.has(dot) || draws.has(other)) {
+            return "wrong power icon (powered=" + powered + ")";
+        }
+        if (draws.lines.stream().noneMatch(line -> line.matches("Make stone [1-9][0-9]? %"))) {
+            return "no 'Make stone N %' line in " + draws.lines;
+        }
+        if (draws.lines.contains(noPower) == powered) {
+            return "fault line wrong (powered=" + powered + ") in " + draws.lines;
+        }
+        return null;
     }
 
     private static void checkHidden(Minecraft client) {
