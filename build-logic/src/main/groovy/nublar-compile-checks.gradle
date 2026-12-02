@@ -1,0 +1,10 @@
+// Compiler checks on every Java compile of the four projects (common, nublar-gui and the two loader
+// compiles that recompile them, main and test).
+//
+// javac lint: every category is shown as a warning, except this-escape: Minecraft's menu, block
+// entity and entity constructors must call inherited methods (addSlot, registerDefaultState), so
+// it fires on nearly every such class. No -Werror: javac 25 cannot make only some categories
+// errors, and today's code has raw type, unchecked and deprecation warnings.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs.add('-Xlint:all,-this-escape')
+}
