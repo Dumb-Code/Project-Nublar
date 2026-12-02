@@ -58,7 +58,8 @@ import java.util.function.Supplier;
  * Sequencer is a 2 x 2 x 2 multiblock, and only its core block (rows, columns and depth all 0) has
  * the block entity that stores energy; the first two tests put the generator against that core
  * block, and {@code generatoronpartfillseachmachine} checks that a generator and the loader energy
- * lookup reach it from one non-core block of each machine (its far corner). Every test uses the
+ * lookup reach it from one non-core block of each machine (its far corner); on Fabric it checks
+ * the lookup only while {@code power.team_reborn_energy_bridge} is on. Every test uses the
  * herd arena template ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except
  * {@code machinechainsmoke}, which runs in its own {@code projectnublar:machinechainsmoke}
  * environment. {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes
@@ -69,8 +70,8 @@ import java.util.function.Supplier;
  * synthesis must start.</li>
  * <li>{@code sequencercorereceivesenergy}: generator against the core, no inputs; the core must store more
  * than the 32 FE a synthesis tick needs.</li>
- * <li>{@code machinechainsmoke}: fossils through the Processor, Sequencer and Incubator to an
- * incubated egg.</li>
+ * <li>{@code machinechainsmoke}: a first stage runs the framework's test machine with turbo on;
+ * then fossils go through the Processor, Sequencer and Incubator to an incubated egg.</li>
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
  * four machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist

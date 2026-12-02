@@ -5,7 +5,9 @@ import net.dumbcode.projectnublar.machine.MachineLookupCache;
 import net.dumbcode.projectnublar.platform.Services;
 
 /**
- * Registers the server data listeners for gene data, diets, fossil sets and species records.
+ * Registers the server data listeners for gene data, diets, fossil sets and species records, and
+ * the listener that clears the machine lookup caches ({@link MachineLookupCache}) on each data
+ * pack load.
  */
 public final class NublarReloadListeners {
 

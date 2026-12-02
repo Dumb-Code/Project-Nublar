@@ -26,7 +26,7 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
  * server's breeding switch and species projection. FML loads this class on the physical client
  * only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus from
- * the event type, and both events here are game-bus events.
+ * the event type, and every event here is a game-bus event.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */

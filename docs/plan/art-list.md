@@ -118,7 +118,7 @@ Status words:
 | Sequencer | 8 | 4 | 1 | 0 | 23 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
-| Machine shared parts | 0 | 0 | 1 | 0 | 13 | 0 | 0 |
+| Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **25** | **173** | **73** | **476** | **42** | **1** |
+| **Total (without guns)** | **254** | **37** | **172** | **73** | **465** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1043 (guns not included).
-- **Work left:** 747 rows (476 to make, 73 to export or convert, 173 to import, 25 to check in game), plus 42 shared files for the artist to confirm.
+- **Work left:** 747 rows (465 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 254.
 - **Not counted:** 1 row that waits on the lead, 32 rows with no art needed, 38 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08. They are not in the total.
@@ -2089,35 +2089,34 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 Screen parts, sounds and looks that all four lab machines share. Each machine's own screen is listed under its machine.
 Milestone: Fossil to egg.
 
-**To make (13)**
+**To make (2)**
 
-- GUI (11): Pop-up slot dialog; Warning tab; Power symbol: powered and unpowered; Status bar on the left of each machine screen; Status panel: frame, bar track and bar fill; Hover box frame; Slider: track and handle, normal and highlighted; Dropdown arrows: up and down; Button frame: normal, highlighted and inactive; Text box frame: normal and focused; Scroll bar: track and thumb, normal and highlighted.
 - Sounds (2): Part placed; Upgrade installed.
 
-**To import (1)**
-
-- GUI (1): Linked-machine tabs (4 machines, active and inactive).
-
-**To fix (0)**
+**To import (0)**
 
 - Nothing.
+
+**To fix (12)**
+
+- GUI (12): Pop-up slot dialog (check in game); Warning tab (check in game); Power symbol: powered and unpowered (check in game); Status bar on the left of each machine screen (check in game); Status panel: frame, bar track and bar fill (check in game); Hover box frame (check in game); Linked-machine tabs (4 machines, active and inactive) (check in game); Slider: track and handle, normal and highlighted (check in game); Dropdown arrows: up and down (check in game); Button frame: normal, highlighted and inactive (check in game); Scroll bar: track and thumb, normal and highlighted (check in game); Text box frame: normal and focused (check in game).
 
 ### GUI
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | Missing | F1.10 | None found in MOD/textures/gui. Agent makes it (D310). |
-| Warning tab | A stopped machine shows why: no power, no input, output full and more | Missing | F1.10 | None. Agent makes it (D310). |
-| Power symbol: powered and unpowered | Shows whether a machine has power, as the dot at the left of the status panel above it (not on the machine body, D476) | Missing | F1.10 | None. 2 icons, 8 × 8. The unpowered icon has another shape, not only another colour. Agent makes it (D310). |
-| Status bar on the left of each machine screen | The green height is the stored energy. A red tick at the top shows that the machine runs | Missing | F1.10 | None. No screen texture holds it. Frame 8 px wide, nine-sliced to the screen height (8 × 222 on the Processor screen); green fill 3 px wide; red tick 3 × 2. Start values from the 2022 video. Agent makes it (D310). |
-| Status panel: frame, bar track and bar fill | The panel that floats above each machine | Missing | F1.10 | None. Frame 16 × 16 nine-slice (border 4); track 8 × 3 nine-slice; fill 4 × 3 tile; bars 40 × 3 in the panel (start value). Sequencer style. Agent makes it (D310). |
-| Hover box frame | The look-at box on machines, generators, feeders (F3.3) and dinosaurs (F2.0) | Missing | F1.10 | None. 16 × 16 nine-slice (border 4). Sequencer style, not the vanilla tooltip frame. Agent makes it (D310). |
-| Linked-machine tabs (4 machines, active and inactive) | Change machines without leaving the screen. A row along the top-left outside edge of the screen | Ready to import | F1.10 | REPO guis/tabs/ (8 PNG, active 28 × 23, inactive 28 × 20). Not in the mod. No new art |
-| Slider: track and handle, normal and highlighted | Every slider on a machine screen, for example the Edit-tab donor and gene sliders | Missing | F1.10 | None. Since the 26.2 port the sliders draw vanilla's `widget/slider` sprites. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
-| Dropdown arrows: up and down | The open and close arrows of the species and animal dropdowns | Missing | F1.10 | None. Since the 26.2 port they draw vanilla's `transferable_list` arrows. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
-| Button frame: normal, highlighted and inactive | Machine screen buttons, for example Begin and Cancel (with a green ready state) and the gene buttons | Missing | F1.10 | None. Code draws a plain border today. Shape: the 45° tab trapezoid of MOD/textures/gui/sequencer.png, or 45° cut corners, with no round ends. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
-| Scroll bar: track and thumb, normal and highlighted | Lists that grow, for example the Sequencer species, gene and animal lists | Missing | F1.10 | None. A thin bar at the right edge of the list. REPO guis/sequencer/buttons_loading_bars.png is the style reference. Agent makes it (D310). |
-| Text box frame: normal and focused | Search and number boxes on machine screens | Missing | F1.10 | None. Code draws a vanilla-like box today. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | To check in game | F1.10 | MOD/textures/gui/sprites/machine/slot_dialog.png. Agent makes it (D310). |
+| Warning tab | A stopped machine shows why: no power, no input, output full and more | To check in game | F1.10 | MOD/textures/gui/sprites/machine/warning_tab.png. Agent makes it (D310). |
+| Power symbol: powered and unpowered | Shows whether a machine has power, as the dot at the left of the status panel above it (not on the machine body, D476) | To check in game | F1.10 | MOD/textures/gui/sprites/machine/power_on.png and power_off.png. 2 icons, 8 × 8. The unpowered icon has another shape, not only another colour. Agent makes it (D310). |
+| Status bar on the left of each machine screen | The green height is the stored energy. A red tick at the top shows that the machine runs | To check in game | F1.10 | MOD/textures/gui/sprites/machine/status_bar.png, status_bar_fill.png and status_bar_tick.png. No screen texture holds it. Frame 8 px wide, nine-sliced to the screen height (8 × 222 on the Processor screen); green fill 3 px wide; red tick 3 × 2. Start values from the 2022 video. Agent makes it (D310). |
+| Status panel: frame, bar track and bar fill | The panel that floats above each machine | To check in game | F1.10 | MOD/textures/gui/sprites/machine/status_panel.png, panel_bar_track.png and panel_bar_fill.png. Frame 16 × 16 nine-slice (border 4); track 8 × 3 nine-slice; fill 4 × 3 tile; bars 40 × 3 in the panel (start value). Sequencer style. Agent makes it (D310). |
+| Hover box frame | The look-at box on machines, generators, feeders (F3.3) and dinosaurs (F2.0) | To check in game | F1.10 | MOD/textures/gui/sprites/machine/hover_box.png. 16 × 16 nine-slice (border 4). Sequencer style, not the vanilla tooltip frame. Agent makes it (D310). |
+| Linked-machine tabs (4 machines, active and inactive) | Change machines without leaving the screen. A row along the top-left outside edge of the screen | To check in game | F1.10 | REPO guis/tabs/ (8 PNG, active 28 × 23, inactive 28 × 20), copied unchanged to MOD/textures/gui/sprites/machine/tab_<machine>_active.png and tab_<machine>_inactive.png. No new art |
+| Slider: track and handle, normal and highlighted | Every slider on a machine screen, for example the Edit-tab donor and gene sliders | To check in game | F1.10 | MOD/textures/gui/sprites/widget/slider.png, slider_highlighted.png, slider_handle.png and slider_handle_highlighted.png. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Dropdown arrows: up and down | The open and close arrows of the species and animal dropdowns | To check in game | F1.10 | MOD/textures/gui/sprites/widget/dropdown_up.png and dropdown_down.png. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Button frame: normal, highlighted and inactive | Machine screen buttons, for example Begin and Cancel (with a green ready state) and the gene buttons | To check in game | F1.10 | MOD/textures/gui/sprites/widget/button.png, button_highlighted.png and button_disabled.png. Shape: the 45° tab trapezoid of MOD/textures/gui/sequencer.png, or 45° cut corners, with no round ends. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
+| Scroll bar: track and thumb, normal and highlighted | Lists that grow, for example the Sequencer species, gene and animal lists | To check in game | F1.10 | MOD/textures/gui/sprites/widget/scroll_track.png, scroll_thumb.png and scroll_thumb_highlighted.png. A thin bar at the right edge of the list. REPO guis/sequencer/buttons_loading_bars.png is the style reference. Agent makes it (D310). |
+| Text box frame: normal and focused | Search and number boxes on machine screens | To check in game | F1.10 | MOD/textures/gui/sprites/widget/text_box.png and text_box_focused.png. REPO guis/sequencer/buttons_loading_bars.png (slanted cyan and dark-blue bars) is the style reference. Agent makes it (D310). |
 
 ### Sounds
 

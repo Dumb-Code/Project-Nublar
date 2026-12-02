@@ -39,9 +39,12 @@ import java.util.stream.Collectors;
  * would merge. Each herd test therefore has its own empty environment, named after the test, and
  * runs alone, as every test did on 1.20.1. A test's animals stay in the world after it ends, so
  * on the GameTest server each herd test first removes the dinosaurs near its arena
- * ({@code HerdGameTests}). Most machine tests share {@code minecraft:default}.
- * {@code machinechainsmoke} uses {@code projectnublar:machinechainsmoke} to isolate turbo. The
- * scale test has {@link #SCALE_SWITCH}, because it changes a config switch that other tests read.
+ * ({@code HerdGameTests}). The fossil tests and most machine tests share {@code minecraft:default}.
+ * Five machine tests have an environment of their own, named after the test: the two that turn
+ * the static turbo on ({@link #TURBO_ENVIRONMENTS}), the two that set the static network lookup
+ * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
+ * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
+ * it changes a config switch that other tests read.
  * The nineteen species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other sixteen check the loaded ones.
  *

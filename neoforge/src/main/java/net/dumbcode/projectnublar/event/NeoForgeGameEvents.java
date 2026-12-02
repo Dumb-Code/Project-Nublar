@@ -28,7 +28,8 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
  * data reload listeners, the recipe and species sync to clients, wire-spool fence repair,
- * fossil pouch pickup and pouch use on the Processor.
+ * fossil pouch pickup, pouch use on the Processor, the registration of the machine tester
+ * commands ({@link MachineCommand}) and the machine turbo reset at each server start.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
