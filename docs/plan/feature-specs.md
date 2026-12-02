@@ -1850,7 +1850,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Aspect | Healthy behaviour |
 | --- | --- |
 | Active hours | Diurnal. Sleeps 22:00 to 06:00 |
-| Daytime | The herd grazes spread over its herd area: 14.4 blocks across for 5 animals. Each keeps a spot 30 to 90 s |
+| Daytime | The herd grazes spread over its herd area: radius 14.4 blocks for 5 animals (1.2-wide body). Each keeps a spot 30 to 90 s |
 | Leader | Moves every 20 to 40 s. Starts a journey every 2 to 5 minutes with a call. Stands sentry while the herd grazes |
 | Feeding | At a feeder or plant patch the herd gathers. Each animal takes a different spot or block |
 | Omnivore | Eats dropped meat and eggs that it finds. Uses both feeder kinds. Gets the blood effects after meat |

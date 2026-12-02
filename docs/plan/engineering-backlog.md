@@ -14,7 +14,7 @@ This page is the master backlog for the Beta and Release 1 of Project Nublar. It
 
 - **Nothing is started.** No milestone or work package is merged.
 - **Nothing blocks M0.P0.** The lead committed the herd and movement redesign on branch `kash's-slop` (based on 1.20.1). Commit 582fbb0 holds the code. Commit 4e90174 holds docs and research notes only.
-  - Herd steps P1 to P13 are done and reviewed. 32 herd classes are in `J/entity/ai/behaviour/social/`.
+  - Herd steps P1 to P13 are done and reviewed. 32 herd classes are in `J/entity/dinosaur/ai/behavior/social/`.
   - Step P12c (cliff edges, `GroundSupport` and its changes to `BodyFit` and `FenceAwareNodeEvaluator`) is in 582fbb0 but not built, tested or reviewed. Playtest 6 ran. The lead has not reported its results. M0.P0 builds and tests it, and the lead decides keep or revert.
   - The worktree `.claude/worktrees/herd-leader-sample` keeps 65 uncommitted files as a frozen backup. Never edit it.
   - Handoff: `docs/superpowers/handoffs/2026-10-10-herd-p13-p12c-handoff.md`. Ledger: `.superpowers/sdd/2026-10-08-herd-movement-redesign/progress.md`.
@@ -4008,6 +4008,7 @@ Every new, exported, converted or fixed clip meets all of these before it counts
   - keys after the clip's end.
   - A list per clip turns off the ground rules where they do not apply: swim, drink, lie-down.
   - It is built with F2.3 and runs with the normal tests on every build.
+  - Speed sweep, report only: for each species' walk and run clip, step the ground speed over the species' range, pose the clip at the play rate that `MovementGait` gives for that speed, and report the drift per tick of each planted foot against the ground. No pass line until the lead has seen the numbers. A steady-speed sweep does not show turns, speed changes, the start from a stand or a gait switch.
 - [ ] The clip kit's Blender checks run on every agent-made or agent-fixed clip before anybody sees it: holes, poke-through, flicker, foot slip and export match.
 - [ ] The kit's scripts move from `Documents\Minecraft Modding\Animation Work\` into the repo under `tools/animation/`, so the next agent or artist can run them.
 
@@ -4608,7 +4609,8 @@ Stress start values for playtest (proposal, lead decides):
   - a wait queue (eater id, group id, dominance, join time).
 - The F2.0 `FeedingSpots` model sets the spots from the edge and the eaters' body widths. The F2.0 queue rule picks the next eater.
 - Claims change on events only, never by a per-tick scan. A feeder never serves one animal only.
-- **Sensor offset:** offset every sensor start by entity id, for example `scanRate(e -> base + (e.getId() & 15))`.
+- **Sensor offset:** phase each sensor's first due time by entity id, counted from the game time of its first tick. After that it keeps its normal period and its scan predicate. `scanRate` sets the period, not the start, so it cannot do this. Do not gate with `onlyScanIf` on a time modulo: the library moves the next scan time before it tests the predicate, so a sensor that misses its slot never scans.
+  - Test: animals loaded on one tick do not all scan on one tick, and every animal scans within two periods.
 - **Path budget:** a need walk asks for a path only while the per-level counter is under `ai.path_budget_per_tick`. Otherwise it queues for the next tick. Herd paths use the hitbox design's budget split.
   - The counter charges each search by its node limit, not 1 per search (proposal, lead decides, D297). The herd fallback budget does the same.
   - Reason: a Brachiosaurus search costs about 5 ms and a Gallimimus search 1 to 2 ms. A count of searches does not cap the time.
@@ -4780,7 +4782,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 - **Size:** XL (part A) + L (part B)
 - **Depends on:** part A: F2.1 part A. Part B: F2.4 and part A.
 - **Specs:** design sections 11.9 and 11.10. Part A follows `docs/dinosaur-hitboxes-and-movement-design.md` ("Movement", the planning half of "Anti-clipping and IK", its decisions register) and `docs/superpowers/specs/2026-10-08-herd-movement-redesign.md`.
-- **Touches:** `FenceAwareNavigation`, `FenceAwareNodeEvaluator`, `J/entity/ai/behaviour/social/*` (`HerdMoveControl`, `HerdSpacing`, `HerdBodies`, `BodyFit`, `ClearanceBox`, `TravelOrder`, `LeaderTrail`, `JourneyPolicy`, `LeaderJourney`, `ContextSteering`, `FallbackBudget`, `GroundSupport`, `GroupManager`, `DinoGroup`, `Dominance`, `ChallengeGroupLeader`, `JoinGroup`, `LargeCarnivoreFight`), `Dinosaur` (growth, dimensions, turning, mating), `SetMateFromNearbyDinosaurs`, new `NestBlock`, species config
+- **Touches:** `FenceAwareNavigation`, `FenceAwareNodeEvaluator`, `J/entity/dinosaur/ai/behavior/social/*` (`HerdMoveControl`, `HerdSpacing`, `HerdBodies`, `BodyFit`, `ClearanceBox`, `TravelOrder`, `LeaderTrail`, `JourneyPolicy`, `LeaderJourney`, `ContextSteering`, `FallbackBudget`, `GroundSupport`, `GroupManager`, `DinoGroup`, `Dominance`, `ChallengeGroupLeader`, `JoinGroup`, `LargeCarnivoreFight`), `Dinosaur` (growth, dimensions, turning, mating), `SetMateFromNearbyDinosaurs`, new `NestBlock`, species config
 
 **In game:** large and long dinosaurs walk through gaps, corridors and forests without spinning, wedging or clustering. Herds travel and graze together, packs hunt together, and a calm pair builds a nest and guards its eggs and young.
 
@@ -4882,7 +4884,7 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 Build in this order.
 
 - [ ] Read 26.2 `PathNavigation.followThePath`, `Path.getEntityPosAtNode` and `WalkNodeEvaluator` from the toolchain sources.
-  - The arrival-test defect is a 1.20.1 fact only.
+  - 26.2 has the arrival-test defect too. It depends on body width. Above width 0.75 the margin is (w − floor(w)) ÷ 2. At or below 0.75 it is 0.75 − w ÷ 2. At a whole-number width the aim point lies on the +x and +z edges of a strict window, and both axes must be inside it.
 - [ ] A Gallimimus walks through leaves and does not freeze in a canopy.
   - One per-species block filter (pass, break, solid) for every block reader: `Entity.collide` (mixin), `BodyFit`, the node evaluator, the sweep shortcut, IK.
   - Herd and IK code read block shapes directly, never through `noCollision`.
@@ -4895,6 +4897,7 @@ Build in this order.
 - [ ] In tight ground a dinosaur stops, turns, then walks. In open ground it slows while it turns.
   - A hard turn gate, a soft gate and the anti-orbit guard.
   - No turning on the spot (D346). For every species, the body turn rate falls as ground speed falls. A standing animal turns only while its legs step: its turn clip where it has one, or the walk clip at a slow pace. It never spins with still legs.
+  - Drive a turn from the server's turn intent, not from the stepping gait. `MovementGait` picks idle below moving speed, so an animal held at a wall has no stepping gait to wait for. It must still be able to turn.
 - [ ] A stuck ladder that changes the path.
   - Its last rung snaps to a clear spot, also with a player near.
 - [ ] Leaves pass or break per species config.
@@ -4908,10 +4911,11 @@ Build in this order.
   - Tight spacing in corridors and big herds.
   - The trail grows with the single-file column. Animals past the trail tail follow the animal ahead.
 - [ ] Corner clearance as a soft path cost.
+  - GameTest with a species whose spine reach is above 2 blocks. Case 1: two routes to one goal, and the shorter one has the tighter turn; the leader takes the roomier turn. Case 2: one route only, with a legal tight turn; the leader takes it and arrives.
   - A spine danger term in follower steering.
 - [ ] An adult Brachiosaurus (movement box 3.68 × 8.87) stays in open ground.
   - At most one large-species path per herd per tick.
-  - Its node volume is 144 cell reads, about 5 ms per path (estimate).
+  - Its footprint is 4 × 9 × 4 = 144 positions for each uncached node classification. About 5 ms per path (estimate; BH.1 measures it).
 - [ ] `FallbackBudget` tolerates gaps between asks.
   - Stall thresholds above 20 ticks, or scaled by elapsed time (`FallbackBudget.java:30`).
 - [ ] Less garbage per herd tick.
@@ -4954,6 +4958,7 @@ Build in this order.
   - A move of 2 blocks resets both.
   - At 60 counted ticks the animal is stuck if trying ≥ a third of the window.
   - A block by mates is waiting. Stuck starts the first ladder rung.
+  - Two detectors exist. `ProgressMonitor` (40 ticks, 0.5 block) owns one change: a steering follower asks for a herd fallback path. The detector of this item owns the other: an animal starts the first ladder rung. Episode logs for both are test-only or debug-gated.
 - [ ] A rung tests each of the 8 directions once, up to 8 steps, for the longest run where the body fits with ground within 2 blocks below (D387).
   - Between equal runs it picks one at random, so it does not try the same lane again.
   - It skips a run over fire, cactus, honey, powder snow or another block with a negative path cost.
@@ -5140,6 +5145,8 @@ GameTests on both loaders, in common code.
 - A stuck animal reaches the snap rung and continues.
 - A stuck Velociraptor with two equal lanes, one over a cactus row, never takes the cactus lane. Over 10 stuck episodes in an open pen, it does not take the same lane every time.
 - An adult T. rex beside a wall and an adult Brachiosaurus in a 4-wide doorway each find a path on the first search.
+- A path fits the body, proved by the walk. In the canopy, 2-wide corridor, 4-wide doorway and slab-path fixtures, the animal reaches the goal inside the time limit. In a gap narrower than the species' movement box, the search gives no path through the gap and the animal does not enter it. On every tick of every walk, the test compares the animal's bounding box with the fixture's known solid blocks and fails on an overlap. The verdict never calls `BodyFit` or the node evaluator.
+- The herd and need-walk tests count every path search attempt per tick: the leader's, failed ones and second attempts. The counter is off outside tests. Attempts per tick stay at or under the budget. A request that the budget refuses stays queued and gets its search later. A search that fails because the target is unreachable is reported apart from a budget refusal.
 - A Gallimimus standing in a cactus patch walks out of it.
 - A Triceratops climbs a slab path one slab at a time and does not stall.
 - A far member with gaps of up to 20 ticks between asks still gets its fallback path.
@@ -5153,6 +5160,7 @@ GameTests on both loaders, in common code.
 - Kill a pack leader: the pack flees to safety, then the two highest-dominance members contest, and one leads.
 - 20 Gallimimus in one paddock (maximum 12) form two herds, each with a leader. Their stress does not rise from crowding.
 - Two herds sent to one spot: members of the two herds step aside for each other, and no member pushes through a member of the other herd.
+- Two herds walk through one gap in opposite directions, and every member of both herds arrives. Run it once with two herds of one species, so the bodies have equal width.
 - A Brachiosaurus search visits no more nodes than its cap.
 - A boxed-in animal fails at most one new search per tick.
 - With the compare switch on, the column cache matches `BodyFit` in the corridor test.
@@ -6718,7 +6726,7 @@ Far dinosaurs think less often. They still walk at full speed, and their needs c
 - A 20-tick sensor sets a band from the nearest player: 0 within 64 blocks, 1 within 128, 2 beyond.
   - An animal leaves a band only a few blocks past its line (proposal, lead decides, D326). An animal near 64 or 128 blocks then does not change band at each check.
 - A target, a threat memory or fence contact sets band 0.
-- Sensors use `scanRate(e -> base + band × base + (id & 15))`.
+- Sensors use the period `base + band × base`. The first due time is phased by entity id (F2.4 sensor offset).
 - Idle behaviours use a `cooldownFor` that grows with the band (100 ticks at band 2, estimate).
 - Open: a simpler alternative rule uses one far distance of 128, factor 4, and a recheck every 100 ticks. The task plan picks one.
 

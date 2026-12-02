@@ -393,7 +393,7 @@ The movement box is the field standard. Alex's Caves sauropods move on 5 × 8 an
 | Herd spacing | Whole scaled model (the capsule) | Yes |
 | Per-species change | A config value can change either choice | — |
 
-Today's herd `ClearanceBox` takes the larger of the hitbox and the model width. For Brachiosaurus and Triceratops, that is about 3.5 blocks, against a 2 × 3 hitbox. It refreshes every 100 ticks (5 s) ([ClearanceBox.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/ClearanceBox.java)). The split replaces that single box.
+Today's herd `ClearanceBox` takes the larger of the hitbox and the model width. For Brachiosaurus and Triceratops, that is about 3.5 blocks, against a 2 × 3 hitbox. It refreshes every 100 ticks (5 s) ([ClearanceBox.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/ClearanceBox.java)). The split replaces that single box.
 
 A box narrower than 1.0 plans with a one-column footprint. That gives the Gallimimus more slack in 2-wide gaps (inference).
 
@@ -469,7 +469,7 @@ True clearance (the largest free square at a tile) finds a path for any agent si
 - Never cancel a rotation in `setYRot`. CustomHitboxLib does this, and its own FAQ warns that it confuses the pathfinder ([CHL FAQ](https://github.com/gawrmonster/CustomHitboxLib/blob/17585f5d8ca9180e98f10485b6d94363d1c4d196/wiki/FAQ.md)).
 - A follower that stops to turn loses its place in its slot. Add hysteresis to slot assignment, or use the soft gate for followers in open ground.
 
-**Today.** `Dinosaur.setYRot` clamps every yaw change to 10°/tick (200°/s). Vanilla `MoveControl` sets forward speed in the same tick that it turns. The `HerdMoveControl` guard sets speed 0 when the box 0.6 blocks ahead does not fit. At journey speed, a 90° turn covers 0.77 blocks of arc that no probe tests. The guard fires on that arc at trunks ([HerdMoveControl.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/HerdMoveControl.java)).
+**Today.** `Dinosaur.setYRot` clamps every yaw change to 10°/tick (200°/s). Vanilla `MoveControl` sets forward speed in the same tick that it turns. The `HerdMoveControl` guard sets speed 0 when the box 0.6 blocks ahead does not fit. At journey speed, a 90° turn covers 0.77 blocks of arc that no probe tests. The guard fires on that arc at trunks ([HerdMoveControl.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HerdMoveControl.java)).
 
 **Limit.** Turning in place removes the forward chord, not the tail sweep. An adult Gallimimus that turns about its centre sweeps a radius of about 2.95 blocks. An adult Brachiosaurus sweeps about 11.7 blocks with its tail. The corner test covers that sweep.
 
@@ -488,7 +488,7 @@ True clearance (the largest free square at a tile) finds a path for any agent si
 
 Place the test in `FenceAwareNodeEvaluator` neighbour generation, or in a post-pass over the `Path` in `FenceAwareNavigation.createPath`. Read blocks through `BodyFit`, the one herd block reader in the [herd-movement redesign spec](../docs/superpowers/specs/2026-10-08-herd-movement-redesign.md). The cost is O(r²) column reads per sharp node. Few nodes are sharp, so this is cheap next to A* (estimate).
 
-**Follower spine danger term.** Followers use context steering, not the planner. `HerdMoveControl.evaluate` probes only the clearance box at 1, 2 and 3 blocks ahead ([HerdMoveControl.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/HerdMoveControl.java), L742-828). So the design adds one danger term:
+**Follower spine danger term.** Followers use context steering, not the planner. `HerdMoveControl.evaluate` probes only the clearance box at 1, 2 and 3 blocks ahead ([HerdMoveControl.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HerdMoveControl.java), L742-828). So the design adds one danger term:
 
 1. Take the previous heading and the 4 deep-probed headings.
 2. For each heading, compute the head cell and the tail-tip cell after a turn to that heading.
@@ -587,7 +587,7 @@ One per-species `BlockFilter` answers pass, break or solid for each block state.
 | # | Code path | Use |
 |---|---|---|
 | 1 | `Entity.collide` | One mixin on both loaders |
-| 2 | `BodyFit` | Fit, stand, ground and side-room tests ([BodyFit.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/BodyFit.java)) |
+| 2 | `BodyFit` | Fit, stand, ground and side-room tests ([BodyFit.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/BodyFit.java)) |
 | 3 | Node evaluator | Block typing for paths |
 | 4 | Sweep shortcut | The box sweep |
 | 5 | IK bend | The neck and tail bend test |
@@ -1027,7 +1027,7 @@ No-teleport stuck handling is background evidence, not a precedent. Alex's Caves
 - The herd `ClearanceBox` uses the larger of the hitbox and the model width.
 - `FenceAwareNavigation` overrides only `createPathFinder`.
 - The `HerdMoveControl` guard stops the animal when the box 0.6 blocks ahead does not fit.
-- `HerdSpacing` and `HerdBodies` space mates by centre distance ([HerdSpacing.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/HerdSpacing.java), [HerdBodies.java](../common/src/main/java/net/dumbcode/projectnublar/entity/ai/behaviour/social/HerdBodies.java)).
+- `HerdSpacing` and `HerdBodies` space mates by centre distance ([HerdSpacing.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HerdSpacing.java), [HerdBodies.java](../common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/ai/behavior/social/HerdBodies.java)).
 - `BodyFit` reads blocks through `noCollision`.
 - The worktree investigation recorded these values for the Gallimimus at width 1.2 ([playtest2-geometry-investigation.md](../.superpowers/sdd/2026-10-08-herd-movement-redesign/playtest2-geometry-investigation.md)):
   - tolerance 0.6 from `node + 0.5`
