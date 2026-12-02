@@ -45,8 +45,13 @@
             <property name="format" value="^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$"/>
         </module>
         <module name="TypeName"/>
-        <module name="MethodName"/>
-        <module name="MemberName"/>
+        <!-- Mixin members may carry the mod-id prefix form "prefix$name" (projectnublar$collect). -->
+        <module name="MethodName">
+            <property name="format" value="^[a-z][a-zA-Z0-9]*(\$[a-z][a-zA-Z0-9]*)?$"/>
+        </module>
+        <module name="MemberName">
+            <property name="format" value="^[a-z][a-zA-Z0-9]*(\$[a-z][a-zA-Z0-9]*)?$"/>
+        </module>
         <module name="ParameterName"/>
         <module name="LambdaParameterName"/>
         <module name="CatchParameterName"/>
