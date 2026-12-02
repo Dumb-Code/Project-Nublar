@@ -24,7 +24,8 @@ import org.junit.jupiter.api.Test;
  * <p>The classes come from the folder that holds common's own compiled {@link Constants}, not from
  * a loader jar, so the rules see exactly what common compiles. The side and cycle rules are frozen:
  * the violations in the store under {@code src/test/archunit-store} were in the code when the rule
- * was added and do not fail; a new one does.
+ * was added and do not fail; a new one does. A run removes the entries that the code no longer has,
+ * and the smaller store is committed with the change.
  */
 class ArchitectureTest {
     /** Packages meant for client-only code: any package with a segment named {@code client}. */
@@ -51,13 +52,19 @@ class ArchitectureTest {
                         .because(
                                 "common code outside client packages runs on a dedicated server"
                                         + " and on both loaders");
-        FreezingArchRule.freeze(rule).check(COMMON_CLASSES);
+        checkWithAdvice(
+                FreezingArchRule.freeze(rule),
+                "To fix: move the new client or loader use into a client package or behind a"
+                        + " platform service; never re-freeze the store to pass.");
     }
 
     @Test
     void packagesCloseNoNewDependencyCycle() {
         ArchRule rule = classes().should(new PackageCycleCondition("net.dumbcode.projectnublar"));
-        FreezingArchRule.freeze(rule).check(COMMON_CLASSES);
+        checkWithAdvice(
+                FreezingArchRule.freeze(rule),
+                "To fix: remove the new package dependency that closes the cycle; never re-freeze"
+                        + " the store to pass.");
     }
 
     @Test
@@ -78,7 +85,22 @@ class ArchitectureTest {
                                 boolean.class,
                                 ClassLoader.class)
                         .because("docs/java-best-practices.md allows reflection in one class only");
-        rule.check(COMMON_CLASSES);
+        checkWithAdvice(
+                rule,
+                "To fix: replace the new reflection with an interface, an access widener or a Mixin"
+                        + " accessor; never add to the allow-list to pass.");
+    }
+
+    /**
+     * Checks the rule and ends any failure message with one sentence that tells a builder what to
+     * do. The rule's own text stays as it is: a frozen rule's text is its key in the store.
+     */
+    private static void checkWithAdvice(ArchRule rule, String advice) {
+        try {
+            rule.check(COMMON_CLASSES);
+        } catch (AssertionError e) {
+            throw new AssertionError(e.getMessage() + System.lineSeparator() + advice, e);
+        }
     }
 
     /**

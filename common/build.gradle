@@ -49,15 +49,20 @@ test {
     inputs.files(rootProject.file('docs/config-reference.md'), rootProject.file('docs/species-data-reference.md'))
             .withPropertyName('referencePages')
             .withPathSensitivity(PathSensitivity.RELATIVE)
-    // ArchitectureTest's frozen violations: the ones in today's code, which do not fail. Only a new
-    // one fails. -PrefreezeArchitecture rewrites the store from the current code; commit the result.
+    // ArchitectureTest's frozen violations: the ones in the code when a rule was added, which do not
+    // fail. A new one fails. A normal run removes the entries the code no longer has; commit the
+    // smaller store. -PrefreezeArchitecture rewrites the store from the current code and so accepts
+    // every current violation: only the controller uses it.
     def architectureStore = file('src/test/archunit-store')
     inputs.files(fileTree(architectureStore)).withPropertyName('architectureStore').withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty 'archunit.freeze.store.default.path', architectureStore.absolutePath
     def refreeze = providers.gradleProperty('refreezeArchitecture').present
     systemProperty 'archunit.freeze.store.default.allowStoreCreation', refreeze
-    systemProperty 'archunit.freeze.store.default.allowStoreUpdate', refreeze
+    systemProperty 'archunit.freeze.store.default.allowStoreUpdate', true
     systemProperty 'archunit.freeze.refreeze', refreeze
+    if (refreeze) {
+        doFirst { logger.warn('WARNING: -PrefreezeArchitecture: re-freezing accepts every current violation; controller only.') }
+    }
     // CI evidence: print one count line per run, and fail when the run finds no test.
     afterSuite { desc, result ->
         if (!desc.parent) {
