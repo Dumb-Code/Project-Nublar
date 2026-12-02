@@ -209,6 +209,9 @@ common/src/main/resources/data/projectnublar/structure/herd_forest.nbt
 common/src/main/resources/data/projectnublar/structure/herd_lowgap.nbt
 common/src/main/resources/data/projectnublar/structure/herd_shore.nbt
 common/src/main/resources/data/projectnublar/structure/herd_track.nbt
+common/src/test/archunit-store/04890557-ed3f-458c-aea2-9a387ce68442
+common/src/test/archunit-store/49e7ef4c-20c0-47e3-84c7-d6896686f686
+common/src/test/archunit-store/stored.rules
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestScreenshots.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ClientGameTestSelection.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DnaLabelClientGameTest.java
@@ -268,5 +271,7 @@ fabric/src/main/resources/templates/m0_lab_sequencer.png
 fabric/src/main/resources/templates/m0_lab_sequencer_synthesis.png
 fabric/src/main/resources/templates/m0_lab_sequencer_synthesis_output.png
 fabric/src/main/resources/templates/m0_lab_sequencer_title_row.png
+gradle/quality/checkstyle.xml
+gradle/quality/format-baseline.txt
 neoforge/src/main/java/net/dumbcode/projectnublar/datagen/ModGameTestProvider.java
 neoforge/src/main/java/net/dumbcode/projectnublar/event/FossilPickupGameTest.java
