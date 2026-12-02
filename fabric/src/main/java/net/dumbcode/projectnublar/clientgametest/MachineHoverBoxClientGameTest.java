@@ -83,7 +83,7 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
 
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
         context.waitFor(client -> hasText(extract(client),
-                Component.translatable(MachineIssue.NO_POWER.translationKey()).getString()), 20);
+                Component.translatable(MachineIssue.NO_POWER.translationKey()).getString()), MachineBlockEntity.POWER_STALL_GRACE_TICKS + 20);
         context.runOnClient(client -> checkFrame(client, extractHud(client)));
         fixture.capture("f110_p06_no_power");
 
