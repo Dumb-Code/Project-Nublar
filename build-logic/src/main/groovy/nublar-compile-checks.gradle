@@ -18,6 +18,8 @@ plugins {
 
 dependencies {
     errorprone 'com.google.errorprone:error_prone_core:2.53.0'
+    // NullAway reads the JSpecify annotations that Minecraft 26.2 already puts on the compile classpath.
+    errorprone 'com.uber.nullaway:nullaway:0.14.4'
 }
 
 def promotedToError = [
@@ -55,5 +57,15 @@ tasks.withType(JavaCompile).configureEach {
         excludedPaths = '.*[/\\\\]build[/\\\\]generated[/\\\\].*'
         promotedToError.each { error(it) }
         demotedToWarning.each { warn(it) }
+        // NullAway checks only packages marked @NullMarked in their package-info.java (today:
+        // machine.layout). Off for test compiles: a test shares its package, and so its marking,
+        // with the code under test, but tests handle nulls on purpose.
+        if (name == 'compileTestJava') {
+            disable('NullAway')
+        } else {
+            error('NullAway')
+        }
+        option('NullAway:OnlyNullMarked', 'true')
+        option('NullAway:JSpecifyMode', 'true')
     }
 }
