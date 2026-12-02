@@ -19,6 +19,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.gui.TiledBlitRenderState;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -63,9 +65,10 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
         ClientGameTestContext context = fixture.context;
         context.getInput().lookAt(Fixture.MASTER.above());
         context.waitFor(client -> isLookingAtTop(client)
-                && Fixture.machine(client.level, Fixture.MASTER).isActive());
+                && Fixture.machine(client.level, Fixture.MASTER).isActive(), 20);
         context.runOnClient(MachineHoverBoxClientGameTest::checkDelay);
-        context.waitTicks(6);
+        context.waitFor(client -> GuiProbe.text(extractHud(client)).stream()
+                .anyMatch(text -> text.value().matches("Working [1-9][0-9]? %")), 20);
         context.runOnClient(client -> {
             GuiRenderState state = checkFrame(client, extractHud(client));
             String chip = Component.translatable(
@@ -80,7 +83,7 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
 
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
         context.waitFor(client -> hasText(extract(client),
-                Component.translatable(MachineIssue.NO_POWER.translationKey()).getString()), 80);
+                Component.translatable(MachineIssue.NO_POWER.translationKey()).getString()), 20);
         context.runOnClient(client -> checkFrame(client, extractHud(client)));
         fixture.capture("f110_p06_no_power");
 
@@ -115,18 +118,38 @@ public final class MachineHoverBoxClientGameTest implements FabricClientGameTest
     }
 
     private static GuiRenderState checkFrame(Minecraft client, GuiRenderState state) {
-        require(isLookingAtTop(client)
-                        && GuiProbe.blits(client, state, MachineSprites.HOVER_BOX).size() >= 9
-                        && hasText(state, Fixture.machine(client.level, Fixture.MASTER)
-                                .getDisplayName().getString()),
-                "The HUD did not draw the named machine in the nine-sliced hover frame");
+        require(isLookingAtTop(client), "The crosshair left the upper machine cell");
+        int corners = GuiProbe.blits(client, state, MachineSprites.HOVER_BOX).size();
+        int tiled = tiledFramePieces(client, state);
+        require(corners == 4 && tiled == 5,
+                "Expected four hover frame corners and five tiled pieces, found "
+                        + corners + " corners and " + tiled + " tiled pieces");
+        String name = Fixture.machine(client.level, Fixture.MASTER).getDisplayName().getString();
+        require(hasText(state, name), "The hover frame is missing the machine name " + name);
         return state;
+    }
+
+    // With this sprite's tiled interior, 26.2 submits the four edges and centre separately
+    // from the ordinary atlas blits that draw the corners.
+    private static int tiledFramePieces(Minecraft client, GuiRenderState state) {
+        var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        var sprite = atlas.getSprite(MachineSprites.HOVER_BOX);
+        int[] count = {0};
+        state.forEachElement(element -> {
+            if (element instanceof TiledBlitRenderState tile
+                    && tile.textureSetup().texure0() == atlas.getTextureView()
+                    && tile.u0() >= sprite.getU0() && tile.u1() <= sprite.getU1()
+                    && tile.v0() >= sprite.getV0() && tile.v1() <= sprite.getV1()) {
+                count[0]++;
+            }
+        }, GuiRenderState.TraverseRange.ALL);
+        return count[0];
     }
 
     private static void checkHidden(Minecraft client) {
         GuiRenderState state = extract(client);
         require(!GuiProbe.hasSprite(client, state, MachineSprites.HOVER_BOX)
-                        && GuiProbe.text(state).isEmpty(),
+                        && tiledFramePieces(client, state) == 0 && GuiProbe.text(state).isEmpty(),
                 "The hover box drew during the look delay or while switched off");
     }
 
