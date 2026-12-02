@@ -768,10 +768,11 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 
 #### Not in Beta
 
-- Terracotta host, trace and generic fossils, the generic "unidentified" fossil piece, rock strata by age.
-- Nest-site sediment, nest fossils, trackways and petrified logs.
+- Terracotta host, trace and generic fossils, the generic "unidentified" fossil piece (section 11.13, Unassigned backlog).
+- Rock strata by age. Each species' depth band places its fossils instead (D138).
+- Nest-site sediment, nest fossils, trackways and petrified logs (Unassigned backlog).
 - Skeleton exhibits. A jacket step. The drill extractor.
-- Amber that drops a plant sample.
+- Amber that drops a plant sample (Unassigned backlog). It needs the R01 plants.
 - One species per amber deposit.
 - The Identification Tag.
 
@@ -1015,7 +1016,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 #### Not in Beta
 
 - Syringes on dinosaurs, remains, egg samples, raw meat (F2.7).
-- Sea lamprey ore as a marine source.
+- Sea lamprey ore as a marine source (Unassigned backlog). Beta has no sea species.
 - The Identification Tag. Sequencing identifies amber DNA (F1.1, F1.4).
 
 #### Scope
@@ -1079,8 +1080,8 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 #### Not in Beta
 
-- A mixed queue, parallel upgrades, a refined-processing upgrade.
-- Dust or water particles.
+- A mixed queue, parallel upgrades, a refined-processing upgrade. The Processor and its upgrades are in Beta, but section 11.4 picks no mixed queue, no parallel-run upgrade and not the design doc's refined-processing upgrade.
+- Dust or water particles. No design source asks for them, and the Processor has no working animation (D95).
 - A netherite Processor tank.
 
 #### Parts and building
@@ -1458,9 +1459,9 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 #### Not in Beta
 
 - The machine tabs (F1.10). Disease risk. Hybrids. Special-gene effects (F2.7). Skin rendering (F2.2).
-- Gene JSON. Gene definitions stay a Java registry in Beta. Data-pack gene editing comes after Beta.
+- Gene JSON. Gene definitions stay a Java registry in Beta. Data-pack gene editing comes after Beta (D30, Unassigned backlog).
 - Size-linked stats: a bigger animal does not also hit harder or get more health from its size. The size gene keeps its own D45 trade-off (slower, hungrier). Each gene has its own effect.
-- Mutation in the Sequencer.
+- Mutation in the Sequencer (Unassigned backlog).
 
 #### In scope: thresholds and edit rules
 
@@ -1724,7 +1725,7 @@ F1.6 is the Synthesis tab of the Sequencer: it turns a bird-embryo syringe and f
 
 #### Not in Beta
 
-- A sped-up synthesis animation on the model (an idea only in the spec).
+- A sped-up synthesis animation on the model (an idea only in the spec). No such clip exists.
 - The video's artificial egg and crafting step.
 
 #### In scope: screen and flow
@@ -2046,7 +2047,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 
 #### Not in Beta
 
-- A bedding block that speeds a natural hatch (deferred).
+- A bedding block that speeds a natural hatch (Unassigned backlog).
 - Light that warms an egg outside an Incubator.
 - A failed run that spawns a hostile mob.
 - A temperature slider for the male chance.
@@ -2317,7 +2318,7 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 #### Not in Beta
 
-- Natural nests that speed a hatch (F2.5 deferred items).
+- A nest bonus that speeds a hatch (Unassigned backlog). Nests are in Beta (F2.5), and a nest egg hatches after the fixed D247 wait.
 - An owner on a hatch without sneaking.
 - False eggs.
 
@@ -2725,7 +2726,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - Rotational power, wire loss, path search, transformer limits.
 - Exploding generators, a battery block, a power meter block.
 - Comparator output.
-- A generator thunderstorm failure.
+- A generator thunderstorm failure (Candidates). A generator trips only on overload (D242).
 - The Large Generator and pylons (F3.2).
 - Machine draw values (each machine package sets its own draw inside the budget of this package).
 
@@ -2867,7 +2868,8 @@ F1.12 makes every lab item craftable in survival from vanilla materials, adds th
 
 #### Not in Beta
 
-- Park items (F3.4), lysine (F2.7), feeders (F3.3), vehicles (F4.2). Their own packages own them.
+- Park items (F3.4), feeders (F3.3), vehicles (F4.2). Their own packages own them.
+- Lysine. It comes from food only, so it has no recipe (D170).
 
 #### Recipe table rules
 
@@ -3241,8 +3243,8 @@ Spec F2.0 "How genes change behaviour".
 - Enclosure space and block comfort as stress inputs.
 - Overcrowding stress. A group above its maximum splits instead.
 - Scent trails.
-- Look-around clips on the second controller (D14).
-- Shelter search before sleep.
+- A second animation controller for look-around clips. Look-around is in Beta: the head looks in code, and head clips play through a Nublar bone updater (D333, D341).
+- A search for shelter before sleep. Sleep is in Beta: an animal sleeps where it is, and at night herd members leave their slots, spread out and lie down where the herd stops (herd decision 28).
 
 #### Config (defaults)
 
@@ -3384,9 +3386,9 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 #### Not in Beta
 
-- A live tuning command for scale and eye height.
-- Baby health on a square-root curve.
-- A leader stat bonus.
+- A live tuning command for scale and eye height. It would only help tune sizes, and the size targets are set (D11). Species data reloads with /reload.
+- Baby health on a square-root curve. A young animal's health and stats still grow with age in Beta (section 11.9); only the square-root curve is out.
+- A leader stat bonus: the leader gets no extra health, damage or speed. In Beta, dominance only decides which animal leads (F2.5 part B).
 - Hand-authored hitbox lists per pose. This is the fallback if the bake slips.
 
 #### Scope, part A: core
@@ -3880,7 +3882,7 @@ F2.3 gives each species its own clips, sounds and visual effects, with no borrow
 - The `tranqed` clip (F4.3).
 - The crouch before a pounce (D53). In Beta, raptors leap with the `pounce` clip. The Art list row "Crouch-then-leap" is the only place this waits. No code until that clip exists.
 - A play clip. Play uses the run clip and the Velociraptor pounce.
-- Turn lean (D337): a damped spring rolls the body by turn rate times speed, before the leg IK. It can come after Beta, once the leg IK works on its own.
+- Turn lean (D337): a damped spring rolls the body by turn rate times speed, before the leg IK. It can come after Beta, once the leg IK works on its own (Unassigned backlog).
 
 #### Scope: clips
 
@@ -4379,7 +4381,7 @@ F2.4 gives each dinosaur hunger, thirst, stamina, sleep and stress, makes each n
 
 #### Not in Beta
 
-- A shelter search before sleep. Herd members rest in their slots.
+- A search for shelter before sleep. Sleep is in Beta: an animal sleeps where it is, and at night herd members leave their slots, spread out and lie down where the herd stops (herd decision 28).
 - Enclosure space and block comfort as stress inputs.
 - Fence attacks. Unmet needs never drive them.
 
@@ -4761,10 +4763,10 @@ F2.5 makes dinosaurs move as herds and packs, pick leaders, hunt together, breed
 
 - Turf wars and false eggs. Leave `StartTurfWar` and `LargeCarnivoreFight` disconnected with a note, or remove them.
 - The crouch before a pounce (D53). It waits on the Art list row "Crouch-then-leap" (see F2.3). No code until that clip exists. The JC3 pounce math is then a reference for it.
-- A scriptable breeding pipeline.
+- A scriptable breeding pipeline. Breeding is in Beta (part B) with one fixed rule in code; only a data-driven pipeline is out.
 - Every young rolled at mating.
 - A breeding cap of 4 within 16 blocks. Beta has no breeding cap.
-- Leaves that cost 8 for a desperate animal.
+- Leaves as a path cost of 8 for a desperate animal. In Beta, leaves pass or break by species config (part A), and need does not change that. Herds come first.
 - Mutation from sibling breeding.
 
 #### Boundary between the parts
@@ -5019,7 +5021,7 @@ Build in this order.
 - **Hatch:** a nest egg waits 3 in-game days (72,000 ticks), then shakes 60 s and hatches at `hatch_success`. Lab eggs keep their own rules (F1.9).
 - Nest eggs use the natural egg texture (F1.9).
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
-- A failed nest egg cracks open, drops tissue (a DNA source for the Fossil Processor) and vanishes.
+- A failed nest egg cracks open, drops tissue (a DNA source for the Fossil Processor once F2.7 adds remains) and vanishes.
 
 Clutch size and nest hatch rate:
 
@@ -5148,7 +5150,8 @@ Both loaders.
 - A player near the eggs gets a warning, then an attack from a parent that sees the player.
 - A Velociraptor pack of 3 adults with 2 young counts as 3 for its group size.
 - A stressed pair does not breed. A hurt pair does not breed. A pair with its own young under half grown within 16 blocks does not breed.
-- A laid egg holds the parents' mix. A syringe sample of the egg reads it before the hatch.
+- A laid egg holds the parents' mix: a GameTest reads the genome the egg stores. F2.7 adds the syringe sample of the egg and tests it.
+- A failed nest egg cracks open, drops tissue and vanishes (D255).
 - With the Breeding Wand, two adult T. rex mate within 300 ticks. The wand refuses two species. With the Birthing Wand, a female lays at once.
 - A young keeps its parent UUIDs after a reload.
 - A mob hits a juvenile Velociraptor. An adult within 8 blocks attacks that mob within 10 ticks. With no event, no adult runs the guard search.
@@ -5187,7 +5190,7 @@ F2.6 decides how a dinosaur notices a player, how it warns before an attack, and
 
 - Scent and scent trails. No scent config keys.
 - Home territory. Personal space replaces `territory_radius` and `Mob.restrictTo` (both removed).
-- Taming by stun and calming food.
+- Taming by stun and calming food. Taming is in Beta: a player tames a calm animal (section 11.10). Stun waits on the guns (D08).
 - Movement-based vision.
 
 #### Scope owned elsewhere
@@ -5406,8 +5409,8 @@ F2.7 makes all seven special genes, the diet genes and the quirks work, and lets
 
 - Hybrids and disease.
 - The scent gene, because Beta has no scent.
-- Coprolites as a DNA source.
-- Sea lamprey ore.
+- Coprolites as a DNA source (Unassigned backlog).
+- Sea lamprey ore (Unassigned backlog).
 - The Lysine Pills item.
 - The cocoa allergy quirk.
 
@@ -5498,6 +5501,8 @@ See Art list → each species (bioluminescence glow masks, quirk sounds where th
 - The command grants a gene that a survival player cannot otherwise get.
 - A bioluminescent animal that walks in view causes no chunk-section rebuilds.
 - Each living source makes DNA that the Sequencer accepts.
+- A syringe sample of a laid nest egg reads the parents' mix before the hatch, and the egg still hatches (D03, D71).
+- The tissue from a failed nest egg (F2.5) gives DNA in the Fossil Processor at the remains yield (D04, D255).
 - Unit tests on the yield ranges.
 - A tube from the raw meat of an edited animal carries its genome. A tube from cooked meat carries the species only.
 
@@ -5556,7 +5561,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - The film's four fence kinds and wire spacings. Parity picks two heights.
 - Shock that follows the grid (T3).
 - Forced chunk loading.
-- Reinforced blocks, a laser tripwire alarm, iron-tier block breaking.
+- Reinforced blocks, a laser tripwire alarm, iron-tier block breaking. Dinosaurs cannot break vanilla walls (D35), and only the parity fence rules apply.
 
 #### 1.12.2 parity baseline
 
@@ -5933,7 +5938,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - No generator gives a comparator signal.
 - A line draws between two connected pylons on both clients and stays visible while its span is on screen.
 - Each generator state plays its own sound event.
-- Each recipe row crafts in survival.
+- The recipe rows craft in survival: F3.4 tests it, because F3.4 adds them after this package.
 
 #### Today in the code
 
@@ -5961,7 +5966,7 @@ F3.3 adds seven in-ground feeders that hoppers can stock and that open on a time
 
 - The Fish Feeder. A "Dino Feed" item.
 - Comparator output.
-- An "any item" filter slot. A POI type for feeders. An experience-orb magnet.
+- An "any item" filter slot. A POI type for feeders. An experience-orb magnet: a query every tick costs too much.
 - Nutrient values in a NeoForge-only data map.
 - Real shaft blocks or digging.
 - Release of bait on hunger or on a redstone pulse.
@@ -6193,6 +6198,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 
 - Unit test: every registered item in the creative tabs (lab and park) has a recipe or a creative-only mark.
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
+- The Large Generator, pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
 
 ---
@@ -6229,13 +6235,13 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 
 #### Not in Beta
 
-- Paleo-Illagers in raids and patrols.
-- Dialogue NPCs.
+- Paleo-Illagers in raids and patrols (Candidates). Paleo-Illagers are in Beta, but only as digsite guards (section 11.3).
+- Dialogue NPCs. A trade screen covers Beta.
 - A new workstation block.
 - A flat-site grid test. "One per N chunks" placement.
 - A worldgen switch for digsites. Only the breeding switch ships.
 - Paleobotanists (Release 1).
-- Design wishes that section 11.3 does not select (the lead assigns them): librarians selling maps, Nitwits at digsites, trailer houses, Hatchery and Paleobotany Lab structures.
+- Design wishes that section 11.3 does not select: librarians selling maps, Nitwits at digsites, trailer houses, Hatchery and Paleobotany Lab structures (Unassigned backlog).
 - A neutrality item and the "ancient plight".
 
 #### Scope: Digsite structures
@@ -6357,12 +6363,12 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
 #### Not in Beta
 
 - Gyrosphere, monorail, aircraft, boats.
-- Schedules beyond a loop. Track junctions. A timed Tour Station.
-- Vehicle health, wrecks and repair (a later release). Visible damage stages, self-healing dents, breakdown after 160 ticks in water.
+- Schedules beyond a loop, and track junctions: a tour is one closed loop in Beta. A timed Tour Station (D25).
+- Vehicle health, wrecks and repair (D206, Unassigned backlog). Visible damage stages, self-healing dents, breakdown after 160 ticks in water.
 - Fuel.
 - Abstract tour data.
 - Per-box hitbox entities, custom collision, boost pads, upgrades, physics bodies.
-- Camera distance keys. Breaking leaves and vines.
+- Camera distance keys: they need a NeoForge-only camera event. Breaking leaves and vines: section 11.12 does not ask for it.
 
 #### Scope: Assembly
 
@@ -6690,7 +6696,7 @@ Each fast path has three switches. They apply to the part index, the column cach
 #### Out of scope
 
 - Pathfinding on a thread pool. Measure first.
-- One random block per second for slow world jobs.
+- One random block per second for slow world jobs (Unassigned backlog, if an R01 plant spreads).
 - A presized visited-block set through a mixin, unless the Brachiosaurus test on 26.2 shows lag.
 
 #### Produces, art and config
@@ -6804,7 +6810,7 @@ R02 adds the four Release 1 species.
 - Species: Compsognathus, Microceratus, Parasaurolophus, Mosasaurus.
 - Each species needs:
   - A stat card from the lead, or interim values with a basis.
-  - A species JSON and a fossil set.
+  - A species JSON. Its fossil set and digsite entries are in R03.
   - A model and its full clip list (F2.3 rule).
   - Complete skin sets per gender, and its own sounds.
   - Diet, prey preferences and AI particulars.
@@ -6841,45 +6847,55 @@ R03 adds the world data for the new species and the water systems that the Mosas
 
 ### Unassigned backlog
 
-These items are not in Beta (section 11.13) and not in Release 1. The lead assigns each one.
+These items are not in Beta and not in Release 1. Section 11.13, a register row or a package's "Not in Beta" list puts each one here. The lead assigns each one.
 
 - Pteranodon (the Release Plan says Release 2).
   - Once its clips exist (idle, walk, takeoff, flap, soar, land, dive, fall, air death), study JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392).
   - A second reference then is the flight stamina of Ice and Fire CE: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - The tablet, the DNA server, hybrids, false eggs.
 - Gates, the overhanging fence, backup generators.
-- Trace and generic fossils, terracotta host stone, the drill extractor.
+- Trace and generic fossils (trackways included), terracotta host stone, the drill extractor. Nest-site sediment and nest fossils.
+- Petrified logs in the ground and a petrified forest. R01 has only the petrified tree blocks.
+- Amber that drops a plant sample. It needs the R01 plants.
+- Sea lamprey ore as a marine DNA source. It needs the R02 sea species.
+- A bedding block, or a nest bonus, that speeds a hatch. Nests themselves are in Beta (F2.5).
 - Turf wars, movement-based vision.
 - The "Dino Feed" item, coprolites. The Fish Feeder moved to R03.
 - The mod's own frog and goat and other non-dinosaur animals.
-- Aircraft, boats, gyrosphere, monorail.
+- Aircraft (with the helicopters), boats, gyrosphere, monorail, the FMTV truck and trailer.
+- Vehicle health, wrecks and repair (D206).
 - The enclosure marker and park signs.
+- Control-room alarms, security cameras and the status board (D28).
 - Diseases and treatment.
 - The skeletal builder and skeleton exhibits.
 - JEI or similar recipe integration, a guide book, the tracking beacon.
-- Gene mutation and sibling-breeding mutation.
+- Gene mutation in the Sequencer and sibling-breeding mutation.
+- Gene editing by data pack (D30).
+- Turn lean, once the F2.1 leg IK works on its own (D337).
+- Digsite wishes that section 11.3 does not select: librarians that sell maps, Nitwits at digsites, trailer houses, Hatchery and Paleobotany Lab structures.
+- One random block per second for slow world jobs, if an R01 plant spreads.
 
 #### Candidates (not decided)
 
 Security and power:
 
-- Security cameras with "no signal" in unloaded areas.
 - A CCTV wall with 2 to 5 s snapshots.
 - Keycards for lab doors, after gates.
 - A battery block, a power meter block.
-- A storm that makes fences flicker.
+- A storm that makes fences flicker, or that makes a generator fail.
 - Control-room redstone channels.
 
 Tours and tools:
 
 - A timed Tour Station, dormant tours as data.
 - A ranger voice radio.
-- Ponder tutorials or a guide book, Create integration.
+- Ponder tutorials, Create integration.
 
 World and lab:
 
 - Bugs, plankton and krill for insect and filter feeders.
 - Rare ruins with ready-made DNA.
+- Paleo-Illagers in raids and patrols.
 - Park decoration sets: concrete, reinforced stone, glass, signs, murals.
 - A live-bearer machine with four nutrient bars.
 - Rail speed tiers by block.
@@ -7222,7 +7238,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D75 | F4.2 | Does a moving vehicle hurt the mobs and players that it hits? | Answered 2026-10-12 (lead, M4 pass, asker's reading: the lead picked both options): a slow vehicle pushes mobs and players aside with no damage. A fast vehicle hurts what it hits, scaled by speed. The speed threshold is a config value | Answered |
 | D76 | Overview | Which species should a new player clone first? No rule makes one easier to reach or to keep. | Answered 2026-10-12 (lead, follow-up pass): no first-species rule | Answered |
 | D77 | Overview | What is the long-term goal after the park runs (stage 6)? Section 11 has no endgame, park rating or milestone. | Answered 2026-10-12 (lead, follow-up pass): no endgame in Beta. Beta is a sandbox | Answered |
-| D78 | F1.12, F3.4, every package with recipe rows | Which vanilla materials gate each machine, part and upgrade? See "Recipes and progression gates", including its nine gaps. | Answered 2026-10-12 (lead): all nine gaps. Answered 2026-10-13 (lead, final pass): the lead approved Claude's recipe draft with changes. Lab a third cheaper (about 45 iron value and 4 gold). Upgrades crafted fresh. Feeders build on the one below. Copper for wiring. Blaze powder in the Hot Bulb. Nether quartz in the SSD and the Leveling Sensor. Netherite only in the Sequencer tank. Test tubes 3 and Identification Tag 1 per craft. The recipe book unlocks lab parts on the first fossil or amber. Grids: "Recipes and progression gates" | Answered |
+| D78 | F1.12, F3.4, every package with recipe rows | Which vanilla materials gate each machine, part and upgrade? See "Recipes and progression gates", including its nine gaps. | Answered 2026-10-12 (lead): all nine gaps. Answered 2026-10-13 (lead, final pass): the lead approved Claude's recipe draft with changes. Lab a third cheaper (about 45 iron value and 4 gold). Upgrades crafted fresh. Feeders build on the one below. Copper for wiring. Blaze powder in the Hot Bulb. Nether quartz in the SSD and the Leveling Sensor. Netherite only in the Sequencer tank. Test tubes 3 per craft. (The Identification Tag row is void: D83 removed the tag.) The recipe book unlocks lab parts on the first fossil or amber. Grids: "Recipes and progression gates" | Answered |
 | D79 | M0.B00, F1.9, F2.5 | Clutch and hatch success for five species. Section 11.16 sets no value for Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus and Gallimimus. | Answered 2026-10-13 (lead, final pass): clutch and nest hatch rate per species. T. rex: 12 to 24 at 6 %. Velociraptor: 8 to 13 at 25 %. Dilophosaurus: 12 to 24 at 16 %. Gallimimus: 15 to 30 at 15 %. Triceratops: 15 to 25 at 11 %. Brachiosaurus: 15 to 30 at 6 %. The lead raised each drafted rate by × 1.25. The T. rex card gives 5 %, and the lead accepted 6 % on 2026-10-13 (Z-8). Config values, tuned in playtest | Answered |
 
 **Design alternatives.** The entity survey lists 16 design alternatives in its section "Gameplay loops, pacing and design alternatives". They are options for the lead. None is decided, and none changes a decision above.
@@ -7933,3 +7949,4 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 - **2026-11-30 (lead answers to the M0.B00, F1.1 and F1.10 plans):** D435 to D464, and new answers in D84, D414 and D423. M0.B00: an animal saves the day's hunger and thirst times and its days without food and water, and a starved animal stays dead. F1.1: every species has a pelvis, with the T. rex art as a placeholder; no T. rex tooth in Beta; agents make the Poor look, the amber layer and the pouch sprite; a bundle-style pouch click; pouch stacks by biome group; start values for ore rarity and vein size; a tag for biomes with no fossils; a region test of our own and no C2ME test. F1.10: the status bar meaning, the tab row and the far tab, agent-made power icons and frames, the fault order, no screen on an unfinished machine, vanilla fault smoke, an unbound status key and no shared sounds. F1.3, F1.4, F1.7 and F1.8 test the powered glow. M3 gate: the Processor bar check on a real client. BH.1: two small code faults.
 - **2026-11-30 (open M1 decisions):** D465 and later. M0.B00 gets two more fixes: Fabric load conditions and one death message. Missed dawns count one day, and old hunger times drop. F4.1 sets the digsite deposit size. Part-placed and upgrade-installed sounds move to each machine. F1.3 adds the species icons. BH.1 has no optimization-mod matrix. An artist's Poor file replaces the agent's. Agents make the four machine dark textures. A far tab sits 3 px lower. The power symbol is on the status panel only. F3.1 removes the wire diagonal line. A herd closes up on arrival. The Egg Printer screen keeps its marks. The Poor fossil look is the Common bone broken in two. The fossil pouch screen has a leather strap-banner look. Old fossil ore in pre-M1 worlds is lost (D482). Agents make each machine's glow mask with its dark texture (D483).
 - **2026-12-02 (deferred-items review fixes):** The M2 tests need no F3.3 feeder: the Gallimimus healthy-state paddock grazes, and the shared herbivore feeder test is in F3.3 only. The raptor crouch waits on its Art list row only (D53). F2.6 adds herd decision 32: a herd moves off and waits while its leader fights. The herd water trip, herd meals and the D36 detour cover the leader's detour. A Gallimimus gives no warning and plays its alarm call as it flees (D218, D230). Size-linked stats name the out part. The Art list shows the Fish Feeder model and textures that exist.
+- **2026-12-02 (deferred-items tidy-up):** Items that waited for "later" with no home are on the Unassigned list or the Candidates: vehicle damage (D206), gene data packs (D30), turn lean (D337), control-room alarms (D28), nest fossils, petrified logs and forest, plant amber, sea lamprey ore, nest hatch speed-ups, the four digsite wishes, helicopters and the FMTV truck, storm generator failure and Paleo-Illager raids. The "Not in Beta" lines that had no reason now give one. The egg-sample and failed-egg tissue tests move to F2.7, and the Large Generator recipe test to F3.4. R03 owns the Release 1 fossil sets. Old pointers are fixed: look-around (D333, D341), lysine (D170), the D78 tag row (D83), the guns art row (Blocked, D08).

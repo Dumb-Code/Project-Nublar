@@ -65,7 +65,7 @@ def cap(text, limit):
 
 def group_of(status, thing):
     s = status.lower()
-    if thing.startswith("Guns"):
+    if thing.startswith("Guns") or s.startswith("blocked"):
         return BLOCKED
     if s.startswith("not in beta"):
         return NOT_BETA

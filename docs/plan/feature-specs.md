@@ -3724,7 +3724,7 @@ F4.1 adds digsites with fossil deposits, paleontologist traders and loot, illage
 - A digsite has a large fossil deposit, paleontologist traders and loot chests.
 - Sites range from abandoned and empty to large excavations with machines. Larger sites are rarer and hold more and bigger veins.
 - Exposed veins show the fossils of the biome's formation. No broken or half-buried structures.
-- Parts: sleeping tents, machine tents, quarries, storage boxes, and exposed bones like the Velociraptor skeleton of the first film. Trailer houses are not in Beta (section 11.3).
+- Parts: sleeping tents, machine tents, quarries, storage boxes, and exposed bones like the Velociraptor skeleton of the first film. Trailer houses are not in Beta: section 11.3 does not select them, and they wait on the Unassigned backlog.
 - A builder of the team makes new digsite structures. The 2020 builds that the board marks as finished are not used.
 - A friendly digsite camp has an iron golem.
 
@@ -3827,7 +3827,7 @@ F4.2 lets the player drive a Jeep Wrangler, and a 1992 Ford Explorer runs park t
 
 - Gyrosphere, monorail, aircraft and boats.
 - The helicopters, the FMTV truck and the truck trailer of the asset repo.
-- Vehicle damage, wrecks and repair. They come in a later release. The hit rules below stay.
+- Vehicle damage, wrecks and repair. They come in a later release (D206, Unassigned backlog). The hit rules below stay.
 - A Tour Station. The player starts each tour by hand.
 - Fuel.
 

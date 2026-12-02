@@ -41,7 +41,7 @@ Nothing blocks the M1 build. No draft, reading or flag waits for you. The full l
 **Decisions that you parked**
 
 1. Guns: which kinds and which models ship (D08). The guns stay blocked until you decide.
-2. Animation speed that follows body size (D14). The plan does not build it. Look-around is now a code head look plus an overlay controller for head clips (D333).
+2. Animation speed that follows body size (D14). The plan does not build it. Look-around is now a code head look, with head clips played through a Nublar bone updater (D333, D341).
 
 **For the artist**
 

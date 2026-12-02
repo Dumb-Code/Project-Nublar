@@ -1667,7 +1667,7 @@ In play on the branch, each chunk has fossils and processing time is the only li
 - An increase of one stat decreases a different stat.
 - The animal can have abnormal behaviour.
 
-Disease is not in Beta. The project lead moved the disease risk and the disease system to a later release.
+Disease is not in Beta. The project lead moved the disease risk and the disease system to the Unassigned backlog of the plan.
 
 **Variation.** Each clone is different, also with no edits. These properties vary:
 
@@ -2529,7 +2529,7 @@ Feeders:
 Vehicles:
 
 - Dye changes the colours of a vehicle (a tint), and the vehicle uses up the dye. A new wrench item changes the variation.
-- Vehicle damage, wrecks and repair wait for a later release. The rules for hits stay: a slow vehicle pushes, and a fast vehicle hurts.
+- Vehicle damage, wrecks and repair wait for a later release (Unassigned backlog of the plan). The rules for hits stay: a slow vehicle pushes, and a fast vehicle hurts.
 - Beta has no Tour Station. The player starts each tour by hand.
 
 **Superseded on 2026-10-13 by the final pass:**
@@ -2589,10 +2589,7 @@ Vehicles:
   - The design document has three kinds: tranquilizer, stun and capture, and lethal.
   - The asset repository has models for 11 guns. It has ammo sprites for a dart, a taser cartridge and a shotgun shell.
   - On a second question with that inventory, the project lead answered "not decided" again.
-- **Animation details.** On 2026-10-06 the project lead answered "not decided" for two items. The plan does not build them (decision D14).
-  - animation speed that follows body size
-  - look-around clips on the second animation controller
-- **Neck reach IK.** It waits until the eating and drinking animations exist. The Gallimimus has neither ([dinosaur-hitboxes-and-movement-design.md](dinosaur-hitboxes-and-movement-design.md)).
+- **Animation speed that follows body size.** On 2026-10-06 the project lead answered "not decided". The plan does not build it (decision D14). Look-around was answered later: the head looks in code, and head clips play through a Nublar bone updater (D333, D341).
 - **The T. rex sounds.** The asset repository question waits for the artist (D91).
 
 The Decisions register in the plan holds every answered item.
