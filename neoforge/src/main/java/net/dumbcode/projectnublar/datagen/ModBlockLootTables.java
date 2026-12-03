@@ -26,8 +26,8 @@ import java.util.stream.Stream;
 
 /**
  * The block loot tables: fossil and amber blocks drop their item with its data, and Fortune adds
- * extra fossils by vanilla's ore formula; the machines, fence posts, feeder and generators drop
- * themselves.
+ * extra fossils by vanilla's ore formula; the machines, fence posts, feeder, generators and the
+ * Power Conduit drop themselves.
  */
 public class ModBlockLootTables extends BlockLootSubProvider {
     protected ModBlockLootTables(HolderLookup.Provider registries) {
@@ -46,7 +46,8 @@ public class ModBlockLootTables extends BlockLootSubProvider {
                         BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST,
                 BlockInit.CARNIVORE_FEEDER_ONE,
                 BlockInit.COAL_GENERATOR,
-                BlockInit.CREATIVE_GENERATOR
+                BlockInit.CREATIVE_GENERATOR,
+                BlockInit.POWER_CONDUIT
                 )
                 .map(DeferredSupplier::get)
                 .forEach(this::dropSelf);

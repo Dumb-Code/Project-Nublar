@@ -1,0 +1,123 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
+import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+/**
+ * The block entity of the GameTest consumer: a {@value #CAPACITY_FE} FE buffer that drains {@value
+ * #DRAW_FE_PER_TICK} FE per tick on the server, a rated draw of {@value #DRAW_FE_PER_TICK} FE per
+ * tick, and a saved {@code powered} flag that the power network sets. The numbers are a
+ * low-security fence post's (backlog F1.11, "Balance"). It saves its energy and the flag.
+ *
+ * <p>It tells the power networks when it loads or leaves ({@link PowerHooks}). It offers nothing to
+ * a loader's energy lookup.
+ *
+ * <p>Game-thread only, as every block entity.
+ */
+public final class TestConsumerBlockEntity extends BlockEntity implements PowerConsumer {
+    /** The buffer size in FE. */
+    public static final int CAPACITY_FE = 350;
+
+    /** The drain and the rated draw in FE per tick. */
+    public static final int DRAW_FE_PER_TICK = 10;
+
+    private static final String ENERGY_TAG = "energy";
+    private static final String POWERED_TAG = "powered";
+
+    private final DefaultEnergyStorage storage = new DefaultEnergyStorage(CAPACITY_FE);
+    private boolean powered;
+
+    /**
+     * Makes the block entity of a consumer block.
+     *
+     * @param pos the block's position
+     * @param state the block's state
+     */
+    public TestConsumerBlockEntity(BlockPos pos, BlockState state) {
+        super(PowerTestInit.CONSUMER_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    /** Drains up to {@link #DRAW_FE_PER_TICK} FE from the buffer; the server ticker. */
+    static void serverTick(
+            Level level, BlockPos pos, BlockState state, TestConsumerBlockEntity consumer) {
+        if (consumer.storage.drain(DRAW_FE_PER_TICK, false) > 0) {
+            consumer.setChanged();
+        }
+    }
+
+    /** Returns the energy in the buffer, in FE. */
+    public int energyFe() {
+        return this.storage.getEnergy();
+    }
+
+    /** Returns the saved {@code powered} flag. */
+    public boolean isPowered() {
+        return this.powered;
+    }
+
+    /**
+     * Sets the {@code powered} flag; the power network calls it.
+     *
+     * @param powered the new flag
+     */
+    public void setPowered(boolean powered) {
+        if (this.powered != powered) {
+            this.powered = powered;
+            setChanged();
+        }
+    }
+
+    @Override
+    public int ratedDrawFePerTick() {
+        return DRAW_FE_PER_TICK;
+    }
+
+    @Override
+    public int roomFe() {
+        return this.storage.getCapacity() - this.storage.getEnergy();
+    }
+
+    @Override
+    public int fill(int amountFe) {
+        int filled = this.storage.fill(amountFe, false);
+        if (filled > 0) {
+            setChanged();
+        }
+        return filled;
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putInt(ENERGY_TAG, this.storage.getEnergy());
+        output.putBoolean(POWERED_TAG, this.powered);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        this.storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, CAPACITY_FE));
+        this.powered = input.getBooleanOr(POWERED_TAG, false);
+    }
+
+    /** Marks the block entity removed and tells the power networks. */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
+    }
+
+    /** Marks the block entity in the level again and tells the power networks. */
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
+    }
+}

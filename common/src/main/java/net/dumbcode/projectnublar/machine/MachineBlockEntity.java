@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.machine.rule.RunCost;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -450,23 +451,48 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Marks the block entity removed (its block broken or its chunk unloaded) and refreshes the
-     * loader's lookups at the part cells ({@code refreshPartLookups}).
+     * Marks the block entity removed (its block broken or its chunk unloaded), refreshes the
+     * loader's lookups at the part cells ({@code refreshPartLookups}) and tells the power networks
+     * ({@code tellPowerNetworks}).
      */
     @Override
     public void setRemoved() {
         super.setRemoved();
         refreshPartLookups();
+        tellPowerNetworks();
     }
 
     /**
-     * Marks the block entity in the level again (its block placed or its chunk loaded) and
-     * refreshes the loader's lookups at the part cells ({@code refreshPartLookups}).
+     * Marks the block entity in the level again (its block placed or its chunk loaded), refreshes
+     * the loader's lookups at the part cells ({@code refreshPartLookups}) and tells the power
+     * networks ({@code tellPowerNetworks}).
      */
     @Override
     public void clearRemoved() {
         super.clearRemoved();
         refreshPartLookups();
+        tellPowerNetworks();
+    }
+
+    /**
+     * On the server: notes the master cell and every part cell at the power networks
+     * ({@link PowerHooks}). A conductor next to any cell has this master as its endpoint, and a
+     * machine can stand across a chunk border, so the cells are noted too: the master may come or
+     * go while a cell in the other chunk stays. The cell positions come from this block entity's
+     * own state; it reads nothing from the world.
+     */
+    private void tellPowerNetworks() {
+        BlockState state = getBlockState();
+        if (!(this.level instanceof ServerLevel serverLevel)
+                || !(state.getBlock() instanceof MachineBlock machine)) {
+            return;
+        }
+        PowerHooks.memberChanged(serverLevel, this.worldPosition);
+        Direction facing = state.getValue(MachineBlock.FACING);
+        for (int cell = 1; cell < this.definition.cellCount(); cell++) {
+            PowerHooks.memberChanged(serverLevel,
+                    machine.cellPos(this.worldPosition, facing, cell));
+        }
     }
 
     /**

@@ -8,6 +8,7 @@ import net.blay09.mods.balm.platform.fluid.DefaultFluidTank;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.blay09.mods.balm.world.EmptyContainer;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -80,6 +81,26 @@ public final class MachinePartBlockEntity extends BlockEntity
                 && !machine.isRemoved()
                 ? machine
                 : null;
+    }
+
+    /**
+     * Marks the block entity removed (its cell broken or its chunk unloaded) and tells the power
+     * networks, which feed the master through any cell ({@link PowerHooks}).
+     */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
+    }
+
+    /**
+     * Marks the block entity in the level again (its cell placed or its chunk loaded) and tells the
+     * power networks ({@link PowerHooks}).
+     */
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
     }
 
     /** Returns the master's container; a container with no slot when no master is loaded. */

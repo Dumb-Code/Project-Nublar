@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.EggPrinterBlock;
 import net.dumbcode.projectnublar.block.ElectricFenceBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
@@ -19,6 +20,7 @@ import net.dumbcode.projectnublar.block.SequencerBlock;
 import net.dumbcode.projectnublar.block.api.fence.EnumConnectionType;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -122,6 +124,14 @@ public class BlockInit {
     public static DeferredSupplier<BlockEntityType<DinosaurFeederBlockEntity>> FEEDER_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("carrnivore_feeder_one",
                     () -> new BlockEntityType<>(DinosaurFeederBlockEntity::new, Set.of(CARNIVORE_FEEDER_ONE.get())));
+
+    /** The Power Conduit (F1.11): the mod's thin cable; it drops itself. */
+    public static final DeferredSupplier<Block> POWER_CONDUIT = registerBlock("power_conduit",
+            properties -> new ConduitBlock(properties.noOcclusion()));
+    /** The Power Conduit's block entity type: no ticker, no save data. */
+    public static final DeferredSupplier<BlockEntityType<ConduitBlockEntity>>
+            POWER_CONDUIT_BLOCK_ENTITY = BLOCK_ENTITIES.register("power_conduit",
+                    () -> new BlockEntityType<>(ConduitBlockEntity::new, Set.of(POWER_CONDUIT.get())));
 
     public static void loadClass() {
         BLOCKS.register();

@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
+import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
@@ -31,8 +32,9 @@ import java.util.stream.Collectors;
 
 /**
  * Generates the vanilla GameTest data of the mod: one test instance per test function of
- * {@link GameTestInit} ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test
- * environments ({@code data/projectnublar/test_environment/<name>.json}).
+ * {@link GameTestInit} and {@link PowerTestInit}
+ * ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test environments
+ * ({@code data/projectnublar/test_environment/<name>.json}).
  *
  * <p>26.2 runs all tests of one environment at the same time, as one batch, with their templates
  * 5 blocks apart. A herd reaches about 31 blocks for new members, so herds of neighbouring arenas
@@ -46,7 +48,8 @@ import java.util.stream.Collectors;
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
  * The nineteen species tests also each have an environment of their own: three replace the static
- * species records that every dinosaur reads, and the other sixteen check the loaded ones.
+ * species records that every dinosaur reads, and the other sixteen check the loaded ones. Two power
+ * network tests have one too, because they count the rebuild passes of the level's one manager.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -253,7 +256,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thelastpartclearsthehint", 20),
             machineTest("coalgeneratorburnsonlywithroom", 80),
             new TestEntry("farpoststayspoweredwhenthebottomrowiscut", HerdGameTests.ARENA, 100,
-                    GameTestEnvironments.DEFAULT_KEY, true));
+                    GameTestEnvironments.DEFAULT_KEY, true),
+            // Power networks (F1.11), registered by PowerTestInit. The two that count the
+            // manager's rebuild passes have an environment of their own each.
+            machineTest("aplacedconduitjoinsthenetworknexttoit", 20),
+            machineTest("thelargestnetworkadoptstheothers", 20),
+            machineTest("aremovedconduitsplitsthenetworkatthenexttick", 20),
+            new TestEntry("twentyconduitsinonetickmakeonerebuild", HerdGameTests.ARENA, 20,
+                    environment("twentyconduitsinonetickmakeonerebuild"), true),
+            new TestEntry("sixtyidleconduitsrunnotick", HerdGameTests.ARENA, 140,
+                    environment("sixtyidleconduitsrunnotick"), true),
+            machineTest("amachineorageneratornexttoaconduitisonitsnetwork", 20),
+            machineTest("abrokenmemberleavesitsnetwork", 100),
+            machineTest("anetworkneverloadsachunk", 300));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
@@ -308,8 +323,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /**
      * Registers one function test instance per entry.
      *
-     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit}
-     *                               differ, so a test added in one place only stops the data run
+     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit} and
+     *                               {@link PowerTestInit} differ, so a test added in one place
+     *                               only stops the data run
      */
     private static void instances(BootstrapContext<GameTestInstance> context) {
         checkEveryFunctionHasAnEntry();
@@ -332,11 +348,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         for (RegistrySupplier<Consumer<GameTestHelper>> function : GameTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
+        for (RegistrySupplier<Consumer<GameTestHelper>> function : PowerTestInit.TEST_FUNCTIONS) {
+            functions.add(function.getId().getPath());
+        }
         Set<String> entries = TESTS.stream()
                 .map(TestEntry::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!functions.equals(entries)) {
-            throw new IllegalStateException("GameTestInit registers " + functions
+            throw new IllegalStateException("GameTestInit and PowerTestInit register " + functions
                     + " but ModGameTestProvider lists " + entries);
         }
     }

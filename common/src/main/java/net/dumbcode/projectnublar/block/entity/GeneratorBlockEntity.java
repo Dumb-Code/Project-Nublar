@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.EnergySync;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
@@ -220,6 +221,26 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedBurning = this.burning;
         this.nextEnergySyncTick = gameTime + EnergySync.INTERVAL_TICKS;
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * Marks the block entity removed (its block broken or its chunk unloaded) and tells the power
+     * networks, where a generator is a conductor ({@link PowerHooks}).
+     */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
+    }
+
+    /**
+     * Marks the block entity in the level again (its block placed or its chunk loaded) and tells
+     * the power networks ({@link PowerHooks}).
+     */
+    @Override
+    public void clearRemoved() {
+        super.clearRemoved();
+        PowerHooks.memberChanged(this.level, this.worldPosition);
     }
 
     @Override

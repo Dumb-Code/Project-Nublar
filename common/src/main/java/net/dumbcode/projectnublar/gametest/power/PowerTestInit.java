@@ -1,0 +1,97 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import dev.architectury.registry.registries.DeferredRegister;
+import dev.architectury.registry.registries.RegistrySupplier;
+import java.util.Set;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+/**
+ * Registers the GameTest-only blocks and the GameTest functions of lab power with registers of its
+ * own. Like the test machine, they are registered on every server, because the test instance files
+ * that name them ship in the mod's data. The consumer has no item and is in no creative tab. The
+ * NeoForge and Fabric entry points call {@link #loadClass}, not {@code ProjectNublar.init}, so no
+ * class of the mod's other packages names this package.
+ *
+ * <p>A test function's id is its method name in lower case, as in {@code GameTestInit}.
+ */
+public final class PowerTestInit {
+    /** The GameTest-only blocks of lab power. */
+    public static final DeferredRegister<Block> BLOCKS =
+            DeferredRegister.create(Constants.MODID, Registries.BLOCK);
+
+    /** The block entity types of those blocks. */
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Constants.MODID, Registries.BLOCK_ENTITY_TYPE);
+
+    /** The test functions of lab power, one per GameTest body. */
+    public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
+            DeferredRegister.create(Constants.MODID, Registries.TEST_FUNCTION);
+
+    private static final String CONSUMER_NAME = "gametest_consumer";
+
+    /** The GameTest consumer, id {@code gametest_consumer}: a stand-in for a fence post. */
+    public static final RegistrySupplier<Block> CONSUMER =
+            BLOCKS.register(
+                    CONSUMER_NAME,
+                    () ->
+                            new TestConsumerBlock(
+                                    BlockBehaviour.Properties.of()
+                                            .setId(BlockInit.blockKey(CONSUMER_NAME))
+                                            .noLootTable()));
+
+    /** The GameTest consumer's block entity type. */
+    public static final RegistrySupplier<BlockEntityType<TestConsumerBlockEntity>>
+            CONSUMER_BLOCK_ENTITY =
+                    BLOCK_ENTITIES.register(
+                            CONSUMER_NAME,
+                            () ->
+                                    new BlockEntityType<>(
+                                            TestConsumerBlockEntity::new, Set.of(CONSUMER.get())));
+
+    static {
+        TEST_FUNCTIONS.register(
+                "aplacedconduitjoinsthenetworknexttoit",
+                () -> PowerNetworkGameTests::aPlacedConduitJoinsTheNetworkNextToIt);
+        TEST_FUNCTIONS.register(
+                "thelargestnetworkadoptstheothers",
+                () -> PowerNetworkGameTests::theLargestNetworkAdoptsTheOthers);
+        TEST_FUNCTIONS.register(
+                "aremovedconduitsplitsthenetworkatthenexttick",
+                () -> PowerNetworkGameTests::aRemovedConduitSplitsTheNetworkAtTheNextTick);
+        TEST_FUNCTIONS.register(
+                "twentyconduitsinonetickmakeonerebuild",
+                () -> PowerNetworkGameTests::twentyConduitsInOneTickMakeOneRebuild);
+        TEST_FUNCTIONS.register(
+                "sixtyidleconduitsrunnotick",
+                () -> PowerNetworkGameTests::sixtyIdleConduitsRunNoTick);
+        TEST_FUNCTIONS.register(
+                "amachineorageneratornexttoaconduitisonitsnetwork",
+                () -> PowerNetworkGameTests::aMachineOrAGeneratorNextToAConduitIsOnItsNetwork);
+        TEST_FUNCTIONS.register(
+                "abrokenmemberleavesitsnetwork",
+                () -> PowerNetworkGameTests::aBrokenMemberLeavesItsNetwork);
+        TEST_FUNCTIONS.register(
+                "anetworkneverloadsachunk", () -> PowerNetworkGameTests::aNetworkNeverLoadsAChunk);
+    }
+
+    private PowerTestInit() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Hands the blocks, block entity types and test functions to the loader's registries; the
+     * NeoForge and Fabric entry points call it once, after {@code ProjectNublar.init()}.
+     */
+    public static void loadClass() {
+        BLOCKS.register();
+        BLOCK_ENTITIES.register();
+        TEST_FUNCTIONS.register();
+    }
+}

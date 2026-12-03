@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -174,6 +175,8 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code creative_generator}: had no block state on 1.20.1 either, and the port adds no art.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
+     *   <li>{@code power_conduit}: no look yet; F1.11 Task 17 makes its placeholder.</li>
+     *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
      * </ul>
      */
     @Override
@@ -185,7 +188,9 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.COAL_GENERATOR.get(),
                 BlockInit.CREATIVE_GENERATOR.get(),
                 TestMachineInit.MACHINE.block().get(),
-                TestMachineInit.MACHINE.partBlock().get());
+                TestMachineInit.MACHINE.partBlock().get(),
+                BlockInit.POWER_CONDUIT.get(),
+                PowerTestInit.CONSUMER.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
     }
 
@@ -209,6 +214,7 @@ public class ModModelProvider extends ModelProvider {
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
      *       test machine's creative pair, hand-written in the same way.</li>
+     *   <li>{@code power_conduit}: no look yet; F1.11 Task 17 makes its placeholder.</li>
      * </ul>
      */
     @Override
@@ -227,7 +233,8 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
-                TestMachineInit.MACHINE.maxUpgradedItem().get());
+                TestMachineInit.MACHINE.maxUpgradedItem().get(),
+                BlockInit.POWER_CONDUIT.get().asItem());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
     }
 

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twentyconduitsinonetickmakeonerebuild",
+  "function": "projectnublar:twentyconduitsinonetickmakeonerebuild",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

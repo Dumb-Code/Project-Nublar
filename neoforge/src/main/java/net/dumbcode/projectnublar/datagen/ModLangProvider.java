@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.TabBarWidget;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -158,6 +159,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addMachineFramework();
+        addBlock(PowerTestInit.CONSUMER, "Test Consumer");
     }
 
     /**

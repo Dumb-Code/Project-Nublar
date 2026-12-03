@@ -7,11 +7,13 @@ import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
@@ -20,6 +22,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -39,8 +42,8 @@ import net.neoforged.fml.config.ModConfig;
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
  * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe and
- * species sync and the wire-spool repair, plus the Fabric-only Team Reborn Energy switch. The
- * client entry point is {@code ProjectNublarClientFabric}.
+ * species sync, the wire-spool repair and the power network tick, plus the Fabric-only Team Reborn
+ * Energy switch. The client entry point is {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
 
@@ -61,6 +64,10 @@ public class ProjectNublarFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         ProjectNublar.init();
+        // Lab power's GameTest blocks and functions, and the power network hooks; only the
+        // loader entry points name these, so no common block or machine class depends on them.
+        PowerTestInit.loadClass();
+        PowerNetworkManager.installHooks();
         SensorTypesInit.init();
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.
@@ -95,6 +102,8 @@ public class ProjectNublarFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
+        // The power network manager of each server level runs at the end of the level's tick.
+        ServerTickEvents.END_LEVEL_TICK.register(level -> PowerNetworkManager.get(level).tick(level));
     }
 
     /**

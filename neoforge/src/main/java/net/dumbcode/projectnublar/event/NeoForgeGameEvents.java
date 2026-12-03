@@ -10,7 +10,9 @@ import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.RecipeInit;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.TriState;
 import net.minecraft.world.InteractionResult;
@@ -24,12 +26,14 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
  * data reload listeners, the recipe and species sync to clients, wire-spool fence repair,
  * fossil pouch pickup, pouch use on the Processor, the registration of the machine tester
- * commands ({@link MachineCommand}) and the machine turbo reset at each server start.
+ * commands ({@link MachineCommand}), the machine turbo reset at each server start and the power
+ * network tick of each server level.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -152,6 +156,19 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void resetMachineTurbo(ServerStartingEvent event) {
         MachineTurbo.set(false);
+    }
+
+    /**
+     * Runs the power network manager of a server level at the end of the level's tick
+     * ({@link PowerNetworkManager#tick}).
+     *
+     * @param event the end of one level's tick, on the client or the server
+     */
+    @SubscribeEvent
+    public static void tickPowerNetworks(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            PowerNetworkManager.get(level).tick(level);
+        }
     }
 
     private NeoForgeGameEvents() {

@@ -83,6 +83,7 @@ public class CreativeTabInit {
                                 output.accept(BlockInit.COAL_GENERATOR.get());
                                 output.accept(BlockInit.CARNIVORE_FEEDER_ONE.get());
                                 output.accept(BlockInit.CREATIVE_GENERATOR.get());
+                                output.accept(BlockInit.POWER_CONDUIT.get());
                             })
                             .build());
 
