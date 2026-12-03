@@ -10,9 +10,9 @@ import net.minecraft.world.level.material.Fluid;
  * every other call to the machine's own tank. Game-thread only, as the machine.
  *
  * <p>The loaders' fluid wrappers fill it through {@link #fill}. Their transactions undo a change
- * through {@link #setFluid}, so that call passes through at all times. The view does not mark
- * the machine changed: the wrapped tank must do that on every fill, drain and set, as
- * {@code DefaultFluidTank} does.
+ * through {@link #setFluid}, so that call passes through at all times. The view does not mark the
+ * machine changed: the wrapped tank must do that on every fill, drain and set, as {@code
+ * DefaultFluidTank} does.
  */
 final class OutsideTank implements FluidTank {
     private final MachineBlockEntity machine;
