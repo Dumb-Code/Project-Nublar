@@ -72,8 +72,10 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E>
             if (blockEntity instanceof BlockEntityElectricFence fence
                     && entity.distanceToSqr(Vec3.atCenterOf(this.targetFencePos)) < 2) {
                 fence.breakFence(10);
-                entity.level().players().forEach(p ->
-                        p.sendSystemMessage(Component.literal("WARNING: Fence Destroyed at: " + entity.position() + ", by a: " + entity)));
+                // A component name: each player reads the species name in their own setting.
+                Component message = Component.literal("WARNING: Fence Destroyed at: "
+                        + entity.position() + ", by a: ").append(entity.getName());
+                entity.level().players().forEach(p -> p.sendSystemMessage(message));
             }
         }
     }
