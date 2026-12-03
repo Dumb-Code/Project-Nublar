@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.RepositoryFiles;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,8 +31,11 @@ final class ConduitFilesTest {
     private static final String COPPER = "minecraft:block/copper_block";
     private static final List<String> SIDES =
             List.of("north", "east", "south", "west", "up", "down");
-    private static final double THICKNESS = 4.0;
+    private static final double THICKNESS = ConduitBlock.THICKNESS_PIXELS;
     private static final double BLOCK_SIZE = 16.0;
+    private static final double LOW_EDGE = BLOCK_SIZE / 2.0 - THICKNESS / 2.0;
+    private static final double HIGH_EDGE = BLOCK_SIZE / 2.0 + THICKNESS / 2.0;
+    private static final double EPSILON = 1.0E-6;
 
     @Test
     void blockStateHasTheCoreAndOneArmPerConnection() throws IOException {
@@ -53,12 +57,34 @@ final class ConduitFilesTest {
             assertEquals(1, when.size(), when.toString());
             String side = when.keySet().iterator().next();
             assertEquals("true", when.get(side).getAsString(), side);
+            assertArmTurn(side, part.getAsJsonObject("apply"));
             armsBySide.merge(side, 1, Integer::sum);
         }
         assertEquals(1, cores);
         for (String side : SIDES) {
             assertEquals(1, armsBySide.getOrDefault(side, 0), side);
         }
+    }
+
+    /**
+     * Checks that the arm, which points north in its model, is turned toward its side as vanilla's
+     * chorus plant does: the north arm unturned, the others turned with uvlock.
+     */
+    private static void assertArmTurn(String side, JsonObject apply) {
+        int[] expected =
+                switch (side) {
+                    case "north" -> new int[] {0, 0};
+                    case "east" -> new int[] {0, 90};
+                    case "south" -> new int[] {0, 180};
+                    case "west" -> new int[] {0, 270};
+                    case "up" -> new int[] {270, 0};
+                    case "down" -> new int[] {90, 0};
+                    default -> throw new AssertionError("unknown side " + side);
+                };
+        assertEquals(expected[0], apply.has("x") ? apply.get("x").getAsInt() : 0, side + " x");
+        assertEquals(expected[1], apply.has("y") ? apply.get("y").getAsInt() : 0, side + " y");
+        boolean uvLock = apply.has("uvlock") && apply.get("uvlock").getAsBoolean();
+        assertEquals(!"north".equals(side), uvLock, side + " uvlock");
     }
 
     @Test
@@ -84,7 +110,7 @@ final class ConduitFilesTest {
     }
 
     @Test
-    void cubesAreFourPixelsAcrossInsideTheBlock() throws IOException {
+    void cubesAreFourPixelsAcrossAndCentredInsideTheBlock() throws IOException {
         for (JsonObject model : models()) {
             for (JsonElement element : model.getAsJsonArray("elements")) {
                 double[] from = vector(element.getAsJsonObject(), "from");
@@ -93,7 +119,9 @@ final class ConduitFilesTest {
                 for (int axis = 0; axis < 3; axis++) {
                     assertTrue(from[axis] >= 0.0 && to[axis] <= BLOCK_SIZE, element.toString());
                     assertTrue(from[axis] < to[axis], element.toString());
-                    if (to[axis] - from[axis] == THICKNESS) {
+                    if (Math.abs(to[axis] - from[axis] - THICKNESS) < EPSILON) {
+                        assertEquals(LOW_EDGE, from[axis], EPSILON, element.toString());
+                        assertEquals(HIGH_EDGE, to[axis], EPSILON, element.toString());
                         thinAxes++;
                     }
                 }
@@ -106,7 +134,7 @@ final class ConduitFilesTest {
     void armReachesTheBlockFaceAndItemIsTheCoreWithTwoArms() throws IOException {
         JsonArray arm = read("models/block/power_conduit_arm.json").getAsJsonArray("elements");
         assertEquals(1, arm.size());
-        assertEquals(0.0, vector(arm.get(0).getAsJsonObject(), "from")[2]);
+        assertEquals(0.0, vector(arm.get(0).getAsJsonObject(), "from")[2], EPSILON);
 
         JsonArray core = read("models/block/power_conduit_core.json").getAsJsonArray("elements");
         assertEquals(1, core.size());
@@ -120,8 +148,8 @@ final class ConduitFilesTest {
             minZ = Math.min(minZ, vector(element.getAsJsonObject(), "from")[2]);
             maxZ = Math.max(maxZ, vector(element.getAsJsonObject(), "to")[2]);
         }
-        assertEquals(0.0, minZ);
-        assertEquals(BLOCK_SIZE, maxZ);
+        assertEquals(0.0, minZ, EPSILON);
+        assertEquals(BLOCK_SIZE, maxZ, EPSILON);
     }
 
     @Test
@@ -139,8 +167,8 @@ final class ConduitFilesTest {
                     double width = Math.abs(uv.get(2).getAsDouble() - uv.get(0).getAsDouble());
                     double height = Math.abs(uv.get(3).getAsDouble() - uv.get(1).getAsDouble());
                     double[] expected = faceSize(side, size);
-                    assertEquals(expected[0], width, side + " " + cube);
-                    assertEquals(expected[1], height, side + " " + cube);
+                    assertEquals(expected[0], width, EPSILON, side + " " + cube);
+                    assertEquals(expected[1], height, EPSILON, side + " " + cube);
                 }
             }
         }
