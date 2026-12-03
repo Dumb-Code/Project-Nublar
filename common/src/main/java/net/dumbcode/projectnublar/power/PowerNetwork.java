@@ -3,8 +3,18 @@ package net.dumbcode.projectnublar.power;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.Arrays;
 import java.util.function.LongPredicate;
+import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerSource;
+import net.dumbcode.projectnublar.power.rule.PowerSplit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One power network: a connected group of conductors (conduits and generators), the generators
@@ -16,11 +26,27 @@ import net.minecraft.core.BlockPos;
  *
  * <p>Only {@link PowerNetworkManager} builds and changes a network. Nothing saves it: the manager
  * builds the networks again from the loaded blocks. An endpoint that touches two networks is an
- * endpoint of both.
+ * endpoint of both: each network feeds it and counts its demand.
+ *
+ * <p><b>Energy.</b> Once per level tick the manager feeds the network ({@link #feed}): each source
+ * that is not tripped offers what its buffer holds, at most its rated output; the offer is split by
+ * {@link PowerSplit} (the rated draw of each running consumer, then what each other energy block
+ * accepts, then the consumer buffers); each endpoint is filled through its own storage, and the
+ * sources give, in even shares, exactly what the endpoints took. What an endpoint refuses stays in
+ * the sources. The network is {@link #isPowered() powered} while the offer is above 0; a change of
+ * the flag raises {@link #version()} and tells each consumer once. The demand and supply sums are
+ * computed only after a membership change or a {@code demandChanged} ({@link #needsSums()}), never
+ * on a quiet tick. A network with no source and no change reads a few fields per tick. A feed
+ * allocates nothing, except the scratch arrays after a membership change.
  *
  * <p>Game-thread only.
  */
 public final class PowerNetwork {
+    private static final PowerConsumer[] NO_CONSUMERS = new PowerConsumer[0];
+    private static final EnergyStorage[] NO_STORAGES = new EnergyStorage[0];
+    private static final PowerSource[] NO_SOURCES = new PowerSource[0];
+    private static final int[] NO_AMOUNTS = new int[0];
+
     private final int id;
     private final LongArrayList conductors = new LongArrayList();
     private final LongArrayList sources = new LongArrayList();
@@ -39,6 +65,34 @@ public final class PowerNetwork {
 
     private final LongArrayList openEnds = new LongArrayList();
     private int membershipVersion;
+
+    /** True while the network is not tripped and a source has energy on offer; set by a feed. */
+    private boolean powered;
+
+    /** Rises each time {@link #powered} changes. */
+    private int version;
+
+    /** True when the next tick computes the sums: a new network, a join or a demand change. */
+    private boolean sumsDirty = true;
+
+    /** True when the next feed tells each consumer the flag: a new network or a join. */
+    private boolean consumersToTell = true;
+
+    private int demandFePerTick;
+    private int supplyFePerTick;
+    private long sumsComputed;
+
+    /**
+     * The scratch of one feed, sized to the endpoints and the sources; it allocates only after a
+     * membership change, and keeps no block entity between two feeds.
+     */
+    private @Nullable PowerSplit split;
+
+    private PowerConsumer[] tickConsumers = NO_CONSUMERS;
+    private EnergyStorage[] tickStorages = NO_STORAGES;
+    private PowerSource[] tickSources = NO_SOURCES;
+    private int[] offers = NO_AMOUNTS;
+    private int[] sent = NO_AMOUNTS;
 
     /**
      * Makes an empty network.
@@ -97,6 +151,34 @@ public final class PowerNetwork {
     /** Returns a number that rises each time conductors or endpoints join this network object. */
     public int membershipVersion() {
         return this.membershipVersion;
+    }
+
+    /** Returns true while the network is not tripped and a generator on it has energy on offer. */
+    public boolean isPowered() {
+        return this.powered;
+    }
+
+    /** Returns a number that rises each time {@link #isPowered()} changes. */
+    public int version() {
+        return this.version;
+    }
+
+    /** Returns the rated draw of the network's consumers in FE per tick, as last computed. */
+    public int demandFePerTick() {
+        return this.demandFePerTick;
+    }
+
+    /**
+     * Returns the rated output in FE per tick of the network's generators that are switched on, not
+     * tripped and have fuel, as last computed.
+     */
+    public int supplyFePerTick() {
+        return this.supplyFePerTick;
+    }
+
+    /** Returns how many times this network computed its demand and supply sums; for tests. */
+    public long sumsComputed() {
+        return this.sumsComputed;
     }
 
     /** Returns the packed position of the conductor at {@code index}, from 0. */
@@ -167,9 +249,242 @@ public final class PowerNetwork {
         }
     }
 
-    /** Raises {@link #membershipVersion()}: conductors or endpoints joined. */
+    /**
+     * Raises {@link #membershipVersion()}: conductors or endpoints joined. The next tick computes
+     * the sums again and tells each consumer the flag.
+     */
     void markMembershipChanged() {
         this.membershipVersion++;
+        this.sumsDirty = true;
+        this.consumersToTell = true;
+    }
+
+    /** Notes that a consumer's draw or a source's supply changed: the next tick computes sums. */
+    void markSumsDirty() {
+        this.sumsDirty = true;
+    }
+
+    /** Returns true when the sums must be computed before the next feed. */
+    boolean needsSums() {
+        return this.sumsDirty;
+    }
+
+    /**
+     * Computes the demand sum (the rated draw of every consumer) and the supply sum (the rated
+     * output of every source that is switched on, not tripped and has fuel). An endpoint or a
+     * source whose block entity is not in a loaded chunk counts 0.
+     *
+     * @param level the network's level
+     * @param cursor a position that the reads may change
+     */
+    void computeSums(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        int demand = 0;
+        for (int i = 0; i < this.endpoints.size(); i++) {
+            if (blockEntityAt(level, this.endpoints.getLong(i), cursor)
+                    instanceof PowerConsumer consumer) {
+                demand += Math.max(0, consumer.ratedDrawFePerTick());
+            }
+        }
+        int supply = 0;
+        for (int i = 0; i < this.sources.size(); i++) {
+            if (blockEntityAt(level, this.sources.getLong(i), cursor) instanceof PowerSource source
+                    && source.isSwitchedOn()
+                    && !source.isTripped()
+                    && source.hasFuel()) {
+                supply += Math.max(0, source.ratedOutputFePerTick());
+            }
+        }
+        this.demandFePerTick = demand;
+        this.supplyFePerTick = supply;
+        this.sumsDirty = false;
+        this.sumsComputed++;
+    }
+
+    /**
+     * Moves one tick's energy from the sources to the endpoints (see the class note) and sets the
+     * {@code powered} flag. It reads each block through the chunk that holds it now, so it loads no
+     * chunk.
+     *
+     * @param level the network's level
+     * @param cursor a position that the reads may change
+     */
+    void feed(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
+        boolean poweredNow = offer > 0L;
+        if (poweredNow != this.powered) {
+            this.powered = poweredNow;
+            this.version++;
+            this.consumersToTell = true;
+        }
+        if (this.consumersToTell) {
+            this.consumersToTell = false;
+            tellConsumers(level, cursor);
+        }
+        if (offer > 0L && !this.endpoints.isEmpty()) {
+            takeFromSources(fillEndpoints(level, cursor, offer));
+        }
+        Arrays.fill(this.tickSources, null);
+    }
+
+    /** Reads each source's offer this tick: 0 for a tripped source or one that is not loaded. */
+    private long readOffers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        int count = this.sources.size();
+        if (this.tickSources.length != count) {
+            this.tickSources = new PowerSource[count];
+            this.offers = new int[count];
+            this.sent = new int[count];
+        }
+        long offer = 0L;
+        for (int i = 0; i < count; i++) {
+            PowerSource source =
+                    blockEntityAt(level, this.sources.getLong(i), cursor)
+                                    instanceof PowerSource found
+                            ? found
+                            : null;
+            int given =
+                    source == null || source.isTripped()
+                            ? 0
+                            : Math.max(0, source.energyOnOfferFe());
+            this.tickSources[i] = source;
+            this.offers[i] = given;
+            offer += given;
+        }
+        return offer;
+    }
+
+    /** Tells each consumer of the network the {@code powered} flag. */
+    private void tellConsumers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        for (int i = 0; i < this.endpoints.size(); i++) {
+            if (blockEntityAt(level, this.endpoints.getLong(i), cursor)
+                    instanceof PowerConsumer consumer) {
+                consumer.powerChanged(this.powered);
+            }
+        }
+    }
+
+    /**
+     * Splits {@code offer} between the endpoints and fills each one through its own storage.
+     *
+     * @return the energy that the endpoints took, at most {@code offer}
+     */
+    private long fillEndpoints(ServerLevel level, BlockPos.MutableBlockPos cursor, long offer) {
+        int count = this.endpoints.size();
+        PowerSplit tickSplit = splitFor(count);
+        int otherOffer = (int) Math.min(offer, Integer.MAX_VALUE);
+        for (int i = 0; i < count; i++) {
+            setReceiver(
+                    tickSplit,
+                    i,
+                    blockEntityAt(level, this.endpoints.getLong(i), cursor),
+                    otherOffer);
+        }
+        tickSplit.split(offer);
+        long taken = 0L;
+        for (int i = 0; i < count; i++) {
+            taken += fillReceiver(tickSplit, i);
+        }
+        return taken;
+    }
+
+    /** Returns the split for {@code count} endpoints; a new count makes new scratch arrays. */
+    private PowerSplit splitFor(int count) {
+        if (this.split == null || this.tickConsumers.length != count) {
+            this.split = new PowerSplit(count, count);
+            this.tickConsumers = new PowerConsumer[count];
+            this.tickStorages = new EnergyStorage[count];
+        }
+        return this.split;
+    }
+
+    /**
+     * Sets one endpoint's values in the split: a consumer's rated draw and buffer room; another
+     * energy block's room, as a simulated fill of the whole offer; nothing for any other block.
+     */
+    private void setReceiver(
+            PowerSplit tickSplit, int index, @Nullable BlockEntity blockEntity, int otherOffer) {
+        PowerConsumer consumer = null;
+        EnergyStorage storage = null;
+        int draw = 0;
+        int room = 0;
+        int otherRoom = 0;
+        if (blockEntity instanceof PowerConsumer found) {
+            consumer = found;
+            draw = Math.max(0, found.ratedDrawFePerTick());
+            room = Math.max(0, found.roomFe());
+        } else if (blockEntity instanceof BalmEnergyStorageProvider provider) {
+            storage = provider.getEnergyStorage();
+            otherRoom = storage == null ? 0 : Math.max(0, storage.fill(otherOffer, true));
+        }
+        this.tickConsumers[index] = consumer;
+        this.tickStorages[index] = storage;
+        tickSplit.setConsumer(index, draw, room);
+        tickSplit.setOther(index, otherRoom);
+    }
+
+    /**
+     * Fills one endpoint with its amount of the split and forgets it. A consumer gets its rated
+     * draw even when its buffer room is smaller; what its storage refuses is not counted as taken,
+     * so it stays in the sources.
+     *
+     * @return the energy that the endpoint took
+     */
+    private int fillReceiver(PowerSplit tickSplit, int index) {
+        int taken = 0;
+        PowerConsumer consumer = this.tickConsumers[index];
+        int amount = tickSplit.consumerAmount(index);
+        if (consumer != null && amount > 0) {
+            taken = Math.clamp(consumer.fill(amount), 0, amount);
+        }
+        EnergyStorage storage = this.tickStorages[index];
+        int otherAmount = tickSplit.otherAmount(index);
+        if (storage != null && otherAmount > 0) {
+            taken = Math.clamp(storage.fill(otherAmount, false), 0, otherAmount);
+        }
+        this.tickConsumers[index] = null;
+        this.tickStorages[index] = null;
+        return taken;
+    }
+
+    /**
+     * Takes {@code taken} from the sources of this tick in even shares, each at most its offer;
+     * what one cannot give goes to the others. {@code taken} is never above the summed offers.
+     */
+    private void takeFromSources(long taken) {
+        int count = this.tickSources.length;
+        Arrays.fill(this.sent, 0);
+        long left = taken;
+        while (left > 0L) {
+            int open = 0;
+            for (int i = 0; i < count; i++) {
+                if (this.sent[i] < this.offers[i]) {
+                    open++;
+                }
+            }
+            if (open == 0) {
+                break;
+            }
+            long share = Math.max(1L, left / open);
+            for (int i = 0; i < count && left > 0L; i++) {
+                int need = this.offers[i] - this.sent[i];
+                if (need > 0) {
+                    int give = (int) Math.min(Math.min(share, need), left);
+                    this.sent[i] += give;
+                    left -= give;
+                }
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            if (this.sent[i] > 0) {
+                this.tickSources[i].sendFe(this.sent[i]);
+            }
+        }
+    }
+
+    /** Returns the block entity at {@code pos} when its chunk is loaded now; it loads nothing. */
+    private static @Nullable BlockEntity blockEntityAt(
+            ServerLevel level, long pos, BlockPos.MutableBlockPos cursor) {
+        LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
+        return chunk == null ? null : chunk.getBlockEntity(cursor.set(pos));
     }
 
     @Override
@@ -184,6 +499,8 @@ public final class PowerNetwork {
                 + this.endpoints.size()
                 + ", openEnds="
                 + this.openEnds.size()
+                + ", powered="
+                + this.powered
                 + "]";
     }
 }

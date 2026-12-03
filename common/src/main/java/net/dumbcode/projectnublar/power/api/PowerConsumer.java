@@ -10,7 +10,7 @@ package net.dumbcode.projectnublar.power.api;
 public interface PowerConsumer {
     /**
      * Returns the energy that the block draws per tick while it runs, in FE; 0 while it does not
-     * run.
+     * run. A block whose draw changes tells the networks ({@link PowerHooks#demandChanged}).
      */
     int ratedDrawFePerTick();
 
@@ -22,7 +22,15 @@ public interface PowerConsumer {
      * machine takes nothing) apply.
      *
      * @param amountFe the energy offered, in FE; not negative
-     * @return the energy that the buffer took, in FE
+     * @return the energy that the buffer took, in FE, 0 to {@code amountFe}
      */
     int fill(int amountFe);
+
+    /**
+     * Takes the {@code powered} flag of a network that feeds the block: the network calls it once
+     * when its flag changes, and once at its next tick after the block joined it.
+     *
+     * @param powered true while the network is not tripped and a generator on it has energy
+     */
+    void powerChanged(boolean powered);
 }

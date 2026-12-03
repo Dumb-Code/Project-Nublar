@@ -85,6 +85,47 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "areloadedchunkrejoinsitsnetworkinonepass",
                 () -> PowerNetworkGameTests::aReloadedChunkRejoinsItsNetworkInOnePass);
+        TEST_FUNCTIONS.register(
+                "onebasicgeneratorrunsthestarterlab",
+                () -> PowerFlowGameTests::oneBasicGeneratorRunsTheStarterLab);
+        TEST_FUNCTIONS.register(
+                "fuelendstopsthelabafterthegeneratorbuffer",
+                () -> PowerFlowGameTests::fuelEndStopsTheLabAfterTheGeneratorBuffer);
+        TEST_FUNCTIONS.register(
+                "achargedmachinestopsfivesecondsafterthenetworklosespower",
+                () -> PowerFlowGameTests::aChargedMachineStopsFiveSecondsAfterTheNetworkLosesPower);
+        TEST_FUNCTIONS.register(
+                "runningmachinesgettheirdrawbeforeanybuffercharges",
+                () -> PowerFlowGameTests::runningMachinesGetTheirDrawBeforeAnyBufferCharges);
+        TEST_FUNCTIONS.register(
+                "leftoverchargesmachinebuffersbeforethegeneratorbuffer",
+                () -> PowerFlowGameTests::leftoverChargesMachineBuffersBeforeTheGeneratorBuffer);
+        TEST_FUNCTIONS.register(
+                "chargingabufferdoesnottripthegenerator",
+                () -> PowerFlowGameTests::chargingABufferDoesNotTripTheGenerator);
+        TEST_FUNCTIONS.register(
+                "aconduitonanypartpowersthemachine",
+                () -> PowerFlowGameTests::aConduitOnAnyPartPowersTheMachine);
+        TEST_FUNCTIONS.register(
+                "ahalfbuiltmachineonalivenetworktakesnoenergy",
+                () -> PowerFlowGameTests::aHalfBuiltMachineOnALiveNetworkTakesNoEnergy);
+        TEST_FUNCTIONS.register(
+                "anidlemachineonalivenetworkshowsthepowereddot",
+                () -> PowerFlowGameTests::anIdleMachineOnALiveNetworkShowsThePoweredDot);
+        TEST_FUNCTIONS.register(
+                "energyisneithermadenorlost", () -> PowerFlowGameTests::energyIsNeitherMadeNorLost);
+        TEST_FUNCTIONS.register(
+                "anidlenetworkcomputesnosums",
+                () -> PowerFlowGameTests::anIdleNetworkComputesNoSums);
+        TEST_FUNCTIONS.register(
+                "anoffgeneratorstillemptiesitsbufferintothenetwork",
+                () -> PowerFlowGameTests::anOffGeneratorStillEmptiesItsBufferIntoTheNetwork);
+        TEST_FUNCTIONS.register(
+                "ageneratorbesideafencepostpowersit",
+                () -> PowerFlowGameTests::aGeneratorBesideAFencePostPowersIt);
+        TEST_FUNCTIONS.register(
+                "anoldmachinecorethatcomeslaterisfed",
+                () -> PowerFlowGameTests::anOldMachineCoreThatComesLaterIsFed);
     }
 
     private PowerTestInit() {

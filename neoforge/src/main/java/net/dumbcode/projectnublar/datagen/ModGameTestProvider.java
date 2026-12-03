@@ -313,7 +313,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("sneakuseswitchesthegeneratorandplainuseopensthescreen", 20),
             machineTest("theswitchsurvivessaveandload", 20),
             machineTest("asavewithoutthekeyloadsswitchedon", 20),
-            machineTest("anoffcreativegeneratormakesnoenergy", 40));
+            machineTest("anoffcreativegeneratormakesnoenergy", 40),
+            // Energy flow (F1.11 Task 5), registered by PowerTestInit.
+            machineTest("onebasicgeneratorrunsthestarterlab", 220),
+            machineTest("fuelendstopsthelabafterthegeneratorbuffer", 160),
+            machineTest("achargedmachinestopsfivesecondsafterthenetworklosespower", 260),
+            machineTest("runningmachinesgettheirdrawbeforeanybuffercharges", 60),
+            machineTest("leftoverchargesmachinebuffersbeforethegeneratorbuffer", 60),
+            machineTest("chargingabufferdoesnottripthegenerator", 40),
+            machineTest("aconduitonanypartpowersthemachine", 60),
+            machineTest("ahalfbuiltmachineonalivenetworktakesnoenergy", 40),
+            machineTest("anidlemachineonalivenetworkshowsthepowereddot", 40),
+            machineTest("energyisneithermadenorlost", 120),
+            machineTest("anidlenetworkcomputesnosums", 130),
+            machineTest("anoffgeneratorstillemptiesitsbufferintothenetwork", 260),
+            machineTest("ageneratorbesideafencepostpowersit", 40),
+            machineTest("anoldmachinecorethatcomeslaterisfed", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

@@ -11,7 +11,10 @@ import org.junit.jupiter.api.Test;
  * change of at least 1 % of the capacity and at most once per interval.
  */
 class EnergySyncTest {
-    /** The coal generator's capacity: 1 % of it is 2.56 FE, so 3 FE is the smallest change. */
+    /**
+     * A test buffer whose 1 % is not a whole number: 2.56 FE, so 3 FE is the smallest change. The
+     * Basic Generator's 20,000 FE buffer follows the same rule: a change of at least 200 FE.
+     */
     private static final int CAPACITY = 256;
 
     @Test

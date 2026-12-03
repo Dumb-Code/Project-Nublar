@@ -247,14 +247,14 @@ public final class PowerNetworkGameTests {
     /**
      * Sixty conduits that change nothing cost the manager nothing: the conduit's block entity type
      * has no ticker, and over 100 ticks no pass rebuilds their network or joins anything to it (the
-     * same network object, the same membership version), and {@code sumsComputed()} does not rise.
+     * same network object, the same membership version), and the network's {@code sumsComputed()}
+     * does not rise. The manager's count is level-wide, so the test reads its own network's.
      */
     public static void sixtyIdleConduitsRunNoTick(GameTestHelper helper) {
         BlockPos start = new BlockPos(2, FLOOR_Y, 2);
         for (int row = 0; row < IDLE_ROWS; row++) {
             placeRun(helper, start.south(row), IDLE_ROW_LENGTH);
         }
-        PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
         PowerNetwork[] idle = new PowerNetwork[1];
         int[] versionBefore = new int[1];
         long[] sumsBefore = new long[1];
@@ -273,7 +273,7 @@ public final class PowerNetworkGameTests {
                                             == null,
                                     "the conduit's block entity type has a ticker");
                             versionBefore[0] = idle[0].membershipVersion();
-                            sumsBefore[0] = manager.sumsComputed();
+                            sumsBefore[0] = idle[0].sumsComputed();
                         })
                 .thenExecuteFor(
                         IDLE_WATCH_TICKS,
@@ -286,7 +286,7 @@ public final class PowerNetworkGameTests {
                                     versionBefore[0],
                                     "while sixty conduits stay idle");
                             helper.assertValueEqual(
-                                    manager.sumsComputed(),
+                                    idle[0].sumsComputed(),
                                     sumsBefore[0],
                                     "sums computed while sixty conduits stay idle");
                         })
@@ -526,7 +526,7 @@ public final class PowerNetworkGameTests {
     }
 
     /** Places a run of {@code length} conduits from {@code start} toward the east. */
-    private static void placeRun(GameTestHelper helper, BlockPos start, int length) {
+    static void placeRun(GameTestHelper helper, BlockPos start, int length) {
         for (int i = 0; i < length; i++) {
             helper.setBlock(start.east(i), BlockInit.POWER_CONDUIT.get());
         }
@@ -534,9 +534,11 @@ public final class PowerNetworkGameTests {
 
     /**
      * Places a finished Test Machine with its master at {@code master} (and its upper cell above)
-     * with the creative Assembled item, used on the floor's top face.
+     * with the creative Assembled item, used on the floor's top face, and returns its master's
+     * block entity. The item places the machine with a full buffer.
      */
-    private static void placeAssembledTestMachine(GameTestHelper helper, BlockPos master) {
+    static TestMachineBlockEntity placeAssembledTestMachine(
+            GameTestHelper helper, BlockPos master) {
         Player creative = helper.makeMockPlayer(GameType.CREATIVE);
         creative.setItemInHand(
                 InteractionHand.MAIN_HAND,
@@ -547,7 +549,7 @@ public final class PowerNetworkGameTests {
                         Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false);
         creative.getMainHandItem()
                 .useOn(new UseOnContext(creative, InteractionHand.MAIN_HAND, hit));
-        helper.getBlockEntity(master, TestMachineBlockEntity.class);
+        return helper.getBlockEntity(master, TestMachineBlockEntity.class);
     }
 
     /**
@@ -710,7 +712,8 @@ public final class PowerNetworkGameTests {
         return network;
     }
 
-    private static @Nullable PowerNetwork networkOf(GameTestHelper helper, BlockPos pos) {
+    /** Returns the network of the conductor at the test position {@code pos}; null for none. */
+    static @Nullable PowerNetwork networkOf(GameTestHelper helper, BlockPos pos) {
         return PowerNetworkManager.get(helper.getLevel()).networkOf(helper.absolutePos(pos));
     }
 

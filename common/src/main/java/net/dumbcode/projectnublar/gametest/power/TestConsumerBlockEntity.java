@@ -14,7 +14,8 @@ import net.minecraft.world.level.storage.ValueOutput;
  * The block entity of the GameTest consumer: a {@value #CAPACITY_FE} FE buffer that drains {@value
  * #DRAW_FE_PER_TICK} FE per tick on the server, a rated draw of {@value #DRAW_FE_PER_TICK} FE per
  * tick, and a saved {@code powered} flag that the power network sets. The numbers are a
- * low-security fence post's (backlog F1.11, "Balance"). It saves its energy and the flag.
+ * low-security fence post's (backlog F1.11, "Balance"). It saves its energy and the flag. It counts
+ * the energy that it drained since it was made, for the energy sums of the GameTests.
  *
  * <p>It tells the power networks when it loads or leaves ({@link PowerHooks}). It offers nothing to
  * a loader's energy lookup.
@@ -33,6 +34,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
 
     private final DefaultEnergyStorage storage = new DefaultEnergyStorage(CAPACITY_FE);
     private boolean powered;
+    private long drainedFe;
 
     /**
      * Makes the block entity of a consumer block.
@@ -47,9 +49,16 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     /** Drains up to {@link #DRAW_FE_PER_TICK} FE from the buffer; the server ticker. */
     static void serverTick(
             Level level, BlockPos pos, BlockState state, TestConsumerBlockEntity consumer) {
-        if (consumer.storage.drain(DRAW_FE_PER_TICK, false) > 0) {
+        int drained = consumer.storage.drain(DRAW_FE_PER_TICK, false);
+        if (drained > 0) {
+            consumer.drainedFe += drained;
             consumer.setChanged();
         }
+    }
+
+    /** Returns the energy that the consumer drained since it was made, in FE; not saved. */
+    public long drainedFe() {
+        return this.drainedFe;
     }
 
     /** Returns the energy in the buffer, in FE. */
@@ -63,7 +72,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     }
 
     /**
-     * Sets the {@code powered} flag; the power network calls it.
+     * Sets the {@code powered} flag; the power network sets it through {@link #powerChanged}.
      *
      * @param powered the new flag
      */
@@ -82,6 +91,12 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     @Override
     public int roomFe() {
         return this.storage.getCapacity() - this.storage.getEnergy();
+    }
+
+    /** Sets the saved flag ({@link #setPowered}). */
+    @Override
+    public void powerChanged(boolean powered) {
+        setPowered(powered);
     }
 
     @Override

@@ -19,6 +19,9 @@ import org.jetbrains.annotations.Nullable;
  * clearRemoved} before the chunk is in the level, so the handler may only note the position; it
  * reads the world later, at its own tick.
  *
+ * <p>A machine whose rated draw changes, and a generator whose supply changes, calls {@link
+ * #demandChanged}, so the networks compute their sums again; nothing calls it every tick.
+ *
  * <p>The handler is installed on the mod loading thread before any game thread starts, and read on
  * the server and client threads; the field is volatile, so each thread sees the installed one.
  */
@@ -28,6 +31,9 @@ public final class PowerHooks {
             new Handler() {
                 @Override
                 public void memberChanged(ServerLevel level, BlockPos pos) {}
+
+                @Override
+                public void demandChanged(ServerLevel level, BlockPos pos) {}
 
                 @Override
                 public boolean connects(BlockGetter level, BlockPos pos, BlockState state) {
@@ -66,6 +72,20 @@ public final class PowerHooks {
     }
 
     /**
+     * Notes that the rated draw of the consumer at {@code pos} or the supply of the generator at
+     * {@code pos} changed: a machine's work edge or tier change, a generator's burning edge or
+     * switch. It does nothing on the client and while the caller has no level.
+     *
+     * @param level the caller's level, or null
+     * @param pos the position of the consumer or the generator
+     */
+    public static void demandChanged(@Nullable Level level, BlockPos pos) {
+        if (level instanceof ServerLevel serverLevel) {
+            handler.demandChanged(serverLevel, pos);
+        }
+    }
+
+    /**
      * Returns true when a conduit connects to the block {@code state} at {@code pos}: another
      * conduit, a generator, a machine cell or another energy block of the mod.
      *
@@ -88,6 +108,15 @@ public final class PowerHooks {
          * @param pos the member's position
          */
         void memberChanged(ServerLevel level, BlockPos pos);
+
+        /**
+         * Notes that the rated draw or the supply of the member at {@code pos} changed, so each
+         * network that it is on computes its sums again at its next tick.
+         *
+         * @param level the server level of the member
+         * @param pos the position of a consumer or a generator
+         */
+        void demandChanged(ServerLevel level, BlockPos pos);
 
         /**
          * Returns true when a conduit connects to the block {@code state} at {@code pos}.

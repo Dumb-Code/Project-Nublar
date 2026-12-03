@@ -4,7 +4,6 @@ import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
@@ -13,6 +12,7 @@ import net.dumbcode.projectnublar.machine.rule.EnergySync;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
+import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -36,9 +36,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -51,7 +48,12 @@ import java.util.function.Consumer;
  * {@link NublarConfig#basicBufferFe()}. A switched-off or tripped generator lights nothing and
  * keeps the burn time of its lit item. {@link GeneratorBlock#LIT} follows the burn, and changes
  * only on a burning edge. The Creative Generator fills its buffer every tick while it is on.
- * Both push energy into their six neighbours every tick, also while switched off.
+ *
+ * <p>Power network: a generator is a source of its power network ({@link PowerSource}). The
+ * network takes what its endpoints use, at most the rated output per tick (the config output for
+ * the Basic Generator, {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator), also
+ * while the generator is switched off, until the buffer is empty. A burning edge and a switch tell
+ * the network that the supply changed ({@link PowerHooks#demandChanged}).
  *
  * <p>The storage takes no energy from outside and gives up to the rated output per drain (the
  * config output for the Basic Generator). A change of the stored energy marks the chunk for
@@ -68,19 +70,19 @@ import java.util.function.Consumer;
  * or full, else at most once a second and only for a change of at least 1 % of the capacity. The
  * hover box shows the synced values.
  *
- * <p>Push path: a neighbour that is a {@link BalmEnergyStorageProvider} (every Nublar block that
- * holds energy) is filled directly in common code, so Nublar-to-Nublar power never depends on a
- * loader capability or on the Team Reborn Energy switch. Any block of a machine multiblock counts
- * as the machine's core, which holds the storage. Any other neighbour goes through
- * {@link net.dumbcode.projectnublar.platform.services.IPlatformHelper#insertEnergy}. Balm 26.2.0.9
- * has a block lookup ({@code Balm.capabilities().getCapability(level, pos, state, blockEntity, side,
+ * <p>Outside push: the generator gives energy itself only to a neighbour that is on no power
+ * network, a block of another mod, through
+ * {@link net.dumbcode.projectnublar.platform.services.IPlatformHelper#insertEnergy}; the network
+ * feeds the mod's own blocks. Each tick, the neighbours in {@link Direction} order take what they
+ * accept of the rated output, and the network offers only the rest. Balm 26.2.0.9 has a block
+ * lookup ({@code Balm.capabilities().getCapability(level, pos, state, blockEntity, side,
  * CommonCapabilities.ENERGY_STORAGE)}), but the generator does not use it: on Fabric it is Balm's own
  * {@code balm:energy_storage} lookup, and Balm's Team Reborn Energy bridge goes one way only (it shows
  * Balm storages to Team Reborn Energy). So it does not find a block that has Team Reborn Energy
  * only, and the 1.20.1 energy library did reach those blocks.
  */
 public class GeneratorBlockEntity extends SyncingContainerBlockEntity
-        implements BalmEnergyStorageProvider, HoverInfoProvider {
+        implements BalmEnergyStorageProvider, HoverInfoProvider, PowerSource {
     /** The language key of the hover box state of a generator that makes energy, "Burning". */
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
     /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
@@ -103,11 +105,16 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final int MAX_ENERGY_DATA_INDEX = 1;
     private static final int DATA_COUNT = 2;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
+    /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
     private static final int CREATIVE_DISTRIBUTION_LIMIT = 256;
     /** The Creative Generator's buffer and the most one drain gives, in FE. */
     private static final int CREATIVE_CAPACITY_FE = 99_999;
     /** The game time one burn step covers. */
     private static final long ONE_TICK = 1L;
+    private static final Direction[] DIRECTIONS = Direction.values();
+
+    /** The six blocks next to the generator, by {@link Direction#get3DDataValue()}. */
+    private final BlockPos[] neighbours = new BlockPos[DIRECTIONS.length];
 
     private EnergyStorage energyStorage;
     private ItemStack fuelStack = ItemStack.EMPTY;
@@ -133,9 +140,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private long nextEnergySyncTick;
     /** The block updates this generator asked for since it was made or loaded. */
     private int blockUpdatesSent;
+    /** The energy that the outside push gave at the last tick, in FE ({@link #pushToOutside}). */
+    private int outsideSentFe;
 
     public GeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.GENERATOR.get(), pos, state);
+        for (Direction side : DIRECTIONS) {
+            this.neighbours[side.get3DDataValue()] = pos.relative(side);
+        }
     }
 
     protected final ContainerData dataAccess = new ContainerData() {
@@ -219,21 +231,75 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Runs one generator tick on the server: makes energy, pushes it into the neighbours, then
-     * sends the synced values when they changed ({@link #syncShownState}).
+     * Runs one generator tick on the server: makes energy, gives energy to the neighbours that are
+     * on no power network ({@link #pushToOutside}), then sends the synced values when they changed
+     * ({@link #syncShownState}). The power network takes its share later in the level's tick.
+     * Allocates nothing, unless a block update or an outside push does.
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         if (isCreative()) {
-            tickCreativeGenerator(level, pos);
+            tickCreativeGenerator();
         } else {
             tickBasicGenerator(level, pos, state);
         }
+        pushToOutside(level);
         syncShownState(level, pos);
     }
 
     /** Returns true while the player has the generator switched on; a new generator is on. */
+    @Override
     public boolean isSwitchedOn() {
         return !this.switchedOff;
+    }
+
+    /**
+     * Returns {@link NublarConfig#basicOutputFePerTick()} for the Basic Generator and
+     * {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator.
+     */
+    @Override
+    public int ratedOutputFePerTick() {
+        return isCreative() ? CREATIVE_DISTRIBUTION_LIMIT : NublarConfig.basicOutputFePerTick();
+    }
+
+    /**
+     * Returns what the buffer holds, at most the rated output less what the outside push gave at
+     * the generator's last tick; also while the generator is switched off.
+     */
+    @Override
+    public int energyOnOfferFe() {
+        int room = Math.max(0, ratedOutputFePerTick() - this.outsideSentFe);
+        return Math.min(getEnergyStorage().getEnergy(), room);
+    }
+
+    /** Takes the energy out of the buffer; the change marks the chunk for saving. */
+    @Override
+    public void sendFe(int amountFe) {
+        EnergyStorage storage = getEnergyStorage();
+        int stored = storage.getEnergy();
+        if (amountFe < 0 || amountFe > stored) {
+            throw new IllegalArgumentException("the generator at " + this.worldPosition
+                    + " cannot send " + amountFe + " FE of the " + stored + " FE it holds");
+        }
+        if (amountFe > 0) {
+            storage.setEnergy(stored - amountFe);
+        }
+    }
+
+    /** Returns true while an overload has tripped the generator; the flag is saved and synced. */
+    @Override
+    public boolean isTripped() {
+        return this.tripped;
+    }
+
+    /**
+     * Returns true for the Creative Generator, and for the Basic Generator while an item burns or
+     * its slot holds fuel.
+     */
+    @Override
+    public boolean hasFuel() {
+        return isCreative()
+                || this.burnTicksLeft > 0
+                || (this.level != null && this.level.fuelValues().isFuel(this.fuelStack));
     }
 
     /**
@@ -256,6 +322,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.switchedOff = off;
         this.flagsChanged = true;
         markForSave();
+        PowerHooks.demandChanged(this.level, this.worldPosition);
     }
 
     /** Returns the burn ticks left of the lit fuel item; 0 when none burns. */
@@ -421,16 +488,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         fuelStack = ItemStack.EMPTY;
     }
 
-    private void tickCreativeGenerator(Level level, BlockPos pos) {
+    private void tickCreativeGenerator() {
         if (!this.switchedOff) {
             generate(CREATIVE_ENERGY_INSERT_AMOUNT);
         }
-        pushToNeighbours(level, pos, CREATIVE_DISTRIBUTION_LIMIT);
     }
 
     /**
-     * Burns one tick of fuel, sets {@link GeneratorBlock#LIT} on a burning edge, and pushes up to
-     * the rated output into the neighbours.
+     * Burns one tick of fuel, and on a burning edge sets {@link GeneratorBlock#LIT} and tells the
+     * power network that the supply changed.
      */
     private void tickBasicGenerator(Level level, BlockPos pos, BlockState state) {
         this.burning = burnOneTick(level.fuelValues());
@@ -438,9 +504,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (state.getValue(GeneratorBlock.LIT) != this.burning) {
             level.setBlock(pos, state.setValue(GeneratorBlock.LIT, this.burning), Block.UPDATE_ALL);
             this.blockUpdatesSent++;
+            PowerHooks.demandChanged(level, pos);
         }
-        pushToNeighbours(level, pos,
-                Math.min(NublarConfig.basicOutputFePerTick(), getEnergyStorage().getEnergy()));
     }
 
     /**
@@ -502,65 +567,35 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Pushes up to {@code amount} energy into the six neighbours with the split rule of the 1.20.1
-     * energy library's {@code EnergyApi.distributeEnergyNearby}: neighbours in
-     * {@link Direction#values()} order, sorted (stable) by how much of {@code amount} each would
-     * take, least first; each one gets an even share of what is left, so what one cannot take goes
-     * to the next ones. The generator inserts for real first and then drains only what the
-     * neighbour accepted, so it never loses energy when a real insert takes less than a simulated
-     * one did. A neighbour that takes nothing is left out: under the 1.20.1 rule it sorted first
-     * and took nothing, so the totals are the same.
+     * Gives energy to the neighbours that are on no power network, blocks of other mods, through
+     * the loader's energy lookup ({@code IPlatformHelper.insertEnergy}): up to the rated output
+     * and the buffer, the neighbours in {@link Direction} order, each taking what it accepts of
+     * what is left. Air and the blocks that a conduit joins ({@link PowerHooks#connects}) are left
+     * out: the power network feeds those. It inserts for real and takes from the buffer only what
+     * the neighbour accepted, and keeps the amount for {@link #energyOnOfferFe}. Its own code
+     * allocates nothing (the neighbour positions are made once); a loader's lookup at a block of
+     * another mod may.
      */
-    private void pushToNeighbours(Level level, BlockPos pos, int amount) {
+    private void pushToOutside(Level level) {
+        this.outsideSentFe = 0;
         EnergyStorage storage = getEnergyStorage();
-        int remaining = storage.drain(amount, true);
-        if (remaining == 0) {
-            return;
-        }
-        List<Receiver> receivers = new ArrayList<>();
-        for (Direction direction : Direction.values()) {
-            int wouldTake = insertInto(level, pos.relative(direction), direction.getOpposite(), amount, true);
-            if (wouldTake > 0) {
-                receivers.add(new Receiver(direction, wouldTake));
+        int left = Math.min(ratedOutputFePerTick(), storage.getEnergy());
+        for (int i = 0; i < DIRECTIONS.length && left > 0; i++) {
+            Direction side = DIRECTIONS[i];
+            BlockPos at = this.neighbours[side.get3DDataValue()];
+            BlockState neighbour = level.getBlockState(at);
+            if (neighbour.isAir() || PowerHooks.connects(level, at, neighbour)) {
+                continue;
             }
-        }
-        receivers.sort(Comparator.comparingInt(Receiver::wouldTake));
-        int receiversLeft = receivers.size();
-        for (Receiver receiver : receivers) {
-            BlockPos target = pos.relative(receiver.direction());
-            Direction side = receiver.direction().getOpposite();
-            int offered = storage.drain(remaining / receiversLeft, true);
-            int accepted = insertInto(level, target, side, offered, false);
+            int accepted = Math.clamp(
+                    Services.PLATFORM.insertEnergy(level, at, side.getOpposite(), left, false),
+                    0, left);
             if (accepted > 0) {
-                storage.drain(accepted, false);
+                storage.setEnergy(storage.getEnergy() - accepted);
+                left -= accepted;
+                this.outsideSentFe += accepted;
             }
-            remaining -= accepted;
-            receiversLeft--;
         }
-    }
-
-    /**
-     * Offers energy to the block at {@code pos} on {@code side}: directly when it is a
-     * {@link BalmEnergyStorageProvider}, otherwise through the loader's energy lookup. A block of a
-     * {@link MultiEntityBlock} machine counts as its core ({@link MultiEntityBlock#findCore}),
-     * because only the core has the block entity that stores the machine's energy; so a generator
-     * against any face of a machine powers it.
-     */
-    private static int insertInto(Level level, BlockPos pos, Direction side, int amount, boolean simulate) {
-        BlockState state = level.getBlockState(pos);
-        BlockPos storagePos = state.getBlock() instanceof MultiEntityBlock
-                ? MultiEntityBlock.findCore(level, pos, state)
-                : pos;
-        if (storagePos != null
-                && level.getBlockEntity(storagePos) instanceof BalmEnergyStorageProvider provider) {
-            EnergyStorage storage = provider.getEnergyStorage(side);
-            return storage == null ? 0 : storage.fill(amount, simulate);
-        }
-        return Services.PLATFORM.insertEnergy(level, pos, side, amount, simulate);
-    }
-
-    /** A neighbour in the push, with how much of the full amount it would take. */
-    private record Receiver(Direction direction, int wouldTake) {
     }
 
     /**

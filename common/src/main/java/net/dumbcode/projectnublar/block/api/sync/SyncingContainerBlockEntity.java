@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block.api.sync;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -30,8 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * {@code buildResult()}).
  *
  * <p>The core of a machine multiblock also refreshes the capability caches of its whole machine
- * in {@link #setRemoved} and {@link #clearRemoved}. A subclass that overrides either must call
- * {@code super}, or a cable at another block of the machine can keep a stale storage.
+ * and notes its blocks at the power networks in {@link #setRemoved} and {@link #clearRemoved}. A
+ * subclass that overrides either must call {@code super}, or a cable at another block of the
+ * machine can keep a stale storage.
  */
 public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEntity {
 
@@ -75,7 +77,8 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
 
     /**
      * Marks the block entity removed (its block broken or its chunk unloaded); a machine core then
-     * refreshes the capability caches of its whole machine ({@code refreshMachineCaches}).
+     * refreshes the capability caches of its whole machine and notes its blocks at the power
+     * networks ({@code refreshMachineCaches}).
      */
     @Override
     public void setRemoved() {
@@ -85,8 +88,8 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
 
     /**
      * Marks the block entity in the level again (its block placed or its chunk loaded); a machine
-     * core then refreshes the capability caches of its whole machine
-     * ({@code refreshMachineCaches}).
+     * core then refreshes the capability caches of its whole machine and notes its blocks at the
+     * power networks ({@code refreshMachineCaches}).
      */
     @Override
     public void clearRemoved() {
@@ -97,13 +100,16 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
     /**
      * On the server, when this is the core of a {@link MultiEntityBlock} machine: refreshes the
      * loader's capability caches at every block of the machine
-     * ({@code IPlatformHelper.invalidateCapabilities}). Every block of a machine answers an energy
-     * lookup with the core's storage, but a loader refreshes on its own only at the position and
-     * chunk where a block entity comes or goes. A machine can stand across a chunk border, so a
-     * cable at a block in the other chunk would keep the storage of a core block entity that its
-     * chunk unloaded, or keep "no energy" after the chunk loads again. Vanilla calls
-     * {@code setRemoved} and {@code clearRemoved} on the server thread, with the level set, when a
-     * chunk unloads and loads and when the block is broken and placed.
+     * ({@code IPlatformHelper.invalidateCapabilities}) and notes every block at the power networks
+     * ({@link PowerHooks#memberChanged}). Every block of a machine answers an energy lookup with
+     * the core's storage, but a loader refreshes on its own only at the position and chunk where a
+     * block entity comes or goes. A machine can stand across a chunk border, so a cable at a block
+     * in the other chunk would keep the storage of a core block entity that its chunk unloaded, or
+     * keep "no energy" after the chunk loads again. For the same reason a power network that
+     * touched a block in the other chunk before the core's chunk was in the level found no core
+     * there; the note makes it look again. The hook only notes the positions; it reads nothing.
+     * Vanilla calls {@code setRemoved} and {@code clearRemoved} on the server thread, with the
+     * level set, when a chunk unloads and loads and when the block is broken and placed.
      */
     private void refreshMachineCaches() {
         BlockState state = getBlockState();
@@ -117,7 +123,9 @@ public abstract class SyncingContainerBlockEntity extends BaseContainerBlockEnti
         BlockPos max = BlockPos.containing(footprint.maxX - 1, footprint.maxY - 1,
                 footprint.maxZ - 1);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-            Services.PLATFORM.invalidateCapabilities(serverLevel, pos.immutable());
+            BlockPos cell = pos.immutable();
+            Services.PLATFORM.invalidateCapabilities(serverLevel, cell);
+            PowerHooks.memberChanged(serverLevel, cell);
         }
     }
 

@@ -26,6 +26,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.machine.rule.RunCost;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -100,6 +101,12 @@ import org.jetbrains.annotations.Nullable;
  * cell stands, so a cell removed while the master's chunk was not loaded removes the machine by
  * the break rule.
  * <p>
+ * <b>Power network.</b> The master is a consumer of each power network that touches one of its
+ * cells ({@link PowerConsumer}): its rated draw is {@link #powerDraw} at its last tick, and a
+ * change of it tells the networks ({@link PowerHooks#demandChanged}); the network fills the buffer
+ * through its own storage, so an unfinished machine takes nothing; a change of a network's
+ * {@code powered} flag asks for a rules check ({@link #markRulesDirty}).
+ * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
  * is dark ({@code NO_POWER}) and for {@link #ACTIVE_LOOK_TICKS} after its work stops; the block
@@ -137,7 +144,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         implements GeoBlockEntity, WorldlyContainer, BalmContainerProvider,
-        BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider {
+        BalmEnergyStorageProvider, BalmFluidTankProvider, HoverInfoProvider, PowerConsumer {
     /** The flag bit of a machine that works ({@link #isActive}). */
     public static final int FLAG_ACTIVE = 1;
     /**
@@ -301,6 +308,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * energy that came in as a rise; {@link #NO_ENERGY_READING} before the first tick.
      */
     private int energyAtLastTick = NO_ENERGY_READING;
+    /**
+     * The draw that the power networks count for this machine: {@link #powerDraw} at its last
+     * tick that paid or checked the power; 0 before its first tick.
+     */
+    private int ratedDraw;
     private int issueMask;
     private int flags;
     /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
@@ -1254,9 +1266,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (this.runningTasks == 0) {
             this.working = false;
             this.unpaidTicks = 0;
+            updateRatedDraw(0);
             return false;
         }
         int draw = powerDraw();
+        updateRatedDraw(draw);
         if (stored < draw) {
             if (this.unpaidTicks < POWER_STALL_GRACE_TICKS) {
                 this.unpaidTicks++;
@@ -1279,6 +1293,45 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.energy.setEnergy(left);
         this.energyAtLastTick = left;
         return true;
+    }
+
+    /**
+     * Keeps {@code draw} as the rated draw that the power networks count; a change tells them
+     * ({@link PowerHooks#demandChanged}). The draw changes only on an edge: work starts or stops,
+     * a tier or a run time changes.
+     */
+    private void updateRatedDraw(int draw) {
+        if (draw != this.ratedDraw) {
+            this.ratedDraw = draw;
+            PowerHooks.demandChanged(this.level, this.worldPosition);
+        }
+    }
+
+    /** Returns {@link #powerDraw} at the machine's last tick that checked the power. */
+    @Override
+    public final int ratedDrawFePerTick() {
+        return this.ratedDraw;
+    }
+
+    /** Returns the free room in the buffer; 0 while the machine is not finished. */
+    @Override
+    public final int roomFe() {
+        return isAssembled() ? this.energy.getCapacity() - this.energy.getEnergy() : 0;
+    }
+
+    /**
+     * Fills the buffer through its {@code fill}, which takes nothing while the machine is not
+     * finished; a real fill counts as energy that came in for the five-second rule.
+     */
+    @Override
+    public final int fill(int amountFe) {
+        return this.energy.fill(amountFe, false);
+    }
+
+    /** Asks for a rules check at the next tick ({@link #markRulesDirty}); keeps no flag. */
+    @Override
+    public final void powerChanged(boolean powered) {
+        markRulesDirty();
     }
 
     /**

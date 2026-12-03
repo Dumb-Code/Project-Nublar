@@ -58,6 +58,13 @@ import org.jetbrains.annotations.Nullable;
  * marks it invalid. This finds a member that left with no hook (a world editor) and a neighbour
  * that loaded with no hook.
  *
+ * <p><b>Energy.</b> After the membership pass, the tick feeds each network once ({@link
+ * PowerNetwork#feed}): the generators' offer goes to the endpoints by the split of plan decision 7.
+ * The tick runs at the end of the level's tick, after every block entity ticked: a generator has
+ * burned and a machine has paid its draw, so the fill lands in the room that the draw left, and the
+ * machine sees it as energy that came in at its next tick. A network computes its demand and supply
+ * sums only after a membership change or a {@link #demandChanged}, never on a quiet tick.
+ *
  * <p>The tick of a manager with no change and no heartbeat due reads a few fields per network and
  * allocates nothing. Game-thread only: call every method on the server thread.
  */
@@ -142,17 +149,43 @@ public final class PowerNetworkManager extends SavedData {
     }
 
     /**
+     * Notes that the rated draw of the consumer at {@code pos} or the supply of the generator at
+     * {@code pos} changed: the network of that generator, and each network that has that consumer
+     * as an endpoint, computes its sums again at the next tick. It reads nothing.
+     *
+     * @param pos a generator's position, or a consumer's (for a machine, its master cell)
+     */
+    public void demandChanged(BlockPos pos) {
+        long packed = pos.asLong();
+        PowerNetwork own = this.networkByConductor.get(packed);
+        if (own != null) {
+            own.markSumsDirty();
+        }
+        for (int i = 0; i < this.networks.size(); i++) {
+            PowerNetwork network = this.networks.get(i);
+            if (network.hasEndpoint(packed)) {
+                network.markSumsDirty();
+            }
+        }
+    }
+
+    /**
      * Runs the manager once; the level tick hook of each loader calls it at the end of the level's
-     * tick. It checks the networks whose heartbeat is due, then takes the queue and runs one
-     * rebuild pass when anything changed.
+     * tick. It checks the networks whose heartbeat is due, takes the queue and runs one rebuild
+     * pass when anything changed, then feeds each network.
      *
      * @param level this manager's level
      */
     public void tick(ServerLevel level) {
         checkHeartbeats(level);
-        if (this.queued.isEmpty() && this.invalid.isEmpty()) {
-            return;
+        if (!this.queued.isEmpty() || !this.invalid.isEmpty()) {
+            updateMembership(level);
         }
+        moveEnergy(level);
+    }
+
+    /** Takes the queue once and runs one rebuild pass when anything changed. */
+    private void updateMembership(ServerLevel level) {
         takeQueue(level);
         if (this.seeds.isEmpty() && this.invalid.isEmpty()) {
             return;
@@ -160,6 +193,18 @@ public final class PowerNetworkManager extends SavedData {
         rebuild(level);
         this.seeds.clear();
         this.rebuildPasses++;
+    }
+
+    /** Computes the sums of each network that needs them, then feeds each network once. */
+    private void moveEnergy(ServerLevel level) {
+        for (int i = 0; i < this.networks.size(); i++) {
+            PowerNetwork network = this.networks.get(i);
+            if (network.needsSums()) {
+                network.computeSums(level, this.cursor);
+                this.sumsComputed++;
+            }
+            network.feed(level, this.cursor);
+        }
     }
 
     /**
@@ -179,7 +224,8 @@ public final class PowerNetworkManager extends SavedData {
 
     /**
      * Returns how many times the manager computed a network's demand and supply sums since it was
-     * made; for tests. The networks of this version move no energy and compute no sums.
+     * made, over all the level's networks; for tests. A test that runs beside others watches its
+     * own network's count ({@link PowerNetwork#sumsComputed()}).
      */
     public long sumsComputed() {
         return this.sumsComputed;
@@ -432,7 +478,7 @@ public final class PowerNetworkManager extends SavedData {
     }
 
     /** Returns the loaded chunk that holds {@code pos}; null when it is not loaded. Never loads. */
-    private static @Nullable LevelChunk chunkAt(ServerLevel level, long pos) {
+    static @Nullable LevelChunk chunkAt(ServerLevel level, long pos) {
         return level.getChunkSource()
                 .getChunkNow(
                         SectionPos.blockToSectionCoord(BlockPos.getX(pos)),
@@ -505,6 +551,11 @@ public final class PowerNetworkManager extends SavedData {
         @Override
         public void memberChanged(ServerLevel level, BlockPos pos) {
             get(level).queue(pos);
+        }
+
+        @Override
+        public void demandChanged(ServerLevel level, BlockPos pos) {
+            get(level).demandChanged(pos);
         }
 
         @Override

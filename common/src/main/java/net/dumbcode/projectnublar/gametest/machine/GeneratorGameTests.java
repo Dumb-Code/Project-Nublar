@@ -275,7 +275,8 @@ public final class GeneratorGameTests {
 
     /**
      * An idle generator (no fuel, a steady buffer, no load) asks for no block update over 100
-     * ticks, and the values that a client shows stay the same.
+     * ticks, and the values that a client shows stay the same. Its first tick sent the buffer to
+     * the clients, so the counter has counted that block update before the watch starts.
      */
     public static void anIdleGeneratorSendsNoBlockUpdate(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
@@ -287,6 +288,8 @@ public final class GeneratorGameTests {
                     assertClientLines(helper, generator, MachineBlockEntity.IDLE_KEY,
                             IDLE_ENERGY_FE);
                     updatesAtStart[0] = generator.blockUpdatesSent();
+                    helper.assertTrue(updatesAtStart[0] >= 1,
+                            "the generator counted no block update for the sync of its buffer");
                 })
                 .thenExecuteAfter(WATCH_TICKS, () -> {
                     helper.assertValueEqual(generator.blockUpdatesSent(), updatesAtStart[0],

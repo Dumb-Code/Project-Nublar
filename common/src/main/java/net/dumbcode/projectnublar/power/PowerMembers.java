@@ -71,7 +71,10 @@ final class PowerMembers {
     /**
      * Returns the endpoint that the block at {@code pos} belongs to: a machine's master or core
      * (null when that cell's chunk is not in the level or the machine is broken), or the block
-     * itself for a feeder, a fence post block or a consumer.
+     * itself for a feeder, a fence post block or a consumer. A master or a core notes every cell of
+     * its machine when it loads ({@code MachineBlockEntity}, {@code SyncingContainerBlockEntity}),
+     * so a network that touched a cell before the master's or the core's chunk was in the level
+     * looks at that cell again.
      *
      * @param level the level; {@code pos} is in a chunk that is in the level
      * @param pos the block next to a conductor
