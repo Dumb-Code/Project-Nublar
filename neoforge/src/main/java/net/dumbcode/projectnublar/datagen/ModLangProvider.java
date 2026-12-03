@@ -11,6 +11,8 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -36,6 +38,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -47,6 +50,19 @@ public class ModLangProvider extends LanguageProvider {
             "incubator", "Incubator Base",
             "sequencer", "Sequencer Base"
     );
+
+    /**
+     * The full species name of each dinosaur, by entity id path. Each name key holds the genus,
+     * the first word, and its twin key holds the full name; the client option picks one
+     * ({@link SpeciesNameTranslations}).
+     */
+    private static final Map<String, String> FULL_SPECIES_NAMES = Map.of(
+            "tyrannosaurus_rex", "Tyrannosaurus Rex",
+            "brachiosaurus", "Brachiosaurus Altithorax",
+            "dilophosaurus", "Dilophosaurus Wetherilli",
+            "gallimimus", "Gallimimus Bullatus",
+            "triceratops", "Triceratops Horridus",
+            "velociraptor", "Velociraptor Mongoliensis");
 
     public ModLangProvider(PackOutput gen) {
         super(gen, Constants.MODID, "en_us");
@@ -79,6 +95,7 @@ public class ModLangProvider extends LanguageProvider {
             String name = group.getSerializedName();
             add("biome_group." + Constants.MODID + "." + name, StringUtils.capitalize(name));
         }
+        add(NublarConfig.FULL_SPECIES_NAMES_TRANSLATION, "Full species names");
         add(ItemInit.FOSSIL_POUCH.get(), "Fossil Pouch");
         add(ItemInit.AMBER_ITEM.get(), "Amber");
         add("tooltip.projectnublar.unknown_species", "Unknown species");
@@ -88,7 +105,8 @@ public class ModLangProvider extends LanguageProvider {
                 if (ore != null) {
                     String prefix = base == FossilBase.STONE ? ""
                             : StringUtils.capitalize(base.getName()) + " ";
-                    add(ore, prefix + checkReplace(entity) + " Fossil Ore");
+                    addSpeciesName(ore.getDescriptionId(), fullSpeciesName(entity),
+                            name -> prefix + name + " Fossil Ore");
                 }
             }
         }
@@ -164,8 +182,33 @@ public class ModLangProvider extends LanguageProvider {
         addBlock(entry, checkReplace(entry));
     }
 
+    /** Names a dinosaur by its genus and its full species name; any other entity by its id. */
     protected void entityLang(DeferredSupplier<EntityType<?>> entry) {
-        addEntityType(entry, checkReplace(entry));
+        String fullName = FULL_SPECIES_NAMES.get(entry.getId().getPath());
+        if (fullName == null) {
+            addEntityType(entry, checkReplace(entry));
+        } else {
+            addSpeciesName(entry.get().getDescriptionId(), fullName, UnaryOperator.identity());
+        }
+    }
+
+    /**
+     * Adds a text that holds a species name: with the genus under {@code key}, and with the full
+     * name under its twin key.
+     */
+    private void addSpeciesName(String key, String fullName, UnaryOperator<String> text) {
+        int space = fullName.indexOf(' ');
+        String genus = space < 0 ? fullName : fullName.substring(0, space);
+        add(key, text.apply(genus));
+        add(key + SpeciesNameTranslations.FULL_NAME_SUFFIX, text.apply(fullName));
+    }
+
+    private static String fullSpeciesName(DeferredSupplier<EntityType<?>> species) {
+        String fullName = FULL_SPECIES_NAMES.get(species.getId().getPath());
+        if (fullName == null) {
+            throw new IllegalStateException("No full species name for " + species.getId());
+        }
+        return fullName;
     }
 
     protected String checkReplace(DeferredSupplier<?> DeferredSupplier) {

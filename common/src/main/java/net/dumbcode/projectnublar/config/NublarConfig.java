@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
  *       the Processor run time. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
- *       settings. Only the physical client loads this file.</li>
+ *       settings, and the species name form. Only the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
@@ -87,6 +87,10 @@ public final class NublarConfig {
      * physical client only: each player's own view settings, which no server reads or sends.
      */
     public static final ModConfigSpec CLIENT_SPEC;
+
+    /** The translation key of {@code names.full_species_names}, for a config screen. */
+    public static final String FULL_SPECIES_NAMES_TRANSLATION =
+            Constants.MODID + ".configuration.full_species_names";
 
     /**
      * {@code size.use_scale_attribute}: whether the scale attribute sets dinosaur size. Public so
@@ -314,6 +318,18 @@ public final class NublarConfig {
         client.statusDisplayEnabled.set(enabled);
         client.statusDisplayEnabled.save();
         return enabled;
+    }
+
+    /**
+     * Whether species names show in full, such as "Tyrannosaurus Rex", instead of the genus only,
+     * such as "Tyrannosaurus" ({@code names.full_species_names} in the client file). Call it on
+     * the client only: the client reads it each time it loads its language.
+     *
+     * @return the file value; the default, {@code false}, while the client file is not loaded
+     */
+    public static boolean fullSpeciesNames() {
+        ModConfigSpec.BooleanValue value = client.fullSpeciesNames;
+        return CLIENT_SPEC.isLoaded() ? value.getAsBoolean() : value.getDefault();
     }
 
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
@@ -668,6 +684,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue hoverBoxOffsetY;
         private final ModConfigSpec.BooleanValue statusDisplayEnabled;
         private final ModConfigSpec.IntValue statusDisplayRange;
+        private final ModConfigSpec.BooleanValue fullSpeciesNames;
 
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
@@ -702,6 +719,15 @@ public final class NublarConfig {
             statusDisplayRange = builder
                     .comment("How far away, in blocks, a lab machine shows its status panel.")
                     .defineInRange("range", 12, 1, 32);
+            builder.pop();
+            builder.push("names");
+            fullSpeciesNames = builder
+                    .comment("Show the full species name, such as Tyrannosaurus Rex, instead of",
+                            "the genus only, such as Tyrannosaurus, everywhere a species name",
+                            "shows. A change applies at the next resource reload (F3 + T) or",
+                            "restart.")
+                    .translation(FULL_SPECIES_NAMES_TRANSLATION)
+                    .define("full_species_names", false);
             builder.pop();
         }
     }

@@ -40,12 +40,13 @@ import net.minecraft.world.item.ItemStack;
  *
  * <ul>
  * <li>{@code f1_1_tooltip_fossil.png} shows one bone item with the tooltip box next to it. The
- * box reads, top to bottom: the name "Common Tyrannosaurus Rex
- * Skull Fossil" in green, then "Tyrannosaurus Rex", "Skull", "Common", "Desert" and
+ * box reads, top to bottom: the name "Common Tyrannosaurus
+ * Skull Fossil" in green, then "Tyrannosaurus", "Skull", "Common", "Desert" and
  * "DNA yield: 15%" (Common 10 % times 1.5 for a special piece, at the default config). No line
- * says "Identified", "Unidentified" or "Full".</li>
- * <li>{@code f1_1_tooltip_fossil_tube.png} shows a test tube with the tooltip "Tyrannosaurus Rex
- * Test Tube", then the lines "Tyrannosaurus Rex", "34.5% DNA" and "Identified".</li>
+ * says "Identified", "Unidentified" or "Full". The species name is the genus, the default of
+ * the client option {@code names.full_species_names}.</li>
+ * <li>{@code f1_1_tooltip_fossil_tube.png} shows a test tube with the tooltip "Tyrannosaurus
+ * Test Tube", then the lines "Tyrannosaurus", "34.5% DNA" and "Identified".</li>
  * <li>{@code f1_1_tooltip_unidentified_tube.png} shows a test tube with the tooltip
  * "Unidentified Test Tube", then the lines "Unknown species", "34.5% DNA" and "Unidentified".
  * The word Velociraptor appears nowhere.</li>

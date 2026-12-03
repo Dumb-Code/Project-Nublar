@@ -406,7 +406,7 @@ class NublarConfigTest {
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
-                "status_display.enabled", "status_display.range"),
+                "status_display.enabled", "status_display.range", "names.full_species_names"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
@@ -457,6 +457,22 @@ class NublarConfigTest {
         NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
         try {
             assertEquals(64, NublarConfig.machineRendererViewDistance());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theSpeciesNameKeyShowsTheGenusUntilTheFileSaysFull() {
+        assertEquals(false,
+                valueSpec(NublarConfig.CLIENT_SPEC, "names.full_species_names").getDefault());
+        assertFalse(NublarConfig.fullSpeciesNames(), "no client file loaded");
+
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("names.full_species_names", true);
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertTrue(NublarConfig.fullSpeciesNames());
         } finally {
             NublarConfig.CLIENT_SPEC.acceptConfig(null);
         }

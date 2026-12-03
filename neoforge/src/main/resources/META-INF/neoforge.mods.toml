@@ -10,6 +10,8 @@ displayURL = "https://github.com/Dumb-Code/Project-Nublar"
 credits = "${credits}"
 authors = "${mod_author}"
 description = '''${description}'''
+[[mixins]]
+config = "${mod_id}.neoforge.mixins.json"
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"

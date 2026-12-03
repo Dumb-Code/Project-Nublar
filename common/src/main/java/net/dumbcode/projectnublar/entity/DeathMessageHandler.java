@@ -11,7 +11,9 @@ import net.minecraft.world.damagesource.DamageSource;
 public class DeathMessageHandler {
     public static void onLivingDeath(Dinosaur dinosaur, DamageSource source){
         if(!dinosaur.level().isClientSide()){
-                Component message = Component.literal(dinosaur.getName().getString() + reasonForDeath(dinosaur));
+                // A component name: each player reads the species name in their own setting.
+                Component message = Component.empty().append(dinosaur.getName())
+                        .append(reasonForDeath(dinosaur));
                 MinecraftServer server = ((ServerLevel) dinosaur.level()).getServer();
                 server.getPlayerList().broadcastSystemMessage(message, false);
         }
