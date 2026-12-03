@@ -334,6 +334,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::theUnfedCountSurvivesSaveAndLoad);
         TEST_FUNCTIONS.register("powerbackstartsthemachineagain",
                 () -> MachineFrameworkGameTests::powerBackStartsTheMachineAgain);
+        TEST_FUNCTIONS.register("afullbufferneverstopsafedmachine",
+                () -> MachineFrameworkGameTests::aFullBufferNeverStopsAFedMachine);
+        TEST_FUNCTIONS.register("amachinethatdrawsnothingneverstops",
+                () -> MachineFrameworkGameTests::aMachineThatDrawsNothingNeverStops);
     }
 
     private GameTestInit() {

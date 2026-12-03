@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afullbufferneverstopsafedmachine",
+  "function": "projectnublar:afullbufferneverstopsafedmachine",
+  "max_ticks": 260,
+  "structure": "projectnublar:herd_arena"
+}

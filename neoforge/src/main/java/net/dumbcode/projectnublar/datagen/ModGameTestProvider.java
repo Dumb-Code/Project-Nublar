@@ -278,7 +278,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("powerbackstartsthemachineagain", 280),
             // Power networks (F1.11 Task 3, fix round 1), registered by PowerTestInit.
             machineTest("afeedernexttoageneratorjoinsandleavesitsnetwork", 20),
-            machineTest("areloadedchunkrejoinsitsnetworkinonepass", 300));
+            machineTest("areloadedchunkrejoinsitsnetworkinonepass", 300),
+            // The 5-second rule (F1.11), registered by GameTestInit. Environments of their own:
+            // each test sets a power config value that every machine reads.
+            new TestEntry("afullbufferneverstopsafedmachine", HerdGameTests.ARENA, 260,
+                    environment("afullbufferneverstopsafedmachine"), true),
+            new TestEntry("amachinethatdrawsnothingneverstops", HerdGameTests.ARENA, 260,
+                    environment("amachinethatdrawsnothingneverstops"), true));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

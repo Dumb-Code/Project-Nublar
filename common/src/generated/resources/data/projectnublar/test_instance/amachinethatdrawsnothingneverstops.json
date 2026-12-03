@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amachinethatdrawsnothingneverstops",
+  "function": "projectnublar:amachinethatdrawsnothingneverstops",
+  "max_ticks": 260,
+  "structure": "projectnublar:herd_arena"
+}

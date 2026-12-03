@@ -91,13 +91,14 @@ import org.jetbrains.annotations.Nullable;
  * when no task can run, or when it has had {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a
  * row; then it sets {@code NO_POWER}, and the runs keep their progress. So a supply below the
  * draw slows the work and flips nothing. A machine also runs at most
- * {@code power.unpowered_run_ticks} (5 s) on its own charge: it counts its paid ticks with no
- * energy coming in, and when the count reaches the limit it stops and sets {@code NO_POWER} at
- * once, whatever its buffer holds. Energy that comes in sets the count to 0. The work loop sees
- * it as a rise of the stored energy since its last tick, so a fill that a loader takes back (a
- * simulated fill) does not count. The count is saved. At its first tick after it is made or
- * loaded, the master also checks that every part cell stands, so a cell removed while the
- * master's chunk was not loaded removes the machine by the break rule.
+ * {@code power.unpowered_run_ticks} (5 s) on its own charge: it counts its paid ticks of a draw
+ * above 0 with no energy coming in, and when the count reaches the limit it stops and sets
+ * {@code NO_POWER} at once, however much its buffer holds, unless the buffer is full. Energy that
+ * comes in sets the count to 0. The work loop sees it as a rise of the stored energy since its
+ * last tick, so a fill that a loader takes back (a simulated fill) does not count. The count is
+ * saved. At its first tick after it is made or loaded, the master also checks that every part
+ * cell stands, so a cell removed while the master's chunk was not loaded removes the machine by
+ * the break rule.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
@@ -1231,11 +1232,13 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * sets the count of ticks on the machine's own charge to 0. A paid tick starts the work or
      * keeps it on, and clears {@code NO_POWER}. A tick that would pay a draw above 0 with no
      * energy coming in runs on the machine's own charge and adds 1 to the count; once the count
-     * has reached {@code power.unpowered_run_ticks}, such a tick is not paid whatever the buffer
-     * holds: the work stops and {@code NO_POWER} is set at once. An unpaid tick takes nothing and
-     * keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a row stop
-     * it and set {@code NO_POWER}. A machine that does not work starts only on a paid tick. With
-     * no task to run, the work stops at once, and the count stays as it is.
+     * has reached {@code power.unpowered_run_ticks}, such a tick is not paid however much the
+     * buffer holds, unless it is full: the work stops and {@code NO_POWER} is set at once. A tick
+     * that starts with a full buffer never stops the machine ({@link #countUnfedTick}). An unpaid
+     * tick takes nothing and keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS}
+     * unpaid ticks in a row stop it and set {@code NO_POWER}. A machine that does not work starts
+     * only on a paid tick. With no task to run, the work stops at once, and the count stays as it
+     * is.
      *
      * @return true when the tick is paid for, so the running tasks advance
      */
@@ -1281,18 +1284,24 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Counts one tick on the machine's own charge, or stops the machine when it has run
      * {@code power.unpowered_run_ticks} of them: the work stops and {@code NO_POWER} is set, with
-     * the power-loss edge ({@link #darkChanged}).
+     * the power-loss edge ({@link #darkChanged}). A tick that starts with a full buffer counts
+     * below the limit but never stops the machine (plan decision 28): no fill can land in a full
+     * buffer, so a fed machine at the limit whose fill showed no rise, as at its first tick after
+     * a make or a load, would stay stopped for good. With a limit of 0, a fed machine still runs.
      *
      * @return true when the tick may be paid; false when the machine stopped
      */
     private boolean countUnfedTick() {
-        if (this.unfedTicks >= NublarConfig.unpoweredRunTicks()) {
-            this.working = false;
-            setIssueMask(this.issueMask | NO_POWER_BIT);
-            return false;
+        if (this.unfedTicks < NublarConfig.unpoweredRunTicks()) {
+            this.unfedTicks++;
+            return true;
         }
-        this.unfedTicks++;
-        return true;
+        if (this.energy.getEnergy() >= this.energy.getCapacity()) {
+            return true;
+        }
+        this.working = false;
+        setIssueMask(this.issueMask | NO_POWER_BIT);
+        return false;
     }
 
     private void setIssueMask(int mask) {
