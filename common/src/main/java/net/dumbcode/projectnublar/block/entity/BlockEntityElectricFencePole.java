@@ -188,7 +188,7 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
         syncPoweredBlockstates(state);
         if (this.getEnergyStorage().getEnergy() > DISTRIBUTION_THRESHOLD) {
-            distributePowerToConnectedPoles();
+            distributePowerToConnectedPoles(post.getType().getHeight());
         }
     }
 
@@ -212,20 +212,17 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
         }
     }
 
-    /** Shares a fixed energy budget evenly with the poles at the other ends of our wires. */
-    private void distributePowerToConnectedPoles() {
+    /**
+     * Shares a fixed energy budget evenly with the poles at the other ends of the column's complete
+     * wire runs. Each column block holds the wires of its own row, so a run cut on one row still
+     * shares over the other rows.
+     */
+    private void distributePowerToConnectedPoles(int columnHeight) {
         Set<BlockEntityElectricFencePole> poles = new LinkedHashSet<>();
-        for (Connection connection : this.getConnections()) {
-            if (!FencePowerService.isRunComplete(this.level, connection)) {
-                continue;
-            }
-            BlockEntityElectricFencePole fromPole = FencePowerService.getBasePole(this.level, connection.getFrom());
-            BlockEntityElectricFencePole toPole = FencePowerService.getBasePole(this.level, connection.getTo());
-            if (fromPole != null && fromPole != this) {
-                poles.add(fromPole);
-            }
-            if (toPole != null && toPole != this) {
-                poles.add(toPole);
+        for (int row = 0; row < columnHeight; row++) {
+            if (this.level.getBlockEntity(this.getBlockPos().above(row))
+                    instanceof BlockEntityElectricFencePole columnBlock) {
+                addPolesOfCompleteRuns(columnBlock, poles);
             }
         }
 
@@ -245,6 +242,29 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
             consume(sendEnergy);
             storage.fill(sendEnergy, false);
             pole.updateBlock();
+        }
+    }
+
+    /**
+     * Adds the base poles at both ends of each complete run of {@code columnBlock}, except this
+     * pole.
+     */
+    private void addPolesOfCompleteRuns(BlockEntityElectricFencePole columnBlock,
+            Set<BlockEntityElectricFencePole> poles) {
+        for (Connection connection : columnBlock.getConnections()) {
+            if (!FencePowerService.isRunComplete(this.level, connection)) {
+                continue;
+            }
+            BlockEntityElectricFencePole fromPole =
+                    FencePowerService.getBasePole(this.level, connection.getFrom());
+            BlockEntityElectricFencePole toPole =
+                    FencePowerService.getBasePole(this.level, connection.getTo());
+            if (fromPole != null && fromPole != this) {
+                poles.add(fromPole);
+            }
+            if (toPole != null && toPole != this) {
+                poles.add(toPole);
+            }
         }
     }
 

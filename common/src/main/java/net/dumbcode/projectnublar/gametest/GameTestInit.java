@@ -320,6 +320,8 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
         TEST_FUNCTIONS.register("coalgeneratorburnsonlywithroom",
                 () -> GeneratorGameTests::coalGeneratorBurnsOnlyWithRoom);
+        TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
+                () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
     }
 
     private GameTestInit() {

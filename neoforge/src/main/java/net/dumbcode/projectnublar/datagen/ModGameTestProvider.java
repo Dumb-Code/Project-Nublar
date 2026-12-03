@@ -251,7 +251,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("astalledmachineshowsnopower", 100),
             machineTest("amachinewithacellabovetheworldisremoved", 20),
             machineTest("thelastpartclearsthehint", 20),
-            machineTest("coalgeneratorburnsonlywithroom", 80));
+            machineTest("coalgeneratorburnsonlywithroom", 80),
+            new TestEntry("farpoststayspoweredwhenthebottomrowiscut", HerdGameTests.ARENA, 100,
+                    GameTestEnvironments.DEFAULT_KEY, true));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
