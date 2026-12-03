@@ -101,7 +101,8 @@ import org.jetbrains.annotations.Nullable;
  * 140 for {@code hopperonapartreachesthemaster}, which checks after 60 and 120 ticks. The power
  * tests wait for a 200-tick run: 60 for {@code outputfullstopsthemachine}, which checks after 40
  * ticks; 300 for {@code nopowernoprogress} (about 5 + 40 + 195 ticks) and 320 for
- * {@code machinedrawspoweronlywhileitworks} (about 40 + 200 + 40 ticks); 340 for
+ * {@code machinedrawspoweronlywhileitworks} (about 40 + 200 + 40 ticks); 260 for
+ * {@code afullbufferfinishesonejob} (about 200 ticks); 340 for
  * {@code emptymachinerunsnolookup} (100 + 200 ticks). The sync tests: 20 for
  * {@code updatetagholdsnoslots}, which checks in its first tick; 140 for
  * {@code idlemachinesendsnopacketsandusesthestaticmodel} (5 + 100 ticks),
@@ -892,7 +893,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
-     * The test machine draws power only while it works. With a full buffer (4,000 FE) and no
+     * The test machine draws power only while it works. With a full buffer (6,000 FE) and no
      * input, 40 ticks take no energy and {@code powerDraw()} is 0. One cobblestone starts a run:
      * at 10 progress ticks the buffer has lost 10 base draws and {@code powerDraw()} is the base
      * draw ({@code power.machine_base_draw_fe_per_tick}, 20 FE by default). When the run ends at
@@ -928,6 +929,30 @@ public final class MachineFrameworkGameTests {
                     assertEnergy(helper, machine, afterRun, IDLE_TICKS + " ticks after the run");
                     helper.assertValueEqual(machine.powerDraw(), 0, "powerDraw() after the run");
                     helper.assertTrue(machine.isIdle(), "the machine is not idle after its run");
+                    assertIssue(helper, machine, MachineIssue.NO_POWER, false);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A full buffer finishes one base-tier job with energy to spare (0.0.27 playtest, decision
+     * 10). The test machine gets a full buffer, one cobblestone and no energy from outside. When
+     * the stone appears in slot 1, the buffer still holds energy and {@code NO_POWER} is not set.
+     */
+    public static void aFullBufferFinishesOneJob(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
+        baseDraw(helper);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        fillInput(machine, 1);
+
+        helper.startSequence()
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
+                        Items.STONE, 1, "the output slot"))
+                .thenExecute(() -> {
+                    int left = machine.getEnergyStorage().getEnergy();
+                    helper.assertTrue(left > 0, "a full buffer of "
+                            + TestMachine.ENERGY_CAPACITY_FE + " FE has " + left
+                            + " FE left after one base-tier job, no margin");
                     assertIssue(helper, machine, MachineIssue.NO_POWER, false);
                 })
                 .thenSucceed();
@@ -1131,7 +1156,7 @@ public final class MachineFrameworkGameTests {
     /**
      * With a menu open, at 100 of 200 progress ticks, data slot {@code DATA_FIRST_TASK} reads
      * 500 and {@code DATA_ENERGY_PER_MILLE} reads {@code energy * 1000 / capacity}; the flags slot
-     * reads active and powered, and the issues slot 0. The buffer starts at 3,000 of 4,000 FE, so
+     * reads active and powered, and the issues slot 0. The buffer starts at 3,000 of 6,000 FE, so
      * the two per-mille values differ.
      */
     public static void menuProgressIsPerMille(GameTestHelper helper) {

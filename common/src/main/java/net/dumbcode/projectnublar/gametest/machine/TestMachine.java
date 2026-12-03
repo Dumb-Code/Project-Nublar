@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.Shapes;
  * 2 rows, 1 column and 1 deep; the {@code base} part on the master cell and the {@code top} part
  * on the cell above, which needs the base. Its slots: 0 input (cobblestone only, a hopper may put
  * it in), 1 output (a hopper may take it out), 2 chip and 3 tank (upgrades). Energy buffer
- * 4,000 FE. One task ({@code TestMachineBlockEntity}). Vanilla click sounds stand for its work
+ * 6,000 FE. One task ({@code TestMachineBlockEntity}). Vanilla click sounds stand for its work
  * sounds, and the Processor's tab sprites stand for its linked-machine tab. Its rig
  * ({@code /projectnublar machine rig}) puts {@link #RIG_COBBLESTONE} cobblestone in slot 0 and
  * fills the buffer; its best upgrades are the diamond chip and the diamond tank. These are fixture
@@ -45,8 +45,12 @@ public final class TestMachine {
     public static final int SLOT_CHIP = 2;
     /** The tank upgrade slot. */
     public static final int SLOT_TANK = 3;
-    /** The energy buffer in FE, a fixture value. */
-    public static final int ENERGY_CAPACITY_FE = 4_000;
+    /**
+     * The energy buffer in FE, a fixture value. At the default draw (20 FE per tick) a base-tier
+     * job takes 4,000 FE and a chip job at most 4,600 FE, so a full buffer finishes one job of
+     * any tier with no energy coming in (0.0.27 playtest, decision 10).
+     */
+    public static final int ENERGY_CAPACITY_FE = 6_000;
 
     /** The cobblestone that the rig puts in slot 0, a fixture value. */
     public static final int RIG_COBBLESTONE = 8;

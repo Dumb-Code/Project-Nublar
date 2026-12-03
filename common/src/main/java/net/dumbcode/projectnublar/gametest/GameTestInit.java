@@ -240,6 +240,8 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aPartWithNoMasterOffersNothing);
         TEST_FUNCTIONS.register("machinedrawspoweronlywhileitworks",
                 () -> MachineFrameworkGameTests::machineDrawsPowerOnlyWhileItWorks);
+        TEST_FUNCTIONS.register("afullbufferfinishesonejob",
+                () -> MachineFrameworkGameTests::aFullBufferFinishesOneJob);
         TEST_FUNCTIONS.register("nopowernoprogress",
                 () -> MachineFrameworkGameTests::noPowerNoProgress);
         TEST_FUNCTIONS.register("emptymachinerunsnolookup",

@@ -547,7 +547,7 @@ public final class MachineUpgradeTabsAndToolsGameTests {
 
     /**
      * The test machine's creative pair. A creative player uses {@code ASSEMBLED} on the floor:
-     * both cells stand, {@code PARTS} is 3, the buffer holds 4,000 FE and the upgrade slots are
+     * both cells stand, {@code PARTS} is 3, the buffer holds 6,000 FE and the upgrade slots are
      * empty. {@code MAX_UPGRADED} beside it gives the same, plus a diamond chip in slot 2 and a
      * diamond tank in slot 3, and {@code tier(0)} is 3. A survival player's use of either item
      * places nothing, and the stack keeps its count.

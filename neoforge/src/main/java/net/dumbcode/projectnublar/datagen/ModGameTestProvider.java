@@ -204,6 +204,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("fluidentersthroughapart", 20),
             machineTest("apartwithnomasteroffersnothing", 20),
             machineTest("machinedrawspoweronlywhileitworks", 320),
+            machineTest("afullbufferfinishesonejob", 260),
             machineTest("nopowernoprogress", 300),
             machineTest("emptymachinerunsnolookup", 340),
             machineTest("outputfullstopsthemachine", 60),
