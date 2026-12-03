@@ -21,6 +21,15 @@ class RunCostTest {
         assertEquals(92, RunCost.drawFePerTick(20, 4800, 1200, 1.15));
     }
 
+    /**
+     * The Egg Printer's tier 3 cell of the spec table: 20 × 2.5 × 1.15 is exactly 57.5 and rounds
+     * half up to 58, though the plain double product is 57.49999999999999.
+     */
+    @Test
+    void anExactHalfRoundsUp() {
+        assertEquals(58, RunCost.drawFePerTick(20, 12_000, 4800, 1.15));
+    }
+
     @Test
     void aRunTimeBelowOneThrows() {
         assertThrows(IllegalArgumentException.class,

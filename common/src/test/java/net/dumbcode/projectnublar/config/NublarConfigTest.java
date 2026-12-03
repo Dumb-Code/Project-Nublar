@@ -75,6 +75,13 @@ class NublarConfigTest {
         assertEquals(List.of(1.05, 1.10, 1.15), commonDefault("power.run_cost_factor"));
         assertEquals(20, commonDefault("power.machine_base_draw_fe_per_tick"));
         assertRange(NublarConfig.COMMON_SPEC, "power.machine_base_draw_fe_per_tick", 0, 10_000);
+        assertEquals(200, commonDefault("power.basic_output_fe_per_tick"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.basic_output_fe_per_tick", 1, 100_000);
+        assertEquals(20_000, commonDefault("power.basic_buffer_fe"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.basic_buffer_fe", 0, 10_000_000);
+        assertEquals(true, commonDefault("power.overload_trips"));
+        assertEquals(100, commonDefault("power.unpowered_run_ticks"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.unpowered_run_ticks", 0, 1200);
         assertEquals(true, commonDefault("size.use_scale_attribute"));
         assertEquals(true, commonDefault("worldgen.fossil_ore"));
     }
@@ -397,6 +404,24 @@ class NublarConfigTest {
             assertEquals(1.6, NublarConfig.runCostFactor(4), TOLERANCE);
             assertThrows(IllegalArgumentException.class, () -> NublarConfig.runCostFactor(-1));
             assertEquals(30, NublarConfig.machineBaseDrawFePerTick());
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theGeneratorPowerValuesReachTheirGetters() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("power.basic_output_fe_per_tick", 300);
+        common.set("power.basic_buffer_fe", 45_000);
+        common.set("power.overload_trips", false);
+        common.set("power.unpowered_run_ticks", 40);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            assertEquals(300, NublarConfig.basicOutputFePerTick());
+            assertEquals(45_000, NublarConfig.basicBufferFe());
+            assertFalse(NublarConfig.overloadTrips());
+            assertEquals(40, NublarConfig.unpoweredRunTicks());
         } finally {
             NublarConfig.COMMON_SPEC.acceptConfig(null);
         }

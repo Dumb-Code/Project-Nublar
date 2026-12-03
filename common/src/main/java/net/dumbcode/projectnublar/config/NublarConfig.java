@@ -43,7 +43,9 @@ import org.jetbrains.annotations.Nullable;
  * ({@code power.machine_base_draw_fe_per_tick}, 20 FE per working tick by default, 0 to 10,000)
  * and the upgrade run-cost factors ({@code power.run_cost_factor}, defaults
  * {@code [1.05, 1.10, 1.15]}). The factor list must have exactly three numbers from 1.0 to 2.0,
- * one for each tier from 1 to 3. An invalid list takes the full default list on load.
+ * one for each tier from 1 to 3. An invalid list takes the full default list on load. The lab
+ * power keys (F1.11) set the Basic Generator's output and buffer, the overload trip and how long a
+ * machine runs on its own charge.
  */
 public final class NublarConfig {
 
@@ -242,6 +244,46 @@ public final class NublarConfig {
      */
     public static int machineBaseDrawFePerTick() {
         return common.machineBaseDrawFePerTick.getAsInt();
+    }
+
+    /**
+     * The energy that a Basic Generator makes per tick while it burns
+     * ({@code power.basic_output_fe_per_tick}). It is also the energy of one fuel tick
+     * ({@code FuelBurn.energyFor}).
+     *
+     * @return the output in FE per tick, 1 to 100,000
+     */
+    public static int basicOutputFePerTick() {
+        return common.basicOutputFePerTick.getAsInt();
+    }
+
+    /**
+     * The size of a Basic Generator's energy buffer ({@code power.basic_buffer_fe}).
+     *
+     * @return the size in FE, 0 to 10,000,000
+     */
+    public static int basicBufferFe() {
+        return common.basicBufferFe.getAsInt();
+    }
+
+    /**
+     * Whether a network whose demand is more than its burning supply trips every generator on it
+     * ({@code power.overload_trips}). When {@code false}, nothing trips and the running consumers
+     * share the supply.
+     */
+    public static boolean overloadTrips() {
+        return common.overloadTrips.getAsBoolean();
+    }
+
+    /**
+     * The working ticks a machine runs on its own charge while no energy comes in
+     * ({@code power.unpowered_run_ticks}). It then stops with "No power", whatever charge it
+     * holds.
+     *
+     * @return the ticks, 0 to 1,200; 0 runs a machine only while it is fed
+     */
+    public static int unpoweredRunTicks() {
+        return common.unpoweredRunTicks.getAsInt();
     }
 
     /**
@@ -466,6 +508,10 @@ public final class NublarConfig {
         /** Numbers, not doubles: TOML reads a whole number such as {@code 2} as an integer. */
         private final ModConfigSpec.ConfigValue<List<? extends Number>> runCostFactor;
         private final ModConfigSpec.IntValue machineBaseDrawFePerTick;
+        private final ModConfigSpec.IntValue basicOutputFePerTick;
+        private final ModConfigSpec.IntValue basicBufferFe;
+        private final ModConfigSpec.BooleanValue overloadTrips;
+        private final ModConfigSpec.IntValue unpoweredRunTicks;
         private final ModConfigSpec.BooleanValue useScaleAttribute;
         private final Map<String, ModConfigSpec.BooleanValue> worldgenSwitches;
 
@@ -541,6 +587,25 @@ public final class NublarConfig {
                             "machine draws nothing. A draw above a machine's energy buffer",
                             "size is cut to that size.")
                     .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
+            basicOutputFePerTick = builder
+                    .comment("The energy in FE that a Basic Generator makes per tick while it",
+                            "burns. It is also the energy of each fuel tick, so one coal",
+                            "(1600 ticks) gives 1600 x this value.")
+                    .defineInRange("basic_output_fe_per_tick", 200, 1, 100_000);
+            basicBufferFe = builder
+                    .comment("The energy in FE that a Basic Generator's buffer holds. The",
+                            "default is 5 s of full output.")
+                    .defineInRange("basic_buffer_fe", 20_000, 0, 10_000_000);
+            overloadTrips = builder
+                    .comment("When true, a network whose demand is more than the supply of",
+                            "its burning generators trips every generator on it. When false,",
+                            "nothing trips and the running machines share the supply.")
+                    .define("overload_trips", true);
+            unpoweredRunTicks = builder
+                    .comment("The ticks a working machine runs on its own charge when no",
+                            "energy comes in (100 = 5 s). It then stops with \"No power\",",
+                            "whatever charge it holds. 0 runs a machine only while it is fed.")
+                    .defineInRange("unpowered_run_ticks", 100, 0, 1200);
             builder.pop();
 
             builder.push("size");

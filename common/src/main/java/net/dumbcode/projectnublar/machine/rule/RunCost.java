@@ -7,6 +7,9 @@ package net.dumbcode.projectnublar.machine.rule;
  */
 public final class RunCost {
 
+    /** The steps per FE that the raw draw snaps to before it rounds, far below any FE step. */
+    private static final double SNAP_STEPS_PER_FE = 1_000_000.0;
+
     private RunCost() {
         throw new AssertionError("No instances");
     }
@@ -14,7 +17,7 @@ public final class RunCost {
     /**
      * Returns the energy that a machine draws per working tick at an upgrade tier: the base draw
      * times the speed ({@code baseTimeTicks / tierTimeTicks}) times the run-cost factor, rounded to
-     * whole FE. At the base tier (the tier time is the base time and the factor is 1.0) it is the
+     * whole FE, an exact half up. At the base tier (the tier time is the base time and the factor is 1.0) it is the
      * base draw.
      *
      * @param baseDrawFe    the draw at the base tier in FE per tick, at least 0
@@ -33,7 +36,10 @@ public final class RunCost {
             throw new IllegalArgumentException(describe(baseDrawFe, baseTimeTicks, tierTimeTicks,
                     factor) + ": a value is outside its range");
         }
-        long draw = Math.round(baseDrawFe * ((double) baseTimeTicks / tierTimeTicks) * factor);
+        double rawDraw = baseDrawFe * ((double) baseTimeTicks / tierTimeTicks) * factor;
+        // Snap to millionths first: a double product such as 20 x 2.5 x 1.15 comes out as
+        // 57.49999999999999, and an exact half must round up (57.5 -> 58, the spec table).
+        long draw = Math.round(Math.rint(rawDraw * SNAP_STEPS_PER_FE) / SNAP_STEPS_PER_FE);
         if (draw > Integer.MAX_VALUE) {
             throw new IllegalArgumentException(describe(baseDrawFe, baseTimeTicks, tierTimeTicks,
                     factor) + ": the draw " + draw + " FE per tick is above the int range");

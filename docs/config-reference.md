@@ -42,6 +42,10 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.team_reborn_energy_bridge` | `true` | boolean | 11.17 | M0.P2 |
 | `power.run_cost_factor` | `[1.05, 1.10, 1.15]` | list of 3 numbers, each 1.0..2.0 | 11.8 | F1.10 |
 | `power.machine_base_draw_fe_per_tick` | `20` | int, 0..10000 | 11.8 | F1.10 |
+| `power.basic_output_fe_per_tick` | `200` | int, 1..100000 | 11.11 | F1.11 |
+| `power.basic_buffer_fe` | `20000` | int, 0..10000000 | 11.11 | F1.11 |
+| `power.overload_trips` | `true` | boolean | 11.11 | F1.11 |
+| `power.unpowered_run_ticks` | `100` | int, 0..1200 | 11.11 | F1.11 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 | `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
