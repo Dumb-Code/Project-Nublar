@@ -35,8 +35,9 @@ import org.jetbrains.annotations.Nullable;
  * <li>{@code m0_fence_unpowered.png} shows two low-security posts framing six continuous strands
  * across the middle.</li>
  * <li>{@code m0_fence_powered.png} shows the same six strands and a block placed beside the
- * right post. The Creative Generator has no texture at M0 and shows the magenta-and-black
- * checker pattern. The code checks prove power. The posts look the same in both states.</li>
+ * right post. The Creative Generator shows the 1.12.2 generator cube: screens and keypad
+ * on the face to the camera, LED grille on the left face. The code checks prove power. The
+ * posts look the same in both states.</li>
  * <li>{@code m0_fence_wire_broken.png} shows a one-cell gap through both strands of the bottom
  * row at the horizontal centre of the run. The upper two rows remain continuous.</li>
  * <li>{@code m0_fence_wire_repaired.png} shows both bottom strands filling that same gap and all
