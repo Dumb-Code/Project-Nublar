@@ -816,7 +816,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
   - 18 blocks and 4,536 states in total (42 pieces × 4 qualities × 9 biome groups × 3 host stones).
 - Old worlds (D482): the 27 pre-M1 T. rex fossil ore blocks, their 108 items and the 3 `<host>_tyrannosaurus_rex_amber` blocks and items go, with no conversion and no hidden legacy block. In a world made before M1, fossils already dug up keep their bone; old ore in the ground turns into air when its chunk loads (one log line, no message to the player); old ore blocks in a chest or an inventory are deleted on load. The M1 gate uses a new world. Every other registered id stays as it is.
 - Overlay looks from `Fossil Ore Aesthetics.docx`: tint from the host stone with a random strength of 0 to 90 %, and random rotation.
-  - Each overlay has one of four opacity levels: 15, 43, 72 and 100 %.
+  - Each overlay has one of four opacity levels: 25, 43, 72 and 100 %.
   - Build the levels as weighted model variants.
   - The four levels and random rotation are in Beta.
 - The levels and the rotation are weighted block-state variants, which vanilla picks by block position. The level textures are alpha-scaled copies of the overlay files, made in datagen. The tint strength comes from the block position in the block tint source. No custom model loader.
@@ -854,7 +854,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - The fossil tooltip shows its DNA yield in percent.
   - The tube that the Processor makes from it shows that value times the filter multiplier (F1.3).
 - Drops come from loot tables.
-  - Fortune gives a chance of one tier up (`fossils.fortune_tier_up_chance`, +7.5 % per level).
+  - Fortune gives a chance of one tier up (`fossils.fortune_tier_up_chance`, +7.5 % per level) for all fossils of the break, and adds extra fossils by the vanilla ore formula (as diamond ore). Amber ore keeps its own drops.
   - Silk Touch drops the ore block.
 - DNA yield per quality in TOML: 5, 7.5, 10 and 30 %.
   - Special pieces (skull, tooth, claw) multiply it by `fossils.special_piece_yield_multiplier`, 1.5.
@@ -930,7 +930,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | `fossils.amber_max_yield` | 80 |
 | `fossils.fortune_tier_up_chance` | 0.075 per level |
 | `fossils.periods.<name>.rarity` | Cretaceous 2.95, Jurassic 2.8 |
-| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 0.27, `small_cluster` 0.134, `skeleton_cluster` 0.067, `amber` 0.05 (lead, 2026-12-01: raised so a desert gives about 2 fossil blocks per chunk; tuned in the M1 playtest) |
+| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 1.35, `small_cluster` 0.67, `skeleton_cluster` 0.335, `amber` 0.25 (tuned in the M1 playtest) |
 | `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
 | `worldgen.amber_ore` | true |
 
@@ -2453,6 +2453,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - **Breaking.** A broken machine drops every item.
 - **Hover box.** A player who looks at a machine sees its state near the crosshair.
 - **Per machine.** Each machine package fills in its own parts, looks, faults, sounds and art (F1.3, F1.4, F1.6, F1.7, F1.8).
+  - A full base buffer finishes at least one base job.
 
 #### Not in Beta
 
@@ -2471,6 +2472,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - [ ] One master block entity per machine.
   - Use on any part opens the master's screen.
   - A machine with a part still missing opens no screen. A use shows "Add the <part> first" above the hotbar (D461).
+  - A machine with a part still missing runs no task, and takes no items, fluid or energy from hoppers, pipes or cables.
   - Breaking any part drops the master's slots once, and the other parts become part items.
   - A part whose master is missing returns to its unassembled state.
 - [ ] Each part position has a small part block entity (D276).
@@ -2573,7 +2575,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - One progress bar per task: processing, sequencing, synthesis, printing. The Incubator has one bar per egg.
   - A powered or unpowered dot at the left of the panel.
   - The panel draws an agent-made nine-slice frame sprite in the Sequencer style, not a code-drawn plate. The bars and the text sit on it. The bar track and the bar fill are sprites too (D310, D459).
-  - The panel shows within `status_display.range` blocks of the player (client config, default 8).
+  - The panel shows within `status_display.range` blocks of the player (client config, default 12).
   - A client key and the client switch `status_display.enabled` turn the panels off and on. The switch changes only the view of that player. The key has no default binding (D464).
 - [ ] A power symbol shows whether a machine has power, with one look for powered and one for unpowered. It shows as the dot on the status panel only, not on the machine body (D476).
   - An agent makes the two icons (D310, D458). The unpowered icon has another shape, not only another colour (D354).
@@ -2647,7 +2649,7 @@ Iron, gold and diamond computer chips. Iron, gold, diamond and netherite tank up
 | client `hover_box.enabled` | true |
 | client `hover_box.offset_x`, `hover_box.offset_y` | 8, 8 GUI pixels (start values) |
 | client `status_display.enabled` | true |
-| client `status_display.range` | 8 blocks |
+| client `status_display.range` | 12 blocks |
 | client `machines.renderer_view_distance` | 48 blocks (start value) |
 
 #### Produces
@@ -2673,9 +2675,9 @@ See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts
   - Use on any part opens the master's screen.
   - Breaking any part drops the master's slots once and the other parts as items.
   - A part with no master returns to its unassembled state.
-- A hopper or a third-party pipe on any part face reaches the master's inventory.
+- A hopper or a third-party pipe on any part face reaches the master's inventory. On a machine with a part still missing, hoppers, pipes and cables move nothing in.
 - A generator or a conduit on any block of the test machine delivers energy, and the machine runs (D276).
-- With the status display on, each machine within 8 blocks shows its task progress, and the Incubator shows one bar per egg. A machine farther away shows no panel. The key and the client switch hide and show the panels for that player only.
+- With the status display on, each machine within 12 blocks shows its task progress, and the Incubator shows one bar per egg. A machine farther away shows no panel. The key and the client switch hide and show the panels for that player only.
 - A powered machine shows the powered symbol. A machine with no power shows the unpowered symbol. The glow regions are tested by F1.3, F1.4, F1.7 and F1.8.
 - Each creative item places its machine with all parts and full stored energy. The max-upgraded item also holds every upgrade the machine takes, at its best tier, and the Processor holds a full water tank.
 - Tabs switch between two test machines that share a network id from a test network provider, and keep the screen open. A machine with another id shows no tab. The real conduit network test is in F1.11.

@@ -29,7 +29,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - **Learn where to dig.** Each species lies in its own biome groups and depth band. Deserts and badlands hold the most ore. Below y 35 the player finds only the Dilophosaurus.
 - **See before you break.** The ore shows the bone piece and its quality before the player breaks it. Each of the four qualities has its own look.
-- **One fossil per break.** Fortune can raise the quality by one tier. Silk Touch drops the ore block.
+- **Fossils per break:** one, and Fortune adds extra fossils by the vanilla ore formula (as diamond ore). Fortune can also raise the quality by one tier; all fossils of one break share one quality. Silk Touch drops the ore block.
 - **Amber hides its species.** The amber item and its tube show "Unknown species". The species shows only when the Sequencer sequences the tube.
 - **Fossil pouch.** The pouch collects fossils and amber by itself as the player mines. The player also puts them in through the pouch screen, or with a click on the pouch as on a bundle. A right click on the pouch takes one stack out.
 
@@ -47,7 +47,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
-- **Overlay look:** it takes the host stone tint at a random strength of 0 to 90%. It has one of four opacity levels (15, 43, 72 or 100%) and a random rotation per block.
+- **Overlay look:** it takes the host stone tint at a random strength of 0 to 90%. It has one of four opacity levels (25, 43, 72 or 100%) and a random rotation per block.
 
 #### Fossil blocks per species
 
@@ -74,14 +74,14 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 #### Drops
 
-- One fossil per break. No jacket step: the broken ore drops the fossil at once.
-- **Fortune** gives a chance of one tier higher, never more items. The chance is +7.5 % per Fortune level, so Fortune III gives +22.5 %. It is a config value inside the band of +5 % to +10 %.
+- One fossil per break, more with Fortune. No jacket step: the broken ore drops the fossil at once.
+- **Fortune** adds extra fossils by the vanilla ore formula, and gives a chance of one tier higher for all fossils of the break. Amber ore keeps its own drops. The tier-up chance is +7.5 % per Fortune level, so Fortune III gives +22.5 %. It is a config value inside the band of +5 % to +10 %.
 - **Silk Touch** drops the ore block.
 
 #### Fossil items
 
 - A fossil item knows its species, piece, quality and biome.
-- Name style: "Common Tyrannosaurus Skull Fossil".
+- Name style: "Common Tyrannosaurus Skull Fossil". A client config option shows the genus only (default) or the full species name everywhere a species name shows: Tyrannosaurus Rex, Brachiosaurus Altithorax, Dilophosaurus Wetherilli, Gallimimus Bullatus, Triceratops Horridus, Velociraptor Mongoliensis.
 - **Special pieces:** the skull, the tooth and the claw. They have species art and give 1.5 × the DNA of a bone of the same quality (config value).
   - Special pieces serve DNA and trades only. No recipe uses them.
   - Other bones use generic art.
@@ -129,12 +129,12 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 
 | Species | Period and age | Depth | Desert | Badlands | Plains | Forest | Taiga | Hills | Swamp | River | Caves |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | Late Cretaceous, 83.6 to 65 Ma | y 40 to 75 | 75 | 75 | 35 | 15 | 15 | 8 | – | – | – |
-| Triceratops | Late Cretaceous, 68 to 65 Ma | y 55 to 75 | 75 | 75 | 35 | 15 | 15 | 8 | – | 15 | 8 |
-| Gallimimus | Late Cretaceous, 73 to 68 Ma | y 50 to 72 | 75 | 75 | – | – | – | – | – | 35 | 8 |
-| Velociraptor | Late Cretaceous, 75 to 71 Ma | y 45 to 70 | 75 | 75 | 35 | – | – | 15 | 8 | 15 | 8 |
-| Brachiosaurus | Late Jurassic, 154 to 150 Ma | y 35 to 55 | 35 | 75 | 35 | 15 | – | 15 | 8 | 15 | 8 |
-| Dilophosaurus | Early Jurassic, 201.3 to 182.7 Ma | y −20 to 30 | 75 | 75 | – | – | – | – | – | 15 | 8 |
+| Tyrannosaurus | Late Cretaceous, 83.6 to 65 Ma | y 40 to 75 | 75 | 75 | 35 | 30 | 30 | 15 | – | – | – |
+| Triceratops | Late Cretaceous, 68 to 65 Ma | y 55 to 75 | 75 | 75 | 35 | 30 | 30 | 15 | – | 15 | 15 |
+| Gallimimus | Late Cretaceous, 73 to 68 Ma | y 50 to 72 | 75 | 75 | – | – | – | – | – | 35 | 15 |
+| Velociraptor | Late Cretaceous, 75 to 71 Ma | y 45 to 70 | 75 | 75 | 35 | – | – | 15 | 15 | 15 | 15 |
+| Brachiosaurus | Late Jurassic, 154 to 150 Ma | y 35 to 55 | 35 | 75 | 35 | 30 | – | 15 | 15 | 15 | 15 |
+| Dilophosaurus | Early Jurassic, 201.3 to 182.7 Ma | y −20 to 30 | 75 | 75 | – | – | – | – | – | 15 | 15 |
 
 - The T. rex band, y 40 to 75, is fixed. The other Cretaceous bands spread around it by age: an older species lies deeper.
 - The Dilophosaurus is the only Beta fossil in deepslate. From y 30 to 35, no Beta fossil generates.
@@ -1213,6 +1213,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 - Each machine is built from crafted parts in a set order, by right-clicking each part onto the machine. Each placed part shows as a bone of the current model.
 - An unfinished machine opens no screen. A use shows "Add the <part> first" above the hotbar.
+- An unfinished machine runs no task. It takes no items, fluid or energy from hoppers, pipes or cables.
 - Orders per machine are in F1.3, F1.4, F1.7 and F1.8.
 - Part names follow the video: Base, Needle, Platform, Body (Egg Printer). They do not use the design doc's Chassis, Lid, Printer Frame and Dome.
 - **Creative items.** The Processor, the Sequencer, the Egg Printer and the Incubator each have two creative-only items. Each item places the whole machine.
@@ -1264,7 +1265,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
   - It has one progress bar per task: processing, sequencing, synthesis, printing. The Incubator has one bar per egg.
   - A dot at the left of the panel shows powered or unpowered.
   - The panel has a Nublar frame in the Sequencer style. The bars and the text sit on it.
-  - The panel shows within 8 blocks of the player. The range is a client config value.
+  - The panel shows within 12 blocks of the player. The range is a client config value.
   - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player. The key has no default binding.
 - **Power symbol.** The status panel above the machine shows a powered or unpowered dot. The machine body shows no symbol. The two icons differ in shape, not only in colour.
 - **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites in the Sequencer style: slanted cyan and dark-blue bars.
