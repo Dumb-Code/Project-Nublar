@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "projectnublar:block/coal_generator_bottom",
+    "east": "projectnublar:block/coal_generator_left",
+    "north": "projectnublar:block/coal_generator_front",
+    "particle": "projectnublar:block/coal_generator_front",
+    "south": "projectnublar:block/coal_generator_bottom",
+    "up": "projectnublar:block/coal_generator_top",
+    "west": "projectnublar:block/coal_generator_right"
+  }
+}
