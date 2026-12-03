@@ -1241,6 +1241,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### Power
 
 - A machine with no power stops. A machine that does no work uses no power.
+- A machine's own buffer covers short gaps only. With no power coming in, a machine runs at most 5 s on its charge, then stops and shows "No power".
 - Only chips and bulbs cost extra power. Each run of a faster tier costs more energy:
 
 | Tier | Upgrades | Extra energy per run |
@@ -1325,7 +1326,8 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - **Look.** Its flame glows, smoke rises and it lights the room while it burns.
 - **Conduit.** A thin conduit cable carries the power to the machines.
 - **Draw.** Machines draw power only while they work, and faster chips draw more.
-- **Out of fuel.** The machines stop and say "No power".
+- **Out of fuel.** The generator gives what its buffer holds. Then each machine runs a few seconds on its own charge, stops and says "No power".
+- **On and off.** The player switches a generator off and on.
 - **Not in Beta.** No comparator output and no power meter block.
 
 #### Differences from the 2022 video
@@ -1335,13 +1337,15 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 #### Building and fuel
 
 - **Basic Generator.** One block.
-- **Power conduit.** The mod's own thin cable block. Other mods' energy cables also work.
+- **Power conduit.** The mod's own thin cable block. Other mods' energy cables also work. Until an artist makes its look, an agent-made plain cable on the vanilla copper texture stands in.
 - **Fuel.** Any furnace fuel, burned at the furnace rate. One coal lasts 80 s. It burns while it has fuel, also with no load.
+- **On and off.** A button on the generator screen, or sneak + right-click on the block, switches the generator. An off generator burns no fuel and shows no flame, light or smoke. Its stored energy still goes to the network until it is empty.
 
 #### Output and network
 
 - The Basic Generator makes 200 FE per tick while it burns. Its buffer holds 20,000 FE, 5 s of full output.
 - It sends energy to conduits, machines and other mods' cables. Other mods' cables can take its full output.
+- Each tick, the running machines get their draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
 - One Basic Generator runs all four machines at base tier plus a first paddock of about 10 fence posts. A post draws 10 FE per tick.
 - **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator.
 - **Conduit capacity.** A network has no capacity limit. It carries all the energy that its generators make.
@@ -1359,13 +1363,14 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - **Animation.** The original has none. The flame glows while it burns. A smoke puff rises every 2 s (proposal, lead decides).
 - **Light.** Light level 13 while it burns, like a lit furnace.
 - **Creative Generator (creative only).** A plain cube, as in 1.12.2. It uses the five 1.12.2 coal generator textures: top, bottom, front, left and right.
-- **Hover box.** Always on. A client setting hides it.
+- **Hover box.** Always on. A client setting hides it. It shows the state ("Burning", "Idle", "Off" or "Overload" in the fault colour), the load ("Load: 180 / 200 FE/t") and the fuel time left ("Fuel: 1:20").
 - **Sounds.** Run loop, ignite, fuel out (events: proposal, lead decides). The generator gets sounds of its own.
 
 #### Failure
 
 - Out of fuel, the generator runs on its buffer for about 5 s.
-- Then the machines stop and show "No power".
+- Then each machine runs on its own charge for at most 5 s. It then stops and shows "No power", whatever charge it holds.
+- So "No power" shows up to about 10 s after the fuel ends.
 - The fence lamps fade post by post over about 2 s (F3.2).
 
 #### Power numbers
@@ -1412,7 +1417,7 @@ See Art list → Lab power (Basic Generator, Creative Generator, flame glow and 
 
 **Engineering:** backlog F1.11 (machine power).
 
-**Changed since last review:** Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures.
+**Changed since last review:** Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers first. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time.
 
 ---
 

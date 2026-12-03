@@ -2466,7 +2466,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - **Breaking.** A broken machine drops every item.
 - **Hover box.** A player who looks at a machine sees its state near the crosshair.
 - **Per machine.** Each machine package fills in its own parts, looks, faults, sounds and art (F1.3, F1.4, F1.6, F1.7, F1.8).
-  - A full base buffer finishes at least one base job.
+  - A machine's own buffer covers short gaps only. With no power coming in, a machine runs at most 5 s on its charge, then stops with "No power" (F1.11).
 
 #### Not in Beta
 
@@ -2736,7 +2736,8 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - **Conduits.** Power Conduits are thin cable blocks that carry the power to the machines.
 - **Budget.** One generator (200 FE per tick) runs the four base-tier machines and 10 low-security fence posts.
 - **Overload.** Too much load trips every generator on the network. The player builds another generator.
-- **Fuel ends.** Machines run about 5 s on the buffer, then stop with "No power". Fence lamps fade.
+- **Fuel ends.** The generator gives what its buffer holds, about 5 s. Then each machine runs at most 5 s on its own charge and stops with "No power". Fence lamps fade.
+- **On and off.** The player switches a generator off and on at its screen or with sneak + right-click.
 - **Other mods.** Other mods' cables connect.
 
 #### Not in Beta
@@ -2759,6 +2760,11 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - [ ] One constant "energy per fuel tick" sets generator output and burn time.
 - [ ] Generator screen: a fuel slot, a burning flame and an energy bar. The video and the spec give no layout.
 - [ ] Generator look: while it burns, the flame glows and a smoke puff rises every 2 s. It gives light 13 while it burns, like a lit furnace.
+- [ ] On and off: the player switches a generator with a button on its screen, or with sneak + right-click on the block.
+  - An off generator burns no fuel. Its flame, light, smoke and run sound go off.
+  - Its stored energy still goes out to the network until it is empty.
+  - An off generator is no supply for the overload rule.
+  - The hover box shows "Off". The flag is saved. A new generator is on.
 - [ ] Creative Generator look: the 1.12.2 creative power block, a plain cube (parent `block/cube`) with the five 1.12.2 coal generator textures. Today a placed Creative Generator shows the missing-texture cube.
   - Faces: down `coal_generator_bottom`, up `coal_generator_top`, north `coal_generator_front`, east `coal_generator_left`, south `coal_generator_bottom`, west `coal_generator_right`. Particle `coal_generator_front`.
   - Source: `Dumb-Code/ProjectNublar`, branch `master`: `blockstates/creative_power.json`, `models/block/creative_power.json`, `models/item/creative_power.json`, and `textures/blocks/coal_generator_{bottom,front,left,right,top}.png` (Art list → Lab power).
@@ -2770,7 +2776,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 
 #### Power Conduit and the network
 
-- [ ] Power Conduit block: the mod's own thin cable block.
+- [ ] Power Conduit block: the mod's own thin cable block. Until an artist makes it, an agent-made plain thin-cable model on the vanilla copper block texture stands in (Placeholder).
   - Its network also sets which machines show as tabs (F1.10).
   - A network has no capacity limit. It carries all that its generators make.
 - [ ] Conduits run no tick.
@@ -2785,11 +2791,12 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
   - A flicker guard holds a network unpowered for 100 ticks after 4 flips in 100 ticks.
   - Store per-level networks in level attachments or `SavedData`. Never cache a `Level` in a static field.
   - Fence posts and pylons join the same network in F3.2.
+- [ ] Split per tick: the running machines get their rated draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
 - [ ] Overload: when the demand of a network is more than its supply, every generator on it trips.
   - A tripped generator sends no energy.
-  - The hover box shows "Overload".
+  - The hover box shows "Overload" in the fault colour.
   - A generator starts again when the player removes load or adds a generator, so that supply covers demand. "The player has to build another generator."
-- [ ] No comparator output and no power meter block. The hover box shows the generator state.
+- [ ] No comparator output and no power meter block. The hover box shows the generator state: "Burning", "Idle", "Off" or "Overload" (fault colour), the line "Load: 180 / 200 FE/t" and the fuel time left, for example "Fuel: 1:20".
 
 #### Other mods
 
@@ -2816,7 +2823,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
   - No chunk tickets and no forced chunk loading.
 - [ ] The developer decides in the task plan whether this catch-up burn makes energy.
 - [ ] Fuel ends: the generator runs on its buffer for about 5 s.
-  - Then the machines stop with "No power".
+  - Then each machine runs on its own charge for at most 5 s (config key `power.unpowered_run_ticks`). It then stops with "No power", whatever charge it holds. So "No power" shows up to about 10 s after the fuel ends.
   - The fence lamps fade post by post over about 2 s (F3.2).
 
 #### Recipe rows
@@ -2830,6 +2837,7 @@ Basic Generator (id `basic_generator`, see the F1.12 id renames). Power Conduit 
 | `power.basic_output_fe_per_tick` | 200 |
 | `power.basic_buffer_fe` | 20,000 (5 s of output) |
 | `power.overload_trips` | true |
+| `power.unpowered_run_ticks` | 100 (5 s) |
 
 #### Produces
 
@@ -2846,7 +2854,9 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 
 - GameTest on both loaders: one Basic Generator with coal runs the four base-tier machines and 10 test consumers of 10 FE per tick each (180 FE per tick). The test consumer is a GameTest-only block that stands in for the F3.2 fence post. A second group of 10 consumers with the lab at work trips it, and the hover box shows "Overload".
 - Tabs switch between two machines on one conduit network and keep the screen open. A machine on another network shows no tab.
-- Out of fuel: the test starts with a full buffer (20,000 FE) and the 180 FE per tick load of the test above. The machines keep running for about 110 ticks, then stop with "No power".
+- Out of fuel: the test starts with a full generator buffer (20,000 FE), empty machine buffers and the 180 FE per tick load of the test above. The machines keep running for about 110 ticks, then stop with "No power". With full machine buffers, the machines run 100 ticks more, then stop with charge left.
+- A generator that is switched off burns no fuel and gives no light, and its buffer still empties into the network. The screen button and sneak + right-click both switch it, and the state survives a reload.
+- The generator hover box shows the state, "Load: 180 / 200 FE/t" and "Fuel: 1:20", and "Overload" in the fault colour when tripped.
 - Energy survives a world reload.
 - The M0.P2 GameTest-only cable block powers a machine through the loader's energy interface. This proves the interface, not a named cable mod (D472).
 - A generator gives no comparator signal.
@@ -2863,7 +2873,7 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 - The generator sends a block update every tick, also when idle.
 - A placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1.
 
-**Changed since last review:** Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures.
+**Changed since last review:** Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers before the generator's own buffer. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time. The conduit has an agent-made placeholder look.
 
 ### F1.12: Lab recipes and advancements
 
@@ -8000,6 +8010,11 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D504 | F2.3, F2.6, Art list | How does the Dilophosaurus spit look? | Answered 2026-12-02 (lead): black. The glob with trailing flecks is good. The impact is a proper round splash, not pointed shapes | Answered |
 | D505 | F2.6 | The plan fires the spit at tick 20 of a 40-tick clip. In the `spit` clip the mouth is widest at tick 7, is nearly shut at tick 20, and the clip is 1.92 s long. When does the spit leave? | Answered 2026-12-02 (lead): tick 7, where the mouth is open. The intimidate display before the spit keeps the player's warning | Answered |
 | D506 | F1.4, F1.6, F1.11 | Can the Sequencer sequence and synthesize at the same time? | Answered 2026-12-02 (lead): yes, both at once. The Sequencer draws the sum of the two rates, up to 157 FE per tick with a diamond chip and an SSD | Answered |
+| D507 | F1.10, F1.11 | How do machine buffers charge, and how long does a machine run when the power ends? | Answered 2026-12-02 (lead): "Spare power only", "Buffers charge first", "Stop after 5 seconds"; reading confirmed the same day: "Yes, that buffer reading is right". Each tick, the running machines get their rated draw first. The power left over charges the machine buffers before the generator keeps any in its own buffer. When the network loses power, a machine runs at most 5 s more on its own charge, then stops with "No power", whatever charge it holds. A full buffer does not finish a job alone; it covers short gaps | Answered |
+| D508 | F1.11 | The generator buffer gives about 5 s after the fuel ends, and each machine then runs up to 5 s on its own charge. Is about 10 s to "No power" right? | Answered 2026-12-02 (lead): "About 10 s is fine" | Answered |
+| D509 | F1.11, F3.2 | Can the player switch a generator off and on? | Answered 2026-12-02 (lead): "we should also have the ability to power on and off the generators". Switched by "Button on its screen" and "Sneak + right-click" on the block. When off: "Buffer still drains": the fuel stops burning in the middle of an item, and the flame, light, smoke and run sound go off, but the stored energy still goes out to the network until it is empty. The flag is saved, and a new generator is on | Answered |
+| D510 | F1.11 | What does the generator hover box show on a network? | Answered 2026-12-02 (lead): "Load line + Overload" and "Load + fuel time left". The state ("Burning" or "Idle"), "Load: 180 / 200 FE/t", "Overload" in the fault colour when tripped, and the burn time left, for example "Fuel: 1:20" | Answered |
+| D511 | F1.11 | What does the Power Conduit look like until an artist makes it? | Answered 2026-12-02 (lead): "Agent placeholder": a plain thin-cable block model on the vanilla copper block texture, marked Placeholder | Answered |
 
 ---
 
