@@ -30,6 +30,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.Sele
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.WorldTypeEntry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -73,6 +74,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Report: {@code build/playtest/F1.1/ore-amount.txt} in the repository (found from the run
  * folder {@code fabric/build/run/clientGameTest}): per world the fossil ores per chunk (mean over
  * the 100 chunks) by species, the amber ores per chunk, and the config values of the run.
+ * The log and {@code screenshots/fossil-counts.txt} in the run folder give each world's total
+ * and air-exposed blocks per chunk for both ores.
  *
  * <ul>
  * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
@@ -89,6 +92,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     /** "100 chunks" (plan, playtest row 3): chunks 0 to 9 on x and on z. */
     private static final int CHUNKS_PER_SIDE = 10;
     private static final int CHUNK_COUNT = CHUNKS_PER_SIDE * CHUNKS_PER_SIDE;
+    private static final List<Direction> FACES = List.of(Direction.values());
     // GUESS: 6,000 ticks (5 minutes) for 100 new chunks; a player PC generates them well within it.
     private static final int GENERATION_TIMEOUT_TICKS = 6_000;
     /** The badlands column of the backlog line: Dilophosaurus layers, then the empty gap. */
@@ -130,6 +134,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         Path root = context.computeOnClient(
                 client -> repositoryRoot(client.gameDirectory.toPath()));
         writeReport(root.resolve("build/playtest/F1.1/ore-amount.txt"), counts);
+        writeRates(root.resolve("fabric/build/run/clientGameTest/screenshots/fossil-counts.txt"),
+                counts);
         for (WorldCount count : counts) {
             failures.addAll(count.violations());
         }
@@ -200,14 +206,14 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     continue;
                 }
                 tally.chunks++;
-                scanChunk(chunk, tally);
+                scanChunk(level, chunk, tally);
             }
         }
         tally.finish();
         return tally.result();
     }
 
-    private static void scanChunk(LevelChunk chunk, Tally tally) {
+    private static void scanChunk(ServerLevel level, LevelChunk chunk, Tally tally) {
         LevelChunkSection[] sections = chunk.getSections();
         int baseX = chunk.getPos().getMinBlockX();
         int baseZ = chunk.getPos().getMinBlockZ();
@@ -228,7 +234,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     for (int x = 0; x < SectionPos.SECTION_SIZE; x++) {
                         BlockState state = section.getBlockState(x, y, z);
                         if (isOre(state)) {
-                            tally.add(new BlockPos(baseX + x, baseY + y, baseZ + z), state);
+                            BlockPos pos = new BlockPos(baseX + x, baseY + y, baseZ + z);
+                            tally.add(pos, state, touchesAir(level, pos));
                         }
                     }
                 }
@@ -239,6 +246,16 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     private static boolean isOre(BlockState state) {
         Block block = state.getBlock();
         return block instanceof FossilBlock || block instanceof AmberOreBlock;
+    }
+
+    private static boolean touchesAir(ServerLevel level, BlockPos pos) {
+        for (Direction face : FACES) {
+            BlockState neighbor = level.getBlockState(pos.relative(face));
+            if (neighbor.is(Blocks.AIR) || neighbor.is(Blocks.CAVE_AIR)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- The desert picture --------------------------------------------------------------------
@@ -374,13 +391,32 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             appendWorld(text, count);
         }
         appendConfig(text);
+        writeText(file, text);
+        Constants.LOG.info("Wrote the F1.1 ore amount report to {}", file);
+    }
+
+    private static void writeRates(Path file, List<WorldCount> counts) {
+        StringBuilder text = new StringBuilder();
+        for (WorldCount count : counts) {
+            String line = String.format(Locale.ROOT,
+                    "%s (%d chunks) blocks per chunk: fossil %s, fossil touching air %s, "
+                            + "amber %s, amber touching air %s",
+                    count.name(), count.chunks(), perChunk(count.fossils(), count),
+                    perChunk(count.exposedFossils(), count), perChunk(count.amber(), count),
+                    perChunk(count.exposedAmber(), count));
+            Constants.LOG.info("{}", line);
+            text.append(line).append('\n');
+        }
+        writeText(file, text);
+    }
+
+    private static void writeText(Path file, CharSequence text) {
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, text);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not write the ore amount report " + file, e);
+            throw new UncheckedIOException("Could not write ore counts to " + file, e);
         }
-        Constants.LOG.info("Wrote the F1.1 ore amount report to {}", file);
     }
 
     private static void appendWorld(StringBuilder text, WorldCount count) {
@@ -462,8 +498,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     }
 
     /** The counts of one world and every failed check. */
-    private record WorldCount(String name, int chunks, int fossils,
-                              Map<Identifier, Integer> bySpecies, int amber,
+    private record WorldCount(String name, int chunks, int fossils, int exposedFossils,
+                              Map<Identifier, Integer> bySpecies, int amber, int exposedAmber,
                               List<String> violations, @Nullable BlockPos showcase) {
     }
 
@@ -478,7 +514,9 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         private int chunks;
         private int stoneSections;
         private int fossils;
+        private int exposedFossils;
         private int amber;
+        private int exposedAmber;
         private int dilophosaurus;
 
         private Tally(Scene scene, FossilTable table, Map<Identifier, FossilTable.Entry> entries) {
@@ -494,10 +532,16 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             violations.add(scene.label + ": " + message);
         }
 
-        void add(BlockPos pos, BlockState state) {
+        void add(BlockPos pos, BlockState state, boolean exposed) {
             if (state.getBlock() instanceof FossilBlock block) {
+                if (exposed) {
+                    exposedFossils++;
+                }
                 addFossil(pos, state, block);
             } else {
+                if (exposed) {
+                    exposedAmber++;
+                }
                 addAmber(pos, state);
             }
         }
@@ -585,9 +629,10 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         }
 
         WorldCount result() {
-            return new WorldCount(scene.label, chunks, fossils,
+            return new WorldCount(scene.label, chunks, fossils, exposedFossils,
                     Collections.unmodifiableMap(new LinkedHashMap<>(bySpecies)), amber,
-                    List.copyOf(violations), scene == Scene.DESERT ? densestVein() : null);
+                    exposedAmber, List.copyOf(violations),
+                    scene == Scene.DESERT ? densestVein() : null);
         }
 
         /** The fossil with the most fossils within {@value #VEIN_RADIUS} blocks, or null. */
