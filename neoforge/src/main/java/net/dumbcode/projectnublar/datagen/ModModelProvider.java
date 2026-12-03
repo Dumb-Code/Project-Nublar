@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.datagen;
 
 import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
@@ -11,6 +13,7 @@ import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.util.random.WeightedList;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
@@ -29,6 +32,7 @@ import net.minecraft.client.data.models.blockstates.ConditionBuilder;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
 import net.minecraft.client.data.models.model.DelegatedModel;
 import net.minecraft.client.data.models.model.ItemModelUtils;
+import net.minecraft.client.data.models.model.ModelInstance;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplate;
 import net.minecraft.client.data.models.model.ModelTemplates;
@@ -36,14 +40,18 @@ import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.renderer.item.SelectItemModel;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PipeBlock;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -77,6 +85,14 @@ public class ModModelProvider extends ModelProvider {
     /** A block that its block entity renderer draws: the model gives only the particle texture. */
     private static final ModelTemplate PARTICLE_ONLY =
             new ModelTemplate(Optional.empty(), Optional.empty(), TextureSlot.PARTICLE);
+    /** The Power Conduit's placeholder texture (lead, 2026-12-02): the vanilla copper block. */
+    private static final String CONDUIT_TEXTURE = "minecraft:block/copper_block";
+    /** The low edge of the conduit's cross-section, in pixels; the block's shape uses the same. */
+    private static final float CONDUIT_LOW = 8.0F - ConduitBlock.THICKNESS_PIXELS / 2.0F;
+    /** The high edge of the conduit's cross-section, in pixels. */
+    private static final float CONDUIT_HIGH = 8.0F + ConduitBlock.THICKNESS_PIXELS / 2.0F;
+    /** The size of a block in model pixels. */
+    private static final float BLOCK_PIXELS = 16.0F;
 
     /**
      * @param output the pack output of the data generator
@@ -93,6 +109,7 @@ public class ModModelProvider extends ModelProvider {
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
         creativeGenerator(blockModels);
+        powerConduit(blockModels, itemModels);
 
         Stream.of(
                         ItemInit.IRON_FILTER,
@@ -175,7 +192,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code basic_generator}: no look yet; F1.11 Task 12 makes its model.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
-     *   <li>{@code power_conduit}: no look yet; F1.11 Task 17 makes its placeholder.</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
      * </ul>
      */
@@ -188,7 +204,6 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.BASIC_GENERATOR.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
-                BlockInit.POWER_CONDUIT.get(),
                 PowerTestInit.CONSUMER.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
     }
@@ -212,7 +227,6 @@ public class ModModelProvider extends ModelProvider {
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
      *       test machine's creative pair, hand-written in the same way.</li>
-     *   <li>{@code power_conduit}: no look yet; F1.11 Task 17 makes its placeholder.</li>
      * </ul>
      */
     @Override
@@ -230,8 +244,7 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
-                TestMachineInit.MACHINE.maxUpgradedItem().get(),
-                BlockInit.POWER_CONDUIT.get().asItem());
+                TestMachineInit.MACHINE.maxUpgradedItem().get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
     }
 
@@ -399,6 +412,127 @@ public class ModModelProvider extends ModelProvider {
         Identifier model = ModelTemplates.CUBE.create(block, textures, blockModels.modelOutput);
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(model)));
+    }
+
+    /**
+     * The Power Conduit's placeholder look (F1.11 Task 17): a core cube and an arm cube from the
+     * core to the north face, both {@value ConduitBlock#THICKNESS_PIXELS} px across like the
+     * block's shape, on the vanilla copper block texture. The block state shows the core always
+     * and the arm, turned in quarter turns, for each connected side, as vanilla's chorus plant
+     * does. The item is the core with a north and a south arm, so it reads as a cable.
+     */
+    private static void powerConduit(
+            BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
+        Block block = BlockInit.POWER_CONDUIT.get();
+        JsonObject northArm = conduitCube(0.0F, CONDUIT_LOW, EnumSet.of(Direction.SOUTH));
+        JsonObject southArm = conduitCube(CONDUIT_HIGH, BLOCK_PIXELS, EnumSet.of(Direction.NORTH));
+
+        Identifier core = ModelLocationUtils.getModelLocation(block, "_core");
+        Identifier arm = ModelLocationUtils.getModelLocation(block, "_arm");
+        blockModels.modelOutput.accept(core, conduitModel(null,
+                List.of(conduitCube(CONDUIT_LOW, CONDUIT_HIGH, EnumSet.noneOf(Direction.class)))));
+        blockModels.modelOutput.accept(arm, conduitModel(null, List.of(northArm)));
+
+        MultiVariant arms = BlockModelGenerators.plainVariant(arm);
+        MultiVariant lockedArms = arms.with(BlockModelGenerators.UV_LOCK);
+        blockModels.blockStateOutput.accept(MultiPartGenerator.multiPart(block)
+                .with(BlockModelGenerators.plainVariant(core))
+                .with(new ConditionBuilder().term(PipeBlock.NORTH, true), arms)
+                .with(new ConditionBuilder().term(PipeBlock.EAST, true),
+                        lockedArms.with(BlockModelGenerators.Y_ROT_90))
+                .with(new ConditionBuilder().term(PipeBlock.SOUTH, true),
+                        lockedArms.with(BlockModelGenerators.Y_ROT_180))
+                .with(new ConditionBuilder().term(PipeBlock.WEST, true),
+                        lockedArms.with(BlockModelGenerators.Y_ROT_270))
+                .with(new ConditionBuilder().term(PipeBlock.UP, true),
+                        lockedArms.with(BlockModelGenerators.X_ROT_270))
+                .with(new ConditionBuilder().term(PipeBlock.DOWN, true),
+                        lockedArms.with(BlockModelGenerators.X_ROT_90)));
+
+        Item item = block.asItem();
+        Identifier itemModel = ModelLocationUtils.getModelLocation(item);
+        JsonObject itemCore = conduitCube(CONDUIT_LOW, CONDUIT_HIGH,
+                EnumSet.of(Direction.NORTH, Direction.SOUTH));
+        itemModels.modelOutput.accept(itemModel, conduitModel("minecraft:block/block",
+                List.of(itemCore, northArm, southArm)));
+        itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(itemModel));
+    }
+
+    /**
+     * A conduit model on the copper texture with these cubes.
+     *
+     * @param parent the parent model, or null for none
+     */
+    private static ModelInstance conduitModel(@Nullable String parent, List<JsonObject> cubes) {
+        JsonObject model = new JsonObject();
+        if (parent != null) {
+            model.addProperty("parent", parent);
+        }
+        JsonObject textures = new JsonObject();
+        textures.addProperty("copper", CONDUIT_TEXTURE);
+        textures.addProperty("particle", CONDUIT_TEXTURE);
+        model.add("textures", textures);
+        JsonArray elements = new JsonArray();
+        cubes.forEach(elements::add);
+        model.add("elements", elements);
+        return () -> model;
+    }
+
+    /**
+     * One conduit cube: the 4 px cross-section from {@code minZ} to {@code maxZ}. Each face gets
+     * the part of the texture that matches its size, so the texture is not squeezed; a face on the
+     * block's edge is culled by a full neighbour.
+     *
+     * @param hiddenFaces the faces that another cube of the conduit always covers; left out
+     */
+    private static JsonObject conduitCube(float minZ, float maxZ, Set<Direction> hiddenFaces) {
+        float[] from = {CONDUIT_LOW, CONDUIT_LOW, minZ};
+        float[] to = {CONDUIT_HIGH, CONDUIT_HIGH, maxZ};
+        JsonObject faces = new JsonObject();
+        for (Direction side : Direction.values()) {
+            if (hiddenFaces.contains(side)) {
+                continue;
+            }
+            JsonObject face = new JsonObject();
+            face.add("uv", numbers(faceUv(side, from, to)));
+            face.addProperty("texture", "#copper");
+            boolean onEdge = (side == Direction.NORTH && minZ == 0.0F)
+                    || (side == Direction.SOUTH && maxZ == BLOCK_PIXELS);
+            if (onEdge) {
+                face.addProperty("cullface", side.getSerializedName());
+            }
+            faces.add(side.getSerializedName(), face);
+        }
+        JsonObject cube = new JsonObject();
+        cube.add("from", numbers(from));
+        cube.add("to", numbers(to));
+        cube.add("faces", faces);
+        return cube;
+    }
+
+    /**
+     * The vanilla default UV of a face of the cube from {@code from} to {@code to}: the part of the
+     * texture that the face covers when seen from outside.
+     */
+    private static float[] faceUv(Direction side, float[] from, float[] to) {
+        float top = BLOCK_PIXELS - to[1];
+        float bottom = BLOCK_PIXELS - from[1];
+        return switch (side) {
+            case NORTH -> new float[] {BLOCK_PIXELS - to[0], top, BLOCK_PIXELS - from[0], bottom};
+            case SOUTH -> new float[] {from[0], top, to[0], bottom};
+            case EAST -> new float[] {BLOCK_PIXELS - to[2], top, BLOCK_PIXELS - from[2], bottom};
+            case WEST -> new float[] {from[2], top, to[2], bottom};
+            case UP -> new float[] {from[0], from[2], to[0], to[2]};
+            case DOWN -> new float[] {from[0], BLOCK_PIXELS - to[2], to[0], BLOCK_PIXELS - from[2]};
+        };
+    }
+
+    private static JsonArray numbers(float[] values) {
+        JsonArray array = new JsonArray();
+        for (float value : values) {
+            array.add(value);
+        }
+        return array;
     }
 
     /** The host stone with the amber overlay on top. */
