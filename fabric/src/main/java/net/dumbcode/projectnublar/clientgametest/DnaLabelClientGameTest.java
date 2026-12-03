@@ -36,7 +36,8 @@ import net.minecraft.world.item.ItemStack;
  *
  * <p>Each picture shows the item near the centre over the blurred, daytime flat world (the plain
  * screen keeps the world behind it). The game places the tooltip box: to the right of the item,
- * or to its left when the box would not fit on the right (the long fossil tooltip does that).
+ * or to its left when the box would not fit on the right. With the genus name all three boxes
+ * fit on the right.
  *
  * <ul>
  * <li>{@code f1_1_tooltip_fossil.png} shows one bone item with the tooltip box next to it. The
@@ -52,8 +53,9 @@ import net.minecraft.world.item.ItemStack;
  * The word Velociraptor appears nowhere.</li>
  * </ul>
  *
- * <p>Golden templates (round 2, both judges passed): after each picture the test compares the
- * tooltip box, inside its rounded corners, with {@code templates/f1_1_tooltip_fossil_box},
+ * <p>Golden templates (renewed for the genus name, both judges passed): after each picture the
+ * test compares the tooltip box, inside its rounded corners, with
+ * {@code templates/f1_1_tooltip_fossil_box},
  * {@code f1_1_tooltip_fossil_tube_box} or {@code f1_1_tooltip_unidentified_tube_box}. The
  * blurred world and the item, which stands on the world, are left out.
  */
@@ -72,9 +74,9 @@ public final class DnaLabelClientGameTest implements FabricClientGameTest {
     private static final int TEMPLATE_WINDOW_WIDTH = 854;
     private static final int TEMPLATE_WINDOW_HEIGHT = 480;
     private static final Template FOSSIL_BOX =
-            new Template("f1_1_tooltip_fossil_box", 12, 194, 412, 132);
+            new Template("f1_1_tooltip_fossil_box", 460, 194, 368, 132);
     private static final Template FOSSIL_TUBE_BOX =
-            new Template("f1_1_tooltip_fossil_tube_box", 460, 194, 320, 92);
+            new Template("f1_1_tooltip_fossil_tube_box", 460, 194, 276, 92);
     private static final Template AMBER_TUBE_BOX =
             new Template("f1_1_tooltip_unidentified_tube_box", 460, 194, 234, 92);
 
