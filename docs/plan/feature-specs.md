@@ -43,7 +43,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - Fossil ore generates in stone, sandstone and deepslate.
 - Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
-- Veins per chunk and blocks per vein start at: single ore 0.2 and 1, small cluster 0.1 and 4, skeleton cluster 0.05 and 15, amber 0.05 and 3. These are config values. The M1 playtest tunes them.
+- Veins per chunk and blocks per vein start at: single ore 1.35 and 1, small cluster 0.67 and 4, skeleton cluster 0.335 and 15, amber 0.25 and 3. These are config values, tuned in the M1 playtest.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
@@ -185,7 +185,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 
 - **Draw DNA.** The player right-clicks a vanilla animal with an empty syringe. The syringe fills with a random share of that animal's DNA.
 - **It hurts.** The animal takes a small hit. Many draws can kill it.
-- **Embryos.** A chicken, a parrot or a turtle in love mode gives an Embryo Syringe instead. Its tooltip names the donor.
+- **Embryos.** A chicken or a turtle in love mode gives an Embryo Syringe instead. Its tooltip names the donor.
 - **Where it goes.** The DNA syringe goes straight into the Sequencer. The embryo syringe goes into synthesis (F1.6).
 - **Not every mob.** Some mobs give no usable DNA.
 
@@ -193,7 +193,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 
 - The embryo syringe goes into synthesis, not into the Egg Printer.
 - A draw hurts the animal a little. The video shows no damage.
-- A turtle in love mode also gives an embryo. The video shows a chicken and a parrot only.
+- A turtle in love mode also gives an embryo. A parrot gives DNA only, because a vanilla parrot has no love mode.
 - Some mobs give no usable DNA.
 
 #### DNA draw
@@ -205,7 +205,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 
 #### Embryo draw
 
-- A chicken, a parrot or a turtle in love mode gives an Embryo Syringe. It holds the animal's embryo.
+- A chicken or a turtle in love mode gives an Embryo Syringe. It holds the animal's embryo.
 - One item serves all three donors. Its tooltip names the donor, for example "Embryo Syringe (Turtle)".
 - An embryo draw has no effect on the animal: it stays in love mode and takes no damage.
 - The Embryo Syringe and the dinosaur-embryo syringe (F1.6) are two items with their own looks.
@@ -777,7 +777,7 @@ The Sequencer joins the designed genome with a bird embryo and makes a dinosaur-
 - The genome comes from the Edit tab.
 - **Bone matter:** bone meal, or a bone block that counts as 9 bone meal.
 - **Plant matter:** an item tag list in config. Leaves, saplings, wheat, kelp, grass, flowers, and the same items of other mods.
-- The input slot accepts only DNA at or above the clone threshold, so a run cannot fail at the start.
+- The input slot accepts only a donor embryo syringe. A run starts only with a genome at or above the clone threshold, so a run cannot fail at the start.
 - **Ingredients per run:** the task plan reads them from the video at 7:20-7:35 as config defaults. Playtests set them. The video bars fall during a run: Sugar 48 to 40, Plant Matter 60 to 58.
 
 #### Output
@@ -1978,7 +1978,7 @@ Sleep rules:
 
 - An animal sleeps in its window when its sleep need is low, on dry ground, with no threat near.
 - Damage wakes it, and it stays awake 10 s. After damage it does not sleep again for 5 to 7 minutes. A natural stir ends the sleep with no such wait, and the animal lies down again.
-- A full sleep is 5 minutes of unbroken sleep. A window with no full sleep is lost sleep.
+- A full sleep is sleep that adds up to 60 % of the animal's own sleep window. A short wake does not reset the count. A window with no full sleep is lost sleep.
 - Lost sleep caps the rest part of contentment at 50 until the next full sleep. The hover box shows the tired icon.
 - Lost sleep halves the stamina regeneration rate. It gives no stress.
 

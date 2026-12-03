@@ -2169,7 +2169,7 @@ Not in Beta:
 | Tag on a syringe (overlay) | No tag in Beta | Not in Beta | F1.2 | None |
 | Syringe, empty | Draw DNA from animals | Done | F1.2 | MOD/textures/item/syringe.png |
 | Syringe with blood (DNA) | DNA from an animal | Done | F1.2 | MOD/textures/item/syringe_blood.png |
-| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken, parrot or turtle. Synthesis input. One item for all donors | Ready to import | F1.2 | The 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png. The same file is REPO sprites/_old/syringe_embryo.png. It replaces MOD/textures/item/syringe_embryo.png |
+| Embryo Syringe (bird or turtle embryo) | Embryo from a chicken or turtle. Synthesis input. One item for all donors | Ready to import | F1.2 | The 1.12 texture `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/items/embryo_filled_syringe.png. The same file is REPO sprites/_old/syringe_embryo.png. It replaces MOD/textures/item/syringe_embryo.png |
 | Test tube, empty | Processor input | Done | F1.3 | MOD/textures/item/test_tube.png |
 | Test tube with genetic material | Processor output | Done | F1.3 | MOD/textures/item/test_tube_full.png |
 

@@ -1009,7 +1009,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 #### At a glance
 
 - **DNA draw.** A syringe on a vanilla animal gives a filled syringe with 0 to 100 % DNA.
-- **Embryo draw.** A syringe on a chicken, parrot or turtle in love mode gives an Embryo Syringe. Its tooltip names the donor.
+- **Embryo draw.** A syringe on a chicken or a turtle in love mode gives an Embryo Syringe. Its tooltip names the donor. A parrot gives DNA only, because a vanilla parrot has no love mode.
 - **Not a donor.** Some animals give no usable DNA, and the tooltip says so.
 - **Video parity:** 3:49-4:27 (draw and Sequencer input), 11:22 (embryo syringe).
 
@@ -1029,7 +1029,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
   - Allay, strider, tadpole, happy ghast and sulfur cube are in this group.
   - A trader llama uses the llama row.
 - A syringe on a thing that is not alive gives nothing.
-- A syringe on a chicken, parrot or turtle in love mode gives an Embryo Syringe. F1.6 takes it.
+- A syringe on a chicken or a turtle in love mode gives an Embryo Syringe. F1.6 takes it.
   - One item serves all donors.
   - Its tooltip names the donor, for example "Embryo Syringe (Turtle)".
   - Its sprite is the 1.12 texture `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`).
@@ -1123,6 +1123,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - A one-run notch on the left edge of the gauge, amber while the tank holds less than one run.
   - When a run ends, the DNA tube in the grid glows green and the message "Tube ready: T. rex 9.2%" shows. Messages show at the bottom edge of the machine panel.
 - The finished tube tooltip names the species and the DNA percent with decimals.
+  - An amber tube is the exception: the message, the tooltip and the slot icon show "Unidentified" and no species. The Sequencer gives the first species name.
 - The Processor tab icon for the F1.10 tab host: a bone, in an active and an inactive look.
 
 #### Numbers
@@ -1422,6 +1423,8 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - The biome share changes after a tube from a desert fossil.
 - Unit tests on addition and the cap.
 - A drive with 1,000 entries round-trips and syncs under the payload limit.
+- A full output slot, or one that holds another item, pauses the run at its end. The run replaces no output and uses no input until the slot has room.
+  - Test with a hopper that refills the output, a full slot and a world reload.
 - Unit test: 3 tropical-fish colours give a colour completion of 3 ÷ 15. Black adds nothing.
 - Amber and reuse:
   - An Unidentified amber tube, sequenced, adds its DNA to the drive entry of its species, and the entry names the species.
@@ -1494,7 +1497,8 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - breeding and survival: fertility, clutch, gestation, immunity, underwater, heat, jump
 - [ ] Behaviour genes feed the memories that F2.4 to F2.6 read (lands with those packages).
   - The F2.0 `BehaviourGenes` reader maps each gene to its behaviour parameter (spec F2.0 "How genes change behaviour").
-- [ ] Effective value = species base × (1 + gene % ÷ 100) × growth fraction × clone variation.
+- [ ] Effective value = species base × (1 + gene % ÷ 100) × growth factor × clone variation.
+  - The growth factor is the F2.1 curve of that stat, from its hatchling value to 1. Only F2.1 sets the curve.
 - [ ] `GenomeEffects.apply` is the one rebuild function for derived stats.
   - It runs at spawn, on a genome change, on a data pack reload and on a growth step.
   - It has a "data not loaded" guard and a version stamp.
@@ -1677,7 +1681,10 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 
 **Unit test and GameTest**
 
-- The server rejects out-of-range, non-isolated and forged edits, a sure gender below 80 % and a second special gene.
+- The server rejects out-of-range, non-isolated and forged edits and a sure gender below 80 %.
+- The server rejects a special gene beyond the drive's special slots (1 slot at 50 % DNA, 2 at 75 %, 3 at 100 %).
+  - A second special gene: rejected at 74 %, accepted at 75 %. A third: rejected at 99 %, accepted at 100 %.
+  - The screen and the server read the same slot table.
 - It also rejects an attack or defense edit below 90 % and an edit beyond the drive's edit slots.
 - A GameTest per gene group: an edit changes the value that the gene's reader uses (behaviour group lands with F2.4 to F2.6).
 
@@ -1908,7 +1915,9 @@ Matches video 11:38-12:33.
   - Remove `UnincubatedEggRecipe` and the crafting step.
 - [ ] Without the Leveling Sensor, a print fails at a 10 % chance. The sensor removes the chance (video 11:55-12:03).
 - [ ] A failed print: the embryo dies. The egg on the platform plays an egg-break effect.
-  - The output gets a cracked artificial egg, and the player gets the bone meal and the empty syringe back.
+  - The egg output gets a cracked artificial egg, and the syringe output gets the empty syringe.
+  - The bone meal stays in the gauge: a failed print uses none.
+  - Test: force one failure, reload the world, and count each returned item once.
   - The artificial egg item stays in the game only as this failed-print result.
 - [ ] Time: 10 minutes by default. Chips: iron 8, gold 6, diamond 4 (video 12:11-12:20).
 - [ ] The printer saves its sensor and chip.
@@ -2280,7 +2289,9 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - An egg stalled for 5 minutes dies. An egg stalled for 4 minutes lives.
 - An Incubator with no bulb item runs at the 30-minute base time.
 - Plant matter falls at the same rate with 1 egg and with 9 eggs.
-- With the interval set to 100 ticks for the test, each egg turns once per interval, and the arm visits all 9 eggs. At 30 fps and at 144 fps the turn starts at the same game tick.
+- With the interval set to 100 ticks for the test, each egg becomes due once per interval. The arm turns the egg that waited longest first.
+- Nine due eggs take one chain of 845 ticks (125 for the first egg, 90 for each next egg). Each egg turns once in the chain.
+- At 30 fps and at 144 fps the turn starts at the same game tick.
 - Two clients watch one Incubator. They see the same egg turned at the same tick, with the same pose.
 - Nine eggs at nine different nest spots are each reached with no NaN and no clipping through the nest.
 - A world reload keeps each egg's last-turn time and spin angle.
@@ -2353,7 +2364,8 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 
 - [ ] The unincubated and incubated egg show these lines:
   - Species, donor mix and the player's edits.
-  - The incubation-failure chance from `GenomeRisk`.
+  - The unincubated egg: the incubation-failure chance from `GenomeRisk`.
+  - The incubated egg: the hatch chance of its species (`lab_hatch_success`). The incubation roll is over, so its chance does not show.
   - The chosen gender. Below 80 % the gender line says "may be random".
 - [ ] No rolled traits.
 - [ ] Translation keys.
@@ -2421,7 +2433,7 @@ See Art list → Eggs and hatching (egg models, natural and printed textures, it
 - A dinosaur walks into a placed egg and pushes it.
 - A placed egg hatches a baby whose genome matches the edit.
 - Two eggs printed from one genome hatch animals with different rolled values.
-- The egg tooltip shows the failure chance and no rolled trait.
+- The unincubated egg tooltip shows the incubation-failure chance. The incubated egg tooltip shows the hatch chance. Neither shows a rolled trait.
 - An egg in a space too small for the baby does not hatch. It shows the message and hatches after the space clears.
 - An egg hatches on chunk load if its time passed while unloaded.
 - Unit tests on the hatch roll and the failure roll. A lab egg uses the lab rate, and a nest egg uses the card rate.
@@ -2523,6 +2535,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 #### Tab host and screen base
 
 - [ ] Cross-machine tabs: a screen shows a tab for every machine on the same conduit or generator network (F1.11).
+  - A screen shows at most 32 tabs, in chain order. A network with more machines shows the first 32.
   - A tab switch keeps the screen open.
   - The tabs use the 8 tab sprites of REPO `guis/tabs/`: an active and an inactive look for each of the four machines. They need no new art. Each machine package wires its own tab.
   - A tab to a linked machine more than 8 blocks away shows inactive, with the tooltip "Too far" (D457). It is grey and sits 3 px lower than the other tabs (start value), so colour is not the only cue (D475). No new art.
@@ -2610,7 +2623,8 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 - [ ] An idle lab draws like stone.
   - Idle machines show a static block model from the idle-pose export.
   - The GeckoLib renderer draws only while active or animating.
-  - A block state `ANIMATED` flips only on the work edges.
+  - A block state `ANIMATED` flips on the work edges, when a player opens the screen, and when the last viewer closes it.
+  - Test: two clients open an idle Incubator and see the lid up. Both close it, and the static model comes back.
   - Each machine package supplies its idle-pose model.
 - [ ] Far machines cost no draw. The GeckoLib machine renderer has a view distance of 48 blocks (start value).
 - [ ] Machine gate: with the four lab machines at work, the server tick grows by less than 2 ms. With the lab in view, the client keeps at least 90 % of its frame rate.
@@ -2779,7 +2793,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 #### Other mods
 
 - [ ] Other mods' cables connect through Balm on each loader.
-  - Test with real cables (D422): Powah and AE2 on NeoForge, Tech Reborn on Fabric, XNet on both.
+  - Test with the M0.P2 GameTest-only cable block on each loader. No run uses another mod's cable (D472).
   - On NeoForge, Balm bridges to `EnergyHandler`.
   - On Fabric, only with Team Reborn Energy installed.
 - [ ] Generators give energy to outside cables. Machines accept it. Conduits, posts and pylons do not.
@@ -2831,9 +2845,9 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 
 - GameTest on both loaders: one Basic Generator with coal runs the four base-tier machines and 10 test consumers of 10 FE per tick each (180 FE per tick). The test consumer is a GameTest-only block that stands in for the F3.2 fence post. A second group of 10 consumers with the lab at work trips it, and the hover box shows "Overload".
 - Tabs switch between two machines on one conduit network and keep the screen open. A machine on another network shows no tab.
-- Out of fuel: the machines keep running for about 5 s on the buffer, then stop with "No power".
+- Out of fuel: the test starts with a full buffer (20,000 FE) and the 180 FE per tick load of the test above. The machines keep running for about 110 ticks, then stop with "No power".
 - Energy survives a world reload.
-- A third-party cable powers a machine, or the M0.P2 GameTest-only cable block does while no cable mod has a 26.2 build.
+- The M0.P2 GameTest-only cable block powers a machine through the loader's energy interface. This proves the interface, not a named cable mod (D472).
 - A generator gives no comparator signal.
 - A generator chunk unloads for 10 in-game minutes with 5 minutes of fuel left. Its network members keep their last power state meanwhile. After the load, the fuel is gone.
 - 60 idle conduits run no tick method.
@@ -2931,7 +2945,7 @@ None.
 #### Acceptance
 
 - A survival playthrough from a fresh world reaches a hatched animal with no creative mode and no trades. A reviewer does it once per loader and records the time.
-- Unit test: every registered lab item in the creative tabs has a recipe or a creative-only mark.
+- Unit test: every registered lab item in the creative tabs has a recipe, a creative-only mark or a listed survival source (a drop, a loot table, a trade or a machine output).
 - A new player who picks up a first fossil sees the lab part recipes in the recipe book.
 - Each advancement fires at its step of the chain.
 - The creative tabs show every data variant that the packages list.
@@ -2953,7 +2967,7 @@ None.
 
 **Herds first.** Herds must move and behave properly before hunger, thirst, attack and flee join herd play. Test on the Gallimimus only. Every new behaviour is tested on the Gallimimus first. F2.5 part A comes before F2.4.
 
-**Order inside M2** (proposal, lead decides): F2.1 part A, F2.5 part A, **F2.0 part A**, F2.2, F2.1 part B, F2.3, F2.4, F2.5 part B, F2.7, F2.6, **F2.0 part B**. F2.0 is listed first below because it sets the behaviour model that the other M2 packages fill.
+**Order inside M2** (proposal, lead decides): F2.1 part A, F2.5 part A, **F2.0 part A**, F2.2, F2.1 part B, F2.1 part C, F2.3, F2.4, F2.5 part B, F2.7, F2.6, **F2.0 part B**. F2.0 is listed first below because it sets the behaviour model that the other M2 packages fill.
 
 ### F2.0: Dinosaur behaviour model
 
@@ -3563,6 +3577,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - [ ] A missed part add or remove heals on the next query.
   - A part moves between buckets only when its key changes.
   - Before a query, the index compares its part count with the level's. A difference rebuilds all buckets.
+  - The count misses one add plus one remove. A test compares the index with a full scan of the level after that case, after a chunk reload, and with a long neck across a section edge.
 - [ ] The index holds every part in the level, foreign parts too, so an Ender Dragon level keeps it on.
 - [ ] Pad the query box by the largest part reach, computed at reload, sideways and below.
   - A padded box over 1,024 sections returns the full list.
@@ -4524,7 +4539,9 @@ Stress start values for playtest (proposal, lead decides):
 - A sleeper does not move, and its need recovers.
 - Damage wakes it and sets `WAKE_LOCK` for 200 ticks and `SLEEP_COOLDOWN` for 6,000 to 8,000 ticks (`sleep.damage_cooldown_ticks`). Only damage sets the cooldown (D272).
 - In REST, each animal rolls drowsy at 1/30 and rouse at 1/240 per second, so a herd settles one at a time. A rouse ends the current sleep with no cooldown, and the animal may lie down again at once.
-- **Full sleep:** `sleep.full_ticks` (6,000, 5 minutes) of unbroken sleep. A window with no full sleep counts as lost sleep.
+- **Full sleep:** sleep that adds up to `sleep.full_share` (0.6, tuned in playtest) of the animal's own window. A rouse does not reset the count. A window with no full sleep counts as lost sleep.
+  - Examples: 4,800 ticks of an 8,000-tick window, 1,200 ticks of a 2,000-tick nap.
+  - Test a full window, a window with rouses, and a window cut short by damage, for a long window and a short one.
 - **Starving stays awake:** no sleep while hunger or thirst is below 25 %.
 - **Hunter near:** an animal with a hunter near does not rest.
   - Every 20 ticks, test the shared nearby-entity memory for a threat in a 10 × 5 × 10 box.
@@ -4610,6 +4627,7 @@ Stress start values for playtest (proposal, lead decides):
 
 - **Shared scan:** replace the three per-entity block scans with a shared chunk-section cache or a POI search, under `needs.sensor_budget_blocks` per tick.
   - Target: under 1,000 reads, under 0.1 ms, no aligned spike.
+  - Each scan starts afresh. An animal forgets a water or feeder position that no longer holds water or food, and tests the position again before it walks.
 - **Feeder registry:** one per level, owned here, keyed by chunk.
   - A query reads only chunks inside its radius. Level unload clears it.
   - F3.3 registers each feeder. Until then, the existing Carnivore Feeder joins on load and leaves on removal.
@@ -4698,7 +4716,7 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `needs.stamina_run_seconds` | 60 s of running from full to empty (D260) |
 | `needs.stamina_regen_seconds` | 120 s at rest from empty to full, twice that while walking (D260) |
 | `needs.bite_interval_ticks` | 60. Each bite takes one food item and adds its tier value (D261) |
-| `sleep.full_ticks` | 6,000 (5 minutes of unbroken sleep, D272) |
+| `sleep.full_share` | 0.6 of the animal's own sleep window, as total sleep (D272, tuned in playtest) |
 | `sleep.damage_cooldown_ticks` | 6,000 to 8,000, after damage only (D272) |
 | `needs.hunt_cooldown_seconds` | 120 (proposal, lead decides) |
 | `needs.sensor_budget_blocks` | set in the task plan |
@@ -5113,7 +5131,8 @@ One pure function with tests.
 - **Nublar × Sorna Velociraptor:** the young rolls a random parent for each look trait: base skin set, crest and quills.
 - Every bred gene clamps to the edit limits.
 - Gender is 50/50 (a default).
-- **Heredity spread tests (D429):** two founders 50 points apart give 50 young whose spread is at least 30 points. The spread of any pair's young never falls below the clone variation.
+- **Heredity spread tests (D429):** with a recorded seed, two founders 50 points apart give 50 young whose spread (highest minus lowest) is at least 30 points. The spread of any pair's young never falls below the clone variation.
+  - A unit test with fixed draws checks founders at 0 and +50, two equal founders, and the clamp.
 
 #### Config (defaults)
 
@@ -5514,6 +5533,7 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
 | Gender swapping | n/a | Vanilla frog |
 | Bioluminescence | All six | Glow squid |
+| Lysine contingency | All six | Soy or chicken |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
@@ -5709,7 +5729,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - **F24:** an unpowered post is dark.
 - **F25:**
   - The entity flies back from the wire (velocity set, ×0.4 in the air, vertical ×0.3).
-  - 15 spark particles burst at the contact point. Dinosaurs take it too.
+  - 30 spark particles burst at the contact point (a config value, tuned in playtest). Dinosaurs take it too.
   - Add the damage type `projectnublar:electric_fence` with the armor-bypass tag and a death message.
 - **F26:** players, mobs and dinosaurs all climb an unpowered wire.
 - **F27:**
@@ -5809,7 +5829,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 ##### Particles
 
 - Spark particles at cut ends and on contact use a Nublar spark particle with the 17 original 1.16 frames (D330) and the original numbers:
-  - 8 at a break point, 30 on a shock
+  - 8 at a break point, 30 on a shock (the shock count is a config value, tuned in playtest)
   - lifetime a quarter of the default
   - scale 0.25, gravity 0.75, lit
 
@@ -5840,7 +5860,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - Remove the all-players chat message in `BreakFenceBehaviour`.
 - Remove `NORMAL_CACHE`, which keeps one entry per triangle and never clears (`MathUtils.java:121,133`).
 - Remove the empty `ElectricFenceBlock.neighborChanged` override.
-- Build wire collision boxes once per block entity and rebuild them on a connection change. The shock reads the network's cached powered flag.
+- Build wire collision boxes once per block entity and rebuild them on a connection change. The shock reads the wire's cached live state: the run is intact and its network has power. A cut wire gives no shock on a powered network.
   - Today contact costs about 1,000 allocations per tick with 10 dinosaurs.
 - Wire renderers walk connections with no stream.
   - Today a 60-post paddock allocates about 1,800 objects per frame.
@@ -5897,7 +5917,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - After the first end post breaks, its wires hang unpowered. After the second, they are gone (F19).
 - The Fence Remover removes one wire line and keeps the posts. The Creative Fence Remover removes the whole network (F20, F21).
 - The spool sprite steps through its 10 stages as the pending span grows (F22).
-- A fence fed at one post powers the whole connected fence. One broken wire block makes that wire dead (F23).
+- A fence fed at one post powers the connected fence up to about 31 posts on a loop. A larger fence needs more feed points (F3.2). One broken wire block makes that wire dead (F23).
 - A powered Low Security post shows its lit lamp and gives light 10. High Security gives 15. Unpowered is dark (F24).
 - A player in full diamond armor loses ½ ♥ at a live wire, flies back and sees sparks. The death message names the fence (F25).
 - A player and a Velociraptor climb an unpowered wire, and neither climbs a powered one (F26).
@@ -6093,6 +6113,8 @@ F3.3 adds seven in-ground feeders that hoppers can stock and that open on a time
   - The Live-Bait Feeder shows the animal on its chain and needs no fill look.
 - [ ] Hopper and pipe input. Fill from outside the paddock (with F3.1).
 - [ ] A hopper fill writes the F2.4 change map, so a hungry dinosaur reacts at the next scan.
+- [ ] The feeder saves the last player who filled it by hand, for F2.6 feeder trust. A hopper fill clears that player at once.
+  - Test a hand fill, a hopper fill and a world reload.
 - [ ] A feeder that watches a neighbour inventory polls every 5 to 40 ticks, faster after a change, offset per feeder.
 
 #### Scope: Food
@@ -6122,7 +6144,7 @@ F3.3 adds seven in-ground feeders that hoppers can stock and that open on a time
 
 - [ ] Every feeder screen has interval buttons of 2, 5, 10 and 20 min.
 - [ ] The hatch opens when the timer fires and the gauge holds food.
-- [ ] It stays open until all animals finish eating: it closes after 100 ticks with no bite.
+- [ ] It stays open until all animals finish eating: it closes after 100 ticks with no bite. The count starts when the open clip ends and the food is in reach.
 - [ ] An empty feeder always closes.
 
 #### Scope: Live-Bait Feeder
@@ -6167,7 +6189,7 @@ The clips are the ones in each model file.
 - **Live-Bait open.** The open clip plays once when a release fires. One animal comes out on the chain.
 - **Bites.** Each bite plays the food-drop sound. A carnivore bite also shows a few food particles.
 - **Meat on the platform.** A carnivore platform rises smoothly, with the meat on it for the whole rise. As dinosaurs eat, the meat pieces disappear one at a time, in step with the food left.
-- **Close.** The close clip plays after 100 ticks with no bite, or at once when the gauge is empty. The Live-Bait Feeder closes when the animal is out (proposal, lead decides).
+- **Close.** The close clip plays after 100 ticks with no bite, counted from the end of the open clip, or at once when the gauge is empty. The Live-Bait Feeder closes when the animal is out (proposal, lead decides).
 - **Close clip.** Each feeder gets a close clip from the artist (an Art list row). Until it exists, the open clip plays backwards through GeckoLib 5.
 - **Sync.** The server owns the state (closed, opening, open, closing) and its start game time. It syncs them on change only. Clients play the clips from game time, so every player sees the same motion.
 
@@ -6269,7 +6291,7 @@ F3.4 adds the survival recipes and advancements for every park block and tool.
 
 #### Acceptance
 
-- Unit test: every registered item in the creative tabs (lab and park) has a recipe or a creative-only mark.
+- Unit test: every registered item in the creative tabs (lab and park) has a recipe, a creative-only mark or a listed survival source (a drop, a loot table, a trade or a machine output).
 - A survival player builds a powered, fenced paddock with a feeder from vanilla materials, on each loader.
 - The Large Generator, pylon head and pole block craft in survival from their recipe rows (moved from F3.2).
 - Each park advancement fires once in a survival test world. The triggers are a closed powered loop around a dinosaur, a feeder fill, a live-bait kill and a first Large Generator.
@@ -6334,7 +6356,7 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 - [ ] Profession: any lab machine is its workstation: the Fossil Processor, the Sequencer, the Egg Printer or the Incubator. No new block.
   - A POI type for the assembled states of the four lab machines with one ticket, and the profession with that POI.
   - Vanilla brains claim the job site. A villager that claims a player's machine changes no machine state.
-- [ ] Spawns in digsites and at a low rate in villages (lab house spawn weight 1).
+- [ ] Spawns in digsites and at a low rate in villages (the lab house, at `worldgen.paleontologist_house_weight`).
 - [ ] Trades for emeralds: maps, fossils, amber and special pieces bought and sold, tools and parts sold. Trades ship as data per level.
   - The trade table is in spec F4.1.
   - Vanilla format: 2 trades per level, picked at random from the list of the level.
@@ -6462,7 +6484,8 @@ F4.2 adds the Jeep Wrangler and the Ford Explorer, built part by part, and drive
   4. Explorer only: the Tour Computer. It has no model part. It shows only in the tooltip and unlocks tours.
 - [ ] Every part except the body serves both vehicles: wheel, seats. There is no chassis item and no engine item. The Tour Computer serves only the Explorer.
 - [ ] A part placed out of order does nothing, and the player keeps the item.
-- [ ] Each placed part shows on the model.
+- [ ] Each placed part that has a model group shows on the model.
+  - The Jeep seats and the Tour Computer have no group. A test reads their saved state and the function they unlock.
   - Asset basis: the REPO models of each vehicle "without wheels" and the Explorer `Wheels.bbmodel`.
   - The REPO models have no chassis, engine or Tour Computer group of their own, so the stages above use only the body, the wheels and the Explorer `Salon` group.
 - [ ] The body item ray-traces to the hit face. It fails with a message if the box of that vehicle type hits blocks.
@@ -6672,7 +6695,7 @@ See Art list → Guns.
 
 **Goal:** the Beta runs fast and clean next to the common optimization mods, and ships.
 
-**Exit gate (playtest):** two players who did not build the mod play the full survival loop on each loader with the optimization mods installed. The Beta jars ship from a tag.
+**Exit gate (playtest):** two players who did not build the mod play the full survival loop on each loader, with Nublar alone (D472). The Beta jars ship from a tag.
 
 ### BH.1: Cleanup and performance pass
 
@@ -6825,7 +6848,7 @@ BH.2 tunes the balance with outside players and publishes the Beta.
 - [ ] Two outside players playtest the balance on each loader.
   - Change TOML defaults only.
   - Record each change and its reason in `docs/config-reference.md`.
-- [ ] Check the "about 50 minutes per dinosaur" and "about 6 fossils to 50 % DNA on an iron filter" targets. Report the values to the lead.
+- [ ] Check the "about 50 minutes per dinosaur" (from a 100 % tube: synthesis 10, print 10, incubation 30) and "about 6 fossils to 50 % DNA on an iron filter" targets. Report the values to the lead.
 - [ ] Write the pack guide. For mods that skip far entities, keep Nublar's animals ticking: each species id in ServerCore's `excluded-entity-types`, `projectnublar` in DoesPotatoTick's `EntitiesOfTheModsThatWillAlwaysTick` and NoTick's `EntitiesModIDWhiteList` (D419). For the Async mod, `projectnublar:*` in `synchronizedEntities` (D425).
 - [ ] Decide whether one genome may fail incubation twice in a row (D432). At 27 % failure, two in a row come up about 1 time in 14.
 - [ ] Decide whether passive trust alone may tame (D433). By the D286 values it tames in about 200 minutes with no act from the player.
@@ -6884,7 +6907,7 @@ R01 adds five plants, four wood sets and the petrified tree.
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance (both loaders):** each plant generates and can be farmed. A Triceratops eats a Cycad.
+- **Acceptance (both loaders):** each plant generates and can be farmed. A Triceratops eats a Cycad. Each block of the four wood sets places, crafts, breaks and drops. The petrified tree generates. One paleobotanist trade works.
 
 ### R02: Release 1 species
 
@@ -6940,7 +6963,7 @@ R03 adds the world data for the new species and the water systems that the Mosas
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
-- **Acceptance (both loaders):** each new species except the Pteranodon (R02e) has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils. A Mosasaurus in a closed water enclosure eats from a Fish Feeder and stays inside for one in-game day.
+- **Acceptance (both loaders):** each new species except the Pteranodon (R02e) has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils. The water part passes alone, before R02d: the enclosure check gives the right answer for a closed pool, an open shore and an underwater link, and a test fixture empties the Fish Feeder. After R02d: a Mosasaurus in a closed water enclosure eats from a Fish Feeder and stays inside for one in-game day.
 
 ### Unassigned backlog
 
@@ -7110,7 +7133,7 @@ Every Beta item that a player crafts has an approved recipe. This section lists 
 | Leveling Sensor | F1.7 | Gold and Nether | `.A.` / `CRC` / `.O.`. A = nether quartz | Approved |
 | Bone meal from a cracked artificial egg | F1.7 | Lab output (failed print) | Shapeless: cracked artificial egg. Out 3 (proposal, lead decides) | Proposed |
 | Incubator base (`incubator_base`) | F1.8 | Iron and Nether (quartz) | `IFI` / `UUU`. F = furnace | Approved |
-| Incubator nest | F1.8 | Iron | `I.I` / `III`. See note | Approved |
+| Incubator nest | F1.8 | Iron | `I.I` / `INI`. See note | Approved |
 | Incubator lid | F1.8 | Iron | `LAL` / `I.I`. A = any light block | Approved |
 | Incubator arm base | F1.8 | Iron depth (copper) | `.C.` / `IRI` | Approved |
 | Incubator arm | F1.8 | Gold (1 ingot) | `I.I` / `.I.` / `ROR`. Ingots, not nuggets | Approved |
@@ -7176,9 +7199,9 @@ Each vehicle part except the body serves both vehicles.
 | --- | --- | --- |
 | 1. Surface | Wood, stone, sand, leather, string | Fossil pouch, test tubes |
 | 2. Iron, copper, redstone | Iron, copper, redstone, glass, smooth stone | Basic tools, park, most parts (see below) |
-| 3. Gold and the Nether | 4 gold ingots, 14 quartz slabs (about 28 nether quartz) | The first full lab (see below) |
+| 3. Gold and the Nether | 4 gold ingots, 14 quartz slabs (about 28 nether quartz) | The first full lab (see below), SSD, Leveling Sensor |
 | 4. Diamond | Diamonds and more gold | Diamond chip, diamond tank, diamond filter |
-| 5. Nether fortress and ancient debris | Blaze powder, 1 netherite ingot, more nether quartz | SSD, Leveling Sensor, Hot Bulb, Netherite Tank Upgrade |
+| 5. Nether fortress and ancient debris | Blaze powder, 1 netherite ingot, more nether quartz | Hot Bulb, Netherite Tank Upgrade |
 
 - **Stage 2** means mining to about y 15. It unlocks:
   - Syringe, Basic Generator, conduit, Hard Drive, Iron Filter and the iron upgrades.
@@ -7398,7 +7421,7 @@ These rows come from the lead's answers to the M1 open items on 2026-10-12. D113
 | D115 | F1.5 | Does the design doc's 90 % gate for attack and defense edits stay? | Answered 2026-10-12 (lead): yes. Attack and defense edits need 90 % | Answered |
 | D116 | F1.5, F1.9 | Does the design doc's clone-count limit on edits stay? | Answered 2026-10-12 (lead): yes. Each 3 clones hatched add one edit slot. The hard drive stores the count, so a shared drive shares its unlocks. Open parts: D140 | Answered |
 | D117 | F1.10 | Upgrade cap and upgrade drawbacks. Section 11.8 sets no limit. The design doc says 2 to 3 per machine, and some upgrades block others. | Answered 2026-10-12 (lead): the design-doc cap of 3 per machine stays. No machine has more than 3 upgrade slots today, so the cap limits nothing. No upgrade blocks another. Some upgrades cost more power as their drawback (D141). This replaces "no limit" (section 11.8) | Answered |
-| D118 | F1.7 | What happens on a failed print, and does the artificial egg item stay? | Answered 2026-10-12 (lead): the embryo dies. The platform egg plays an egg-break effect. The player gets a cracked artificial egg, the bone meal and the empty syringe. The artificial egg stays only as this failed-print result | Answered |
+| D118 | F1.7 | What happens on a failed print, and does the artificial egg item stay? | Answered 2026-10-12 (lead): the embryo dies. The platform egg plays an egg-break effect. The player gets a cracked artificial egg, the bone meal and the empty syringe. The artificial egg stays only as this failed-print result. Answered 2026-12-02 (lead): the bone meal stays in the gauge, the egg and the syringe go to their output slots | Answered |
 | D119 | F1.11 | Generator look, light and output, and the conduit look. | Answered 2026-10-12 (lead): flame glow and a smoke puff while it burns, light 13. The conduit is a thin cable block. Other mods' cables also work. Answered 2026-10-13 (lead, final pass): Basic Generator 200 FE per tick, buffer 20,000 FE (5 s). Machine base draw 20 FE per tick. Faster tiers: D141. Table in spec F1.11 | Answered |
 | D120 | F1.1 | Fossil pouch: can the player put items in by hand? | Answered 2026-10-12 (lead): yes. D145 widened it: fossils and amber. The pouch refuses every other item | Answered |
 | D121 | F1.4 | Does the Sequencer use up the sample? | Answered 2026-10-12 (lead): the run uses up the DNA. The empty tube or syringe returns to the player for reuse. Neither the video nor the design doc gives this rule | Answered |
@@ -7407,7 +7430,7 @@ These rows come from the lead's answers to the M1 open items on 2026-10-12. D113
 | D124 | F1.3 | Filter durability and water per run. | Answered 2026-10-12 (lead): iron 150, gold 250, diamond 500 runs, as in the original. Water per run is a config value, tuned in playtest | Answered |
 | D125 | F1.1 | Fortune tier-up chance per level. | Answered 2026-10-12 (lead): a config band from +5 % to +10 % per level. Answered 2026-10-13 (lead, final pass): +7.5 % per level, so Fortune III gives +22.5 % | Answered |
 | D126 | F1.1 | Are random ore opacity and random rotation in Beta? Are the tier names and the T. rex neck right? | Answered 2026-10-12 (lead): random opacity (15 to 100 %) and random rotation are in Beta. The names fragmented, poor, common, pristine stay. The T. rex has a neck piece | Answered |
-| D127 | F1.2 | Does a turtle in love mode give an embryo? | Answered 2026-10-12 (lead): yes, as a chicken and a parrot do. Item: D146 | Answered |
+| D127 | F1.2 | Does a turtle in love mode give an embryo? | Answered 2026-10-12 (lead): yes, as a chicken and a parrot do. Item: D146. Answered 2026-12-02 (lead): the parrot gives no embryo, because a vanilla parrot has no love mode. Chicken and turtle only | Answered |
 | D128 | F1.2 | Can syringe draws kill an animal? | Answered 2026-10-12 (lead): yes. 1 HP per draw, no cooldown | Answered |
 | D129 | F1.3 to F1.8, F1.11 | Machine sounds: generic lab sounds, or sounds of each machine's own? | Answered 2026-10-12 (lead, asker's reading): each machine uses its own asset where one exists and a generic lab sound for the rest. The artist also makes sounds of its own for each machine. Generators get their own sounds. Style reference for the artist: Jurassic World Evolution 2 and 3 machinery sounds | Answered |
 | D130 | F1.8, F1.9 | Incubation time per species. | Answered 2026-10-12 (lead): 30 minutes for every species in Beta, tuned in playtest. This sets aside "different for each species" (section 11.7) for Beta | Answered |
@@ -7581,7 +7604,7 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D253 | F3.1, F3.2 | Pole height and fence parity. Does a pole with fence wires keep the parity height (3 or 8 blocks)? Then only a pylon pole takes any height | Answered 2026-10-13 (lead, Z-8): only a pole used as a pylon takes any height. A fence post keeps 3 blocks (low) and 8 blocks (high), so fence parity holds | Answered |
 | D254 | F1.1 | The lead calls the Dilophosaurus Triassic. Board #4 dates it 201.3 to 182.7 Ma, the earliest Jurassic. Which period rarity applies? | Answered 2026-10-13 (lead, Z-8): the Jurassic period rarity, 2.8. Depth stays y −20 to 30 | Answered |
 | D255 | F2.5, F1.9 | What does a failed natural egg leave? Most nest eggs fail. | Answered 2026-10-13 (lead, Z-8): the egg cracks open, drops tissue (a DNA source for the Fossil Processor), then vanishes. No broken egg stays in the nest | Answered |
-| D256 | F1.12, F1.3, F1.4, F1.7, F1.8 | Lab part recipes and the quartz gate. Z-8 left 11 machine-part grids re-costed by Claude, and the lead had not approved them. | Answered 2026-10-13 (lead): the 17 machine-part grids of "Recipes and progression gates". No lab part uses a stone material, because the parts are machines and computers smaller than a player. Quartz slabs replace smooth stone. The Incubator nest is an empty iron tray until the player adds plant matter, with no wool and no hay. The Processor lid has no nugget and no glass pane. The Sequencer door takes an iron trapdoor. The four machines cost about 50 iron value, 4 gold ingots and 14 quartz slabs. The first lab needs nether quartz, so a Nether trip, and the lead accepted this gate. This replaces the Z-8 text (about 45 iron value, grids re-costed by Claude) | Answered |
+| D256 | F1.12, F1.3, F1.4, F1.7, F1.8 | Lab part recipes and the quartz gate. Z-8 left 11 machine-part grids re-costed by Claude, and the lead had not approved them. | Answered 2026-10-13 (lead): the 17 machine-part grids of "Recipes and progression gates". No lab part uses a stone material, because the parts are machines and computers smaller than a player. Quartz slabs replace smooth stone. The Incubator nest is an empty iron tray until the player adds plant matter, with no wool and no hay. The Processor lid has no nugget and no glass pane. The Sequencer door takes an iron trapdoor. The four machines cost about 50 iron value, 4 gold ingots and 14 quartz slabs. The first lab needs nether quartz, so a Nether trip, and the lead accepted this gate. This replaces the Z-8 text (about 45 iron value, grids re-costed by Claude). Answered 2026-12-02 (lead): the nest grid is `I.I` / `INI`, with an iron nugget, because `I.I` / `III` is the vanilla minecart | Answered |
 | D257 | F1.3, F1.1, BH.2 | How do the fossil DNA yield and the filter combine? The code multiplied them (iron 25 %, gold 50 %, diamond 100 %), so a pristine fossil "yielding 30 %" gave 7.5 % on iron. | Answered 2026-10-13 (lead): the filter tops up, not cuts. Tube DNA = fossil yield × filter multiplier: iron ×1.15, gold ×1.20, diamond ×1.25, so each better filter adds less. The card yields stay (pristine 30 %), so about 6 fossils reach 50 % DNA on iron. A worn filter keeps a quarter of its boost. This replaces the 25/50/100 % efficiency rule and the "25 to 30 fossils on iron" pacing | Answered |
 
 ### D258 and later: final review of 2026-10-19
@@ -7604,7 +7627,7 @@ These rows come from the final plan review of 2026-10-19. D258 to D261 carry def
 | D269 | M0.P0 | Commit 582fbb0 holds the unbuilt P12c cliff-edge code. Nothing built, tested or reviewed it. | Answered 2026-10-19 (lead): keep P12c. M0.P0 built it (no fix needed), ran the unit suite (371 pass, 15 in `GroundSupportTest`) and the 13 herd GameTests headless on P12c and on P13: 5 pass and 8 fail on both, two tests flip one each way. The herd baseline is P12c | Answered |
 | D270 | F1.10, F1.11, F1.7, F1.9 | The M1 order had cycles: F1.10 needed F1.11 networks and the migrated machines, and F1.7 needed F1.9 egg models. | Answered 2026-10-19 (lead): F1.10 tests tabs with a test network provider, and F1.11 owns the conduit test. Each machine package repeats the smoke test after its migration. F1.9 lands before F1.7, and the wobble lands with F1.8. F1.11 tests with GameTest-only consumers until F3.2 adds posts | Answered |
 | D271 | F2.0, F2.4, F2.5 | With stress from the first step below the group minimum, a cloned pair of a social species turned stressed in 25 minutes and could never breed up to a pack. | Answered 2026-10-19 (lead): pairs count as company. The alone cause runs only for an adult with no other adult of its species in its group. `group_size_min` still drives the company part of contentment and the gather calls | Answered |
-| D272 | F2.4, F2.0 | A random rouse plus a 5 to 7 minute sleep cooldown after every wake locked animals out of their sleep window, and "a full sleep" had no definition. | Answered 2026-10-19 (lead): the cooldown applies only after damage. A rouse ends the sleep with no cooldown. A full sleep is 6,000 ticks of unbroken sleep (`sleep.full_ticks`). A window with no full sleep is lost sleep | Answered |
+| D272 | F2.4, F2.0 | A random rouse plus a 5 to 7 minute sleep cooldown after every wake locked animals out of their sleep window, and "a full sleep" had no definition. | Answered 2026-10-19 (lead): the cooldown applies only after damage. A rouse ends the sleep with no cooldown. A full sleep is 6,000 ticks of unbroken sleep (`sleep.full_ticks`). A window with no full sleep is lost sleep. Answered 2026-12-02 (lead): a full sleep is total sleep of 60 % of the animal's own window (`sleep.full_share`), and a rouse does not reset it, because no cathemeral window reaches 6,000 ticks | Answered |
 | D273 | F2.5, F2.0 | The Triceratops routine "drinks with the herd" and the Dilophosaurus routine "naps near water" had no mechanism. | Answered 2026-10-19 (lead): F2.5 part A adds a herd water trip. When the leader's thirst falls below 75 %, its next journey goes to the known water and the herd drinks together at shore spots. The Dilophosaurus routine loses "near water" | Answered |
 | D274 | M0.P0 | Fence wires: the rft rework passes `previous` as the neighbour toward `from` and `next` toward `to`, and the `Connection` constructor swaps both with the ends when it canonicalises them. The leftover `next == compared < 0` selector in `brokenSide` undid that for one orientation. | Answered 2026-10-25 (lead): confirmed. `brokenSide` reads `next ? next : previous`, and the call sites do not change. Wires saved before the rft rework can show their broken halves mirrored. No save migration | Answered |
 | D275 | M0.P0, F1.1 | The fossils branch fell back to Tyrannosaurus when a vein's rolled species had no block for the rolled piece or period. | Answered 2026-10-25 (lead): no fallback species, ever. F1.1 registers code-generated fossil blocks (host stone plus the fossil overlay) for all six Beta species, one for each piece whose sprite exists in this repo or in `Dumb-Code/ProjectNublar-Assets`: each species' skull, the shared pieces per body plan (biped arm and leg, sickle-claw leg for the Velociraptor, quadruped leg, neck, sauropod neck, ribcage, tail) and the T. rex foot, hand and pelvis. Rule: an asset that exists is implemented. A piece with no sprite (generic pelvis, foot, spine) has no block. Amber keeps the nearest-band rule. In a vein each block rolls its own piece. A block whose piece has no block for that species is skipped, and the stone stays. A vein never needs every piece. A place with no valid species gets no fossil ore. Lands in F1.1, not in the M0.P2 port | Answered |
@@ -7842,7 +7865,7 @@ These rows come from the mod catalogue (`reports/Mod catalogue for Beta.md`). It
 | D419 | BH.1, BH.2 | BH.1 promises needs, growth and breeding at the normal rate in a far paddock. ServerCore's activation range stops an inactive animal's brain, and DoesPotatoTick and NoTick cancel the whole entity tick past 64 blocks. Should the far-paddock check also run with ServerCore's activation range on, and should the pack guide say to list Nublar's animals as always ticking? ServerCore's list needs one id per species | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D420 | BH.1, F1.10 | Immersive Optimization 0.3.0 adds block-entity rules, off by default. The game-time rule names entities, not machines. Should BH.1 run a working Incubator with those rules on and the player 200 blocks away, and record whether the run ends on time? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D421 | BH.1 | AsyncParticles moves particle work off the main thread and has a 26.2 build. Should the BH.1 test matrix get an AsyncParticles row that runs the tech survey's spark storm check? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
-| D422 | F1.11 | "Other mods' cables connect through Balm on each loader" names no cables. Should the test use Powah and AE2 on NeoForge, Tech Reborn on Fabric, and XNet on both? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
+| D422 | F1.11 | "Other mods' cables connect through Balm on each loader" names no cables. Should the test use Powah and AE2 on NeoForge, Tech Reborn on Fabric, and XNet on both? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted. Dropped 2026-12-02 (lead, D472): no run uses another mod's cable | Answered |
 | D423 | F1.1, BH.1 | The C2ME test and the C2ME matrix row are Fabric only. C2ME has a NeoForge 26.2 build. Should both run on NeoForge too? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted. Answered 2026-11-30 (lead): F1.1 runs no C2ME test, by the rule of no checks with other mods. A region test of our own proves that the features write only inside their chunk region on each loader | Answered |
 | D424 | BH.1 | Sodium 0.9.4 is in beta for 26.2. Should the Sodium row run again once 0.9.4 is stable? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
 | D425 | BH.2 | The Async mod ticks entities on worker threads and keeps listed types on the main thread. Should the pack guide say to add `projectnublar:*` to its `synchronizedEntities`? | Answered 2026-11-29 (lead): "update the development plan accordingly and create the tasks". Accepted as drafted | Answered |
@@ -7913,7 +7936,7 @@ These rows come from the pass over every open M1 decision on 2026-11-30: the ope
 | D469 | F1.1, F4.1 | The digsite deposit, the fifth fossil form, has no vein size. Start at a guess of 40 in F1.1, or leave it to F4.1? | Answered 2026-11-30 (lead): leave it to F4.1. F1.1 builds three forms; F4.1 adds the digsite deposit form and its vein size | Answered |
 | D470 | F1.3, F1.4, F1.7, F1.8 | The Art list keeps the sounds "Part placed" and "Upgrade installed" as Missing rows of F1.10, but the framework plays no shared sound (D462). What happens to the rows? | Answered 2026-11-30 (lead): keep them for each machine. Each machine package may get its own two sounds from the artist. Until a sound exists, the normal block place sound plays | Answered |
 | D471 | F1.3 | The Art list rows "Species icon (egg and DNA)" name F1.1, but no plan builds them. Which package adds them? | Answered 2026-11-30 (lead): F1.3, the Fossil Processor, which makes the first DNA tube. It imports the ready icons; the missing ones wait for the artist | Answered |
-| D472 | BH.1, BH.2 | Does the rule of 2026-11-29 (no checks with other mods) also drop the agent-run optimization-mod test matrix of BH.1? | Answered 2026-11-30 (lead): drop the whole matrix. No agent, tester or lead runs Nublar beside another mod. This replaces the matrix rows of D363, D418, D419, D420, D421, D423 and D424 | Answered |
+| D472 | BH.1, BH.2 | Does the rule of 2026-11-29 (no checks with other mods) also drop the agent-run optimization-mod test matrix of BH.1? | Answered 2026-11-30 (lead): drop the whole matrix. No agent, tester or lead runs Nublar beside another mod. This replaces the matrix rows of D363, D418, D419, D420, D421, D423 and D424. Answered 2026-12-02 (lead): it also drops the real-cable tests of D422. F1.11 tests with the GameTest-only cable block | Answered |
 | D473 | F1.1, Art list | An artist draws real Poor fossil files later. Do they replace the agent-made Poor look? | Answered 2026-11-30 (lead): yes. The Art list row stays open for the artist | Answered |
 | D474 | F1.3, F1.4, F1.7, F1.8, Art list | Each machine shows a dark texture with no power, but no Art list row asks for one. Who makes the four dark textures? | Answered 2026-11-30 (lead): an agent, by code from each machine's own texture: darker, with lamps and screens off. The lead checks each in game | Answered |
 | D475 | F1.10 | A far tab differs from a closed tab only by a grey tint, against D354 (no colour is the only cue). Does it need more? | Answered 2026-11-30 (lead), from mock-ups: the far tab is grey and sits 3 px lower than the other tabs. No new art | Answered |
@@ -7950,7 +7973,7 @@ These rows come from the lead's answers to the research on the mod Archie's Dino
 | D492 | F2.4, F2.6 | Does a hungry animal warn before it reaches starving and turns aggressive? | Answered 2026-12-02 (lead): yes. A hungry animal is short-tempered: it warns a player in its space sooner, and it attacks if the player stays | Answered |
 | D493 | F1.12, F2.1, F2.6 | Should each species have its own advancements? | Answered 2026-12-02 (lead): three per species: first hatched, first raised to adult and first tamed. No defeat step | Answered |
 | D494 | Global constraints, Unassigned backlog | Which hand items get an animated in-hand model of their own? | Answered 2026-12-02 (lead): decided per item when the item is planned. The tablet and the tracking beacon rows note that they may use one | Answered |
-| D495 | F2.6, F3.3 | Does eating from a feeder build trust in the player who filled it? | Answered 2026-12-02 (lead): yes, a small amount for the last player who filled it by hand. A hopper fill gives none | Answered |
+| D495 | F2.6, F3.3 | Does eating from a feeder build trust in the player who filled it? | Answered 2026-12-02 (lead): yes, a small amount for the last player who filled it by hand. A hopper fill gives none, and it clears the stored player at once | Answered |
 | D496 | F2.6 | Should a tamed animal have a "go there" command? | Answered 2026-12-02 (lead): yes, in Beta, as a fourth command beside follow, stay and defend | Answered |
 | D497 | F2.6 | What happens when a player offers food to a stressed animal? | Answered 2026-12-02 (lead): it refuses, plays its warning display and gains a little stress. A stressed carnivore may also snap at the player | Answered |
 | D498 | F2.0, F2.5, F2.6 | Does an animal react when the player breaks what it uses? | Answered 2026-12-02 (lead): its stress rises when the player breaks a feeder, a nest block or a tree it eats from inside its personal space. Parents defend a broken nest or egg at once | Answered |
