@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * the overlay of its own piece and quality, and each amber model its own host stone; the model
  * parts the renderer picks for the 16 equal blocks (seeded per position, as the section compiler
  * seeds them) use more than one opacity level; every overlay sprite of each shown piece and
- * quality (the full look and its 15, 43 and 72 % copies) and the amber layer are in the block
+ * quality (the full look and its 25, 43 and 72 % copies) and the amber layer are in the block
  * atlas; the fossil ores have a tint source whose colour changes across the sandstone and the
  * deepslate rows; the amber ores have no tint source.
  *
@@ -53,7 +53,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * one state (Common). Each block shows the grey stone texture under the Common T. rex skull
  * overlay, which is red-brown and tan in its own art file. The overlay is at a different strength
  * on different blocks and is turned by different amounts (the skull points different ways). A
- * block at the faintest level (15 %) looks nearly blank, with only a trace of the skull; a block
+ * block at the faintest level (25 %) shows a faint skull against the stone. A block
  * at 100 % shows the bold red-brown skull. No block shows the magenta and black missing texture.
  * Stone does not tint, so the overlays keep the colours of the art file.</li>
  * <li>{@code f1_1_ore_quality_grid.png} shows a wall 14 blocks wide and 3 high. The top row is
@@ -80,8 +80,8 @@ public final class FossilOreLookClientGameTest implements FabricClientGameTest {
     /** The three hosts, top row first. */
     private static final List<FossilBase> GRID_HOSTS =
             List.of(FossilBase.STONE, FossilBase.SANDSTONE, FossilBase.DEEPSLATE);
-    /** The opacity copies of Task 11 (plan): 15, 43 and 72 %; 100 % is the look's own file. */
-    private static final List<Integer> OPACITY_COPIES = List.of(15, 43, 72);
+    /** The translucent copies. The original texture supplies the 100 % level. */
+    private static final List<Integer> OPACITY_COPIES = List.of(25, 43, 72);
     private static final int GROUND_Y = -60;
     private static final int WALL_SIZE = 4;
     private static final BlockPos EQUAL_WALL = new BlockPos(-2, GROUND_Y, 0);

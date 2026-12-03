@@ -1,6 +1,0 @@
-{
-  "parent": "projectnublar:block/fossil_overlay",
-  "textures": {
-    "1": "projectnublar:block/fossil_overlay_opacity/15/triceratops/fresh/triceratops_skull"
-  }
-}

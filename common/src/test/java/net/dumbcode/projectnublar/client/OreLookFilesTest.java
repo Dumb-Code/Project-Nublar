@@ -28,7 +28,7 @@ class OreLookFilesTest {
             Path.of("common/src/generated/resources/assets/projectnublar"));
     private static final Path COPIES = GENERATED.resolve("textures/block/fossil_overlay_opacity");
     private static final List<String> HOSTS = List.of("stone", "deepslate", "sandstone");
-    private static final List<Integer> LEVELS = List.of(15, 43, 72, 100);
+    private static final List<Integer> LEVELS = List.of(25, 43, 72, 100);
 
     @Test
     void everyCaseHasFourLevelsAndEightRotationsWithEqualWeights() throws IOException {
@@ -138,7 +138,7 @@ class OreLookFilesTest {
         Path source = RepositoryFiles.resolve(Path.of("common/src/main/resources/assets/"
                 + "projectnublar/textures/block/fossil_overlay").resolve(skull));
         var original = ImageIO.read(source.toFile());
-        for (int level : List.of(15, 43, 72)) {
+        for (int level : List.of(25, 43, 72)) {
             Path file = COPIES.resolve(Integer.toString(level)).resolve(skull);
             var copy = ImageIO.read(file.toFile());
             int highest = 0;
@@ -162,7 +162,7 @@ class OreLookFilesTest {
     void everyPieceHasItsTwelveCopies() throws IOException {
         for (FossilPiece piece : FossilPiece.values()) {
             for (Quality quality : Quality.values()) {
-                for (int level : List.of(15, 43, 72)) {
+                for (int level : List.of(25, 43, 72)) {
                     Path file = COPIES.resolve(Integer.toString(level)).resolve(piece.folder())
                             .resolve(quality.artFolder())
                             .resolve(piece.getSerializedName() + ".png");

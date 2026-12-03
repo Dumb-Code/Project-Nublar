@@ -18,7 +18,7 @@ import net.minecraft.data.PackOutput;
 /** Generates missing Poor overlays and the three translucent copies of each fossil look. */
 public final class ModFossilOverlayProvider implements DataProvider {
     static final int FULL_OPACITY = 100;
-    static final List<Integer> OPACITY_LEVELS = List.of(15, 43, 72, FULL_OPACITY);
+    static final List<Integer> OPACITY_LEVELS = List.of(25, 43, 72, FULL_OPACITY);
     private static final String TEXTURES = "assets/projectnublar/textures/";
     private final Path generated;
     private final Path artistResources;

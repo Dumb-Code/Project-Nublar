@@ -1,6 +1,0 @@
-{
-  "parent": "projectnublar:block/fossil_overlay",
-  "textures": {
-    "1": "projectnublar:block/fossil_overlay_opacity/15/tyrannosaurus_rex/fragmented/tyrannosaurus_hand"
-  }
-}
