@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anetworkatitslimitdoesnotflipeverytick",
+  "max_ticks": 220,
+  "structure": "projectnublar:herd_arena"
+}

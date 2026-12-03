@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:common_config_switch",
+  "path": "power.overload_trips",
+  "value": false
+}

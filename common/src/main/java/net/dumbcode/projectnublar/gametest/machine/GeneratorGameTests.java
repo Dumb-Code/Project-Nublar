@@ -88,8 +88,8 @@ public final class GeneratorGameTests {
     private static final String SWITCHED_OFF_KEY = "switched_off";
     /** The hover line with the state, "Burning" or "Idle". */
     private static final int STATE_LINE = 1;
-    /** The hover line with the stored energy. */
-    private static final int ENERGY_LINE = 2;
+    /** The Basic Generator's hover line with the stored energy, after the load and fuel lines. */
+    private static final int ENERGY_LINE = 4;
 
     private GeneratorGameTests() {
     }
@@ -514,8 +514,16 @@ public final class GeneratorGameTests {
                         false));
     }
 
-    /** Loads {@code tag} into a new generator block entity at the same place, as a load does. */
-    private static GeneratorBlockEntity loadCopy(GameTestHelper helper,
+    /**
+     * Loads {@code tag} into a new generator block entity at the same place, as a load does; with
+     * an update tag, as a client loads a block entity packet. The power GameTests use it too.
+     *
+     * @param helper    the running test
+     * @param generator the generator whose place and block state the copy takes
+     * @param tag       a save or an update tag
+     * @return the new block entity, in no level
+     */
+    public static GeneratorBlockEntity loadCopy(GameTestHelper helper,
             GeneratorBlockEntity generator, CompoundTag tag) {
         RegistryAccess registries = helper.getLevel().registryAccess();
         GeneratorBlockEntity copy = new GeneratorBlockEntity(generator.getBlockPos(),

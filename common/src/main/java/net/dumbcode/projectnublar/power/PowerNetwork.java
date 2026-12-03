@@ -7,8 +7,11 @@ import java.util.Arrays;
 import java.util.function.LongPredicate;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerSource;
+import net.dumbcode.projectnublar.power.rule.FlickerGuard;
+import net.dumbcode.projectnublar.power.rule.OverloadRule;
 import net.dumbcode.projectnublar.power.rule.PowerSplit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -33,15 +36,30 @@ import org.jetbrains.annotations.Nullable;
  * {@link PowerSplit} (the rated draw of each running consumer, then what each other energy block
  * accepts, then the consumer buffers); each endpoint is filled through its own storage, and the
  * sources give, in even shares, exactly what the endpoints took. What an endpoint refuses stays in
- * the sources. The network is {@link #isPowered() powered} while the offer is above 0; a change of
- * the flag raises {@link #version()} and tells each consumer once. The demand and supply sums are
- * computed only after a membership change or a {@code demandChanged} ({@link #needsSums()}), never
- * on a quiet tick. A network with no source and no change reads a few fields per tick. A feed
- * allocates nothing, except the scratch arrays after a membership change.
+ * the sources. The network is {@link #isPowered() powered} while the offer is above 0 and its
+ * {@link FlickerGuard} does not hold it; a change of the flag raises {@link #version()} and tells
+ * each consumer once. The demand and supply sums are computed only after a membership change or a
+ * {@code demandChanged} ({@link #needsSums()}), never on a quiet tick. A network with no source and
+ * no change reads a few fields per tick. A feed allocates nothing, except the scratch arrays after
+ * a membership change.
+ *
+ * <p><b>Overload.</b> Each time the network computes its sums, it applies {@link OverloadRule}
+ * ({@code power.overload_trips}): a demand above the supply trips every source, and a tripped
+ * network starts again when the supply covers the demand. The supply counts only the sources that
+ * are switched on and have fuel, tripped or not, so a switch is a source edge. A network with no
+ * such source is not overloaded: it runs until the buffers are empty (plan decisions 11 and 24).
+ * The trip lives in each source, which saves it, so a network built again keeps it.
+ *
+ * <p><b>Load.</b> Every {@value #LOAD_REFRESH_TICKS} ticks, offset by its id, the network shows its
+ * demand and supply to each source that is loaded ({@link PowerSource#showLoad}), for the hover
+ * box. The numbers are the cached sums, so the refresh computes nothing.
  *
  * <p>Game-thread only.
  */
 public final class PowerNetwork {
+    /** Ticks between two refreshes of the load that the sources show in their hover box. */
+    public static final int LOAD_REFRESH_TICKS = 20;
+
     private static final PowerConsumer[] NO_CONSUMERS = new PowerConsumer[0];
     private static final EnergyStorage[] NO_STORAGES = new EnergyStorage[0];
     private static final PowerSource[] NO_SOURCES = new PowerSource[0];
@@ -66,11 +84,17 @@ public final class PowerNetwork {
     private final LongArrayList openEnds = new LongArrayList();
     private int membershipVersion;
 
-    /** True while the network is not tripped and a source has energy on offer; set by a feed. */
+    /**
+     * True while the network is not tripped, a source has energy on offer and the flicker guard
+     * does not hold the network; set by a feed.
+     */
     private boolean powered;
 
     /** Rises each time {@link #powered} changes. */
     private int version;
+
+    /** Holds the network unpowered after too many flips of {@link #powered}. */
+    private final FlickerGuard flickerGuard = new FlickerGuard();
 
     /** True when the next tick computes the sums: a new network, a join or a demand change. */
     private boolean sumsDirty = true;
@@ -153,7 +177,10 @@ public final class PowerNetwork {
         return this.membershipVersion;
     }
 
-    /** Returns true while the network is not tripped and a generator on it has energy on offer. */
+    /**
+     * Returns true while the network is not tripped, a generator on it has energy on offer and its
+     * flicker guard does not hold it unpowered.
+     */
     public boolean isPowered() {
         return this.powered;
     }
@@ -169,8 +196,9 @@ public final class PowerNetwork {
     }
 
     /**
-     * Returns the rated output in FE per tick of the network's generators that are switched on, not
-     * tripped and have fuel, as last computed.
+     * Returns the rated output in FE per tick of the network's generators that are switched on and
+     * have fuel, as last computed. A tripped generator counts, so the overload rule can see when
+     * the supply covers the demand again.
      */
     public int supplyFePerTick() {
         return this.supplyFePerTick;
@@ -271,8 +299,9 @@ public final class PowerNetwork {
 
     /**
      * Computes the demand sum (the rated draw of every consumer) and the supply sum (the rated
-     * output of every source that is switched on, not tripped and has fuel). An endpoint or a
-     * source whose block entity is not in a loaded chunk counts 0.
+     * output of every source that is switched on and has fuel), then trips or starts every source
+     * by the overload rule (see the class note). An endpoint or a source whose block entity is not
+     * in a loaded chunk counts 0 and is not tripped.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
@@ -286,44 +315,102 @@ public final class PowerNetwork {
             }
         }
         int supply = 0;
+        boolean tripped = false;
         for (int i = 0; i < this.sources.size(); i++) {
-            if (blockEntityAt(level, this.sources.getLong(i), cursor) instanceof PowerSource source
-                    && source.isSwitchedOn()
-                    && !source.isTripped()
-                    && source.hasFuel()) {
-                supply += Math.max(0, source.ratedOutputFePerTick());
+            if (blockEntityAt(level, this.sources.getLong(i), cursor)
+                    instanceof PowerSource source) {
+                tripped |= source.isTripped();
+                if (source.isSwitchedOn() && source.hasFuel()) {
+                    supply += Math.max(0, source.ratedOutputFePerTick());
+                }
             }
         }
         this.demandFePerTick = demand;
         this.supplyFePerTick = supply;
         this.sumsDirty = false;
         this.sumsComputed++;
+        tripSources(level, cursor, isOverloaded(tripped, demand, supply));
     }
 
     /**
-     * Moves one tick's energy from the sources to the endpoints (see the class note) and sets the
-     * {@code powered} flag. It reads each block through the chunk that holds it now, so it loads no
-     * chunk.
+     * Returns whether the network is overloaded now. An untripped network trips by {@link
+     * OverloadRule#trips}; a tripped one stays tripped until {@link OverloadRule#canRestart} holds,
+     * or until no source is switched on with fuel or {@code power.overload_trips} is off: then
+     * nothing is overloaded at all.
+     *
+     * @param tripped whether a source of the network is tripped now
+     */
+    private static boolean isOverloaded(boolean tripped, int demand, int supply) {
+        boolean overloadTrips = NublarConfig.overloadTrips();
+        if (!tripped) {
+            return OverloadRule.trips(demand, supply, overloadTrips);
+        }
+        return overloadTrips && supply > 0 && !OverloadRule.canRestart(demand, supply);
+    }
+
+    /** Trips or starts every loaded source; a source that has the flag already does nothing. */
+    private void tripSources(ServerLevel level, BlockPos.MutableBlockPos cursor, boolean tripped) {
+        for (int i = 0; i < this.sources.size(); i++) {
+            if (blockEntityAt(level, this.sources.getLong(i), cursor)
+                    instanceof PowerSource source) {
+                source.setTripped(tripped);
+            }
+        }
+    }
+
+    /**
+     * Moves one tick's energy from the sources to the endpoints (see the class note), sets the
+     * {@code powered} flag, and shows the load to the sources when the refresh is due. An unpowered
+     * network moves nothing. It reads each block through the chunk that holds it now, so it loads
+     * no chunk.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
      */
     void feed(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        long gameTime = level.getGameTime();
         long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
-        boolean poweredNow = offer > 0L;
-        if (poweredNow != this.powered) {
-            this.powered = poweredNow;
-            this.version++;
-            this.consumersToTell = true;
-        }
+        setPowered(offer > 0L, gameTime);
         if (this.consumersToTell) {
             this.consumersToTell = false;
             tellConsumers(level, cursor);
         }
-        if (offer > 0L && !this.endpoints.isEmpty()) {
+        if (Math.floorMod(gameTime + this.id, LOAD_REFRESH_TICKS) == 0) {
+            showLoad();
+        }
+        if (this.powered && !this.endpoints.isEmpty()) {
             takeFromSources(fillEndpoints(level, cursor, offer));
         }
         Arrays.fill(this.tickSources, null);
+    }
+
+    /**
+     * Sets the {@code powered} flag to {@code offered} unless the flicker guard holds the network
+     * unpowered. Each change records a flip in the guard, raises {@link #version} and tells the
+     * consumers at this feed. A flip to powered that starts a hold is recorded but not made: the
+     * network stays unpowered for the hold.
+     */
+    private void setPowered(boolean offered, long gameTime) {
+        boolean wanted = offered && !this.flickerGuard.isHolding(gameTime);
+        if (wanted == this.powered) {
+            return;
+        }
+        this.flickerGuard.recordFlip(gameTime);
+        if (wanted && this.flickerGuard.isHolding(gameTime)) {
+            return;
+        }
+        this.powered = wanted;
+        this.version++;
+        this.consumersToTell = true;
+    }
+
+    /** Shows the cached demand and supply to each source that {@link #readOffers} found loaded. */
+    private void showLoad() {
+        for (PowerSource source : this.tickSources) {
+            if (source != null) {
+                source.showLoad(this.demandFePerTick, this.supplyFePerTick);
+            }
+        }
     }
 
     /** Reads each source's offer this tick: 0 for a tripped source or one that is not loaded. */

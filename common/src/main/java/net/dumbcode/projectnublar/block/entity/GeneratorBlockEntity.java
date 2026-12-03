@@ -16,11 +16,13 @@ import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +55,10 @@ import java.util.function.Consumer;
  * network takes what its endpoints use, at most the rated output per tick (the config output for
  * the Basic Generator, {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator), also
  * while the generator is switched off, until the buffer is empty. A burning edge and a switch tell
- * the network that the supply changed ({@link PowerHooks#demandChanged}).
+ * the network that the supply changed ({@link PowerHooks#demandChanged}). An overload on the
+ * network trips the generator ({@link #setTripped}): it burns nothing, keeps its fuel and burn
+ * time, and sends no energy, to the network or to an outside block, until the network starts it
+ * again. The network shows the generator its load once a second ({@link #showLoad}).
  *
  * <p>The storage takes no energy from outside and gives up to the rated output per drain (the
  * config output for the Basic Generator). A change of the stored energy marks the chunk for
@@ -64,11 +69,15 @@ import java.util.function.Consumer;
  * switch ({@code switched_off}; a save without it loads switched on).
  *
  * <p>Sync: the generator ticks on the server only. Its update tag holds the synced stored energy,
- * the synced burning flag (fuel burned at the last tick), the tripped flag and the switch; never
- * the fuel or the burn times. A block update sends them when the burning flag or a flag changes,
- * and when the energy changes by the {@link EnergySync} rule: at once when it reaches or leaves 0
- * or full, else at most once a second and only for a change of at least 1 % of the capacity. The
- * hover box shows the synced values.
+ * the synced burning flag (fuel burned at the last tick), the tripped flag, the switch, the
+ * network's load and the fuel time (plan decision 21): while the Basic Generator burns, the game
+ * time at which its fuel ends, so the client counts down with no sync; while it does not burn
+ * (switched off, tripped or out of fuel), the burn time it holds. Both count the lit item and the
+ * fuel in the slot. The update tag never holds the fuel or the burn times themselves. A block
+ * update sends the values when the burning flag, a flag, the load or the fuel time changes (fuel
+ * added, taken, or paused), and when the energy changes by the {@link EnergySync} rule: at once
+ * when it reaches or leaves 0 or full, else at most once a second and only for a change of at
+ * least 1 % of the capacity. The hover box shows the synced values.
  *
  * <p>Outside push: the generator gives energy itself only to a neighbour that is on no power
  * network, a block of another mod, through
@@ -87,6 +96,17 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public static final String BURNING_KEY = "gui.projectnublar.generator.burning";
     /** The language key of the hover box energy line, "Energy: %s FE"; its argument is the FE. */
     public static final String ENERGY_KEY = "gui.projectnublar.generator.energy";
+    /** The language key of the hover box state of a tripped generator, "Overload". */
+    public static final String OVERLOAD_KEY = "gui.projectnublar.generator.overload";
+    /** The language key of the hover box state of a switched-off generator, "Off". */
+    public static final String OFF_KEY = "gui.projectnublar.generator.off";
+    /**
+     * The language key of the hover box load line, "Load: %s / %s FE/t"; its arguments are the
+     * network's rated demand and its supply.
+     */
+    public static final String LOAD_KEY = "gui.projectnublar.generator.load";
+    /** The language key of the hover box fuel line, "Fuel: %s"; its argument is the "m:ss" text. */
+    public static final String FUEL_KEY = "gui.projectnublar.generator.fuel";
     private static final String FUEL_TAG = "fuel";
     private static final String BURN_TICKS_LEFT_TAG = "burn_ticks_left";
     private static final String LIT_ITEM_BURN_TICKS_TAG = "lit_item_burn_ticks";
@@ -100,6 +120,20 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_ENERGY_TAG = "synced_energy";
     /** The update tag key of the synced burning flag; a save never has it. */
     private static final String SYNCED_BURNING_TAG = "synced_burning";
+    /** The update tag key of the network's rated demand in FE per tick; a save never has it. */
+    private static final String SYNCED_LOAD_DEMAND_TAG = "synced_load_demand";
+    /** The update tag key of the network's supply in FE per tick; a save never has it. */
+    private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
+    /** The update tag key of the game time at which the burning fuel ends; a save never has it. */
+    private static final String SYNCED_FUEL_END_TAG = "synced_fuel_end_game_time";
+    /** The update tag key of the burn time held while nothing burns; a save never has it. */
+    private static final String SYNCED_FUEL_TICKS_LEFT_TAG = "synced_fuel_ticks_left";
+    private static final int SECONDS_PER_MINUTE = 60;
+    /** Seconds below this get a leading 0 in the fuel line's "m:ss" text. */
+    private static final int TWO_DIGIT_SECONDS = 10;
+    /** The bits of the hover lines key below the count of syncs read: the fuel seconds left. */
+    private static final int SYNCS_READ_SHIFT = Integer.SIZE;
+    private static final long FUEL_SECONDS_MASK = 0xFFFF_FFFFL;
     private static final int CONTAINER_SIZE = 1;
     private static final int STORED_ENERGY_DATA_INDEX = 0;
     private static final int MAX_ENERGY_DATA_INDEX = 1;
@@ -128,8 +162,27 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private boolean tripped;
     /** True while the player has the generator switched off. Saved and synced. */
     private boolean switchedOff;
-    /** True when the tripped flag or the switch changed since the last sync. */
-    private boolean flagsChanged;
+    /** True when the tripped flag, the switch or the network's load changed since the last sync. */
+    private boolean shownValuesChanged;
+    /**
+     * The network's rated demand in FE per tick, as the network last showed it ({@link #showLoad});
+     * on the client, the synced one.
+     */
+    private int loadDemandFePerTick;
+    /** The network's supply in FE per tick, as for {@link #loadDemandFePerTick}. */
+    private int loadSupplyFePerTick;
+    /**
+     * While the Basic Generator burns: the game time at which its fuel ends, as the last sync sent
+     * it; 0 while it does not burn. On the client, the synced one.
+     */
+    private long syncedFuelEndGameTime;
+    /**
+     * While the Basic Generator does not burn: the burn time it holds, as the last sync sent it; 0
+     * while it burns. On the client, the synced one.
+     */
+    private long syncedFuelTicksLeft;
+    /** The saves and update tags read; on the client it changes with each sync. */
+    private int syncsRead;
     /** On the server, true while the Basic Generator burns: fuel burned at its last tick. */
     private boolean burning;
     /** On the server, the burning flag that the last sync sent; on the client, the synced one. */
@@ -197,11 +250,18 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         // Only an update tag holds these; a loaded save has synced nothing yet.
         this.syncedEnergy = input.getIntOr(SYNCED_ENERGY_TAG, 0);
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
+        this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
+        this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
+        this.syncedFuelEndGameTime = input.getLongOr(SYNCED_FUEL_END_TAG, 0L);
+        this.syncedFuelTicksLeft = input.getLongOr(SYNCED_FUEL_TICKS_LEFT_TAG, 0L);
+        this.syncsRead++;
     }
 
     /**
      * Returns the sync data, which {@link #loadData} reads on the client: the synced stored
-     * energy and burning flag, the tripped flag and the switch. It holds no fuel and no burn time.
+     * energy and burning flag, the tripped flag, the switch, the network's load and the fuel time
+     * (an end game time while it burns, else the burn time held). It holds no fuel and no burn
+     * time of its own.
      */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
@@ -210,6 +270,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putBoolean(SYNCED_BURNING_TAG, this.syncedBurning);
         tag.putBoolean(TRIPPED_TAG, this.tripped);
         tag.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
+        tag.putInt(SYNCED_LOAD_DEMAND_TAG, this.loadDemandFePerTick);
+        tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
+        tag.putLong(SYNCED_FUEL_END_TAG, this.syncedFuelEndGameTime);
+        tag.putLong(SYNCED_FUEL_TICKS_LEFT_TAG, this.syncedFuelTicksLeft);
         return tag;
     }
 
@@ -320,9 +384,35 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             return;
         }
         this.switchedOff = off;
-        this.flagsChanged = true;
+        this.shownValuesChanged = true;
         markForSave();
         PowerHooks.demandChanged(this.level, this.worldPosition);
+    }
+
+    /**
+     * Trips the generator or starts it again; its network calls it by the overload rule. The flag
+     * is saved, and the next tick syncs it.
+     */
+    @Override
+    public void setTripped(boolean tripped) {
+        if (this.tripped == tripped) {
+            return;
+        }
+        this.tripped = tripped;
+        this.shownValuesChanged = true;
+        markForSave();
+    }
+
+    /** Keeps the network's load for the hover box; the next tick syncs it when it changed. */
+    @Override
+    public void showLoad(int demandFePerTick, int supplyFePerTick) {
+        if (demandFePerTick == this.loadDemandFePerTick
+                && supplyFePerTick == this.loadSupplyFePerTick) {
+            return;
+        }
+        this.loadDemandFePerTick = demandFePerTick;
+        this.loadSupplyFePerTick = supplyFePerTick;
+        this.shownValuesChanged = true;
     }
 
     /** Returns the burn ticks left of the lit fuel item; 0 when none burns. */
@@ -344,32 +434,86 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Gives the hover box lines from the synced fields: the block's name; "Burning" while it is
-     * the Creative Generator or the Basic Generator burns, else "Idle"; then the stored energy.
-     * The network summary is F1.11's.
+     * Gives the hover box lines from the synced fields, in this order: the block's name; the state
+     * ({@link #stateKey}), "Overload" in the fault colour; the network's load, "Load: 180 / 200
+     * FE/t"; for the Basic Generator, the burn time left, "Fuel: 1:20" ({@link #fuelTimeText});
+     * then the stored energy. The load, fuel and energy lines are details.
      *
      * @param lines    takes each line in order
-     * @param gameTime the client level's game time; unused
+     * @param gameTime the client level's game time, for the fuel time of a burning generator
      */
     @Override
     public void addHoverLines(Consumer<Component> lines, long gameTime) {
         lines.accept(getBlockState().getBlock().getName());
-        String state = isBurning() ? BURNING_KEY : MachineBlockEntity.IDLE_KEY;
-        lines.accept(Component.translatable(state));
+        String state = stateKey(this.switchedOff, this.tripped, isBurning());
+        MutableComponent stateLine = Component.translatable(state);
+        lines.accept(OVERLOAD_KEY.equals(state) ? stateLine.withColor(FAULT_COLOUR) : stateLine);
+        lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
+                this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
+        if (!isCreative()) {
+            lines.accept(Component.translatable(FUEL_KEY,
+                    fuelTimeText(shownFuelTicksLeft(gameTime))).withColor(DETAIL_COLOUR));
+        }
         lines.accept(Component.translatable(ENERGY_KEY, this.syncedEnergy)
                 .withColor(DETAIL_COLOUR));
     }
 
     /**
-     * Returns the synced energy and burning flag in one value: the name does not change, so the
-     * lines change only with those two.
+     * Returns the count of syncs read, which changes with every synced value that the lines show,
+     * with the whole seconds of fuel left in the low bits, which change once a second while the
+     * generator burns. Allocates nothing.
      *
-     * @param gameTime the client level's game time; unused
+     * @param gameTime the client level's game time
      * @return the key of the lines now
      */
     @Override
     public long hoverLinesKey(long gameTime) {
-        return ((long) this.syncedEnergy << 1) | (isBurning() ? 1L : 0L);
+        long fuelSeconds = isCreative() ? 0L
+                : shownFuelTicksLeft(gameTime) / SharedConstants.TICKS_PER_SECOND;
+        return ((long) this.syncsRead << SYNCS_READ_SHIFT) | (fuelSeconds & FUEL_SECONDS_MASK);
+    }
+
+    /**
+     * Returns the language key of a generator's hover box state: {@link #OFF_KEY} while it is
+     * switched off, also while it is tripped; else {@link #OVERLOAD_KEY} while an overload has
+     * tripped it; else {@link #BURNING_KEY} while it burns, or {@link MachineBlockEntity#IDLE_KEY}.
+     *
+     * @param switchedOff whether the player has switched the generator off
+     * @param tripped     whether an overload has tripped the generator
+     * @param burning     whether the generator burns (always for the Creative Generator)
+     * @return the language key
+     */
+    static String stateKey(boolean switchedOff, boolean tripped, boolean burning) {
+        if (switchedOff) {
+            return OFF_KEY;
+        }
+        if (tripped) {
+            return OVERLOAD_KEY;
+        }
+        return burning ? BURNING_KEY : MachineBlockEntity.IDLE_KEY;
+    }
+
+    /**
+     * Returns a burn time as minutes and whole seconds, "m:ss", rounded down: 1,600 ticks is
+     * "1:20". The minutes have no upper limit.
+     *
+     * @param ticks the burn time in ticks; a value below 0 counts as 0
+     * @return the text
+     */
+    static String fuelTimeText(long ticks) {
+        long seconds = Math.max(0L, ticks) / SharedConstants.TICKS_PER_SECOND;
+        long rest = seconds % SECONDS_PER_MINUTE;
+        return (seconds / SECONDS_PER_MINUTE) + (rest < TWO_DIGIT_SECONDS ? ":0" : ":") + rest;
+    }
+
+    /**
+     * Returns the synced burn time left at {@code gameTime}: counted down from the synced end
+     * while the generator burns, else the burn time held.
+     */
+    private long shownFuelTicksLeft(long gameTime) {
+        return isBurning()
+                ? Math.max(0L, this.syncedFuelEndGameTime - gameTime)
+                : this.syncedFuelTicksLeft;
     }
 
     /** Returns true for the creative generator, or while the Basic Generator burns (synced). */
@@ -382,9 +526,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Sends a block update with the synced values when the burning flag, the tripped flag or the
-     * switch changed or the energy change is due by the {@link EnergySync} rule, and keeps the
-     * energy and the burning flag as the synced values.
+     * Sends a block update with the synced values when the burning flag, the tripped flag, the
+     * switch, the network's load or the Basic Generator's fuel time changed or the energy change
+     * is due by the {@link EnergySync} rule, and keeps the energy and the burning flag as the
+     * synced values.
      */
     private void syncShownState(Level level, BlockPos pos) {
         EnergyStorage storage = getEnergyStorage();
@@ -392,16 +537,42 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         long gameTime = level.getGameTime();
         boolean energyDue = EnergySync.isDue(this.syncedEnergy, stored, storage.getCapacity(),
                 gameTime >= this.nextEnergySyncTick);
-        if (!energyDue && this.burning == this.syncedBurning && !this.flagsChanged) {
+        boolean fuelDue = !isCreative() && refreshShownFuel(level.fuelValues(), gameTime);
+        if (!energyDue && !fuelDue && this.burning == this.syncedBurning
+                && !this.shownValuesChanged) {
             return;
         }
         this.syncedEnergy = stored;
         this.syncedBurning = this.burning;
-        this.flagsChanged = false;
+        this.shownValuesChanged = false;
         this.nextEnergySyncTick = gameTime + EnergySync.INTERVAL_TICKS;
         BlockState state = getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         this.blockUpdatesSent++;
+    }
+
+    /**
+     * Sets the synced fuel time from the Basic Generator's state after its tick: while it burns,
+     * the game time at which its fuel ends; else the burn time it holds. Both count the lit item
+     * and the fuel in the slot. A steady burn keeps the end time, so it syncs nothing; fuel that
+     * comes or goes, or a pause, changes a value. The sync follows at once when this returns true.
+     *
+     * @return true when a value changed
+     */
+    // NeoForge deprecates burnDuration in favour of its stack-aware extension, which common code
+    // cannot call; for vanilla fuels both give the furnace's value.
+    @SuppressWarnings("deprecation")
+    private boolean refreshShownFuel(FuelValues fuelValues, long gameTime) {
+        long ticks = this.burnTicksLeft
+                + (long) fuelValues.burnDuration(this.fuelStack) * this.fuelStack.getCount();
+        long endGameTime = this.burning ? gameTime + ticks : 0L;
+        long ticksLeft = this.burning ? 0L : ticks;
+        if (endGameTime == this.syncedFuelEndGameTime && ticksLeft == this.syncedFuelTicksLeft) {
+            return false;
+        }
+        this.syncedFuelEndGameTime = endGameTime;
+        this.syncedFuelTicksLeft = ticksLeft;
+        return true;
     }
 
     /** Marks the chunk for saving, with no comparator update: the generator gives no signal. */
@@ -572,12 +743,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * and the buffer, the neighbours in {@link Direction} order, each taking what it accepts of
      * what is left. Air and the blocks that a conduit joins ({@link PowerHooks#connects}) are left
      * out: the power network feeds those. It inserts for real and takes from the buffer only what
-     * the neighbour accepted, and keeps the amount for {@link #energyOnOfferFe}. Its own code
-     * allocates nothing (the neighbour positions are made once); a loader's lookup at a block of
-     * another mod may.
+     * the neighbour accepted, and keeps the amount for {@link #energyOnOfferFe}. A tripped
+     * generator gives nothing. Its own code allocates nothing (the neighbour positions are made
+     * once); a loader's lookup at a block of another mod may.
      */
     private void pushToOutside(Level level) {
         this.outsideSentFe = 0;
+        if (this.tripped) {
+            return;
+        }
         EnergyStorage storage = getEnergyStorage();
         int left = Math.min(ratedOutputFePerTick(), storage.getEnergy());
         for (int i = 0; i < DIRECTIONS.length && left > 0; i++) {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:overloadtripsoffsharesthesupply",
+  "function": "projectnublar:overloadtripsoffsharesthesupply",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

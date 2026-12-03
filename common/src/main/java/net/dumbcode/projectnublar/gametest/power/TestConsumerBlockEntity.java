@@ -13,9 +13,10 @@ import net.minecraft.world.level.storage.ValueOutput;
 /**
  * The block entity of the GameTest consumer: a {@value #CAPACITY_FE} FE buffer that drains {@value
  * #DRAW_FE_PER_TICK} FE per tick on the server, a rated draw of {@value #DRAW_FE_PER_TICK} FE per
- * tick, and a saved {@code powered} flag that the power network sets. The numbers are a
- * low-security fence post's (backlog F1.11, "Balance"). It saves its energy and the flag. It counts
- * the energy that it drained since it was made, for the energy sums of the GameTests.
+ * tick (a test may set another, {@link #setRatedDrawFePerTick}), and a saved {@code powered} flag
+ * that the power network sets. The numbers are a low-security fence post's (backlog F1.11,
+ * "Balance"). It saves its energy and the flag. It counts the energy that it drained since it was
+ * made, for the energy sums of the GameTests.
  *
  * <p>It tells the power networks when it loads or leaves ({@link PowerHooks}). It offers nothing to
  * a loader's energy lookup.
@@ -35,6 +36,9 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     private final DefaultEnergyStorage storage = new DefaultEnergyStorage(CAPACITY_FE);
     private boolean powered;
     private long drainedFe;
+
+    /** The rated draw in FE per tick; {@link #DRAW_FE_PER_TICK} unless a test sets it. */
+    private int ratedDrawFePerTick = DRAW_FE_PER_TICK;
 
     /**
      * Makes the block entity of a consumer block.
@@ -83,9 +87,29 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
         }
     }
 
+    /**
+     * Sets the rated draw, for a test that needs a load other than a post's; it is not saved. The
+     * drain stays {@value #DRAW_FE_PER_TICK} FE per tick, so a draw above it leaves the buffer less
+     * room than the draw share. A change tells the power networks ({@link
+     * PowerHooks#demandChanged}).
+     *
+     * @param drawFePerTick the rated draw in FE per tick, at least 0
+     * @throws IllegalArgumentException if {@code drawFePerTick} is below 0
+     */
+    public void setRatedDrawFePerTick(int drawFePerTick) {
+        if (drawFePerTick < 0) {
+            throw new IllegalArgumentException(
+                    "the consumer at " + this.worldPosition + ": draw " + drawFePerTick + " FE");
+        }
+        if (this.ratedDrawFePerTick != drawFePerTick) {
+            this.ratedDrawFePerTick = drawFePerTick;
+            PowerHooks.demandChanged(this.level, this.worldPosition);
+        }
+    }
+
     @Override
     public int ratedDrawFePerTick() {
-        return DRAW_FE_PER_TICK;
+        return this.ratedDrawFePerTick;
     }
 
     @Override

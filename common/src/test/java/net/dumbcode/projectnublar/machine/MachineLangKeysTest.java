@@ -54,7 +54,11 @@ class MachineLangKeysTest {
             "item.projectnublar.gametest_machine_top",
             "item.projectnublar.gametest_machine_assembled",
             "item.projectnublar.gametest_machine_max_upgraded",
-            "item.projectnublar.netherite_tank_upgrade");
+            "item.projectnublar.netherite_tank_upgrade",
+            GeneratorBlockEntity.OVERLOAD_KEY,
+            GeneratorBlockEntity.OFF_KEY,
+            GeneratorBlockEntity.LOAD_KEY,
+            GeneratorBlockEntity.FUEL_KEY);
 
     @Test
     void everyFrameworkKeyIsInEnUs() throws IOException {

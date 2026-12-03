@@ -126,6 +126,51 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "anoldmachinecorethatcomeslaterisfed",
                 () -> PowerFlowGameTests::anOldMachineCoreThatComesLaterIsFed);
+        TEST_FUNCTIONS.register(
+                "arefusedsharestaysinthegenerator",
+                () -> PowerFlowGameTests::aRefusedShareStaysInTheGenerator);
+        TEST_FUNCTIONS.register(
+                "asecondpaddocktripseverygenerator",
+                () -> PowerOverloadGameTests::aSecondPaddockTripsEveryGenerator);
+        TEST_FUNCTIONS.register(
+                "atrippedgeneratorkeepsitsfuel",
+                () -> PowerOverloadGameTests::aTrippedGeneratorKeepsItsFuel);
+        TEST_FUNCTIONS.register(
+                "removingloadstartsthegeneratoragain",
+                () -> PowerOverloadGameTests::removingLoadStartsTheGeneratorAgain);
+        TEST_FUNCTIONS.register(
+                "asecondgeneratorstartsbothagain",
+                () -> PowerOverloadGameTests::aSecondGeneratorStartsBothAgain);
+        TEST_FUNCTIONS.register(
+                "nofuelisnopowernotoverload",
+                () -> PowerOverloadGameTests::noFuelIsNoPowerNotOverload);
+        TEST_FUNCTIONS.register(
+                "overloadtripsoffsharesthesupply",
+                () -> PowerOverloadGameTests::overloadTripsOffSharesTheSupply);
+        TEST_FUNCTIONS.register(
+                "anetworkatitslimitdoesnotflipeverytick",
+                () -> PowerOverloadGameTests::aNetworkAtItsLimitDoesNotFlipEveryTick);
+        TEST_FUNCTIONS.register(
+                "thehoverloadlinefollowsthenetwork",
+                () -> PowerOverloadGameTests::theHoverLoadLineFollowsTheNetwork);
+        TEST_FUNCTIONS.register(
+                "switchingofftheonlygeneratorisnotanoverload",
+                () -> PowerOverloadGameTests::switchingOffTheOnlyGeneratorIsNotAnOverload);
+        TEST_FUNCTIONS.register(
+                "switchingoffoneoftwogeneratorstripstheother",
+                () -> PowerOverloadGameTests::switchingOffOneOfTwoGeneratorsTripsTheOther);
+        TEST_FUNCTIONS.register(
+                "switchingageneratoronstartsatrippednetworkagain",
+                () -> PowerOverloadGameTests::switchingAGeneratorOnStartsATrippedNetworkAgain);
+        TEST_FUNCTIONS.register(
+                "atripholdsthebufferofanoffgenerator",
+                () -> PowerOverloadGameTests::aTripHoldsTheBufferOfAnOffGenerator);
+        TEST_FUNCTIONS.register(
+                "thehoverstateofanoffgeneratorisoff",
+                () -> PowerOverloadGameTests::theHoverStateOfAnOffGeneratorIsOff);
+        TEST_FUNCTIONS.register(
+                "thefuellinecountsthelititemandtheslot",
+                () -> PowerOverloadGameTests::theFuelLineCountsTheLitItemAndTheSlot);
     }
 
     private PowerTestInit() {

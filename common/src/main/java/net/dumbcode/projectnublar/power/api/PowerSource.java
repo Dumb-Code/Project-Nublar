@@ -28,6 +28,24 @@ public interface PowerSource {
     /** Returns true while an overload has tripped the source. */
     boolean isTripped();
 
+    /**
+     * Trips the source or starts it again; its network calls it after it computed its sums. A
+     * tripped source burns nothing and sends no energy, and keeps its fuel and its burn time.
+     *
+     * @param tripped true when an overload trips the source
+     */
+    void setTripped(boolean tripped);
+
+    /**
+     * Takes the load of the source's network for its hover box: the rated draw of the running
+     * consumers and the rated output of the generators that are switched on and have fuel. The
+     * network calls it once every 20 ticks, with the same numbers while nothing changed.
+     *
+     * @param demandFePerTick the network's rated demand in FE per tick, at least 0
+     * @param supplyFePerTick the network's supply in FE per tick, at least 0
+     */
+    void showLoad(int demandFePerTick, int supplyFePerTick);
+
     /** Returns true while the player has the source switched on. */
     boolean isSwitchedOn();
 

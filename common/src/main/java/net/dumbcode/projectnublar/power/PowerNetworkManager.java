@@ -63,7 +63,10 @@ import org.jetbrains.annotations.Nullable;
  * The tick runs at the end of the level's tick, after every block entity ticked: a generator has
  * burned and a machine has paid its draw, so the fill lands in the room that the draw left, and the
  * machine sees it as energy that came in at its next tick. A network computes its demand and supply
- * sums only after a membership change or a {@link #demandChanged}, never on a quiet tick.
+ * sums only after a membership change or a {@link #demandChanged}, never on a quiet tick, and then
+ * applies the overload rule: too much demand trips every generator on it. Each network shows its
+ * cached load to its generators every {@value PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their
+ * hover box.
  *
  * <p>The tick of a manager with no change and no heartbeat due reads a few fields per network and
  * allocates nothing. Game-thread only: call every method on the server thread.

@@ -280,5 +280,9 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineCommand.RIG_NONE_KEY, "No %s within %s blocks");
         add(MachineCommand.KIT_KEY, "Gave %s machine test items");
         add(MachineCommand.UNKNOWN_KEY, "No machine is named %s");
+        add(GeneratorBlockEntity.OVERLOAD_KEY, "Overload");
+        add(GeneratorBlockEntity.OFF_KEY, "Off");
+        add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
+        add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
     }
 }

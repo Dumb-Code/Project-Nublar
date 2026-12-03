@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
+import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
@@ -51,7 +52,9 @@ import java.util.stream.Collectors;
  * it changes a config switch that other tests read.
  * The nineteen species tests also each have an environment of their own: three replace the static
  * species records that every dinosaur reads, and the other sixteen check the loaded ones. Two power
- * network tests have one too, because they count the rebuild passes of the level's one manager.
+ * network tests have one too, because they count the rebuild passes of the level's one manager,
+ * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
+ * network reads.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -103,6 +106,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0),
                     environment("amachinethatdrawsnothingneverstops"),
                     new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0));
+
+    /**
+     * The environments of the overload tests that set a switch of the common config: the switch
+     * is set when their batch starts and put back at its end, also when a test fails, times out
+     * or is stopped ({@link CommonSwitchTestEnvironment}).
+     */
+    private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
+            CommonSwitchTestEnvironment> CONFIG_SWITCH_ENVIRONMENTS = Map.of(
+                    environment("overloadtripsoffsharesthesupply"),
+                    new CommonSwitchTestEnvironment("power.overload_trips", false));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -328,7 +341,26 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anidlenetworkcomputesnosums", 130),
             machineTest("anoffgeneratorstillemptiesitsbufferintothenetwork", 260),
             machineTest("ageneratorbesideafencepostpowersit", 40),
-            machineTest("anoldmachinecorethatcomeslaterisfed", 40));
+            machineTest("anoldmachinecorethatcomeslaterisfed", 40),
+            machineTest("arefusedsharestaysinthegenerator", 40),
+            // Overload, flicker guard and hover lines (F1.11 Task 6), registered by
+            // PowerTestInit. overloadtripsoffsharesthesupply has an environment of its own
+            // (CONFIG_SWITCH_ENVIRONMENTS): it sets power.overload_trips, which every network reads.
+            machineTest("asecondpaddocktripseverygenerator", 40),
+            machineTest("atrippedgeneratorkeepsitsfuel", 40),
+            machineTest("removingloadstartsthegeneratoragain", 40),
+            machineTest("asecondgeneratorstartsbothagain", 40),
+            machineTest("nofuelisnopowernotoverload", 40),
+            new TestEntry("overloadtripsoffsharesthesupply", HerdGameTests.ARENA, 40,
+                    environment("overloadtripsoffsharesthesupply"), true),
+            machineTest("anetworkatitslimitdoesnotflipeverytick", 220),
+            machineTest("thehoverloadlinefollowsthenetwork", 60),
+            machineTest("switchingofftheonlygeneratorisnotanoverload", 40),
+            machineTest("switchingoffoneoftwogeneratorstripstheother", 40),
+            machineTest("switchingageneratoronstartsatrippednetworkagain", 40),
+            machineTest("atripholdsthebufferofanoffgenerator", 40),
+            machineTest("thehoverstateofanoffgeneratorisoff", 20),
+            machineTest("thefuellinecountsthelititemandtheslot", 140));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
@@ -359,9 +391,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
      * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
-     * the network lookup environment ({@code projectnublar:machine_network_lookup}), and the
+     * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
-     * ({@code projectnublar:common_config}).
+     * ({@code projectnublar:common_config}), and the {@link #CONFIG_SWITCH_ENVIRONMENTS}, which
+     * get their switch environment ({@code projectnublar:common_config_switch}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -382,6 +415,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
         if (config != null) {
             return config;
+        }
+        CommonSwitchTestEnvironment configSwitch = CONFIG_SWITCH_ENVIRONMENTS.get(key);
+        if (configSwitch != null) {
+            return configSwitch;
         }
         return new TestEnvironmentDefinition.AllOf(List.of());
     }

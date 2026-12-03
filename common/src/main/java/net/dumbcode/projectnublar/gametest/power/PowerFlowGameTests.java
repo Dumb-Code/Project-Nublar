@@ -1,5 +1,11 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.FLOOR_Y;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.work;
+
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
@@ -12,13 +18,15 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
+import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.EnergySnapshot;
+import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.Lab;
+import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.LabWatch;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +38,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the energy flow of lab power (F1.11 Task 5): generators feed machines, the GameTest
@@ -48,7 +55,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Many tests build the starter lab ({@link Lab}): one Basic Generator, a conduit run, four Test
  * Machines (20 FE per tick each at the default base draw) and ten consumers (10 FE per tick each),
- * 180 FE per tick in all (backlog F1.11, "Balance").
+ * 180 FE per tick in all (backlog F1.11, "Balance"). {@link PowerFlowFixtures} holds it and the
+ * other helpers that these tests share with {@link PowerOverloadGameTests}.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 220 for {@code
  * onebasicgeneratorrunsthestarterlab} (3 + 200 ticks); 160 for {@code
@@ -60,12 +68,9 @@ import org.jetbrains.annotations.Nullable;
  * runningmachinesgettheirdrawbeforeanybuffercharges} (3 + 40 ticks), {@code
  * leftoverchargesmachinebuffersbeforethegeneratorbuffer} (about 32 ticks) and {@code
  * aconduitonanypartpowersthemachine} (two phases of a few ticks); 40 for the others (at most 30
- * ticks).
+ * ticks), {@code arefusedsharestaysinthegenerator} included (3 + 20 ticks).
  */
 public final class PowerFlowGameTests {
-    /** The arena floor is template y=0; blocks stand at y=1. */
-    private static final int FLOOR_Y = 1;
-
     /** Ticks after a change by which the manager has handled it. */
     private static final int JOIN_TICKS = 2;
 
@@ -98,6 +103,13 @@ public final class PowerFlowGameTests {
 
     /** Blocks in a Low Security post column (fence parity F1). */
     private static final int POST_HEIGHT = 3;
+
+    /**
+     * A test consumer's rated draw above its drain, so a full buffer has less room than the draw
+     * share: three times the drain.
+     */
+    private static final int REFUSING_DRAW_FE_PER_TICK =
+            3 * TestConsumerBlockEntity.DRAW_FE_PER_TICK;
 
     private PowerFlowGameTests() {
         throw new AssertionError("No instances");
@@ -306,7 +318,8 @@ public final class PowerFlowGameTests {
      * Charging a buffer does not trip the generator (Review Focus 3): an idle Test Machine with an
      * empty buffer joins the running starter lab. Its network's demand stays the lab's rated draw
      * (180 FE per tick): an empty buffer is no demand. Over 20 ticks the generator does not trip,
-     * the four working machines still advance at every tick, and the new machine charges.
+     * the four working machines still advance at every tick and their buffers stay full, so the
+     * network paid each of their draws before it charged anything, and the new machine charges.
      */
     public static void chargingABufferDoesNotTripTheGenerator(GameTestHelper helper) {
         Lab lab = Lab.place(helper);
@@ -333,6 +346,7 @@ public final class PowerFlowGameTests {
                         () -> {
                             lab.assertEachMachineWorkedEveryTick(
                                     helper, work, since[0], "while the new machine charges");
+                            lab.assertMachineBuffersFull(helper, "while the new machine charges");
                             helper.assertFalse(
                                     lab.generator.isTripped(), "the lab's generator tripped");
                         })
@@ -471,6 +485,64 @@ public final class PowerFlowGameTests {
                             EnergySnapshot.read(lab, end);
                             EnergySnapshot.assertBalanced(helper, start, end);
                         })
+                .thenSucceed();
+    }
+
+    /**
+     * A receiver that refuses part of its share leaves that part in the generator (Review Focus 7):
+     * a consumer with a rated draw of {@value #REFUSING_DRAW_FE_PER_TICK} FE per tick drains only
+     * {@value TestConsumerBlockEntity#DRAW_FE_PER_TICK} FE per tick, so with a full buffer it has
+     * less room than its draw share, beside a burning generator. Over 20 ticks its buffer stays
+     * full, and the energy sum holds with the refused part in the generator: the generator's buffer
+     * rises by the energy of the burned fuel less what the consumer took.
+     */
+    public static void aRefusedShareStaysInTheGenerator(GameTestHelper helper) {
+        BlockPos generatorPos = new BlockPos(2, FLOOR_Y, 2);
+        GeneratorBlockEntity generator = placeGenerator(helper, generatorPos);
+        generator.setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity consumer = placeConsumer(helper, generatorPos.east());
+        consumer.setRatedDrawFePerTick(REFUSING_DRAW_FE_PER_TICK);
+        consumer.fill(TestConsumerBlockEntity.CAPACITY_FE);
+        long[] start = new long[3];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            start[0] = generator.getEnergyStorage().getEnergy();
+                            start[1] = generator.burnTicksLeft();
+                            start[2] = consumer.drainedFe();
+                        })
+                .thenExecuteFor(
+                        FEED_TICKS,
+                        () ->
+                                helper.assertValueEqual(
+                                        consumer.energyFe(),
+                                        TestConsumerBlockEntity.CAPACITY_FE,
+                                        "FE in the buffer of the consumer that refuses part of its"
+                                                + " share"))
+                .thenExecute(() -> {
+                    long fuelFe =
+                            (start[1] - generator.burnTicksLeft())
+                                    * NublarConfig.basicOutputFePerTick();
+                    long takenFe = consumer.drainedFe() - start[2];
+                    long keptFe = generator.getEnergyStorage().getEnergy() - start[0];
+                    helper.assertTrue(
+                            fuelFe > 0 && takenFe > 0,
+                            "nothing burned or nothing was taken: fuel "
+                                    + fuelFe
+                                    + " FE, taken "
+                                    + takenFe
+                                    + " FE");
+                    helper.assertValueEqual(
+                            keptFe + takenFe,
+                            fuelFe,
+                            "the generator kept "
+                                    + keptFe
+                                    + " FE and the full consumer took "
+                                    + takenFe
+                                    + " FE, against the fuel's energy");
+                })
                 .thenSucceed();
     }
 
@@ -693,12 +765,6 @@ public final class PowerFlowGameTests {
                 .thenSucceed();
     }
 
-    /** Places a Basic Generator and returns its block entity. */
-    private static GeneratorBlockEntity placeGenerator(GameTestHelper helper, BlockPos pos) {
-        helper.setBlock(pos, BlockInit.BASIC_GENERATOR.get());
-        return helper.getBlockEntity(pos, GeneratorBlockEntity.class);
-    }
-
     /**
      * Places only the base part of a Test Machine with its master at {@code master}, as a survival
      * player who uses a base on the floor, and returns the master's block entity.
@@ -716,13 +782,6 @@ public final class PowerFlowGameTests {
         return helper.getBlockEntity(master, TestMachineBlockEntity.class);
     }
 
-    /** Returns a Test Machine's work: its finished runs times the run time, plus its progress. */
-    private static long work(TestMachineBlockEntity machine) {
-        return (long) machine.getItem(TestMachine.SLOT_OUTPUT).getCount()
-                        * TestMachineBlockEntity.BASE_RUN_TIME_TICKS
-                + machine.tasks().getFirst().progressTicks();
-    }
-
     private static void assertCharged(GameTestHelper helper, EnergyStorage buffer, String how) {
         helper.assertTrue(buffer.getEnergy() > 0, "the machine has not charged " + how);
     }
@@ -736,211 +795,5 @@ public final class PowerFlowGameTests {
         helper.assertTrue(
                 networkAt(helper, conductor).hasEndpoint(helper.absolutePos(endpoint)),
                 "the machine at " + endpoint + " is not on the network " + how);
-    }
-
-    /** Returns the network of the conductor at {@code pos}; fails when it has none. */
-    private static PowerNetwork networkAt(GameTestHelper helper, BlockPos pos) {
-        @Nullable PowerNetwork network = PowerNetworkGameTests.networkOf(helper, pos);
-        if (network == null) {
-            throw helper.assertionException(
-                    Component.literal("the conductor at " + pos + " is on no network"));
-        }
-        return network;
-    }
-
-    /**
-     * The starter lab: a Basic Generator at the west end of a run of twelve conduits, four Test
-     * Machines south of the run and ten consumers north of it. The machines come with a full buffer
-     * (the Assembled item); the consumers come empty.
-     */
-    private static final class Lab {
-        private static final BlockPos GENERATOR = new BlockPos(1, FLOOR_Y, 2);
-        private static final BlockPos RUN_START = GENERATOR.east();
-        private static final int RUN_LENGTH = 12;
-
-        /** The x of each machine's master, south of the run. */
-        private static final int[] MACHINE_XS = {3, 6, 9, 12};
-
-        private static final int CONSUMERS = 10;
-
-        private final GeneratorBlockEntity generator;
-        private final TestMachineBlockEntity[] machines =
-                new TestMachineBlockEntity[MACHINE_XS.length];
-        private final TestConsumerBlockEntity[] consumers = new TestConsumerBlockEntity[CONSUMERS];
-
-        private Lab(GameTestHelper helper) {
-            this.generator = placeGenerator(helper, GENERATOR);
-            PowerNetworkGameTests.placeRun(helper, RUN_START, RUN_LENGTH);
-            for (int i = 0; i < MACHINE_XS.length; i++) {
-                BlockPos master = new BlockPos(MACHINE_XS[i], FLOOR_Y, RUN_START.getZ() + 1);
-                this.machines[i] = PowerNetworkGameTests.placeAssembledTestMachine(helper, master);
-            }
-            for (int i = 0; i < CONSUMERS; i++) {
-                BlockPos consumer = RUN_START.east(i).north();
-                helper.setBlock(consumer, PowerTestInit.CONSUMER.get());
-                this.consumers[i] = helper.getBlockEntity(consumer, TestConsumerBlockEntity.class);
-            }
-        }
-
-        static Lab place(GameTestHelper helper) {
-            return new Lab(helper);
-        }
-
-        /** Returns the lab's rated draw: each machine's base draw and each consumer's draw. */
-        int demandFePerTick() {
-            return this.machines.length * NublarConfig.machineBaseDrawFePerTick()
-                    + this.consumers.length * TestConsumerBlockEntity.DRAW_FE_PER_TICK;
-        }
-
-        void fillMachines(int cobblestone) {
-            for (TestMachineBlockEntity machine : this.machines) {
-                machine.setItem(
-                        TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE, cobblestone));
-            }
-        }
-
-        /** Empties every machine buffer; the consumers come empty. */
-        void emptyMachineBuffers() {
-            for (TestMachineBlockEntity machine : this.machines) {
-                machine.getEnergyStorage().setEnergy(0);
-            }
-        }
-
-        void readWork(long[] work) {
-            for (int i = 0; i < this.machines.length; i++) {
-                work[i] = work(this.machines[i]);
-            }
-        }
-
-        /**
-         * Fails unless each machine worked at every tick since {@code sinceTick}: its work rose
-         * from {@code start} by exactly the ticks that passed. A machine works at most one tick of
-         * work per tick, so a tick with no work shows as a shortfall.
-         */
-        void assertEachMachineWorkedEveryTick(
-                GameTestHelper helper, long[] start, long sinceTick, String when) {
-            long ticks = helper.getTick() - sinceTick;
-            for (int i = 0; i < this.machines.length; i++) {
-                helper.assertValueEqual(
-                        work(this.machines[i]) - start[i],
-                        ticks,
-                        "ticks of work of lab machine "
-                                + i
-                                + " since tick "
-                                + sinceTick
-                                + " "
-                                + when);
-            }
-        }
-
-        void assertConsumersPowered(GameTestHelper helper, boolean powered, String when) {
-            for (int i = 0; i < this.consumers.length; i++) {
-                helper.assertValueEqual(
-                        this.consumers[i].isPowered(),
-                        powered,
-                        "consumer " + i + " powered " + when);
-            }
-        }
-
-        PowerNetwork network(GameTestHelper helper) {
-            return networkAt(helper, GENERATOR);
-        }
-    }
-
-    /**
-     * Notes, once per tick, the first tick at which the lab's generator holds no energy and the
-     * last tick at which each lab machine worked.
-     */
-    private static final class LabWatch {
-        private final Lab lab;
-        private final long[] lastWork;
-        private final long[] lastAdvanceAt;
-        private long emptyAt = -1L;
-
-        LabWatch(Lab lab) {
-            this.lab = lab;
-            this.lastWork = new long[lab.machines.length];
-            this.lastAdvanceAt = new long[lab.machines.length];
-            lab.readWork(this.lastWork);
-        }
-
-        void note(long tick) {
-            if (this.emptyAt < 0L && this.lab.generator.getEnergyStorage().getEnergy() == 0) {
-                this.emptyAt = tick;
-            }
-            for (int i = 0; i < this.lab.machines.length; i++) {
-                long work = work(this.lab.machines[i]);
-                if (work != this.lastWork[i]) {
-                    this.lastWork[i] = work;
-                    this.lastAdvanceAt[i] = tick;
-                }
-            }
-        }
-    }
-
-    /**
-     * The energy sums of {@link #energyIsNeitherMadeNorLost}, read into a {@code long[]} at two
-     * moments: the fuel burn ticks left, the energy in every buffer, and the energy that the
-     * machines and the consumers used.
-     */
-    private static final class EnergySnapshot {
-        private static final int BURN_TICKS_LEFT = 0;
-        private static final int STORED_FE = 1;
-        private static final int MACHINE_WORK = 2;
-        private static final int DRAINED_FE = 3;
-        static final int SIZE = 4;
-
-        private EnergySnapshot() {
-            throw new AssertionError("No instances");
-        }
-
-        static void read(Lab lab, long[] into) {
-            into[BURN_TICKS_LEFT] = lab.generator.burnTicksLeft();
-            long stored = lab.generator.getEnergyStorage().getEnergy();
-            long machineWork = 0L;
-            for (TestMachineBlockEntity machine : lab.machines) {
-                stored += machine.getEnergyStorage().getEnergy();
-                machineWork += work(machine);
-            }
-            long drained = 0L;
-            for (TestConsumerBlockEntity consumer : lab.consumers) {
-                stored += consumer.energyFe();
-                drained += consumer.drainedFe();
-            }
-            into[STORED_FE] = stored;
-            into[MACHINE_WORK] = machineWork;
-            into[DRAINED_FE] = drained;
-        }
-
-        /**
-         * Fails unless the fuel energy of the burn ticks used equals the change of the stored
-         * energy plus the energy used. Each tick of work took one base draw. The lit coal lasts
-         * longer than the test, so no new item is lit between the two reads.
-         */
-        static void assertBalanced(GameTestHelper helper, long[] start, long[] end) {
-            long fuelFe =
-                    (start[BURN_TICKS_LEFT] - end[BURN_TICKS_LEFT])
-                            * NublarConfig.basicOutputFePerTick();
-            long usedFe =
-                    (end[MACHINE_WORK] - start[MACHINE_WORK])
-                                    * NublarConfig.machineBaseDrawFePerTick()
-                            + (end[DRAINED_FE] - start[DRAINED_FE]);
-            long storedFe = end[STORED_FE] - start[STORED_FE];
-            helper.assertTrue(
-                    fuelFe > 0 && usedFe > 0,
-                    "nothing burned or nothing was used: fuel "
-                            + fuelFe
-                            + " FE, used "
-                            + usedFe
-                            + " FE");
-            helper.assertValueEqual(
-                    storedFe + usedFe,
-                    fuelFe,
-                    "stored change "
-                            + storedFe
-                            + " FE plus used "
-                            + usedFe
-                            + " FE against the fuel's energy");
-        }
     }
 }
