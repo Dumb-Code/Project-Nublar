@@ -69,11 +69,11 @@
       "desert": 75,
       "badlands": 75,
       "plains": 35,
-      "forest": 15,
-      "taiga": 15,
-      "hills": 8,
+      "forest": 30,
+      "taiga": 30,
+      "hills": 15,
       "river": 15,
-      "caves": 8
+      "caves": 15
     }
   },
   "carried_over": {

@@ -88,9 +88,9 @@
       "desert": 75,
       "badlands": 75,
       "plains": 35,
-      "forest": 15,
-      "taiga": 15,
-      "hills": 8
+      "forest": 30,
+      "taiga": 30,
+      "hills": 15
     },
     "fossil_set": "projectnublar:tyrannosaurus_rex",
     "amber_weight": 0.05

@@ -71,9 +71,9 @@
       "badlands": 75,
       "plains": 35,
       "hills": 15,
-      "swamp": 8,
+      "swamp": 15,
       "river": 15,
-      "caves": 8
+      "caves": 15
     }
   },
   "carried_over": {

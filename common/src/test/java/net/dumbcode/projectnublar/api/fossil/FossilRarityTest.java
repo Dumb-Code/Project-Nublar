@@ -52,7 +52,7 @@ class FossilRarityTest {
     @Test
     void veinChance() {
         assertEquals(0.75, FossilRarity.veinChance(2.95, 2.95, 75), 1e-12);
-        assertEquals(0.0759, FossilRarity.veinChance(2.8, 2.95, 8), 0.0001);
+        assertEquals(0.1424, FossilRarity.veinChance(2.8, 2.95, 15), 0.0001);
         assertEquals(0, FossilRarity.veinChance(2.95, 0, 75), 0);
         assertEquals(1, FossilRarity.veinChance(2, 1, 100), 0);
         assertEquals(0, FossilRarity.veinChance(1, 2, -1), 0);

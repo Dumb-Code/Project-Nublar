@@ -31,10 +31,10 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.periods.cretaceous.rarity` | `2.95` | double, 0..100 | 11.1 | F1.1 |
 | `fossils.periods.jurassic.rarity` | `2.8` | double, 0..100 | 11.1 | F1.1 |
 | `fossils.periods.carboniferous.rarity` | `0.5` | double, 0..100 | 11.1 | F1.1 |
-| `fossils.ore_rarity.single_ore` | `0.27` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.small_cluster` | `0.134` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.skeleton_cluster` | `0.067` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.amber` | `0.05` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.single_ore` | `1.35` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.small_cluster` | `0.67` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.skeleton_cluster` | `0.335` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.amber` | `0.25` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.single_ore` | `1` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.small_cluster` | `4` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
@@ -88,7 +88,7 @@ Notes:
 | `hover_box.offset_x` | `8` | int, -200..200 | 11.8 | F1.10 |
 | `hover_box.offset_y` | `8` | int, -200..200 | 11.8 | F1.10 |
 | `status_display.enabled` | `true` | boolean | 11.8 | F1.10 |
-| `status_display.range` | `8` | int, 1..32 | 11.8 | F1.10 |
+| `status_display.range` | `12` | int, 1..32 | 11.8 | F1.10 |
 
 Notes:
 
