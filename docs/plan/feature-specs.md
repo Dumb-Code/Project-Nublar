@@ -2042,7 +2042,7 @@ Each part scores 0 to 100.
 
 ##### The score
 
-The score is the weighted mean of the parts. It never rises above the lowest part plus 50, so one failing need always shows.
+The score is the weighted mean of the parts. It never rises above the lowest part plus 50, so one failing need always shows. When hunger or thirst is at 0, it never rises above 30, so an animal with no food or no water is distressed.
 
 Example: a fed, rested Velociraptor at full health with stress 40, thirst 30 % and no mates near it. Parts: hunger 100, thirst 40, rest 100, company 0, stress 60, health 100, safety 100. The weighted mean is 67. The lowest part is 0, so the score is 50: uneasy, "lonely and thirsty".
 
@@ -3171,7 +3171,7 @@ All seven special genes are in Beta. Donors that do not exist give their gene by
 | Camouflage | Cuttlefish (by command until it exists) | Hard to see while still | T. rex, Velociraptor, Dilophosaurus |
 | Gender swapping | Vanilla frog in Beta | One animal changes gender in a one-gender group | All |
 | Bioluminescence | Glow squid | Glow-in-the-dark patterns. Looks only | All six |
-| Lysine contingency | Soy or chicken | Needs lysine from food, or coma and death | All |
+| Lysine contingency | Chicken. Soy does not exist in Beta | Needs lysine from food, or coma and death | All |
 | Poison | Cave spider, bee | Bite or spit poisons the victim | Dilophosaurus, every one from hatch |
 | Hyper intelligence 1.0 and 2.0 | Camel, parrot, wolf, fox, mule | Doors, chests, dead fence sections, +15 % intelligence and food and water detection | 1.0: Velociraptor, Dilophosaurus, Gallimimus. 2.0: Velociraptor. Every Velociraptor from hatch |
 | Thermal detection | Tree frog, squid, glow squid, salmon, pit viper | Senses players through walls | T. rex, Velociraptor, Dilophosaurus |
@@ -3766,7 +3766,7 @@ F4.1 adds digsites with fossil deposits, paleontologist traders and loot, illage
 
 #### Maps
 
-- A map leads to a digsite and can name a species.
+- A map leads to a digsite and can name a species. A species map leads to a digsite in a biome where that species' fossils generate.
 - Paleontologists are the main sellers.
 - Cartographers and wandering traders also sell digsite maps and species maps, at a higher price.
 

@@ -1787,7 +1787,8 @@ Matches video 7:00-7:45, with the section 11.7 changes.
 
 - [ ] Synthesis draws `power.machine_draw.sequencer.synthesis.<chip>` only while a run makes progress. It draws zero while idle.
   - Values: 20 FE per tick at base, 30 iron, 55 gold, 115 diamond (the F1.10 run-cost rule).
-  - The power numbers assume one Sequencer job at a time, sequencing or synthesis (power draft check E2). If both can run at once, the peak is 115 + 42 FE per tick.
+  - Sequencing and synthesis can run at the same time. The Sequencer then draws the sum of the two rates: 40 FE per tick at base, up to 157 (115 + 42) with a diamond chip and an SSD.
+  - The four base-tier machines then draw up to 100 FE per tick, not 80.
 - [ ] With no power, the run pauses and keeps its progress.
 
 #### In scope: animation
@@ -2801,7 +2802,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 
 #### Balance
 
-- [ ] One Basic Generator (200 FE per tick) runs the four base-tier machines (80) and 10 low-security posts (100). 20 FE per tick stay spare.
+- [ ] One Basic Generator (200 FE per tick) runs the four base-tier machines (80) and 10 low-security posts (100). 20 FE per tick stay spare. While the Sequencer runs both of its jobs, the machines draw 100 and nothing stays spare.
   - Each post drains 10 FE per tick and holds 350 FE.
   - A second paddock of 10 posts with the lab at work needs 280 FE per tick, so the generator trips.
   - Machine draw per tier: the F1.10 run-cost rule and the spec F1.11 table.
@@ -3195,6 +3196,7 @@ Spec F2.0 "Contentment".
   - Inputs: the need values, stress, health, the group count near the animal, the threat and danger memories, and whether it slept in its last window.
   - Output: seven parts (hunger, thirst, rest, company, stress, health, safety), each 0 to 100, the score, the band and up to two reason words.
   - Formula, weights, cap (lowest part + 50) and bands as in the spec, all config.
+  - Hunger or thirst at 0 caps the score at 30 (`contentment.empty_need_cap`), so the band is distressed.
 - [ ] **Update on change.** Never each tick. Recompute on:
   - a need band change or a stress band change,
   - a health change of 5 % or more,
@@ -3373,7 +3375,7 @@ See Art list → each species. Shared with F2.3.
   - Set hunger to 0.5: the members eat in FEED and remove the blocks they eat.
 - **Reach heights at one tree.** Three Brachiosaurus at one tall tree eat only high leaves. A Triceratops beside them eats only low plants. No claim of one blocks the other.
 - **Carcass.** Four raptors at one carcass: the spot count follows the carcass box, the leader eats first, and a starving raptor does not eat a mate.
-- **Contentment over a day.** In the healthy-state test every animal stays content. Remove the water: each animal's band falls to uneasy, then distressed, and the hover box names "thirsty". Put water back: content within one in-game day.
+- **Contentment over a day.** In the healthy-state test every animal stays content. Remove the water: each animal's band falls to uneasy, then to distressed when its thirst reaches 0, and the hover box names "thirsty". Put water back: content within one in-game day.
 - **Contentment effects.** A content calf and a distressed calf of one species hatch on one tick. After 5 in-game days the content calf is larger. Turn the effects to 1.0 in config: both grow alike.
 - **Stress stays the gate.** A calm but uneasy pair (thirsty, stress below the threshold) still breeds. A content animal above its stress threshold does not.
 - **Lost sleep.** A raptor kept awake through one window shows the tired icon. Its rest part stays at 50 or lower until its next full sleep. Its stress does not rise from the lost sleep.
@@ -3416,7 +3418,9 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 - Smooth growth: age is the growth clock minus the birth stamp, from 0 to `growth_days` × 24,000 ticks.
   - No code counts age per tick.
   - Size, hitbox and stats interpolate. No step thresholds.
-  - Maximum health follows the square root of the growth fraction, so a young animal gets tougher early: at 25 % grown it has 50 % of the way from hatchling to adult health, at 50 % grown 71 % (D485). Hatchling health is `max_health` × 0.08, the hatchling size ratio (proposal, lead decides). The other stats stay linear, and size follows its D155 curve.
+  - Maximum health follows the square root of the growth fraction, so a young animal gets tougher early: at 25 % grown it has 50 % of the way from hatchling to adult health, at 50 % grown 71 % (D485). The other stats grow in a straight line, and size follows its D155 curve.
+  - Hatchling start values, as a share of the adult value: health 0.08 and attack 0.08 (the hatchling size ratio), speed 0.6. They are config values, tuned in playtest.
+  - Test: a hatchling walks to a feeder and to water and eats and drinks at once after the hatch.
   - When growth raises maximum health, current health rises by the same amount (proposal, lead decides).
   - F1.5 scales the end point by the `size` gene and the variation.
   - Fix the four flags read from one key.
@@ -5533,7 +5537,7 @@ This package registers camouflage, thermal detection and hyper intelligence. F2.
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
 | Gender swapping | n/a | Vanilla frog |
 | Bioluminescence | All six | Glow squid |
-| Lysine contingency | All six | Soy or chicken |
+| Lysine contingency | All six | Chicken. Soy does not exist in Beta |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Salmon, squid, glow squid, frog |
 | Camouflage | T. rex, Velociraptor, Dilophosaurus | n/a |
@@ -6402,6 +6406,9 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 #### Scope: Maps
 
 - [ ] An explorer map leads to the nearest digsite and can name a species.
+  - A Species Digsite Map leads to the nearest digsite in a biome where the named species' fossil ore generates. Its tooltip says that fossils of the species lie near the site.
+  - Each biome group has its own digsite structure tag, so the vanilla map function finds the site. No own structure search.
+  - With no matching site within `maps.search_radius_blocks`, the villager does not offer the map, as with vanilla treasure maps.
 - [ ] Sellers: paleontologists are the main sellers. Cartographers and wandering traders also sell digsite maps and species maps, at a higher price.
   - A cartographer Master trade rolls a Digsite Map (28 emeralds and a compass) or a Species Digsite Map (42 and a compass). It has 4 uses.
   - A wandering trader's rare list offers a Digsite Map for 35 emeralds or a Species Digsite Map for 53.
@@ -6434,6 +6441,7 @@ F4.1 adds digsite structures, the paleontologist villager, hostile Paleo-Illager
 
 - `/locate structure projectnublar:digsite` finds one within 1,000 blocks in a fresh world.
 - A bought map points to it. 20 map trades each lead to a digsite.
+- A species map leads to a digsite in a biome from that species' `biomes` list. In a world area with no such site in range, the offer does not show.
 - An illager site attacks and, once cleared, yields fossils. Its guards are pillagers and vindicators, and it has no iron golem.
 - A paleontologist next to an assembled Sequencer takes it as its job site.
 - A right-click on a paleontologist opens the dialogue screen. Trade opens the same offers as a sneak right-click. Fossils names a species whose fossils generate near the villager, with its depth band (D485).
@@ -7406,7 +7414,7 @@ These rows come from three lead decisions of 2026-10-12: animals feed together, 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D109 | F2.0, F2.1 | Which effects of its own does contentment have? The lead adopted effects and did not choose them. | Answered 2026-10-12 (lead): content grows 10 % faster and heals 25 % faster. Distressed grows 25 % slower and heals at half rate. Tuned in playtest. Follow-up pass: the uneasy band has no effect | Answered |
-| D110 | F2.0 | Contentment formula, bands, missed-sleep cap and hover range. | Answered 2026-10-12 (lead), after a worked example. All seven parts with weights: hunger 20, thirst 20, rest 10, company 15, stress 15, health 10, safety 10. Cap: the worst part + 50, not + 30. Bands 70 and 40, hysteresis 5. Hover range 24 blocks. Missed-sleep rest cap 50 (D105). Icons only (D149) | Answered |
+| D110 | F2.0 | Contentment formula, bands, missed-sleep cap and hover range. | Answered 2026-10-12 (lead), after a worked example. All seven parts with weights: hunger 20, thirst 20, rest 10, company 15, stress 15, health 10, safety 10. Cap: the worst part + 50, not + 30. Bands 70 and 40, hysteresis 5. Hover range 24 blocks. Missed-sleep rest cap 50 (D105). Icons only (D149). Answered 2026-12-02 (lead): hunger or thirst at 0 also caps the score at 30, so an animal with no food or no water is distressed. The worst part + 50 stays for every other case | Answered |
 | D111 | F2.0, F2.4, F2.5, F3.3 | Feeding spots and turns: the gap per eater, the turn limit, the wait ring, the claim times, the order between groups, the herd food position. | Answered 2026-10-12 (lead): gap 0.5 blocks per eater, turn limit 30 s while others wait, wait ring 6 blocks, longest wait first between groups and species. Answered 2026-10-13 (lead, final pass): a claim on a feeder spot frees after 5 s if the animal has not arrived. A claim on a plant block frees after 10 s. Herd meals are hybrid, queue first. The herd travels to one source, and each member claims its own spot. A member with no spot waits up to 30 s, then may use other food in the herd area. All regroup after | Answered |
 | D112 | F2.0, F1.5, F2.4, F2.5, F2.6, F2.7 | Behaviour gene effect sizes that no primary source gives (spec F2.0 "How genes change behaviour"). | Answered in part 2026-10-12 (lead): intelligence search × (0.75 + 0.05 × I), retry ÷ the same factor, failed-target memory × (1 + 0.05 × I), detection + I points. Aggression +50 % or more makes a fed neutral species warn and attack. Tamability threshold ÷ (1 + gene %), floor 0.25. Nocturnal edge shift up to 2 hours below ±50 %. Retreat above 2 × threat. Heat resistance lowers the fire path cost. Lysine, quirks: D169, D171. 2026-10-13: a risk behaviour comes from one parent with a 50 % chance. Answered 2026-10-13 (lead, Z-8): a camouflaged ambusher waits as long as one without camouflage. Camouflage only makes it hard to see. Llama item carrying is in Beta: a tame animal carries a few items for its owner, like a llama with a chest. Llama spit is in Beta: a small knockback, no damage. The cocoa allergy is not in Beta. This replaces the proposals × 1.5 and "llama spit not in Beta" | Answered |
 
@@ -7545,7 +7553,7 @@ The D215 trade list waits as a Claude draft. Where a row says "asker's reading",
 | D207 | F4.2 | What does the tour track look like? Can players see it? | Answered 2026-10-12 (lead, after the top-down diagram): a visible road-marker block | Answered |
 | D208 | F4.2 | What happens at a tour stop? | Answered 2026-10-12 (lead): a chime, the line "Stop 2 of 4" and a custom stop name for the riders. The player sets the name on the marker, in a field like the anvil's | Answered |
 | D209 | F4.1 | Which block is the paleontologist workstation? | Answered 2026-10-12 (lead): any lab machine (Fossil Processor, Sequencer, Egg Printer, Incubator). No new block | Answered |
-| D210 | F4.1 | Who sells digsite maps? | Answered 2026-10-12 (lead, asker's reading): paleontologists are the main sellers. Cartographers and wandering traders also sell digsite maps. Answered 2026-10-13 (lead, final pass): they also sell species maps, at a higher price than the paleontologist | Answered |
+| D210 | F4.1 | Who sells digsite maps? | Answered 2026-10-12 (lead, asker's reading): paleontologists are the main sellers. Cartographers and wandering traders also sell digsite maps. Answered 2026-10-13 (lead, final pass): they also sell species maps, at a higher price than the paleontologist. Answered 2026-12-02 (lead): a species map leads to the nearest digsite in a biome where that species' fossil ore generates. With no such site in range, the map is not offered | Answered |
 | D211 | F4.1 | Does the Paleo-Illager get its own skin, and which illagers guard a site? | Answered 2026-10-12 (lead): its own skin on the vindicator model, by the artist. The guards are a mix of pillagers and vindicators | Answered |
 | D212 | F4.1 | Do iron golems stand at digsites? | Answered 2026-10-12 (lead): a friendly digsite camp has an iron golem. Paleo-Illager sites have none | Answered |
 | D213 | F4.1 | Who makes the digsite structures? The 2020 board marks builds as finished, and no file exists. | Answered 2026-10-12 (lead): a builder of the team makes new structures (Art list). The 2020 builds are not used. Answered 2026-10-13 (lead, final pass): the builder also makes the paleontologist lab house | Answered |
@@ -7956,7 +7964,7 @@ These rows come from the lead's answers to the review of every deferred, left-ou
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D484 | R02, F1.8, F2.3 | The aquatic breach and dive effects had no home, and the Pteranodon was on the Unassigned list (Release 2 by D392). Where do they go? Does the Mosasaurus bear live young? | Answered 2026-12-02 (lead): the breach splash goes into the Mosasaurus package R02d, and the dive splash into a new Pteranodon package R02e. The Pteranodon moves to Release 1. D392 still holds: no flight design or tasks until its clips exist. Live birth for the Mosasaurus is decided when R02d is planned | Answered |
-| D485 | F2.1, F2.3, F2.6, F4.1, F4.2 | Five game-facing items with art or a survey verdict only: wound overlays, baby health on a square-root curve, dialogue NPCs, vehicles that break leaves, and what a standing herd does when a threat comes toward it while its leader fights | Answered 2026-12-02 (lead): wounds come into F2.3 as decals where each hit lands, spread over the cubes they cover on visible skin, sized by the attacker, at most 8, fading as the animal heals. A healed bite or scratch leaves a pale scar, permanent after a hit of 20 % or more of maximum health. An agent makes placeholder decals. The Dilophosaurus full-skin wound files stay out: they fit the older model. Maximum health follows the square root of the growth fraction (F2.1). A paleontologist dialogue screen (F4.1) and leaf and vine breaking by driven vehicles (F4.2) come into Beta, as draft designs marked proposals. A standing species' herd stands; a flee species' herd flees | Answered |
+| D485 | F2.1, F2.3, F2.6, F4.1, F4.2 | Five game-facing items with art or a survey verdict only: wound overlays, baby health on a square-root curve, dialogue NPCs, vehicles that break leaves, and what a standing herd does when a threat comes toward it while its leader fights | Answered 2026-12-02 (lead): wounds come into F2.3 as decals where each hit lands, spread over the cubes they cover on visible skin, sized by the attacker, at most 8, fading as the animal heals. A healed bite or scratch leaves a pale scar, permanent after a hit of 20 % or more of maximum health. An agent makes placeholder decals. The Dilophosaurus full-skin wound files stay out: they fit the older model. Maximum health follows the square root of the growth fraction (F2.1). A paleontologist dialogue screen (F4.1) and leaf and vine breaking by driven vehicles (F4.2) come into Beta, as draft designs marked proposals. A standing species' herd stands; a flee species' herd flees. Answered 2026-12-02 (lead): each stat has its own hatchling start value: health 0.08, attack 0.08, speed 0.6 of the adult value, tuned in playtest | Answered |
 | D486 | F1.4, F1.8, F1.10, F2.1, F2.5, F2.6 | Seven items out of Beta on a reference-mod survey verdict only: a 3-charge DNA carrier, light that warms an egg, a machine that keeps its contents when broken, upgrade cards, taming by stun, a leader stat bonus, a leaf path cost for a desperate animal | Answered 2026-12-02 (lead): all seven stay out of Beta | Answered |
 
 ### D487 and later: Archie's Dinosaurs and Astemir Re-Lib research of 2026-12-02
@@ -7991,6 +7999,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D503 | F2.3, Art list | How does water leave the mouth after a drink? | Answered 2026-12-02 (lead): it comes out from inside the mouth, not from points under the jaw, and it is not one drop | Answered |
 | D504 | F2.3, F2.6, Art list | How does the Dilophosaurus spit look? | Answered 2026-12-02 (lead): black. The glob with trailing flecks is good. The impact is a proper round splash, not pointed shapes | Answered |
 | D505 | F2.6 | The plan fires the spit at tick 20 of a 40-tick clip. In the `spit` clip the mouth is widest at tick 7, is nearly shut at tick 20, and the clip is 1.92 s long. When does the spit leave? | Answered 2026-12-02 (lead): tick 7, where the mouth is open. The intimidate display before the spit keeps the player's warning | Answered |
+| D506 | F1.4, F1.6, F1.11 | Can the Sequencer sequence and synthesize at the same time? | Answered 2026-12-02 (lead): yes, both at once. The Sequencer draws the sum of the two rates, up to 157 FE per tick with a diamond chip and an SSD | Answered |
 
 ---
 

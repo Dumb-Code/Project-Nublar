@@ -51,13 +51,13 @@ The compositor works on `int[]` ARGB arrays and has no Minecraft imports, so it 
 | --- | --- |
 | Key | Entity type, gender folder, ordered list of (layer name, resolved ARGB colour) after `renderRequirement`, base colour, white-pass flag, reload generation |
 | Key values | Copied into an `int[]` each frame. Never hold `DinoData.getLayerColors()`: the colour widget changes that list in place |
-| Store | LRU map, key to a texture slot. Default 24 entries, configurable |
+| Store | LRU map, key to a texture slot. Default 32 entries, configurable |
 | Texture | One 1024×1024 RGBA texture per entry, no mips: 4 MB of GPU memory. The CPU image is closed after upload |
 | Slots | A fixed pool of names `projectnublar:dino_bake/slot_N`. Vanilla memoizes `RenderType.entityCutoutNoCull` per name and never frees it. A fixed pool keeps that map bounded |
 | Eviction | Least recently drawn. Release the slot texture (`TextureManager.release`, which closes it) at frame start only, before entities render |
 | Clear | On resource reload (also bump the generation and rebuild the sparse sources) and on disconnect or level unload |
 
-Keys per herd: today 1 per gender (all white). With saved colours, children copy the mother's `DinoData`, so a bred herd has few keys. Worst case, 20 different colour sets make 20 keys (80 MB). The default of 24 entries caps GPU memory at 96 MB.
+Keys per herd: today 1 per gender (all white). With saved colours, children copy the mother's `DinoData`, so a bred herd has few keys. Worst case, 20 different colour sets make 20 keys (80 MB). The default of 32 entries caps GPU memory at 128 MB.
 
 **Invalidation.** None is needed as an event. The key is rebuilt from the live colours every frame (about 12 ints). New colours give a new key; the old entry ages out. A key must stay the same for 10 frames before it is baked. This stops a bake storm while the sequencer colour wheel is dragged, or while hatching and gene edits settle.
 
@@ -103,7 +103,7 @@ Batching: one RenderType per dinosaur. The buffer source keeps one batch while t
 | Draw calls per dinosaur | 1 or less |
 | Bake and upload | under 4 ms, at most 1 per frame |
 | Key build and lookup | under 0.01 ms per dinosaur |
-| GPU memory | 4 MB × cache size (96 MB at default) |
+| GPU memory | 4 MB × cache size (128 MB at default) |
 
 ## Testing
 
