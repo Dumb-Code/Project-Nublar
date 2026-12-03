@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.recipe.UnincubatedEggRecipeBuilder;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
@@ -36,6 +37,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_artificial_egg", this.has(ItemInit.ARTIFICIAL_EGG.get()))
                 .save(this.output);
         this.addMachineUpgrades();
+        this.addPowerBlocks();
     }
 
     private void addMachineUpgrades() {
@@ -105,6 +107,28 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('O', Tags.Items.INGOTS_GOLD)
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .unlockedBy("has_diamond", this.has(Tags.Items.GEMS_DIAMOND))
+                .save(this.output);
+    }
+
+    private void addPowerBlocks() {
+        this.shaped(RecipeCategory.MISC, BlockInit.BASIC_GENERATOR.get())
+                .pattern("III")
+                .pattern("CFC")
+                .pattern("IRI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('F', Items.FURNACE)
+                .unlockedBy("has_furnace", this.has(Items.FURNACE))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, BlockInit.POWER_CONDUIT.get(), 16)
+                .pattern("CCC")
+                .pattern("RRR")
+                .pattern("CCC")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_copper_ingot", this.has(Tags.Items.INGOTS_COPPER))
                 .save(this.output);
     }
 

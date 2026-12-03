@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:ingots/copper",
+    "F": "minecraft:furnace",
+    "I": "#c:ingots/iron",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "III",
+    "CFC",
+    "IRI"
+  ],
+  "result": {
+    "id": "projectnublar:basic_generator"
+  }
+}
