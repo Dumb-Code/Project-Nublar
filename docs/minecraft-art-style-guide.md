@@ -7,6 +7,7 @@ Each rule has a tag that tells you how much to trust it:
 - **[measured]**: measured from vanilla texture files on this PC (2026-11-30). The sample is small: 6 item sprites (bundles, leather, string), 3 block textures (stone, deepslate, sandstone) and 16 GUI files. No particle or entity file was in the sample.
 - **[source]**: from a published guide. The short name points to "Sources" at the end.
 - **[trial]**: learned from the Codex art trial of 2026-11-30 (the lead's verdicts).
+- **[decision]**: the lead's answer in the plan register (`docs/plan/engineering-backlog.md`, the D number), or the lead's verdict in a mock-up review (the date).
 - **[unsourced]**: general knowledge with no checked source. Verify against a real vanilla file before you rely on it.
 
 Mojang has no public art style document. The published rules come from the Blockbench guide and from teams that match vanilla texture by texture.
@@ -118,13 +119,93 @@ Image generation is permitted only for a draft of a small new sprite. Then your 
 
 ## 11. GUI
 
+This mod's machine screens do not use the vanilla grey look. This section gives their style. The plan holds the full rules and wins over this section.
+
+### 11.1 Where the design is
+
+Read these before you design, draw or brief a screen piece:
+
+- **Rules:** `docs/plan/feature-specs.md`, F1.4 "Screen style", "Screen motion", "Narrow window" and "Screen cost". They apply to every machine screen. Then the "Screen" section of the machine: F1.3 Processor, F1.4 to F1.6 Sequencer, F1.7 Egg Printer, F1.8 Incubator, F1.10 shared parts (tabs, status bar, hover box, status panel), F1.11 Generator.
+- **The lead's answers, in the lead's words:** D289, D300 to D319, D353, D354, D459 and D460 in the plan register.
+- **Approved mock-ups:** `docs/mockups/2026-10-29-sequencer-screens-approved.html`, `docs/mockups/2026-10-29-processor-screen-approved.html`, `docs/mockups/2026-10-30-sequencer-m3e-mockup.html`, and the package folders in `build/concept/<package>/`.
+- **Egg Printer and Incubator:** the screens of the "Project Nublar Cloning Guide" video (https://youtu.be/W9cMQUB4EdM): 11:35 to 12:18 and 12:50 to 13:32.
+- **History of the style:** `docs/superpowers/handoffs/2026-10-29-machine-guis-sequencer-style-handoff.md`.
+- **Code rules:** `.claude/rules/gui.md` (sprites, GUI pixels, vanilla `Font`, narration).
+
+### 11.2 The direction
+
+- The goal: the player sees where each item goes and what the machine does, with no guide. [decision D300]
+- Keep the current art. The texture of each machine, its frame and its parts stay. New parts sit on top of that art. On the Sequencer: the blue striped panel, the ring arcs, the "PN" logo and the DNA helix. [decision D300]
+- Use a hybrid: the approved mock-ups on the real textures, with Material Design 3 parts on top. These parts are tab indicators, connected toggles, tonal chips, M3 sliders and progress bars, and M3 motion. A full M3 restyle is not the direction. [decision 2026-10-29]
+- Modern app and sci-fi HUD elements are good when they serve the goal. Soft glows and soft light are permitted, because the screens are not strict pixel art. [decision 2026-10-27]
+- Keep it clean, not busy: [decision D300]
+  - Only one thing glows: the thing that the player must use next.
+  - Only the slot needed next shows a label.
+  - Flat chips. Stat rows with no box and thin dividers.
+  - Corner marks only on the info card.
+  - At most one message at a time.
+- Do not show the same value two times. Example: the Processor chip shows the time left, so its arrow has no tooltip. [decision D307]
+- Panels that are not always needed open on demand. Example: the Edit-tab animal picker opens on a click on a donor row. [decision D314]
+
+These looks were rejected. Do not propose them again: [decision 2026-10-27 to 2026-10-30]
+
+- A full M3 pixel-art restyle (flat tonal panels, no stripes or rings, stepped corners). It "strips too much of the original design".
+- A "machine" restyle, and smooth web looks.
+- Pill buttons. Dashed or moving borders on the next input (D301).
+- Step tracker, gate-tick bar, segmented ring, scan sweep, rich hover card.
+- Styled fonts (for example Silkscreen). Text that fades.
+- Colours that change with the content (dynamic colour) (D309).
+- Turning helix strands and end collars (D316). A wavy fill on the Synthesis arrow (D319).
+
+### 11.3 One design for each machine
+
+- "F1.4 style" or "Sequencer style" on a machine screen means the design language: status chip, one glow, slot label, empty-slot icons, messages, motion. The colours, frame shapes and slot look come from the texture of that machine. [decision D306]
+- **Sequencer:** navy and cyan. A button takes the 45° trapezoid of the frame tabs, in `#163758` with a light edge `#5398AC`. Small controls, chips and messages have 45° cut corners. [decision D301]
+- **Processor:** the slate colours of `processor.png`. Chips and messages are dark slate, not navy. The accent colours stay. [decision D306]
+- **Other machines:** take the colours and shapes from the machine's own texture and its approved mock-up.
+- Trapezoid buttons and slanted cyan bars are Sequencer shapes. They go only on the Sequencer, because only the Sequencer frame has those tabs. A shape is correct for a machine only if that machine's texture or approved mock-up shows it. [trial]
+- The shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) have one set for each machine screen, in the colours and shapes of that machine's texture. [decision D513]
+- No button, chip or message on any screen has round ends. [decision D301]
+- The hover box and the status panel float in the world, not on a machine screen. They use a Nublar frame in the Sequencer style. [decision D459, D460]
+- A piece has no approved design: first use an element that the lead already approved for the same job (example: a warning uses the existing alert status chip). If no approved element fits, stop and ask the lead. Never fill the gap with your own idea. [trial]
+
+### 11.4 Colours and text
+
+- **Colour meanings:** cyan for progress and the chosen item, amber for the input needed next or a low tank, green for ready, done or a gain, red for a failure or a loss, purple for an isolated gene. [decision D300]
+- On a texture that is not blue, chips and messages use the palette of that texture. [decision D306]
+- No colour is the only cue. Each colour that means something also has an icon, a shape or a word. [decision D354]
+- Colours are fixed values in code. A contrast option gives brighter fixed values. [decision D309, D313]
+- Text uses the vanilla font in mixed case, with its normal shadow. Bold marks titles, the chosen tab, names, stats and values. [decision D300, D318]
+- A label box leaves room for text a quarter wider. A label that does not fit ends in "…" and shows its full text on hover. [decision D353]
+
+### 11.5 Glow and motion
+
+- The glow is a soft, slow pulse, about one pulse in 2 s. It is a sprite with an alpha value. No shader. [decision D309; D305 is a default, the lead decides]
+- Motion follows the Material Design 3 motion rules (https://m3.material.io/styles/motion), with the values of F1.4 "Screen motion". [decision D303, D312]
+- Motion only decorates. A click shows its result in the same frame, and the motion plays on top of the new state. [decision D303]
+- Text never fades. A label that changes (for example "Sequencing 42%") changes in place. [decision D303]
+- A reduced-motion option turns all motion off. Each change still shows at once. [decision D313]
+
+### 11.6 Vanilla facts
+
 - Vanilla slot: 18 × 18, centre `#8B8B8B`, top and left edge `#373737`, bottom and right edge `#FFFFFF`. [measured]
 - Vanilla container panel: `#C6C6C6`, with `#FFFFFF`, `#555555` and `#000000` in the frame. [measured]
 - A stretched sprite needs a `.png.mcmeta` with `gui.scaling`: `stretch`, `tile` or `nine_slice` with `width`, `height` and `border`. [source MCW-RP]
 - Keep a nine-slice border smaller than half of the sprite. [source MCW-RP, weak]
+- A nine-slice panel that repeats a tile uses a tile of 16 px or more. [decision D309]
 - Vanilla button sprites and the rules for hover and disabled states were not in the sample, and no source gives them.
-- This mod's machine screens do not use the vanilla grey look. Their rules are in the project `CLAUDE.md`, section "GUI design (nublar-gui)". Take colours and frame shapes from the screen texture that the sprite sits on.
+
+### 11.7 Checks
+
 - Check each widget at its real size in the game (a slider is 20 px high) and at GUI scales 1, 2 and 3. [trial]
+- Check the screen in a narrow window: the 320 px layout of F1.4. [decision D317]
+- Show a mock-up on the real screen texture of its machine. Load the texture files or composite them by code. Never use a generated image of the existing art.
+
+### 11.8 Other design guides
+
+- `ui-ux-pro-max` (a Claude plugin): use only its palette, contrast, visual hierarchy, spacing and widget-state guidance (hover, focus, disabled). Ignore its web fonts, CSS and framework code. Codex does not have this plugin.
+- `landing-page-design` and `design-to-motion` (in `.agents/skills/`): these are for web pages, not for machine screens. Do not use their fonts, corner radii, spacing scales or layouts for a screen in the game.
+- Material Design 3: use its motion rules, and its parts only where the plan names them. Do not use its colour system, shapes or type scale.
 
 ## 12. Emissive parts
 

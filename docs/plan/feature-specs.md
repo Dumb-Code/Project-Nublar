@@ -1269,8 +1269,10 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
   - The panel shows within 12 blocks of the player. The range is a client config value.
   - A client key and a client config switch turn the panels off and on. The switch changes only the view of that player. The key has no default binding.
 - **Power symbol.** The status panel above the machine shows a powered or unpowered dot. The machine body shows no symbol. The two icons differ in shape, not only in colour.
-- **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites in the Sequencer style: slanted cyan and dark-blue bars.
-  - A button takes the 45° tab shape of the Sequencer frame, or 45° cut corners. No widget has round ends.
+- **Widget look.** Sliders, dropdown arrows, buttons, text boxes and scroll bars on every machine screen use Nublar sprites. Each machine screen has its own set, in the colours and shapes of its own screen texture and approved mock-up (D513).
+  - The Sequencer set uses slanted cyan and dark-blue bars. Its buttons take the 45° tab shape of the Sequencer frame, or 45° cut corners.
+  - Other machine screens never use Sequencer elements (cyan frames, slanted bars, tab trapezoids).
+  - No widget has round ends.
   - Until that art exists, sliders and dropdown arrows use the vanilla 26.2 sprites, and buttons and text boxes use plain code-drawn frames.
 
 #### Faults and effects
@@ -1312,7 +1314,7 @@ See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, 
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars. Buttons take the tab shape or cut corners, with no round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
+**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
 
 ---
 
