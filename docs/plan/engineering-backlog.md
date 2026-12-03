@@ -2758,7 +2758,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
   - Its buffer holds 20,000 FE, 5 s of full output.
   - The Creative Generator stays.
 - [ ] One constant "energy per fuel tick" sets generator output and burn time.
-- [ ] Generator screen: a fuel slot, a burning flame and an energy bar. The video and the spec give no layout.
+- [ ] Generator screen (D512): the T2b steel housing with a fuel slot, a lightning-bolt meter that fills with the output and pulses while the generator makes power, the stored energy, the load, the state chip and an On/Off switch. Concept: `build/concept/f1.11/texture-concepts/` (T2b).
 - [ ] Generator look: while it burns, the flame glows and a smoke puff rises every 2 s. It gives light 13 while it burns, like a lit furnace.
 - [ ] On and off: the player switches a generator with a button on its screen, or with sneak + right-click on the block.
   - An off generator burns no fuel. Its flame, light, smoke and run sound go off.
@@ -8015,6 +8015,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D509 | F1.11, F3.2 | Can the player switch a generator off and on? | Answered 2026-12-02 (lead): "we should also have the ability to power on and off the generators". Switched by "Button on its screen" and "Sneak + right-click" on the block. When off: "Buffer still drains": the fuel stops burning in the middle of an item, and the flame, light, smoke and run sound go off, but the stored energy still goes out to the network until it is empty. The flag is saved, and a new generator is on | Answered |
 | D510 | F1.11 | What does the generator hover box show on a network? | Answered 2026-12-02 (lead): "Load line + Overload" and "Load + fuel time left". The state ("Burning" or "Idle"), "Load: 180 / 200 FE/t", "Overload" in the fault colour when tripped, and the burn time left, for example "Fuel: 1:20" | Answered |
 | D511 | F1.11 | What does the Power Conduit look like until an artist makes it? | Answered 2026-12-02 (lead): "Agent placeholder": a plain thin-cable block model on the vanilla copper block texture, marked Placeholder | Answered |
+| D512 | F1.11 | What does the generator screen look like? | Answered 2026-12-03 (lead), from mock-ups and texture concepts: "T2b steel". Earlier rounds: the grey layouts were "too bland and generic"; "why is it copper? It's a machine not a furnace"; "replace the flames with some kind of electricity symbol meter that glows & pulsates". A steel housing with intake slats, a fuel slot, a pulsing lightning-bolt meter (green, grey with a slash when off, red on overload), the readout with stored energy and load, the state chip and an On/Off switch | Answered |
 
 ---
 

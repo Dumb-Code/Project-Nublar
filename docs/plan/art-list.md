@@ -2341,7 +2341,7 @@ Generators get sounds of their own.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Basic Generator screen | Fuel slot, flame, energy bar | Done | F1.11 | MOD/textures/gui/coal_generator.png |
+| Basic Generator screen | Fuel slot, bolt meter, stored energy, load, state chip, On/Off switch | Missing | F1.11 | Agent makes it from the approved concept T2b (D512): build/concept/f1.11/texture-concepts/T2b.png and T2-bolt-frames.png. Replaces MOD/textures/gui/coal_generator.png |
 
 **Changed since last review:** The Basic Generator gets a lit state: flame glow, smoke puff, light 13. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures.
 

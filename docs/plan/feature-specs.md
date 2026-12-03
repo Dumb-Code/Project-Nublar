@@ -1359,7 +1359,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 #### Screen, look and sounds
 
-- **Screen.** Fuel slot, burning flame, energy bar. Layout not set (proposal, lead decides).
+- **Screen.** A steel housing with a fuel slot and a lightning-bolt meter. The bolt fills with the output and pulses while the generator makes power; it is grey with a slash when off and red on overload. The screen also shows the stored energy, the load, the state and fuel time, and an On/Off switch (D512).
 - **Animation.** The original has none. The flame glows while it burns. A smoke puff rises every 2 s (proposal, lead decides).
 - **Light.** Light level 13 while it burns, like a lit furnace.
 - **Creative Generator (creative only).** A plain cube, as in 1.12.2. It uses the five 1.12.2 coal generator textures: top, bottom, front, left and right.
