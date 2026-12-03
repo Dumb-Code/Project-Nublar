@@ -207,7 +207,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("fluidentersthroughapart", 20),
             machineTest("apartwithnomasteroffersnothing", 20),
             machineTest("machinedrawspoweronlywhileitworks", 320),
-            machineTest("afullbufferfinishesonejob", 260),
             machineTest("nopowernoprogress", 300),
             machineTest("emptymachinerunsnolookup", 340),
             machineTest("outputfullstopsthemachine", 60),
@@ -268,7 +267,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("sixtyidleconduitsrunnotick"), true),
             machineTest("amachineorageneratornexttoaconduitisonitsnetwork", 20),
             machineTest("abrokenmemberleavesitsnetwork", 100),
-            machineTest("anetworkneverloadsachunk", 300));
+            machineTest("anetworkneverloadsachunk", 300),
+            // The 5-second rule (F1.11), registered by GameTestInit.
+            machineTest("amachinerunsfivesecondsonitsowncharge", 160),
+            machineTest("anyrealfillstartsthefivesecondsagain", 220),
+            machineTest("asimulatedfilldoesnotcount", 160),
+            machineTest("afedmachineneverstops", 260),
+            machineTest("anidlemachinecountsnothing", 340),
+            machineTest("theunfedcountsurvivessaveandload", 140),
+            machineTest("powerbackstartsthemachineagain", 280));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

@@ -23,6 +23,7 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.ironChip;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.machineAt;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeCreativeGenerator;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeHopper;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.standAt;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.standWithEyesAt;
@@ -279,9 +280,9 @@ public final class MachineUpgradeTabsAndToolsGameTests {
 
     /**
      * A gold chip taken out through menu slot 2 (a shift-click) goes to the player, calls the
-     * upgrade hook and sets {@code tier(0)} back to 0. The next run, with one cobblestone and a
-     * full buffer, takes the base 200 ticks: the stone appears 199 ticks after the tick of
-     * progress 1.
+     * upgrade hook and sets {@code tier(0)} back to 0. The next run, with one cobblestone, a full
+     * buffer and a Creative Generator beside the machine, takes the base 200 ticks: the stone
+     * appears 199 ticks after the tick of progress 1.
      */
     public static void takingTheUpgradeOutReturnsToBaseTier(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -303,6 +304,7 @@ public final class MachineUpgradeTabsAndToolsGameTests {
                 "upgrade hook calls (chip in, chip out)");
         int runTicks = TestMachineBlockEntity.BASE_RUN_TIME_TICKS;
         machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        placeCreativeGenerator(helper, master);
         fillInput(machine, 1);
         helper.startSequence()
                 .thenWaitUntil(() -> assertProgress(helper, machine, 1))

@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:afullbufferfinishesonejob",
-  "max_ticks": 260,
+  "function": "projectnublar:amachinerunsfivesecondsonitsowncharge",
+  "max_ticks": 160,
   "structure": "projectnublar:herd_arena"
 }

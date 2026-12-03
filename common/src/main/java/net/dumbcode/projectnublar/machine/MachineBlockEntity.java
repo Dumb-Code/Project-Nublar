@@ -90,9 +90,14 @@ import org.jetbrains.annotations.Nullable;
  * buffer cannot pay advances nothing. The machine starts to work at its first paid tick and stops
  * when no task can run, or when it has had {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a
  * row; then it sets {@code NO_POWER}, and the runs keep their progress. So a supply below the
- * draw slows the work and flips nothing. At its first tick after it is made or loaded, the master
- * also checks that every part cell stands, so a cell removed while the master's chunk was not
- * loaded removes the machine by the break rule.
+ * draw slows the work and flips nothing. A machine also runs at most
+ * {@code power.unpowered_run_ticks} (5 s) on its own charge: it counts its paid ticks with no
+ * energy coming in, and when the count reaches the limit it stops and sets {@code NO_POWER} at
+ * once, whatever its buffer holds. Energy that comes in sets the count to 0. The work loop sees
+ * it as a rise of the stored energy since its last tick, so a fill that a loader takes back (a
+ * simulated fill) does not count. The count is saved. At its first tick after it is made or
+ * loaded, the master also checks that every part cell stands, so a cell removed while the
+ * master's chunk was not loaded removes the machine by the break rule.
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
@@ -189,6 +194,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String WORKING_TAG = "working";
     /** The save key of {@code NO_POWER}, so a load sends no power-loss edge. */
     private static final String NO_POWER_TAG = "no_power";
+    /**
+     * The save key of the paid ticks on the machine's own charge ({@link #unfedTicks}), a frozen
+     * save contract.
+     */
+    private static final String UNFED_TICKS_TAG = "unfed_ticks";
     /** The update tag key of the sync data; a save never has it. */
     private static final String SYNC_TAG = "sync";
     /** The sync key of the flags. */
@@ -213,6 +223,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final long NO_SYNC_DUE = Long.MAX_VALUE;
     /** The game time of the last work of a machine that has not worked since it loaded. */
     private static final long NEVER_WORKED = Long.MIN_VALUE;
+    /**
+     * The stored energy that the work loop has read before its first tick after a make or a
+     * load: no reading, so no stored energy is a rise above it, and the charge that the machine
+     * holds then is its own.
+     */
+    private static final int NO_ENERGY_READING = Integer.MAX_VALUE;
     /**
      * The flags of an {@code ANIMATED} change: tell clients only. Neighbours and shapes do not
      * depend on the look.
@@ -274,6 +290,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private boolean working;
     /** The unpaid ticks in a row of a machine with a task to run, at most the grace. */
     private int unpaidTicks;
+    /**
+     * The paid ticks with no energy coming in since the last energy came in, counted up to
+     * {@code power.unpowered_run_ticks} ({@link #payPower}); saved, not synced.
+     */
+    private int unfedTicks;
+    /**
+     * The stored energy that the work loop left at its last tick, so that the next tick sees
+     * energy that came in as a rise; {@link #NO_ENERGY_READING} before the first tick.
+     */
+    private int energyAtLastTick = NO_ENERGY_READING;
     private int issueMask;
     private int flags;
     /** The game time at which the pending sync goes out; {@link #NO_SYNC_DUE} for none. */
@@ -1107,9 +1133,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * When a task runs, it takes {@link #powerDraw} from the buffer and advances each running task
      * by one tick, ending a run at its run time; when the buffer holds less, it advances nothing,
      * and after {@link #POWER_STALL_GRACE_TICKS} such ticks in a row it stops the work and sets
-     * {@code NO_POWER}. Then it checks the edges: each task's clock, the flags, the
-     * {@code ANIMATED} look, and a pending sync that is due. No stream, boxing or allocation,
-     * unless a task's {@code finish} allocates or an edge makes a new clock.
+     * {@code NO_POWER}. After {@code power.unpowered_run_ticks} paid ticks with no energy coming
+     * in, it stops at once ({@link #payPower}). Then it checks the edges: each task's clock, the
+     * flags, the {@code ANIMATED} look, and a pending sync that is due. No stream, boxing or
+     * allocation, unless a task's {@code finish} allocates or an edge makes a new clock.
      *
      * @param level   the server level
      * @param pos     the master cell
@@ -1199,22 +1226,34 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Pays this tick's {@link #powerDraw} when a task can run, and updates the working state. A
-     * paid tick starts the work or keeps it on, and clears {@code NO_POWER}. An unpaid tick takes
-     * nothing and keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in
-     * a row stop it and set {@code NO_POWER}. A machine that does not work starts only on a paid
-     * tick. With no task to run, the work stops at once.
+     * Pays this tick's {@link #powerDraw} when a task can run, and updates the working state.
+     * First it reads the stored energy: a rise since the last tick is energy that came in, and it
+     * sets the count of ticks on the machine's own charge to 0. A paid tick starts the work or
+     * keeps it on, and clears {@code NO_POWER}. A tick that would pay a draw above 0 with no
+     * energy coming in runs on the machine's own charge and adds 1 to the count; once the count
+     * has reached {@code power.unpowered_run_ticks}, such a tick is not paid whatever the buffer
+     * holds: the work stops and {@code NO_POWER} is set at once. An unpaid tick takes nothing and
+     * keeps the work as it is, until {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a row stop
+     * it and set {@code NO_POWER}. A machine that does not work starts only on a paid tick. With
+     * no task to run, the work stops at once, and the count stays as it is.
      *
      * @return true when the tick is paid for, so the running tasks advance
      */
     private boolean payPower() {
+        int stored = this.energy.getEnergy();
+        // A loader that takes a fill back (NeoForge and the Fabric bridge fill, then set the old
+        // value) leaves no rise, so a simulated fill does not count as energy that came in.
+        boolean fed = stored > this.energyAtLastTick;
+        this.energyAtLastTick = stored;
+        if (fed) {
+            this.unfedTicks = 0;
+        }
         if (this.runningTasks == 0) {
             this.working = false;
             this.unpaidTicks = 0;
             return false;
         }
         int draw = powerDraw();
-        int stored = this.energy.getEnergy();
         if (stored < draw) {
             if (this.unpaidTicks < POWER_STALL_GRACE_TICKS) {
                 this.unpaidTicks++;
@@ -1225,11 +1264,34 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             }
             return false;
         }
+        if (!fed && draw > 0 && !countUnfedTick()) {
+            return false;
+        }
         this.unpaidTicks = 0;
         this.working = true;
         setIssueMask(this.issueMask & ~NO_POWER_BIT);
-        // The buffer's change marks the chunk for saving, which also saves the progress.
-        this.energy.setEnergy(stored - draw);
+        // The buffer's change marks the chunk for saving, which also saves the progress and the
+        // count.
+        int left = stored - draw;
+        this.energy.setEnergy(left);
+        this.energyAtLastTick = left;
+        return true;
+    }
+
+    /**
+     * Counts one tick on the machine's own charge, or stops the machine when it has run
+     * {@code power.unpowered_run_ticks} of them: the work stops and {@code NO_POWER} is set, with
+     * the power-loss edge ({@link #darkChanged}).
+     *
+     * @return true when the tick may be paid; false when the machine stopped
+     */
+    private boolean countUnfedTick() {
+        if (this.unfedTicks >= NublarConfig.unpoweredRunTicks()) {
+            this.working = false;
+            setIssueMask(this.issueMask | NO_POWER_BIT);
+            return false;
+        }
+        this.unfedTicks++;
         return true;
     }
 
@@ -1360,7 +1422,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * flag disagree, it asks the next tick to check the flags. While {@code NO_POWER} is set it
      * also marks the rules dirty. The work loop decides about power from the stored energy that it
      * reads itself, so a simulated fill that a loader takes back (NeoForge fills, then sets the
-     * old value) costs at most one extra rules check and one edge check, and sends nothing.
+     * old value) costs at most one extra rules check and one edge check, sends nothing, and is
+     * not energy that came in for the five-second rule ({@link #payPower}).
      */
     private void energyChanged() {
         if (this.level != null) {
@@ -1443,8 +1506,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Writes the slot count, the slots, the stored energy, the progress of each task, whether the
-     * machine works and whether it has {@code NO_POWER}, then the subclass's data
-     * ({@link #saveMachine}). It never writes sync data.
+     * machine works, whether it has {@code NO_POWER} and its count of ticks on its own charge,
+     * then the subclass's data ({@link #saveMachine}). It never writes sync data.
      */
     @Override
     protected final void saveAdditional(ValueOutput output) {
@@ -1460,6 +1523,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putIntArray(PROGRESS_TAG, progress);
         output.putBoolean(WORKING_TAG, this.working);
         output.putBoolean(NO_POWER_TAG, isDark());
+        output.putInt(UNFED_TICKS_TAG, this.unfedTicks);
         saveMachine(output);
     }
 
@@ -1472,8 +1536,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * energy has none; a task with no saved progress starts at 0. Each task gets a stopped clock
      * at its saved progress, since game time went on while the machine was not loaded. The work
      * state, {@code NO_POWER} and the flags come back as they were saved, without the edge code,
-     * so a load plays no {@code start} or {@code powerDown} sound and puffs no smoke. The rules
-     * are checked again at the next tick.
+     * so a load plays no {@code start} or {@code powerDown} sound and puffs no smoke. The count of
+     * ticks on the machine's own charge comes back too (0 when the save has none), so a load
+     * gives no new 5 s, and the charge that the machine holds is its own. The rules are checked
+     * again at the next tick.
      */
     @Override
     protected final void loadAdditional(ValueInput input) {
@@ -1513,6 +1579,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.working = input.getBooleanOr(WORKING_TAG, false);
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
         this.flags = (this.working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
+        this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
+        this.energyAtLastTick = NO_ENERGY_READING;
         this.rulesDirty = true;
     }
 
@@ -1524,10 +1592,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     /**
      * Writes the subclass's own data; the base has written the slots already. The base writes
      * nothing here. The base keys are reserved, so a subclass must not write them:
-     * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working}
-     * and {@code no_power} in the save, and the top-level {@code sync}, which marks an update tag
-     * ({@link #loadAdditional}). The vanilla container keys ({@code CustomName} and the lock) are
-     * taken too.
+     * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
+     * {@code no_power} and {@code unfed_ticks} in the save, and the top-level {@code sync}, which
+     * marks an update tag ({@link #loadAdditional}). The vanilla container keys
+     * ({@code CustomName} and the lock) are taken too.
      *
      * @param output where the block entity is saved
      */

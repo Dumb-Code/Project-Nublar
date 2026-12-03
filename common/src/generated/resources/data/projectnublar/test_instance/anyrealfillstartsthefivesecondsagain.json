@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anyrealfillstartsthefivesecondsagain",
+  "max_ticks": 220,
+  "structure": "projectnublar:herd_arena"
+}

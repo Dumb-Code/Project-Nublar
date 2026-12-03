@@ -46,9 +46,11 @@ public final class TestMachine {
     /** The tank upgrade slot. */
     public static final int SLOT_TANK = 3;
     /**
-     * The energy buffer in FE, a fixture value. At the default draw (20 FE per tick) a base-tier
-     * job takes 4,000 FE and a chip job at most 4,600 FE, so a full buffer finishes one job of
-     * any tier with no energy coming in (0.0.27 playtest, decision 10).
+     * The energy buffer in FE, a fixture value. At the default draw (20 FE per tick) it holds 300
+     * ticks of the base draw, more than the 100 ticks ({@code power.unpowered_run_ticks}) that a
+     * machine runs on its own charge (lead, 2026-12-02). So with no energy coming in, the
+     * five-second rule stops a base-tier job, not an empty buffer, and a test that runs a whole
+     * 200-tick job needs a supply.
      */
     public static final int ENERGY_CAPACITY_FE = 6_000;
 

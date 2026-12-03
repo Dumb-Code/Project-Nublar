@@ -240,8 +240,6 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aPartWithNoMasterOffersNothing);
         TEST_FUNCTIONS.register("machinedrawspoweronlywhileitworks",
                 () -> MachineFrameworkGameTests::machineDrawsPowerOnlyWhileItWorks);
-        TEST_FUNCTIONS.register("afullbufferfinishesonejob",
-                () -> MachineFrameworkGameTests::aFullBufferFinishesOneJob);
         TEST_FUNCTIONS.register("nopowernoprogress",
                 () -> MachineFrameworkGameTests::noPowerNoProgress);
         TEST_FUNCTIONS.register("emptymachinerunsnolookup",
@@ -322,6 +320,20 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::coalGeneratorBurnsOnlyWithRoom);
         TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
                 () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
+        TEST_FUNCTIONS.register("amachinerunsfivesecondsonitsowncharge",
+                () -> MachineFrameworkGameTests::aMachineRunsFiveSecondsOnItsOwnCharge);
+        TEST_FUNCTIONS.register("anyrealfillstartsthefivesecondsagain",
+                () -> MachineFrameworkGameTests::anyRealFillStartsTheFiveSecondsAgain);
+        TEST_FUNCTIONS.register("asimulatedfilldoesnotcount",
+                () -> MachineFrameworkGameTests::aSimulatedFillDoesNotCount);
+        TEST_FUNCTIONS.register("afedmachineneverstops",
+                () -> MachineFrameworkGameTests::aFedMachineNeverStops);
+        TEST_FUNCTIONS.register("anidlemachinecountsnothing",
+                () -> MachineFrameworkGameTests::anIdleMachineCountsNothing);
+        TEST_FUNCTIONS.register("theunfedcountsurvivessaveandload",
+                () -> MachineFrameworkGameTests::theUnfedCountSurvivesSaveAndLoad);
+        TEST_FUNCTIONS.register("powerbackstartsthemachineagain",
+                () -> MachineFrameworkGameTests::powerBackStartsTheMachineAgain);
     }
 
     private GameTestInit() {
