@@ -38,10 +38,11 @@ import org.jetbrains.annotations.Nullable;
  * sources give, in even shares, exactly what the endpoints took. What an endpoint refuses stays in
  * the sources. The network is {@link #isPowered() powered} while the offer is above 0 and its
  * {@link FlickerGuard} does not hold it; a change of the flag raises {@link #version()} and tells
- * each consumer once. The demand and supply sums are computed only after a membership change or a
- * {@code demandChanged} ({@link #needsSums()}), never on a quiet tick. A network with no source and
- * no change reads a few fields per tick. A feed allocates nothing, except the scratch arrays after
- * a membership change.
+ * each consumer once, after every network of the level fed ({@link #tellConsumersIfDue}): a
+ * consumer is powered while any network that feeds it is. The demand and supply sums are computed
+ * only after a membership change or a {@code demandChanged} ({@link #needsSums()}), never on a
+ * quiet tick. A network with no source and no change reads a few fields per tick. A feed allocates
+ * nothing, except the scratch arrays after a membership change.
  *
  * <p><b>Overload.</b> Each time the network computes its sums, it applies {@link OverloadRule}
  * ({@code power.overload_trips}): a demand above the supply trips every source, and a tripped
@@ -53,6 +54,16 @@ import org.jetbrains.annotations.Nullable;
  * <p><b>Load.</b> Every {@value #LOAD_REFRESH_TICKS} ticks, offset by its id, the network shows its
  * demand and supply to each source that is loaded ({@link PowerSource#showLoad}), for the hover
  * box. The numbers are the cached sums, so the refresh computes nothing.
+ *
+ * <p><b>Grid memory.</b> A generator is away while its chunk is not loaded, or while its chunk is
+ * loaded but ticks no block (its last tick is older than the level's game time). A network that is
+ * open or has a generator that is away, and has no generator that ticks, keeps its last {@code
+ * powered} flag ({@link #holdsGridMemory()}): it computes no sums, moves no energy and tells no
+ * consumer, so a consumer with a saved flag keeps it. It reads its sources each tick for this, and
+ * computes its sums again when it leaves grid memory. A network built from the conductors of a
+ * powered network starts powered, so a network built again while its generator is away keeps the
+ * flag too. A machine keeps no flag: with no energy coming in, it runs on its own charge for at
+ * most {@code power.unpowered_run_ticks}.
  *
  * <p>Game-thread only.
  */
@@ -93,13 +104,21 @@ public final class PowerNetwork {
     /** Rises each time {@link #powered} changes. */
     private int version;
 
+    /**
+     * True while the network keeps its last {@link #powered} flag; see {@link #holdsGridMemory}.
+     */
+    private boolean gridMemory;
+
     /** Holds the network unpowered after too many flips of {@link #powered}. */
     private final FlickerGuard flickerGuard = new FlickerGuard();
 
     /** True when the next tick computes the sums: a new network, a join or a demand change. */
     private boolean sumsDirty = true;
 
-    /** True when the next feed tells each consumer the flag: a new network or a join. */
+    /**
+     * True when the consumers must hear the flag: a new network, a join or a change of the flag; it
+     * waits while the network is in grid memory ({@link #tellConsumersIfDue}).
+     */
     private boolean consumersToTell = true;
 
     private int demandFePerTick;
@@ -188,6 +207,14 @@ public final class PowerNetwork {
     /** Returns a number that rises each time {@link #isPowered()} changes. */
     public int version() {
         return this.version;
+    }
+
+    /**
+     * Returns true while the network keeps its last {@code powered} flag (grid memory): it is open
+     * or a generator of it is away, and none of its generators ticks.
+     */
+    public boolean holdsGridMemory() {
+        return this.gridMemory;
     }
 
     /** Returns the rated draw of the network's consumers in FE per tick, as last computed. */
@@ -298,6 +325,58 @@ public final class PowerNetwork {
     }
 
     /**
+     * Starts the network powered: the manager built it from conductors of a network that was
+     * powered, so a network built again while its generator is away keeps the flag (grid memory). A
+     * network that is not in grid memory sets its flag again at its first feed.
+     */
+    void inheritPowered() {
+        this.powered = true;
+    }
+
+    /**
+     * Updates grid memory before the network's sums and feed, and returns it (see the class note):
+     * true while the network is open or a generator of it is away, and none of its generators
+     * ticks. A network that leaves grid memory computes its sums again, so the overload rule sees
+     * the generators that came back. It reads each source through the chunk that holds it now.
+     *
+     * @param level the network's level
+     * @param cursor a position that the reads may change
+     * @return true when the network keeps its last state this tick: no sums, no feed, no event
+     */
+    boolean updateGridMemory(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        boolean holds = isLastStateKept(level, cursor);
+        if (this.gridMemory && !holds) {
+            this.sumsDirty = true;
+        }
+        this.gridMemory = holds;
+        return holds;
+    }
+
+    /**
+     * Returns true when no source ticks now and a source is away or the network is open. A source
+     * is away while its chunk is not loaded, or while its last tick is older than the level's game
+     * time; a loaded chunk with no source block entity at the position (a broken generator that the
+     * manager has not handled yet) counts as neither.
+     */
+    private boolean isLastStateKept(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+        long gameTime = level.getGameTime();
+        boolean away = false;
+        for (int i = 0; i < this.sources.size(); i++) {
+            long pos = this.sources.getLong(i);
+            LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
+            if (chunk == null) {
+                away = true;
+            } else if (chunk.getBlockEntity(cursor.set(pos)) instanceof PowerSource source) {
+                if (source.lastTickGameTime() >= gameTime) {
+                    return false;
+                }
+                away = true;
+            }
+        }
+        return away || isOpen();
+    }
+
+    /**
      * Computes the demand sum (the rated draw of every consumer) and the supply sum (the rated
      * output of every source that is switched on and has fuel), then trips or starts every source
      * by the overload rule (see the class note). An endpoint or a source whose block entity is not
@@ -361,8 +440,9 @@ public final class PowerNetwork {
     /**
      * Moves one tick's energy from the sources to the endpoints (see the class note), sets the
      * {@code powered} flag, and shows the load to the sources when the refresh is due. An unpowered
-     * network moves nothing. It reads each block through the chunk that holds it now, so it loads
-     * no chunk.
+     * network moves nothing. The consumers hear of a change of the flag after every network fed
+     * ({@link #tellConsumersIfDue}). It reads each block through the chunk that holds it now, so it
+     * loads no chunk.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
@@ -371,10 +451,6 @@ public final class PowerNetwork {
         long gameTime = level.getGameTime();
         long offer = this.sources.isEmpty() ? 0L : readOffers(level, cursor);
         setPowered(offer > 0L, gameTime);
-        if (this.consumersToTell) {
-            this.consumersToTell = false;
-            tellConsumers(level, cursor);
-        }
         if (Math.floorMod(gameTime + this.id, LOAD_REFRESH_TICKS) == 0) {
             showLoad();
         }
@@ -387,8 +463,8 @@ public final class PowerNetwork {
     /**
      * Sets the {@code powered} flag to {@code offered} unless the flicker guard holds the network
      * unpowered. Each change records a flip in the guard, raises {@link #version} and tells the
-     * consumers at this feed. A flip to powered that starts a hold is recorded but not made: the
-     * network stays unpowered for the hold.
+     * consumers after this tick's feeds. A flip to powered that starts a hold is recorded but not
+     * made: the network stays unpowered for the hold.
      */
     private void setPowered(boolean offered, long gameTime) {
         boolean wanted = offered && !this.flickerGuard.isHolding(gameTime);
@@ -439,12 +515,27 @@ public final class PowerNetwork {
         return offer;
     }
 
-    /** Tells each consumer of the network the {@code powered} flag. */
-    private void tellConsumers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
+    /**
+     * Tells each consumer of the network whether it is powered, when the flag or the members
+     * changed since the last time: true while this network or any other network that has the
+     * consumer as an endpoint is powered ({@link PowerNetworkManager#isEndpointPowered}). A network
+     * in grid memory tells nothing and keeps the news for later. The manager calls it after every
+     * network fed.
+     *
+     * @param level the network's level
+     * @param cursor a position that the reads may change
+     * @param manager the level's manager, which knows the other networks
+     */
+    void tellConsumersIfDue(
+            ServerLevel level, BlockPos.MutableBlockPos cursor, PowerNetworkManager manager) {
+        if (!this.consumersToTell || this.gridMemory) {
+            return;
+        }
+        this.consumersToTell = false;
         for (int i = 0; i < this.endpoints.size(); i++) {
-            if (blockEntityAt(level, this.endpoints.getLong(i), cursor)
-                    instanceof PowerConsumer consumer) {
-                consumer.powerChanged(this.powered);
+            long pos = this.endpoints.getLong(i);
+            if (blockEntityAt(level, pos, cursor) instanceof PowerConsumer consumer) {
+                consumer.powerChanged(this.powered || manager.isEndpointPowered(pos));
             }
         }
     }
@@ -588,6 +679,8 @@ public final class PowerNetwork {
                 + this.openEnds.size()
                 + ", powered="
                 + this.powered
+                + ", gridMemory="
+                + this.gridMemory
                 + "]";
     }
 }

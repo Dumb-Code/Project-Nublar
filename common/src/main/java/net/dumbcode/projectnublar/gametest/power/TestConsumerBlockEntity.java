@@ -18,6 +18,11 @@ import net.minecraft.world.level.storage.ValueOutput;
  * "Balance"). It saves its energy and the flag. It counts the energy that it drained since it was
  * made, for the energy sums of the GameTests.
  *
+ * <p>It drains while energy comes in (a fill since its last tick) or while it is not powered, so it
+ * runs on its own charge after its networks lose power. A powered consumer that gets no energy
+ * drains nothing: its network keeps its last state while a generator is away (grid memory), and the
+ * consumer keeps its flag and its energy, as a fence post keeps its last power state.
+ *
  * <p>It tells the power networks when it loads or leaves ({@link PowerHooks}). It offers nothing to
  * a loader's energy lookup.
  *
@@ -37,6 +42,9 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     private boolean powered;
     private long drainedFe;
 
+    /** True when a fill put energy in the buffer since the last tick; not saved. */
+    private boolean filledSinceTick;
+
     /** The rated draw in FE per tick; {@link #DRAW_FE_PER_TICK} unless a test sets it. */
     private int ratedDrawFePerTick = DRAW_FE_PER_TICK;
 
@@ -50,9 +58,17 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
         super(PowerTestInit.CONSUMER_BLOCK_ENTITY.get(), pos, state);
     }
 
-    /** Drains up to {@link #DRAW_FE_PER_TICK} FE from the buffer; the server ticker. */
+    /**
+     * Drains up to {@link #DRAW_FE_PER_TICK} FE from the buffer when energy came in since the last
+     * tick or the consumer is not powered; the server ticker.
+     */
     static void serverTick(
             Level level, BlockPos pos, BlockState state, TestConsumerBlockEntity consumer) {
+        boolean filled = consumer.filledSinceTick;
+        consumer.filledSinceTick = false;
+        if (consumer.powered && !filled) {
+            return;
+        }
         int drained = consumer.storage.drain(DRAW_FE_PER_TICK, false);
         if (drained > 0) {
             consumer.drainedFe += drained;
@@ -127,6 +143,7 @@ public final class TestConsumerBlockEntity extends BlockEntity implements PowerC
     public int fill(int amountFe) {
         int filled = this.storage.fill(amountFe, false);
         if (filled > 0) {
+            this.filledSinceTick = true;
             setChanged();
         }
         return filled;

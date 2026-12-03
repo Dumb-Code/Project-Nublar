@@ -360,7 +360,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("switchingageneratoronstartsatrippednetworkagain", 40),
             machineTest("atripholdsthebufferofanoffgenerator", 40),
             machineTest("thehoverstateofanoffgeneratorisoff", 20),
-            machineTest("thefuellinecountsthelititemandtheslot", 140));
+            machineTest("thefuellinecountsthelititemandtheslot", 140),
+            // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
+            machineTest("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 400),
+            machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 260),
+            machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 100),
+            machineTest("aloadedchunkjoinsitsnetworkinonebatch", 260),
+            machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 360),
+            machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 260),
+            machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
+            machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

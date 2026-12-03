@@ -51,4 +51,11 @@ public interface PowerSource {
 
     /** Returns true while the source burns fuel or has fuel to burn. */
     boolean hasFuel();
+
+    /**
+     * Returns the game time of the source's last tick. The network runs after the level's block
+     * entities ticked, so a source whose last tick is older than the level's game time does not
+     * tick now: its chunk is not block-ticking, and the network counts it as away (grid memory).
+     */
+    long lastTickGameTime();
 }

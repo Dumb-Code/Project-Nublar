@@ -27,12 +27,14 @@ public interface PowerConsumer {
     int fill(int amountFe);
 
     /**
-     * Takes the {@code powered} flag of a network that feeds the block. The network calls it on
-     * every one of its consumers when its flag changes, and at its next tick after any change of
-     * its members (a block joined, or the network was built again), also when the flag did not
-     * change. So a consumer may get the same flag twice in a row.
+     * Takes the {@code powered} flag of the networks that feed the block: true while any of them is
+     * powered. A network calls it on every one of its consumers when its flag changes, and at its
+     * next tick after any change of its members (a block joined, or the network was built again),
+     * also when the flag did not change. So a consumer may get the same flag twice in a row. A
+     * network in grid memory (a generator of it is away) calls it on no consumer.
      *
-     * @param powered true while the network is not tripped and a generator on it has energy
+     * @param powered true while a network that feeds the block is not tripped and a generator on it
+     *     has energy, or remembers that state
      */
     void powerChanged(boolean powered);
 }

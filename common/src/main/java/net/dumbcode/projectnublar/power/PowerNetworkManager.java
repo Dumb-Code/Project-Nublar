@@ -66,7 +66,16 @@ import org.jetbrains.annotations.Nullable;
  * sums only after a membership change or a {@link #demandChanged}, never on a quiet tick, and then
  * applies the overload rule: too much demand trips every generator on it. Each network shows its
  * cached load to its generators every {@value PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their
- * hover box.
+ * hover box. After every network fed, each network whose flag or members changed tells its
+ * consumers the flag ({@link #isEndpointPowered}): a consumer on two networks is powered while
+ * either is.
+ *
+ * <p><b>Grid memory.</b> Before its sums and its feed, each network checks its generators ({@link
+ * PowerNetwork#updateGridMemory}): a network that is open or has a generator that is away (its
+ * chunk is not loaded or does not tick), and has no generator that ticks, keeps its last {@code
+ * powered} flag and skips its sums, its feed and its consumers' news for that tick. A network that
+ * a pass builds from the conductors of a powered network starts powered, so it keeps the flag when
+ * the pass ran while a generator was away.
  *
  * <p>The tick of a manager with no change and no heartbeat due reads a few fields per network and
  * allocates nothing. Game-thread only: call every method on the server thread.
@@ -198,16 +207,42 @@ public final class PowerNetworkManager extends SavedData {
         this.rebuildPasses++;
     }
 
-    /** Computes the sums of each network that needs them, then feeds each network once. */
+    /**
+     * Computes the sums of each network that needs them and feeds each network once, except a
+     * network in grid memory; then tells the consumers of each network whose flag or members
+     * changed.
+     */
     private void moveEnergy(ServerLevel level) {
         for (int i = 0; i < this.networks.size(); i++) {
             PowerNetwork network = this.networks.get(i);
+            if (network.updateGridMemory(level, this.cursor)) {
+                continue;
+            }
             if (network.needsSums()) {
                 network.computeSums(level, this.cursor);
                 this.sumsComputed++;
             }
             network.feed(level, this.cursor);
         }
+        for (int i = 0; i < this.networks.size(); i++) {
+            this.networks.get(i).tellConsumersIfDue(level, this.cursor, this);
+        }
+    }
+
+    /**
+     * Returns true while any network that has the endpoint at {@code pos} is powered; a network in
+     * grid memory counts with its last flag. It reads no block.
+     *
+     * @param pos the packed position of an endpoint: a consumer, or a machine's master cell
+     */
+    boolean isEndpointPowered(long pos) {
+        for (int i = 0; i < this.networks.size(); i++) {
+            PowerNetwork network = this.networks.get(i);
+            if (network.isPowered() && network.hasEndpoint(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -356,11 +391,16 @@ public final class PowerNetworkManager extends SavedData {
 
     /**
      * Drops the invalid networks, then floods out from every seed that is on no network yet: each
-     * connected group of conductors joins the networks it touches, or becomes a new network.
+     * connected group of conductors joins the networks it touches, or becomes a new network. A new
+     * network that holds a conductor of a dropped network that was powered starts powered.
      */
     private void rebuild(ServerLevel level) {
         LongArrayList seeds = this.seeds;
+        LongOpenHashSet poweredConductors = new LongOpenHashSet();
         for (PowerNetwork network : this.invalid) {
+            if (network.isPowered()) {
+                poweredConductors.addAll(network.conductors());
+            }
             dissolve(network, seeds);
         }
         this.invalid.clear();
@@ -373,7 +413,12 @@ public final class PowerNetworkManager extends SavedData {
                     || !isConductorAt(level, seed)) {
                 continue;
             }
-            Flood flood = new Flood(level, visited, new PowerNetwork(this.nextNetworkId++));
+            Flood flood =
+                    new Flood(
+                            level,
+                            visited,
+                            new PowerNetwork(this.nextNetworkId++),
+                            poweredConductors);
             flood.fill(seed);
             join(level, flood, seeds);
         }
@@ -490,19 +535,26 @@ public final class PowerNetworkManager extends SavedData {
 
     /**
      * One flood fill: from a seed conductor through the conductors next to it that are on no
-     * network, into a new network object ({@link #piece}), noting the networks it touches.
+     * network, into a new network object ({@link #piece}), noting the networks it touches. The
+     * piece starts powered when it takes a conductor of a dropped network that was powered.
      */
     private final class Flood {
         private final ServerLevel level;
         private final LongOpenHashSet visited;
         private final PowerNetwork piece;
+        private final LongOpenHashSet poweredConductors;
         private final Set<PowerNetwork> touched = new ReferenceOpenHashSet<>();
         private final LongArrayList stack = new LongArrayList();
 
-        private Flood(ServerLevel level, LongOpenHashSet visited, PowerNetwork piece) {
+        private Flood(
+                ServerLevel level,
+                LongOpenHashSet visited,
+                PowerNetwork piece,
+                LongOpenHashSet poweredConductors) {
             this.level = level;
             this.visited = visited;
             this.piece = piece;
+            this.poweredConductors = poweredConductors;
         }
 
         /** Floods from {@code seed}, a conductor in a loaded chunk that the caller has visited. */
@@ -514,6 +566,9 @@ public final class PowerNetworkManager extends SavedData {
                 LevelChunk chunk = chunkAt(this.level, pos);
                 BlockState state = chunk.getBlockState(cursor.set(pos));
                 this.piece.addConductor(pos, PowerMembers.isSource(state));
+                if (this.poweredConductors.contains(pos)) {
+                    this.piece.inheritPowered();
+                }
                 for (Direction side : DIRECTIONS) {
                     visit(pos, state, side);
                 }

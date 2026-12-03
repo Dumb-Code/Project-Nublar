@@ -171,6 +171,32 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "thefuellinecountsthelititemandtheslot",
                 () -> PowerOverloadGameTests::theFuelLineCountsTheLitItemAndTheSlot);
+        TEST_FUNCTIONS.register(
+                "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded",
+                () ->
+                        GridMemoryGameTests
+                                ::membersKeepTheirPowerStateWhileTheGeneratorChunkIsUnloaded);
+        TEST_FUNCTIONS.register(
+                "amachinestopsfivesecondsafteritsgeneratorchunkunloads",
+                () -> GridMemoryGameTests::aMachineStopsFiveSecondsAfterItsGeneratorChunkUnloads);
+        TEST_FUNCTIONS.register(
+                "anetworkwithnogeneratorandnoopenendgoesdark",
+                () -> GridMemoryGameTests::aNetworkWithNoGeneratorAndNoOpenEndGoesDark);
+        TEST_FUNCTIONS.register(
+                "aloadedchunkjoinsitsnetworkinonebatch",
+                () -> GridMemoryGameTests::aLoadedChunkJoinsItsNetworkInOneBatch);
+        TEST_FUNCTIONS.register(
+                "anoffgeneratorburnsnothingwhileitschunkisaway",
+                () -> GridMemoryGameTests::anOffGeneratorBurnsNothingWhileItsChunkIsAway);
+        TEST_FUNCTIONS.register(
+                "ageneratorwhosechunkdoesnottickcountsasaway",
+                () -> GridMemoryGameTests::aGeneratorWhoseChunkDoesNotTickCountsAsAway);
+        TEST_FUNCTIONS.register(
+                "aswitchonorarestartburnsnofuelforthetimebefore",
+                () -> GridMemoryGameTests::aSwitchOnOrARestartBurnsNoFuelForTheTimeBefore);
+        TEST_FUNCTIONS.register(
+                "aconsumerontwonetworksstayspoweredwhileeitherispowered",
+                () -> GridMemoryGameTests::aConsumerOnTwoNetworksStaysPoweredWhileEitherIsPowered);
     }
 
     private PowerTestInit() {
