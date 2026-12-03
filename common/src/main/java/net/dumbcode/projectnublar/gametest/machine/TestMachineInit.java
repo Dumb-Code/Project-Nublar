@@ -34,8 +34,9 @@ public final class TestMachineInit {
             DeferredRegister.create(Constants.MODID, Registries.MENU);
     /**
      * The GameTest environment types of the machine tests: {@code projectnublar:machine_turbo}
-     * ({@link TurboTestEnvironment}) and {@code projectnublar:machine_network_lookup}
-     * ({@link NetworkLookupTestEnvironment}).
+     * ({@link TurboTestEnvironment}), {@code projectnublar:machine_network_lookup}
+     * ({@link NetworkLookupTestEnvironment}) and {@code projectnublar:common_config}
+     * ({@link CommonConfigTestEnvironment}).
      */
     public static final DeferredRegister<MapCodec<? extends TestEnvironmentDefinition<?>>>
             ENVIRONMENT_TYPES = DeferredRegister.create(Constants.MODID,
@@ -54,6 +55,7 @@ public final class TestMachineInit {
         ENVIRONMENT_TYPES.register("machine_turbo", () -> TurboTestEnvironment.CODEC);
         ENVIRONMENT_TYPES.register("machine_network_lookup",
                 () -> NetworkLookupTestEnvironment.CODEC);
+        ENVIRONMENT_TYPES.register("common_config", () -> CommonConfigTestEnvironment.CODEC);
     }
 
     private TestMachineInit() {

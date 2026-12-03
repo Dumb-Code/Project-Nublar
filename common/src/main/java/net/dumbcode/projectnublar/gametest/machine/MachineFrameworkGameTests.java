@@ -69,7 +69,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 /**
  * GameTests of the shared machine framework, run on the two-part test machine
@@ -1156,31 +1155,22 @@ public final class MachineFrameworkGameTests {
      * and one cobblestone. Its first tick shows no rise, because no fill can land in a full
      * buffer, but a tick that starts with a full buffer never stops it: the 200-tick job ends
      * with a stone, and the machine never has {@code NO_POWER}. Without the rule, that first tick
-     * stops the machine for good. The test sets the limit to 0 in an environment of its own
-     * ({@link #setForThisTest}).
+     * stops the machine for good. Its environment of its own ({@link CommonConfigTestEnvironment})
+     * sets the limit to 0 for its batch.
      */
     public static void aFullBufferNeverStopsAFedMachine(GameTestHelper helper) {
+        helper.assertValueEqual(NublarConfig.unpoweredRunTicks(), 0,
+                "power.unpowered_run_ticks in this test's environment");
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
         TestMachineBlockEntity machine = assemble(helper, master);
         machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
         placeCreativeGenerator(helper, master);
-        Runnable restore = setForThisTest(helper, "power.unpowered_run_ticks", 0);
-        boolean[] stopped = new boolean[1];
-        helper.onEachTick(() -> {
-            if (machine.isDark()) {
-                stopped[0] = true;
-            }
-        });
         fillInput(machine, 1);
+        helper.onEachTick(() -> assertIssue(helper, machine, MachineIssue.NO_POWER, false));
 
         helper.startSequence()
                 .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
                         Items.STONE, 1, "the output slot"))
-                .thenExecute(() -> {
-                    restore.run();
-                    helper.assertTrue(!stopped[0], "the fed machine with a full buffer had"
-                            + " NO_POWER with the limit at 0");
-                })
                 .thenSucceed();
     }
 
@@ -1189,28 +1179,21 @@ public final class MachineFrameworkGameTests {
      * 5 s. With {@code power.machine_base_draw_fe_per_tick} at 0, the test machine with an empty
      * buffer, one cobblestone and no energy from outside runs its whole 200-tick job, twice the
      * 5 s, never has {@code NO_POWER}, and makes its stone. The buffer is empty, not full, so the
-     * full-buffer rule of decision 28 cannot keep the machine going. The test sets the draw to 0
-     * in an environment of its own ({@link #setForThisTest}).
+     * full-buffer rule of decision 28 cannot keep the machine going. Its environment of its own
+     * ({@link CommonConfigTestEnvironment}) sets the draw to 0 for its batch.
      */
     public static void aMachineThatDrawsNothingNeverStops(GameTestHelper helper) {
+        helper.assertValueEqual(NublarConfig.machineBaseDrawFePerTick(), 0,
+                "power.machine_base_draw_fe_per_tick in this test's environment");
         TestMachineBlockEntity machine = assemble(helper, new BlockPos(3, FLOOR_Y, 3));
-        Runnable restore = setForThisTest(helper, "power.machine_base_draw_fe_per_tick", 0);
-        boolean[] stopped = new boolean[1];
-        helper.onEachTick(() -> {
-            if (machine.isDark()) {
-                stopped[0] = true;
-            }
-        });
         fillInput(machine, 1);
+        helper.onEachTick(() -> assertIssue(helper, machine, MachineIssue.NO_POWER, false));
 
         helper.startSequence()
                 .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_OUTPUT),
                         Items.STONE, 1, "the output slot"))
-                .thenExecute(() -> {
-                    restore.run();
-                    helper.assertTrue(!stopped[0], "the machine that draws nothing had NO_POWER");
-                    assertEnergy(helper, machine, 0, "of the machine that draws nothing");
-                })
+                .thenExecute(() -> assertEnergy(helper, machine, 0,
+                        "of the machine that draws nothing"))
                 .thenSucceed();
     }
 
@@ -1811,26 +1794,6 @@ public final class MachineFrameworkGameTests {
                 "the unpowered run of " + ticks + " ticks leaves the five-second tests nothing to"
                         + " check");
         return ticks;
-    }
-
-    /**
-     * Sets a whole-number value of the common config, such as {@code power.unpowered_run_ticks},
-     * for the rest of the test, and returns the action that puts the old value back. The test
-     * runs that action before its checks; it also runs one tick before the time limit, so a test
-     * that times out leaves the value as it found it. Only a test in an environment of its own may
-     * call it, so that no other test runs while the value is set.
-     */
-    private static Runnable setForThisTest(GameTestHelper helper, String path, int testValue) {
-        Object entry = NublarConfig.COMMON_SPEC.getValues().get(path);
-        if (!(entry instanceof ModConfigSpec.IntValue value)) {
-            throw helper.assertionException(Component.literal(
-                    "the common config has no whole-number value " + path + ", found " + entry));
-        }
-        int before = value.getAsInt();
-        value.set(testValue);
-        Runnable restore = () -> value.set(before);
-        helper.runBeforeTestEnd(restore);
-        return restore;
     }
 
     /**

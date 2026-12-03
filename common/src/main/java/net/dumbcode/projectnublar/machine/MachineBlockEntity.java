@@ -1267,7 +1267,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             }
             return false;
         }
-        if (!fed && draw > 0 && !countUnfedTick()) {
+        if (!fed && draw > 0 && !countUnfedTick(stored)) {
             return false;
         }
         this.unpaidTicks = 0;
@@ -1289,14 +1289,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * buffer, so a fed machine at the limit whose fill showed no rise, as at its first tick after
      * a make or a load, would stay stopped for good. With a limit of 0, a fed machine still runs.
      *
+     * @param stored the energy in the buffer at the start of the tick
      * @return true when the tick may be paid; false when the machine stopped
      */
-    private boolean countUnfedTick() {
+    private boolean countUnfedTick(int stored) {
         if (this.unfedTicks < NublarConfig.unpoweredRunTicks()) {
             this.unfedTicks++;
             return true;
         }
-        if (this.energy.getEnergy() >= this.energy.getCapacity()) {
+        if (stored >= this.energy.getCapacity()) {
             return true;
         }
         this.working = false;

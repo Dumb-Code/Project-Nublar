@@ -1,4 +1,5 @@
 {
-  "type": "minecraft:all_of",
-  "definitions": []
+  "type": "projectnublar:common_config",
+  "path": "power.machine_base_draw_fe_per_tick",
+  "value": 0
 }

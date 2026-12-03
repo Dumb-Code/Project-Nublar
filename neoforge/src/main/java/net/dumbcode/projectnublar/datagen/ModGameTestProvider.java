@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
@@ -25,6 +26,7 @@ import net.neoforged.neoforge.common.data.DatapackBuiltinEntriesProvider;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -89,6 +91,18 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>>
             NETWORK_LOOKUP_ENVIRONMENTS = Set.of(environment("tabslinkmachinesofonenetwork"),
                     environment("alockedmachinetabkeepstheopenmenu"));
+
+    /**
+     * The environments of the five-second tests that set a power value of the common config:
+     * the value is set when their batch starts and put back at its end, also when a test fails,
+     * times out or is stopped ({@link CommonConfigTestEnvironment}).
+     */
+    private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
+            CommonConfigTestEnvironment> CONFIG_ENVIRONMENTS = Map.of(
+                    environment("afullbufferneverstopsafedmachine"),
+                    new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0),
+                    environment("amachinethatdrawsnothingneverstops"),
+                    new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0));
 
     private static final int SETUP_TICKS = 0;
     /**
@@ -278,8 +292,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // Power networks (F1.11 Task 3, fix round 1), registered by PowerTestInit.
             machineTest("afeedernexttoageneratorjoinsandleavesitsnetwork", 20),
             machineTest("areloadedchunkrejoinsitsnetworkinonepass", 300),
-            // The 5-second rule (F1.11), registered by GameTestInit. Environments of their own:
-            // each test sets a power config value that every machine reads.
+            // The 5-second rule (F1.11), registered by GameTestInit. Environments of their own
+            // (CONFIG_ENVIRONMENTS): each sets a power config value that every machine reads.
             new TestEntry("afullbufferneverstopsafedmachine", HerdGameTests.ARENA, 260,
                     environment("afullbufferneverstopsafedmachine"), true),
             new TestEntry("amachinethatdrawsnothingneverstops", HerdGameTests.ARENA, 260,
@@ -329,8 +343,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /**
      * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
      * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
-     * ({@code projectnublar:machine_turbo}), and the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which
-     * get the network lookup environment ({@code projectnublar:machine_network_lookup}).
+     * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
+     * the network lookup environment ({@code projectnublar:machine_network_lookup}), and the
+     * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
+     * ({@code projectnublar:common_config}).
      */
     private static void environments(BootstrapContext<TestEnvironmentDefinition<?>> context) {
         TESTS.stream()
@@ -347,6 +363,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         }
         if (NETWORK_LOOKUP_ENVIRONMENTS.contains(key)) {
             return new NetworkLookupTestEnvironment();
+        }
+        CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
+        if (config != null) {
+            return config;
         }
         return new TestEnvironmentDefinition.AllOf(List.of());
     }
