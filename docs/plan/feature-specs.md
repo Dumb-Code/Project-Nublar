@@ -2738,12 +2738,17 @@ Every effect in the matrix is in Beta. Screen shake has a config switch.
 
 - **Screen shake** (D489, D490). A footstep gives the view one short downward dip, stronger for a heavier animal. A roar shakes the view with smooth noise. Footsteps and stomps shake only a player who stands on the ground. Roars shake every player in range.
 - **Status effects** (D499). A big stomp and a close T. rex roar slow the player for about 2 s. Venom uses blindness, nausea and poison. Each effect has its own server switch.
-- **Drips and chips.** Drink drips, plant bits and ground chips bounce once and settle.
+- **Mouth effects** (D500). Saliva, breath, venom and water start inside the mouth, between the jaws. They never start at a jaw tip.
+- **Roar saliva** (D501). Small droplets fly off the teeth, tongue and lips at uneven moments. Thin strands between the teeth stretch, hold a moment and snap.
+- **Roar breath** (D502). Faint, uneven rings of air leave the mouth, widen to about a head length and fade. In cold places faint mist leaves with them.
+- **Water after a drink** (D503). Water runs out of the mouth along the seam between the jaws as thin strands that thin out in about 2.5 s. On water each piece makes a small ripple.
+- **Dilophosaurus spit** (D504). A small ragged black glob with trailing flecks flies in an arc. It lands as a round splash and leaves a black splat that stays a short time.
+- **Drips and chips.** Blood drips, plant bits and ground chips bounce once on solid ground and settle.
 
 | Effect | T. rex | Raptor | Dilo | Trike | Brachio | Galli |
 | --- | --- | --- | --- | --- | --- | --- |
 | Spit particles when roaring | yes | yes (screech) | yes | yes | yes (bellow) | no |
-| Breath rings when roaring | yes | no | no | yes | yes (bellow) | no |
+| Breath rings and mist when roaring | yes | no | no | yes | yes (bellow) | no |
 | Drinking water drips | yes | yes | yes | yes | yes | yes |
 | Blood drips when eating | yes | yes | yes | no | no | yes (meat) |
 | Bloody mouth overlay | yes | yes | yes | no | no | yes |

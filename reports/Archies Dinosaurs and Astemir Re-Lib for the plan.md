@@ -1,12 +1,12 @@
 # Archie's Dinosaurs and Astemir Re-Lib: what goes into the plan
 
-Date: 2026-12-02. Status: the lead has answered all decisions. The plan edits are drafted and not committed; the shared plan pages are not synced.
+Date: 2026-12-02. Status: D487 to D499 are in the plan and on the shared pages. D500 to D505, from the effect mock-up review, are drafted and not committed. D505 is open.
 
-Studied: the mod Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988 (both jars, decompiled), the mod's wiki and pages, and its showcase video. File names with line numbers below point into the two mods' source. Detail is in `research_notes/Archies Dinosaurs and Astemir Re-Lib/`.
+Studied: the mod Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988 (both jars, decompiled), the mod's wiki and pages, and its showcase video. File names with line numbers below point into the two mods' source. Detail is in `research_notes/Archies Dinosaurs and Astemir Re-Lib/`. The reference numbers for makers are in `reports/Archies Dinosaurs reference guide for agents and artists.md`.
 
 ## 1. Summary
 
-- **28 items go into the plan:** 13 game decisions (D487 to D499), 7 improvements that need no decision, and 8 small checks for tasks that already exist.
+- **34 items go into the plan:** 19 game decisions (D487 to D505, one still open), 7 improvements that need no decision, and 8 small checks for tasks that already exist.
 - **Most of what these mods do well was already in Nublar's plan**, often in a stronger form: leg IK, tail lag, head look, hit markers, screen shake, path limits, pack alarm.
 - **Their game loop does not carry over.** It is find, fight, tame, ride and craft armour, led by a trader companion. Nublar stays fossil, DNA, egg, paddock. What carries over is small: taming details, commands, feedback effects.
 - **The "territory system" is world generation**, not animal behaviour (`Territory.java:26-38`). Nublar's rule of no home territory (D165, D166) stands.
@@ -31,16 +31,22 @@ Studied: the mod Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988
 | D497 | **A badly timed feed has a cost.** A stressed animal refuses the food, plays its warning and gains a little stress. A stressed carnivore may also snap. | F2.6 | A failed tame makes the flyer scream and attack the feeder (`ChorusoatlEntity.java:538-545`) |
 | D498 | **Animals react to a wrecked habitat.** Breaking a feeder, a nest block or a feeding tree near an animal raises its stress. Parents attack a player who breaks their nest or egg. | F2.0, F2.5, F2.6 | 1 in 4 chance to turn on a player who breaks a log within 16 blocks (`BlockMixin.java:19-35`) |
 | D499 | **Status effects on the player.** A big stomp and a close T. rex roar slow the player for about 2 s. Venom attacks use blindness, nausea and poison. The Dilophosaurus spit keeps 30 s of blindness and gets a short nausea; going into water washes the spit and its effects off. Each effect has its own server switch, on by default. | F2.6, F2.7 | Stomp and pack scream give 3 s of "Dazed", which adds 5 s of nausea, slowness and blindness (`MobEffectDazed.java:19-30`) |
+| D500 | **Mouth effects start inside the mouth**, between the upper and the lower jaw, at points measured on each posed model. Never at a jaw tip. This changes D339 for mouth effects. | F2.3 | The first mock-up started the roar spit at the lower jaw tip, as D339's "bone nearest the tip" gave. Archie's uses marked points (`ModelLocator.java:14-21`) |
+| D501 | **Roar saliva is flung, not sprayed.** Small droplets fly off the teeth, tongue and lips at uneven moments. It is not a jet from the throat and not an even rate. Strands between the teeth hold a moment before they snap. | F2.3, Art list | No footage of flying roar saliva was found in the films or games sampled (guide 2f) |
+| D502 | **The roar breath is organic rings plus mist.** The D399 rings stay but become uneven, wobbling and larger, about a head length across; clean small rings read as a special attack. Faint mist joins them where it fits, in cold places. | F2.3, Art list | A bull elk's breath in cold air: a wisp that grows to a head length and fades (guide 2f). Archie's uses rings (`LushsaurEffects.java:66-68`) |
+| D503 | **Water after a drink comes out of the mouth**, along the seam between the jaws, as several thin strands that thin out in about 2.5 s. Not one drop and not points under the jaw. | F2.3, Art list | Prehistoric Planet and Jurassic World Evolution 3 drinking shots (guide 2f) |
+| D504 | **The Dilophosaurus spit is black.** A small ragged glob with trailing flecks flies in an arc and lands as a round splash; a splat stays on the target a short time. | F2.3, F2.6, Art list | Jurassic Park (1993) and ARK (guide 2f); the glob shape comes from the mod's own `spitparticles.png` |
+| D505 | **Open: when the spit leaves.** The plan fires it at tick 20. In the clip the mouth is widest at tick 7 and nearly shut at tick 20. Default: tick 7. | F2.6 | Measured on the posed model (`build/concept-render/vfx/placement-dilophosaurus.png`) |
 
 ### 2.2 Improvements that need no decision
 
 | What changes in game | Package | What the mods do |
 |---|---|---|
 | **No pose snap when an action interrupts a blend.** An attack, flinch or roar that starts just after the animal begins to walk blends from the pose on screen, not from the walk's first frame. Nublar's own code comments name this gap (`DinoAnimator` class comment). | F2.3 | Copies the last drawn pose when a transition is interrupted (`TransitionNode.java:35-60, 200-210`) |
-| **Drips, plant bits and ground chips bounce once and settle; roar spit vanishes when it hits something.** A drip keeps 10 to 20 % of its speed after the hit. Vanilla particles do not bounce. | F2.3 | `ParticleMotionCollisionComponent.java:81-127`; for example `obsidiceratops_drink.particle.json:50` |
+| **Blood drips, plant bits and ground chips bounce once on solid ground and settle; roar saliva vanishes when it hits something.** A drip keeps 10 to 20 % of its speed after the hit. Vanilla particles do not bounce. Water after a drink follows D503. | F2.3 | `ParticleMotionCollisionComponent.java:81-127`; for example `obsidiceratops_drink.particle.json:50` |
 | **Charge details for the Triceratops ram.** Start only from 6 blocks or more; stop and aim until within 15° or 15 ticks pass; warn; run with a time limit of 7 to 9 s; refresh the path every 4 to 8 ticks; end the charge if the target leaves range. | F2.6 | `GoalChargeMeleeAttack.java:57-90, 104-180`. Two faults in theirs not to copy: a charge can end with no attack, and it never checks range |
 | **A tamed animal runs to catch up, then walks**, with a gap between the two limits so it does not flicker. The task plan sets the distances. | F2.6 | The companion runs at twice the speed when far behind (`FollowFriendGoal.java:88-107`) |
-| **Mouth and foot effects start at the jaw tip or the sole**, through an offset from the bone in species data. No model change. | F2.3 | Named points with their own offset (`ModelLocator.java:14-21`; `LushsaurEffects.java:66-70`) |
+| **Effects start at measured points, not at a bone's centre**: mouth points inside the mouth (D500) and offsets from a bone elsewhere, such as the sole. They are held in species data. No model change. | F2.3 | Named points with their own offset (`ModelLocator.java:14-21`; `LushsaurEffects.java:66-70`) |
 | **Less network load in big herds.** Code rule: no per-tick countdown in synced entity data; sync an end time once. | Java guide | Their animals write three synced counters every tick (`LushsaurEntity.java:363-379`) |
 | **The smooth-motion check (D427) uses named clips**: Velociraptor, Triceratops and Brachiosaurus, which have the most unevenly spaced keys (22.9 %, 20.7 %, 16.9 %). No new curve code unless the comparison shows a difference. | F2.3 | Their curve uses the key times; GeckoLib's does not (`Keyframe.java:154-199`) |
 

@@ -816,8 +816,8 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Spit projectile blob | Physics-based projectile blob | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
-| Spit splash on hit | Splash particles | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
+| Spit projectile blob | Physics-based projectile blob: a small ragged black glob with trailing flecks (D504) | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
+| Spit splash on hit | A round splash of black droplets and a splat that stays a short time (D504) | Missing | F2.3 | None. Agent makes it to match spitparticles.png (D330). |
 | Spit particle | Spit attack | Ready to import | F2.3 | REPO dinosaurs/dilophosaurus/textures/spitparticles.png |
 
 ### Sprites
@@ -1405,7 +1405,7 @@ Milestone: Dinosaurs.
 
 **To make (34)**
 
-- Effects: mouth and body (19): Roar spit particle; Roar breath rings; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look; Wound decals; Scar decals.
+- Effects: mouth and body (19): Roar spit particle; Roar breath rings and mist; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor, Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor, Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look; Wound decals; Scar decals.
 - Effects: movement (5): Footprint: small biped, large biped, quadruped, sauropod; Air trails.
 - Effects: environment and sleep (10): Body coat mask: Tyrannosaurus, Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
 
@@ -1421,9 +1421,9 @@ Milestone: Dinosaurs.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Roar spit particle | Spit flies when a dinosaur roars | Missing | F2.3 | None. Agent makes it (D330). |
-| Roar breath rings | Faint air rings leave the mouth when a T. rex, Triceratops or Brachiosaurus roars | Missing | F2.3 | None. 3 very faint air sprites of 16×16 in the dust style (D340). Agent makes it (D330, D399). |
-| Drinking water drips | Water drips from the mouth after drinking | Missing | F2.3 | None. Agent makes it (D330). |
+| Roar spit particle | Small saliva droplets fly off the teeth, tongue and lips when a dinosaur roars, and thin strands snap between the teeth (D501) | Missing | F2.3 | None. Agent makes it (D330): droplets of 1 to 3 effect pixels and a thin strand. |
+| Roar breath rings and mist | Faint, uneven rings of air leave the mouth when a T. rex, Triceratops or Brachiosaurus roars, with faint mist in cold places (D399, D502) | Missing | F2.3 | None. 3 faint ring sprites and 4 faint puff sprites of 16×16, each a short flipbook, built from the dust sprites (D340). Agent makes it (D330). |
+| Drinking water drips | Water runs out of the mouth as thin strands after drinking, with a small ripple where it lands on water (D503) | Missing | F2.3 | None. Agent makes it (D330): a thin streak of 3 to 8 effect pixels and a 3-frame ripple. |
 | Blood drip particle | Blood drips while a carnivore or the Gallimimus eats meat | Missing | F2.3 | None. Agent makes it (D330). |
 | Bloody mouth overlay: Tyrannosaurus | Mouth turns red after eating meat | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
 | Bloody mouth overlay: Velociraptor | Same | Missing | F2.3 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |

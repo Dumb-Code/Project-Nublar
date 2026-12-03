@@ -3287,7 +3287,7 @@ The main results:
 
 ### 12.8 Archie's Dinosaurs and Astemir Re-Lib (2026-12-02)
 
-Full report: [Archie's Dinosaurs and Astemir Re-Lib](../reports/Archies%20Dinosaurs%20and%20Astemir%20Re-Lib%20for%20the%20plan.md).
+Full report: [Archie's Dinosaurs and Astemir Re-Lib](../reports/Archies%20Dinosaurs%20and%20Astemir%20Re-Lib%20for%20the%20plan.md). Reference guide for agents and artists: [Archie's Dinosaurs reference guide](../reports/Archies%20Dinosaurs%20reference%20guide%20for%20agents%20and%20artists.md).
 
 The research read Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988 (Fabric 1.21.1) as decompiled source. It also read the wiki, the mod pages and the showcase video. Two source audits compared each statement with the code.
 

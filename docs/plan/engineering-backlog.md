@@ -4164,7 +4164,7 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
 | Group | Effect | Trigger |
 | --- | --- | --- |
 | Mouth and body | Spit particles when roaring | roar clip event |
-| Mouth and body | Faint breath rings from the mouth on a large roar | roar clip event |
+| Mouth and body | Faint breath mist from the mouth on a large roar | roar clip event |
 | Mouth and body | Drinking water drips, and a small splash when the snout meets the water | the drink clip |
 | Mouth and body | Blood drips when eating meat | eat clip on meat or a carcass |
 | Mouth and body | Bloody mouth overlay | eat clip on meat or a carcass |
@@ -4201,24 +4201,32 @@ The code layers add to the clip pose each frame, in this order. No layer writes 
   - Ground impacts (D489): a footstep or a stomp shakes only a player who stands on the ground, or whose mount does. A player who jumps, falls or flies gets none. A roar shakes every player in range.
   - Footstep shape (D490): a footstep does not use the noise. It gives the view one short downward dip that settles in about 0.4 s, stronger for a heavier animal. Roars keep the noise. Start values: about 1° at the feet of a mid-size animal, and a straight-line fall-off with distance. This changes D324 for footsteps only.
   - Check in the playtest whether young animals shake the screen. Start value: adults only.
-- [ ] Roar breath rings (D399):
-  - During a large roar, faint rings of air leave the mouth and widen as they move away, so the roar shows as well as sounds.
+- [ ] Roar breath (D502): two effects, organic rings and mist.
+  - Rings (D399, changed by D502): during a large roar, faint rings of air leave the mouth and widen. They are organic: uneven, wobbling and broken, never clean circles, and larger than the first D399 values. Clean small rings read as a special attack.
+  - Mist (D502): faint, lumpy, uneven puffs also leave the mouth, as breath does in cold air. The mist does not fit every place, so it shows only where the foggy breath shows (cold biomes). The task plan can add more cases.
   - Species: T. rex, Triceratops and Brachiosaurus, the same three as screen shake.
-  - The roar clip event starts them at the jaw bone (D339). They spawn on the client tick, not per frame, so the count does not change with the frame rate.
-  - Art: 3 air sprites of 16×16, made by an agent (D330), very faint, in the D340 style.
-  - Start values, set in playtest: 2 rings per tick while the roar sounds, each puff lives 0.5 s, grows to 1 block and starts at about 12 % opacity.
+  - Each ring or puff starts small at the mouth opening, travels along the mouth line (D500) and slows, grows to about one head length of its animal, and fades. They come while the mouth is open, more when it is widest, at uneven intervals.
+  - They spawn on the client tick, not per frame, so the count does not change with the frame rate.
+  - Art: 3 faint ring sprites and 4 faint puff sprites of 16×16, each a short flipbook that breaks up with age, made by an agent (D330) from the dust sprites (D340). They can use partly transparent pixels.
+  - Start values from the approved mock-up (`docs/mockups/2026-12-02-vfx-mockups.html`, `tools/concept-render/vfx_mockups.py`), set in playtest: a ring every 3 to 6 ticks; a mist puff every 2 to 4 ticks, about 0.4 block at the start, about 3 blocks per second, a life of 1.0 to 1.5 s, about 18 % opacity at the start.
 - Effects run on the client from synced state and clip events. No server packet per effect.
 - [ ] Effects start at the body part (D339):
-  - Mouth effects start at the jaw or snout bone of the bone map. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
+  - Mouth effects start inside the mouth, between the upper and the lower jaw (D500). They never start at a jaw tip or at a bone pivot. Water effects start where a bone of the bone map crosses the water surface. The bone's speed sets the splash and ripple size.
   - GeckoLib 5 `RenderPassInfo#addBonePositionListener` gives the bone positions each frame, on 5.5.5 (Fabric) and 5.5.6 (NeoForge). The position is the bone's pivot.
-  - Per species, the effect bone is the existing bone whose pivot sits nearest the tip, for example a snout bone for the drink splash.
-  - Where that pivot is too far from the tip, species data gives an offset from the bone, so spit, breath and drips start at the jaw tip or the sole and not inside the head. No model change.
+  - Per species, species data holds the mouth points, measured on the posed model: a throat point inside the mouth, an opening point between the front teeth or beak tips, and the mouth line from the jaw hinge through the opening. For an effect outside the mouth, the effect bone is the existing bone whose pivot sits nearest the place, with an offset where the pivot is too far away. No model change.
+  - Saliva and venom start at the throat point or on the teeth, tongue and lips. Breath starts at the opening point and leaves along the mouth line. Water after a drink leaves along the mouth seam (D503).
   - An effect that must stay on a moving animal uses the vanilla entity-following emitter (`TrackingEmitter`). Check it on 26.2.
   - One listener object per animal, reused each frame. The renderer adds it only on frames where an effect can start: in water, eating or running. GeckoLib's own objects for it are the F2.2 exception (D343). Effects spawn on the client tick from the last frame's positions.
   - Within 32 blocks only, as the code layers.
 - [ ] Mouth and body particles, each from its trigger in the table: roar spit, drink drips and the snout splash, blood drips, plant bits, foggy breath, and the yawn, sneeze and snort effects.
-  - Drink drips, plant bits and ground chips bounce once and settle: a particle keeps 10 to 20 % of its speed after it hits a block, then slows quickly. Roar spit disappears when it hits something. Vanilla particles do not bounce, so the particle classes add it. Start values, set in playtest.
-- [ ] Dilophosaurus spit: the splash particles and the blob, drawn on the F2.6 projectile.
+  - Size: one effect pixel is the size of one pixel of the animal's own texture, or half that. Liquid pieces are a few such pixels, so they stay small against the head. Liquid sprites can use partly transparent pixels.
+  - Roar saliva (D501): single droplets are flung off the teeth, the tongue and the lips at uneven moments, more when the head and the jaw move hard and none when they are still. Each droplet starts with the speed of the place it leaves, plus a push in a scattered direction that carries it well clear of the mouth, and then falls. Sizes vary. It is never a jet from the throat and never an even rate. Start values from the approved mock-up: a push of 2 to 5 blocks per second inside a 60° cone around the mouth line; strands hold 0.4 to 0.8 s before they snap. Thin strands between upper and lower teeth stretch as the jaw opens, hold for a short time and then snap. Roar saliva disappears when it hits something.
+  - Water after a drink (D503): the water comes out of the mouth. It leaves along the seam where the upper beak or jaw meets the lower, at the front of the mouth only (start value: the front 40 % of the seam, measured from the beak or snout tip), never near the jaw hinge, runs over the lower lip and falls. Several thin strands show at once in the first half second. They thin out, and the last is gone after about 2.5 s. Lengths and moments are uneven. It is never one drop and never points under the jaw. On water each piece makes a small ripple and does not bounce.
+  - Blood drips, plant bits and ground chips bounce once on solid ground and settle: a particle keeps 10 to 20 % of its speed after it hits a block, then slows quickly. Vanilla particles do not bounce, so the particle classes add it. Start values, set in playtest.
+- [ ] Dilophosaurus spit: the splash particles and the blob, drawn on the F2.6 projectile (D504).
+  - The venom is black, thick and glossy, as in the 1993 film.
+  - In flight it is a small ragged glob, shaped from `spitparticles.png`, with a few flecks and short streaks that fall behind it. It is not a clean round ball. It flies in an arc.
+  - At the hit, a round splash: droplets thrown outward in all directions that arc and fall, and a flat splat that spreads. No pointed shapes. The splat stays on the target for a short time with thin strands that run down.
 - [ ] Air trails on arm and tail swipes, from attack clip events.
 - [ ] Splash rings and water ripples where a leg, the snout or the tail crosses the water surface.
 - [ ] Zzz particles and bubbles while an animal sleeps.
@@ -5373,6 +5381,7 @@ Connect `ThreatDisplay`:
 
 - It needs a target inside 10 blocks and 20 ticks of line of sight in a row.
 - The `spit` clip plays through the pose state. A server event at tick 20 of the 40-tick clip fires a projectile at 1.5 blocks per tick.
+  - Open (D505): in the `spit` clip the mouth is widest at tick 7 and nearly shut at tick 20. The clip is 1.92 s long, not 40 ticks. The projectile must leave an open mouth.
 - The aim rises by 0.2 × horizontal distance.
 - A hit does 4 damage and 600 ticks of blindness, plus a short Nausea, plus Poison with the poison gene (D499).
 - The projectile ignores the shooter's species except the target.
@@ -7722,7 +7731,7 @@ These rows come from a check of gamedev-cheatsheet.com, a list of 34 general gam
 | D336 | F2.1, F2.3 | Should the shipped clip files leave out keyed bones that never move? Each species has 20 to 60 such bones, they stop clips from layering, and the clip files total 12.4 MB | Answered 2026-11-03 (lead): "Approve all three" (D334 to D336). A clip tool removes them, and the clip test fails on a static keyed bone | Answered |
 | D337 | F2.3 | Should the body lean into turns? It needs no clip | Answered 2026-11-03 (lead): "Defer lean only". Not in Beta. After Beta, once the leg IK works on its own: a code layer rolls the body by turn rate times speed, through a damped spring, before the leg IK so the feet stay planted. The bipeds lean more than the Triceratops and Brachiosaurus | Answered |
 | D338 | F2.3, F2.0 | Should a tired animal pant? Today the F2.0 pant is a breath sound only | Answered 2026-11-03 (lead): "Approve, show part 2". The breathing sway gets faster and deeper below a third stamina, highest at 0 %, from the synced stamina value. The breath sound plays with it at 0 % | Answered |
-| D339 | F2.3 | Should effects start at the body part, not at the animal's position? | Answered 2026-11-03 (lead): "Approve, show part 2". Mouth effects start at the jaw or snout bone. Splashes and ripples start where a leg, the snout or the tail crosses the water, sized by that part's speed. A drinking snout makes a small splash. GeckoLib 5 gives the bone positions on both loaders | Answered |
+| D339 | F2.3 | Should effects start at the body part, not at the animal's position? | Answered 2026-11-03 (lead): "Approve, show part 2". Mouth effects start at the jaw or snout bone. Splashes and ripples start where a leg, the snout or the tail crosses the water, sized by that part's speed. A drinking snout makes a small splash. GeckoLib 5 gives the bone positions on both loaders. Changed by D500 on 2026-12-02: mouth effects start inside the mouth | Answered |
 | D340 | F2.3 | How does the dust trail look: vanilla block particles of the ground, or agent-made sprites (D330)? | Answered 2026-11-03 (lead): "we should have custom sprites that change color and range in opacity and size". Agent-made grey dust puff sprites, tinted by the block under each foot, each puff with its own size and opacity, more for larger and faster animals. Mock-up approved 2026-11-03 (lead, sixth draft): 4 frames of 16×16 in the style of campfire smoke, played by age, tinted 30 % paler than the block, the amount set in playtest. Concept renders 2026-11-03 (lead): smaller, lower puffs, thrown back behind the feet; starting values per species in F2.3 | Answered |
 
 ### D341 and later: animation resources research of 2026-11-03
@@ -7791,7 +7800,7 @@ These rows come from the Recrafted research (`reports/Recrafted visual and sound
 | D396 | F2.3, BH.1 | Screen shake has only an on/off switch. Vanilla has a Distortion Effects setting for players who get motion sick. Should the shake be multiplied by that setting, with `client.screen_shake` kept as the off switch? | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted | Answered |
 | D397 | F2.3 | The tail-lag spring has no rule for a teleport or the first tick in view, so a tail can whip across the body. Should the spring start at rest then, with a unit test? | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted | Answered |
 | D398 | F2.3 | Brachiosaurus dust puffs reach 2.2 blocks and can cover the screen of a player at its feet. Should a puff fade near the camera: full at 3 blocks, none at 1 block, as start values? | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted | Answered |
-| D399 | F2.3, Art list | A roar shows only spit and screen shake. Should the T. rex, Triceratops and Brachiosaurus roars also send faint air rings from the mouth? It needs 3 agent-made sprites (D330) and one particle type | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted | Answered |
+| D399 | F2.3, Art list | A roar shows only spit and screen shake. Should the T. rex, Triceratops and Brachiosaurus roars also send faint air rings from the mouth? It needs 3 agent-made sprites (D330) and one particle type | Answered 2026-11-11 (lead): "Accept all five". Accepted as drafted. Changed by D502 on 2026-12-02: the rings stay but are organic and larger, and mist joins them | Answered |
 
 ### D403 and later: AzureLib reference review of 2026-11-27
 
@@ -7946,6 +7955,19 @@ These rows come from the lead's answers to the research on the mod Archie's Dino
 | D498 | F2.0, F2.5, F2.6 | Does an animal react when the player breaks what it uses? | Answered 2026-12-02 (lead): its stress rises when the player breaks a feeder, a nest block or a tree it eats from inside its personal space. Parents defend a broken nest or egg at once | Answered |
 | D499 | F2.6, F2.7 | Do dinosaur attacks put status effects on the player? | Answered 2026-12-02 (lead): a big stomp and a close T. rex roar slow the player for about 2 s. Venom attacks use blindness, nausea and poison. The Dilophosaurus spit keeps 600 ticks of blindness, and water washes the spit and its effects off. The spit also gives a short nausea. Each status effect has its own server switch, on by default | Answered |
 
+### D500 and later: effect mock-up review of 2026-12-02
+
+These rows come from the lead's review of the effect mock-ups (`docs/mockups/2026-12-02-vfx-mockups.html`). Reference footage notes: `research_notes/Archies Dinosaurs and Astemir Re-Lib/`, notes 18 and 19.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D500 | F2.3 | Where does a mouth effect start? D339 puts it at the jaw or snout bone, which gave a start at the tip of the lower jaw | Answered 2026-12-02 (lead): inside the mouth, between the upper and the lower jaw. Each species gets mouth points measured on its posed model. This changes D339 for mouth effects | Answered |
+| D501 | F2.3, Art list | How does roar saliva look and behave? | Answered 2026-12-02 (lead): not a jet from the back of the mouth and not an even rate. Droplets are flung off the teeth, tongue and lips at uneven moments, small against the head | Answered |
+| D502 | F2.3, Art list | Do the D399 breath rings stay? | Answered 2026-12-02 (lead): no. The rings "look more like some kind of special attack fx", are not organic and are too small. The roar breath is organic mist, about a head length across. Second answer the same day: keep the mist, but it does not fit every place, and keep the roar rings too, made organic. The lead approved the mock-up look on 2026-12-02. Values are set in the playtest | Answered |
+| D503 | F2.3, Art list | How does water leave the mouth after a drink? | Answered 2026-12-02 (lead): it comes out from inside the mouth, not from points under the jaw, and it is not one drop | Answered |
+| D504 | F2.3, F2.6, Art list | How does the Dilophosaurus spit look? | Answered 2026-12-02 (lead): black. The glob with trailing flecks is good. The impact is a proper round splash, not pointed shapes | Answered |
+| D505 | F2.6 | The plan fires the spit at tick 20 of a 40-tick clip. In the `spit` clip the mouth is widest at tick 7, is nearly shut at tick 20, and the clip is 1.92 s long. When does the spit leave? | Tick 7, where the mouth is open. The intimidate display before the spit keeps the player's warning | Lead decision pending |
+
 ---
 
 ## Change log
@@ -8070,3 +8092,4 @@ These rows come from the lead's answers to the research on the mod Archie's Dino
 - **2026-12-02 (lead answers on deferred items):** D484 to D486. The Pteranodon moves to Release 1 as package R02e, with the dive splash; flight still waits for its clips (D392). The Mosasaurus package R02d gets the breach splash and decides live birth. Wounds come into Beta; their design is still open. F2.1 grows maximum health on a square-root curve. F4.1 adds a paleontologist dialogue screen, and F4.2 lets driven vehicles break leaves and vines (both draft designs, proposals). A standing herd stands when a threat comes toward it. Seven survey items stay out.
 - **2026-12-02 (Archie's Dinosaurs and Astemir Re-Lib research):** D487 to D499. F2.3: footsteps shake as one downward dip and only for a player on the ground, drips bounce, effects can start at an offset from a bone, an interrupted blend starts from the pose on screen, three GeckoLib checks, named clips for the D427 check. F2.4: a hungry animal warns. F2.5: parents defend a broken nest, and a tall-animal arrival check. F2.6: charge details, a go-there command, a catch-up sprint, feeder trust, a refused feed, status effects with switches, water washes the spit off, two targeting switches. F1.12: species milestones. Unassigned: riding for three species, a coloured light flash, animated in-hand models. BH.1: a Low preset stand-in check.
 - **2026-12-02 (wound decals design):** D485. F2.3 wounds: a bite, scratch or bruise decal where each hit lands, sized by the attacker, spread over the cubes it covers on visible skin only, and wrapped round a part that it is wider than. At most 8 wounds; they fade as the animal heals. A healed bite or scratch leaves a pale scar, permanent after a hit of 20 % or more of maximum health, else gone after 7 in-game days; at most 8 scars. Agents make placeholder wound and scar decals. The Dilophosaurus full-skin wound files stay out.
+- **2026-12-02 (effect mock-up review):** D500 to D505. F2.3: mouth effects start inside the mouth at measured mouth points, roar saliva is flung and uneven, the roar breath is organic rings plus mist in cold places, water after a drink leaves along the mouth seam, the Dilophosaurus spit is black with a round splash, and one effect pixel is at most one texture pixel. F2.6: the spit release tick is open (D505). Art list: Roar breath rings becomes Roar breath mist.

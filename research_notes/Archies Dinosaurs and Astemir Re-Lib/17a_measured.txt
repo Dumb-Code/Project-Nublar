@@ -1,0 +1,336 @@
+item.armor.equip_chorusoatl item.armor.equip_chain Chorusoatl armor jingles
+item.armor.equip_coralosaur item.armor.equip_leather Coralosaur armor rustles
+item.armor.equip_lush item.armor.equip_chain Lushsaur armor jingles
+item.armor.equip_obsidiceratops item.armor.equip_chain Obsidiceratops armor jingles
+item.armor.equip_sculksaur item.armor.equip_leather Sculksaur armor rustles
+item.armor.equip_therimoss item.armor.equip_leather Therimoss armor rustles
+item.armor.explosion 3.239 Sculksaur armor explodes
+item.armor.teleport entity.enderman.teleport Chorusoatl armor teleports
+item.chorus_scythe.attack 1.389,1.381 Scythe Attacks
+item.chorus_scythe.spin 0.832 Scythe Spins
+item.lushsaur_mace.attack entity.player.attack.sweep Mace Attacks
+item.lushsaur_mace.spin 1.632 Mace Spins
+item.scorching_horn 3.117 Scorching Horn Blows
+item.therimoss_claws.attack 1.320 Claws Attack
+mob.archie.aboveground_1 4.440 -
+mob.archie.aboveground_2 4.008 -
+mob.archie.accept 1.632 -
+mob.archie.chorusoatl_1 3.984 -
+mob.archie.chorusoatl_2 3.480 -
+mob.archie.coralosaur_1 3.696 -
+mob.archie.coralosaur_2 4.392 -
+mob.archie.deny 2.760 -
+mob.archie.dimensions_1 6.168 -
+mob.archie.dimensions_2 4.800 -
+mob.archie.friend 2.304 -
+mob.archie.intro 6.935 -
+mob.archie.lushsaur_1 5.280 -
+mob.archie.lushsaur_2 4.920 -
+mob.archie.obsidiceratops_1 4.704 -
+mob.archie.obsidiceratops_2 4.056 -
+mob.archie.sculk_raptor_1 3.552 -
+mob.archie.sculk_raptor_2 4.320 -
+mob.archie.sculksaur_1 4.944 -
+mob.archie.sculksaur_2 4.920 -
+mob.archie.therimoss_1 6.696 -
+mob.archie.therimoss_2 4.944 -
+mob.archie.underground_1 6.312 -
+mob.archie.underground_2 5.616 -
+mob.chorusoatl.bite 1.512 Chorusoatl Attacks
+mob.chorusoatl.death_air 3.500 Chorusoatl Dies
+mob.chorusoatl.death_air_ground 1.375 Chorusoatl Lands
+mob.chorusoatl.death_falling 2.000 Chorusoatl Falls
+mob.chorusoatl.death_ground 1.875 Chorusoatl Dies
+mob.chorusoatl.flap_down 0.600,0.600 Chorusoatl Flaps Wings
+mob.chorusoatl.flap_up 0.600,0.600 Chorusoatl Flaps Wings
+mob.chorusoatl.glide 4.536,4.440 Chorusoatl Glides
+mob.chorusoatl.hurt 0.335,0.491,0.336 Chorusoatl Hurts
+mob.chorusoatl.idle 1.536,1.008,2.496 Chorusoatl Grumbles
+mob.chorusoatl.land 0.936 Chorusoatl Lands
+mob.chorusoatl.scream 5.064 Chorusoatl Screams
+mob.chorusoatl.spit 1.248 Chorusoatl Spits
+mob.chorusoatl.step_heavy 0.312,0.312 subtitles.block.generic.footsteps
+mob.chorusoatl.step_light 0.360,0.360 subtitles.block.generic.footsteps
+mob.chorusoatl.stomp 1.944 Chorusoatl Stomps
+mob.chorusoatl.tame 2.304,3.402 Chorusoatl Purrs
+mob.chorusoatl.up 1.728 Chorusoatl Emerges
+mob.coralosaur.bite 2.606 Coralosaur Bites
+mob.coralosaur.bury 5.212 Coralosaur Buries
+mob.coralosaur.death 2.606 Coralosaur Dies
+mob.coralosaur.hurt 1.324,1.076,1.074 Coralosaur Hurts
+mob.coralosaur.idle 4.573,4.438,3.625 Coralosaur Snarls
+mob.coralosaur.sleep 2.606 Coralosaur Sleeps
+mob.coralosaur.wake 10.424 Coralosaur Awakens
+mob.dino.egg.breaks entity.turtle.egg_break Dino Egg breaks
+mob.dino.egg.cracks entity.turtle.egg_crack Dino Egg cracks
+mob.dino.egg.hatches entity.turtle.egg_hatch Dino Egg hatches
+mob.dino.egg.lay entity.turtle.lay_egg Dino lays Egg
+mob.dino.egg.pickup entity.item.pickup Dino Egg plops
+mob.dino.equip entity.horse.armor Dino equips
+mob.lushsaur.attack1 0.528 Lushsaur Attacks
+mob.lushsaur.attack2 0.696 Lushsaur Attacks
+mob.lushsaur.attack3 1.248 Lushsaur Attacks
+mob.lushsaur.attack4 1.320 Lushsaur Attacks
+mob.lushsaur.death 2.688 Lushsaur Dies
+mob.lushsaur.down 2.616 Lushsaur Hides
+mob.lushsaur.ear_ringing 6.048 Your Ears Ring
+mob.lushsaur.eat 4.056 Lushsaur Eats
+mob.lushsaur.hurt 1.320,1.320,1.320 Lushsaur Hurts
+mob.lushsaur.idle 3.816,1.176,1.680,2.088,0.936 Lushsaur Grumbles
+mob.lushsaur.rest 4.056 Lushsaur Sleeps
+mob.lushsaur.roar 2.064 Lushsaur Roars
+mob.lushsaur.run_attack 1.056 Lushsaur Charges
+mob.lushsaur.shear entity.sheep.shear Lushsaur is sheared
+mob.lushsaur.step 0.480,0.648,0.600,0.552 subtitles.block.generic.footsteps
+mob.lushsaur.stomp_explosion entity.generic.explode Lushsaur Stomps
+mob.lushsaur.up 2.472 Lushsaur Emerges
+mob.obsidiceratops.agro 3.360 Obsidiceratops Roars
+mob.obsidiceratops.attack 1.680,1.776 Obsidiceratops Attacks
+mob.obsidiceratops.charge_agro 0.864 Obsidiceratops Charges
+mob.obsidiceratops.charge_attack 1.008 Obsidiceratops Rams
+mob.obsidiceratops.death 2.784 Obsidiceratops Dies
+mob.obsidiceratops.drink 2.880,7.056 Obsidiceratops Drinks
+mob.obsidiceratops.eat 7.176 Obsidiceratops Eats
+mob.obsidiceratops.egg.scorch item.firecharge.use Obsidiceratops egg scorches
+mob.obsidiceratops.feed_lava entity.cow.milk Obsidiceratops gets fed lava
+mob.obsidiceratops.harvest_lava entity.cow.milk Obsidiceratops's lava gets harvested
+mob.obsidiceratops.hurt 0.648,0.648,0.600 Obsidiceratops Hurts
+mob.obsidiceratops.idle 3.048,2.808,2.928,2.688 Obsidiceratops Grunts
+mob.obsidiceratops.run 1.008 Obsidiceratops Runs
+mob.obsidiceratops.step 0.432,0.504,0.432,0.600 subtitles.block.generic.footsteps
+mob.obsidiceratops.walk 2.232 Obsidiceratops Walks
+mob.sculkraptor.bite_attack 1.073 Sculkraptor Attacks
+mob.sculkraptor.death 1.785 Sculkraptor Dies
+mob.sculkraptor.hurt 0.375,0.479,0.367 Sculkraptor Hurts
+mob.sculkraptor.idle 1.381,0.875,1.848 Sculkraptor Snarls
+mob.sculkraptor.nest.egg entity.chicken.egg Sculkraptor Nest gets harvested
+mob.sculkraptor.ranged_attack 1.833,0.625 Sculkraptor Shoots
+mob.sculkraptor.scream 2.000 Sculkraptor Explodes
+mob.sculkraptor.sculk_projectile 0.744 Sculkraptor Spits
+mob.sculkraptor.sculk_tracker 2.064,2.064 Sculk Tracker Resonates
+mob.sculkraptor.sniff 2.979 Sculkraptor Sniffs
+mob.sculkraptor.step 0.336,0.288,0.336 subtitles.block.generic.footsteps
+mob.sculkraptor.tendril_clicks entity.warden.tendril_clicks Sculkraptor's tendrils click
+mob.sculksaur.attack 1.392 Sculksaur Attacks
+mob.sculksaur.charge_bite 1.392 Sculksaur Bites
+mob.sculksaur.death 6.552 Sculksaur Dies
+mob.sculksaur.explosion 7.632 Sculksaur Explodes
+mob.sculksaur.hurt 0.648,0.816 Sculksaur Hurts
+mob.sculksaur.idle 1.320,1.044,3.528 Sculksaur Snarls
+mob.sculksaur.roar 5.568 Sculksaur Roars
+mob.sculksaur.sniff 6.960 Sculksaur Sniffs
+mob.sculksaur.spawn 5.220 Sculksaur Spawns
+mob.sculksaur.step 0.672,0.528,0.720,0.792 subtitles.block.generic.footsteps
+mob.sculksaur.tail_attack 2.184 Sculksaur Swings Its Tail
+mob.sculksaur.tendril_clicks entity.warden.tendril_clicks Sculksaur's tendrils click
+mob.sculksaur.wart_pop block.slime_block.break Sculksaur wart pops
+mob.therimoss.beak 3.419 Therimoss Stomps
+mob.therimoss.block.land block.gravel.break Block collides
+mob.therimoss.block.throw block.gravel.break Block gets thrown
+mob.therimoss.climb_down 0.750 Therimoss Climbs Down
+mob.therimoss.climb_up 0.750 Therimoss Climbs Up
+mob.therimoss.death 2.632 Therimoss Dies
+mob.therimoss.eat 5.363 Therimoss Eats
+mob.therimoss.fall 0.993 Therimoss Falls
+mob.therimoss.hurt 1.267,1.267 Therimoss Hurts
+mob.therimoss.idle 3.997,1.267,2.632,2.632 Therimoss Grumbles
+mob.therimoss.land 1.476 Therimoss Lands
+mob.therimoss.land_bigger 1.454 Therimoss Lands
+mob.therimoss.melee 2.632 Therimoss Attacks
+mob.therimoss.step 0.356,0.350,0.324,0.302 subtitles.block.generic.footsteps
+mob.therimoss.throw 2.562 Therimoss Throws Dirt
+FORMAT
+(1, 32000) 171 
+unmapped mob/sculkraptor/run (0.53490625, 1, 32000)
+unmapped mob/sculkraptor/walk (0.78178125, 1, 32000)
+PNG
+gui/back.png 16 16 10
+gui/coralo.png 256 256 10
+gui/dino.png 256 256 8
+gui/guidebook/arrows/off.png 576 320 11
+gui/guidebook/arrows/on.png 576 320 10
+gui/guidebook/background.png 576 320 30
+gui/guidebook/badges/background.png 576 320 16
+gui/guidebook/badges/info.png 576 320 638
+gui/guidebook/badges/stamps/off.png 576 320 18
+gui/guidebook/badges/stamps/on.png 576 320 102
+gui/guidebook/categories/chorusoatl/background.png 576 320 27
+gui/guidebook/categories/chorusoatl/images/1.png 576 320 140
+gui/guidebook/categories/chorusoatl/images/2.png 576 320 43
+gui/guidebook/categories/chorusoatl/infos/1.png 576 320 78
+gui/guidebook/categories/chorusoatl/infos/2.png 576 320 88
+gui/guidebook/categories/chorusoatl/infos/3.png 576 320 21
+gui/guidebook/categories/chorusoatl/markers/off.png 576 320 8
+gui/guidebook/categories/chorusoatl/markers/on.png 576 320 8
+gui/guidebook/categories/chorusoatl/popups/1.png 576 320 118
+gui/guidebook/categories/chorusoatl/popups/2.png 576 320 465
+gui/guidebook/categories/chorusoatl/popups/3.png 576 320 94
+gui/guidebook/categories/chorusoatl/popups/4.png 576 320 148
+gui/guidebook/categories/coralosaur/background.png 576 320 53
+gui/guidebook/categories/coralosaur/images/1.png 576 320 54
+gui/guidebook/categories/coralosaur/images/2.png 576 320 86
+gui/guidebook/categories/coralosaur/infos/1.png 576 320 64
+gui/guidebook/categories/coralosaur/infos/2.png 576 320 59
+gui/guidebook/categories/coralosaur/infos/3.png 576 320 31
+gui/guidebook/categories/coralosaur/markers/off.png 576 320 8
+gui/guidebook/categories/coralosaur/markers/on.png 576 320 8
+gui/guidebook/categories/coralosaur/popups/1.png 576 320 179
+gui/guidebook/categories/coralosaur/popups/2.png 576 320 2773
+gui/guidebook/categories/coralosaur/popups/3.png 576 320 194
+gui/guidebook/categories/coralosaur/popups/4.png 576 320 211
+gui/guidebook/categories/credits/background.png 576 320 16
+gui/guidebook/categories/credits/infos/1.png 576 320 18
+gui/guidebook/categories/introduction/background.png 576 320 16
+gui/guidebook/categories/introduction/infos/1.png 576 320 170
+gui/guidebook/categories/introduction/infos/2.png 576 320 86
+gui/guidebook/categories/lushsaur/background.png 576 320 37
+gui/guidebook/categories/lushsaur/images/1.png 576 320 217
+gui/guidebook/categories/lushsaur/images/2.png 576 320 34
+gui/guidebook/categories/lushsaur/infos/1.png 576 320 83
+gui/guidebook/categories/lushsaur/infos/2.png 576 320 85
+gui/guidebook/categories/lushsaur/infos/3.png 576 320 15
+gui/guidebook/categories/lushsaur/markers/off.png 576 320 8
+gui/guidebook/categories/lushsaur/markers/on.png 576 320 9
+gui/guidebook/categories/lushsaur/popups/1.png 576 320 313
+gui/guidebook/categories/lushsaur/popups/2.png 576 320 872
+gui/guidebook/categories/lushsaur/popups/3.png 576 320 105
+gui/guidebook/categories/lushsaur/popups/4.png 576 320 114
+gui/guidebook/categories/obsidiceratops/background.png 576 320 41
+gui/guidebook/categories/obsidiceratops/images/1.png 576 320 271
+gui/guidebook/categories/obsidiceratops/images/2.png 576 320 70
+gui/guidebook/categories/obsidiceratops/infos/1.png 576 320 59
+gui/guidebook/categories/obsidiceratops/infos/2.png 576 320 108
+gui/guidebook/categories/obsidiceratops/infos/3.png 576 320 14
+gui/guidebook/categories/obsidiceratops/markers/off.png 576 320 8
+gui/guidebook/categories/obsidiceratops/markers/on.png 576 320 9
+gui/guidebook/categories/obsidiceratops/popups/1.png 576 320 133
+gui/guidebook/categories/obsidiceratops/popups/2.png 576 320 1011
+gui/guidebook/categories/obsidiceratops/popups/3.png 576 320 131
+gui/guidebook/categories/obsidiceratops/popups/4.png 576 320 174
+gui/guidebook/categories/sculkraptor/background.png 576 320 37
+gui/guidebook/categories/sculkraptor/images/1.png 576 320 63
+gui/guidebook/categories/sculkraptor/infos/1.png 576 320 69
+gui/guidebook/categories/sculkraptor/infos/2.png 576 320 410
+gui/guidebook/categories/sculkraptor/infos/3.png 576 320 25
+gui/guidebook/categories/sculkraptor/markers/off.png 576 320 8
+gui/guidebook/categories/sculkraptor/markers/on.png 576 320 8
+gui/guidebook/categories/sculkraptor/popups/1.png 576 320 434
+gui/guidebook/categories/sculksaur/background.png 576 320 37
+gui/guidebook/categories/sculksaur/images/1.png 576 320 141
+gui/guidebook/categories/sculksaur/images/2.png 576 320 32
+gui/guidebook/categories/sculksaur/infos/1.png 576 320 68
+gui/guidebook/categories/sculksaur/infos/2.png 576 320 21
+gui/guidebook/categories/sculksaur/markers/off.png 576 320 8
+gui/guidebook/categories/sculksaur/markers/on.png 576 320 8
+gui/guidebook/categories/sculksaur/popups/1.png 576 320 105
+gui/guidebook/categories/sculksaur/popups/2.png 576 320 38
+gui/guidebook/categories/sculksaur/popups/3.png 576 320 128
+gui/guidebook/categories/therimoss/background.png 576 320 27
+gui/guidebook/categories/therimoss/images/1.png 576 320 212
+gui/guidebook/categories/therimoss/images/2.png 576 320 86
+gui/guidebook/categories/therimoss/infos/1.png 576 320 61
+gui/guidebook/categories/therimoss/infos/2.png 576 320 52
+gui/guidebook/categories/therimoss/infos/3.png 576 320 22
+gui/guidebook/categories/therimoss/markers/off.png 576 320 10
+gui/guidebook/categories/therimoss/markers/on.png 576 320 9
+gui/guidebook/categories/therimoss/popups/1.png 576 320 575
+gui/guidebook/categories/therimoss/popups/2.png 576 320 864
+gui/guidebook/categories/therimoss/popups/3.png 576 320 88
+gui/guidebook/categories/therimoss/popups/4.png 576 320 122
+gui/guidebook/markers/off.png 576 320 133
+gui/guidebook/markers/on.png 576 320 128
+gui/guidebook/recipe_viewer.png 128 64 9
+gui/locked_slot.png 16 16 23
+gui/scorching_horn.png 256 256 5
+gui/talk.png 256 256 10
+gui/therimoss.png 256 256 8
+item/amber.png 16 16 16
+item/amber_chain.png 16 16 5
+item/amber_lamp.png 16 16 15
+item/chorus_fossil.png 16 16 14
+item/chorus_scythe.png 16 16 19
+item/chorusoatl_boots.png 16 16 15
+item/chorusoatl_chestplate.png 16 16 17
+item/chorusoatl_egg.png 16 16 14
+item/chorusoatl_helmet.png 16 16 16
+item/chorusoatl_leggings.png 16 16 13
+item/chorusoatl_spawn_egg.png 16 16 12
+item/coral_rib.png 16 16 8
+item/coral_stew.png 16 16 28
+item/coralosaur_boots.png 16 16 18
+item/coralosaur_chestplate.png 16 16 20
+item/coralosaur_helmet.png 16 16 25
+item/coralosaur_leggings.png 16 16 18
+item/coralosaur_spawn_egg.png 16 16 25
+item/guidebook.png 16 16 22
+item/lush_core.png 16 16 16
+item/lush_mace.png 16 16 16
+item/lushsaur_boots.png 16 16 11
+item/lushsaur_chestplate.png 16 16 17
+item/lushsaur_egg.png 16 16 15
+item/lushsaur_helmet.png 16 16 16
+item/lushsaur_leggings.png 16 16 20
+item/lushsaur_spawn_egg.png 16 16 14
+item/model/chorus_scythe.png 128 128 24
+item/model/lushsaur_mace.png 64 32 13
+item/mossy_claw.png 16 16 8
+item/obsidian_horn.png 16 16 7
+item/obsidiceratops_boots.png 16 16 13
+item/obsidiceratops_chestplate.png 16 16 25
+item/obsidiceratops_egg.png 16 16 13
+item/obsidiceratops_helmet.png 16 16 14
+item/obsidiceratops_leggings.png 16 16 13
+item/obsidiceratops_spawn_egg.png 16 16 14
+item/ooze_tipped_arrow.png 16 16 13
+item/raptor_talon.png 16 16 9
+item/rib_bow.png 16 16 28
+item/rib_bow_pulling_0.png 16 16 33
+item/rib_bow_pulling_1.png 16 16 33
+item/rib_bow_pulling_2.png 16 16 32
+item/rib_bow_standby.png 16 16 28
+item/scorching_horn.png 16 16 20
+item/sculk_bow.png 16 16 14
+item/sculk_toxin.png 16 16 8
+item/sculkraptor_egg.png 16 16 13
+item/sculkraptor_spawn_egg.png 16 16 12
+item/sculksaur_boots.png 16 16 10
+item/sculksaur_chestplate.png 16 16 16
+item/sculksaur_helmet.png 16 16 13
+item/sculksaur_leggings.png 16 16 7
+item/sculksaur_spawn_egg.png 16 16 13
+item/theri_claw_copper.png 16 16 25
+item/theri_claw_diamond.png 16 16 25
+item/theri_claw_gold.png 16 16 25
+item/theri_claw_iron.png 16 16 25
+item/theri_claw_netherite.png 16 16 25
+item/therimoss_boots.png 16 16 13
+item/therimoss_chestplate.png 16 16 17
+item/therimoss_egg.png 16 16 13
+item/therimoss_helmet.png 16 16 17
+item/therimoss_leggings.png 16 16 15
+item/therimoss_leggins.png 16 16 15
+item/therimoss_spawn_egg.png 16 16 15
+block/amber_bricks.png 16 16 11
+block/amber_chain.png 16 16 6
+block/amber_lantern.png 32 256 17
+block/amber_ore.png 16 16 15
+block/burning_totem.png 64 64 13
+block/carved_amber.png 16 16 13
+block/chorusoatl_egg.png 32 32 14
+block/cracked_amber_bricks.png 16 16 11
+block/echo_totem.png 64 64 13
+block/fearful_totem.png 64 64 12
+block/lush_totem.png 64 64 14
+block/lushsaur_egg.png 64 64 13
+block/obsidiceratops_egg.png 32 32 12
+block/polished_amber.png 16 16 12
+block/raw_amber_block.png 16 16 9
+block/sculkraptor_egg.png 16 16 16
+block/soaring_totem.png 64 64 12
+block/therimoss_egg.png 32 32 13
+block/tidal_totem.png 64 64 12
+block/tropic_totem.png 64 64 14
+mob_effect/dazed.png 18 18 52
+mob_effect/fall_negation.png 18 18 13
+mob_effect/hunger_reduction.png 18 18 8
+mob_effect/tracked.png 18 18 36
