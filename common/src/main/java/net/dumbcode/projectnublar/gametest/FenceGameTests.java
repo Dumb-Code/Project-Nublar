@@ -43,7 +43,9 @@ public final class FenceGameTests {
     /** Longer than a full far post lasts on its own charge: 350 FE at 10 FE per tick. */
     private static final int AFTER_CUT_TICKS = 40;
 
-    private FenceGameTests() {}
+    private FenceGameTests() {
+        throw new AssertionError("No instances");
+    }
 
     /**
      * A fed fence keeps its far post powered when one wire cell of the bottom row goes, because the

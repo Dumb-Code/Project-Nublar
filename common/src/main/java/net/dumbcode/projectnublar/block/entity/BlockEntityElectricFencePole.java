@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.LineUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -24,6 +25,7 @@ import com.geckolib.animatable.GeoBlockEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -219,11 +221,13 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
      */
     private void distributePowerToConnectedPoles(int columnHeight) {
         Set<BlockEntityElectricFencePole> poles = new LinkedHashSet<>();
+        BlockPos.MutableBlockPos columnPos = this.getBlockPos().mutable();
         for (int row = 0; row < columnHeight; row++) {
-            if (this.level.getBlockEntity(this.getBlockPos().above(row))
+            if (this.level.getBlockEntity(columnPos)
                     instanceof BlockEntityElectricFencePole columnBlock) {
                 addPolesOfCompleteRuns(columnBlock, poles);
             }
+            columnPos.move(Direction.UP);
         }
 
         if (poles.isEmpty()) {
@@ -247,25 +251,34 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
 
     /**
      * Adds the base poles at both ends of each complete run of {@code columnBlock}, except this
-     * pole.
+     * pole. A run whose ends add no new pole is not checked, because the check walks every cell of
+     * the run: on an intact fence only the first bottom-row run is walked.
      */
     private void addPolesOfCompleteRuns(BlockEntityElectricFencePole columnBlock,
             Set<BlockEntityElectricFencePole> poles) {
         for (Connection connection : columnBlock.getConnections()) {
-            if (!FencePowerService.isRunComplete(this.level, connection)) {
-                continue;
-            }
             BlockEntityElectricFencePole fromPole =
                     FencePowerService.getBasePole(this.level, connection.getFrom());
             BlockEntityElectricFencePole toPole =
                     FencePowerService.getBasePole(this.level, connection.getTo());
-            if (fromPole != null && fromPole != this) {
+            boolean addsFrom = isNewPole(fromPole, poles);
+            boolean addsTo = isNewPole(toPole, poles);
+            if ((!addsFrom && !addsTo)
+                    || !FencePowerService.isRunComplete(this.level, connection)) {
+                continue;
+            }
+            if (addsFrom) {
                 poles.add(fromPole);
             }
-            if (toPole != null && toPole != this) {
+            if (addsTo) {
                 poles.add(toPole);
             }
         }
+    }
+
+    private boolean isNewPole(@Nullable BlockEntityElectricFencePole pole,
+            Set<BlockEntityElectricFencePole> poles) {
+        return pole != null && pole != this && !poles.contains(pole);
     }
 
     /**
