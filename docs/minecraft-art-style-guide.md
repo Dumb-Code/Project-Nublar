@@ -139,13 +139,14 @@ Read these before you design, draw, place or brief an effect:
 
 ### 10.3 Where an effect starts
 
-- **Mouth effects** (saliva, breath, venom, water after a drink, and blood drips and plant bits while eating) start inside the mouth, between the upper and the lower jaw. On these models the mouth is the gap between the `jawUpper*` bones and the `jawLower*` bones, hinged at the back, with `throat*` bones behind. The Triceratops mouth front is its beak: `beakUpper*` and `beakLower*`. A mouth effect never starts at a jaw tip or at a bone pivot. [decision D500]
+- **Mouth effects** (saliva, breath, venom, water after a drink, blood drips and plant bits while eating, and the yawn) start inside the mouth, between the upper and the lower jaw. On these models the mouth is the gap between the `jawUpper*` bones and the `jawLower*` bones, hinged at the back, with `throat*` bones behind. The Triceratops mouth front is its beak: `beakUpper*` and `beakLower*`. A mouth effect never starts at a jaw tip or at a bone pivot. [decision D500]
   - Each species gets three mouth points, measured on its posed model and kept in the species data: the throat point inside the mouth, the opening point between the front teeth or the beak tips, and the mouth line from the jaw hinge through the opening. [decision D500]
   - Saliva and venom: at the throat point, or on the teeth, tongue and lips.
   - Breath: at the opening point, and leaves along the mouth line.
   - Water after a drink: along the seam between the upper and the lower beak or jaw, at the front of the mouth only. Never at the back near the jaw hinge, and never from points under the jaw. [decision D503]
 - **Feet:** each dust puff and each footprint starts at the foot that landed. [decision D409]
 - **Water:** splashes and ripples start where a leg, the snout or the tail crosses the water surface. A fast part makes a bigger splash. [decision D339]
+- **Nostrils:** a sneeze and a snort start at the nostrils. [decision D514]
 - **Other effects:** at the bone nearest the place, with an offset where its pivot is too far away. No model change. [decision D500]
 - **Direction:** dust is thrown back behind the foot and stays low. A fast animal may drag some dust forward where that looks right. [decision D340]
   - For other effects, choose the direction by what drives them: kicked and ground effects lag behind the animal, and breath, drips, Zzz and blood move with it. This is a default, not a ruling: the lead said "motion can follow forward if it makes sense". [unsourced]
@@ -302,7 +303,6 @@ These looks were rejected. Do not propose them again: [decision 2026-10-27 to 20
 ## 14. Gaps
 
 - The measured sample is small. Measure more vanilla files before you rely on a number for tools, food, metal items, ores, particles or entity textures. The script is `build/codex-art-trial/i-vanilla-style-measurements/measure.py` (trial output, not in git).
-- Yawn and sneeze effects: the plan does not say whether they start inside the mouth (D500) or at the nostrils. Ask the lead before you place them.
 - No source and no measurement for: tool direction, block edge borders, ore shape rules, particle size and fade, vanilla button states, how vanilla paints eye layers, liquids.
 
 ## Sources
