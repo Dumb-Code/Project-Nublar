@@ -27,7 +27,7 @@
     {"package": "F1.1", "label": "PF", "path": "docs/superpowers/plans/2026-12-02-0.0.27-playtest-fixes.md", "default": "To do",
      "ranges": [{"from": 1, "to": 10, "status": "Done"}]},
     {"package": "F1.11", "label": "T", "path": "docs/superpowers/plans/2026-12-02-f1.11-lab-power.md", "default": "To do",
-     "ranges": []},
+     "ranges": [{"from": 1, "to": 2, "status": "Done"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
