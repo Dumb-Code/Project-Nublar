@@ -73,7 +73,10 @@ import org.jetbrains.annotations.Nullable;
  * gives one out only when it has {@code outsideExtract}; both only on the faces of its
  * {@code sideMask}. The faces are world faces, the same for every facing of the machine. The
  * energy buffer ({@link #getEnergyStorage}) takes energy from outside and gives none out. The
- * tank is the subclass's ({@link #machineTank}).
+ * tank is the subclass's ({@link #machineTank}). An unfinished machine ({@link #isAssembled}
+ * false) takes nothing from outside: {@link #canPlaceItem}, which every item insert asks, refuses
+ * every item, and the buffer and the tank that outside code gets ({@link #getFluidTank}) take no
+ * energy and no fluid. What its rules let out still goes out.
  * <p>
  * <b>Work loop.</b> The machine's jobs are its {@link MachineTask}s ({@link #createTasks}). The
  * server ticks the master ({@link #serverTick}): it checks the rules (each task's
@@ -81,7 +84,7 @@ import org.jetbrains.annotations.Nullable;
  * the placed parts, a power event ({@link #markRulesDirty}) or a data reload, and it returns at
  * once when nothing is dirty, no task runs and no sync or look change is pending, so an idle
  * machine costs a few field reads per tick. Only a finished machine runs a task: an unfinished
- * one takes items and energy from outside but does no work. While a task runs, each tick takes
+ * one does no work. While a task runs, each tick takes
  * {@link #powerDraw} from the buffer and advances every running task by one tick; a tick that the
  * buffer cannot pay advances nothing. The machine starts to work at its first paid tick and stops
  * when no task can run, or when it has had {@link #POWER_STALL_GRACE_TICKS} unpaid ticks in a
@@ -244,6 +247,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private final ItemStack[] shownStacks;
     /** The fault smoke puffs still to come; server only. */
     private final FaultSmoke faultSmoke = new FaultSmoke();
+    /** The tank that outside code gets ({@link #getFluidTank}); null until the first call. */
+    private @Nullable FluidTank outsideTank;
     private NonNullList<ItemStack> items;
     /** The tasks, made at the first {@link #tasks()} call; null until then. */
     private @Nullable List<MachineTask> tasks;
@@ -343,17 +348,19 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Returns true when the slot's layout entry lets the item in ({@link SlotEntry#canInsert}):
-     * the role is not extract only and the entry's {@code accepts} test passes. Hoppers and the
-     * loaders' item wrappers ask this for every insert; a player's slot asks the same entry
-     * ({@link MachineSlot#mayPlace}).
+     * Returns true when the machine is finished ({@link #isAssembled}) and the slot's layout
+     * entry lets the item in ({@link SlotEntry#canInsert}): the role is not extract only and the
+     * entry's {@code accepts} test passes. Hoppers and the loaders' item wrappers ask this for
+     * every insert, directly or through {@link #canPlaceItemThroughFace}, so an unfinished
+     * machine takes no item from outside. A player's slot asks the entry only
+     * ({@link MachineSlot#mayPlace}); its menu opens on a finished machine only.
      *
      * @return false for a slot outside the layout
      */
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         SlotEntry entry = entry(slot);
-        return entry != null && entry.canInsert(stack);
+        return entry != null && isAssembled() && entry.canInsert(stack);
     }
 
     /**
@@ -397,24 +404,35 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Returns the energy buffer: {@code energyCapacityFe} of the definition, which outside code
-     * can fill up to its size in one go and cannot drain. A fill marks the chunk for saving, so
-     * the stored energy is saved.
+     * can fill up to its size in one go while the machine is finished ({@link #isAssembled}),
+     * and cannot drain. A fill marks the chunk for saving, so the stored energy is saved.
      */
     @Override
     public final EnergyStorage getEnergyStorage() {
         return this.energy;
     }
 
-    /** Returns the machine's tank ({@link #machineTank}); null when the machine has none. */
+    /**
+     * Returns the machine's tank ({@link #machineTank}) as outside code sees it: the same object
+     * at each call, which takes no fluid while the machine is not finished ({@link #isAssembled})
+     * and passes every other call to the tank. It is made at the first call, as the subclass's
+     * tank does not exist while this class's constructor runs.
+     *
+     * @return the tank; null when the machine has none
+     */
     @Override
     public final @Nullable FluidTank getFluidTank() {
-        return machineTank();
+        if (this.outsideTank == null) {
+            FluidTank tank = machineTank();
+            this.outsideTank = tank == null ? null : new OutsideTank(this, tank);
+        }
+        return this.outsideTank;
     }
 
     /**
      * Returns the machine's fluid tank, which outside code reaches through any cell of the
-     * machine. The subclass that has a tank returns the same object at each call, saves it in
-     * {@link #saveMachine} and loads it in {@link #loadMachine}.
+     * machine, through {@link #getFluidTank}. The subclass that has a tank returns the same object
+     * at each call, saves it in {@link #saveMachine} and loads it in {@link #loadMachine}.
      *
      * @return the tank; null, the default, for a machine with no tank
      */
@@ -1531,12 +1549,18 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * The energy buffer: as big as the definition says, filled from outside up to its size at
-     * once, never drained from outside; the work loop takes energy with {@code setEnergy}. A
-     * change goes to {@link #energyChanged}.
+     * once while the machine is finished, never drained from outside; the work loop takes energy
+     * with {@code setEnergy}. A change goes to {@link #energyChanged}.
      */
     private final class MachineEnergyStorage extends DefaultEnergyStorage {
         MachineEnergyStorage(int capacity) {
             super(capacity, capacity, 0);
+        }
+
+        /** Returns false while the machine is not finished; {@code fill} asks this first. */
+        @Override
+        public boolean canFill() {
+            return isAssembled() && super.canFill();
         }
 
         @Override

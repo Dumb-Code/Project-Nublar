@@ -302,6 +302,12 @@ public final class GameTestInit {
                 () -> MachineStateGameTests::aReloadWakesAnIdleMachineOnce);
         TEST_FUNCTIONS.register("abaseonlymachinedoesnowork",
                 () -> MachineStateGameTests::aBaseOnlyMachineDoesNoWork);
+        TEST_FUNCTIONS.register("abaseonlymachinetakesnoitems",
+                () -> MachineStateGameTests::aBaseOnlyMachineTakesNoItems);
+        TEST_FUNCTIONS.register("abaseonlymachinetakesnoenergy",
+                () -> MachineStateGameTests::aBaseOnlyMachineTakesNoEnergy);
+        TEST_FUNCTIONS.register("abaseonlymachinetakesnofluid",
+                () -> MachineStateGameTests::aBaseOnlyMachineTakesNoFluid);
         TEST_FUNCTIONS.register("amachinewithnopowerstaysdark",
                 () -> MachineStateGameTests::aMachineWithNoPowerStaysDark);
         TEST_FUNCTIONS.register("astalledmachineshowsnopower",

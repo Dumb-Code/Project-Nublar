@@ -144,9 +144,9 @@ public final class MachineFrameworkGameTests {
     /** The ticks that {@code hopperCannotPushIntoTheOutputOrPullTheChip} gives its hoppers. */
     private static final int HOPPER_REFUSAL_TICKS = 40;
     /** The energy that the tests offer through the loader's energy lookup, in FE. */
-    private static final int LOOKUP_OFFER_FE = 100;
+    static final int LOOKUP_OFFER_FE = 100;
     /** The water that the tests fill through a part, in mB. */
-    private static final int FLUID_FILL_MB = 500;
+    static final int FLUID_FILL_MB = 500;
     /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
     private static final String FABRIC = "Fabric";
     /** The ticks that the power tests watch a machine that does not work. */
@@ -827,9 +827,7 @@ public final class MachineFrameworkGameTests {
         TestMachineBlockEntity machine = assemble(helper, master);
         int lookupAccepted = Services.PLATFORM.insertEnergy(helper.getLevel(),
                 helper.absolutePos(upper), Direction.EAST, LOOKUP_OFFER_FE, true);
-        boolean lookupBridged = !FABRIC.equals(Services.PLATFORM.getPlatformName())
-                || NublarConfig.teamRebornEnergyBridge();
-        if (lookupBridged) {
+        if (energyLookupBridged()) {
             helper.assertValueEqual(lookupAccepted, LOOKUP_OFFER_FE,
                     "FE that the loader lookup at the upper cell accepted of " + LOOKUP_OFFER_FE);
         }
@@ -1503,6 +1501,16 @@ public final class MachineFrameworkGameTests {
                                 <= TestMachine.ENERGY_CAPACITY_FE,
                 "the base draw " + draw + " FE per tick leaves the power tests nothing to check");
         return draw;
+    }
+
+    /**
+     * Returns true when the loader's energy lookup ({@code IPlatformHelper.insertEnergy}) reaches
+     * Nublar blocks: always on NeoForge, and on Fabric while
+     * {@code power.team_reborn_energy_bridge} is on.
+     */
+    static boolean energyLookupBridged() {
+        return !FABRIC.equals(Services.PLATFORM.getPlatformName())
+                || NublarConfig.teamRebornEnergyBridge();
     }
 
     /** Returns a copy of the machine, saved and loaded as a chunk does; it is in no level. */

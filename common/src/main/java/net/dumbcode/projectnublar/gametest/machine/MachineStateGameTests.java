@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.FLOOR_Y;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.FLUID_FILL_MB;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.LOOKUP_OFFER_FE;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assemble;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertAnimated;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertDrops;
@@ -10,16 +12,22 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertParts;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertProgress;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertSounds;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.assertStack;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.baseDraw;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.energyLookupBridged;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.fillInput;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.machineAt;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeBase;
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.placeHopper;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.savedAndLoaded;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.topItem;
 import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.use;
 
+import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineLookupCache;
+import net.dumbcode.projectnublar.machine.MachinePartBlockEntity;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,11 +43,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 
 /**
  * GameTests of a framework machine's state where it changes with no use of the machine: a load of
- * its chunk, a data reload, an unfinished build and a power outage. They run on the two-part
+ * its chunk, a data reload, an unfinished build (it does no work and takes nothing from outside)
+ * and a power outage. They run on the two-part
  * test machine with the helpers of {@link MachineFrameworkGameTests}. Every test uses the herd
  * arena template and {@code minecraft:default}, except {@code areloadwakesanidlemachineonce},
  * which has an empty environment of its own because a reload empties every lookup cache, also
@@ -51,9 +62,11 @@ import net.minecraft.world.phys.AABB;
  * <p>
  * <b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for
  * {@code acellgonewhilethemasterwasunloadedbreaksthemachine}, which ends a few ticks after the
- * load, and {@code amachinewithacellabovetheworldisremoved}, which ends at the master's first
- * tick; 60 for {@code areloadwakesanidlemachineonce} (5 + 20 + 20 ticks) and
- * {@code abaseonlymachinedoesnowork} (40 ticks and the first working tick); 100 for
+ * load, {@code amachinewithacellabovetheworldisremoved}, which ends at the master's first
+ * tick, and {@code abaseonlymachinetakesnoenergy} and {@code abaseonlymachinetakesnofluid}, which
+ * check in their first tick; 60 for {@code areloadwakesanidlemachineonce} (5 + 20 + 20 ticks) and
+ * {@code abaseonlymachinedoesnowork} (40 ticks and the first working tick); 80 for
+ * {@code abaseonlymachinetakesnoitems} (40 ticks and about 10 for the hoppers); 100 for
  * {@code aloadedmachineplaysnoedgeagain} (about 22 + 40 ticks) and
  * {@code astalledmachineshowsnopower} (about 22 + 5 ticks); 120 for
  * {@code amachinewithnopowerstaysdark} (100 + 5 ticks).
@@ -65,8 +78,10 @@ public final class MachineStateGameTests {
     private static final int LOOKUP_WATCH_TICKS = 20;
     /** The ticks that a machine gets to make its first rules check and send its syncs. */
     private static final int SETTLE_TICKS = 5;
-    /** The ticks that an unfinished machine is watched for work. */
+    /** The ticks that an unfinished machine is watched for work, or for items from hoppers. */
     private static final int UNFINISHED_WATCH_TICKS = 40;
+    /** The cobblestone in each hopper that points into an unfinished machine. */
+    private static final int HOPPER_COBBLESTONE = 2;
     /** The ticks without power after which a fed machine must still be dark (lead, 2026-12-01). */
     private static final int DARK_WATCH_TICKS = 100;
     /** The ticks before a test removes a cell: the master's first tick has checked its cells. */
@@ -177,9 +192,9 @@ public final class MachineStateGameTests {
 
     /**
      * An unfinished machine does no work (lead, 2026-12-01). A machine with only its base, one
-     * cobblestone in slot 0 (as a hopper puts it in) and a full buffer makes no progress, is not
-     * active and keeps its energy for 40 ticks. A top then goes on, and the machine starts to
-     * work with no other change.
+     * cobblestone put straight into slot 0 and a full buffer makes no progress, is not active and
+     * keeps its energy for 40 ticks. A top then goes on, and the machine starts to work with no
+     * other change.
      */
     public static void aBaseOnlyMachineDoesNoWork(GameTestHelper helper) {
         BlockPos master = new BlockPos(3, FLOOR_Y, 3);
@@ -203,6 +218,116 @@ public final class MachineStateGameTests {
                                 && machine.tasks().getFirst().progressTicks() > 0,
                         "the finished machine did not start"))
                 .thenSucceed();
+    }
+
+    /**
+     * An unfinished machine takes no item from outside (lead, 2026-12-02). A machine has only its
+     * base. A hopper with 2 cobblestone points into the master's south face (the vanilla
+     * container path), and one with 2 cobblestone into the upper cell's east face (the loader's
+     * item lookup). 40 ticks later slot 0 is empty, each hopper keeps its 2, and the master's
+     * {@code canPlaceItem}, which a Fabric item lookup with no face asks, refuses cobblestone.
+     * A top then goes on: {@code canPlaceItem} takes cobblestone, and slot 0 soon holds all 4.
+     */
+    public static void aBaseOnlyMachineTakesNoItems(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        TestMachineBlockEntity machine = machineAt(helper, master);
+        HopperBlockEntity masterHopper = placeHopper(helper, master.south(), Direction.NORTH);
+        masterHopper.setItem(0, new ItemStack(Items.COBBLESTONE, HOPPER_COBBLESTONE));
+        HopperBlockEntity partHopper = placeHopper(helper, master.above().east(), Direction.WEST);
+        partHopper.setItem(0, new ItemStack(Items.COBBLESTONE, HOPPER_COBBLESTONE));
+        ItemStack cobblestone = new ItemStack(Items.COBBLESTONE);
+
+        helper.startSequence()
+                .thenExecuteAfter(UNFINISHED_WATCH_TICKS, () -> {
+                    helper.assertTrue(machine.getItem(TestMachine.SLOT_INPUT).isEmpty(),
+                            "a hopper put " + machine.getItem(TestMachine.SLOT_INPUT)
+                                    + " into the base-only machine");
+                    helper.assertValueEqual(masterHopper.countItem(Items.COBBLESTONE),
+                            HOPPER_COBBLESTONE, "cobblestone left in the hopper at the master");
+                    helper.assertValueEqual(partHopper.countItem(Items.COBBLESTONE),
+                            HOPPER_COBBLESTONE, "cobblestone left in the hopper at the upper cell");
+                    helper.assertTrue(!machine.canPlaceItem(TestMachine.SLOT_INPUT, cobblestone),
+                            "the base-only machine's canPlaceItem takes cobblestone");
+                    addTop(helper, master);
+                    helper.assertTrue(machine.canPlaceItem(TestMachine.SLOT_INPUT, cobblestone),
+                            "the finished machine's canPlaceItem refuses cobblestone");
+                })
+                .thenWaitUntil(() -> assertStack(helper, machine.getItem(TestMachine.SLOT_INPUT),
+                        Items.COBBLESTONE, 2 * HOPPER_COBBLESTONE,
+                        "slot 0 of the finished machine"))
+                .thenSucceed();
+    }
+
+    /**
+     * An unfinished machine takes no energy from outside (lead, 2026-12-02). A machine has only
+     * its base. 100 FE offered through the loader's energy lookup at the upper cell
+     * ({@code IPlatformHelper.insertEnergy}, a cable's path) and straight to the buffer that the
+     * upper cell and the master hand out (the path of a Nublar generator) are refused, and the
+     * buffer holds 0 FE. A top then goes on: the upper cell's buffer takes the 100 FE, and the
+     * loader lookup takes 100 FE more where it reaches Nublar blocks (NeoForge, and Fabric while
+     * {@code power.team_reborn_energy_bridge} is on).
+     */
+    public static void aBaseOnlyMachineTakesNoEnergy(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos upper = master.above();
+        placeBase(helper, master);
+        TestMachineBlockEntity machine = machineAt(helper, master);
+        MachinePartBlockEntity part = helper.getBlockEntity(upper, MachinePartBlockEntity.class);
+
+        helper.assertValueEqual(offerThroughLookup(helper, upper), 0,
+                "FE that the loader lookup at the upper cell of a base-only machine accepted");
+        helper.assertValueEqual(part.getEnergyStorage().fill(LOOKUP_OFFER_FE, false), 0,
+                "FE that the upper cell's buffer of a base-only machine accepted");
+        helper.assertValueEqual(machine.getEnergyStorage().fill(LOOKUP_OFFER_FE, false), 0,
+                "FE that the master's buffer of a base-only machine accepted");
+        assertEnergy(helper, machine, 0, "of the base-only machine");
+
+        addTop(helper, master);
+        helper.assertValueEqual(part.getEnergyStorage().fill(LOOKUP_OFFER_FE, false),
+                LOOKUP_OFFER_FE,
+                "FE that the upper cell's buffer of the finished machine accepted");
+        int stored = LOOKUP_OFFER_FE;
+        if (energyLookupBridged()) {
+            helper.assertValueEqual(offerThroughLookup(helper, upper), LOOKUP_OFFER_FE,
+                    "FE that the loader lookup at the upper cell of the finished machine accepted");
+            stored += LOOKUP_OFFER_FE;
+        }
+        assertEnergy(helper, machine, stored, "of the finished machine");
+        helper.succeed();
+    }
+
+    /**
+     * An unfinished machine takes no fluid from outside (lead, 2026-12-02). A machine has only
+     * its base. 500 mB of water filled through the tank that the upper cell and the master hand
+     * out, which the loaders' fluid lookups fill, are refused, and the tank holds 0 mB. A top
+     * then goes on: the upper cell's tank takes the 500 mB, and they are in the master's tank.
+     */
+    public static void aBaseOnlyMachineTakesNoFluid(GameTestHelper helper) {
+        BlockPos master = new BlockPos(3, FLOOR_Y, 3);
+        placeBase(helper, master);
+        TestMachineBlockEntity machine = machineAt(helper, master);
+        FluidTank partTank =
+                helper.getBlockEntity(master.above(), MachinePartBlockEntity.class).getFluidTank();
+        FluidTank masterTank = machine.getFluidTank();
+        helper.assertTrue(partTank != null && masterTank != null,
+                "the test machine offers no tank: upper cell " + partTank + ", master "
+                        + masterTank);
+
+        helper.assertValueEqual(partTank.fill(0, Fluids.WATER, FLUID_FILL_MB, false), 0,
+                "mB of water that the upper cell's tank of a base-only machine accepted");
+        helper.assertValueEqual(masterTank.fill(0, Fluids.WATER, FLUID_FILL_MB, false), 0,
+                "mB of water that the master's tank of a base-only machine accepted");
+        helper.assertValueEqual(masterTank.getAmount(0), 0,
+                "mB of water in the base-only machine's tank");
+
+        addTop(helper, master);
+        helper.assertValueEqual(partTank.fill(0, Fluids.WATER, FLUID_FILL_MB, false),
+                FLUID_FILL_MB, "mB of water that the upper cell's tank of the finished machine"
+                        + " accepted");
+        helper.assertValueEqual(masterTank.getAmount(0), FLUID_FILL_MB,
+                "mB of water in the finished machine's tank");
+        helper.succeed();
     }
 
     /**
@@ -294,5 +419,24 @@ public final class MachineStateGameTests {
         TestMachineBlockEntity copy = savedAndLoaded(helper, machine);
         helper.getLevel().setBlockEntity(copy);
         return copy;
+    }
+
+    /** Puts the top on a base-only machine through a survival player's use on its upper cell. */
+    private static void addTop(GameTestHelper helper, BlockPos master) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(topItem()));
+        use(helper, player, master.above(), Direction.NORTH);
+        assertParts(helper, master, 3);
+    }
+
+    /**
+     * Offers {@code LOOKUP_OFFER_FE} through the loader's energy lookup at the east face of
+     * {@code cell} and moves what the block accepts.
+     *
+     * @return the energy that the block accepted
+     */
+    private static int offerThroughLookup(GameTestHelper helper, BlockPos cell) {
+        return Services.PLATFORM.insertEnergy(helper.getLevel(), helper.absolutePos(cell),
+                Direction.EAST, LOOKUP_OFFER_FE, false);
     }
 }
