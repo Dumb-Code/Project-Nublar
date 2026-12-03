@@ -1,12 +1,12 @@
 # Archie's Dinosaurs and Astemir Re-Lib: what goes into the plan
 
-Date: 2026-12-02. Status: D487 to D499 are in the plan and on the shared pages. D500 to D505, from the effect mock-up review, are drafted and not committed. D505 is open.
+Date: 2026-12-02. Status: D487 to D505 are answered, in the plan and on the shared pages.
 
 Studied: the mod Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988 (both jars, decompiled), the mod's wiki and pages, and its showcase video. File names with line numbers below point into the two mods' source. Detail is in `research_notes/Archies Dinosaurs and Astemir Re-Lib/`. The reference numbers for makers are in `reports/Archies Dinosaurs reference guide for agents and artists.md`.
 
 ## 1. Summary
 
-- **34 items go into the plan:** 19 game decisions (D487 to D505, one still open), 7 improvements that need no decision, and 8 small checks for tasks that already exist.
+- **34 items go into the plan:** 19 game decisions (D487 to D505), 7 improvements that need no decision, and 8 small checks for tasks that already exist.
 - **Most of what these mods do well was already in Nublar's plan**, often in a stronger form: leg IK, tail lag, head look, hit markers, screen shake, path limits, pack alarm.
 - **Their game loop does not carry over.** It is find, fight, tame, ride and craft armour, led by a trader companion. Nublar stays fossil, DNA, egg, paddock. What carries over is small: taming details, commands, feedback effects.
 - **The "territory system" is world generation**, not animal behaviour (`Territory.java:26-38`). Nublar's rule of no home territory (D165, D166) stands.
@@ -36,7 +36,7 @@ Studied: the mod Archie's Dinosaurs 1.0.8 and its library Astemir Re-Lib 1.2.988
 | D502 | **The roar breath is organic rings plus mist.** The D399 rings stay but become uneven, wobbling and larger, about a head length across; clean small rings read as a special attack. Faint mist joins them where it fits, in cold places. | F2.3, Art list | A bull elk's breath in cold air: a wisp that grows to a head length and fades (guide 2f). Archie's uses rings (`LushsaurEffects.java:66-68`) |
 | D503 | **Water after a drink comes out of the mouth**, along the seam between the jaws, as several thin strands that thin out in about 2.5 s. Not one drop and not points under the jaw. | F2.3, Art list | Prehistoric Planet and Jurassic World Evolution 3 drinking shots (guide 2f) |
 | D504 | **The Dilophosaurus spit is black.** A small ragged glob with trailing flecks flies in an arc and lands as a round splash; a splat stays on the target a short time. | F2.3, F2.6, Art list | Jurassic Park (1993) and ARK (guide 2f); the glob shape comes from the mod's own `spitparticles.png` |
-| D505 | **Open: when the spit leaves.** The plan fires it at tick 20. In the clip the mouth is widest at tick 7 and nearly shut at tick 20. Default: tick 7. | F2.6 | Measured on the posed model (`build/concept-render/vfx/placement-dilophosaurus.png`) |
+| D505 | **The spit leaves at tick 7 of the clip**, where the mouth is widest. The plan had tick 20, where the mouth is nearly shut. | F2.6 | Measured on the posed model (`build/concept-render/vfx/placement-dilophosaurus.png`) |
 
 ### 2.2 Improvements that need no decision
 
