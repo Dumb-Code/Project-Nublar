@@ -142,7 +142,7 @@ Saving and syncing layer colours (a separate fix, needed before colours matter i
 | 2 | Base | Match the lead's reference composite: the base texture is drawn fully opaque at the bottom. |
 | 3 | RenderType | Translucent. Also add an in-game switch to compare it with cutout, so the lead can see and measure the difference. |
 | 4 | While baking | Bake the untinted skins when resources load, so nothing waits during play. Tinted skins bake on demand. |
-| 5 | Cache size | 32 skins (about 160 MB of video memory) by default, configurable. |
+| 5 | Cache size | 32 skins (about 128 MB of video memory) by default, configurable. |
 | 6 | Distance | A distance setting (default 48 blocks) in the config file and in the video settings. |
 | 7 | Saved colours | Fix saving and syncing of layer colours as a separate task; each colour set then bakes its own skin. |
 
