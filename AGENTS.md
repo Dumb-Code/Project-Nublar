@@ -11,6 +11,13 @@ These are the lead's rules. They win over any task text.
 - Gameplay changes are only the ones the task plan names.
 - Never write code, a test or a question for an animation clip that does not exist.
 - Java: follow `docs/java-best-practices.md`.
+- Art, GUI and effects: before you make, place, brief or review a sprite, texture, mask, GUI piece or effect, read these.
+  - `docs/minecraft-art-style-guide.md`: the style rules and the pass/fail checks. Section 11 is GUI, section 10 is effects. Each section names the plan sections, decisions and mock-ups to read next.
+  - The approved looks: `docs/mockups/` and `build/concept/<package>/`. An approved mock-up is the design. Build it; do not design it again.
+  - The lead's earlier picks for the piece: its Art list row (`docs/plan/art-list.md`), `build/codex-art-trial/`, `build/art/` and `build/concept/`. A pick is built, not redrawn.
+  - `.claude/rules/art-assets.md`, `gui.md` and `animations.md`: which art an agent may make. Read them only; the rule on `.claude/` above still holds.
+  - The `landing-page-design` and `design-to-motion` skills are for web pages. Never use them for a screen or an effect in the game.
+  - Never judge or audit art that the artists made. Never make significant new art (models, item and block textures, new screen art) unless the task names it.
 - Use the graph in `graphify-out/` before you search the code.
 - Before you write against a game or loader class, field or method, check that it exists in 26.2 through the minecraft-modding MCP server. Its answers are hints: the compiler decides. To list members or read source, pass `allowDecompile: true`.
 - Quick build: `./gradlew build -x runGameTest --offline`. Full build, with the Fabric GameTests: `./gradlew build --offline`. NeoForge GameTests: `./gradlew :neoforge:runGameTestServer --offline`. Gradle needs JDK 25 or later.
