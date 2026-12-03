@@ -106,8 +106,11 @@ public class MachinePartBlock extends BaseEntityBlock {
                 this.shapes.turnedCellOffset(state.getValue(FACING), state.getValue(CELL)));
     }
 
-    /** Returns true when the state's cell index is inside its machine's footprint. */
-    boolean isInFootprint(BlockState state) {
+    /**
+     * Returns true when the state's cell index is inside its machine's footprint; only then may a
+     * caller ask for {@link #masterPos}.
+     */
+    public boolean isInFootprint(BlockState state) {
         return state.getValue(CELL) < this.definition.cellCount();
     }
 

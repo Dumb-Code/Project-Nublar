@@ -9,11 +9,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -21,6 +23,7 @@ import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -37,16 +40,21 @@ import org.jetbrains.annotations.Nullable;
  * the levels before the GameTests in each server tick. So a test checks a change one or two ticks
  * after it makes it.
  *
- * <p>{@code twentyconduitsinonetickmakeonerebuild} and {@code sixtyidleconduitsrunnotick} count the
- * rebuild passes of the level's one manager, which every test of a batch shares. Each runs in an
- * empty environment of its own, so its batch holds no other test. The others share {@code
- * minecraft:default}.
+ * <p>The level's one manager also handles members of other tests: the runner keeps the structures
+ * of the earlier batches and lets their chunks go when each batch ends, so those chunks unload
+ * during later tests and their members' hooks make rebuild passes. So a test counts only its own
+ * network's work: the network object that it watches stays the same object with the same {@link
+ * PowerNetwork#membershipVersion()}. A pass that rebuilds the network makes a new object; a pass
+ * that joins anything to it raises the version. {@code twentyconduitsinonetickmakeonerebuild} also
+ * reads the manager's pass count one tick after its change: the game ticks the level, and so the
+ * manager, once between two GameTest ticks, so that count rises by exactly one pass.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for the tests
- * whose checks end within 5 ticks; 140 for {@code sixtyidleconduitsrunnotick} (2 + 100 ticks); 100
+ * whose checks end within 6 ticks; 140 for {@code sixtyidleconduitsrunnotick} (2 + 100 ticks); 100
  * for {@code abrokenmemberleavesitsnetwork} (2 ticks, then up to one heartbeat of 60 ticks and one
  * more tick); 300 for {@code anetworkneverloadsachunk} (the far chunks load in a few ticks, then 2
- * + 61 ticks).
+ * + 61 ticks) and for {@code areloadedchunkrejoinsitsnetworkinonepass} (a far chunk loads, unloads
+ * and loads again, a few ticks each).
  */
 public final class PowerNetworkGameTests {
     /** The arena floor is template y=0; blocks stand at y=1. */
@@ -86,6 +94,9 @@ public final class PowerNetworkGameTests {
 
     /** The local z of the run in the far chunk. */
     private static final int CHUNK_MIDDLE = 8;
+
+    /** Conduits in the run of {@code areloadedchunkrejoinsitsnetworkinonepass}. */
+    private static final int RELOAD_RUN_LENGTH = 3;
 
     private PowerNetworkGameTests() {
         throw new AssertionError("No instances");
@@ -197,33 +208,46 @@ public final class PowerNetworkGameTests {
     }
 
     /**
-     * Twenty conduits placed in one tick make one network of twenty in one rebuild pass: {@code
-     * rebuildPasses()} rises by exactly 1. It runs in an environment of its own.
+     * Twenty conduits placed in one tick make one network of twenty in one rebuild pass: one tick
+     * later {@code rebuildPasses()} has risen by exactly 1 and the network holds all twenty, and no
+     * later pass rebuilds it or joins anything to it.
      */
     public static void twentyConduitsInOneTickMakeOneRebuild(GameTestHelper helper) {
         BlockPos start = new BlockPos(2, FLOOR_Y, 2);
         PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
         int passesBefore = manager.rebuildPasses();
         placeRun(helper, start, IDLE_ROW_LENGTH);
+        PowerNetwork[] built = new PowerNetwork[1];
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        JOIN_TICKS + 1,
+                        1,
                         () -> {
-                            assertNetwork(helper, start, IDLE_ROW_LENGTH);
+                            built[0] = assertNetwork(helper, start, IDLE_ROW_LENGTH);
                             helper.assertValueEqual(
                                     manager.rebuildPasses(),
                                     passesBefore + 1,
-                                    "rebuild passes after twenty conduits placed in one tick, from "
+                                    "rebuild passes one tick after twenty conduits were placed in"
+                                            + " one tick, from "
                                             + passesBefore);
                         })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () ->
+                                assertSameNetwork(
+                                        helper,
+                                        start,
+                                        built[0],
+                                        IDLE_ROW_LENGTH,
+                                        0,
+                                        "two ticks after the pass"))
                 .thenSucceed();
     }
 
     /**
      * Sixty conduits that change nothing cost the manager nothing: the conduit's block entity type
-     * has no ticker, and over 100 ticks neither {@code sumsComputed()} nor {@code rebuildPasses()}
-     * rises. It runs in an environment of its own.
+     * has no ticker, and over 100 ticks no pass rebuilds their network or joins anything to it (the
+     * same network object, the same membership version), and {@code sumsComputed()} does not rise.
      */
     public static void sixtyIdleConduitsRunNoTick(GameTestHelper helper) {
         BlockPos start = new BlockPos(2, FLOOR_Y, 2);
@@ -231,14 +255,15 @@ public final class PowerNetworkGameTests {
             placeRun(helper, start.south(row), IDLE_ROW_LENGTH);
         }
         PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
-        int[] passesBefore = new int[1];
+        PowerNetwork[] idle = new PowerNetwork[1];
+        int[] versionBefore = new int[1];
         long[] sumsBefore = new long[1];
 
         helper.startSequence()
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
-                            assertNetwork(helper, start, IDLE_ROWS * IDLE_ROW_LENGTH);
+                            idle[0] = assertNetwork(helper, start, IDLE_ROWS * IDLE_ROW_LENGTH);
                             helper.assertTrue(
                                     helper.getBlockState(start)
                                                     .getTicker(
@@ -247,16 +272,19 @@ public final class PowerNetworkGameTests {
                                                                     .get())
                                             == null,
                                     "the conduit's block entity type has a ticker");
-                            passesBefore[0] = manager.rebuildPasses();
+                            versionBefore[0] = idle[0].membershipVersion();
                             sumsBefore[0] = manager.sumsComputed();
                         })
                 .thenExecuteFor(
                         IDLE_WATCH_TICKS,
                         () -> {
-                            helper.assertValueEqual(
-                                    manager.rebuildPasses(),
-                                    passesBefore[0],
-                                    "rebuild passes while sixty conduits stay idle");
+                            assertSameNetwork(
+                                    helper,
+                                    start,
+                                    idle[0],
+                                    IDLE_ROWS * IDLE_ROW_LENGTH,
+                                    versionBefore[0],
+                                    "while sixty conduits stay idle");
                             helper.assertValueEqual(
                                     manager.sumsComputed(),
                                     sumsBefore[0],
@@ -342,9 +370,10 @@ public final class PowerNetworkGameTests {
      * A conduit run that ends at the edge of a chunk that is not loaded makes an open network and
      * loads nothing. The test force-loads a chunk far from the test; the run lies in the last ring
      * of full chunks around it, and its east arm points into the next chunk, which is not loaded.
-     * The run is placed with no neighbour update, so no block read loads a chunk. That chunk stays
-     * unloaded after the manager's pass and after the network's next heartbeat, and the network is
-     * open. The test removes the run and the force at the end.
+     * The run is placed with no neighbour update, so no block read loads a chunk. At every tick
+     * from before the run to the network's next heartbeat, that chunk has never been a full chunk
+     * (see {@link #assertNeverFull}), and the network is open after the pass and after the
+     * heartbeat. The test removes the run and the force at the end.
      */
     public static void aNetworkNeverLoadsAChunk(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -352,7 +381,7 @@ public final class PowerNetworkGameTests {
         int forcedX = SectionPos.blockToSectionCoord(origin.getX() + FAR_BLOCKS);
         int chunkZ = SectionPos.blockToSectionCoord(origin.getZ());
         int runChunkX = forcedX + LOADED_RING;
-        int awayChunkX = runChunkX + 1;
+        ChunkPos away = new ChunkPos(runChunkX + 1, chunkZ);
         BlockPos east =
                 new BlockPos(
                         SectionPos.sectionToBlockCoord(runChunkX) + CHUNK_EAST_EDGE,
@@ -367,25 +396,131 @@ public final class PowerNetworkGameTests {
                                 level.getChunkSource().getChunkNow(runChunkX, chunkZ) != null,
                                 "the chunk of the run has not loaded yet"))
                 .thenExecute(() -> {
-                    assertNotLoaded(helper, level, awayChunkX, chunkZ, east, "before the run");
+                    assertNeverFull(helper, level, away, "before the run");
                     placeEdgeRun(level, east);
                 })
+                .thenExecuteFor(
+                        JOIN_TICKS, () -> assertNeverFull(helper, level, away, "during the pass"))
+                .thenExecute(() ->
+                        assertOpenNetwork(
+                                helper, manager.networkOf(east), "after the manager's pass"))
+                .thenExecuteFor(
+                        PowerNetworkManager.HEARTBEAT_TICKS + 1,
+                        () -> assertNeverFull(helper, level, away, "until a heartbeat"))
+                .thenExecute(() -> {
+                    assertOpenNetwork(helper, manager.networkOf(east), "after a heartbeat");
+                    assertNeverFull(helper, level, away, "after a heartbeat");
+                    removeEdgeRun(level, east);
+                    level.setChunkForced(forcedX, chunkZ, false);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A feeder placed next to a lone generator becomes an endpoint of the generator's network, and
+     * leaves it when it is broken. A feeder has no power hook of its own: the generator notes the
+     * change next to it.
+     */
+    public static void aFeederNextToAGeneratorJoinsAndLeavesItsNetwork(GameTestHelper helper) {
+        BlockPos generator = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos feeder = generator.east();
+        helper.setBlock(generator, BlockInit.COAL_GENERATOR.get());
+
+        helper.startSequence()
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
-                            assertOpenNetwork(
-                                    helper, manager.networkOf(east), "after the manager's pass");
-                            assertNotLoaded(
-                                    helper, level, awayChunkX, chunkZ, east, "after the pass");
+                            helper.assertValueEqual(
+                                    assertNetwork(helper, generator, 1).endpointCount(),
+                                    0,
+                                    "endpoints of the lone generator's network");
+                            helper.setBlock(feeder, BlockInit.CARNIVORE_FEEDER_ONE.get());
                         })
                 .thenExecuteAfter(
-                        PowerNetworkManager.HEARTBEAT_TICKS + 1,
+                        JOIN_TICKS,
                         () -> {
-                            assertOpenNetwork(helper, manager.networkOf(east), "after a heartbeat");
-                            assertNotLoaded(
-                                    helper, level, awayChunkX, chunkZ, east, "after a heartbeat");
-                            removeEdgeRun(level, east);
-                            level.setChunkForced(forcedX, chunkZ, false);
+                            assertEndpoint(
+                                    helper,
+                                    assertNetwork(helper, generator, 1),
+                                    feeder,
+                                    "the placed feeder");
+                            helper.setBlock(feeder, Blocks.AIR);
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            PowerNetwork after = assertNetwork(helper, generator, 1);
+                            helper.assertFalse(
+                                    after.hasEndpoint(helper.absolutePos(feeder)),
+                                    "the broken feeder at "
+                                            + feeder
+                                            + " is still an endpoint of network "
+                                            + after.id());
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Members in a chunk that unloads leave their network, and when the chunk loads again they
+     * rejoin in one pass. Their load hooks run while the chunk loads, before it is in the level,
+     * and only note their positions; the manager floods once at its next tick: the first network it
+     * shows holds all three conduits and the consumer, and no later pass rebuilds it or joins
+     * anything to it. The test force-loads a chunk far south of the test, builds the run there,
+     * lets the chunk unload and loads it again. It removes the run and the force at the end.
+     */
+    public static void aReloadedChunkRejoinsItsNetworkInOnePass(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(0, FLOOR_Y, 0));
+        ChunkPos far =
+                new ChunkPos(
+                        SectionPos.blockToSectionCoord(origin.getX()),
+                        SectionPos.blockToSectionCoord(origin.getZ() + FAR_BLOCKS));
+        BlockPos west =
+                new BlockPos(
+                        far.getBlockX(CHUNK_MIDDLE - 2),
+                        origin.getY(),
+                        far.getBlockZ(CHUNK_MIDDLE));
+        BlockPos consumer = west.east(RELOAD_RUN_LENGTH);
+        PowerNetworkManager manager = PowerNetworkManager.get(level);
+        PowerNetwork[] rejoined = new PowerNetwork[1];
+        level.setChunkForced(far.x(), far.z(), true);
+
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                level.getChunkSource().getChunkNow(far.x(), far.z()) != null,
+                                "the far chunk has not loaded yet"))
+                .thenExecute(() -> placeReloadRun(level, west))
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertReloadNetwork(
+                                    helper, manager.networkOf(west), consumer, "before the unload");
+                            level.setChunkForced(far.x(), far.z(), false);
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                manager.networkOf(west) == null,
+                                "the far chunk has not unloaded yet"))
+                .thenExecute(() -> level.setChunkForced(far.x(), far.z(), true))
+                .thenWaitUntil(() -> {
+                    rejoined[0] = manager.networkOf(west);
+                    helper.assertTrue(rejoined[0] != null, "the run has not rejoined yet");
+                })
+                .thenExecute(() ->
+                        assertReloadNetwork(helper, rejoined[0], consumer, "when it rejoined"))
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    manager.networkOf(west) == rejoined[0]
+                                            && rejoined[0].membershipVersion() == 0,
+                                    "a later pass changed the rejoined network: it is "
+                                            + describe(manager.networkOf(west))
+                                            + " with version "
+                                            + rejoined[0].membershipVersion());
+                            removeReloadRun(level, west);
+                            level.setChunkForced(far.x(), far.z(), false);
                         })
                 .thenSucceed();
     }
@@ -447,6 +582,26 @@ public final class PowerNetworkGameTests {
                 NO_NEIGHBOUR_FLAGS);
     }
 
+    /**
+     * Places the far run of {@code areloadedchunkrejoinsitsnetworkinonepass}: three conduits from
+     * {@code west} toward the east, then a consumer, with block updates.
+     */
+    private static void placeReloadRun(ServerLevel level, BlockPos west) {
+        for (int i = 0; i < RELOAD_RUN_LENGTH; i++) {
+            level.setBlockAndUpdate(
+                    west.east(i), BlockInit.POWER_CONDUIT.get().defaultBlockState());
+        }
+        level.setBlockAndUpdate(
+                west.east(RELOAD_RUN_LENGTH), PowerTestInit.CONSUMER.get().defaultBlockState());
+    }
+
+    /** Removes the conduits and the consumer of {@link #placeReloadRun}. */
+    private static void removeReloadRun(ServerLevel level, BlockPos west) {
+        for (int i = 0; i <= RELOAD_RUN_LENGTH; i++) {
+            level.setBlockAndUpdate(west.east(i), Blocks.AIR.defaultBlockState());
+        }
+    }
+
     /** Removes the three conduits of {@link #placeEdgeRun} and updates no neighbour. */
     private static void removeEdgeRun(ServerLevel level, BlockPos east) {
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -455,17 +610,69 @@ public final class PowerNetworkGameTests {
         }
     }
 
-    private static void assertNotLoaded(
-            GameTestHelper helper,
-            ServerLevel level,
-            int chunkX,
-            int chunkZ,
-            BlockPos east,
-            String when) {
+    /**
+     * Fails when the chunk {@code chunk} has been a full chunk while its holder lived. A chunk that
+     * reached the full status keeps it as its persisted status after its ticket drops, as long as
+     * the holder lives; the chunk next to the run keeps a holder at level 34, so a load of even one
+     * tick shows here. The chunk lies far from the world's other chunks, so nothing else made it
+     * full before.
+     */
+    private static void assertNeverFull(
+            GameTestHelper helper, ServerLevel level, ChunkPos chunk, String when) {
+        ChunkHolder holder =
+                level.getChunkSource().chunkMap.getUpdatingChunkIfPresent(chunk.pack());
+        ChunkStatus reached = holder == null ? null : holder.getPersistedStatus();
         helper.assertTrue(
-                level.getChunkSource().getChunkNow(chunkX, chunkZ) == null
-                        && !level.isLoaded(east.east()),
-                "the chunk " + chunkX + ", " + chunkZ + " east of the run is loaded " + when);
+                reached == null || !reached.isOrAfter(ChunkStatus.FULL),
+                "the chunk " + chunk + " east of the run has been a full chunk " + when);
+    }
+
+    /**
+     * Fails unless the conductor at {@code pos} is still on {@code expected}, with {@code
+     * conductors} conductors and the membership version {@code version}.
+     */
+    private static void assertSameNetwork(
+            GameTestHelper helper,
+            BlockPos pos,
+            PowerNetwork expected,
+            int conductors,
+            int version,
+            String when) {
+        PowerNetwork now = networkOf(helper, pos);
+        helper.assertTrue(
+                now == expected
+                        && expected.conductorCount() == conductors
+                        && expected.membershipVersion() == version,
+                "the conductor at "
+                        + pos
+                        + " is on "
+                        + describe(now)
+                        + " "
+                        + when
+                        + ", not on "
+                        + expected
+                        + " with version "
+                        + version
+                        + " (now "
+                        + expected.membershipVersion()
+                        + ")");
+    }
+
+    /** Fails unless {@code network} holds the far run's three conduits and its consumer. */
+    private static void assertReloadNetwork(
+            GameTestHelper helper, @Nullable PowerNetwork network, BlockPos consumer, String when) {
+        helper.assertTrue(
+                network != null
+                        && network.conductorCount() == RELOAD_RUN_LENGTH
+                        && network.hasEndpoint(consumer),
+                "the far run's network "
+                        + when
+                        + " is "
+                        + describe(network)
+                        + ", not "
+                        + RELOAD_RUN_LENGTH
+                        + " conduits with the consumer at "
+                        + consumer.toShortString());
     }
 
     private static void assertOpenNetwork(

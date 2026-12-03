@@ -92,9 +92,10 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
     }
 
     /**
-     * Sets the arm toward the changed neighbour. On the server, a changed arm toward a neighbour
-     * that is not a conductor also notes the neighbour's position at the power networks, which then
-     * look at the conductors around it.
+     * Sets the arm toward the changed neighbour. On the server it also notes a neighbour that is no
+     * conductor at the power networks when the arm changed or the neighbour connects (it may be
+     * another endpoint block than before); the networks check it against their contacts. A
+     * conductor that comes or goes runs its own block entity hook.
      */
     @Override
     protected BlockState updateShape(
@@ -109,8 +110,9 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
         boolean connected = PowerHooks.connects(level, neighbourPos, neighbourState);
         BlockState updated =
                 state.setValue(PROPERTY_BY_DIRECTION.get(directionToNeighbour), connected);
-        // A conductor that comes or goes runs its own block entity hook; other neighbours may not.
-        if (updated != state && !isConductor(neighbourState) && level instanceof Level world) {
+        if ((connected || updated != state)
+                && !isConductor(neighbourState)
+                && level instanceof Level world) {
             PowerHooks.memberChanged(world, neighbourPos);
         }
         return updated;

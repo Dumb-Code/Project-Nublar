@@ -275,7 +275,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("afedmachineneverstops", 260),
             machineTest("anidlemachinecountsnothing", 340),
             machineTest("theunfedcountsurvivessaveandload", 140),
-            machineTest("powerbackstartsthemachineagain", 280));
+            machineTest("powerbackstartsthemachineagain", 280),
+            // Power networks (F1.11 Task 3, fix round 1), registered by PowerTestInit.
+            machineTest("afeedernexttoageneratorjoinsandleavesitsnetwork", 20),
+            machineTest("areloadedchunkrejoinsitsnetworkinonepass", 300));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

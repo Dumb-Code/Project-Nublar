@@ -6,13 +6,18 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
@@ -69,6 +74,23 @@ public class GeneratorBlock extends BaseEntityBlock {
     @Override
     public RenderShape getRenderShape(BlockState pState) {
         return RenderShape.MODEL;
+    }
+
+    /**
+     * On the server, notes a changed neighbour that is no conductor at the power networks: a
+     * generator has no arms to compare, so it notes each such change, and the networks check it
+     * against their contacts. So an endpoint block placed or broken next to the generator joins or
+     * leaves its network. A conductor that comes or goes runs its own block entity hook.
+     */
+    @Override
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks,
+            BlockPos pos, Direction directionToNeighbour, BlockPos neighbourPos,
+            BlockState neighbourState, RandomSource random) {
+        if (!ConduitBlock.isConductor(neighbourState) && level instanceof Level world) {
+            PowerHooks.memberChanged(world, neighbourPos);
+        }
+        return super.updateShape(state, level, ticks, pos, directionToNeighbour, neighbourPos,
+                neighbourState, random);
     }
 
     @Nullable

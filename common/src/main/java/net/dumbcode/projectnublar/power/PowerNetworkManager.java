@@ -28,17 +28,20 @@ import org.jetbrains.annotations.Nullable;
  * nothing saves a network, and the manager builds the networks again from the loaded blocks.
  *
  * <p><b>Membership.</b> A member block entity notes its position at {@link #queue} (through {@link
- * PowerHooks}) when it is placed, broken, loaded or unloaded; a hook only notes, it never reads the
- * world. At its tick ({@link #tick}) the manager takes the whole queue once, so every change of a
- * tick, and a whole chunk that loaded, makes one rebuild pass:
+ * PowerHooks}) when it is placed, broken, loaded or unloaded, and a conduit or a generator notes a
+ * neighbour that changed and is no conductor; a hook only notes, it never reads the world. At its
+ * tick ({@link #tick}) the manager takes the whole queue once, so every change of a tick, and a
+ * whole chunk that loaded, makes one rebuild pass:
  *
  * <ul>
  *   <li>a new conductor floods out to the conductors next to it that are on no network; the group
  *       joins the network next to it, and with several networks next to it the largest one (by
  *       conductors; the lower id on a tie) adopts the others and keeps its id and object;
- *   <li>a known conductor that changed or left marks its network invalid, and so does a changed
- *       endpoint block next to a conductor; an invalid network is dropped and one flood fill builds
- *       the new networks from its conductors that are still there.
+ *   <li>a known conductor that changed or left marks its network invalid, and so does an endpoint
+ *       block that came or went next to a conductor (each network keeps the endpoint blocks that
+ *       touch it, its contacts); an invalid network is dropped and one flood fill builds the new
+ *       networks from its conductors that are still there;
+ *   <li>any other change next to a conductor makes no pass.
  * </ul>
  *
  * {@link #rebuildPasses()} rises by 1 in a tick that ran a pass and by 0 in any other tick.
@@ -72,7 +75,18 @@ public final class PowerNetworkManager extends SavedData {
 
     private static final Direction[] DIRECTIONS = Direction.values();
 
-    private final LongOpenHashSet queued = new LongOpenHashSet();
+    /**
+     * The noted positions in the order they came, each once ({@link #queuedSet}); {@link
+     * #takeQueue} swaps it with {@link #taking}, so taking the queue allocates nothing.
+     */
+    private LongArrayList queued = new LongArrayList();
+
+    private LongArrayList taking = new LongArrayList();
+    private final LongOpenHashSet queuedSet = new LongOpenHashSet();
+
+    /** The conductors to flood from in this tick's pass; empty between ticks. */
+    private final LongArrayList seeds = new LongArrayList();
+
     private final Long2ObjectOpenHashMap<PowerNetwork> networkByConductor =
             new Long2ObjectOpenHashMap<>();
     private final List<PowerNetwork> networks = new ArrayList<>();
@@ -118,7 +132,13 @@ public final class PowerNetworkManager extends SavedData {
      * @param pos the position of a member that was placed, broken, loaded or unloaded
      */
     public void queue(BlockPos pos) {
-        this.queued.add(pos.asLong());
+        queue(pos.asLong());
+    }
+
+    private void queue(long pos) {
+        if (this.queuedSet.add(pos)) {
+            this.queued.add(pos);
+        }
     }
 
     /**
@@ -133,12 +153,12 @@ public final class PowerNetworkManager extends SavedData {
         if (this.queued.isEmpty() && this.invalid.isEmpty()) {
             return;
         }
-        LongArrayList seeds = new LongArrayList();
-        takeQueue(level, seeds);
-        if (seeds.isEmpty() && this.invalid.isEmpty()) {
+        takeQueue(level);
+        if (this.seeds.isEmpty() && this.invalid.isEmpty()) {
             return;
         }
-        rebuild(level, seeds);
+        rebuild(level);
+        this.seeds.clear();
         this.rebuildPasses++;
     }
 
@@ -211,32 +231,68 @@ public final class PowerNetworkManager extends SavedData {
         return false;
     }
 
+    /** Takes the queue once; a position noted again while it is taken waits for the next tick. */
+    private void takeQueue(ServerLevel level) {
+        LongArrayList taken = this.queued;
+        this.queued = this.taking;
+        this.taking = taken;
+        this.queuedSet.clear();
+        for (int i = 0; i < taken.size(); i++) {
+            take(level, taken.getLong(i));
+        }
+        taken.clear();
+    }
+
     /**
-     * Takes the queue: a known conductor marks its network invalid; a new conductor becomes a seed
-     * of the flood fill; any other position marks the networks of the conductors around it invalid.
-     * A position whose chunk is still loading waits in the queue for the next tick.
+     * Handles one noted position: a known conductor marks its network invalid; a new conductor
+     * becomes a seed of the flood fill; another block is checked against the networks next to it
+     * ({@link #checkContacts}). A position whose chunk is still loading waits in the queue for the
+     * next tick; one whose chunk has gone marks the networks of the conductors around it invalid.
      */
-    private void takeQueue(ServerLevel level, LongArrayList seeds) {
-        long[] positions = this.queued.toLongArray();
-        this.queued.clear();
-        for (long pos : positions) {
-            PowerNetwork known = this.networkByConductor.get(pos);
-            if (known != null) {
-                this.invalid.add(known);
+    private void take(ServerLevel level, long pos) {
+        PowerNetwork known = this.networkByConductor.get(pos);
+        if (known != null) {
+            this.invalid.add(known);
+            return;
+        }
+        LevelChunk chunk = chunkAt(level, pos);
+        if (chunk == null) {
+            // Level.isLoaded follows the chunk's ticket: true while the chunk is on its way.
+            if (level.isLoaded(this.cursor.set(pos))) {
+                queue(pos);
+            } else {
+                invalidateAround(pos);
+            }
+            return;
+        }
+        BlockState state = chunk.getBlockState(this.cursor.set(pos));
+        if (PowerMembers.isConductor(state)) {
+            this.seeds.add(pos);
+        } else {
+            checkContacts(level, pos, state);
+        }
+    }
+
+    /**
+     * Checks a changed block that is no conductor against each network next to it. The network is
+     * invalid when the block belongs to an endpoint that the network lacks, or when the block was
+     * one of its contacts and belongs to no endpoint now. A block of an endpoint that the network
+     * has becomes a contact. Any other change, a crop or a lit furnace next to a conductor, changes
+     * no network.
+     */
+    private void checkContacts(ServerLevel level, long pos, BlockState state) {
+        BlockPos endpoint = PowerMembers.endpointOf(level, this.cursor.set(pos), state);
+        long endpointPos = endpoint == null ? 0L : endpoint.asLong();
+        for (Direction side : DIRECTIONS) {
+            PowerNetwork network = this.networkByConductor.get(BlockPos.offset(pos, side));
+            if (network == null) {
                 continue;
             }
-            LevelChunk chunk = chunkAt(level, pos);
-            if (chunk == null) {
-                // Level.isLoaded follows the chunk's ticket: true while the chunk is on its way.
-                if (level.isLoaded(this.cursor.set(pos))) {
-                    this.queued.add(pos);
-                    continue;
-                }
-            } else if (PowerMembers.isConductor(chunk.getBlockState(this.cursor.set(pos)))) {
-                seeds.add(pos);
-                continue;
+            if (endpoint == null ? network.touches(pos) : !network.hasEndpoint(endpointPos)) {
+                this.invalid.add(network);
+            } else if (endpoint != null) {
+                network.addContact(pos);
             }
-            invalidateAround(pos);
         }
     }
 
@@ -253,7 +309,8 @@ public final class PowerNetworkManager extends SavedData {
      * Drops the invalid networks, then floods out from every seed that is on no network yet: each
      * connected group of conductors joins the networks it touches, or becomes a new network.
      */
-    private void rebuild(ServerLevel level, LongArrayList seeds) {
+    private void rebuild(ServerLevel level) {
+        LongArrayList seeds = this.seeds;
         for (PowerNetwork network : this.invalid) {
             dissolve(network, seeds);
         }
@@ -363,6 +420,7 @@ public final class PowerNetworkManager extends SavedData {
             BlockPos endpoint = PowerMembers.endpointOf(level, at, state);
             if (endpoint != null) {
                 network.addEndpoint(endpoint.asLong());
+                network.addContact(pos);
             }
         }
         network.removeOpenEndsIf(pos -> chunkAt(level, pos) != null);
@@ -437,6 +495,7 @@ public final class PowerNetworkManager extends SavedData {
             BlockPos endpoint = PowerMembers.endpointOf(this.level, at, nextState);
             if (endpoint != null) {
                 this.piece.addEndpoint(endpoint.asLong());
+                this.piece.addContact(next);
             }
         }
     }

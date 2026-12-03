@@ -79,6 +79,12 @@ public final class PowerTestInit {
                 () -> PowerNetworkGameTests::aBrokenMemberLeavesItsNetwork);
         TEST_FUNCTIONS.register(
                 "anetworkneverloadsachunk", () -> PowerNetworkGameTests::aNetworkNeverLoadsAChunk);
+        TEST_FUNCTIONS.register(
+                "afeedernexttoageneratorjoinsandleavesitsnetwork",
+                () -> PowerNetworkGameTests::aFeederNextToAGeneratorJoinsAndLeavesItsNetwork);
+        TEST_FUNCTIONS.register(
+                "areloadedchunkrejoinsitsnetworkinonepass",
+                () -> PowerNetworkGameTests::aReloadedChunkRejoinsItsNetworkInOnePass);
     }
 
     private PowerTestInit() {

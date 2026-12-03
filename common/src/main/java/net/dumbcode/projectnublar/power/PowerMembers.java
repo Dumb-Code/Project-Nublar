@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -26,8 +27,12 @@ import org.jetbrains.annotations.Nullable;
  * its master cell or its core, whichever cell touches the conductor.
  *
  * <p>The same rule sets the conduit's arms ({@link #connects}) and the network's members, so a
- * conduit shows an arm toward exactly the blocks that its network counts. No method loads a chunk:
- * the callers read only loaded positions, and the machine lookups check their own.
+ * conduit shows an arm toward exactly the blocks that its network counts.
+ *
+ * <p>No method loads a chunk. Each reads the position that the caller hands it, which the caller
+ * has read already; {@link #endpointOf} also reads a machine's master or core cell, but only when
+ * that cell's chunk is in the level now ({@code ChunkSource.getChunkNow}). {@code Level.isLoaded}
+ * is not enough: it is true while a chunk is still on its way, and a read then waits for it.
  *
  * <p>Game-thread only: it reads the world.
  */
@@ -65,23 +70,39 @@ final class PowerMembers {
 
     /**
      * Returns the endpoint that the block at {@code pos} belongs to: a machine's master or core
-     * (null when that cell's chunk is not loaded or the machine is broken), or the block itself for
-     * a feeder, a fence post block or a consumer.
+     * (null when that cell's chunk is not in the level or the machine is broken), or the block
+     * itself for a feeder, a fence post block or a consumer.
      *
-     * @param level the level; {@code pos} is in a loaded chunk
+     * @param level the level; {@code pos} is in a chunk that is in the level
      * @param pos the block next to a conductor
      * @param state the block's state
      * @return the endpoint, or null when the block is no endpoint block or has no endpoint now
      */
     static @Nullable BlockPos endpointOf(Level level, BlockPos pos, BlockState state) {
         Block block = state.getBlock();
-        if (block instanceof MachineBlock || block instanceof MachinePartBlock) {
-            return MachineBlock.findMaster(level, pos, state);
+        if (block instanceof MachineBlock) {
+            return pos;
+        }
+        if (block instanceof MachinePartBlock part) {
+            return part.isInFootprint(state) && isInLevel(level, part.masterPos(state, pos))
+                    ? MachineBlock.findMaster(level, pos, state)
+                    : null;
         }
         if (block instanceof MultiEntityBlock) {
-            return MultiEntityBlock.findCore(level, pos, state);
+            return isInLevel(level, MultiBlock.getCorePos(state, pos))
+                    ? MultiEntityBlock.findCore(level, pos, state)
+                    : null;
         }
         return isEndpointBlock(level, pos, state) ? pos : null;
+    }
+
+    /** Returns true when the chunk that holds {@code pos} is in the level now; it loads nothing. */
+    private static boolean isInLevel(Level level, BlockPos pos) {
+        return level.getChunkSource()
+                        .getChunkNow(
+                                SectionPos.blockToSectionCoord(pos.getX()),
+                                SectionPos.blockToSectionCoord(pos.getZ()))
+                != null;
     }
 
     /**
