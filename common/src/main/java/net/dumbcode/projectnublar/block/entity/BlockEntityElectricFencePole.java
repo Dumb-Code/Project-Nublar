@@ -252,7 +252,7 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     /**
      * Adds the base poles at both ends of each complete run of {@code columnBlock}, except this
      * pole. A run whose ends add no new pole is not checked, because the check walks every cell of
-     * the run: on an intact fence only the first bottom-row run is walked.
+     * the run: on an intact fence only the first complete run to each neighbour pole is walked.
      */
     private void addPolesOfCompleteRuns(BlockEntityElectricFencePole columnBlock,
             Set<BlockEntityElectricFencePole> poles) {
