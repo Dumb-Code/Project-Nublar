@@ -39,6 +39,9 @@ common/src/generated/resources/data/projectnublar/test_environment/turbofinishes
 common/src/generated/resources/data/projectnublar/test_environment/twentyformoneherdbesidealeftoverherd.json
 common/src/generated/resources/data/projectnublar/test_environment/twentygallimimusformoneherdoftwenty.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinedoesnowork.json
+common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoenergy.json
+common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnofluid.json
+common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoitems.json
 common/src/generated/resources/data/projectnublar/test_instance/acellgonewhilethemasterwasunloadedbreaksthemachine.json
 common/src/generated/resources/data/projectnublar/test_instance/acellwithnovalidspeciesplacesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/activelookendssixtyticksafterwork.json
@@ -46,6 +49,7 @@ common/src/generated/resources/data/projectnublar/test_instance/afasterchipdraws
 common/src/generated/resources/data/projectnublar/test_instance/afossilclickedonthepouchgoesin.json
 common/src/generated/resources/data/projectnublar/test_instance/afossilnamesqualityspeciesandpiece.json
 common/src/generated/resources/data/projectnublar/test_instance/afossiltubeshowsspeciespercentandstate.json
+common/src/generated/resources/data/projectnublar/test_instance/afullbufferfinishesonejob.json
 common/src/generated/resources/data/projectnublar/test_instance/afullinventorydropstheoldupgrade.json
 common/src/generated/resources/data/projectnublar/test_instance/afullpouchsendstheresttotheinventory.json
 common/src/generated/resources/data/projectnublar/test_instance/aloadedmachineplaysnoedgeagain.json
