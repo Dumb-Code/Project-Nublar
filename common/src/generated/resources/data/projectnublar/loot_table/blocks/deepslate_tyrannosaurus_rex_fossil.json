@@ -65,6 +65,11 @@
               "functions": [
                 {
                   "function": "projectnublar:fossil_part"
+                },
+                {
+                  "enchantment": "minecraft:fortune",
+                  "formula": "minecraft:ore_drops",
+                  "function": "minecraft:apply_bonus"
                 }
               ],
               "name": "projectnublar:fossil"

@@ -881,6 +881,7 @@ public final class FossilGameTests {
                     .withParameter(LootContextParams.TOOL, fortune)
                     .create(LootContextParamSets.BLOCK);
             int raised = 0;
+            boolean extraSeen = false;
             for (int roll = 0; roll < 200; roll++) {
                 Quality normal = checkSkullDrop(helper, mineFossil(helper, ore, pick));
                 helper.assertTrue(normal == quality, "Plain pick changed " + quality);
@@ -892,9 +893,12 @@ public final class FossilGameTests {
                                 && copied.get(FossilBlock.BIOME_GROUP) == BiomeGroup.DESERT
                                 && copied.get(FossilBlock.QUALITY) == quality,
                         "Silk Touch lost the skull state: " + copied);
+                // Vanilla's ore formula: Fortune III multiplies the one fossil by 1 to 4.
                 var drops = loot.getRandomItems(params, random);
-                helper.assertTrue(drops.size() == 1 && drops.getFirst().getCount() == 1,
-                        "Fortune should drop exactly one skull, got " + drops);
+                int count = drops.size() == 1 ? drops.getFirst().getCount() : 0;
+                helper.assertTrue(count >= 1 && count <= 4,
+                        "Fortune III should drop one stack of 1 to 4 skulls, got " + drops);
+                extraSeen |= count > 1;
                 Quality result = checkSkullDrop(helper, drops.getFirst());
                 helper.assertTrue(result == quality || result == quality.up(),
                         "Fortune changed " + quality + " to " + result);
@@ -906,6 +910,8 @@ public final class FossilGameTests {
                     : raised >= 27 && raised <= 63;
             helper.assertTrue(inRange,
                     "Fortune III raised " + raised + " of 200 " + quality + " skulls");
+            helper.assertTrue(extraSeen,
+                    "Fortune III never dropped more than one " + quality + " skull in 200 breaks");
         }
         helper.succeed();
     }
