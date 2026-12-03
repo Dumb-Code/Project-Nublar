@@ -9,36 +9,83 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * GameTests of the coal generator's hover box: it says "Burning" only while it burns, and it
- * shows the stored energy that the server synced. A test reads the lines of a second generator
- * that loads the first one's update tag, as a client does. The test uses the herd arena template
- * and {@code minecraft:default}; {@code GameTestInit} registers it, and
- * {@code ModGameTestProvider} writes its test instance.
- * <p>
- * <b>Time limit</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 80 for
- * {@code coalgeneratorburnsonlywithroom} (41 + 21 ticks).
+ * GameTests of the Basic Generator and the Creative Generator (F1.11): the burn at furnace rate,
+ * the buffer, the save and the sync, the lit state and its light, the on and off switch, the fuel
+ * drop and the missing comparator signal. A test that checks what a client shows reads the lines
+ * of a second generator that loads the first one's update tag, as a client does. The tests use
+ * the herd arena template and {@code minecraft:default}, so machine turbo is off;
+ * {@code GameTestInit} registers them, and {@code ModGameTestProvider} writes their test
+ * instances.
+ *
+ * <p>The numbers are the spec's (F1.11 "Power numbers"): 200 FE per burning tick, and one coal
+ * burns 1,600 ticks. The tests run with the default config.
+ *
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 140 for
+ * {@code anoffgeneratorburnsnothing} (10 + 100 + 10 ticks), 130 for
+ * {@code anidlegeneratorsendsnoblockupdate} (5 + 100 ticks), 60 for
+ * {@code thegeneratorburnswithafullbufferandnoload} (2 × 20 ticks) and
+ * {@code aburninggeneratorislitandgiveslight13} (light spreads a few ticks after the lit
+ * state), 20 for the tests that finish in their first tick, and 40 for the others (at most 20
+ * ticks).
  */
 public final class GeneratorGameTests {
     /** Where the generator stands; nothing next to it takes energy. */
     private static final BlockPos GENERATOR = new BlockPos(3, FLOOR_Y, 3);
     /** The coal in the generator's slot. */
     private static final int COAL = 4;
-    /** Ticks that hold two burn checks, one every 20 ticks. */
-    private static final int TWO_BURN_CHECKS_TICKS = 41;
-    /** Ticks that hold at least one burn check. */
-    private static final int ONE_BURN_CHECK_TICKS = 21;
+    /** A full stack of coal: a container with it gives a comparator signal. */
+    private static final int FULL_STACK = 64;
+    /** The spec's output of a burning Basic Generator. */
+    private static final int OUTPUT_FE_PER_TICK = 200;
+    /** The furnace burn time of one coal. */
+    private static final int COAL_BURN_TICKS = 1600;
+    /** The light level of a burning Basic Generator, as a lit furnace's. */
+    private static final int LIT_LIGHT = 13;
+    /** Ticks before a check of a burning generator. */
+    private static final int BURN_TICKS = 20;
+    /** Ticks that let a just-placed generator light its fuel. */
+    private static final int LIGHT_UP_TICKS = 10;
+    /** Ticks over which an idle or switched-off generator must not change. */
+    private static final int WATCH_TICKS = 100;
+    /** Ticks in which a switched-on Creative Generator fills its buffer. */
+    private static final int FILL_TICKS = 2;
+    /** Energy in the buffer of the idle generator: not empty and not full. */
+    private static final int IDLE_ENERGY_FE = 5000;
+    /** Energy above the buffer size in a save, to check the cut on load. */
+    private static final int ENERGY_ABOVE_BUFFER_FE = 1000;
+    /** The save keys of the fuel and the burn times; the update tag holds none of them. */
+    private static final List<String> FUEL_AND_BURN_KEYS =
+            List.of("fuel", "burn_ticks_left", "lit_item_burn_ticks", "last_burn_game_time");
+    /** The save key of the stored energy. */
+    private static final String ENERGY_KEY = "energy";
+    /** The save key of the on and off switch. */
+    private static final String SWITCHED_OFF_KEY = "switched_off";
     /** The hover line with the state, "Burning" or "Idle". */
     private static final int STATE_LINE = 1;
     /** The hover line with the stored energy. */
@@ -48,33 +95,433 @@ public final class GeneratorGameTests {
     }
 
     /**
-     * A coal generator with coal and a full buffer burns nothing: after two burn checks it still
-     * holds all its coal, and a client shows "Idle" and the full buffer's energy. Once its buffer
-     * is empty, the next burn check burns coal, and a client shows "Burning" and the new energy.
+     * One coal in a Basic Generator: the generator lights it at once and burns it for the coal's
+     * 1,600 furnace ticks; each burning tick adds 200 FE to the buffer. The test checks the buffer
+     * and the burn time left after 20 ticks; it does not wait 1,600 ticks.
      */
-    public static void coalGeneratorBurnsOnlyWithRoom(GameTestHelper helper) {
-        helper.setBlock(GENERATOR, BlockInit.COAL_GENERATOR.get().defaultBlockState());
-        GeneratorBlockEntity generator =
-                helper.getBlockEntity(GENERATOR, GeneratorBlockEntity.class);
+    public static void oneCoalBurnsFor1600TicksAt200FePerTick(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL));
+
+        helper.startSequence()
+                .thenExecuteAfter(BURN_TICKS, () -> {
+                    helper.assertTrue(generator.getItem(0).isEmpty(),
+                            "the coal is still in the slot: " + generator.getItem(0));
+                    helper.assertValueEqual(generator.litItemBurnTicks(), COAL_BURN_TICKS,
+                            "the burn time of the lit coal");
+                    int burned = COAL_BURN_TICKS - generator.burnTicksLeft();
+                    helper.assertTrue(Math.abs(burned - BURN_TICKS) <= 1,
+                            "the coal burned " + burned + " ticks in " + BURN_TICKS);
+                    helper.assertValueEqual(generator.getEnergyStorage().getEnergy(),
+                            burned * OUTPUT_FE_PER_TICK,
+                            "the buffer after " + burned + " burning ticks");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Basic Generator with coal, a full buffer and no load still burns: the coal count falls,
+     * the buffer stays full, and a client shows "Burning" and the full buffer, also 20 ticks
+     * later.
+     */
+    public static void theGeneratorBurnsWithAFullBufferAndNoLoad(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
         generator.setItem(0, new ItemStack(Items.COAL, COAL));
         EnergyStorage storage = generator.getEnergyStorage();
         storage.setEnergy(storage.getCapacity());
 
+        Runnable burnsFull = () -> {
+            helper.assertValueEqual(generator.getItem(0).getCount(), COAL - 1,
+                    "the coal left with a full buffer");
+            helper.assertTrue(generator.burnTicksLeft() > 0
+                            && generator.burnTicksLeft() < COAL_BURN_TICKS,
+                    "the lit coal has " + generator.burnTicksLeft() + " burn ticks left");
+            helper.assertValueEqual(storage.getEnergy(), storage.getCapacity(),
+                    "the buffer of a generator with no load");
+            assertClientLines(helper, generator, GeneratorBlockEntity.BURNING_KEY,
+                    storage.getCapacity());
+        };
         helper.startSequence()
-                .thenExecuteAfter(TWO_BURN_CHECKS_TICKS, () -> {
-                    helper.assertValueEqual(generator.getItem(0).getCount(), COAL,
-                            "coal left with a full buffer");
-                    assertClientLines(helper, generator, MachineBlockEntity.IDLE_KEY,
-                            storage.getCapacity());
-                    storage.setEnergy(0);
-                })
-                .thenExecuteAfter(ONE_BURN_CHECK_TICKS, () -> {
-                    helper.assertTrue(generator.getItem(0).getCount() < COAL,
-                            "the generator burned no coal with an empty buffer");
-                    assertClientLines(helper, generator, GeneratorBlockEntity.BURNING_KEY,
-                            storage.getEnergy());
+                .thenExecuteAfter(BURN_TICKS, burnsFull)
+                .thenExecuteAfter(BURN_TICKS, burnsFull)
+                .thenSucceed();
+    }
+
+    /**
+     * Any furnace fuel burns for its furnace burn time: a stick and a coal block light; a
+     * cobblestone stays in the slot, burns nothing and makes nothing. The slot rules agree: the
+     * generator and its menu take fuel only.
+     */
+    public static void anyFurnaceFuelBurnsAndOtherItemsDoNot(GameTestHelper helper) {
+        BlockPos stickPos = GENERATOR;
+        BlockPos coalBlockPos = GENERATOR.east(3);
+        BlockPos cobblestonePos = GENERATOR.east(6);
+        GeneratorBlockEntity stick = placeBasic(helper, stickPos);
+        GeneratorBlockEntity coalBlock = placeBasic(helper, coalBlockPos);
+        GeneratorBlockEntity cobblestone = placeBasic(helper, cobblestonePos);
+        stick.setItem(0, new ItemStack(Items.STICK));
+        coalBlock.setItem(0, new ItemStack(Items.COAL_BLOCK));
+        cobblestone.setItem(0, new ItemStack(Items.COBBLESTONE));
+        assertTakes(helper, stick, new ItemStack(Items.STICK), true);
+        assertTakes(helper, stick, new ItemStack(Items.COAL_BLOCK), true);
+        assertTakes(helper, stick, new ItemStack(Items.COBBLESTONE), false);
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    assertLitFuel(helper, stick, stickPos, new ItemStack(Items.STICK));
+                    assertLitFuel(helper, coalBlock, coalBlockPos,
+                            new ItemStack(Items.COAL_BLOCK));
+                    helper.assertValueEqual(cobblestone.getItem(0).getCount(), 1,
+                            "the cobblestone in the slot");
+                    helper.assertValueEqual(cobblestone.burnTicksLeft(), 0,
+                            "the burn ticks left with cobblestone");
+                    helper.assertValueEqual(cobblestone.getEnergyStorage().getEnergy(), 0,
+                            "the energy made from cobblestone");
+                    helper.assertTrue(!isLit(helper, cobblestonePos),
+                            "a generator with cobblestone is lit");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A burning generator saved and loaded into a new block entity keeps its energy, its burn
+     * ticks, the burn ticks of its lit item and its fuel. A saved energy above the buffer size
+     * loads as a full buffer.
+     */
+    public static void generatorEnergyAndBurnTimeSurviveSaveAndLoad(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, COAL));
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    RegistryAccess registries = helper.getLevel().registryAccess();
+                    CompoundTag saved = generator.saveWithoutMetadata(registries);
+                    GeneratorBlockEntity loaded = loadCopy(helper, generator, saved);
+                    int energy = generator.getEnergyStorage().getEnergy();
+                    helper.assertTrue(energy > 0, "the burning generator holds no energy");
+                    helper.assertValueEqual(loaded.getEnergyStorage().getEnergy(), energy,
+                            "the energy after a load; save " + saved);
+                    helper.assertValueEqual(loaded.burnTicksLeft(), generator.burnTicksLeft(),
+                            "the burn ticks left after a load; save " + saved);
+                    helper.assertValueEqual(loaded.litItemBurnTicks(), COAL_BURN_TICKS,
+                            "the burn ticks of the lit item after a load; save " + saved);
+                    helper.assertTrue(ItemStack.matches(loaded.getItem(0), generator.getItem(0)),
+                            "the fuel after a load is " + loaded.getItem(0) + ", not "
+                                    + generator.getItem(0));
+
+                    int capacity = generator.getEnergyStorage().getCapacity();
+                    saved.putInt(ENERGY_KEY, capacity + ENERGY_ABOVE_BUFFER_FE);
+                    helper.assertValueEqual(
+                            loadCopy(helper, generator, saved).getEnergyStorage().getEnergy(),
+                            capacity, "the energy loaded from a save above the buffer size");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The update tag of a burning generator carries the burning flag and the switch, and none of
+     * the save keys of the fuel and the burn times.
+     */
+    public static void theUpdateTagHoldsNoFuelAndNoBurnTime(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, COAL));
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    RegistryAccess registries = helper.getLevel().registryAccess();
+                    CompoundTag saved = generator.saveWithoutMetadata(registries);
+                    CompoundTag update = generator.getUpdateTag(registries);
+                    for (String key : FUEL_AND_BURN_KEYS) {
+                        helper.assertTrue(saved.contains(key),
+                                "the save has no " + key + ": " + saved);
+                        helper.assertTrue(!update.contains(key),
+                                "the update tag holds " + key + ": " + update);
+                    }
+                    helper.assertTrue(update.contains(SWITCHED_OFF_KEY),
+                            "the update tag has no switch: " + update);
+                    assertClientState(helper, generator, GeneratorBlockEntity.BURNING_KEY);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A Basic Generator with coal is lit, its state gives light 13, and the block beside it has
+     * block light 12.
+     */
+    public static void aBurningGeneratorIsLitAndGivesLight13(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(isLit(helper, GENERATOR), "the burning generator is not lit");
+            helper.assertValueEqual(lightEmission(helper, GENERATOR), LIT_LIGHT,
+                    "the light of the burning generator");
+            helper.assertValueEqual(blockLight(helper, GENERATOR.east()), LIT_LIGHT - 1,
+                    "the block light beside the burning generator");
+        });
+    }
+
+    /**
+     * A Basic Generator with no fuel is not lit, gives no light, and leaves the block beside it
+     * dark.
+     */
+    public static void anEmptyGeneratorIsNotLitAndGivesNoLight(GameTestHelper helper) {
+        placeBasic(helper, GENERATOR);
+
+        helper.startSequence()
+                .thenExecuteAfter(BURN_TICKS, () -> assertDark(helper, GENERATOR, "empty"))
+                .thenSucceed();
+    }
+
+    /**
+     * An idle generator (no fuel, a steady buffer, no load) asks for no block update over 100
+     * ticks, and the values that a client shows stay the same.
+     */
+    public static void anIdleGeneratorSendsNoBlockUpdate(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.getEnergyStorage().setEnergy(IDLE_ENERGY_FE);
+        int[] updatesAtStart = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS / 2, () -> {
+                    assertClientLines(helper, generator, MachineBlockEntity.IDLE_KEY,
+                            IDLE_ENERGY_FE);
+                    updatesAtStart[0] = generator.blockUpdatesSent();
+                })
+                .thenExecuteAfter(WATCH_TICKS, () -> {
+                    helper.assertValueEqual(generator.blockUpdatesSent(), updatesAtStart[0],
+                            "the block updates of an idle generator");
+                    assertClientLines(helper, generator, MachineBlockEntity.IDLE_KEY,
+                            IDLE_ENERGY_FE);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A generator gives no comparator signal: its state has no analog output, and a comparator
+     * that reads a generator full of coal outputs 0.
+     */
+    public static void aGeneratorGivesNoComparatorSignal(GameTestHelper helper) {
+        BlockPos comparator = GENERATOR.east();
+        helper.setBlock(comparator, Blocks.COMPARATOR.defaultBlockState()
+                .setValue(ComparatorBlock.FACING, Direction.WEST));
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, FULL_STACK));
+        generator.setChanged();
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    helper.assertTrue(!helper.getBlockState(GENERATOR).hasAnalogOutputSignal(),
+                            "the generator has an analog output signal");
+                    helper.assertValueEqual(helper.getBlockEntity(comparator,
+                                    ComparatorBlockEntity.class).getOutputSignal(), 0,
+                            "the comparator signal from a generator");
+                })
+                .thenSucceed();
+    }
+
+    /** A broken generator drops the fuel in its slot. */
+    public static void aBrokenGeneratorDropsItsFuel(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, COAL));
+        helper.destroyBlock(GENERATOR);
+
+        helper.assertItemEntityCountIs(Items.COAL, GENERATOR, 2.0D, COAL);
+        helper.succeed();
+    }
+
+    /**
+     * A generator switched off in the middle of a coal burns nothing for 100 ticks: its burn ticks
+     * left and its fuel stay, it is not lit and gives no light. Switched on again, the same coal
+     * burns on.
+     */
+    public static void anOffGeneratorBurnsNothing(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, 2));
+        int[] atSwitchOff = new int[2];
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    helper.assertTrue(generator.burnTicksLeft() > 0, "the coal did not light");
+                    generator.setSwitchedOn(false);
+                    atSwitchOff[0] = generator.burnTicksLeft();
+                    atSwitchOff[1] = generator.getItem(0).getCount();
+                })
+                .thenExecuteAfter(WATCH_TICKS, () -> {
+                    helper.assertValueEqual(generator.burnTicksLeft(), atSwitchOff[0],
+                            "the burn ticks left of an off generator");
+                    helper.assertValueEqual(generator.getItem(0).getCount(), atSwitchOff[1],
+                            "the fuel of an off generator");
+                    assertDark(helper, GENERATOR, "switched off");
+                    generator.setSwitchedOn(true);
+                })
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    helper.assertTrue(generator.burnTicksLeft() < atSwitchOff[0],
+                            "the coal did not burn on after the switch on");
+                    helper.assertValueEqual(generator.litItemBurnTicks(), COAL_BURN_TICKS,
+                            "the burn ticks of the lit item after the switch on");
+                    helper.assertValueEqual(generator.getItem(0).getCount(), atSwitchOff[1],
+                            "the fuel after the switch on");
+                    helper.assertTrue(isLit(helper, GENERATOR),
+                            "the generator is not lit after the switch on");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A sneaking player who uses a generator with empty hands switches it and opens no menu; with
+     * an item in hand, the sneaking use does not reach the generator. A use without sneak opens
+     * the generator's menu and switches nothing. The uses go through the game's own server path
+     * ({@code ServerPlayerGameMode.useItemOn}).
+     */
+    public static void sneakUseSwitchesTheGeneratorAndPlainUseOpensTheScreen(
+            GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+
+        player.setShiftKeyDown(true);
+        use(helper, player);
+        helper.assertTrue(!generator.isSwitchedOn(),
+                "a sneak use did not switch the generator off");
+        helper.assertTrue(player.containerMenu == player.inventoryMenu,
+                "a sneak use opened " + player.containerMenu);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        use(helper, player);
+        helper.assertTrue(!generator.isSwitchedOn(),
+                "a sneak use with an item in hand switched the generator");
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        player.setShiftKeyDown(false);
+        use(helper, player);
+        helper.assertTrue(player.containerMenu.getType() == MenuTypeInit.GENERATOR_MENU.get(),
+                "a use without sneak opened " + player.containerMenu + ", not the generator menu");
+        helper.assertTrue(!generator.isSwitchedOn(), "a use without sneak switched the generator");
+        helper.succeed();
+    }
+
+    /** A switched-off generator saved and loaded into a new block entity is still off. */
+    public static void theSwitchSurvivesSaveAndLoad(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setSwitchedOn(false);
+
+        CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(!loadCopy(helper, generator, saved).isSwitchedOn(),
+                "a switched-off generator loads switched on; save " + saved);
+        helper.succeed();
+    }
+
+    /** A save that has no switch key (an older save) loads a switched-on generator. */
+    public static void aSaveWithoutTheKeyLoadsSwitchedOn(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setSwitchedOn(false);
+
+        CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertTrue(saved.contains(SWITCHED_OFF_KEY), "the save has no switch: " + saved);
+        saved.remove(SWITCHED_OFF_KEY);
+        helper.assertTrue(loadCopy(helper, generator, saved).isSwitchedOn(),
+                "a save without the switch key loads switched off; save " + saved);
+        helper.succeed();
+    }
+
+    /**
+     * A switched-off Creative Generator makes no energy: its empty buffer stays empty for 20
+     * ticks. Switched on again, it is full at once.
+     */
+    public static void anOffCreativeGeneratorMakesNoEnergy(GameTestHelper helper) {
+        helper.setBlock(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
+        GeneratorBlockEntity generator = helper.getBlockEntity(GENERATOR,
+                GeneratorBlockEntity.class);
+        generator.setSwitchedOn(false);
+        EnergyStorage storage = generator.getEnergyStorage();
+        storage.setEnergy(0);
+
+        helper.startSequence()
+                .thenExecuteAfter(BURN_TICKS, () -> {
+                    helper.assertValueEqual(storage.getEnergy(), 0,
+                            "the energy of an off Creative Generator");
+                    generator.setSwitchedOn(true);
+                })
+                .thenExecuteAfter(FILL_TICKS, () -> helper.assertValueEqual(storage.getEnergy(),
+                        storage.getCapacity(), "the energy of a switched-on Creative Generator"))
+                .thenSucceed();
+    }
+
+    private static GeneratorBlockEntity placeBasic(GameTestHelper helper, BlockPos pos) {
+        helper.setBlock(pos, BlockInit.BASIC_GENERATOR.get());
+        return helper.getBlockEntity(pos, GeneratorBlockEntity.class);
+    }
+
+    /** Checks that the generator and its menu's fuel slot take {@code stack} or refuse it. */
+    private static void assertTakes(GameTestHelper helper, GeneratorBlockEntity generator,
+            ItemStack stack, boolean takes) {
+        helper.assertValueEqual(generator.canPlaceItem(0, stack), takes,
+                "the generator takes " + stack);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        AbstractContainerMenu menu = generator.createMenu(0, player.getInventory(), player);
+        helper.assertTrue(menu != null, "the generator opened no menu");
+        helper.assertValueEqual(menu.getSlot(0).mayPlace(stack), takes,
+                "the menu's fuel slot takes " + stack);
+    }
+
+    /** Checks that the generator lit {@code fuel} for its furnace burn time and makes energy. */
+    // NeoForge deprecates burnDuration for its stack-aware extension, which common code cannot
+    // call; for vanilla fuels both give the furnace's value.
+    @SuppressWarnings("deprecation")
+    private static void assertLitFuel(GameTestHelper helper, GeneratorBlockEntity generator,
+            BlockPos pos, ItemStack fuel) {
+        int furnaceTicks = helper.getLevel().fuelValues().burnDuration(fuel);
+        helper.assertTrue(furnaceTicks > 0, fuel + " is no furnace fuel");
+        helper.assertTrue(generator.getItem(0).isEmpty(),
+                fuel + " is still in the slot: " + generator.getItem(0));
+        helper.assertValueEqual(generator.litItemBurnTicks(), furnaceTicks,
+                "the burn ticks of " + fuel);
+        helper.assertTrue(generator.getEnergyStorage().getEnergy() > 0,
+                "the generator made no energy from " + fuel);
+        helper.assertTrue(isLit(helper, pos), "a generator that burns " + fuel + " is not lit");
+    }
+
+    /** Checks that the generator at {@code pos} is not lit, gives no light and has a dark side. */
+    private static void assertDark(GameTestHelper helper, BlockPos pos, String what) {
+        helper.assertTrue(!isLit(helper, pos), "the " + what + " generator is lit");
+        helper.assertValueEqual(lightEmission(helper, pos), 0,
+                "the light of the " + what + " generator");
+        helper.assertValueEqual(blockLight(helper, pos.east()), 0,
+                "the block light beside the " + what + " generator");
+    }
+
+    private static boolean isLit(GameTestHelper helper, BlockPos pos) {
+        return helper.getBlockState(pos).getValue(BlockStateProperties.LIT);
+    }
+
+    private static int lightEmission(GameTestHelper helper, BlockPos pos) {
+        return helper.getLevel().getLightEmission(helper.absolutePos(pos));
+    }
+
+    private static int blockLight(GameTestHelper helper, BlockPos pos) {
+        return helper.getLevel().getBrightness(LightLayer.BLOCK, helper.absolutePos(pos));
+    }
+
+    /** Uses the generator with the main hand on its north face, as the server does for a click. */
+    private static void use(GameTestHelper helper, ServerPlayer player) {
+        BlockPos absolute = helper.absolutePos(GENERATOR);
+        Vec3 hitPoint = Vec3.atCenterOf(absolute).relative(Direction.NORTH, 0.5D);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(),
+                InteractionHand.MAIN_HAND, new BlockHitResult(hitPoint, Direction.NORTH, absolute,
+                        false));
+    }
+
+    /** Loads {@code tag} into a new generator block entity at the same place, as a load does. */
+    private static GeneratorBlockEntity loadCopy(GameTestHelper helper,
+            GeneratorBlockEntity generator, CompoundTag tag) {
+        RegistryAccess registries = helper.getLevel().registryAccess();
+        GeneratorBlockEntity copy = new GeneratorBlockEntity(generator.getBlockPos(),
+                generator.getBlockState());
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(copy.problemPath(), Constants.LOG)) {
+            copy.loadWithComponents(TagValueInput.create(reporter, registries, tag));
+        }
+        return copy;
     }
 
     /**
@@ -83,26 +530,33 @@ public final class GeneratorGameTests {
      */
     private static void assertClientLines(GameTestHelper helper, GeneratorBlockEntity generator,
             String stateKey, int energyFe) {
-        RegistryAccess registries = helper.getLevel().registryAccess();
-        CompoundTag tag = generator.getUpdateTag(registries);
-        GeneratorBlockEntity client = new GeneratorBlockEntity(generator.getBlockPos(),
-                generator.getBlockState());
-        try (ProblemReporter.ScopedCollector reporter =
-                new ProblemReporter.ScopedCollector(client.problemPath(), Constants.LOG)) {
-            client.loadWithComponents(TagValueInput.create(reporter, registries, tag));
-        }
-        List<Component> lines = new ArrayList<>();
-        client.addHoverLines(lines::add, 0L);
-        helper.assertTrue(lines.size() > ENERGY_LINE, "the hover box has the lines " + lines
-                + ", with no energy line; tag " + tag);
-        helper.assertTrue(isKey(lines.get(STATE_LINE), stateKey), "the state line is "
-                + lines.get(STATE_LINE) + ", not " + stateKey + "; tag " + tag);
+        CompoundTag tag = generator.getUpdateTag(helper.getLevel().registryAccess());
+        List<Component> lines = assertClientState(helper, generator, stateKey);
         Component energy = lines.get(ENERGY_LINE);
         helper.assertTrue(isKey(energy, GeneratorBlockEntity.ENERGY_KEY)
                 && ((TranslatableContents) energy.getContents()).getArgs().length == 1
                 && ((TranslatableContents) energy.getContents()).getArgs()[0]
                         .equals(energyFe),
                 "the energy line is " + energy + ", not " + energyFe + " FE; tag " + tag);
+    }
+
+    /**
+     * Loads the generator's update tag into a second generator, as a client loads a block entity
+     * packet, and checks that its hover box says {@code stateKey} and has an energy line.
+     *
+     * @return the client's hover lines
+     */
+    private static List<Component> assertClientState(GameTestHelper helper,
+            GeneratorBlockEntity generator, String stateKey) {
+        CompoundTag tag = generator.getUpdateTag(helper.getLevel().registryAccess());
+        GeneratorBlockEntity client = loadCopy(helper, generator, tag);
+        List<Component> lines = new ArrayList<>();
+        client.addHoverLines(lines::add, 0L);
+        helper.assertTrue(lines.size() > ENERGY_LINE, "the hover box has the lines " + lines
+                + ", with no energy line; tag " + tag);
+        helper.assertTrue(isKey(lines.get(STATE_LINE), stateKey), "the state line is "
+                + lines.get(STATE_LINE) + ", not " + stateKey + "; tag " + tag);
+        return lines;
     }
 
     private static boolean isKey(Component line, String key) {

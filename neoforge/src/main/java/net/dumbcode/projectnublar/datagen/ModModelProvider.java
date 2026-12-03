@@ -172,7 +172,7 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code electric_fence}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code low_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code high_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
-     *   <li>{@code coal_generator}: had no block state on 1.20.1 either, and the port adds no art.</li>
+     *   <li>{@code basic_generator}: no look yet; F1.11 Task 12 makes its model.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code power_conduit}: no look yet; F1.11 Task 17 makes its placeholder.</li>
@@ -185,7 +185,7 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get(),
                 BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
-                BlockInit.COAL_GENERATOR.get(),
+                BlockInit.BASIC_GENERATOR.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
                 BlockInit.POWER_CONDUIT.get(),
@@ -207,7 +207,7 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code gold_plant_tank_upgrade}: no item model or texture.</li>
      *   <li>{@code leveling_sensor}: no item model or texture.</li>
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
-     *   <li>{@code coal_generator}: no item model; the block has no model either.</li>
+     *   <li>{@code basic_generator}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
@@ -226,7 +226,7 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.GOLD_PLANT_TANK.get(),
                 ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
-                BlockInit.COAL_GENERATOR.get().asItem(),
+                BlockInit.BASIC_GENERATOR.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
                 TestMachineInit.MACHINE.assembledItem().get(),

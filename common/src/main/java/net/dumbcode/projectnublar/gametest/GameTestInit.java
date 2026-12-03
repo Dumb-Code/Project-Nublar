@@ -316,8 +316,6 @@ public final class GameTestInit {
                 () -> MachineStateGameTests::aMachineWithACellAboveTheWorldIsRemoved);
         TEST_FUNCTIONS.register("thelastpartclearsthehint",
                 () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
-        TEST_FUNCTIONS.register("coalgeneratorburnsonlywithroom",
-                () -> GeneratorGameTests::coalGeneratorBurnsOnlyWithRoom);
         TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
                 () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
         TEST_FUNCTIONS.register("amachinerunsfivesecondsonitsowncharge",
@@ -338,6 +336,36 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::aFullBufferNeverStopsAFedMachine);
         TEST_FUNCTIONS.register("amachinethatdrawsnothingneverstops",
                 () -> MachineFrameworkGameTests::aMachineThatDrawsNothingNeverStops);
+        TEST_FUNCTIONS.register("onecoalburnsfor1600ticksat200fepertick",
+                () -> GeneratorGameTests::oneCoalBurnsFor1600TicksAt200FePerTick);
+        TEST_FUNCTIONS.register("thegeneratorburnswithafullbufferandnoload",
+                () -> GeneratorGameTests::theGeneratorBurnsWithAFullBufferAndNoLoad);
+        TEST_FUNCTIONS.register("anyfurnacefuelburnsandotheritemsdonot",
+                () -> GeneratorGameTests::anyFurnaceFuelBurnsAndOtherItemsDoNot);
+        TEST_FUNCTIONS.register("generatorenergyandburntimesurvivesaveandload",
+                () -> GeneratorGameTests::generatorEnergyAndBurnTimeSurviveSaveAndLoad);
+        TEST_FUNCTIONS.register("theupdatetagholdsnofuelandnoburntime",
+                () -> GeneratorGameTests::theUpdateTagHoldsNoFuelAndNoBurnTime);
+        TEST_FUNCTIONS.register("aburninggeneratorislitandgiveslight13",
+                () -> GeneratorGameTests::aBurningGeneratorIsLitAndGivesLight13);
+        TEST_FUNCTIONS.register("anemptygeneratorisnotlitandgivesnolight",
+                () -> GeneratorGameTests::anEmptyGeneratorIsNotLitAndGivesNoLight);
+        TEST_FUNCTIONS.register("anidlegeneratorsendsnoblockupdate",
+                () -> GeneratorGameTests::anIdleGeneratorSendsNoBlockUpdate);
+        TEST_FUNCTIONS.register("ageneratorgivesnocomparatorsignal",
+                () -> GeneratorGameTests::aGeneratorGivesNoComparatorSignal);
+        TEST_FUNCTIONS.register("abrokengeneratordropsitsfuel",
+                () -> GeneratorGameTests::aBrokenGeneratorDropsItsFuel);
+        TEST_FUNCTIONS.register("anoffgeneratorburnsnothing",
+                () -> GeneratorGameTests::anOffGeneratorBurnsNothing);
+        TEST_FUNCTIONS.register("sneakuseswitchesthegeneratorandplainuseopensthescreen",
+                () -> GeneratorGameTests::sneakUseSwitchesTheGeneratorAndPlainUseOpensTheScreen);
+        TEST_FUNCTIONS.register("theswitchsurvivessaveandload",
+                () -> GeneratorGameTests::theSwitchSurvivesSaveAndLoad);
+        TEST_FUNCTIONS.register("asavewithoutthekeyloadsswitchedon",
+                () -> GeneratorGameTests::aSaveWithoutTheKeyLoadsSwitchedOn);
+        TEST_FUNCTIONS.register("anoffcreativegeneratormakesnoenergy",
+                () -> GeneratorGameTests::anOffCreativeGeneratorMakesNoEnergy);
     }
 
     private GameTestInit() {

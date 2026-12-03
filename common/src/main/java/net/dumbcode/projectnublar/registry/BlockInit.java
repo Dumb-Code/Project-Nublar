@@ -85,11 +85,11 @@ public class BlockInit {
                     properties -> new HighSecurityElectricFencePostBlock(
                             properties.noOcclusion(), EnumConnectionType.HIGH_SECURITY));
 
-    // Generators: (maxEnergy, energyOutput, energyInput).
-    public static DeferredSupplier<Block> COAL_GENERATOR = registerBlock("coal_generator",
-            properties -> new GeneratorBlock(properties, 256, 16, 0));
+    // Generators (F1.11). The Basic Generator's output and buffer are config values.
+    public static DeferredSupplier<Block> BASIC_GENERATOR = registerBlock("basic_generator",
+            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.BASIC));
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
-            properties -> new GeneratorBlock(properties, 99999, 99999, 0));
+            properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
 
     public static DeferredSupplier<BlockEntityType<ProcessorBlockEntity>> PROCESSOR_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("processor",
@@ -112,9 +112,9 @@ public class BlockInit {
                             BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                             BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get())));
     public static DeferredSupplier<BlockEntityType<GeneratorBlockEntity>> GENERATOR =
-            BLOCK_ENTITIES.register("coal_generator",
+            BLOCK_ENTITIES.register("basic_generator",
                     () -> new BlockEntityType<>(GeneratorBlockEntity::new,
-                            Set.of(COAL_GENERATOR.get(), CREATIVE_GENERATOR.get())));
+                            Set.of(BASIC_GENERATOR.get(), CREATIVE_GENERATOR.get())));
 
     // Feeders.
     public static DeferredSupplier<Block> CARNIVORE_FEEDER_ONE = registerBlock("carnivore_feeder_one",

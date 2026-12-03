@@ -253,7 +253,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("astalledmachineshowsnopower", 100),
             machineTest("amachinewithacellabovetheworldisremoved", 20),
             machineTest("thelastpartclearsthehint", 20),
-            machineTest("coalgeneratorburnsonlywithroom", 80),
             new TestEntry("farpoststayspoweredwhenthebottomrowiscut", HerdGameTests.ARENA, 100,
                     GameTestEnvironments.DEFAULT_KEY, true),
             // Power networks (F1.11), registered by PowerTestInit. The two that count the
@@ -284,7 +283,23 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("afullbufferneverstopsafedmachine", HerdGameTests.ARENA, 260,
                     environment("afullbufferneverstopsafedmachine"), true),
             new TestEntry("amachinethatdrawsnothingneverstops", HerdGameTests.ARENA, 260,
-                    environment("amachinethatdrawsnothingneverstops"), true));
+                    environment("amachinethatdrawsnothingneverstops"), true),
+            // The Basic and Creative Generators (F1.11 Task 4), registered by GameTestInit.
+            machineTest("onecoalburnsfor1600ticksat200fepertick", 40),
+            machineTest("thegeneratorburnswithafullbufferandnoload", 60),
+            machineTest("anyfurnacefuelburnsandotheritemsdonot", 40),
+            machineTest("generatorenergyandburntimesurvivesaveandload", 40),
+            machineTest("theupdatetagholdsnofuelandnoburntime", 40),
+            machineTest("aburninggeneratorislitandgiveslight13", 60),
+            machineTest("anemptygeneratorisnotlitandgivesnolight", 40),
+            machineTest("anidlegeneratorsendsnoblockupdate", 130),
+            machineTest("ageneratorgivesnocomparatorsignal", 40),
+            machineTest("abrokengeneratordropsitsfuel", 20),
+            machineTest("anoffgeneratorburnsnothing", 140),
+            machineTest("sneakuseswitchesthegeneratorandplainuseopensthescreen", 20),
+            machineTest("theswitchsurvivessaveandload", 20),
+            machineTest("asavewithoutthekeyloadsswitchedon", 20),
+            machineTest("anoffcreativegeneratormakesnoenergy", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

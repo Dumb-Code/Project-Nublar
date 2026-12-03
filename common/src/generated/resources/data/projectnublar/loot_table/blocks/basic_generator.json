@@ -10,11 +10,11 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "projectnublar:coal_generator"
+          "name": "projectnublar:basic_generator"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "projectnublar:blocks/coal_generator"
+  "random_sequence": "projectnublar:blocks/basic_generator"
 }

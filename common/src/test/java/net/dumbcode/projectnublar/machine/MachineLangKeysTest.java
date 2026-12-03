@@ -46,7 +46,7 @@ class MachineLangKeysTest {
             GeneratorBlockEntity.ENERGY_KEY,
             StatusDisplay.TASK_KEY,
             TestMachineBlockEntity.TASK_NAME_KEY,
-            "block.projectnublar.coal_generator",
+            "block.projectnublar.basic_generator",
             "block.projectnublar.creative_generator",
             "block.projectnublar.gametest_machine",
             "block.projectnublar.gametest_machine_part",

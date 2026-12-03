@@ -85,7 +85,6 @@ common/src/generated/resources/data/projectnublar/test_instance/aveinwritesonlyh
 common/src/generated/resources/data/projectnublar/test_instance/breakinganypartdropsslotsonceandparts.json
 common/src/generated/resources/data/projectnublar/test_instance/breakingonemachineleavesitsneighbour.json
 common/src/generated/resources/data/projectnublar/test_instance/brokenmachinepartsbuildanother.json
-common/src/generated/resources/data/projectnublar/test_instance/coalgeneratorburnsonlywithroom.json
 common/src/generated/resources/data/projectnublar/test_instance/creativebreakdropsslotsbutnoparts.json
 common/src/generated/resources/data/projectnublar/test_instance/creativeitemsplaceafullmachine.json
 common/src/generated/resources/data/projectnublar/test_instance/daycountsurvivessaveandload.json

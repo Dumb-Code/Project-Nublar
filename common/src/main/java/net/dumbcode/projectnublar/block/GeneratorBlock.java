@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Objects;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -10,42 +11,78 @@ import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The Basic Generator and the Creative Generator ({@link Kind}). The block entity
+ * ({@link GeneratorBlockEntity}) makes and holds the energy; the block opens its screen and
+ * switches it on and off.
+ *
+ * <p>Only the Basic Generator has {@link #LIT} and {@link #FACING}: it faces the player who placed
+ * it and gives light {@link #LIT_LIGHT} while {@code LIT}. The block entity sets {@code LIT} on a
+ * burning edge only. The Creative Generator has neither property and gives no light.
+ *
+ * <p>A use without sneak opens the screen. A sneaking player with empty hands switches the
+ * generator on or off and opens nothing; with an item in either hand, the game gives a sneaking
+ * use to the item and never reaches the block ({@code ServerPlayerGameMode.useItemOn}).
+ */
 public class GeneratorBlock extends BaseEntityBlock {
-    /** Codec of this block type: the properties plus the three energy values. */
+    /** Codec of this block type: the properties plus the kind. */
     public static final MapCodec<GeneratorBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                     propertiesCodec(),
-                    Codec.INT.fieldOf("max_energy").forGetter(GeneratorBlock::getMaxEnergy),
-                    Codec.INT.fieldOf("energy_output").forGetter(GeneratorBlock::getEnergyOutput),
-                    Codec.INT.fieldOf("energy_input").forGetter(GeneratorBlock::getEnergyInput))
+                    Kind.CODEC.fieldOf("kind").forGetter(GeneratorBlock::kind))
             .apply(i, GeneratorBlock::new));
+    /** True while a Basic Generator burns fuel; only the Basic Generator has it. */
+    public static final BooleanProperty LIT = BlockStateProperties.LIT;
+    /** The side that faces the player who placed a Basic Generator; only it has the property. */
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
+    /** The light level of a burning Basic Generator, as a lit furnace's (spec F1.11). */
+    public static final int LIT_LIGHT = 13;
 
-    private final int maxEnergy;
-    private final int energyOutput;
-    private final int energyInput;
+    private final Kind kind;
 
-    public GeneratorBlock(Properties pProperties, int maxEnergy, int energyOutput, int energyInput) {
-        super(pProperties);
-        this.maxEnergy = maxEnergy;
-        this.energyInput = energyInput;
-        this.energyOutput = energyOutput;
+    /**
+     * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #FACING}
+     * and its light; its default state faces north and is not lit.
+     *
+     * @param properties the block properties
+     * @param kind which generator this is
+     * @throws NullPointerException if {@code kind} is null
+     */
+    public GeneratorBlock(Properties properties, Kind kind) {
+        // Set before super(): the Block constructor calls createBlockStateDefinition, which
+        // reads it (a Java 25 constructor prologue).
+        this.kind = Objects.requireNonNull(kind, "kind");
+        super(kind == Kind.BASIC ? properties.lightLevel(GeneratorBlock::lightLevel) : properties);
+        if (kind == Kind.BASIC) {
+            registerDefaultState(this.stateDefinition.any()
+                    .setValue(FACING, Direction.NORTH)
+                    .setValue(LIT, false));
+        }
     }
 
     @Override
@@ -53,15 +90,59 @@ public class GeneratorBlock extends BaseEntityBlock {
         return CODEC;
     }
 
-    @Override
-    protected InteractionResult useItemOn(ItemStack pStack, BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-        if (pLevel.isClientSide()) {
-            return InteractionResult.SUCCESS;
-        } else {
-            this.openContainer(pLevel, pPos, pPlayer);
-            return InteractionResult.CONSUME;
-        }
+    /** Returns which generator this block is. */
+    public Kind kind() {
+        return this.kind;
+    }
 
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        if (this.kind == Kind.BASIC) {
+            builder.add(FACING, LIT);
+        }
+    }
+
+    /** Returns a Basic Generator's state facing the placer; a Creative Generator's default. */
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState state = defaultBlockState();
+        return this.kind == Kind.BASIC
+                ? state.setValue(FACING, context.getHorizontalDirection().getOpposite())
+                : state;
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.hasProperty(FACING)
+                ? state.setValue(FACING, rotation.rotate(state.getValue(FACING)))
+                : state;
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.hasProperty(FACING)
+                ? state.setValue(FACING, mirror.mirror(state.getValue(FACING)))
+                : state;
+    }
+
+    /**
+     * On the server, switches the generator on or off when the player sneaks (the game brings a
+     * sneaking player here only with empty hands), else opens its screen.
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            Player player, BlockHitResult hit) {
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player.isSecondaryUseActive()) {
+            if (level.getBlockEntity(pos) instanceof GeneratorBlockEntity generator) {
+                generator.setSwitchedOn(!generator.isSwitchedOn());
+            }
+        } else {
+            this.openContainer(level, pos, player);
+        }
+        return InteractionResult.CONSUME;
     }
     protected void openContainer(Level pLevel, BlockPos pPos, Player pPlayer) {
         BlockEntity blockentity = pLevel.getBlockEntity(pPos);
@@ -111,15 +192,30 @@ public class GeneratorBlock extends BaseEntityBlock {
         return createTickerHelper(pBlockEntityType, pBlockEntityType, (level, pos, state, be) -> ((GeneratorBlockEntity)be).tick(level, pos, state, (GeneratorBlockEntity)be));
     }
 
-    public int getMaxEnergy() {
-        return maxEnergy;
+    /** Returns the light of a Basic Generator's state: {@link #LIT_LIGHT} while lit, else 0. */
+    private static int lightLevel(BlockState state) {
+        return state.getValue(LIT) ? LIT_LIGHT : 0;
     }
 
-    public int getEnergyOutput() {
-        return energyOutput;
-    }
+    /** Which generator a {@link GeneratorBlock} is. */
+    public enum Kind implements StringRepresentable {
+        /** The Basic Generator: burns furnace fuel, faces the placer and gives light while lit. */
+        BASIC("basic"),
+        /** The Creative Generator: full every tick; no facing and no light. */
+        CREATIVE("creative");
 
-    public int getEnergyInput() {
-        return energyInput;
+        /** The codec of a kind, by its name. */
+        public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
+
+        private final String serializedName;
+
+        Kind(String serializedName) {
+            this.serializedName = serializedName;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return this.serializedName;
+        }
     }
 }

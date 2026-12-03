@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 
 public class GeneratorMenu extends AbstractContainerMenu {
     private static final int FUEL_SLOT = 0;
@@ -29,6 +29,7 @@ public class GeneratorMenu extends AbstractContainerMenu {
     private static final int HOTBAR_Y = 142;
     private static final int SLOT_SPACING = 18;
 
+    private final Container container;
     private ContainerData data;
 
     public GeneratorMenu(int containerId, Inventory playerInventory) {
@@ -43,7 +44,8 @@ public class GeneratorMenu extends AbstractContainerMenu {
         super(MenuTypeInit.GENERATOR_MENU.get(), containerId);
         checkContainerSize(container, MACHINE_SLOT_COUNT);
         checkContainerDataCount(data, DATA_SLOT_COUNT);
-        addFuelSlot(container);
+        this.container = container;
+        addFuelSlot(container, playerInventory.player.level());
         addPlayerInventorySlots(playerInventory);
         addPlayerHotbarSlots(playerInventory);
         this.data = data;
@@ -100,16 +102,21 @@ public class GeneratorMenu extends AbstractContainerMenu {
         return itemstack;
     }
 
+    /**
+     * Returns the generator's own check on the server: the menu closes when the generator is gone
+     * or the player is out of the vanilla container reach. The client's container always holds.
+     */
     @Override
     public boolean stillValid(Player pPlayer) {
-        return true;
+        return this.container.stillValid(pPlayer);
     }
 
-    private void addFuelSlot(Container container) {
+    /** Adds the fuel slot; it takes any furnace fuel and nothing else. */
+    private void addFuelSlot(Container container, Level level) {
         this.addSlot(new Slot(container, FUEL_SLOT, FUEL_SLOT_X, FUEL_SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return stack.is(Items.COAL);
+                return level.fuelValues().isFuel(stack);
             }
         });
     }

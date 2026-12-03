@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:coalgeneratorburnsonlywithroom",
-  "max_ticks": 80,
+  "function": "projectnublar:anemptygeneratorisnotlitandgivesnolight",
+  "max_ticks": 40,
   "structure": "projectnublar:herd_arena"
 }

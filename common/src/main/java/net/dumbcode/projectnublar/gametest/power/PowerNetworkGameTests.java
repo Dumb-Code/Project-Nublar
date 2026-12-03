@@ -306,7 +306,7 @@ public final class PowerNetworkGameTests {
         BlockPos consumer = run.south();
         BlockPos master = run.east(3);
         BlockPos upperConduit = master.above().east();
-        helper.setBlock(generator, BlockInit.COAL_GENERATOR.get());
+        helper.setBlock(generator, BlockInit.BASIC_GENERATOR.get());
         helper.setBlock(consumer, PowerTestInit.CONSUMER.get());
         placeAssembledTestMachine(helper, master);
         helper.setBlock(upperConduit, BlockInit.POWER_CONDUIT.get());
@@ -424,7 +424,7 @@ public final class PowerNetworkGameTests {
     public static void aFeederNextToAGeneratorJoinsAndLeavesItsNetwork(GameTestHelper helper) {
         BlockPos generator = new BlockPos(3, FLOOR_Y, 3);
         BlockPos feeder = generator.east();
-        helper.setBlock(generator, BlockInit.COAL_GENERATOR.get());
+        helper.setBlock(generator, BlockInit.BASIC_GENERATOR.get());
 
         helper.startSequence()
                 .thenExecuteAfter(
