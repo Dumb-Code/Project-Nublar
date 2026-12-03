@@ -8,6 +8,7 @@ Each rule has a tag that tells you how much to trust it:
 - **[source]**: from a published guide. The short name points to "Sources" at the end.
 - **[trial]**: learned from the Codex art trial of 2026-11-30 (the lead's verdicts).
 - **[decision]**: the lead's answer in the plan register (`docs/plan/engineering-backlog.md`, the D number), or the lead's verdict in a mock-up review (the date).
+- **[plan]**: a rule of the plan files in `docs/plan/` with no D number of its own, for example a start value in a task.
 - **[unsourced]**: general knowledge with no checked source. Verify against a real vanilla file before you rely on it.
 
 Mojang has no public art style document. The published rules come from the Blockbench guide and from teams that match vanilla texture by texture.
@@ -31,7 +32,7 @@ Mojang has no public art style document. The published rules come from the Block
 5. Show the result in context before you report: an item in an inventory slot at GUI scales 1 to 4 beside real items, a block as a 3 × 3 wall, a GUI sprite on its real screen texture, a machine texture on its real model. A sheet of loose sprites is not sufficient. [trial]
 6. Open the picture and look at it. Report every guess.
 
-Image generation is permitted only for a draft of a small new sprite. Then your own code must put it on the true grid, set the palette and make the alpha hard. Typical faults of generated pixel art are too many colours, soft edges and pixels that are off the grid. [source AI-PIXEL]
+Image generation is permitted only for a draft of a small new sprite. Then your own code must put it on the true grid, set the palette and make the alpha hard (effect exception: 10.4). Typical faults of generated pixel art are too many colours, soft edges and pixels that are off the grid. [source AI-PIXEL]
 
 ## 3. Palette
 
@@ -113,9 +114,81 @@ Image generation is permitted only for a draft of a small new sprite. Then your 
 
 ## 10. Particles and effects
 
+This section covers agent-made effect art (D330): particle sprites, footprints, wound decals, and the overlay masks on a species texture. The plan holds the full rules and the start values, and wins over this section.
+
+### 10.1 Where the design is
+
+Read these before you design, draw, place or brief an effect:
+
+- **Rules:** `docs/plan/feature-specs.md`, F2.3 "Dinosaur effects" (the effect table per species and the rules under it).
+- **Start values and code rules:** the F2.3 effect tasks in `docs/plan/engineering-backlog.md` (mouth points, sizes, rates, the dust values per species).
+- **Who makes it, and its size:** the "Dinosaur effects" rows of `docs/plan/art-list.md`.
+- **The lead's answers, in the lead's words:** D330, D339, D340, D355, D357, D366 to D374, D399, D404 to D410, D485 and D500 to D505 in the plan register.
+- **Approved looks:** `docs/mockups/2026-12-02-vfx-mockups.html` (made with `tools/concept-render/vfx_mockups.py`), the 2026-11-04 dust, blood and coat renders in `docs/mockups/`, and the dust sprites in the mod (`textures/particle/dust_0.png` to `dust_3.png`).
+- **The lead's effect list:** `PN Feature Docs/Dino VFX.txt` (outside the repo, beside it in `Documents/Minecraft Modding/`).
+- **Existing effect art:** the assets repo `Dumb-Code/ProjectNublar-Assets`, branch `master`, folder `assets` ("REPO" in the Art list). Examples: `assets/dinosaurs/dilophosaurus/textures/spitparticles.png` (the spit), `assets/dinosaurs/_common/textures/damage_overlay_*.png` (the wounds). Search it before you say that no art exists. Read the tree with `gh api`; do not clone it.
+
+### 10.2 Before you draw or place an effect
+
+1. Find what exists: the Art list row, the approved mock-ups, the assets repo. Build from what the lead approved. Do not design it again. [decision 2026-12-02]
+2. Find references: the lead's `Dino VFX.txt`, the films, and Jurassic World Evolution 3 through public footage and descriptions. Name each reference in the brief. Numbers from another mod are not a design for this mod. Use them only where no reference exists, and say so. [decision 2026-12-02]
+3. Decide the material: dust, saliva, water, venom, breath or blood. Each one behaves differently (10.4). The dust style is not the style of every effect. [decision 2026-12-02]
+4. Look at the model. List the head bones with their pivots and cube boxes. Make a placement sheet: the posed head, the bones outlined, the start point and an arrow for the direction. Check the sheet before you draw the effect. [decision 2026-12-02]
+5. Draw the animal as the game draws it: all texture layers of the species (`CommonClientClass`, `DinoLayer`), the default colours, and the state rules (for example the Dilophosaurus frill). Animate it as GeckoLib does: easing, catmullrom keys, pre and post values. Make a sheet of poses through the clip and look at it before you add the effect. [decision 2026-12-02]
+6. Use the values of the plan. If the plan gives no value, choose one and say that it is a guess.
+
+### 10.3 Where an effect starts
+
+- **Mouth effects** (saliva, breath, venom, water after a drink, and blood drips and plant bits while eating) start inside the mouth, between the upper and the lower jaw. On these models the mouth is the gap between the `jawUpper*` bones and the `jawLower*` bones, hinged at the back, with `throat*` bones behind. The Triceratops mouth front is its beak: `beakUpper*` and `beakLower*`. A mouth effect never starts at a jaw tip or at a bone pivot. [decision D500]
+  - Each species gets three mouth points, measured on its posed model and kept in the species data: the throat point inside the mouth, the opening point between the front teeth or the beak tips, and the mouth line from the jaw hinge through the opening. [decision D500]
+  - Saliva and venom: at the throat point, or on the teeth, tongue and lips.
+  - Breath: at the opening point, and leaves along the mouth line.
+  - Water after a drink: along the seam between the upper and the lower beak or jaw, at the front of the mouth only. Never at the back near the jaw hinge, and never from points under the jaw. [decision D503]
+- **Feet:** each dust puff and each footprint starts at the foot that landed. [decision D409]
+- **Water:** splashes and ripples start where a leg, the snout or the tail crosses the water surface. A fast part makes a bigger splash. [decision D339]
+- **Other effects:** at the bone nearest the place, with an offset where its pivot is too far away. No model change. [decision D500]
+- **Direction:** dust is thrown back behind the foot and stays low. A fast animal may drag some dust forward where that looks right. [decision D340]
+  - For other effects, choose the direction by what drives them: kicked and ground effects lag behind the animal, and breath, drips, Zzz and blood move with it. This is a default, not a ruling: the lead said "motion can follow forward if it makes sense". [unsourced]
+
+### 10.4 How each material looks
+
+- **Dust** (D340, D357, D374):
+  - The style of vanilla campfire smoke, in the mod's own pixels: 16 × 16, opaque flat grey with small light and dark patches, a lumpy outline.
+  - The frames play by age: one cloud at the foot that breaks up into specks.
+  - Code tints it with the vanilla particle colour of the block under the foot, 30 % paler.
+  - A walk raises only a few small, faint puffs, a lot less than any faster movement.
+  - Rejected looks: a shine at the top left ("too round and bubble like"), scattered grains ("too sparse"), dense opaque brown lumps, a fainter centre pixel or holes in a full frame. [decision 2026-11-03]
+- **Roar saliva** (D501): small droplets of 1 to 3 effect pixels, flung off the teeth, tongue and lips at uneven moments, in different sizes. Thin strands between the teeth stretch, hold a short time and snap. Never a jet from the throat, never an even rate, never solid chunks.
+- **Roar breath** (D399, D502): faint rings of air that are uneven, wobbling and broken, never clean circles (clean small rings look like a special attack). Faint, lumpy mist puffs show with them, only where foggy breath shows (cold places). Each one grows to about one head length of its animal. The art is 3 faint ring sprites and 4 faint puff sprites of 16 × 16, each a short flipbook that breaks up with age, built from the dust sprites (D340).
+- **Water after a drink** (D503): several thin strands of 3 to 8 effect pixels that thin out. The last one is gone after about 2.5 s. Never one drop. On water each piece makes a small ripple.
+- **Dilophosaurus venom** (D504): black, thick and glossy. In flight, a small ragged glob with flecks and short streaks, shaped from `spitparticles.png`. At the hit, a round splash of droplets and a flat splat that stays a short time. No pointed shapes.
+- **Blood drips, plant bits and ground chips:** bounce once on solid ground and settle. [plan F2.3]
+- **Size:** one effect pixel is one pixel of the animal's own texture, or half that. A liquid piece is a few such pixels, so it stays small against the head. [plan F2.3]
+- **Alpha:** dust is opaque. Liquid sprites and the breath rings and mist can use partly transparent pixels. This is the one exception to the hard-alpha rule of sections 2 and 13. [plan F2.3]
+
+### 10.5 Overlays on the animal
+
+- Each species has three grey fill-order masks on its UV map: a body mask that serves snow and the three ground coats, a mouth mask and a claw mask for blood. Dark pixels fill first: crevices, edges and the lower body. Code makes the 4 steps and colours them. [decision D367]
+- Keep them subtle. Bare skin holds little, as on elephants, rhinos and crocodilians. Use low opacity and small areas, also at the last step. The skin pattern still shows at the last step. Never cover the full body. [decision D367, D373; lead review 2026-11-04]
+- The target look is halfway between renders v2 and v3 (`docs/mockups/2026-11-04-trex-coats-v2.png`, `-halfway.png`, `-v3.png`). Render v3 is the strongest a coat goes, with less snow at the last step than v3. [decision D373]
+- Snow lies on the back and part way down the upper sides. The legs stay clear. [decision D366, D373]
+- Ground coats cover the feet, the shins and the belly, never the back or the flanks. [decision D370 to D373]
+- Blood stays in small patches at the front of the jaws. [decision D367, D373]
+- Wound decals start from the assets repo tiles (`damage_overlay_*.png`) and are placeholders until the artist draws the real ones. Scar decals are pale recolours of the bite, scratch and small scratch tiles, cream as the Dilophosaurus scar skins. [decision D485]
+- Do not use the Dilophosaurus full-skin wound files (cuts and scars) of the assets repo. They fit the older model, not the mod's v2 model. [decision D485]
+- A glow must look lit with no shader pack. A halo, if wanted, is painted into the texture. [decision D355]
+
+### 10.6 Vanilla facts
+
 - Vanilla frame counts: splash 4, bubble pop 5, sweep attack 8, soul 11, campfire smoke 12, sonic boom 16. Flame, heart and crit are one frame. [source MCW-PART]
 - Native size, shapes and fade rules: no source found, and no vanilla particle was measured.
-- The mod's own rule applies: campfire-smoke style, 16 × 16, no shine, no dense lumps, no centre dot (D340).
+
+### 10.7 Checks
+
+- Show a new effect sprite in a mock-up on the real model and the real ground colours before you make the files. [decision 2026-11-03]
+- A faint effect that moves cannot be judged from a still picture. Show it moving, or leave the judgement to the playtest. [decision 2026-11-29]
+- A reviewer check tests the real rule, for example "starts inside the mouth, between the jaws", not a weaker one such as "not inside the head". [decision 2026-12-02]
+- These checks are for agent-made art only. Never audit or judge the artists' art. [decision 2026-12-01]
 
 ## 11. GUI
 
@@ -219,7 +292,7 @@ These looks were rejected. Do not propose them again: [decision 2026-10-27 to 20
 
 - A black outline, a flat fill, a lumpy silhouette. [trial]
 - More than about 10 colours in an item. [measured, source F32]
-- Soft edges, partial alpha, pixels off the grid. [source AI-PIXEL]
+- Soft edges, partial alpha, pixels off the grid. [source AI-PIXEL] (Exception: liquid and breath effect sprites, 10.4.)
 - Pillow shading, banding, filter noise, much dithering. [source BB]
 - Two px outlines where vanilla uses 1 px. [source COMP]
 - A style from another screen or another material on the wrong surface. [trial]
@@ -229,6 +302,7 @@ These looks were rejected. Do not propose them again: [decision 2026-10-27 to 20
 ## 14. Gaps
 
 - The measured sample is small. Measure more vanilla files before you rely on a number for tools, food, metal items, ores, particles or entity textures. The script is `build/codex-art-trial/i-vanilla-style-measurements/measure.py` (trial output, not in git).
+- Yawn and sneeze effects: the plan does not say whether they start inside the mouth (D500) or at the nostrils. Ask the lead before you place them.
 - No source and no measurement for: tool direction, block edge borders, ore shape rules, particle size and fade, vanilla button states, how vanilla paints eye layers, liquids.
 
 ## Sources
