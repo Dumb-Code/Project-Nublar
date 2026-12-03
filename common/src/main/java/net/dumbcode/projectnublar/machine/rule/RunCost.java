@@ -17,8 +17,13 @@ public final class RunCost {
     /**
      * Returns the energy that a machine draws per working tick at an upgrade tier: the base draw
      * times the speed ({@code baseTimeTicks / tierTimeTicks}) times the run-cost factor, rounded to
-     * whole FE, an exact half up. At the base tier (the tier time is the base time and the factor is 1.0) it is the
-     * base draw.
+     * whole FE, a half up. At the base tier (the tier time is the base time and the factor is 1.0)
+     * it is the base draw.
+     *
+     * <p>Before it rounds, the draw snaps to the nearest millionth of an FE, so that double error
+     * cannot pull an exact half down (20 × 2.5 × 1.15 is 57.49999999999999 as a double, and the
+     * spec table says 58). So any draw within 5 × 10<sup>-7</sup> FE below a half also rounds up:
+     * a factor of 1.14999999 gives 58 there too.
      *
      * @param baseDrawFe    the draw at the base tier in FE per tick, at least 0
      * @param baseTimeTicks the run time at the base tier, at least 1
@@ -37,8 +42,8 @@ public final class RunCost {
                     factor) + ": a value is outside its range");
         }
         double rawDraw = baseDrawFe * ((double) baseTimeTicks / tierTimeTicks) * factor;
-        // Snap to millionths first: a double product such as 20 x 2.5 x 1.15 comes out as
-        // 57.49999999999999, and an exact half must round up (57.5 -> 58, the spec table).
+        // Snap to millionths first (see the Javadoc): this also rounds up a draw that is up to
+        // 5e-7 FE below a half, not only a true half.
         long draw = Math.round(Math.rint(rawDraw * SNAP_STEPS_PER_FE) / SNAP_STEPS_PER_FE);
         if (draw > Integer.MAX_VALUE) {
             throw new IllegalArgumentException(describe(baseDrawFe, baseTimeTicks, tierTimeTicks,
