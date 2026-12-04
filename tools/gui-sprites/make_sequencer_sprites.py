@@ -11,8 +11,14 @@ of the job K trial (build/art/f1.4-gui/k-gui-from-mockups-sequencer/), which mat
 pixel for pixel.
 
 Made here by code:
-  - empty-slot icons: the real item textures (hard_drive, test_tube_full, test_tube) at the
-    mock-up's faint opacity 0.28 (faint(), standard contrast);
+  - empty-slot icons: the real item textures (hard_drive, test_tube_full, test_tube) at full
+    alpha; the screen draws them at the faint value of its contrast level (faint(): FA 0.28,
+    0.40, 0.55);
+  - contrast variants (D313): each sprite in P.bd, P.off or P.panel (row_bar_track, gene_square,
+    list_panel, card_panel, and message_frame from the trial) also has _medium and _high files in
+    the colours of the mock-up's CT levels;
+  - the isolated look of the m3e mock-up: the purple gene square, the chosen row, the badge and
+    the message accent; the chosen species row's track; the list and card panels;
   - chip icons and run icons: the mock-up's IC, SPIN and MS bitmaps;
   - chip_frame and card_bracket: white masks that the screen tints with its fixed colours, because
     the mock-up draws one shape in several state colours (the chip: P.dark, then the state colour
@@ -67,10 +73,24 @@ SELECTED = (52, 96, 136, alpha_of(0.75))   # P.sel
 TAB = hex_colour("#163758")
 TAB_SELECTED = hex_colour("#1F4568")  # the pop-up face of the m3e mock-up, a lighter navy
 WHITE = (255, 255, 255, 255)
-FAINT = 0.28                          # faint(): FA at standard contrast
+FAINT = 0.28                          # faint(): FA at standard contrast; the screen applies it
 HOVER = alpha_of(0.09)                # hov(): white at 0.09
 BRACKET = alpha_of(0.7)               # corners(): A(.7)
 RING_OFF = (255, 255, 255, alpha_of(0.15))
+TRACK_SELECTED = (15, 34, 52, alpha_of(0.9))   # prog() track of the chosen species row (L112)
+ISO_ROW = hex_colour("#4A3270")       # the chosen Isolated-list row when isolated (L129)
+ISO_EDGE = hex_colour("#7E4FE0")      # the edge of the "Isolated" badge (L132)
+ISO_GRADIENT = (hex_colour("#D0A8FF"), hex_colour("#B07CFF"), hex_colour("#7E4FE0"))  # GR._iso
+
+# The contrast levels CT of the m3e mock-up (D313): P.bd, P.off and P.panel at standard, medium and
+# high. Each sprite drawn in one of these colours gets a _medium and a _high variant.
+CONTRAST = {
+    "": {"bd": BORDER, "off": OFF, "panel": (15, 34, 52, alpha_of(0.81))},
+    "_medium": {"bd": hex_colour("#7393B2"), "off": hex_colour("#2B4866"),
+                "panel": (12, 28, 44, alpha_of(0.9))},
+    "_high": {"bd": hex_colour("#A3BDD6"), "off": hex_colour("#3A5D80"),
+              "panel": (8, 20, 32, alpha_of(0.96))},
+}
 
 # IC, SPIN and MS of the m3e mock-up (lines 24 to 33), and two glyphs of its font FG.
 ICONS = {
@@ -90,15 +110,25 @@ BACK_GLYPH = "..|..|.#|#.|.#"
 
 # Nine-slice scaling of each stretched sprite. stretch_inner: the game stretches the middle instead
 # of repeating a tile smaller than 16 px (D309 "Otherwise the panel stretches").
+TRACK_BORDER = {"left": 1, "top": 1, "right": 2, "bottom": 1}
 NINE_SLICES = {
     "glow_button": {"left": 24, "top": 19, "right": 24, "bottom": 19},
     "glow_panel": 24,
     "chip_frame": 2,
+    "badge_isolated": 2,
     "message_frame": 12,
+    "message_frame_medium": 12,
+    "message_frame_high": 12,
     "popup_outline": 5,
     "row_selected": 3,
-    "row_bar_track": {"left": 1, "top": 1, "right": 2, "bottom": 1},
+    "row_bar_track": TRACK_BORDER,
+    "row_bar_track_medium": TRACK_BORDER,
+    "row_bar_track_high": TRACK_BORDER,
+    "row_bar_track_selected": TRACK_BORDER,
     "card_bracket": 5,
+    "list_panel": 1,
+    "list_panel_medium": 1,
+    "list_panel_high": 1,
 }
 
 # Sprite name: the trial file in <trial>/out/sequencer/ that it is a copy of.
@@ -138,12 +168,67 @@ def solid(width, height, colour):
     return Image.new("RGBA", (width, height), colour)
 
 
-def faint_item(name):
-    """An item texture at the mock-up's faint opacity, with its own colours."""
-    item = Image.open(TEXTURES / "item" / (name + ".png")).convert("RGBA")
-    pixels = [(r, g, b, alpha_of(a / 255 * FAINT)) for r, g, b, a in item.getdata()]
-    item.putdata(pixels)
-    return item
+def slot_icon(name):
+    """An item texture at full alpha: the screen draws it at the faint value of its contrast level
+    (faint(): 0.28, 0.40 or 0.55), which a sprite baked at one value could not reach."""
+    return Image.open(TEXTURES / "item" / (name + ".png")).convert("RGBA")
+
+
+def lerp(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
+
+
+def iso_gradient(width, height):
+    """gf(..., '_iso'): the three purple stops across the width, sampled at the pixel centres."""
+    image = Image.new("RGBA", (width, height), CLEAR)
+    first, middle, last = ISO_GRADIENT
+    for x in range(width):
+        t = (x + 0.5) / width
+        colour = lerp(first, middle, t * 2) if t < 0.5 else lerp(middle, last, t * 2 - 1)
+        for y in range(height):
+            image.putpixel((x, y), colour)
+    return image
+
+
+def recolour(image, old, new):
+    """The image with every pixel of the old colour (RGB) in the new colour; alpha stays."""
+    out = image.copy()
+    out.putdata([(new[0], new[1], new[2], a) if (r, g, b) == old[:3] else (r, g, b, a)
+                 for r, g, b, a in image.getdata()])
+    return out
+
+
+def badge_isolated():
+    """The "Isolated" badge: #4A3270 with a 1 px #7E4FE0 edge and the chip's cut corners."""
+    mask = cut_mask(16, 11, 1, 1, 1, 1)
+    return paint(16, 11, [(mask, ISO_ROW), (ring(mask), ISO_EDGE)])
+
+
+def list_panel(level):
+    """panel(): P.panel with a 1 px P.bd border, for the species and gene lists."""
+    colours = CONTRAST[level]
+    mask = cut_mask(16, 16)
+    return paint(16, 16, [(mask, colours["panel"]), (ring(mask), colours["bd"])])
+
+
+def contrast_sprites():
+    """The sprites in P.bd, P.off or P.panel, at each contrast level."""
+    sprites = {}
+    for level, colours in CONTRAST.items():
+        sprites["row_bar_track" + level] = row_bar_track(colours["off"])
+        mask = cut_mask(4, 4)
+        sprites["gene_square" + level] = paint(4, 4, [(mask, colours["off"]),
+                                                      (ring(mask), colours["bd"])])
+        sprites["list_panel" + level] = list_panel(level)
+        sprites["card_panel" + level] = solid(16, 16, colours["panel"])
+    return sprites
+
+
+def message_frame_variants():
+    """The trial's event frame with its P.bd border in the medium and high colours."""
+    frame = Image.open(OUT / "message_frame.png").convert("RGBA")
+    return {"message_frame" + level: recolour(frame, BORDER, CONTRAST[level]["bd"])
+            for level in ("_medium", "_high")}
 
 
 def chip_ring():
@@ -170,9 +255,9 @@ def tab_selected():
     return tab
 
 
-def row_bar_track():
-    """prog(): the empty track in P.off with its cyan stop dot 2 px from the end."""
-    image = solid(16, 3, OFF)
+def row_bar_track(colour):
+    """prog(): the empty track with its cyan stop dot 2 px from the end."""
+    image = solid(16, 3, colour)
     image.putpixel((14, 1), HI)
     return image
 
@@ -200,18 +285,12 @@ def card_bracket():
     return image
 
 
-def gene_square():
-    """A gene square with no animal at 100 %: P.off with a 1 px P.bd outline."""
-    mask = cut_mask(4, 4)
-    return paint(4, 4, [(mask, OFF), (ring(mask), BORDER)])
-
-
 def build_sprites():
     """Every sprite that this script draws, by name."""
-    return {
-        "slot_drive": faint_item("hard_drive"),
-        "slot_sample": faint_item("test_tube_full"),
-        "slot_leftover": faint_item("test_tube"),
+    sprites = {
+        "slot_drive": slot_icon("hard_drive"),
+        "slot_sample": slot_icon("test_tube_full"),
+        "slot_leftover": slot_icon("test_tube"),
         "chip_frame": paint(16, 11, [(cut_mask(16, 11, 1, 1, 1, 1), WHITE)]),
         "chip_alert": bitmap(ICONS["warn"], WARN),
         "chip_tick": bitmap(ICONS["ok"], OK),
@@ -225,17 +304,22 @@ def build_sprites():
         "marker_line": solid(16, 2, HI),
         "row_hover": solid(16, 15, (255, 255, 255, HOVER)),
         "row_selected": paint(16, 15, [(cut_mask(16, 15, 2, 2, 2, 2), SELECTED)]),
-        "row_bar_track": row_bar_track(),
+        "row_selected_isolated": solid(16, 15, ISO_ROW),
+        "row_bar_track_selected": row_bar_track(TRACK_SELECTED),
         "row_bar_fill": solid(16, 3, HI),
         "row_bar_fill_done": solid(16, 3, OK),
         "row_bar_wave": row_bar_wave(),
         "card_bracket": card_bracket(),
-        "gene_square": gene_square(),
         "gene_square_filled": solid(4, 4, HI),
+        "gene_square_isolated": iso_gradient(4, 4),
         "gene_mark": bitmap(ICONS["iso"], ISO),
+        "badge_isolated": badge_isolated(),
+        "message_accent_isolated": iso_gradient(2, 8),
         "animal_tick": bitmap(TICK_GLYPH, OK, font_shadow(OK)),
         "back_arrow": bitmap(BACK_GLYPH, HI, font_shadow(HI)),
     }
+    sprites.update(contrast_sprites())
+    return sprites
 
 
 def write_png(name, image):
@@ -357,7 +441,29 @@ def chip(canvas, right, y, state_colour, icon, width=60):
     put(canvas, load(icon), x + 3, y + 2)
 
 
-def species_rows(canvas, x0, width, bar_x, bar_w, selected, running, done_rows):
+FAINT_LEVELS = {"": 0.28, "_medium": 0.40, "_high": 0.55}   # CT fa of the m3e mock-up
+
+
+def faint(canvas, name, x, y, level):
+    """An empty-slot icon at the faint value of the contrast level, as the screen draws it."""
+    put(canvas, tinted(load(name), WHITE, FAINT_LEVELS[level]), x, y)
+
+
+def tabs(canvas, sub_x, sub_w=36):
+    put(canvas, load("tab_selected"), 92, 5)
+    put(canvas, load("marker_line").resize((44, 2), Image.NEAREST), 109, 15)
+    put(canvas, load("marker_line").resize((sub_w, 2), Image.NEAREST), sub_x, 30)
+
+
+def panels(canvas, level, list_box=(36, 42, 150, 102), card_box=(197, 37, 142, 108)):
+    """panel() under the list, and the card's P.panel fill under its brackets."""
+    put(canvas, nine_slice("list_panel" + level, list_box[2], list_box[3]), list_box[0], list_box[1])
+    if card_box:
+        card = load("card_panel" + level).resize((card_box[2], card_box[3]), Image.NEAREST)
+        put(canvas, card, card_box[0], card_box[1])
+
+
+def species_rows(canvas, x0, width, bar_x, bar_w, selected, running, done_rows, level=""):
     for i in range(6):
         y = 45 + i * 16
         if i == selected:
@@ -375,7 +481,8 @@ def species_rows(canvas, x0, width, bar_x, bar_w, selected, running, done_rows):
                 put(canvas, wave.crop((sx % 10, 0, sx % 10 + w, 5)), bar_x + sx, y + 5)
         else:
             put(canvas, load("row_bar_fill").resize((filled, 3), Image.NEAREST), bar_x, y + 6)
-        put(canvas, nine_slice("row_bar_track", bar_w - filled - 1, 3), bar_x + filled + 1, y + 6)
+        track = "row_bar_track_selected" if i == selected else "row_bar_track" + level
+        put(canvas, nine_slice(track, bar_w - filled - 1, 3), bar_x + filled + 1, y + 6)
 
 
 def helix(canvas, x0, progress, running):
@@ -390,64 +497,70 @@ def helix(canvas, x0, progress, running):
         put(canvas, load("helix_read_head"), x0 + width - 7, 145)
 
 
-def state_no_drive():
+def message(canvas, centre_x, y, width, accent, level=""):
+    """toast(): the frame with its 8 px shadow room, and the accent at (+4, +3)."""
+    x = centre_x - width // 2
+    put(canvas, nine_slice("message_frame" + level, width + 16, 34), x - 8, y - 8)
+    put(canvas, load(accent), x + 4, y + 3)
+
+
+def state_no_drive(level=""):
     canvas = screen_wide()
-    put(canvas, tinted(load("tab_selected"), WHITE), 92, 5)
-    put(canvas, load("marker_line").resize((44, 2), Image.NEAREST), 109, 15)
-    put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 139, 30)
+    tabs(canvas, 139)
+    panels(canvas, level)
     chip(canvas, 340, 21, WARN, "chip_alert")
     put(canvas, load("glow_slot"), 8 - 12, 42 - 12)
-    put(canvas, load("slot_drive"), 11, 45)
-    put(canvas, load("slot_sample"), 27, 153)
-    put(canvas, load("slot_leftover"), 308, 153)
+    faint(canvas, "slot_drive", 11, 45, level)
+    faint(canvas, "slot_sample", 27, 153, level)
+    faint(canvas, "slot_leftover", 308, 153, level)
     put(canvas, tinted(nine_slice("card_bracket", 144, 110), HI), 196, 36)
     return canvas
 
 
-def state_sequencing():
+def state_sequencing(level=""):
     canvas = screen_wide()
-    put(canvas, load("tab_selected"), 92, 5)
-    put(canvas, load("marker_line").resize((44, 2), Image.NEAREST), 109, 15)
-    put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 139, 30)
+    tabs(canvas, 139)
+    panels(canvas, level)
     chip(canvas, 340, 21, HI, "run_circle")
-    species_rows(canvas, 38, 140, 124, 26, selected=0, running=0, done_rows={3})
+    species_rows(canvas, 38, 140, 124, 26, selected=0, running=0, done_rows={3}, level=level)
     put(canvas, tinted(nine_slice("card_bracket", 144, 110), HI), 196, 36)
-    put(canvas, load("slot_leftover"), 308, 153)
+    faint(canvas, "slot_leftover", 308, 153, level)
     helix(canvas, 56, 0.5, True)
     return canvas
 
 
 def state_done():
     canvas = screen_wide()
-    put(canvas, load("tab_selected"), 92, 5)
-    put(canvas, load("marker_line").resize((44, 2), Image.NEAREST), 109, 15)
-    put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 139, 30)
+    tabs(canvas, 139)
+    panels(canvas, "")
     chip(canvas, 340, 21, OK, "chip_tick", width=40)
     species_rows(canvas, 38, 140, 124, 26, selected=0, running=-1, done_rows={3})
     put(canvas, tinted(nine_slice("card_bracket", 144, 110), HI), 196, 36)
     put(canvas, Image.open(TEXTURES / "gui/dna_spiral.png").convert("RGBA"), 56, 152)
-    put(canvas, nine_slice("message_frame", 106 + 16, 34), 123 - 8, 178 - 8)
-    put(canvas, load("message_accent"), 123 + 4, 178 + 3)
+    message(canvas, 176, 178, 106, "message_accent")
     return canvas
 
 
 def state_isolated():
     canvas = screen_wide()
-    put(canvas, load("tab_selected"), 92, 5)
-    put(canvas, load("marker_line").resize((44, 2), Image.NEAREST), 109, 15)
-    put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 180, 30)
+    tabs(canvas, 180)
+    panels(canvas, "")
     chip(canvas, 340, 21, ISO, "chip_dot", width=80)
     genes = [[1, 1], [1], [1, 0], [1, 1, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0]]
     for i, squares in enumerate(genes):
         y = 45 + i * 16
         isolated = all(squares)
-        if isolated and i == 0:
+        if i == 0:
+            put(canvas, load("row_selected_isolated").resize((140, 15), Image.NEAREST), 38, y)
             put(canvas, load("gene_mark"), 108, y + 4)
         for k, filled in enumerate(squares):
-            put(canvas, load("gene_square_filled" if filled else "gene_square"), 120 + k * 6, y + 6)
+            name = "gene_square_isolated" if isolated else "gene_square_filled"
+            put(canvas, load(name if filled else "gene_square"), 120 + k * 6, y + 6)
     put(canvas, tinted(nine_slice("card_bracket", 144, 110), ISO), 196, 36)
+    put(canvas, nine_slice("badge_isolated", 43, 11), 332 - 43, 41)
     put(canvas, load("animal_tick"), 327, 73)
     put(canvas, load("animal_tick"), 327, 88)
+    message(canvas, 176, 178, 76, "message_accent_isolated")
     return canvas
 
 
@@ -463,20 +576,38 @@ def state_narrow():
     canvas = screen_narrow()
     put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 123, 30)
     chip(canvas, 309, 21, HI, "run_square")
+    put(canvas, load("card_panel").resize((264, 108), Image.NEAREST), 36, 37)
     put(canvas, tinted(nine_slice("card_bracket", 266, 110), HI), 35, 36)
     put(canvas, load("back_arrow"), 42, 42)
     put(canvas, load("glow_slot"), 8 - 12, 150 - 12)
-    put(canvas, load("slot_sample"), 11, 153)
-    put(canvas, load("slot_leftover"), 286, 153)
+    faint(canvas, "slot_sample", 11, 153, "")
+    faint(canvas, "slot_leftover", 286, 153, "")
+    helix(canvas, 36, 0.3, True)
+    return canvas
+
+
+def state_narrow_list():
+    canvas = screen_narrow()
+    put(canvas, load("marker_line").resize((36, 2), Image.NEAREST), 123, 30)
+    chip(canvas, 309, 21, HI, "run_square")
+    panels(canvas, "", list_box=(36, 42, 264, 102), card_box=None)
+    species_rows(canvas, 38, 254, 196, 66, selected=-1, running=0, done_rows={3})
+    faint(canvas, "slot_sample", 11, 153, "")
+    faint(canvas, "slot_leftover", 286, 153, "")
     helix(canvas, 36, 0.3, True)
     return canvas
 
 
 def make_context(trial, out_path):
-    """Approved mock-up state (trial reconstruction, left) beside the sprites on the real art."""
+    """Approved mock-up state (trial reconstruction, left) beside the sprites on the real art.
+
+    Rows: no drive, sequencing, done, isolated, slot pop-up, narrow list, narrow card; then the
+    sequencing state at standard, medium and high contrast; then GUI scales 1, 2 and 3.
+    """
     trial = Path(trial)
     seq = Image.open(trial / "compare-sequence-tab.png").convert("RGBA")
     narrow = Image.open(trial / "compare-sequencer-narrow.png").convert("RGBA")
+    display = Image.open(trial / "compare-sequencer-display-states.png").convert("RGBA")
 
     def mock(image, index):
         y = (48, 263, 478, 693, 908, 1123, 1338)[index]
@@ -484,23 +615,36 @@ def make_context(trial, out_path):
 
     pairs = [(mock(seq, 0), state_no_drive()), (mock(seq, 2), state_sequencing()),
              (mock(seq, 3), state_done()), (mock(seq, 5), state_isolated()),
-             (mock(seq, 6), state_popup()), (mock(narrow, 1), state_narrow())]
+             (mock(seq, 6), state_popup()), (mock(narrow, 0), state_narrow_list()),
+             (mock(narrow, 1), state_narrow())]
     scale, pad = 2, 10
-    width = pad + 2 * (351 * scale + pad)
+    background = (18, 24, 32, 255)
+
+    def flat(image):
+        out = Image.new("RGBA", image.size, background)
+        out.alpha_composite(image)
+        return out
+
+    contrast_row = [mock(display, 1)] + [state_sequencing(level) for level in ("", "_medium", "_high")]
     scales_row = state_sequencing()
-    height = pad + len(pairs) * (199 * scale + pad) + (199 * 3 + pad)
-    sheet = Image.new("RGBA", (max(width, 351 * 6 + 4 * pad), height), (18, 24, 32, 255))
+    width = max(pad + 2 * (351 * scale + pad), pad + 4 * (351 + pad), 351 * 6 + 4 * pad)
+    height = pad + len(pairs) * (199 * scale + pad) + (199 + pad) + (199 * 3 + pad)
+    sheet = Image.new("RGBA", (width, height), background)
     y = pad
     for left, right in pairs:
         sheet.alpha_composite(left.resize((351 * scale, 199 * scale), Image.NEAREST), (pad, y))
-        flat = Image.new("RGBA", right.size, (18, 24, 32, 255))
-        flat.alpha_composite(right)
-        sheet.alpha_composite(flat.resize((right.width * scale, 199 * scale), Image.NEAREST),
+        sheet.alpha_composite(flat(right).resize((right.width * scale, 199 * scale), Image.NEAREST),
                               (2 * pad + 351 * scale, y))
         y += 199 * scale + pad
     x = pad
+    for image in contrast_row:
+        sheet.alpha_composite(flat(image), (x, y))
+        x += 351 + pad
+    y += 199 + pad
+    x = pad
     for gui_scale in (1, 2, 3):
-        sheet.alpha_composite(scales_row.resize((351 * gui_scale, 199 * gui_scale), Image.NEAREST), (x, y))
+        sheet.alpha_composite(flat(scales_row).resize((351 * gui_scale, 199 * gui_scale), Image.NEAREST),
+                              (x, y))
         x += 351 * gui_scale + pad
     sheet.save(out_path)
     print("wrote", out_path)
@@ -514,6 +658,8 @@ def main():
     if args.trial:
         copy_trial(args.trial)
     for name, image in build_sprites().items():
+        write_png(name, image)
+    for name, image in message_frame_variants().items():
         write_png(name, image)
     write_meta()
     if args.context:

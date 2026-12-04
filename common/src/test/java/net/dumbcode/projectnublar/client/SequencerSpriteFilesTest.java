@@ -18,8 +18,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The agent-made sprites of the Sequencer frame and the Sequence tab (F1.4 Task 14, D310): every
  * file of the task list is in the mod, every nine-slice has a {@code .png.mcmeta} that fits its
- * image, and no sprite keeps a magenta stand-in pixel. A missing GUI sprite draws the purple-black
- * "missing" texture without a crash, so only this test catches it.
+ * image, the glows are soft, the sizes are the ones the approved mock-ups set, and no sprite keeps
+ * a magenta stand-in pixel. A missing GUI sprite draws the purple-black "missing" texture without a
+ * crash, so only this test catches it.
  */
 class SequencerSpriteFilesTest {
 
@@ -58,8 +59,16 @@ class SequencerSpriteFilesTest {
                     "row_bar_fill_done",
                     "row_bar_wave",
                     "gene_square",
+                    "gene_square_medium",
+                    "gene_square_high",
                     "gene_square_filled",
+                    "gene_square_isolated",
                     "gene_mark",
+                    "row_selected_isolated",
+                    "message_accent_isolated",
+                    "card_panel",
+                    "card_panel_medium",
+                    "card_panel_high",
                     "animal_tick",
                     "back_arrow");
 
@@ -69,15 +78,81 @@ class SequencerSpriteFilesTest {
                     "glow_button",
                     "glow_panel",
                     "chip_frame",
+                    "badge_isolated",
                     "message_frame",
+                    "message_frame_medium",
+                    "message_frame_high",
                     "popup_outline",
                     "row_selected",
                     "row_bar_track",
-                    "card_bracket");
+                    "row_bar_track_medium",
+                    "row_bar_track_high",
+                    "row_bar_track_selected",
+                    "card_bracket",
+                    "list_panel",
+                    "list_panel_medium",
+                    "list_panel_high");
+
+    /** The glows of the next input (L3): one peak frame each, which the screen pulses. */
+    private static final List<String> GLOWS = List.of("glow_slot", "glow_button", "glow_panel");
+
+    /** A width of {@link #ANY} marks a sprite that the game stretches across its width. */
+    private static final int ANY = 0;
+
+    /**
+     * The sizes that the approved mock-ups set (m3e mock-up, line numbers in brackets): the item
+     * cell of the empty-slot icons, a 12 px glow room around the slot (21 px), the add-donor button
+     * (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC, MS and SPIN, the 11 px
+     * chip, the 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene
+     * square, the tab trapezoid and the font glyphs with their shadow.
+     */
+    private static final List<SpriteSize> SIZES =
+            List.of(
+                    new SpriteSize("slot_drive", 16, 16),
+                    new SpriteSize("slot_sample", 16, 16),
+                    new SpriteSize("slot_leftover", 16, 16),
+                    new SpriteSize("glow_slot", 45, 45),
+                    new SpriteSize("glow_button", 112, 40),
+                    new SpriteSize("glow_panel", 133, 124),
+                    new SpriteSize("chip_alert", 7, 7),
+                    new SpriteSize("chip_tick", 7, 7),
+                    new SpriteSize("chip_ring", 7, 7),
+                    new SpriteSize("chip_dot", 7, 7),
+                    new SpriteSize("gene_mark", 7, 7),
+                    new SpriteSize("run_square", 7, 7),
+                    new SpriteSize("run_circle", 7, 7),
+                    new SpriteSize("run_diamond", 7, 7),
+                    new SpriteSize("chip_frame", ANY, 11),
+                    new SpriteSize("badge_isolated", ANY, 11),
+                    new SpriteSize("message_frame", ANY, 34),
+                    new SpriteSize("message_frame_medium", ANY, 34),
+                    new SpriteSize("message_frame_high", ANY, 34),
+                    new SpriteSize("message_accent", 2, 8),
+                    new SpriteSize("message_accent_isolated", 2, 8),
+                    new SpriteSize("helix_read_head", 15, 33),
+                    new SpriteSize("tab_selected", 79, 10),
+                    new SpriteSize("marker_line", ANY, 2),
+                    new SpriteSize("row_hover", ANY, 15),
+                    new SpriteSize("row_selected", ANY, 15),
+                    new SpriteSize("row_selected_isolated", ANY, 15),
+                    new SpriteSize("row_bar_track", ANY, 3),
+                    new SpriteSize("row_bar_track_medium", ANY, 3),
+                    new SpriteSize("row_bar_track_high", ANY, 3),
+                    new SpriteSize("row_bar_track_selected", ANY, 3),
+                    new SpriteSize("row_bar_fill", ANY, 3),
+                    new SpriteSize("row_bar_fill_done", ANY, 3),
+                    new SpriteSize("row_bar_wave", ANY, 5),
+                    new SpriteSize("gene_square", 4, 4),
+                    new SpriteSize("gene_square_medium", 4, 4),
+                    new SpriteSize("gene_square_high", 4, 4),
+                    new SpriteSize("gene_square_filled", 4, 4),
+                    new SpriteSize("gene_square_isolated", 4, 4),
+                    new SpriteSize("animal_tick", 6, 7),
+                    new SpriteSize("back_arrow", 3, 6));
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(34, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(51, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
@@ -123,6 +198,58 @@ class SequencerSpriteFilesTest {
         assertEquals(
                 spiral.getWidth() + "x" + spiral.getHeight(),
                 light.getWidth() + "x" + light.getHeight());
+    }
+
+    @Test
+    void glowsHavePartialAlpha() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (String name : GLOWS) {
+            BufferedImage image = readImage(SPRITE_FOLDER + name + ".png", problems);
+            if (image == null) {
+                continue;
+            }
+            int partial = 0;
+            int opaque = 0;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int alpha = image.getRGB(x, y) >>> 24;
+                    if (alpha == 255) {
+                        opaque++;
+                    } else if (alpha > 0) {
+                        partial++;
+                    }
+                }
+            }
+            if (partial == 0 || opaque > 0) {
+                problems.add(name + ": " + partial + " soft and " + opaque + " opaque pixels");
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    @Test
+    void spritesHaveTheSizesOfTheMockUps() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (SpriteSize size : SIZES) {
+            BufferedImage image = readImage(SPRITE_FOLDER + size.name() + ".png", problems);
+            if (image == null) {
+                continue;
+            }
+            boolean widthFits = size.width() == ANY || image.getWidth() == size.width();
+            if (!widthFits || image.getHeight() != size.height()) {
+                problems.add(
+                        size.name()
+                                + ": "
+                                + image.getWidth()
+                                + "x"
+                                + image.getHeight()
+                                + ", the mock-up gives "
+                                + (size.width() == ANY ? "any" : size.width())
+                                + "x"
+                                + size.height());
+            }
+        }
+        assertEquals(List.of(), problems);
     }
 
     private static boolean hasOpaqueMagenta(BufferedImage image) {
@@ -222,4 +349,7 @@ class SequencerSpriteFilesTest {
             sides.get("bottom").getAsInt()
         };
     }
+
+    /** One row of the size table. */
+    private record SpriteSize(String name, int width, int height) {}
 }
