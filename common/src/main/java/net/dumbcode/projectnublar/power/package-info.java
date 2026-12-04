@@ -1,12 +1,16 @@
 /**
- * The power networks of lab power (F1.11): {@code PowerNetworkManager}, one per server level,
- * builds and keeps the {@code PowerNetwork}s, the connected groups of conduits and generators with
- * the machines and other energy blocks that they touch; {@code PowerMembers} says which blocks
- * belong.
+ * The server-side power networks of lab power (F1.11). One {@link PowerNetworkManager} per level
+ * builds the networks from connected conduits and generators. A network feeds the endpoints that
+ * its conductors touch. A machine can connect through any cell and receives energy at its master.
  *
- * <p>This package may depend on any package of the mod, but no block, block entity, machine or
- * registry class depends on it: they reach it only through {@code power.api}, whose handler the
- * NeoForge and Fabric entry points install at start-up with the manager's level tick. So this
- * package closes no package cycle. The pure rules are in {@code power.rule}.
+ * <p>This package may use other common mod packages. Blocks, block entities and machines use only
+ * the leaf contracts in {@code power.api}: {@code PowerHooks} for membership and draw or supply
+ * changes, {@code PowerSource} for generators, and {@code PowerConsumer} for rated endpoints. This
+ * direction keeps these packages free of new dependency cycles. The pure rules are in {@code
+ * power.rule}.
+ *
+ * <p>The Fabric and NeoForge entry points install the hook handler and the linked-machine lookup
+ * through {@code MachineNetworks.setLookup}. The loaders wire the manager to the end of each server
+ * level tick. Their entry points also register the power GameTests through {@code PowerTestInit}.
  */
 package net.dumbcode.projectnublar.power;

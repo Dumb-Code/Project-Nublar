@@ -5,9 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * Finds the machines that share a network with one machine, for the linked-machine tabs. F1.11
- * supplies the real lookup through {@link MachineNetworks#setLookup}. Called on the server thread
- * only.
+ * Finds the machines that share a network with one machine, for the linked-machine tabs. The
+ * loader entry points install the power network lookup through {@link MachineNetworks#setLookup}.
+ * Called on the server thread only.
  */
 @FunctionalInterface
 public interface MachineNetworkLookup {

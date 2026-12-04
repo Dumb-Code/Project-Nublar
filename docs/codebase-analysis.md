@@ -1949,7 +1949,7 @@ The immunity gene stays in Beta. The design document says that immunity is resis
   - The netherite tank of the sequencer stays (300 %, `_Cloning Process.docx`). No other recipe uses netherite.
   - Each craft gives 3 test tubes, 1 identification tag or 16 power conduits.
   - The recipe book unlocks the lab parts when the player picks up the first fossil or amber.
-  - Ids change: `coal_generator` to `basic_generator`, `iron_plant_tank_ugprade` to `iron_plant_tank_upgrade`, and the two carnivore feeders to `small_carnivore_feeder` and `large_carnivore_feeder`.
+  - Ids change: the Basic Generator uses `basic_generator` since F1.11. The other changes are `iron_plant_tank_ugprade` to `iron_plant_tank_upgrade`, and the two carnivore feeders to `small_carnivore_feeder` and `large_carnivore_feeder`.
   - A new wrench item changes the variation of a vehicle. No draft exists yet for its recipe, or for the recipes of the vehicles, the track block and the stop marker (D250).
 - Power: only chips and bulbs cost more power. Each run of the iron, gold or diamond tier costs 5, 10 or 15 % more energy. Filters, the leveling sensor, containers and tanks cost no extra power.
 
@@ -1971,6 +1971,14 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - The project lead approved the grids of all 17 machine parts (D256). No lab part uses a stone material. Quartz slabs replace smooth stone.
 - The four machines cost about 50 iron, 4 gold ingots and 14 quartz slabs. This replaces the Z-8 sum of about 45 iron.
 - The first lab needs nether quartz, so the player must go to the Nether. The project lead accepts this gate.
+
+**Machine power and tabs in F1.11:**
+
+- A Power Conduit or generator can feed a framework machine through any cell of its footprint. The master receives the energy and reports the rated draw.
+- A machine pays for each working tick from its buffer. Without a new fill, it can work on its own charge for 100 ticks (5 s) by default. It then shows "No power" and keeps its progress. Section 11.11 gives the exceptions and the split order.
+- The machine screen shows tabs for assembled, loaded framework machines on the same conduit or generator network. A machine that touches two networks shows the joined set.
+- Tabs follow the order of `MachineDefinitions.all()`, then the master position by x, y and z. The menu checks every 20 ticks (1 s) and sends changes. Select a tab within 8 blocks to switch machines with the screen still open. A distant tab says "Too far".
+- F1.11 connects the Test Machine to this system. The four old lab machines receive energy as endpoints. They join the framework in F1.3 to F1.8.
 
 ### 11.9 Dinosaurs
 
@@ -2343,11 +2351,58 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - Backup generators are not in Beta.
 - One basic generator runs the four machines at the base tier and a first paddock of about 10 fence posts.
 - In a large park, the fence lines use more power than the machines. That is the reason for the large generator.
-- The values in the code do not agree with this target (section 4.5).
+- Section 4.5 records the old Forge branch. The F1.11 build is described below.
 - The basic generator burns fuel at the furnace rate. One piece of coal lasts 80 seconds.
 - The large generator makes fuel last longer.
-- The burn times are config values. Playtests set the final values.
+- The Basic Generator uses vanilla furnace burn times. Its config sets the output and buffer size.
 - The project lead did not select a rule that burns fuel only when a machine or a fence uses power.
+
+**Basic Generator and Creative Generator in F1.11:**
+
+- The Basic Generator burns furnace fuel even with no load. Coal lasts 1,600 ticks (80 s). The defaults are 200 FE per burning tick and a 20,000 FE buffer. A full buffer gives 100 ticks (5 s) at full output. See [Config reference](config-reference.md#configprojectnublar-commontoml).
+- Use the screen switch or sneak and right-click with empty hands to switch either generator. A new generator starts on. Switching off pauses the fuel and stops light, smoke and the run loop. Stored energy can still go to the network unless the generator is tripped.
+- A burning Basic Generator gives light level 13 and puffs vanilla smoke every 40 ticks (2 s). The emissive flame texture is still missing. The Creative Generator uses the 1.12.2 cube. It fills its buffer without fuel while on and offers up to 256 FE per tick.
+- `GeneratorBlockEntity` saves the fuel, burn time, stored energy, last tick time, trip and switch. Its update tag carries the display values. When burning, it sends the fuel end time so the hover box can count down locally. A steady countdown needs no block update.
+- The hover box shows the state, the network load (for example, "Load: 180 / 200 FE/t") and stored energy. The Basic Generator also shows fuel time (for example, "Fuel: 1:20"). "Overload" uses the fault colour. "Off" takes precedence if the player switches off a tripped generator. Generators give no comparator signal.
+- The T2b steel screen has a fuel slot, bolt meter, stored energy readout, load scale, state chip, On/Off switch and green buffer bar. The Basic Generator also shows the fuel time left. The bolt fills from the bottom by demand divided by supply, up to full. Lit rows pulse. It shows a grey slash when off or idle and a red bolt when tripped while on.
+- The Basic Generator triggers its ignite event when fuel starts burning. It triggers its fuel-out event when fuel ends, a trip stops the burn, or the player switches it off. The client runs the loop while the synced burning flag is set. The three events have empty sound lists, so they are silent. The Creative Generator has no burn sounds.
+
+**Power Conduit and networks in F1.11:**
+
+- A Power Conduit is a thin cable with a 4-pixel core and arms. The placeholder uses vanilla copper block texture. Conduits have no ticker, energy buffer or transfer limit. The conduit block entity reports when it loads or leaves.
+- Generators and conduits form connected groups of conductors. A machine, feeder, fence post or rated consumer that touches a conductor is an endpoint. An endpoint can draw from two networks. Each network counts its rated demand, and the endpoint does not join the two networks.
+- `PowerNetworkManager` keeps one network per connected group in each server level. Its `SavedData` is never marked dirty, so the level writes no network file. The manager rebuilds from loaded blocks, and each block saves its own data.
+- A conductor that joins groups keeps the largest network, by conductor count. A tie keeps the lowest network ID. A removal or a change of endpoint invalidates the affected network. The manager groups changes into one rebuild pass per tick and uses flood fill to find the new groups.
+- The manager feeds the networks at the end of the level tick, after the machines pay their draw. It caches demand and supply. It recalculates when membership, demand or supply changes, when the network becomes partly away or fully present, or when it leaves grid memory. A heartbeat every 60 ticks (3 s) checks one random member and the network's open ends. The load display gets the cached sums every 20 ticks (1 s).
+- A change to the `powered` flag raises the network version. Consumers receive the combined power state after all networks feed. A consumer on two networks is powered if either is powered.
+
+The network shares energy in this order each tick:
+
+1. Running rated consumers get their draw, up to what their storage can take.
+2. Old lab machines, feeders and fence posts get what their storage accepts. These endpoints have no rated demand on the network.
+3. The remaining energy fills the rated consumers' buffers, including idle machines.
+4. The generators keep the rest. Outside cables can take the unused part of each generator's offer.
+
+Each step shares a short supply evenly among receivers that can still take energy. The shortfall can stop a machine if its buffer cannot pay its draw.
+
+**Overload, grid memory and fuel end in F1.11:**
+
+- With overload trips enabled, excess rated demand trips every generator on a fully present network with positive rated supply. Only generators that are on and have fuel count as supply. A tripped generator pauses its burn and holds its buffer. Removing load or adding available supply lets it restart when supply covers demand. With no rated supply left, a network can use its stored energy.
+- The starter-lab GameTest uses four Test Machines at 20 FE per tick each and ten test consumers at 10 FE per tick each. That is 180 FE per tick. Ten more test consumers raise the load to 280 FE per tick and trip one Basic Generator at its default output.
+- The flicker guard holds the network unpowered for 100 ticks (5 s) after four changes of its power flag in a 100-tick window. The guard can block the change back to powered that starts the hold.
+- A network is open if a conductor reaches into an unloaded chunk. A generator is away if its chunk is unloaded or its block entity has stopped ticking. While a network is open or has a generator away, it cannot start a new trip (decision 29). The loaded side shares the available power. A trip can still clear under the usual restart rule.
+- If such a network has no generator ticking, it keeps its last `powered` flag. It transfers no energy and sends no power change to its consumers during that time. A consumer that saves its power flag keeps it. A consumer left on no network after a rebuild hears that it is unpowered, unless an adjacent block is in an unloaded chunk. The GameTest consumer uses these rules. Fence posts receive energy as unrated endpoints today. F3.2 adds rated demand and grid memory for posts.
+- A Basic Generator that was burning accounts for elapsed game ticks when it starts ticking again. It spends the elapsed burn time on the lit item and then fuel in its slot. This catch-up produces no energy. The current tick makes energy as usual. The manager never forces a chunk to load.
+- When fuel runs out, the generator supplies energy from its buffer. At full default output this lasts 5 s if the buffer was full. After the last real fill, a framework machine can pay up to 100 working ticks on its own charge by default. The two intervals give about 10 s of work with full buffers at full output.
+- A real fill resets the saved count. Simulated fills do not count. The machine counts only paid working ticks with a positive draw. A full buffer at the start of a tick lets that tick run even at the limit. If the buffer cannot pay, progress stops at once and "No power" appears after 20 unpaid ticks (1 s). At the unfed limit, "No power" appears at once and the machine keeps its progress and charge.
+
+**Outside cables and survival recipes in F1.11:**
+
+- Generators give energy to outside cables. Framework machines accept it through any cell of their footprint. A cable cannot drain a machine. Power Conduits and fence posts expose no energy storage to outside cables.
+- An outside cable can take a generator's full rated output if the network uses none of the offer. The generator's push and outside extraction share the unused part of its last network offer. A tripped generator gives nothing.
+- NeoForge uses its block energy capability. Fabric uses Team Reborn Energy through the bridge (`power.team_reborn_energy_bridge`, on by default). The GameTest-only cable uses those loader interfaces on both loaders.
+- Craft one Basic Generator (`projectnublar:basic_generator`) with `III` / `CFC` / `IRI`. Use iron ingots for `I`, copper ingots for `C`, a furnace for `F` and redstone dust for `R`. The recipe book unlocks it when the player obtains a furnace.
+- Craft 16 Power Conduits (`projectnublar:power_conduit`) with `CCC` / `RRR` / `CCC`. Use copper ingots and redstone dust. The recipe book unlocks it when the player obtains copper ingots.
 
 **Fence parity (decided by the project lead on 2026-10-10):** the fence is functionally 1:1 with the original 1.12.2 fence. Where an earlier answer in this section changed the original, the original wins. Plan module B15 lists the 32 parity rows (F1 to F32). The evidence is in `research_notes/Fence parity 1.12.2/`.
 
@@ -2617,7 +2672,7 @@ The Decisions register in the plan holds every answered item.
 - amber worldgen, remains, carcasses and drops
 - processor by-products and hopper support
 - assembly from parts for the processor, the sequencer and the egg printer
-- the power conduit, pylons, the large generator and machine tabs
+- pylons and the large generator
 - recipes for machines, parts and upgrades
 - gene effects, variation for each animal, edit risk, skin variants and special genes
 - packs, pack hunting, block grazing, breeding and taming. Herds and herd grazing have 1.20.1 code on `kash's-slop`, committed on 2026-10-11 in 582fbb0 (herd work)

@@ -30,6 +30,15 @@
  *       {@code NeoForgeMachineEnergy} and {@code TeamRebornEnergySwitch}. The framework
  *       registers storage on the master and forwards access from its part cells.</li>
  * </ol>
+ * <p>Any cell that touches a conduit or generator connects the master as an endpoint. The master
+ * implements {@link net.dumbcode.projectnublar.power.api.PowerConsumer}. It reports rated draw
+ * and accepts energy through its buffer. It reports changes through
+ * {@link net.dumbcode.projectnublar.power.api.PowerHooks}. A network power change requests a
+ * rules check. Each working tick still uses the machine's own buffer. The machine saves the
+ * count of working ticks on its own charge, and a real fill resets it.
+ *
+ * <p>The loaders install the lookup for linked-machine tabs through {@link MachineNetworks}.
+ * The machine package uses the lookup and the contracts in {@code power.api}.
  * <p>
  * The sub-packages {@code machine.layout} (the slot layout) and {@code machine.rule} (the pure
  * rules) never import this package. This package uses them, not the other way round.
