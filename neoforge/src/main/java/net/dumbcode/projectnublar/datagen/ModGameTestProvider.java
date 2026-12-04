@@ -173,6 +173,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("thefossilitemstabholdseveryfossilinfourqualities", 20),
             fossilTest("afossilnamesqualityspeciesandpiece", 20),
             fossilTest("serverpublishessixfossilspecies", 20),
+            // The animal card data (F1.4 Task 11): reads the loaded cards, so the default batch.
+            new TestEntry("theserverholdsacardforashippedfile", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
             fossilTest("aveinholdsonespecies", 20),

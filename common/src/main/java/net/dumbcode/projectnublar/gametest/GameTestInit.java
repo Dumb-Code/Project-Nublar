@@ -136,6 +136,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aFossilNamesQualitySpeciesAndPiece);
         TEST_FUNCTIONS.register("serverpublishessixfossilspecies",
                 () -> FossilGameTests::serverPublishesSixFossilSpecies);
+        TEST_FUNCTIONS.register("theserverholdsacardforashippedfile",
+                () -> AnimalCardGameTests::theServerHoldsACardForAShippedFile);
         TEST_FUNCTIONS.register("fossiloreamountmatchesthetarget",
                 () -> FossilGameTests::fossilOreAmountMatchesTheTarget);
         TEST_FUNCTIONS.register("nofossiloreinanunlistedbiome",

@@ -1,0 +1,139 @@
+package net.dumbcode.projectnublar.data;
+
+import com.google.gson.JsonElement;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
+import net.minecraft.resources.FileToIdConverter;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.profiling.ProfilerFiller;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Loads the animal card files, {@code data/<namespace>/animal_card/<entity path>.json} (engineering
+ * backlog F1.4 "The card shows real species data"), into {@link AnimalCard} on every data pack load
+ * and reload. A card's id is its file id, which is the id of the animal's entity type: {@code
+ * data/minecraft/animal_card/cow.json} is the card of {@code minecraft:cow}.
+ *
+ * <p>A file is a JSON object with {@code diet}, one of {@link AnimalCard#DIETS}. A file that is not
+ * a JSON object, or whose {@code diet} is missing or another word, is left out with one error line
+ * that names it; the other files load. Each load replaces every card at once.
+ *
+ * <p>The listener also builds the server's sync of the cards ({@link #syncPayload()}) and takes a
+ * client's copy from it ({@link #acceptSyncPayload}). Vanilla scans the files on a worker thread
+ * and calls {@link #apply} on the thread that drives the load; {@link AnimalCard#publish} is safe
+ * from any thread.
+ */
+public final class AnimalCardReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
+    /** The data pack folder of the card files. */
+    private static final String FOLDER = "animal_card";
+
+    private static final String DIET_KEY = "diet";
+    private static final Consumer<String> ERROR_LOG = message -> Constants.LOG.error("{}", message);
+
+    /** Creates the listener of the {@code animal_card} folder. */
+    public AnimalCardReloadListener() {
+        super(ExtraCodecs.JSON, FileToIdConverter.json(FOLDER));
+    }
+
+    /** Reads every file, publishes the cards and logs one summary line. */
+    @Override
+    protected void apply(
+            Map<Identifier, JsonElement> files,
+            ResourceManager resourceManager,
+            ProfilerFiller profiler) {
+        Map<Identifier, AnimalCard> cards = readAll(files, ERROR_LOG);
+        AnimalCard.publish(cards);
+        Constants.LOG.info(
+                "Loaded {} animal cards from {} animal card files", cards.size(), files.size());
+    }
+
+    /**
+     * Reads the card of each file, as the class Javadoc says, and sends one line for each file left
+     * out to {@code errorLog}. Package-private for {@code AnimalCardReloadListenerTest}.
+     *
+     * @param files the parsed files, by file id
+     * @param errorLog takes one line for each file left out
+     * @return the cards by file id: an immutable map
+     */
+    static Map<Identifier, AnimalCard> readAll(
+            Map<Identifier, JsonElement> files, Consumer<String> errorLog) {
+        Map<Identifier, AnimalCard> cards = HashMap.newHashMap(files.size());
+        for (Map.Entry<Identifier, JsonElement> file : files.entrySet()) {
+            AnimalCard card = read(file.getKey(), file.getValue(), errorLog);
+            if (card != null) {
+                cards.put(file.getKey(), card);
+            }
+        }
+        return Map.copyOf(cards);
+    }
+
+    /** The card of one file, or null after one line to {@code errorLog}. */
+    private static @Nullable AnimalCard read(
+            Identifier fileId, JsonElement file, Consumer<String> errorLog) {
+        if (!file.isJsonObject()) {
+            errorLog.accept("Animal card file " + fileId + " left out: it is not a JSON object");
+            return null;
+        }
+        JsonElement diet = file.getAsJsonObject().get(DIET_KEY);
+        boolean isString =
+                diet != null && diet.isJsonPrimitive() && diet.getAsJsonPrimitive().isString();
+        if (!isString || !AnimalCard.isDiet(diet.getAsString())) {
+            errorLog.accept(
+                    "Animal card file "
+                            + fileId
+                            + " left out: its \""
+                            + DIET_KEY
+                            + "\" is "
+                            + (diet == null ? "missing" : diet.toString())
+                            + ", not one of "
+                            + AnimalCard.DIETS);
+            return null;
+        }
+        return new AnimalCard(diet.getAsString());
+    }
+
+    /**
+     * Returns the payload that gives a client every card of the current load. Server side: the
+     * loaders call it when a player joins and after {@code /reload}. A load with more than {@link
+     * AnimalCardSyncPayload#MAX_CARDS} cards sends that many and logs one warning.
+     *
+     * @return a new payload
+     */
+    public static AnimalCardSyncPayload syncPayload() {
+        Map<Identifier, AnimalCard> cards = AnimalCard.all();
+        if (cards.size() <= AnimalCardSyncPayload.MAX_CARDS) {
+            return new AnimalCardSyncPayload(cards);
+        }
+        Constants.LOG.warn(
+                "The animal card sync sends {} of {} cards; clients get no card for the rest",
+                AnimalCardSyncPayload.MAX_CARDS,
+                cards.size());
+        Map<Identifier, AnimalCard> first = HashMap.newHashMap(AnimalCardSyncPayload.MAX_CARDS);
+        for (Map.Entry<Identifier, AnimalCard> card : cards.entrySet()) {
+            if (first.size() == AnimalCardSyncPayload.MAX_CARDS) {
+                break;
+            }
+            first.put(card.getKey(), card.getValue());
+        }
+        return new AnimalCardSyncPayload(first);
+    }
+
+    /**
+     * Replaces the cards of this game with the ones that the server sent. Client side: the sync
+     * handler calls it on the client thread. It lives here, not in {@code NublarPayloads}, because
+     * the {@code network} package must not depend on {@code api.dinosaur}, which closes a package
+     * cycle.
+     *
+     * @param payload the server's sync
+     */
+    public static void acceptSyncPayload(AnimalCardSyncPayload payload) {
+        AnimalCard.publish(payload.cards());
+    }
+}

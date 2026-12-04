@@ -19,9 +19,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The species sync payload must read back exactly what it wrote, refuse a list longer than
- * {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates, and stay small for the six Beta
- * species.
+ * The species sync payload must read back exactly what it wrote, the time period of each species
+ * included, refuse a list longer than {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates,
+ * and stay small for the six Beta species.
  */
 class SpeciesSyncPayloadTest {
 
@@ -31,14 +31,16 @@ class SpeciesSyncPayloadTest {
     }
 
     @Test
-    void roundTrip() {
+    void roundTripKeepsThePeriod() {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(false, List.of(
-                projection("tyrannosaurus_rex", 4.0F),
-                projection("velociraptor", 2.1F)));
+                projection("tyrannosaurus_rex", 4.0F, "cretaceous"),
+                projection("dilophosaurus", 3.01F, "jurassic")));
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
         assertEquals(payload, decoded);
+        assertEquals("cretaceous", decoded.species().get(0).period());
+        assertEquals("jurassic", decoded.species().get(1).period());
         assertEquals(0, buf.readableBytes(),
                 "the decoder must consume every byte the encoder wrote");
     }
@@ -63,12 +65,12 @@ class SpeciesSyncPayloadTest {
     @Test
     void sixSpeciesStayUnder1Kilobyte() {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
-                projection("brachiosaurus", 12.43F),
-                projection("dilophosaurus", 3.01F),
-                projection("gallimimus", 3.3F),
-                projection("triceratops", 3.0F),
-                projection("tyrannosaurus_rex", 4.0F),
-                projection("velociraptor", 2.1F)));
+                projection("brachiosaurus", 12.43F, "jurassic"),
+                projection("dilophosaurus", 3.01F, "jurassic"),
+                projection("gallimimus", 3.3F, "cretaceous"),
+                projection("triceratops", 3.0F, "cretaceous"),
+                projection("tyrannosaurus_rex", 4.0F, "cretaceous"),
+                projection("velociraptor", 2.1F, "cretaceous")));
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         int bytes = buf.readableBytes();
@@ -89,14 +91,15 @@ class SpeciesSyncPayloadTest {
     private static List<SpeciesProjection> projections(int count) {
         List<SpeciesProjection> projections = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            projections.add(projection("species_" + i, 1.0F + i));
+            projections.add(projection("species_" + i, 1.0F + i, "cretaceous"));
         }
         return projections;
     }
 
-    private static SpeciesProjection projection(String path, float baseHeightBlocks) {
+    private static SpeciesProjection projection(String path, float baseHeightBlocks,
+                                                String period) {
         return new SpeciesProjection(Identifier.fromNamespaceAndPath("projectnublar", path),
-                baseHeightBlocks);
+                baseHeightBlocks, period);
     }
 
     private static RegistryFriendlyByteBuf newBuffer() {

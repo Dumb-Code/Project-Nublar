@@ -5,9 +5,9 @@ import net.dumbcode.projectnublar.machine.MachineLookupCache;
 import net.dumbcode.projectnublar.platform.Services;
 
 /**
- * Registers the server data listeners for gene data, diets, fossil sets and species records, and
- * the listener that clears the machine lookup caches ({@link MachineLookupCache}) on each data
- * pack load.
+ * Registers the server data listeners for gene data, diets, fossil sets, species records and
+ * animal cards, and the listener that clears the machine lookup caches
+ * ({@link MachineLookupCache}) on each data pack load.
  */
 public final class NublarReloadListeners {
 
@@ -19,6 +19,8 @@ public final class NublarReloadListeners {
                 new FossilSetReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("species"),
                 new SpeciesReloadListener());
+        Services.PLATFORM.registerServerReloadListener(Constants.modLoc("animal_card"),
+                new AnimalCardReloadListener());
         Services.PLATFORM.registerServerReloadListener(Constants.modLoc("machine_lookup_cache"),
                 MachineLookupCache.reloadListener());
     }
