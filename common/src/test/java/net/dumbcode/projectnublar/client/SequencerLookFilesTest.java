@@ -72,6 +72,32 @@ class SequencerLookFilesTest {
     }
 
     @Test
+    void everyHousingPixelAboveTheDarkestColourIsDarker() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage dark = read("sequencer_dark");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        int darkest = Integer.MAX_VALUE;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (isOpaque(texture, x, y)) {
+                    darkest = Math.min(darkest, luma(texture.getRGB(x, y)));
+                }
+            }
+        }
+
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int source = luma(texture.getRGB(x, y));
+                if (isOpaque(texture, x, y) && !isOpaque(map, x, y) && source > darkest) {
+                    assertTrue(
+                            luma(dark.getRGB(x, y)) < source,
+                            "housing not darker at " + x + "," + y);
+                }
+            }
+        }
+    }
+
+    @Test
     void theDarkTextureKeepsTheAlphaOfTheTexture() throws IOException {
         BufferedImage texture = read("sequencer");
         BufferedImage dark = read("sequencer_dark");

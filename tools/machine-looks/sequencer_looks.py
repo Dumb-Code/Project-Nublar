@@ -64,6 +64,17 @@ def below(palette, limit):
     return darker[np.argmax(luma(darker))]
 
 
+def housing(palette, colour):
+    """The housing colour with no power: the darker palette colour nearest colour * BODY.
+
+    Only darker colours compete, so every housing pixel gets darker; the darkest colour of the
+    texture stays as it is. The red chip tabs have no darker red, so they take a dark grey,
+    as in trial job B.
+    """
+    darker = palette[luma(palette) < luma(colour)]
+    return nearest(darker, colour * BODY) if len(darker) else colour
+
+
 def unlit(palette, colour, target):
     """The palette colour nearest the target, kept darker than the lit colour."""
     choice = nearest(palette, target)
@@ -90,7 +101,7 @@ def make(texture, lit_map):
     dest = dark[:, :, :3]
     for colour in np.unique(rgb[opaque], axis=0):
         area = np.all(rgb == colour, axis=2) & opaque
-        dest[area & ~lights] = nearest(np.vstack((palette, colour)), colour * BODY)
+        dest[area & ~lights] = housing(palette, colour)
         lamp = area & lights & ~screen
         if lamp.any():
             dest[lamp] = unlit(neutral, colour, colour.max() * LAMP_OFF)
