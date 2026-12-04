@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
@@ -291,5 +292,8 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorScreen.ON_KEY, "On");
         add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
         add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
+        add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
     }
 }

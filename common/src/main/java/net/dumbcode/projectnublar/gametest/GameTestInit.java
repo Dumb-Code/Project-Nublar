@@ -370,6 +370,8 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::aBurningGeneratorPuffsSmokeEvery40Ticks);
         TEST_FUNCTIONS.register("anemptygeneratorpuffsnosmoke",
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
+        TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
+                () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
     }
 
     private GameTestInit() {

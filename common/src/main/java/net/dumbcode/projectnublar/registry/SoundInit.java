@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -20,6 +21,15 @@ public class SoundInit {
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_BITE = registerSoundEvents("entity.tyrannosaurus_rex.attack.bite");
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_HURT = registerSoundEvents("entity.tyrannosaurus_rex.hurt");
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_DEATH = registerSoundEvents("entity.tyrannosaurus_rex.death");
+    /** The Basic Generator lights its fuel; the server plays it ({@link GeneratorSounds}). */
+    public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_IGNITE =
+            registerSoundEvents(GeneratorSounds.IGNITE_ID.getPath());
+    /** The Basic Generator's loop while it burns; the client plays it. */
+    public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_RUN =
+            registerSoundEvents(GeneratorSounds.RUN_ID.getPath());
+    /** The Basic Generator stops burning; the server plays it ({@link GeneratorSounds}). */
+    public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_FUEL_OUT =
+            registerSoundEvents(GeneratorSounds.FUEL_OUT_ID.getPath());
 
 
     public static void loadClass() {

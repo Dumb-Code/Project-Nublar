@@ -91,5 +91,26 @@
       { "name": "projectnublar:entity/tyrannosaurus_rex/attack/bite/bite_2","stream": true},
       { "name": "projectnublar:entity/tyrannosaurus_rex/attack/bite/bite_3","stream": true}
     ]
+  },
+
+  "block.basic_generator.ignite":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.basic_generator.ignite",
+    "sounds": []
+  },
+
+  "block.basic_generator.run":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.basic_generator.run",
+    "sounds": []
+  },
+
+  "block.basic_generator.fuel_out":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.basic_generator.fuel_out",
+    "sounds": []
   }
 }

@@ -2,7 +2,9 @@
  * The client side of the shared machine framework. Both loaders' client set-up call
  * {@code MachineClientHooks.register()}, which hooks this package into the common block entity
  * ({@code MachineBlockEntity.setClientSyncListener}), so common code names no client class. It
- * holds the work loop sound ({@code MachineLoopSound}) and the renderer base
+ * holds the work loop sound ({@code MachineLoopSound}), the Basic Generator's run loop
+ * ({@code GeneratorLoopSound}, started through {@code GeneratorSounds.setClientLoopStarter}) and
+ * the renderer base
  * ({@code MachineRenderer}), with a machine's looks ({@code MachineLook}) and its render box
  * ({@code MachineRenderBounds}), the ids of the shared status sprites
  * ({@code MachineSprites}), and the screen base ({@code MachineScreen}) with the status bar, the

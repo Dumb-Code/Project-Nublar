@@ -7,16 +7,19 @@ import java.util.List;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
@@ -46,7 +49,8 @@ import net.minecraft.world.phys.Vec3;
  * <p>The numbers are the spec's (F1.11 "Power numbers"): 200 FE per burning tick, and one coal
  * burns 1,600 ticks. The tests run with the default config.
  *
- * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 140 for
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 200 for
+ * {@code eachgeneratorstateplaysitsownsoundevent} (10 + a stick's 100 + 10 + 2 ticks), 140 for
  * {@code anoffgeneratorburnsnothing} (10 + 100 + 10 ticks), 130 for
  * {@code anidlegeneratorsendsnoblockupdate} (5 + 100 ticks), 120 for
  * {@code aburninggeneratorpuffssmokeevery40ticks} and {@code anemptygeneratorpuffsnosmoke}
@@ -80,6 +84,8 @@ public final class GeneratorGameTests {
      * each 40 ticks.
      */
     private static final int BURNING_PUFFS_IN_WATCH = 3;
+    /** Ticks after a switch in which the generator's next tick has run. */
+    private static final int SWITCH_TICKS = 2;
     /** Ticks in which a switched-on Creative Generator fills its buffer. */
     private static final int FILL_TICKS = 2;
     /** Energy in the buffer of the idle generator: not empty and not full. */
@@ -481,6 +487,52 @@ public final class GeneratorGameTests {
                         generator.smokePuffsSent(), 0,
                         "the smoke puffs of an empty generator in " + WATCH_TICKS + " ticks"))
                 .thenSucceed();
+    }
+
+    /**
+     * Each state of a Basic Generator plays its own sound event (F1.11 Task 13). A stick lights:
+     * the last edge event is ignite and the loop is on. The stick burns out: fuel-out, loop off.
+     * Coal lights again (ignite, loop on), then the player switches the generator off: fuel-out,
+     * loop off. The loop flag is the synced burning flag, checked on the server and in the update
+     * tag that a client reads. The three events are registered.
+     */
+    public static void eachGeneratorStatePlaysItsOwnSoundEvent(GameTestHelper helper) {
+        for (Identifier event : List.of(GeneratorSounds.IGNITE_ID, GeneratorSounds.RUN_ID,
+                GeneratorSounds.FUEL_OUT_ID)) {
+            helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(event),
+                    "the sound event " + event + " is not registered");
+        }
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.STICK));
+
+        helper.startSequence()
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> assertSounds(helper, generator,
+                        GeneratorSounds.IGNITE_ID, true))
+                .thenWaitUntil(() -> assertSounds(helper, generator,
+                        GeneratorSounds.FUEL_OUT_ID, false))
+                .thenExecute(() -> generator.setItem(0, new ItemStack(Items.COAL)))
+                .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
+                    assertSounds(helper, generator, GeneratorSounds.IGNITE_ID, true);
+                    generator.setSwitchedOn(false);
+                })
+                .thenExecuteAfter(SWITCH_TICKS, () -> assertSounds(helper, generator,
+                        GeneratorSounds.FUEL_OUT_ID, false))
+                .thenSucceed();
+    }
+
+    /**
+     * Checks the generator's last edge event and its loop flag, on the server and in a second
+     * generator that loads its update tag, as a client does.
+     */
+    private static void assertSounds(GameTestHelper helper, GeneratorBlockEntity generator,
+            Identifier lastEvent, boolean loopOn) {
+        helper.assertValueEqual(GeneratorSounds.lastEdgeEvent(generator), lastEvent,
+                "the last edge sound event");
+        helper.assertValueEqual(GeneratorSounds.isLoopOn(generator), loopOn,
+                "the loop flag on the server");
+        CompoundTag tag = generator.getUpdateTag(helper.getLevel().registryAccess());
+        helper.assertValueEqual(GeneratorSounds.isLoopOn(loadCopy(helper, generator, tag)),
+                loopOn, "the loop flag on a client");
     }
 
     private static GeneratorBlockEntity placeBasic(GameTestHelper helper, BlockPos pos) {

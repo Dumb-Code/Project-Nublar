@@ -53,7 +53,7 @@ import java.util.function.Consumer;
  * keeps the burn time of its lit item. {@link GeneratorBlock#LIT} follows the burn, and changes
  * only on a burning edge. While fuel burns, the Basic Generator puffs vanilla smoke above its
  * block every {@value #SMOKE_INTERVAL_TICKS} ticks, the first at once. The Creative Generator fills
- * its buffer every tick while it is on.
+ * its buffer every tick while it is on. Its burning edges and run loop: {@link GeneratorSounds}.
  *
  * <p>Catch-up burn: each tick of the Basic Generator burns the game time that passed since its last
  * tick ({@code last_burn_game_time}), 1 tick in normal play. After its chunk was away (not loaded,
@@ -229,7 +229,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     private boolean fuelledAtLastTick;
     /** On the server, the burning flag that the last sync sent; on the client, the synced one. */
-    private boolean syncedBurning;
+    boolean syncedBurning;
     /** On the server, the stored energy that the last sync sent; on the client, the synced one. */
     private int syncedEnergy;
     /** The game time from which a small energy change may sync again ({@link EnergySync}). */
@@ -238,6 +238,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int blockUpdatesSent;
     /** The smoke puffs this generator sent since it was made or loaded. */
     private int smokePuffsSent;
+    /** The generator's sound state: the last edge event it played ({@link GeneratorSounds}). */
+    final GeneratorSounds sounds = new GeneratorSounds();
     /** The game time from which a burning Basic Generator puffs smoke again; not saved. */
     private long nextSmokeGameTime;
     /**
@@ -329,6 +331,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedFuelEndGameTime = input.getLongOr(SYNCED_FUEL_END_TAG, 0L);
         this.syncedFuelTicksLeft = input.getLongOr(SYNCED_FUEL_TICKS_LEFT_TAG, 0L);
         this.syncsRead++;
+        GeneratorSounds.afterRead(this);
     }
 
     /**
@@ -808,6 +811,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.fuelledAtLastTick = fuelled;
         if (state.getValue(GeneratorBlock.LIT) != this.burning) {
             level.setBlock(pos, state.setValue(GeneratorBlock.LIT, this.burning), Block.UPDATE_ALL);
+            this.sounds.playEdge(level, pos, !this.burning, this.burning);
             this.blockUpdatesSent++;
             supplyChanged = true;
         }

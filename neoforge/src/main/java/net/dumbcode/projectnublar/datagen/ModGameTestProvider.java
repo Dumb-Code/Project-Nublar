@@ -403,7 +403,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anoutsidecablecannotfillaconduitorapost", 40),
             machineTest("anoutsidecablecannotdrainamachine", 40),
             machineTest("atrippedgeneratorgivesnothingtoacable", 40),
-            machineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120));
+            machineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120),
+            // The generator's sound events (F1.11 Task 13), registered by GameTestInit.
+            machineTest("eachgeneratorstateplaysitsownsoundevent", 200));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

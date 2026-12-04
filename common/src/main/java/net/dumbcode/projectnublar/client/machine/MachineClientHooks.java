@@ -4,6 +4,7 @@ import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
+import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
@@ -36,12 +37,14 @@ public final class MachineClientHooks {
     }
 
     /**
-     * Sets the client sync listener of every machine and the client tab listener of every
-     * machine menu. Call it once, on the client thread.
+     * Sets the client sync listener of every machine, the client tab listener of every machine
+     * menu and the Basic Generator's loop starter ({@link GeneratorLoopSound}). Call it once, on
+     * the client thread.
      */
     public static void register() {
         MachineBlockEntity.setClientSyncListener(MachineClientHooks::afterSync);
         MachineMenu.setClientTabsListener(MachineClientHooks::acceptTabs);
+        GeneratorSounds.setClientLoopStarter(GeneratorLoopSound::startUnlessPlaying);
     }
 
     /**
