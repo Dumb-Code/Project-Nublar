@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 
 /**
  * Survival crafting of the two lab-power recipes.
@@ -59,7 +60,17 @@ public final class PowerRecipesClientGameTest implements FabricClientGameTest {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
             return;
         }
-        try (var world = Fixture.createWorld(context)) {
+        try (var world =
+                context.worldBuilder()
+                        .setUseConsistentSettings(true)
+                        .adjustSettings(settings -> {
+                            ClientGameTestScreenshots.configureWorld(settings);
+                            // A survival craft earns advancements; their chat lines would stop
+                            // the chat-free capture.
+                            settings.getGameRules()
+                                    .set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, null);
+                        })
+                        .create()) {
             Scene scene = new Scene(context, world);
             scene.place(TABLE, Blocks.CRAFTING_TABLE);
             scene.command("gamemode survival @p");

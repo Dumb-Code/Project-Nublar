@@ -36,8 +36,9 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
     private static final BlockPos FIRST = Fixture.MASTER;
     private static final BlockPos GENERATOR = FIRST.north().west();
     private static final BlockPos FIRST_CONDUIT = GENERATOR.east();
+    // Three blocks apart, so that no status panel covers its neighbour in the pictures.
     private static final List<BlockPos> MACHINES =
-            List.of(FIRST, FIRST.east(2), FIRST.east(5), FIRST.east(8));
+            List.of(FIRST, FIRST.east(3), FIRST.east(6), FIRST.east(9));
     private static final int CONSUMERS = 10;
     private static final int START_TIMEOUT_TICKS = 40;
     // A final partial feed resets the unfed count, and the machine stops after its last paid tick.
@@ -188,6 +189,11 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
                             var machine = Fixture.machine(client.level, pos);
                             return machine.isPowered() == powered && machine.isDark() != powered;
                         }));
+        // The status panel reads the synced fields once per game tick, at the first frame of the
+        // tick. A screenshot renders before the client tick, at the game time of the last frame,
+        // so the panel would still show the fields from before the sync. One tick lets it read
+        // them again.
+        scene.context.waitTick();
         scene.context.runOnClient(client -> {
             require(NublarConfig.statusDisplayEnabled(), "The lab status display must be enabled");
             require(
@@ -195,9 +201,11 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
                     "The lab generator is absent on the client");
             generator(client.level, GENERATOR);
             for (BlockPos pos : MACHINES) {
+                var machine = Fixture.machine(client.level, pos);
+                require(machine.isAssembled(), "Missing assembled Test Machine at " + pos);
                 require(
-                        Fixture.machine(client.level, pos).isAssembled(),
-                        "Missing assembled Test Machine at " + pos);
+                        machine.isPowered() == powered && machine.isDark() != powered,
+                        "The power state changed again before the capture at " + pos);
                 int range = NublarConfig.statusDisplayRange();
                 require(
                         pos.distToCenterSqr(client.player.getEyePosition()) <= range * range,
