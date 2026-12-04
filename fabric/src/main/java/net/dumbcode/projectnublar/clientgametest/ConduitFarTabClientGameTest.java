@@ -30,7 +30,8 @@ import org.lwjgl.glfw.GLFW;
  *
  * <p>Golden templates: the status picture compares the two machines, their status panels and the
  * line between them, and the far panel alone. The too-far picture compares the machine screen with
- * its tabs and tooltip, the tab row and the tooltip. Both leave out the sky and the hand.
+ * its tabs and tooltip, the tab row and the tooltip. Both leave out the hand; the status picture
+ * keeps the sky between the two panels, which does not change from run to run.
  */
 public final class ConduitFarTabClientGameTest implements FabricClientGameTest {
     private static final BlockPos NEAR = Fixture.MASTER;
@@ -42,7 +43,7 @@ public final class ConduitFarTabClientGameTest implements FabricClientGameTest {
     private static final Region STATUS_SCENE = new Region(130, 140, 600, 150);
     private static final List<Part> STATUS_PARTS =
             List.of(new Part("far_panel", new Region(609, 150, 94, 34)));
-    private static final Region SCREEN = new Region(232, 36, 372, 372);
+    private static final Region SCREEN = new Region(232, 36, 368, 372);
     private static final List<Part> TOO_FAR_PARTS =
             List.of(
                     new Part("tabs", new Region(248, 36, 120, 44)),

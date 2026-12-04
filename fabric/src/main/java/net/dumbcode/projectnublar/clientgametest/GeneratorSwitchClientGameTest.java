@@ -20,6 +20,10 @@ import org.lwjgl.glfw.GLFW;
  * {@code f111_p12_off}: the same generator is dark, the smoke has cleared and its hover box says
  * "Off" with the paused fuel time. {@code f111_p12_restarted}: the generator lights the ground and
  * makes smoke again.
+ *
+ * <p>This test compares no golden template. It runs after {@link ConduitLookClientGameTest}, which
+ * reports the template mismatches of the F1.11 tests; a template compare added here would only be
+ * logged. Report the mismatches from the last entrypoint that compares.
  */
 public final class GeneratorSwitchClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;

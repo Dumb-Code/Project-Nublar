@@ -37,7 +37,7 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
     private static final BlockPos SECOND = FIRST.east(4);
     private static final BlockPos OTHER = FIRST.south(3);
     private static final BlockPos OTHER_END = OTHER.east(4);
-    private static final Region SCREEN = new Region(232, 36, 372, 372);
+    private static final Region SCREEN = new Region(232, 36, 368, 372);
     private static final List<Part> SCREEN_PARTS =
             List.of(
                     new Part("tabs", new Region(248, 36, 120, 44)),
