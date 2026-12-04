@@ -138,6 +138,38 @@ class ExactSpringTest {
     }
 
     @Test
+    void criticalAndOverdampedLongFramesLandOnTheFormula() {
+        for (double damping : new double[] {1.0, 2.0}) {
+            ExactSpring.Tuning tuning = new ExactSpring.Tuning(500, damping);
+            ExactSpring longFrame = new ExactSpring(tuning, 0);
+            ExactSpring shortFrames = new ExactSpring(tuning, 0);
+            longFrame.set(100);
+            shortFrames.set(100);
+
+            // The second long frame starts from the speed that the first one left, so a wrong
+            // speed update fails here.
+            for (int frame = 1; frame <= 2; frame++) {
+                longFrame.step(0.25);
+                for (int i = 0; i < 10; i++) {
+                    shortFrames.step(0.025);
+                }
+
+                assertFalse(longFrame.atRest(), "damping " + damping + ", frame " + frame);
+                assertEquals(
+                        shortFrames.value(),
+                        longFrame.value(),
+                        TOLERANCE,
+                        "damping " + damping + ", frame " + frame);
+                assertEquals(
+                        100 + dampedOffset(tuning, -100, frame * 0.25),
+                        longFrame.value(),
+                        TOLERANCE,
+                        "damping " + damping + ", frame " + frame);
+            }
+        }
+    }
+
+    @Test
     void aBadSetUpIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> new ExactSpring.Tuning(0, 0.8));
         assertThrows(IllegalArgumentException.class, () -> new ExactSpring.Tuning(380, 0));
@@ -153,6 +185,25 @@ class ExactSpringTest {
         return startOffset
                 * Math.exp(-decay * seconds)
                 * (Math.cos(damped * seconds) + decay / damped * Math.sin(damped * seconds));
+    }
+
+    /**
+     * The offset from the target after {@code seconds}, for a critically damped (ratio 1) or
+     * overdamped (ratio above 1) spring that starts at rest.
+     */
+    private static double dampedOffset(
+            ExactSpring.Tuning tuning, double startOffset, double seconds) {
+        double natural = Math.sqrt(tuning.stiffness());
+        double ratio = tuning.dampingRatio();
+        if (ratio == 1) {
+            return startOffset * (1 + natural * seconds) * Math.exp(-natural * seconds);
+        }
+        double spread = Math.sqrt(ratio * ratio - 1);
+        double slowRoot = -natural * (ratio - spread);
+        double fastRoot = -natural * (ratio + spread);
+        double fastPart = -slowRoot * startOffset / (fastRoot - slowRoot);
+        double slowPart = startOffset - fastPart;
+        return slowPart * Math.exp(slowRoot * seconds) + fastPart * Math.exp(fastRoot * seconds);
     }
 
     /** The largest offset the formula allows after {@code seconds}, for a spring at rest. */
