@@ -106,6 +106,7 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
+        processor(blockModels, itemModels);
         particleOnlyBlock(blockModels, BlockInit.SEQUENCER.get(), "block/sequencer");
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
@@ -197,8 +198,6 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get(),
                 BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
-                BlockInit.PROCESSOR_MACHINE.block().get(),
-                BlockInit.PROCESSOR_MACHINE.partBlock().get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
                 PowerTestInit.CONSUMER.get(),
@@ -239,12 +238,6 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
-                BlockInit.PROCESSOR_MACHINE.partItems().get(0).get(),
-                BlockInit.PROCESSOR_MACHINE.partItems().get(1).get(),
-                BlockInit.PROCESSOR_MACHINE.partItems().get(2).get(),
-                BlockInit.PROCESSOR_MACHINE.partItems().get(3).get(),
-                BlockInit.PROCESSOR_MACHINE.assembledItem().get(),
-                BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
                 TestMachineInit.MACHINE.maxUpgradedItem().get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
@@ -570,6 +563,25 @@ public class ModModelProvider extends ModelProvider {
                         "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(FOSSIL_BASE.create(block, textures, blockModels.modelOutput))));
+    }
+
+    private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
+        var machine = BlockInit.PROCESSOR_MACHINE;
+        Block master = machine.block().get();
+        particleOnlyBlock(blocks, master, "block/processor");
+        blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
+                machine.partBlock().get(),
+                BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
+        for (var part : machine.partItems()) {
+            existingItemModel(items, part.get());
+        }
+        existingItemModel(items, machine.assembledItem().get());
+        existingItemModel(items, machine.maxUpgradedItem().get());
+    }
+
+    private static void existingItemModel(ItemModelGenerators items, Item item) {
+        items.itemModelOutput.accept(item, ItemModelUtils.plainModel(
+                ModelLocationUtils.getModelLocation(item)));
     }
 
     /** One block state for every state, pointing at a model with only a particle texture. */

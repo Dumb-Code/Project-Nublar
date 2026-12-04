@@ -71,6 +71,10 @@ public class CreativeTabInit {
                                     BlockInit.PROCESSOR_MACHINE.assembledItem().get()))
                             .displayItems((itemDisplayParameters, output) -> {
                                 output.accept(BlockInit.PROCESSOR_MACHINE.assembledItem().get());
+                                output.accept(BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get());
+                                for (var part : BlockInit.PROCESSOR_MACHINE.partItems()) {
+                                    output.accept(part.get());
+                                }
                                 output.accept(BlockInit.SEQUENCER.get());
                                 output.accept(ItemInit.SEQUENCER_COMPUTER.get());
                                 output.accept(ItemInit.SEQUENCER_DOOR.get());

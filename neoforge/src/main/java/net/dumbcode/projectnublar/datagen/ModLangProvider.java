@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
@@ -119,6 +120,13 @@ public class ModLangProvider extends LanguageProvider {
         add("dna_state.projectnublar.identified", "Identified");
         add("dna_state.projectnublar.full", "Full");
         add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
+        var processor = BlockInit.PROCESSOR_MACHINE;
+        addItem(processor.partItems().get(ProcessorMachine.BASE), "Fossil Processor Base");
+        addItem(processor.partItems().get(ProcessorMachine.BODY), "Fossil Processor Body");
+        addItem(processor.partItems().get(ProcessorMachine.LID), "Fossil Processor Lid");
+        addItem(processor.partItems().get(ProcessorMachine.TANKS), "Fossil Processor Tanks");
+        addItem(processor.assembledItem(), "Fossil Processor (Assembled)");
+        addItem(processor.maxUpgradedItem(), "Fossil Processor (Max Upgraded)");
         add("task.projectnublar.processor.extract", "Extract DNA");
         add("gui.projectnublar.processor.water", "%smB / %smB");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
@@ -176,7 +184,8 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
-        if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()) {
+        if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
+                || entry.get() == BlockInit.PROCESSOR_MACHINE.partBlock().get()) {
             addBlock(entry, "Fossil Processor");
             return;
         }
