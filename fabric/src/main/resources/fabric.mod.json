@@ -44,7 +44,18 @@
             "net.dumbcode.projectnublar.clientgametest.WidgetSpritesClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineIdleLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineTesterToolsClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.MachineStatusBarClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.MachineStatusBarClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ConduitFarTabClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ConduitTabsClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GeneratorScreenClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GeneratorHoverClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CreativeGeneratorLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.StarterLabClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.PowerRecipesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GeneratorRelogClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.ConduitLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.GeneratorSwitchClientGameTest"
         ]
     },
     "depends": {

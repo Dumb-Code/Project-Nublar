@@ -1,0 +1,78 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import java.util.Set;
+import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.PipeBlock;
+
+/**
+ * Placeholder copper conduit at its joins and endpoints.
+ *
+ * <p>{@code f111_p11_copper_joins}: a thin copper straight run leads to a T-joint and a corner. The
+ * cables meet without gaps or missing textures. One arm reaches the generator and one reaches the
+ * Test Machine. The free end has no arm pointing into air.
+ */
+public final class ConduitLookClientGameTest implements FabricClientGameTest {
+    private static final BlockPos STRAIGHT = Fixture.MASTER;
+    private static final BlockPos JUNCTION = STRAIGHT.east();
+    private static final BlockPos CORNER = JUNCTION.east();
+    private static final BlockPos FREE_END = JUNCTION.north();
+    private static final BlockPos MACHINE = CORNER.south();
+    private static final BlockPos GENERATOR = STRAIGHT.west();
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(getClass())) {
+            return;
+        }
+        try (var world = Fixture.createWorld(context)) {
+            Scene scene = new Scene(context, world);
+            scene.line(STRAIGHT, 3);
+            scene.line(FREE_END, 1);
+            scene.place(GENERATOR, BlockInit.BASIC_GENERATOR.get());
+            scene.machines.assemble(MACHINE);
+            scene.view(4.5, -56, -4.5, 4.8, -59.7, 0.4);
+            context.runOnClient(ConduitLookClientGameTest::checkScene);
+            scene.capture("f111_p11_copper_joins");
+        }
+    }
+
+    private static void checkScene(Minecraft client) {
+        require(
+                client.level.getBlockState(GENERATOR).is(BlockInit.BASIC_GENERATOR.get())
+                        && Fixture.machine(client.level, MACHINE).isAssembled(),
+                "The conduit endpoints must be a Basic Generator and an assembled Test Machine");
+        GeneratorLookClientGameTest.generator(client.level, GENERATOR);
+        GeneratorLookClientGameTest.requireInView(client, GENERATOR);
+        GeneratorLookClientGameTest.requireInView(client, MACHINE);
+        requireArms(client, STRAIGHT, Set.of(Direction.WEST, Direction.EAST));
+        requireArms(client, JUNCTION, Set.of(Direction.WEST, Direction.EAST, Direction.NORTH));
+        requireArms(client, CORNER, Set.of(Direction.WEST, Direction.SOUTH));
+        requireArms(client, FREE_END, Set.of(Direction.SOUTH));
+    }
+
+    private static void requireArms(Minecraft client, BlockPos pos, Set<Direction> expected) {
+        var state = client.level.getBlockState(pos);
+        require(
+                state.is(BlockInit.POWER_CONDUIT.get())
+                        && client.level.getBlockEntity(pos) instanceof ConduitBlockEntity,
+                "Missing conduit at " + pos);
+        for (Direction side : Direction.values()) {
+            require(
+                    state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side))
+                            == expected.contains(side),
+                    "Unexpected conduit arm toward " + side + " at " + pos);
+        }
+        GeneratorLookClientGameTest.requireInView(client, pos);
+        GeneratorLookClientGameTest.requireTexturedModel(client, pos);
+    }
+}
