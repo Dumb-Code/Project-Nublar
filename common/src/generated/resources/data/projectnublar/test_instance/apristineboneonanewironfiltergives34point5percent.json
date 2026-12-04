@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apristineboneonanewironfiltergives34point5percent",
+  "function": "projectnublar:apristineboneonanewironfiltergives34point5percent",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

@@ -212,8 +212,6 @@ Package net.dumbcode.projectnublar.item -> net.dumbcode.projectnublar.util is on
 Package net.dumbcode.projectnublar.item.api -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.item.api -> net.dumbcode.projectnublar.block.api.multiblock is on a cycle
 Package net.dumbcode.projectnublar.item.api -> net.dumbcode.projectnublar.registry is on a cycle
-Package net.dumbcode.projectnublar.item.pouch -> net.dumbcode.projectnublar.block is on a cycle
-Package net.dumbcode.projectnublar.item.pouch -> net.dumbcode.projectnublar.block.api.multiblock is on a cycle
 Package net.dumbcode.projectnublar.item.pouch -> net.dumbcode.projectnublar.block.entity is on a cycle
 Package net.dumbcode.projectnublar.item.pouch -> net.dumbcode.projectnublar.menutypes is on a cycle
 Package net.dumbcode.projectnublar.item.pouch -> net.dumbcode.projectnublar.registry is on a cycle

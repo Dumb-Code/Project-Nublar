@@ -119,7 +119,8 @@ public class ModLangProvider extends LanguageProvider {
         add("dna_state.projectnublar.identified", "Identified");
         add("dna_state.projectnublar.full", "Full");
         add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
-        add("container." + Constants.MODID + ".processor", "Fossil Processor");
+        add("task.projectnublar.processor.extract", "Extract DNA");
+        add("gui.projectnublar.processor.water", "%smB / %smB");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");
         add("gui_tab." + Constants.MODID + ".edit", "Edit");
@@ -175,6 +176,10 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()) {
+            addBlock(entry, "Fossil Processor");
+            return;
+        }
         if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
             addBlock(entry, "Amber Ore");
             return;

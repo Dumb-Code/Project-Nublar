@@ -1429,7 +1429,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
-        boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime);
+        boolean staticModel = hasStaticModel();
+        boolean animated = !staticModel
+                || animated(assembled, working || isDark(), now, this.lastWorkGameTime);
         if (state.getValue(MachineBlock.ANIMATED) != animated) {
             countSync();
             level.setBlock(this.worldPosition, state.setValue(MachineBlock.ANIMATED, animated),
@@ -1441,8 +1443,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         sendDuePuffs(level, now);
         // The next tick must run for a sync that is not due yet, for the end of the look or for
         // a puff still to come.
-        this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working)
+        this.edgesPending = this.syncDueAt != NO_SYNC_DUE
+                || (staticModel && animated && assembled && !working)
                 || this.faultSmoke.pending();
+    }
+
+    /** Returns false for a machine whose model does not fit one block model. */
+    protected boolean hasStaticModel() {
+        return true;
     }
 
     /** Sends the fault smoke puffs that are due now ({@link #puffSmoke}). */

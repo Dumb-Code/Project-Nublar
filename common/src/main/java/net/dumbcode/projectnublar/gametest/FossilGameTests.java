@@ -27,8 +27,7 @@ import net.dumbcode.projectnublar.api.fossil.SpeciesPieces;
 import net.dumbcode.projectnublar.api.loot.functions.AmberItemFunction;
 import net.dumbcode.projectnublar.block.AmberOreBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
-import net.dumbcode.projectnublar.block.ProcessorBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.FossilItem;
@@ -554,20 +553,7 @@ public final class FossilGameTests {
     /** Checks using a pouch on a Processor part fills only its compatible input stack. */
     public static void thePouchEmptiesIntoTheProcessor(GameTestHelper helper) {
         var core = new BlockPos(5, 1, 4);
-        var block = (ProcessorBlock) BlockInit.PROCESSOR.get();
-        var state = block.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        var footprint = block.getFootprint(core, state);
-        for (int row = 0; row < footprint.getYsize(); row++) {
-            for (int column = 0; column < footprint.getXsize(); column++) {
-                for (int depth = 0; depth < footprint.getZsize(); depth++) {
-                    helper.setBlock(core.above(row).west(column).south(depth),
-                            state.setValue(MultiBlock.ROWS, row)
-                                    .setValue(MultiBlock.COLUMNS, column)
-                                    .setValue(MultiBlock.DEPTH, depth));
-                }
-            }
-        }
-        var processor = helper.getBlockEntity(core, ProcessorBlockEntity.class);
+        var processor = ProcessorFixtures.place(helper, core);
         var skulls = pouchSkulls(10, BiomeGroup.DESERT);
         var necks = FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(), FossilPiece.NECK,
                 Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(5);

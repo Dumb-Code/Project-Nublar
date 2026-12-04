@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.datagen;
 
-import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dumbcode.projectnublar.Constants;
@@ -107,7 +106,6 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
-        particleOnlyBlock(blockModels, BlockInit.PROCESSOR.get(), "block/processor");
         particleOnlyBlock(blockModels, BlockInit.SEQUENCER.get(), "block/sequencer");
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
@@ -158,12 +156,6 @@ public class ModModelProvider extends ModelProvider {
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
 
-        // The Processor's item is drawn by GeckoLib's special item renderer; its base model
-        // (display transforms) is the hand-written models/item/processor.json.
-        Item processor = BlockInit.PROCESSOR.get().asItem();
-        itemModels.itemModelOutput.accept(processor, ItemModelUtils.specialModel(
-                ModelLocationUtils.getModelLocation(processor), new GeckolibItemSpecialRenderer.Unbaked<>()));
-
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
         testTubeItem(itemModels);
@@ -205,6 +197,8 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get(),
                 BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
+                BlockInit.PROCESSOR_MACHINE.block().get(),
+                BlockInit.PROCESSOR_MACHINE.partBlock().get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
                 PowerTestInit.CONSUMER.get(),
@@ -245,6 +239,12 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
+                BlockInit.PROCESSOR_MACHINE.partItems().get(0).get(),
+                BlockInit.PROCESSOR_MACHINE.partItems().get(1).get(),
+                BlockInit.PROCESSOR_MACHINE.partItems().get(2).get(),
+                BlockInit.PROCESSOR_MACHINE.partItems().get(3).get(),
+                BlockInit.PROCESSOR_MACHINE.assembledItem().get(),
+                BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
                 TestMachineInit.MACHINE.maxUpgradedItem().get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));

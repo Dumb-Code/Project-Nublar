@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afilteroveritsconfigdurabilitybreaksafteronerun",
+  "function": "projectnublar:afilteroveritsconfigdurabilitybreaksafteronerun",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

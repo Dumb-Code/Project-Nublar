@@ -2,15 +2,16 @@ package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
-import net.dumbcode.projectnublar.registry.FossilBlocks;
-import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -20,6 +21,9 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -86,10 +90,15 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
+                ProcessorRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
-                client -> MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new));
+                client -> {
+                    MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+                    MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+                });
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 HoverBoxOverlay.LAYER_ID, HoverBoxOverlay::extract);
         ClientTickEvents.END_CLIENT_TICK.register(HoverBoxOverlay::clientTick);

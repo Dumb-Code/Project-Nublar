@@ -90,6 +90,60 @@ public final class GameTestInit {
                 () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
                 () -> MachineGameTests::sequencerCoreReceivesEnergy);
+        TEST_FUNCTIONS.register("thepartsgooninorder",
+                () -> ProcessorGameTests::thePartsGoOnInOrder);
+        TEST_FUNCTIONS.register("apartoutoforderisrefused",
+                () -> ProcessorGameTests::aPartOutOfOrderIsRefused);
+        TEST_FUNCTIONS.register("arunmakesonetube",
+                () -> ProcessorGameTests::aRunMakesOneTube);
+        TEST_FUNCTIONS.register("thetubekeepsthefossilsbiomegroupandsource",
+                () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
+        TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",
+                () -> ProcessorGameTests::theTubeSlotTakesOnlyAPlainTestTube);
+        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives34point5percent",
+                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
+        TEST_FUNCTIONS.register("apristineskullgives51point75percent",
+                () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("thefiltertakesitsdurabilityfromtheconfig",
+                () -> ProcessorGameTests::theFilterTakesItsDurabilityFromTheConfig);
+        TEST_FUNCTIONS.register("afilteroveritsconfigdurabilitybreaksafteronerun",
+                () -> ProcessorGameTests::aFilterOverItsConfigDurabilityBreaksAfterOneRun);
+        TEST_FUNCTIONS.register("thelastrunofafilterbreaksit",
+                () -> ProcessorGameTests::theLastRunOfAFilterBreaksIt);
+        TEST_FUNCTIONS.register("thedevfilterneverwears",
+                () -> ProcessorGameTests::theDevFilterNeverWears);
+        TEST_FUNCTIONS.register("eachchiptiersetstheruntime",
+                () -> ProcessorGameTests::eachChipTierSetsTheRunTime);
+        TEST_FUNCTIONS.register("eachtanktiersetsthecapacity",
+                () -> ProcessorGameTests::eachTankTierSetsTheCapacity);
+        TEST_FUNCTIONS.register("thetankslotrefusesanetheritetank",
+                () -> ProcessorGameTests::theTankSlotRefusesANetheriteTank);
+        TEST_FUNCTIONS.register("anupgradeinitsslotequalsarightclick",
+                () -> ProcessorGameTests::anUpgradeInItsSlotEqualsARightClick);
+        TEST_FUNCTIONS.register("waternevergoesbelowzero",
+                () -> ProcessorGameTests::waterNeverGoesBelowZero);
+        TEST_FUNCTIONS.register("theprocessordrawspoweronlywhileitruns",
+                () -> ProcessorGameTests::theProcessorDrawsPowerOnlyWhileItRuns);
+        TEST_FUNCTIONS.register("nopowerpausestherunandkeepsitsprogress",
+                () -> ProcessorGameTests::noPowerPausesTheRunAndKeepsItsProgress);
+        TEST_FUNCTIONS.register("nofilterraiseswrongfilter",
+                () -> ProcessorGameTests::noFilterRaisesWrongFilter);
+        TEST_FUNCTIONS.register("amissingfossilwaterortuberaisesnoinput",
+                () -> ProcessorGameTests::aMissingFossilWaterOrTubeRaisesNoInput);
+        TEST_FUNCTIONS.register("awaterbucketfillsthetankandcomesbackempty",
+                () -> ProcessorGameTests::aWaterBucketFillsTheTankAndComesBackEmpty);
+        TEST_FUNCTIONS.register("abucketthatdoesnotfitwaits",
+                () -> ProcessorGameTests::aBucketThatDoesNotFitWaits);
+        TEST_FUNCTIONS.register("themenusyncswaterandtime",
+                () -> ProcessorGameTests::theMenuSyncsWaterAndTime);
+        TEST_FUNCTIONS.register("thetankandtheprogresssurvivesaveandload",
+                () -> ProcessorGameTests::theTankAndTheProgressSurviveSaveAndLoad);
+        TEST_FUNCTIONS.register("theprocessorupdatetagroundtrips",
+                () -> ProcessorGameTests::theProcessorUpdateTagRoundTrips);
+        TEST_FUNCTIONS.register("anidleprocessorstaysonitsrendererandsendsnothing",
+                () -> ProcessorGameTests::anIdleProcessorStaysOnItsRendererAndSendsNothing);
+        TEST_FUNCTIONS.register("ageneratoronanycellfillstheprocessor",
+                () -> ProcessorGameTests::aGeneratorOnAnyCellFillsTheProcessor);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

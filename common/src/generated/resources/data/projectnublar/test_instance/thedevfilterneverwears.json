@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:thedevfilterneverwears",
+  "function": "projectnublar:thedevfilterneverwears",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

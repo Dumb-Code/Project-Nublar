@@ -8,7 +8,6 @@ import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.FossilPouchScreen;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
-import net.dumbcode.projectnublar.client.screen.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.model.DinosaurGeoModel;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
@@ -47,7 +46,6 @@ public class ClientRegistrationHolder {
 
     public static void menuScreens() {
         MenuScreens.register(MenuTypeInit.FOSSIL_POUCH.get(), FossilPouchScreen::new);
-        MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         MenuScreens.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
         MenuScreens.register(MenuTypeInit.EGG_PRINTER.get(), EggPrinterScreen::new);
         MenuScreens.register(MenuTypeInit.INCUBATOR.get(), IncubatorScreen::new);
@@ -56,7 +54,6 @@ public class ClientRegistrationHolder {
 
     public static void registerBlockEntityRenderers() {
         BlockEntityRenderers.register(BlockInit.FEEDER_BLOCK_ENTITY.get(), CarnivoreFeederRenderer::new);
-        BlockEntityRenderers.register(BlockInit.PROCESSOR_BLOCK_ENTITY.get(), ProcessorRenderer::new);
          BlockEntityRenderers.register(BlockInit.SEQUENCER_BLOCK_ENTITY.get(), SequencerRenderer::new);
          BlockEntityRenderers.register(BlockInit.EGG_PRINTER_BLOCK_ENTITY.get(), EggPrinterRenderer::new);
          BlockEntityRenderers.register(BlockInit.INCUBATOR_BLOCK_ENTITY.get(), IncubatorRenderer::new);

@@ -47,15 +47,18 @@ public class ItemInit {
     public static final DeferredSupplier<Item> TEST_TUBE_ITEM =
             ITEMS.register("test_tube", () -> new TestTubeItem(getItemProperties("test_tube")));
 
-    // Filters: (durability, efficiency).
+    // Each filter tier selects its configured boost and durability.
     public static final DeferredSupplier<Item> IRON_FILTER =
-            ITEMS.register("iron_filter", () -> new FilterItem(getItemProperties("iron_filter").durability(100), 0.25));
+            ITEMS.register("iron_filter",
+                    () -> new FilterItem(getItemProperties("iron_filter").durability(150), 1));
     public static final DeferredSupplier<Item> GOLD_FILTER =
-            ITEMS.register("gold_filter", () -> new FilterItem(getItemProperties("gold_filter").durability(100), 0.5));
+            ITEMS.register("gold_filter",
+                    () -> new FilterItem(getItemProperties("gold_filter").durability(250), 2));
     public static final DeferredSupplier<Item> DIAMOND_FILTER =
-            ITEMS.register("diamond_filter", () -> new FilterItem(getItemProperties("diamond_filter").durability(100), 1));
+            ITEMS.register("diamond_filter",
+                    () -> new FilterItem(getItemProperties("diamond_filter").durability(500), 3));
     public static final DeferredSupplier<Item> DEV_FILTER =
-            ITEMS.register("dev_filter", () -> new FilterItem(getItemProperties("dev_filter"), 1));
+            ITEMS.register("dev_filter", () -> new FilterItem(getItemProperties("dev_filter"), 3));
 
     // Tank upgrades: (fluidAmount, synthFluid, synthPlant, incPlant; -1 = unlimited).
     public static final DeferredSupplier<Item> IRON_TANK_UPGRADE =
