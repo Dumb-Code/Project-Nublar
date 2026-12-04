@@ -90,6 +90,10 @@ import java.util.function.Consumer;
  * when it reaches or leaves 0 or full, else at most once a second and only for a change of at
  * least 1 % of the capacity. The hover box shows the synced values.
  *
+ * <p>Menu: an open menu's data ({@link GeneratorMenu}) holds the stored energy, the buffer size,
+ * the burn times, the switch, the tripped and burning flags, the network's load and the creative
+ * flag. The game sends a data slot to the player who has the menu open when it changes.
+ *
  * <p>Outside push: the generator gives energy itself only to a neighbour that is on no power
  * network, a block of another mod, through
  * {@link net.dumbcode.projectnublar.platform.services.IPlatformHelper#insertEnergy}; the network
@@ -148,9 +152,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     private static final long COUNTDOWN_KEY_BIT = Long.MIN_VALUE;
     private static final int CONTAINER_SIZE = 1;
-    private static final int STORED_ENERGY_DATA_INDEX = 0;
-    private static final int MAX_ENERGY_DATA_INDEX = 1;
-    private static final int DATA_COUNT = 2;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
     private static final int CREATIVE_DISTRIBUTION_LIMIT = 256;
@@ -224,27 +225,49 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
     }
 
+    /**
+     * The menu's data ({@link GeneratorMenu}): each value in two 16-bit data slots. A set of the
+     * switch slot, which the menu's button click makes on the server, switches the generator.
+     */
     protected final ContainerData dataAccess = new ContainerData() {
         @Override
         public int get(int slot) {
-            return switch (slot) {
-                // The menu can open before the first tick has made the buffer.
-                case STORED_ENERGY_DATA_INDEX -> getEnergyStorage().getEnergy();
-                case MAX_ENERGY_DATA_INDEX -> getEnergyStorage().getCapacity();
-                default -> 0;
-            };
+            return GeneratorMenu.dataSlotPart(menuValue(slot / 2), slot);
         }
 
         @Override
         public void set(int slot, int value) {
-
+            if (slot == GeneratorMenu.lowDataSlot(GeneratorMenu.SWITCHED_ON)) {
+                setSwitchedOn(value != 0);
+            }
         }
 
         @Override
         public int getCount() {
-            return DATA_COUNT;
+            return GeneratorMenu.DATA_SLOT_COUNT;
         }
     };
+
+    /**
+     * Returns a value of the generator's menu, on the server: see the value indices of
+     * {@link GeneratorMenu}. The load is the one the network last showed ({@link #showLoad}).
+     */
+    private int menuValue(int index) {
+        return switch (index) {
+            // The menu can open before the first tick has made the buffer.
+            case GeneratorMenu.STORED_ENERGY -> getEnergyStorage().getEnergy();
+            case GeneratorMenu.CAPACITY -> getEnergyStorage().getCapacity();
+            case GeneratorMenu.BURN_TICKS_LEFT -> this.burnTicksLeft;
+            case GeneratorMenu.LIT_ITEM_BURN_TICKS -> this.litItemBurnTicks;
+            case GeneratorMenu.SWITCHED_ON -> this.switchedOff ? 0 : 1;
+            case GeneratorMenu.TRIPPED -> this.tripped ? 1 : 0;
+            case GeneratorMenu.BURNING -> isCreative() || this.burning ? 1 : 0;
+            case GeneratorMenu.LOAD_DEMAND -> this.loadDemandFePerTick;
+            case GeneratorMenu.LOAD_SUPPLY -> this.loadSupplyFePerTick;
+            case GeneratorMenu.CREATIVE -> isCreative() ? 1 : 0;
+            default -> 0;
+        };
+    }
 
     @Override
     protected void saveData(ValueOutput output) {
@@ -539,7 +562,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @param burning     whether the generator burns (always for the Creative Generator)
      * @return the language key
      */
-    static String stateKey(boolean switchedOff, boolean tripped, boolean burning) {
+    public static String stateKey(boolean switchedOff, boolean tripped, boolean burning) {
         if (switchedOff) {
             return OFF_KEY;
         }
@@ -556,7 +579,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @param ticks the burn time in ticks; a value below 0 counts as 0
      * @return the text
      */
-    static String fuelTimeText(long ticks) {
+    public static String fuelTimeText(long ticks) {
         long seconds = Math.max(0L, ticks) / SharedConstants.TICKS_PER_SECOND;
         long rest = seconds % SECONDS_PER_MINUTE;
         return (seconds / SECONDS_PER_MINUTE) + (rest < TWO_DIGIT_SECONDS ? ":0" : ":") + rest;

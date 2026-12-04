@@ -220,6 +220,12 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "anetworkwithanawaygeneratordoesnottrip",
                 () -> GridMemoryEdgeGameTests::aNetworkWithAnAwayGeneratorDoesNotTrip);
+        TEST_FUNCTIONS.register(
+                "thegeneratormenusyncsburnandenergy",
+                () -> GeneratorScreenGameTests::theGeneratorMenuSyncsBurnAndEnergy);
+        TEST_FUNCTIONS.register(
+                "thescreenbuttonswitchesthegeneratorontheserver",
+                () -> GeneratorScreenGameTests::theScreenButtonSwitchesTheGeneratorOnTheServer);
     }
 
     private PowerTestInit() {

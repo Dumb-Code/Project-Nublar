@@ -1954,7 +1954,7 @@ public final class MachineFrameworkGameTests {
      * no player list, so it ticks only when a test calls its {@code tick()}, which runs the
      * game's own check of the open menu.
      */
-    static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
+    public static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
         ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
         // The listener's constructor sets itself as the player's connection.
         new RecordingPacketListener(helper.getLevel().getServer(), player);
@@ -1963,7 +1963,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /** Puts the player on the floor, {@code blocks} blocks south of the cell's centre. */
-    static void standAt(GameTestHelper helper, Player player, BlockPos cell, int blocks) {
+    public static void standAt(GameTestHelper helper, Player player, BlockPos cell, int blocks) {
         Vec3 centre = Vec3.atBottomCenterOf(helper.absolutePos(cell));
         player.snapTo(centre.x, centre.y, centre.z + blocks);
     }
@@ -2222,7 +2222,7 @@ public final class MachineFrameworkGameTests {
      * netty channel, as in {@code GameTestHelper.makeMockServerPlayerInLevel}, because NeoForge
      * reads the channel's attributes before it sends menu data.
      */
-    static final class RecordingPacketListener extends ServerGamePacketListenerImpl {
+    public static final class RecordingPacketListener extends ServerGamePacketListenerImpl {
         private final List<Packet<?>> sent = new ArrayList<>();
 
         /** Makes the listener; the super constructor sets it as the player's connection. */
@@ -2244,7 +2244,8 @@ public final class MachineFrameworkGameTests {
             this.sent.add(packet);
         }
 
-        List<Packet<?>> sent() {
+        /** Returns the packets sent to the player, in order; the list is live. */
+        public List<Packet<?>> sent() {
             return this.sent;
         }
     }

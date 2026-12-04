@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
+import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -284,5 +285,11 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorBlockEntity.OFF_KEY, "Off");
         add(GeneratorBlockEntity.LOAD_KEY, "Load: %s / %s FE/t");
         add(GeneratorBlockEntity.FUEL_KEY, "Fuel: %s");
+        add(GeneratorScreen.STORED_KEY, "Stored");
+        add(GeneratorScreen.DRAINING_KEY, "Draining");
+        add(GeneratorScreen.ENERGY_READOUT_KEY, "%s / %s FE");
+        add(GeneratorScreen.ON_KEY, "On");
+        add(GeneratorScreen.SWITCH_OFF_HINT_KEY, "Switched on. Click to switch the generator off.");
+        add(GeneratorScreen.SWITCH_ON_HINT_KEY, "Switched off. Click to switch the generator on.");
     }
 }

@@ -1,0 +1,208 @@
+package net.dumbcode.projectnublar.gametest.power;
+
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.FLOOR_Y;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+
+/**
+ * GameTests of the generator screen's menu (F1.11 Task 10, D512): the values that the screen shows
+ * reach the client whole, and the screen's On/Off button switches the generator on the server. The
+ * players are menu players ({@link MachineFrameworkGameTests#makeMenuPlayer}), whose connection
+ * keeps the packets that the server sends. They live here, not beside the other generator tests,
+ * because the menu package may not be used from {@code gametest.machine} (plan decision 26: it
+ * would close a package cycle). Every test uses the herd arena template and {@code
+ * minecraft:default} with the default config. {@link PowerTestInit} registers the bodies, and
+ * {@code ModGameTestProvider} writes their test instances.
+ *
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 40 for {@code
+ * thegeneratormenusyncsburnandenergy} (2 ticks), 20 for {@code
+ * thescreenbuttonswitchesthegeneratorontheserver} (its first tick).
+ */
+public final class GeneratorScreenGameTests {
+    /** Where the generator stands. */
+    private static final BlockPos GENERATOR = new BlockPos(3, FLOOR_Y, 3);
+
+    /** Where the second generator of the button test stands, away from the first one. */
+    private static final BlockPos SECOND_GENERATOR = new BlockPos(7, FLOOR_Y, 3);
+
+    /** The coal in the generator's slot. */
+    private static final int COAL = 4;
+
+    /** The furnace burn time of one coal. */
+    private static final int COAL_BURN_TICKS = 1600;
+
+    /** The default output of a Basic Generator, its network's supply when it stands alone. */
+    private static final int OUTPUT_FE_PER_TICK = 200;
+
+    /** The network demand that the sync test shows the generator: the concept's load. */
+    private static final int SHOWN_DEMAND_FE_PER_TICK = 180;
+
+    /** Ticks a burning generator runs before the sync test reads its menu. */
+    private static final int MENU_SYNC_TICKS = 2;
+
+    /** A distance from the generator out of the player's reach of a container. */
+    private static final int FAR_BLOCKS = 20;
+
+    private GeneratorScreenGameTests() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * A player opens a burning Basic Generator's menu. After 2 ticks the menu holds the generator's
+     * values, and a client menu built from the data packets that the server sent (each one written
+     * to the wire and read back, as 16-bit numbers) holds the same: the stored energy and the
+     * buffer size, the burn ticks left and of the lit item, the switch, the tripped and burning
+     * flags, the network's load and the creative flag.
+     */
+    public static void theGeneratorMenuSyncsBurnAndEnergy(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL, COAL));
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        player.openMenu(generator);
+        GeneratorMenu menu = assertGeneratorMenu(helper, player);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        MENU_SYNC_TICKS,
+                        () -> {
+                            // The network shows its load once a second; this shows it now.
+                            generator.showLoad(SHOWN_DEMAND_FE_PER_TICK, OUTPUT_FE_PER_TICK);
+                            menu.broadcastChanges();
+                            GeneratorMenu client = clientCopy(helper, player, menu);
+                            EnergyStorage storage = generator.getEnergyStorage();
+                            helper.assertTrue(
+                                    storage.getEnergy() > 0 && generator.burnTicksLeft() > 0,
+                                    "the generator did not burn: "
+                                            + storage.getEnergy()
+                                            + " FE, "
+                                            + generator.burnTicksLeft()
+                                            + " burn ticks left");
+                            int[] expected = new int[GeneratorMenu.VALUE_COUNT];
+                            expected[GeneratorMenu.STORED_ENERGY] = storage.getEnergy();
+                            expected[GeneratorMenu.CAPACITY] = storage.getCapacity();
+                            expected[GeneratorMenu.BURN_TICKS_LEFT] = generator.burnTicksLeft();
+                            expected[GeneratorMenu.LIT_ITEM_BURN_TICKS] = COAL_BURN_TICKS;
+                            expected[GeneratorMenu.SWITCHED_ON] = 1;
+                            expected[GeneratorMenu.TRIPPED] = 0;
+                            expected[GeneratorMenu.BURNING] = 1;
+                            expected[GeneratorMenu.LOAD_DEMAND] = SHOWN_DEMAND_FE_PER_TICK;
+                            expected[GeneratorMenu.LOAD_SUPPLY] = OUTPUT_FE_PER_TICK;
+                            expected[GeneratorMenu.CREATIVE] = 0;
+                            for (int index = 0; index < GeneratorMenu.VALUE_COUNT; index++) {
+                                helper.assertValueEqual(
+                                        menu.value(index),
+                                        expected[index],
+                                        "menu value " + index + " on the server");
+                                helper.assertValueEqual(
+                                        client.value(index),
+                                        expected[index],
+                                        "menu value " + index + " on the client");
+                            }
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The screen's switch button, the vanilla menu-button click with {@link
+     * GeneratorMenu#SWITCH_BUTTON_ID}, switches the generator off and on again on the server,
+     * through the game's own packet handler. Another button id changes nothing. A second player's
+     * click acts only on the menu that player has open (a second generator's), not on the first
+     * generator. A click on a menu that is no longer valid (its player is out of reach) changes
+     * nothing.
+     */
+    public static void theScreenButtonSwitchesTheGeneratorOnTheServer(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
+        GeneratorBlockEntity second = placeGenerator(helper, SECOND_GENERATOR);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
+        player.openMenu(generator);
+        GeneratorMenu menu = assertGeneratorMenu(helper, player);
+
+        clickButton(player, menu.containerId, GeneratorMenu.SWITCH_BUTTON_ID);
+        helper.assertTrue(!generator.isSwitchedOn(), "the button did not switch the generator off");
+        helper.assertValueEqual(
+                menu.value(GeneratorMenu.SWITCHED_ON), 0, "the menu's switch after the click");
+        clickButton(player, menu.containerId, GeneratorMenu.SWITCH_BUTTON_ID);
+        helper.assertTrue(generator.isSwitchedOn(), "a second click did not switch it on again");
+
+        clickButton(player, menu.containerId, GeneratorMenu.SWITCH_BUTTON_ID + 1);
+        helper.assertTrue(generator.isSwitchedOn(), "another button id switched the generator");
+
+        ServerPlayer other = MachineFrameworkGameTests.makeMenuPlayer(helper, SECOND_GENERATOR);
+        other.openMenu(second);
+        GeneratorMenu otherMenu = assertGeneratorMenu(helper, other);
+        clickButton(other, otherMenu.containerId, GeneratorMenu.SWITCH_BUTTON_ID);
+        helper.assertTrue(
+                generator.isSwitchedOn(),
+                "a click in another player's menu switched the first generator");
+        helper.assertTrue(
+                !second.isSwitchedOn(),
+                "the other player's click did not switch the generator of its open menu");
+
+        MachineFrameworkGameTests.standAt(helper, player, GENERATOR, FAR_BLOCKS);
+        helper.assertTrue(
+                !menu.stillValid(player), "the menu is still valid " + FAR_BLOCKS + " blocks away");
+        helper.assertTrue(
+                !menu.clickMenuButton(player, GeneratorMenu.SWITCH_BUTTON_ID),
+                "a menu that is no longer valid took the click");
+        helper.assertTrue(generator.isSwitchedOn(), "a click on an invalid menu switched it");
+        helper.succeed();
+    }
+
+    /** Sends a menu-button click as the client's packet, through the server's own handler. */
+    private static void clickButton(ServerPlayer player, int containerId, int buttonId) {
+        player.connection.handleContainerButtonClick(
+                new ServerboundContainerButtonClickPacket(containerId, buttonId));
+    }
+
+    private static GeneratorMenu assertGeneratorMenu(GameTestHelper helper, Player player) {
+        if (!(player.containerMenu instanceof GeneratorMenu menu)) {
+            throw helper.assertionException(
+                    Component.literal(
+                            "the player's open menu is "
+                                    + player.containerMenu
+                                    + ", not a generator menu"));
+        }
+        return menu;
+    }
+
+    /**
+     * Builds a client's generator menu from the data packets that the server sent for {@code menu},
+     * each one written and read back through the packet's own codec.
+     */
+    private static GeneratorMenu clientCopy(
+            GameTestHelper helper, ServerPlayer player, GeneratorMenu menu) {
+        Player clientPlayer = helper.makeMockPlayer(GameType.SURVIVAL);
+        GeneratorMenu client = new GeneratorMenu(menu.containerId, clientPlayer.getInventory());
+        List<Packet<?>> sent =
+                ((MachineFrameworkGameTests.RecordingPacketListener) player.connection).sent();
+        for (Packet<?> packet : sent) {
+            if (packet instanceof ClientboundContainerSetDataPacket data
+                    && data.getContainerId() == menu.containerId) {
+                FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
+                ClientboundContainerSetDataPacket.STREAM_CODEC.encode(wire, data);
+                ClientboundContainerSetDataPacket read =
+                        ClientboundContainerSetDataPacket.STREAM_CODEC.decode(wire);
+                client.setData(read.getId(), read.getValue());
+            }
+        }
+        return client;
+    }
+}
