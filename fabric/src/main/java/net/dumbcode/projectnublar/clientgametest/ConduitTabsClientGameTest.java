@@ -16,14 +16,16 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * Tab switching between machines on one real power network.
  *
- * <p>{@code f111_p02_first}: two tabs above the screen, with the first tab selected. {@code
- * f111_p02_second}: the other machine's screen stays open, with the second tab selected. The
- * machines on the disconnected conduit line have no tabs in either picture.
+ * <p>{@code f111_p02_first} shows the first tab selected and an empty input slot. {@code
+ * f111_p02_second} shows the second tab selected and 32 cobblestone in its input slot. The machines
+ * on the disconnected conduit line have no tabs in either picture.
  */
 public final class ConduitTabsClientGameTest implements FabricClientGameTest {
     private static final BlockPos FIRST = Fixture.MASTER;
@@ -46,9 +48,14 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
             requireLinked(scene, FIRST, Set.of(FIRST, SECOND));
             requireLinked(scene, OTHER, Set.of(OTHER, OTHER_END));
 
+            ItemStack secondInput = new ItemStack(Items.COBBLESTONE, 32);
+            world.getServer()
+                    .runOnServer(server ->
+                            Fixture.machine(server.overworld(), SECOND)
+                                    .setItem(TestMachine.SLOT_INPUT, secondInput.copy()));
             scene.machines.open(FIRST);
             waitForTabs(scene, FIRST);
-            captureSelected(scene, FIRST, 0, "f111_p02_first");
+            captureSelected(scene, FIRST, 0, ItemStack.EMPTY, "f111_p02_first");
 
             pointAtTab(scene, 1);
             context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
@@ -65,7 +72,7 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
                                             && menu.machine().getBlockPos().equals(SECOND),
                                     "The click did not open the linked machine on the server"));
             scene.machines.pointAtGui(2, 2);
-            captureSelected(scene, SECOND, 1, "f111_p02_second");
+            captureSelected(scene, SECOND, 1, secondInput, "f111_p02_second");
         }
     }
 
@@ -100,7 +107,12 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
         return row.getX() + TabBarWidget.TAB_SPACING * index + TabBarWidget.TAB_WIDTH / 2;
     }
 
-    private static void captureSelected(Scene scene, BlockPos selected, int index, String name) {
+    private static void captureSelected(
+            Scene scene, BlockPos selected, int index, ItemStack expectedInput, String name) {
+        scene.context.waitFor(client ->
+                ItemStack.matches(
+                        Fixture.screen(client).getMenu().getSlot(TestMachine.SLOT_INPUT).getItem(),
+                        expectedInput));
         scene.context.runOnClient(client -> {
             var screen = Fixture.screen(client);
             var menu = screen.getMenu();

@@ -21,8 +21,9 @@ import net.minecraft.util.RandomSource;
  * Baked Creative Generator cube with the legacy textures.
  *
  * <p>{@code f111_p06_north}: the Creative Generator's north/front face, west face and top. {@code
- * f111_p06_south}: the south/back face, east face and top of the same cube. The model has five
- * distinct textures across its six faces, including the shared south and bottom texture.
+ * f111_p06_south}: the south/back face, east face and top of the same cube are clear of the hover
+ * box. The model has five distinct textures across its six faces, including the shared south and
+ * bottom texture.
  */
 public final class CreativeGeneratorLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;
@@ -38,7 +39,10 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
             scene.view(2.5, -59, -2.5, 4.5, -59.5, 0.5);
             context.runOnClient(CreativeGeneratorLookClientGameTest::requireCube);
             scene.capture("f111_p06_north");
-            scene.view(6.5, -59, 3.5, 4.5, -59.5, 0.5);
+            scene.view(6.5, -59, 3.5, 4.5, -60, 1.5);
+            context.waitFor(client ->
+                    GeneratorLookClientGameTest.targets(client, GENERATOR.south().below())
+                            && GeneratorHoverClientGameTest.hudText(client).isEmpty());
             context.runOnClient(CreativeGeneratorLookClientGameTest::requireCube);
             scene.capture("f111_p06_south");
         }
