@@ -428,10 +428,64 @@ class NublarConfigTest {
     }
 
     @Test
+    void theSequencerKeysHaveTheirDefaultsAndRanges() {
+        assertEquals(10, commonDefault("sequencer.drive_seconds.hard_drive"));
+        assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.hard_drive", 1, 3600);
+        assertEquals(5, commonDefault("sequencer.drive_seconds.ssd"));
+        assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.ssd", 1, 3600);
+        assertEquals(20, commonDefault("power.machine_draw.sequencer.sequence"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.machine_draw.sequencer.sequence", 0, 10_000);
+    }
+
+    @Test
+    void theSequencerValuesReachTheirGetters() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("sequencer.drive_seconds.hard_drive", 12);
+        common.set("sequencer.drive_seconds.ssd", 3);
+        common.set("power.machine_draw.sequencer.sequence", 35);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            assertEquals(12, NublarConfig.sequencerDriveSeconds("hard_drive"));
+            assertEquals(3, NublarConfig.sequencerDriveSeconds("ssd"));
+            assertEquals(35, NublarConfig.sequencerSequenceDrawFePerTick());
+            assertThrows(IllegalArgumentException.class,
+                    () -> NublarConfig.sequencerDriveSeconds("floppy"));
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theScreenKeysHaveTheirDefaultsAndValues() {
+        assertEquals(false,
+                valueSpec(NublarConfig.CLIENT_SPEC, "screen.reduced_motion").getDefault());
+        assertEquals("standard",
+                valueSpec(NublarConfig.CLIENT_SPEC, "screen.contrast").getDefault());
+        assertEquals("standard", correctedClient("screen.contrast", "loud"));
+        assertEquals("medium", correctedClient("screen.contrast", "medium"));
+        assertEquals("high", correctedClient("screen.contrast", "high"));
+    }
+
+    @Test
+    void theScreenValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("screen.reduced_motion", true);
+        client.set("screen.contrast", "high");
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertTrue(NublarConfig.screenReducedMotion());
+            assertEquals("high", NublarConfig.screenContrast());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
-                "status_display.enabled", "status_display.range", "names.full_species_names"),
+                "status_display.enabled", "status_display.range", "names.full_species_names",
+                "screen.reduced_motion", "screen.contrast"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
@@ -533,6 +587,14 @@ class NublarConfigTest {
         CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
         config.set(path, value);
         NublarConfig.COMMON_SPEC.correct(config);
+        return config.get(path);
+    }
+
+    /** Runs the load-time correction on a client file whose {@code path} is {@code value}. */
+    private static Object correctedClient(String path, Object value) {
+        CommentedConfig config = defaults(NublarConfig.CLIENT_SPEC);
+        config.set(path, value);
+        NublarConfig.CLIENT_SPEC.correct(config);
         return config.get(path);
     }
 

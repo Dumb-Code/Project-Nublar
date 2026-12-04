@@ -46,6 +46,9 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.basic_buffer_fe` | `20000` | int, 0..10000000 | 11.11 | F1.11 |
 | `power.overload_trips` | `true` | boolean | 11.11 | F1.11 |
 | `power.unpowered_run_ticks` | `100` | int, 0..1200 | 11.11 | F1.11 |
+| `power.machine_draw.sequencer.sequence` | `20` | int, 0..10000 | 11.5 | F1.4 |
+| `sequencer.drive_seconds.hard_drive` | `10` | int, 1..3600 | 11.5 | F1.4 |
+| `sequencer.drive_seconds.ssd` | `5` | int, 1..3600 | 11.5 | F1.4 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 | `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
@@ -98,6 +101,8 @@ Notes:
 | `status_display.enabled` | `true` | boolean | 11.8 | F1.10 |
 | `status_display.range` | `12` | int, 1..32 | 11.8 | F1.10 |
 | `names.full_species_names` | `false` | boolean | 11.1 | F1.1 |
+| `screen.reduced_motion` | `false` | boolean | 11.8 | F1.4 |
+| `screen.contrast` | `standard` | one of `standard`, `medium`, `high` | 11.8 | F1.4 |
 
 Notes:
 
