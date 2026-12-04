@@ -49,7 +49,8 @@ public final class RelogKeepsDeadAndDayClientGameTest implements FabricClientGam
         if (ClientGameTestSelection.shouldRun(RelogKeepsDeadAndDayClientGameTest.class)) {
             checkRelog(context);
         }
-        // This is the last registered Nublar entrypoint, including runs that skip its world.
+        // Reports the template mismatches of the entrypoints up to this one, also when its world is
+        // skipped. ConduitLookClientGameTest reports those of the F1.11 entrypoints after it.
         ClientGameTestScreenshots.reportMismatches(context);
     }
 

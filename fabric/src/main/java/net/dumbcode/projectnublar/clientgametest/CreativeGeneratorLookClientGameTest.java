@@ -14,6 +14,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
+import net.minecraft.client.renderer.chunk.SectionMesh;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -26,15 +29,18 @@ import net.minecraft.util.RandomSource;
  * box. The model has five distinct textures across its six faces, including the shared south and
  * bottom texture.
  *
- * <p>Golden template: the south picture compares the cube and the floor around it. The hand, which
- * sways after the turn, and the far floor edge are left out. The north picture stays with the
- * judges: its crosshair rests on the cube, so the hover box covers the cube once the view settles.
+ * <p>Both views aim at the floor beside the cube, so the cube's hover box never shows.
+ *
+ * <p>Golden templates: each picture compares the cube and the floor around it. The hand, which
+ * sways after the turn, and the far floor edge are left out.
  */
 public final class CreativeGeneratorLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;
     // The flight that Scene.view turns on widens the field of view by half the remaining step
     // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
     private static final int FOV_SETTLE_TICKS = 10;
+    private static final int REBUILD_TIMEOUT_TICKS = 100;
+    private static final Region NORTH_CUBE = new Region(340, 90, 260, 220);
     private static final Region SOUTH_CUBE = new Region(330, 90, 260, 220);
 
     @Override
@@ -44,10 +50,16 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
         }
         try (var world = Fixture.createWorld(context)) {
             Scene scene = new Scene(context, world);
-            scene.place(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
-            scene.view(2.5, -59, -2.5, 4.5, -59.5, 0.5);
+            // The view settles before the cube lands, so its section is the only one to rebuild.
+            scene.view(2.5, -59, -2.5, 4.5, -60, -0.5);
+            context.waitTicks(FOV_SETTLE_TICKS);
+            placeDrawnCube(scene);
+            context.waitFor(client ->
+                    GeneratorLookClientGameTest.targets(client, GENERATOR.north().below())
+                            && GeneratorHoverClientGameTest.hudText(client).isEmpty());
             context.runOnClient(CreativeGeneratorLookClientGameTest::requireCube);
-            scene.capture("f111_p06_north");
+            ClientGameTestScreenshots.captureAndCompare(
+                    context, "f111_p06_north", NORTH_CUBE, List.of());
             scene.view(6.5, -59, 3.5, 4.5, -60, 1.5);
             context.waitFor(client ->
                     GeneratorLookClientGameTest.targets(client, GENERATOR.south().below())
@@ -57,6 +69,47 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
             ClientGameTestScreenshots.captureAndCompare(
                     context, "f111_p06_south", SOUTH_CUBE, List.of());
         }
+    }
+
+    /**
+     * Places the cube and waits until its section has a new compiled mesh, so the cube is drawn.
+     * The dispatcher's empty queue alone does not prove it: a section leaves the queue when its
+     * compile starts, and a changed block is queued only by a later frame.
+     */
+    private static void placeDrawnCube(Scene scene) {
+        scene.world.getConnection().waitForChunksRender();
+        SectionMesh before =
+                scene.context.computeOnClient(client -> section(client).getSectionMesh());
+        scene.place(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
+        scene.world.getConnection().waitForClientboundPackets();
+        try {
+            scene.context.waitFor(
+                    client -> {
+                        SectionMesh mesh = section(client).getSectionMesh();
+                        return client.level
+                                        .getBlockState(GENERATOR)
+                                        .is(BlockInit.CREATIVE_GENERATOR.get())
+                                && mesh != before
+                                && mesh != CompiledSectionMesh.UNCOMPILED
+                                && client.levelRenderer.hasRenderedAllSections();
+                    },
+                    REBUILD_TIMEOUT_TICKS);
+        } catch (AssertionError timeout) {
+            throw new IllegalStateException(
+                    "The section of the Creative Generator at "
+                            + GENERATOR
+                            + " was not rebuilt within "
+                            + REBUILD_TIMEOUT_TICKS
+                            + " ticks of its placement",
+                    timeout);
+        }
+    }
+
+    private static SectionRenderDispatcher.RenderSection section(Minecraft client) {
+        var viewArea = client.levelRenderer.viewArea();
+        var section = viewArea == null ? null : viewArea.getRenderSectionAt(GENERATOR);
+        require(section != null, "No render section holds " + GENERATOR);
+        return section;
     }
 
     private static void requireCube(Minecraft client) {
