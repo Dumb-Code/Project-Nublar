@@ -4,6 +4,8 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -25,11 +27,26 @@ import org.lwjgl.glfw.GLFW;
  * including the far machine inside the 12-block status-panel range. {@code f111_p01_too_far}: two
  * tabs above the near machine's screen. The far tab sits lower, is grey and shows "Too far" under
  * the cursor.
+ *
+ * <p>Golden templates: the status picture compares the two machines, their status panels and the
+ * line between them, and the far panel alone. The too-far picture compares the machine screen with
+ * its tabs and tooltip, the tab row and the tooltip. Both leave out the sky and the hand.
  */
 public final class ConduitFarTabClientGameTest implements FabricClientGameTest {
     private static final BlockPos NEAR = Fixture.MASTER;
     private static final int SEPARATION_BLOCKS = 12;
     private static final BlockPos FAR = NEAR.east(SEPARATION_BLOCKS);
+    // The flight that Scene.view turns on widens the field of view by half the remaining step
+    // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
+    private static final int FOV_SETTLE_TICKS = 10;
+    private static final Region STATUS_SCENE = new Region(130, 140, 600, 150);
+    private static final List<Part> STATUS_PARTS =
+            List.of(new Part("far_panel", new Region(609, 150, 94, 34)));
+    private static final Region SCREEN = new Region(232, 36, 372, 372);
+    private static final List<Part> TOO_FAR_PARTS =
+            List.of(
+                    new Part("tabs", new Region(248, 36, 120, 44)),
+                    new Part("tooltip", new Region(350, 78, 98, 34)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -44,15 +61,18 @@ public final class ConduitFarTabClientGameTest implements FabricClientGameTest {
             ConduitTabsClientGameTest.requireLinked(scene, NEAR, Set.of(NEAR, FAR));
 
             scene.view(10.5, -60, -7.5, 10.5, -59, 0.5);
+            context.waitTicks(FOV_SETTLE_TICKS);
             context.runOnClient(ConduitFarTabClientGameTest::requireStatusScene);
-            scene.capture("f111_p01_status_range");
+            ClientGameTestScreenshots.captureAndCompare(
+                    context, "f111_p01_status_range", STATUS_SCENE, STATUS_PARTS);
             scene.view(8.5, -60, -4.5, 4.5, -59.5, 0.5);
             scene.machines.open(NEAR);
             ConduitTabsClientGameTest.waitForTabs(scene, NEAR);
             ConduitTabsClientGameTest.pointAtTab(scene, 1);
             context.waitTicks(3);
             context.runOnClient(ConduitFarTabClientGameTest::checkFarTab);
-            scene.capture("f111_p01_too_far");
+            ClientGameTestScreenshots.captureAndCompare(
+                    context, "f111_p01_too_far", SCREEN, TOO_FAR_PARTS);
 
             context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
             scene.machines.sync();

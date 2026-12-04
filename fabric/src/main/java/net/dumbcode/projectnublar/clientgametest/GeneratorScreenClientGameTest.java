@@ -3,7 +3,10 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.generator;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -26,6 +29,10 @@ import org.lwjgl.glfw.GLFW;
  * partly lit bolt at peak pulse, a partly filled green energy bar, the load and stored-energy
  * readout and the On switch. {@code f111_p04_generator_off}: the screen remains open; the bolt is
  * grey with a slash, and its state chip and switch say "Off".
+ *
+ * <p>Golden templates: each picture compares the screen from the switch and load row down, the
+ * title, the bolt and the state chip. The stored-energy number, the fuel time and the energy bar
+ * change with the run's timing and are left out.
  */
 public final class GeneratorScreenClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;
@@ -34,6 +41,12 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
     private static final int BOLT_PULSE_PERIOD_TICKS = 40;
     private static final int BOLT_PULSE_PEAK_TICK = 20;
     private static final int BOLT_PULSE_PEAK_FRAME = 4;
+    private static final Region LOWER_SCREEN = new Region(250, 166, 352, 242);
+    private static final List<Part> SCREEN_PARTS =
+            List.of(
+                    new Part("title", new Region(256, 76, 206, 30)),
+                    new Part("bolt", new Region(256, 106, 104, 58)),
+                    new Part("state", new Region(470, 78, 126, 22)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -86,7 +99,8 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
                     requireOnReadout(client, demand, supply);
                 });
                 scene.machines.pointAtGui(2, 2);
-                scene.capture("f111_p04_generator_on");
+                ClientGameTestScreenshots.captureAndCompare(
+                        scene.context, "f111_p04_generator_on", LOWER_SCREEN, SCREEN_PARTS);
                 scene.context.runOnClient(client ->
                         require(
                                 client.level.getGameTime() == pulseTime,
@@ -161,7 +175,8 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
                             && menu.getSlot(0).getItem().is(Items.COAL),
                     "The Off screen lost the paused fuel or is still on");
         });
-        scene.capture("f111_p04_generator_off");
+        ClientGameTestScreenshots.captureAndCompare(
+                scene.context, "f111_p04_generator_off", LOWER_SCREEN, SCREEN_PARTS);
     }
 
     private static GeneratorScreen screen(Minecraft client) {

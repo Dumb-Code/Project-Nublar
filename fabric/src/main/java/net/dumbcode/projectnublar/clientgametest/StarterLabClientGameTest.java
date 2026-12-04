@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -31,6 +32,10 @@ import net.minecraft.world.level.BlockGetter;
  * <p>{@code f111_p07_powered_lab}: four assembled Test Machines have powered status dots. {@code
  * f111_p07_full_bar}: the near Test Machine screen has a full green energy bar. {@code
  * f111_p07_no_power}: the same lab shows dark machines and unpowered status dots.
+ *
+ * <p>Golden template: the full-bar picture compares the energy bar at the screen's left edge. The
+ * work percentage and item counts beside it change with the run's timing and are left out. The two
+ * lab pictures show live status panels and stay with the judges.
  */
 public final class StarterLabClientGameTest implements FabricClientGameTest {
     private static final BlockPos FIRST = Fixture.MASTER;
@@ -45,6 +50,7 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
     private static final int FUEL_OUT_TOLERANCE_TICKS = 5;
     private static final int FULL_ENERGY_PER_MILLE = 1_000;
     private static final int NO_POWER = 1 << MachineIssue.NO_POWER.bit();
+    private static final Region ENERGY_BAR = new Region(232, 76, 22, 330);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -240,7 +246,8 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
                                 Fixture.machine(s.overworld(), FIRST).roomFe() == 0
                                         && Fixture.machine(s.overworld(), FIRST).isActive(),
                                 "The open Test Machine must have a full buffer and be working"));
-        scene.capture("f111_p07_full_bar");
+        ClientGameTestScreenshots.captureAndCompare(
+                scene.context, "f111_p07_full_bar", ENERGY_BAR, List.of());
         scene.machines.closeScreen();
     }
 

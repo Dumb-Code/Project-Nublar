@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.List;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -29,9 +31,17 @@ import net.minecraft.world.level.gamerules.GameRules;
  * furnace, and redstone between two iron ingots along the bottom. The output is one Basic
  * Generator. {@code f111_p08_power_conduit}: copper fills the top and bottom rows, redstone fills
  * the middle row and the output shows a stack of 16 Power Conduits.
+ *
+ * <p>Golden templates: each picture compares the crafting screen left of the toast column and the
+ * result slot below the toasts. The recipe and advancement toasts at the top right change while
+ * they slide and are left out, as is the survival health row under the screen.
  */
 public final class PowerRecipesClientGameTest implements FabricClientGameTest {
     private static final BlockPos TABLE = Fixture.MASTER;
+    // The toasts cover x 534 and up, from the top down to y 128.
+    private static final Region CRAFTING_SCREEN = new Region(250, 76, 284, 330);
+    private static final List<Part> CRAFTING_PARTS =
+            List.of(new Part("result", new Region(486, 132, 48, 58)));
     private static final List<Item> GENERATOR_GRID =
             List.of(
                     Items.IRON_INGOT,
@@ -99,7 +109,8 @@ public final class PowerRecipesClientGameTest implements FabricClientGameTest {
         scene.context.waitFor(client -> resultMatches(menu(client).getResultSlot(), recipe));
         scene.machines.pointAtGui(2, 2);
         scene.context.runOnClient(client -> checkPreview(client, recipe));
-        scene.capture(recipe.screenshot());
+        ClientGameTestScreenshots.captureAndCompare(
+                scene.context, recipe.screenshot(), CRAFTING_SCREEN, CRAFTING_PARTS);
 
         scene.context.runOnClient(client -> click(client, menu(client).getResultSlot()));
         scene.machines.sync();

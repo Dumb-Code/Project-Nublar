@@ -6,6 +6,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -24,9 +25,17 @@ import net.minecraft.util.RandomSource;
  * f111_p06_south}: the south/back face, east face and top of the same cube are clear of the hover
  * box. The model has five distinct textures across its six faces, including the shared south and
  * bottom texture.
+ *
+ * <p>Golden template: the south picture compares the cube and the floor around it. The hand, which
+ * sways after the turn, and the far floor edge are left out. The north picture stays with the
+ * judges: its crosshair rests on the cube, so the hover box covers the cube once the view settles.
  */
 public final class CreativeGeneratorLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;
+    // The flight that Scene.view turns on widens the field of view by half the remaining step
+    // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
+    private static final int FOV_SETTLE_TICKS = 10;
+    private static final Region SOUTH_CUBE = new Region(330, 90, 260, 220);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -43,8 +52,10 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
             context.waitFor(client ->
                     GeneratorLookClientGameTest.targets(client, GENERATOR.south().below())
                             && GeneratorHoverClientGameTest.hudText(client).isEmpty());
+            context.waitTicks(FOV_SETTLE_TICKS);
             context.runOnClient(CreativeGeneratorLookClientGameTest::requireCube);
-            scene.capture("f111_p06_south");
+            ClientGameTestScreenshots.captureAndCompare(
+                    context, "f111_p06_south", SOUTH_CUBE, List.of());
         }
     }
 

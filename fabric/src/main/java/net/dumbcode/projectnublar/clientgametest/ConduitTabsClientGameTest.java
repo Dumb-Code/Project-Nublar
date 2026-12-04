@@ -4,6 +4,8 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -26,12 +28,20 @@ import org.lwjgl.glfw.GLFW;
  * <p>{@code f111_p02_first} shows the first tab selected and an empty input slot. {@code
  * f111_p02_second} shows the second tab selected and 32 cobblestone in its input slot. The machines
  * on the disconnected conduit line have no tabs in either picture.
+ *
+ * <p>Golden templates: each picture compares the machine screen with its tabs, the tab row and the
+ * input slot. The world at the sides and the hand are left out.
  */
 public final class ConduitTabsClientGameTest implements FabricClientGameTest {
     private static final BlockPos FIRST = Fixture.MASTER;
     private static final BlockPos SECOND = FIRST.east(4);
     private static final BlockPos OTHER = FIRST.south(3);
     private static final BlockPos OTHER_END = OTHER.east(4);
+    private static final Region SCREEN = new Region(232, 36, 372, 372);
+    private static final List<Part> SCREEN_PARTS =
+            List.of(
+                    new Part("tabs", new Region(248, 36, 120, 44)),
+                    new Part("input", new Region(356, 102, 44, 44)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -135,7 +145,7 @@ public final class ConduitTabsClientGameTest implements FabricClientGameTest {
                                     == row.getX() + index * TabBarWidget.TAB_SPACING,
                     "The active tab did not follow the selected machine at " + selected);
         });
-        scene.capture(name);
+        ClientGameTestScreenshots.captureAndCompare(scene.context, name, SCREEN, SCREEN_PARTS);
     }
 
     private record TabPoint(int x, int y) {}

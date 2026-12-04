@@ -2,8 +2,11 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
@@ -22,6 +25,9 @@ import net.minecraft.world.level.block.PipeBlock;
  * <p>{@code f111_p11_copper_joins}: a thin copper straight run leads to a T-joint and a corner. The
  * cables meet without gaps or missing textures. One arm reaches the generator and one reaches the
  * Test Machine. The foreground branch runs into the redstone-lamp face of the test consumer.
+ *
+ * <p>Golden template: the picture compares the conduit, its three endpoints and the Test Machine's
+ * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out.
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
@@ -31,12 +37,24 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos CONSUMER = BRANCH.north();
     private static final BlockPos MACHINE = CORNER.south();
     private static final BlockPos GENERATOR = STRAIGHT.west();
+    // The flight that Scene.view turns on widens the field of view by half the remaining step
+    // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
+    private static final int FOV_SETTLE_TICKS = 10;
+    private static final Region CONDUIT_SCENE = new Region(280, 76, 260, 280);
+    private static final List<Part> SCENE_PARTS =
+            List.of(new Part("status_panel", new Region(292, 87, 118, 46)));
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!ClientGameTestSelection.shouldRun(getClass())) {
-            return;
+        if (ClientGameTestSelection.shouldRun(getClass())) {
+            checkJoins(context);
         }
+        // The F1.11 tests run after RelogKeepsDeadAndDayClientGameTest reports, and this is the
+        // last of them that compares templates.
+        ClientGameTestScreenshots.reportMismatches(context);
+    }
+
+    private static void checkJoins(ClientGameTestContext context) {
         try (var world = Fixture.createWorld(context)) {
             Scene scene = new Scene(context, world);
             scene.line(STRAIGHT, 3);
@@ -45,8 +63,10 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
             scene.place(GENERATOR, BlockInit.BASIC_GENERATOR.get());
             scene.machines.assemble(MACHINE);
             scene.view(4.5, -56, -4.5, 4.8, -59.7, 0.4);
+            context.waitTicks(FOV_SETTLE_TICKS);
             context.runOnClient(ConduitLookClientGameTest::checkScene);
-            scene.capture("f111_p11_copper_joins");
+            ClientGameTestScreenshots.captureAndCompare(
+                    context, "f111_p11_copper_joins", CONDUIT_SCENE, SCENE_PARTS);
         }
     }
 
