@@ -49,4 +49,9 @@ final class SynthesisTask extends MachineTask {
     protected void finish() {
         this.sequencer.finishSynthesis();
     }
+
+    /** Sets the progress of the current run back to 0, as Begin with an input missing does. */
+    void restartRun() {
+        restart();
+    }
 }

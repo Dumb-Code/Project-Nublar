@@ -5,12 +5,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -18,8 +21,11 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
@@ -32,7 +38,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * GameTests of the Sequencer on the machine framework (F1.4 Task 3): a survival player builds it
@@ -44,9 +53,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * sequencersynthstartswithgeneratoroncore}, {@code sequencercorereceivesenergy}), with their
  * checks, and the chain test places its Sequencer through {@link #placeAssembled}.
  *
- * <p>One more test checks the shared menu's slot hook and shift-click range on the test machine
- * ({@link #aMenuSlotAfterTheInventoryTakesNoShiftClick}), the change that the Sequencer's pop-up
- * slots needed in {@code MachineMenu}.
+ * <p>Two more tests check, on the test machine, the shared code that the Sequencer needed: the
+ * menu's slot hook and shift-click range ({@link #aMenuSlotAfterTheInventoryTakesNoShiftClick}),
+ * for its pop-up slots, and the base hook before the part-cell check ({@link
+ * #theBaseHookBeforeTheCellCheckChangesNothing}), with which an old Sequencer removes itself.
  *
  * <p>Every test uses the herd arena template and {@code minecraft:default}. {@code GameTestInit}
  * registers the bodies, and {@code ModGameTestProvider} writes their test instances. The class
@@ -96,6 +106,25 @@ public final class SequencerGameTests {
 
     /** The tier of the diamond upgrades. */
     private static final int DIAMOND_TIER = 3;
+
+    /** The inventory index of the player's first hotbar slot. */
+    private static final int HOTBAR_FIRST = 0;
+
+    /** The game ticks of one minute. */
+    private static final int TICKS_PER_MINUTE = 20 * 60;
+
+    /** D139: the synthesis minutes with no chip (the Sequencer's own time) and with each chip. */
+    private static final int NO_CHIP_MINUTES = 10;
+
+    private static final int IRON_CHIP_MINUTES = 7;
+    private static final int GOLD_CHIP_MINUTES = 4;
+    private static final int DIAMOND_CHIP_MINUTES = 2;
+
+    /** The cells of the Sequencer before the framework along each axis: a 2×2×2 shape. */
+    private static final int OLD_SEQUENCER_SIZE = 2;
+
+    /** The {@code PARTS} value of a test machine with its base and its top. */
+    private static final int TEST_MACHINE_BOTH_PARTS = 3;
 
     private SequencerGameTests() {
         throw new AssertionError("No instances");
@@ -534,6 +563,254 @@ public final class SequencerGameTests {
                 machine.getItem(TestMachine.SLOT_OUTPUT).isEmpty(),
                 "the output slot still holds " + machine.getItem(TestMachine.SLOT_OUTPUT));
         helper.succeed();
+    }
+
+    /**
+     * A DNA tube never reaches the empty tube slot (slot 7): no face lets a hopper or a pipe put it
+     * there, while an empty tube goes in; and a shift-click of a DNA tube, with the DNA input full,
+     * leaves the tube in the player's hotbar and slot 7 empty.
+     */
+    public static void aDnaTubeNeverReachesTheEmptyTubeSlot(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeAssembled(helper, MASTER);
+        ItemStack emptyTube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        for (Direction face : Direction.values()) {
+            helper.assertTrue(
+                    !sequencer.canPlaceItemThroughFace(
+                            SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
+                            SequencerMachine.rigSample(),
+                            face),
+                    "a DNA tube goes into the empty tube slot from " + face);
+            helper.assertTrue(
+                    sequencer.canPlaceItemThroughFace(
+                            SequencerMachine.SLOT_EMPTY_TUBE_INPUT, emptyTube, face),
+                    "an empty tube does not go into the empty tube slot from " + face);
+        }
+        ItemStack fullInput = SequencerMachine.rigSample();
+        fullInput.setCount(fullInput.getMaxStackSize());
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, fullInput);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        player.getInventory().setItem(HOTBAR_FIRST, SequencerMachine.rigSample());
+        SequencerMenu menu = new SequencerMenu(1, player.getInventory(), sequencer);
+
+        menu.quickMoveStack(player, hotbarMenuIndex(menu, player));
+
+        helper.assertTrue(
+                sequencer.getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT).isEmpty(),
+                "a shift-click put "
+                        + sequencer.getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT)
+                        + " into the empty tube slot");
+        helper.assertValueEqual(
+                player.getInventory().getItem(HOTBAR_FIRST).getCount(),
+                1,
+                "DNA tubes left in the hotbar after the shift-click");
+        helper.succeed();
+    }
+
+    /** Returns the menu index of the player's first hotbar slot. */
+    private static int hotbarMenuIndex(SequencerMenu menu, Player player) {
+        for (Slot slot : menu.slots) {
+            if (slot.container == player.getInventory()
+                    && slot.getContainerSlot() == HOTBAR_FIRST) {
+                return slot.index;
+            }
+        }
+        throw new IllegalStateException("the Sequencer menu has no hotbar slot");
+    }
+
+    /**
+     * Synthesis never uses up a DNA tube: with a DNA tube in the empty tube slot (put there by
+     * code, which no hopper or player can do) and every other input there, Begin does not start
+     * synthesis, and after {@link #ROUND_TRIP_TICKS} ticks the tube is still there and the output
+     * slot is empty.
+     */
+    public static void synthesisNeverUsesADnaTube(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeAssembled(helper, MASTER);
+        fillSynthInputs(sequencer);
+        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, SequencerMachine.rigSample());
+        sequencer.toggleSynth();
+        helper.assertTrue(!sequencer.isSynthesizing(), "Begin started synthesis with a DNA tube");
+        helper.runAfterDelay(
+                ROUND_TRIP_TICKS,
+                () -> {
+                    ItemStack tube = sequencer.getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT);
+                    helper.assertTrue(
+                            SequencerMachine.isSample(tube) && tube.getCount() == 1,
+                            "the DNA tube in the empty tube slot became " + tube);
+                    helper.assertTrue(
+                            sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(),
+                            "synthesis made a tube from a DNA tube");
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * D139: the synthesis run takes 10 minutes with no chip, 7 with the iron chip, 4 with the gold
+     * chip and 2 with the diamond chip; the screen's run time value says so.
+     */
+    public static void theChipSetsTheSynthesisTime(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeAssembled(helper, MASTER);
+        assertSynthesisMinutes(helper, sequencer, ItemStack.EMPTY, NO_CHIP_MINUTES);
+        assertSynthesisMinutes(
+                helper,
+                sequencer,
+                new ItemStack(ItemInit.IRON_COMPUTER_CHIP.get()),
+                IRON_CHIP_MINUTES);
+        assertSynthesisMinutes(
+                helper,
+                sequencer,
+                new ItemStack(ItemInit.GOLD_COMPUTER_CHIP.get()),
+                GOLD_CHIP_MINUTES);
+        assertSynthesisMinutes(
+                helper,
+                sequencer,
+                new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()),
+                DIAMOND_CHIP_MINUTES);
+        helper.succeed();
+    }
+
+    private static void assertSynthesisMinutes(
+            GameTestHelper helper, SequencerBlockEntity sequencer, ItemStack chip, int minutes) {
+        sequencer.setItem(SequencerMachine.SLOT_CHIP, chip);
+        helper.assertValueEqual(
+                sequencer.sequencerData().get(SequencerBlockEntity.DATA_MAX_SYNTH_TIME),
+                minutes * TICKS_PER_MINUTE,
+                "synthesis ticks with " + (chip.isEmpty() ? "no chip" : chip.getItem()));
+    }
+
+    /**
+     * Begin with an input missing sets the synthesis progress back to 0, as the Sequencer before
+     * the framework did: synthesis runs {@link #ROUND_TRIP_TICKS} ticks, the empty tube goes out,
+     * and Begin switches synthesis off with progress 0, which stays 0.
+     */
+    public static void beginWithAnInputMissingRestartsSynthesis(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeAssembled(helper, MASTER);
+        fillSynthInputs(sequencer);
+        sequencer.toggleSynth();
+        helper.assertTrue(
+                sequencer.isSynthesizing(),
+                "Begin did not start synthesis; " + readings(sequencer));
+        ContainerData data = sequencer.sequencerData();
+        helper.runAfterDelay(
+                ROUND_TRIP_TICKS,
+                () -> {
+                    helper.assertTrue(
+                            data.get(SequencerBlockEntity.DATA_SYNTH_TIME) > 0,
+                            "synthesis made no progress; " + readings(sequencer));
+                    sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, ItemStack.EMPTY);
+                    sequencer.toggleSynth();
+                    helper.assertTrue(
+                            !sequencer.isSynthesizing(),
+                            "Begin with no empty tube left synthesis on");
+                    assertSynthesisProgress(helper, data, "Begin with no empty tube");
+                });
+        helper.runAfterDelay(
+                ROUND_TRIP_TICKS + START_TICKS,
+                () -> {
+                    assertSynthesisProgress(helper, data, START_TICKS + " ticks after that Begin");
+                    helper.succeed();
+                });
+    }
+
+    private static void assertSynthesisProgress(
+            GameTestHelper helper, ContainerData data, String when) {
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_SYNTH_TIME), 0, "synthesis progress " + when);
+    }
+
+    /**
+     * An old Sequencer, from a world saved before F1.4, removes itself with no drop. Its eight
+     * cells load as eight Sequencer master blocks with the base only, and only the core cell has a
+     * block entity, which loads the old save (with the old key {@code hasComputer}). A test tube
+     * put in a slot after the load stands for any contents. At the first tick the core removes the
+     * other seven cells, then itself: all eight cells are air, and no item drops.
+     */
+    public static void anOldSequencerRemovesItselfWithNoDrop(GameTestHelper helper) {
+        List<BlockPos> cells = new ArrayList<>();
+        for (int up = 0; up < OLD_SEQUENCER_SIZE; up++) {
+            for (int west = 0; west < OLD_SEQUENCER_SIZE; west++) {
+                for (int south = 0; south < OLD_SEQUENCER_SIZE; south++) {
+                    cells.add(MASTER.above(up).west(west).south(south));
+                }
+            }
+        }
+        BlockState oldCell = BlockInit.SEQUENCER.block().get().defaultBlockState();
+        ServerLevel level = helper.getLevel();
+        for (BlockPos cell : cells) {
+            helper.setBlock(cell, oldCell);
+            if (!cell.equals(MASTER)) {
+                level.removeBlockEntity(helper.absolutePos(cell));
+            }
+        }
+        SequencerBlockEntity core = machineAt(helper, MASTER);
+        CompoundTag oldSave = new CompoundTag();
+        // The core cell's save key of the Sequencer before the framework.
+        oldSave.putBoolean("hasComputer", true);
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(core.problemPath(), Constants.LOG)) {
+            core.loadWithComponents(
+                    TagValueInput.create(reporter, level.registryAccess(), oldSave));
+        }
+        core.setItem(
+                SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
+                new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+
+        helper.runAfterDelay(
+                START_TICKS,
+                () -> {
+                    for (BlockPos cell : cells) {
+                        helper.assertBlockPresent(Blocks.AIR, cell);
+                    }
+                    List<ItemEntity> items =
+                            helper.getEntities(
+                                    EntityTypes.ITEM,
+                                    MASTER,
+                                    MachineFrameworkGameTests.DROP_RADIUS);
+                    helper.assertTrue(items.isEmpty(), "the old Sequencer dropped " + items);
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * The base hook before the part-cell check changes nothing: a working test machine, saved and
+     * loaded into its place as a chunk load makes one, runs the hook at its next tick and stays.
+     * The level keeps the loaded block entity, both cells stand with both parts, and the run goes
+     * on.
+     */
+    public static void theBaseHookBeforeTheCellCheckChangesNothing(GameTestHelper helper) {
+        TestMachineBlockEntity machine = MachineFrameworkGameTests.assemble(helper, MASTER);
+        machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
+        MachineFrameworkGameTests.placeCreativeGenerator(helper, MASTER);
+        MachineFrameworkGameTests.fillInput(machine, 1);
+        TestMachineBlockEntity[] loaded = new TestMachineBlockEntity[1];
+        int[] savedProgress = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            loaded[0] = MachineFrameworkGameTests.savedAndLoaded(helper, machine);
+                            savedProgress[0] = loaded[0].tasks().getFirst().progressTicks();
+                            helper.getLevel().setBlockEntity(loaded[0]);
+                        })
+                .thenExecuteAfter(
+                        ROUND_TRIP_TICKS,
+                        () -> {
+                            BlockEntity now =
+                                    helper.getLevel().getBlockEntity(helper.absolutePos(MASTER));
+                            helper.assertTrue(
+                                    now == loaded[0] && !loaded[0].isRemoved(),
+                                    "the loaded machine is gone; the master holds " + now);
+                            MachineFrameworkGameTests.assertParts(
+                                    helper, MASTER, TEST_MACHINE_BOTH_PARTS);
+                            helper.assertTrue(
+                                    helper.getBlockState(MASTER.above()).getBlock()
+                                            instanceof MachinePartBlock,
+                                    "the upper cell is gone");
+                            helper.assertTrue(
+                                    loaded[0].tasks().getFirst().progressTicks() > savedProgress[0],
+                                    "the loaded machine made no progress");
+                        })
+                .thenSucceed();
     }
 
     /**

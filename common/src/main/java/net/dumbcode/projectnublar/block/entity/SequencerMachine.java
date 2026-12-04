@@ -38,10 +38,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * slots let a hopper put items in; the leftover slot and the synthesis output let a hopper take
  * items out.
  *
- * <p>The part shapes, in master-local space for a machine that faces north: the base is the body
- * column of the old Sequencer shape ({@code ModShapes.SEQUENCER_NORTH}, column 1, behind the door);
- * the door, the computer and the monitor are the boxes of their model bones in the same shape. The
- * body stands in column 1, the computer and the monitor in the master's column.
+ * <p>The part shapes, in master-local space for a machine that faces north, are the boxes of the
+ * Sequencer shape of before the framework, split by part, and this class is their one home: the
+ * base is the body column (column 1, behind the door); the door, the computer and the monitor are
+ * the boxes of their model bones. The body stands in column 1, the computer and the monitor in the
+ * master's column.
  *
  * <p>This class lives in {@code block.entity}, not in a package of its own: every class that it
  * names is in a package that {@code block.entity} already depends on, so it closes no new package
@@ -167,71 +168,6 @@ public final class SequencerMachine {
             new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
 
     /**
-     * The body boxes of the old Sequencer shape, in blocks, as {minX, minY, minZ, maxX, maxY,
-     * maxZ}: the frame, the shelves, the tube rack and the cables of column 1.
-     */
-    private static final double[][] BASE_BOXES = {
-        {-0.9375, 0.4375, 1.125, -0.0625, 0.875, 1.6875},
-        {-0.6703125, 1.471875, 0.671875, -0.6390625, 1.528125, 0.703125},
-        {-0.7953125, 1.221875, 0.671875, -0.7640625, 1.278125, 0.703125},
-        {-0.7953125, 1.471875, 0.671875, -0.7640625, 1.528125, 0.703125},
-        {-0.5453125, 0.971875, 0.671875, -0.5140625, 1.028125, 0.703125},
-        {-1.0, 0.4375, 0.375, -0.9375, 1.625, 1.6875},
-        {-0.0625, 0.4375, 0.375, 0.0, 1.625, 1.6875},
-        {-1.0, 1.625, 0.375, 0.0, 1.6875, 1.75},
-        {-1.0, 0.0, 0.375, 0.0, 0.4375, 1.75},
-        {-1.0, 0.4375, 1.6875, 0.0, 1.625, 1.75},
-        {-0.75, 0.4375, 0.5, -0.25, 0.625, 1.0},
-        {-0.34375, 0.53125, 0.53125, -0.28125, 0.78125, 0.59375},
-        {-0.46875, 0.53125, 0.53125, -0.40625, 0.78125, 0.59375},
-        {-0.59375, 0.53125, 0.53125, -0.53125, 0.78125, 0.59375},
-        {-0.71875, 0.53125, 0.53125, -0.65625, 0.78125, 0.59375},
-        {-0.71875, 0.53125, 0.65625, -0.65625, 0.78125, 0.71875},
-        {-0.59375, 0.53125, 0.65625, -0.53125, 0.78125, 0.71875},
-        {-0.46875, 0.53125, 0.65625, -0.40625, 0.78125, 0.71875},
-        {-0.34375, 0.53125, 0.65625, -0.28125, 0.78125, 0.71875},
-        {-0.71875, 0.53125, 0.78125, -0.65625, 0.78125, 0.84375},
-        {-0.59375, 0.53125, 0.78125, -0.53125, 0.78125, 0.84375},
-        {-0.46875, 0.53125, 0.78125, -0.40625, 0.78125, 0.84375},
-        {-0.34375, 0.53125, 0.78125, -0.28125, 0.78125, 0.84375},
-        {-0.71875, 0.53125, 0.90625, -0.65625, 0.78125, 0.96875},
-        {-0.59375, 0.53125, 0.90625, -0.53125, 0.78125, 0.96875},
-        {-0.46875, 0.53125, 0.90625, -0.40625, 0.78125, 0.96875},
-        {-0.34375, 0.53125, 0.90625, -0.28125, 0.78125, 0.96875},
-        {-0.9375, 1.375, 0.6875, -0.0625, 1.5625, 1.6875},
-        {-0.9375, 1.125, 0.6875, -0.0625, 1.3125, 1.6875},
-        {-0.67734375, 1.45625, 0.484375, -0.63359375, 1.54375, 0.671875},
-        {-0.80234375, 1.20625, 0.484375, -0.75859375, 1.29375, 0.671875},
-        {-0.80234375, 1.45625, 0.484375, -0.75859375, 1.54375, 0.671875},
-        {-0.55234375, 0.95625, 0.484375, -0.50859375, 1.04375, 0.671875},
-        {-0.9375, 0.875, 0.6875, -0.0625, 1.0625, 1.6875},
-    };
-
-    /** The door boxes of the old Sequencer shape: the door and its handle. */
-    private static final double[][] DOOR_BOXES = {
-        {-1.0, 0.0, 0.25, 0.0, 1.6875, 0.375},
-        {-0.125, 0.625, 0.1875, -0.0625, 0.9375, 0.25},
-    };
-
-    /** The computer boxes of the old Sequencer shape: the desk, the keyboard and the stand. */
-    private static final double[][] COMPUTER_BOXES = {
-        {0.0, 0.625, 0.5, 0.8125, 0.75, 1.75},
-        {0.8125, 0.625, 0.4984375, 1.0375, 0.75, 1.7515625},
-        {0.0, 0.0, 0.5, 1.0, 0.625, 1.75},
-        {0.875, 0.1875, 0.25, 0.9375, 0.375, 0.5},
-        {0.875, 0.375, 0.2484375, 0.9375, 0.4640625, 0.5015625},
-        {0.875, 0.0984375, 0.2484375, 0.9375, 0.1875, 0.5015625},
-        {0.0, 0.125, 0.25, 0.875, 0.4375, 0.5},
-        {0.25, 0.375, 0.1875, 0.8125, 0.4375, 0.5},
-        {-0.0625, 0.90625, 0.625, 0.0625, 1.59375, 0.75},
-    };
-
-    /** The monitor box of the old Sequencer shape. */
-    private static final double[][] MONITOR_BOXES = {
-        {0.0, 0.9375, 0.6546875, 1.0, 1.5625, 0.7171875},
-    };
-
-    /**
      * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
      * only its own kind of upgrade. The ingredient slots take what the intake uses: water buckets
      * and the {@code projectnublar:bone_matter}, {@code sugar} and {@code plant_matter} tags.
@@ -267,7 +203,7 @@ public final class SequencerMachine {
                             insertSlot(
                                     SLOT_EMPTY_TUBE_INPUT,
                                     SlotRole.INPUT,
-                                    stack -> stack.getItem() instanceof TestTubeItem))
+                                    SequencerMachine::isEmptyTube))
                     .slot(extractSlot(SLOT_DNA_TEST_TUBE_OUTPUT, SlotRole.RESULT))
                     .slot(upgradeSlot(CHIP_SLOT))
                     .slot(upgradeSlot(TANK_SLOT))
@@ -279,15 +215,12 @@ public final class SequencerMachine {
                     .rows(2)
                     .columns(2)
                     .depth(2)
-                    .part(new MachinePart("base", "Sequencer", 0, union(BASE_BOXES)))
-                    .part(new MachinePart("door", "Door", 1 << BASE, union(DOOR_BOXES)))
-                    .part(new MachinePart("computer", "computer", 1 << BASE, union(COMPUTER_BOXES)))
+                    .part(new MachinePart("base", "Sequencer", 0, baseShape()))
+                    .part(new MachinePart("door", "Door", 1 << BASE, doorShape()))
+                    .part(new MachinePart("computer", "computer", 1 << BASE, computerShape()))
                     .part(
                             new MachinePart(
-                                    "monitor",
-                                    "monitor_primary",
-                                    1 << COMPUTER,
-                                    union(MONITOR_BOXES)))
+                                    "monitor", "monitor_primary", 1 << COMPUTER, monitorShape()))
                     .layout(LAYOUT)
                     .upgrade(CHIP_SLOT)
                     .upgrade(TANK_SLOT)
@@ -318,6 +251,17 @@ public final class SequencerMachine {
     public static boolean isSample(ItemStack stack) {
         return (stack.getItem() instanceof TestTubeItem || stack.getItem() instanceof SyringeItem)
                 && DNADataItem.hasSampleData(stack);
+    }
+
+    /**
+     * Returns true when the stack is an empty test tube that synthesis fills: a test tube with no
+     * DNA data, no synthesis data and no embryo. A sample tube or a finished tube is never one.
+     *
+     * @param stack the stack to test
+     * @return true for an empty test tube
+     */
+    public static boolean isEmptyTube(ItemStack stack) {
+        return stack.getItem() instanceof TestTubeItem && !DNADataItem.hasSampleData(stack);
     }
 
     /**
@@ -391,12 +335,77 @@ public final class SequencerMachine {
                 SlotEntry.ALL_SIDES);
     }
 
-    /** Returns the union of the boxes, each {minX, minY, minZ, maxX, maxY, maxZ} in blocks. */
-    private static VoxelShape union(double[][] boxes) {
-        VoxelShape shape = Shapes.empty();
-        for (double[] box : boxes) {
-            shape = Shapes.or(shape, Shapes.box(box[0], box[1], box[2], box[3], box[4], box[5]));
-        }
-        return shape;
+    /**
+     * Returns the base's shape: the frame, the shelves, the tube rack and the cables of column 1.
+     * In blocks, master-local, for a machine that faces north.
+     */
+    private static VoxelShape baseShape() {
+        return Shapes.or(
+                Shapes.box(-0.9375, 0.4375, 1.125, -0.0625, 0.875, 1.6875),
+                Shapes.box(-0.6703125, 1.471875, 0.671875, -0.6390625, 1.528125, 0.703125),
+                Shapes.box(-0.7953125, 1.221875, 0.671875, -0.7640625, 1.278125, 0.703125),
+                Shapes.box(-0.7953125, 1.471875, 0.671875, -0.7640625, 1.528125, 0.703125),
+                Shapes.box(-0.5453125, 0.971875, 0.671875, -0.5140625, 1.028125, 0.703125),
+                Shapes.box(-1.0, 0.4375, 0.375, -0.9375, 1.625, 1.6875),
+                Shapes.box(-0.0625, 0.4375, 0.375, 0.0, 1.625, 1.6875),
+                Shapes.box(-1.0, 1.625, 0.375, 0.0, 1.6875, 1.75),
+                Shapes.box(-1.0, 0.0, 0.375, 0.0, 0.4375, 1.75),
+                Shapes.box(-1.0, 0.4375, 1.6875, 0.0, 1.625, 1.75),
+                Shapes.box(-0.75, 0.4375, 0.5, -0.25, 0.625, 1.0),
+                Shapes.box(-0.34375, 0.53125, 0.53125, -0.28125, 0.78125, 0.59375),
+                Shapes.box(-0.46875, 0.53125, 0.53125, -0.40625, 0.78125, 0.59375),
+                Shapes.box(-0.59375, 0.53125, 0.53125, -0.53125, 0.78125, 0.59375),
+                Shapes.box(-0.71875, 0.53125, 0.53125, -0.65625, 0.78125, 0.59375),
+                Shapes.box(-0.71875, 0.53125, 0.65625, -0.65625, 0.78125, 0.71875),
+                Shapes.box(-0.59375, 0.53125, 0.65625, -0.53125, 0.78125, 0.71875),
+                Shapes.box(-0.46875, 0.53125, 0.65625, -0.40625, 0.78125, 0.71875),
+                Shapes.box(-0.34375, 0.53125, 0.65625, -0.28125, 0.78125, 0.71875),
+                Shapes.box(-0.71875, 0.53125, 0.78125, -0.65625, 0.78125, 0.84375),
+                Shapes.box(-0.59375, 0.53125, 0.78125, -0.53125, 0.78125, 0.84375),
+                Shapes.box(-0.46875, 0.53125, 0.78125, -0.40625, 0.78125, 0.84375),
+                Shapes.box(-0.34375, 0.53125, 0.78125, -0.28125, 0.78125, 0.84375),
+                Shapes.box(-0.71875, 0.53125, 0.90625, -0.65625, 0.78125, 0.96875),
+                Shapes.box(-0.59375, 0.53125, 0.90625, -0.53125, 0.78125, 0.96875),
+                Shapes.box(-0.46875, 0.53125, 0.90625, -0.40625, 0.78125, 0.96875),
+                Shapes.box(-0.34375, 0.53125, 0.90625, -0.28125, 0.78125, 0.96875),
+                Shapes.box(-0.9375, 1.375, 0.6875, -0.0625, 1.5625, 1.6875),
+                Shapes.box(-0.9375, 1.125, 0.6875, -0.0625, 1.3125, 1.6875),
+                Shapes.box(-0.67734375, 1.45625, 0.484375, -0.63359375, 1.54375, 0.671875),
+                Shapes.box(-0.80234375, 1.20625, 0.484375, -0.75859375, 1.29375, 0.671875),
+                Shapes.box(-0.80234375, 1.45625, 0.484375, -0.75859375, 1.54375, 0.671875),
+                Shapes.box(-0.55234375, 0.95625, 0.484375, -0.50859375, 1.04375, 0.671875),
+                Shapes.box(-0.9375, 0.875, 0.6875, -0.0625, 1.0625, 1.6875));
+    }
+
+    /**
+     * Returns the door's shape: the door and its handle. In blocks, master-local, for a machine
+     * that faces north.
+     */
+    private static VoxelShape doorShape() {
+        return Shapes.or(
+                Shapes.box(-1.0, 0.0, 0.25, 0.0, 1.6875, 0.375),
+                Shapes.box(-0.125, 0.625, 0.1875, -0.0625, 0.9375, 0.25));
+    }
+
+    /**
+     * Returns the computer's shape: the desk, the keyboard and the stand. In blocks, master-local,
+     * for a machine that faces north.
+     */
+    private static VoxelShape computerShape() {
+        return Shapes.or(
+                Shapes.box(0.0, 0.625, 0.5, 0.8125, 0.75, 1.75),
+                Shapes.box(0.8125, 0.625, 0.4984375, 1.0375, 0.75, 1.7515625),
+                Shapes.box(0.0, 0.0, 0.5, 1.0, 0.625, 1.75),
+                Shapes.box(0.875, 0.1875, 0.25, 0.9375, 0.375, 0.5),
+                Shapes.box(0.875, 0.375, 0.2484375, 0.9375, 0.4640625, 0.5015625),
+                Shapes.box(0.875, 0.0984375, 0.2484375, 0.9375, 0.1875, 0.5015625),
+                Shapes.box(0.0, 0.125, 0.25, 0.875, 0.4375, 0.5),
+                Shapes.box(0.25, 0.375, 0.1875, 0.8125, 0.4375, 0.5),
+                Shapes.box(-0.0625, 0.90625, 0.625, 0.0625, 1.59375, 0.75));
+    }
+
+    /** Returns the monitor's shape. In blocks, master-local, for a machine that faces north. */
+    private static VoxelShape monitorShape() {
+        return Shapes.box(0.0, 0.9375, 0.6546875, 1.0, 1.5625, 0.7171875);
     }
 }

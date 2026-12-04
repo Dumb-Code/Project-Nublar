@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import com.mojang.serialization.Codec;
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -19,13 +21,17 @@ import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk.EntityCreationType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -50,7 +56,8 @@ import net.minecraft.world.level.storage.ValueOutput;
  * <p>
  * The client reads the Edit data and the synthesis switch from the update tag
  * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
- * {@link #sequencerData}. Game-thread only.
+ * {@link #sequencerData}. A Sequencer of before the framework, from a world saved before F1.4,
+ * removes itself with no drop at its first tick ({@link #beforePartCellCheck}). Game-thread only.
  */
 public final class SequencerBlockEntity extends MachineBlockEntity {
     /** The menu data index of the sequencing progress in ticks. */
@@ -88,6 +95,17 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final String DINO_DATA_TAG = "DinoData";
     /** The save and sync key of the synthesis switch. */
     private static final String SYNTHESIZING_TAG = "isSynthesizing";
+    /**
+     * A save key that only the Sequencer before the framework wrote, in its core cell's save; this
+     * class writes it again only for a cell that it has not yet removed.
+     */
+    private static final String OLD_SEQUENCER_TAG = "hasComputer";
+    /**
+     * The flags of the first pass that removes an old Sequencer: tell clients, update no
+     * neighbour, and drop nothing from the block entity.
+     */
+    private static final int OLD_CELL_REMOVAL_FLAGS = Block.UPDATE_CLIENTS
+            | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 
     /** The water limit with no tank, in mB. */
     private static final int DEFAULT_MAX_WATER_LEVEL = 1_000;
@@ -117,6 +135,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private int plantMatterLevel;
     private DinoData dinoData = new DinoData();
     private boolean synthesizing;
+    /** True when this block entity loaded the save of an old Sequencer's core cell. */
+    private boolean oldSequencer;
 
     /**
      * Makes the block entity; the Sequencer's block entity type calls this.
@@ -220,14 +240,21 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Switches synthesis on when it is off and {@link #canSynth} holds; else switches it off. A
-     * run that stops keeps its progress, as every framework task does.
+     * Begin: switches synthesis on when it is off and {@link #canSynth} holds, and off when it is
+     * on. When {@code canSynth} does not hold, it switches synthesis off and sets the synthesis
+     * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
+     * way keeps its progress, as every framework task does.
      */
     public void toggleSynth() {
-        boolean on = !this.synthesizing && canSynth();
+        boolean canStart = canSynth();
+        boolean on = canStart && !this.synthesizing;
         if (on != this.synthesizing) {
             this.synthesizing = on;
             markSyncDirty();
+        }
+        if (!canStart
+                && tasks().get(SequencerMachine.SYNTHESIS_TASK) instanceof SynthesisTask synthesis) {
+            synthesis.restartRun();
         }
         setChanged();
     }
@@ -242,22 +269,27 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         return this.sequencerData;
     }
 
-    /** Returns true when an empty test tube and enough of each level for one run are there. */
+    /**
+     * Returns true when an empty test tube ({@link SequencerMachine#isEmptyTube}: no DNA or
+     * synthesis data) and enough of each level for one run are there.
+     */
     boolean hasSynthesisInputs() {
-        return !getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT).isEmpty()
+        return SequencerMachine.isEmptyTube(getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT))
                 && this.waterLevel >= SYNTH_WATER_COST
                 && this.boneMatterLevel >= SYNTH_RESOURCE_COST
                 && this.sugarLevel >= SYNTH_RESOURCE_COST
                 && this.plantMatterLevel >= SYNTH_RESOURCE_COST;
     }
 
-    /** Returns the synthesis run time: the chip's synthesis time, at least 1 tick. */
+    /**
+     * Returns the synthesis run time: the chip's synthesis time (D139: iron 7, gold 4, diamond 2
+     * minutes), or 10 minutes with no chip; at least 1 tick, because a run takes at least one.
+     */
     int synthesisRunTicks() {
         ItemStack chip = getItem(SequencerMachine.SLOT_CHIP);
         int ticks = chip.getItem() instanceof ComputerChipItem item
                 ? item.getMaxSynthTime()
                 : SynthesisTask.BASE_RUN_TIME_TICKS;
-        // The diamond chip's -1 ("no wait") finished a run in one tick before the framework.
         return Math.max(1, ticks);
     }
 
@@ -372,9 +404,16 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putInt(PLANT_MATTER_LEVEL_TAG, this.plantMatterLevel);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+        if (this.oldSequencer) {
+            output.putBoolean(OLD_SEQUENCER_TAG, true);
+        }
     }
 
-    /** Reads what {@link #saveMachine} wrote; a value that is missing reads as 0 or empty. */
+    /**
+     * Reads what {@link #saveMachine} wrote; a value that is missing reads as 0 or empty. A save
+     * with the old Sequencer's key marks this block entity for removal at its first tick
+     * ({@link #beforePartCellCheck}).
+     */
     @Override
     protected void loadMachine(ValueInput input) {
         this.waterLevel = input.getIntOr(WATER_LEVEL_TAG, 0);
@@ -383,6 +422,42 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+        this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
+    }
+
+    /**
+     * Removes a Sequencer of before the framework, from a world saved before F1.4, with no drop;
+     * decision 3 accepts the loss of its contents. The old Sequencer had eight cells in a 2×2×2
+     * shape, and only its core cell had a block entity; each old cell loads as a Sequencer master
+     * block with the base only. So this removes each {@code sequencer} block with no block entity
+     * one block or less to the side of the core, on the core's layer or the one above, then the
+     * core. A Sequencer of the framework is never one of them: its master always has a block
+     * entity and its other cells are part blocks. The first pass updates no neighbour, as
+     * {@code MachineBlock} removes part cells; the second sends the neighbour and shape updates.
+     */
+    @Override
+    protected void beforePartCellCheck(ServerLevel level) {
+        if (!this.oldSequencer) {
+            return;
+        }
+        Block sequencer = getBlockState().getBlock();
+        BlockPos core = getBlockPos();
+        List<BlockPos> cells = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(core.offset(-1, 0, -1), core.offset(1, 1, 1))) {
+            if (!pos.equals(core) && level.isLoaded(pos) && level.getBlockState(pos).is(sequencer)
+                    && level.getChunkAt(pos).getBlockEntity(pos, EntityCreationType.CHECK) == null) {
+                cells.add(pos.immutable());
+            }
+        }
+        cells.add(core);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : cells) {
+            level.setBlock(pos, air, OLD_CELL_REMOVAL_FLAGS);
+        }
+        for (BlockPos pos : cells) {
+            level.updateNeighborsAt(pos, sequencer);
+            air.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+        }
     }
 
     /**

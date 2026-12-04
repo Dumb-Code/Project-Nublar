@@ -112,6 +112,18 @@ public final class GameTestInit {
                 () -> SequencerGameTests::sequencingAndSynthesisTogetherDrawTheSum);
         TEST_FUNCTIONS.register("amenuslotaftertheinventorytakesnoshiftclick",
                 () -> SequencerGameTests::aMenuSlotAfterTheInventoryTakesNoShiftClick);
+        TEST_FUNCTIONS.register("adnatubeneverreachestheemptytubeslot",
+                () -> SequencerGameTests::aDnaTubeNeverReachesTheEmptyTubeSlot);
+        TEST_FUNCTIONS.register("synthesisneverusesadnatube",
+                () -> SequencerGameTests::synthesisNeverUsesADnaTube);
+        TEST_FUNCTIONS.register("thechipsetsthesynthesistime",
+                () -> SequencerGameTests::theChipSetsTheSynthesisTime);
+        TEST_FUNCTIONS.register("beginwithaninputmissingrestartssynthesis",
+                () -> SequencerGameTests::beginWithAnInputMissingRestartsSynthesis);
+        TEST_FUNCTIONS.register("anoldsequencerremovesitselfwithnodrop",
+                () -> SequencerGameTests::anOldSequencerRemovesItselfWithNoDrop);
+        TEST_FUNCTIONS.register("thebasehookbeforethecellcheckchangesnothing",
+                () -> SequencerGameTests::theBaseHookBeforeTheCellCheckChangesNothing);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

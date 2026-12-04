@@ -218,6 +218,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("synthesisdrawsitsenergyforreal", 40),
             machineTest("sequencingandsynthesistogetherdrawthesum", 40),
             machineTest("amenuslotaftertheinventorytakesnoshiftclick", 20),
+            // The Task 3 fix round: the empty tube slot, the chip times (D139), Begin with an
+            // input missing, the old Sequencer's cells and the hook that removes them.
+            machineTest("adnatubeneverreachestheemptytubeslot", 20),
+            machineTest("synthesisneverusesadnatube", 40),
+            machineTest("thechipsetsthesynthesistime", 20),
+            machineTest("beginwithaninputmissingrestartssynthesis", 40),
+            machineTest("anoldsequencerremovesitselfwithnodrop", 20),
+            machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

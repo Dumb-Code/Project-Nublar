@@ -14,7 +14,7 @@ import net.dumbcode.projectnublar.machine.rule.MachineProgress;
  * Each powered tick adds one to the progress of every running task; when the progress reaches
  * the run time, the loop calls {@link #finish} and the progress goes back to 0.
  * A run that stops, for lack of power or because {@code canRun} turned false, keeps its progress
- * and goes on from there when it can run again.
+ * and goes on from there when it can run again, unless the task sets it back ({@link #restart}).
  * <p>
  * While turbo is on ({@link MachineTurbo}), the loop uses {@link MachineTurbo#RUN_TIME_TICKS} as
  * both run times of the task.
@@ -77,6 +77,15 @@ public abstract class MachineTask {
      * place), so that the work loop checks the rules again.
      */
     protected abstract void finish();
+
+    /**
+     * Sets the progress of the current run back to 0, for a task whose run starts again when its
+     * inputs change. The client's clock of the task takes the new progress at its next change,
+     * for example when the run starts again.
+     */
+    protected final void restart() {
+        this.progressTicks = 0;
+    }
 
     /** Returns the ticks of progress of the current run, 0 when no run has started. */
     public int progressTicks() {

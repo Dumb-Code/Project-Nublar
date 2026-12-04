@@ -1163,6 +1163,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     private void work(Level level) {
         if (!this.cellsChecked) {
+            if (level instanceof ServerLevel serverLevel) {
+                beforePartCellCheck(serverLevel);
+                if (isRemoved()) {
+                    return;
+                }
+            }
             this.cellsChecked = checkPartCells(level);
             if (isRemoved()) {
                 return;
@@ -1196,6 +1202,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now);
+    }
+
+    /**
+     * Runs on the server at the first tick after the block entity is made or loaded, before the
+     * part cells are checked, and again on each tick until that check is done. A subclass may
+     * remove its block here, for example a cell loaded from a save of before the framework; the
+     * work loop then stops. The base does nothing.
+     *
+     * @param level the server level
+     */
+    protected void beforePartCellCheck(ServerLevel level) {
     }
 
     /**
