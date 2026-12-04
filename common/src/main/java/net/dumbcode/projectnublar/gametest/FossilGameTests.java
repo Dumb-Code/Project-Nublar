@@ -590,7 +590,7 @@ public final class FossilGameTests {
                         InteractionHand.MAIN_HAND, part)
                         && processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty()
                         && hasContents(amberOnly.getMainHandItem(), List.of(amber)),
-                "An empty Processor input must refuse amber");
+                "The fossil pouch must keep its amber when emptied into the Processor");
         checkOpenPouchTransfer(helper, processor, part, skulls);
         helper.succeed();
     }

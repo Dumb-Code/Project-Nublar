@@ -9,7 +9,7 @@
     "F1.1": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (3635d73, follow-up 9183b48); the lead played 0.0.27; 10 of 10 playtest fixes built and verified 2026-12-02; marked done by the lead 2026-12-03; fossil tuning and the NeoForge start check move to the F1.11 playtest; not pushed"},
     "F1.10": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (d387354, post-merge 5a2feea); 20 of 20 tasks, final reviews, one fix pass and agent playtest (12 Fabric client GameTests) passed; not pushed"},
     "F1.11": {"note": "17 of 17 tasks done; verify, final reviews with one fix pass and the agent playtest (12 lines, both judges passed, golden templates) done; handed back 2026-12-04 with jars 0.0.29; waits for the lead's in-game check; not pushed"},
-    "F1.3": {"note": "In work since 2026-12-04 (the lead's go), 5 of 16 tasks done (Tasks 17 and 18 are built by F1.4); branch m1/f1.3, local only"},
+    "F1.3": {"note": "In work since 2026-12-04 (the lead's go), 6 of 16 tasks done (Tasks 17 and 18 are built by F1.4); branch m1/f1.3, local only"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
@@ -30,7 +30,7 @@
     {"package": "F1.11", "label": "T", "path": "docs/superpowers/plans/2026-12-02-f1.11-lab-power.md", "default": "To do",
      "ranges": [{"from": 1, "to": 17, "status": "Done"}]},
     {"package": "F1.3", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.3-fossil-processor.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 5, "status": "Done"}, {"from": 6, "to": 6, "status": "In progress"}]},
+     "ranges": [{"from": 1, "to": 6, "status": "Done"}, {"from": 7, "to": 7, "status": "In progress"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],

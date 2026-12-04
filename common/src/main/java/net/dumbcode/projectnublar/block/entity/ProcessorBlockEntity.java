@@ -25,12 +25,13 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.Nullable;
 
 /** Game-thread master of the Fossil Processor, with one extraction task and a water tank. */
 public final class ProcessorBlockEntity extends MachineBlockEntity {
     /** Bucket slot. */
     public static final int SLOT_WATER = 0;
-    /** Fossil input slot. */
+    /** Fossil or amber input slot. */
     public static final int SLOT_INPUT = 1;
     /** Plain test tube slot. */
     public static final int SLOT_TEST_TUBE = 2;
@@ -119,8 +120,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
         return getItem(SLOT_FILTER).getItem() instanceof FilterItem;
     }
 
-    private boolean hasInputs() {
-        return ProcessorInput.FOSSIL.matches(getItem(SLOT_INPUT))
+    private boolean hasInputs(@Nullable ProcessorInput input) {
+        return input != null && input.canExtract()
                 && ProcessorMachine.plainTube(getItem(SLOT_TEST_TUBE))
                 && waterMb() >= NublarConfig.processorWaterPerRunMb();
     }
@@ -269,7 +270,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     @Override
     protected int findIssues() {
         int issues = usableFilter() ? 0 : 1 << MachineIssue.WRONG_FILTER.bit();
-        if (!hasInputs()) {
+        if (!hasInputs(ProcessorInput.matching(getItem(SLOT_INPUT)))) {
             issues |= 1 << MachineIssue.NO_INPUT.bit();
         }
         if (!hasOutputRoom()) {
@@ -295,15 +296,24 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
         @Override
         protected boolean canRun() {
-            return hasInputs() && usableFilter() && hasOutputRoom();
+            return canRun(ProcessorInput.matching(getItem(SLOT_INPUT)));
+        }
+
+        private boolean canRun(@Nullable ProcessorInput input) {
+            return hasInputs(input) && usableFilter() && hasOutputRoom();
         }
 
         @Override
         protected void finish() {
-            if (!canRun() || level == null) {
+            ItemStack stack = getItem(SLOT_INPUT);
+            ProcessorInput input = ProcessorInput.matching(stack);
+            if (input == null || !canRun(input) || level == null) {
                 return;
             }
-            DNAData sample = ProcessorInput.FOSSIL.extract(getItem(SLOT_INPUT), level.getRandom());
+            DNAData sample = input.extract(stack, level.getRandom());
+            if (sample == null) {
+                return;
+            }
             ItemStack tube = filteredTube(sample);
             int slot = outputSlot(tube, -1);
             if (slot < 0) {

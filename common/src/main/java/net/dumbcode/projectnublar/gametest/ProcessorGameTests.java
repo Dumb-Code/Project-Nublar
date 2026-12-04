@@ -13,14 +13,19 @@ import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -28,13 +33,18 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetDataPacket;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
@@ -105,6 +115,156 @@ public final class ProcessorGameTests {
                                     && dna.getQuality() == null,
                             "tube lost its origin or kept fossil quality");
                 });
+    }
+
+    /** Extracts an unidentified sample from the nearest species to Carboniferous taiga amber. */
+    public static void theProcessorProcessesAmber(GameTestHelper helper) {
+        var machine = ready(helper);
+        machine.setItem(SLOT_INPUT, AmberItem.create(DepthBand.CARBONIFEROUS, BiomeGroup.TAIGA));
+        afterRun(
+                helper,
+                machine,
+                () -> {
+                    DNAData sample = result(machine);
+                    helper.assertValueEqual(
+                            machine.countItem(ItemInit.TEST_TUBE_ITEM.get()), 1, "tubes");
+                    helper.assertTrue(machine.getItem(SLOT_INPUT).isEmpty(), "amber consumed");
+                    helper.assertValueEqual(sample.getState(), DnaState.UNIDENTIFIED, "state");
+                    helper.assertValueEqual(sample.getSource(), DnaSource.AMBER, "source");
+                    helper.assertValueEqual(
+                            sample.getBiomeGroup(), BiomeGroup.TAIGA, "biome group");
+                    var expectedSpecies =
+                            SpeciesSelector.rollAmber(
+                                    DepthBand.CARBONIFEROUS,
+                                    BiomeGroup.TAIGA,
+                                    0,
+                                    FossilTable.current());
+                    helper.assertValueEqual(
+                            BuiltInRegistries.ENTITY_TYPE.getKey(sample.getEntityType()),
+                            expectedSpecies,
+                            "hidden species for this origin");
+                    helper.assertTrue(sample.getVariant() == null, "amber has no variant");
+                    double max =
+                            NublarConfig.amberMaxYieldPercent()
+                                    / 100
+                                    * (1 + NublarConfig.processorFilterBoost(1));
+                    helper.assertTrue(
+                            sample.getDnaPercentage() > 0 && sample.getDnaPercentage() <= max,
+                            "yield with a fresh iron filter");
+                });
+    }
+
+    /** Checks every tooltip line and the display name on a machine-produced amber tube. */
+    public static void anAmberTubeHidesItsSpecies(GameTestHelper helper) {
+        var machine = ready(helper);
+        machine.setItem(SLOT_INPUT, AmberItem.create(DepthBand.CRETACEOUS, BiomeGroup.DESERT));
+        afterRun(
+                helper,
+                machine,
+                () -> {
+                    ItemStack tube = machine.getItem(OUTPUT_SLOT_START);
+                    var name = Component.translatable("item.projectnublar.test_tube_unidentified");
+                    var lines =
+                            tube.getTooltipLines(
+                                    Item.TooltipContext.of(helper.getLevel()),
+                                    null,
+                                    TooltipFlag.NORMAL);
+                    helper.assertTrue(tube.getHoverName().equals(name), "unidentified tube name");
+                    helper.assertTrue(
+                            lines.size() == 4
+                                    && lines.getFirst().getString().equals(name.getString())
+                                    && lines.get(1)
+                                            .equals(
+                                                    Component.translatable(
+                                                            "tooltip.projectnublar.unknown_species"))
+                                    && lines.get(2).equals(result(machine).getFormattedDNA())
+                                    && lines.get(3)
+                                            .equals(
+                                                    Component.translatable(
+                                                            "dna_state.projectnublar.unidentified")),
+                            "unexpected amber tooltip " + lines);
+                });
+    }
+
+    /** Extracts a species from the loaded table without giving creative amber an origin. */
+    public static void amberWithNoOriginStillGivesATube(GameTestHelper helper) {
+        var machine = ready(helper);
+        machine.setItem(SLOT_INPUT, new ItemStack(ItemInit.AMBER_ITEM.get()));
+        afterRun(
+                helper,
+                machine,
+                () -> {
+                    DNAData sample = result(machine);
+                    helper.assertValueEqual(sample.getState(), DnaState.UNIDENTIFIED, "state");
+                    helper.assertValueEqual(sample.getSource(), DnaSource.AMBER, "source");
+                    helper.assertTrue(
+                            sample.getBiomeGroup() == null, "creative amber has no biome");
+                    var species = BuiltInRegistries.ENTITY_TYPE.getKey(sample.getEntityType());
+                    helper.assertTrue(
+                            FossilTable.current().species().stream()
+                                    .anyMatch(entry -> entry.species().equals(species)),
+                            "hidden species in table");
+                });
+    }
+
+    /** Checks both equal species shares and every unfiltered yield from origin-less amber. */
+    public static void originlessAmberRollsBothSpeciesAndYield(GameTestHelper helper) {
+        var previous = FossilTable.current();
+        helper.assertTrue(previous.species().size() >= 2, "fixture needs two fossil species");
+        var pair = previous.species().subList(0, 2);
+        var first = pair.getFirst().species();
+        var second = pair.getLast().species();
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get());
+        var random = RandomSource.create(0);
+        var twin = RandomSource.create(0);
+        int firstCount = 0;
+        int rolls = 1_000;
+        double maximum = 80;
+        try {
+            FossilTable.publish(
+                    new FossilTable(pair, previous.bands(), previous.maxPeriodRarity()));
+            for (int i = 0; i < rolls; i++) {
+                DNAData sample = AmberItem.rollSample(amber, random, maximum);
+                helper.assertTrue(sample != null, "two-species table must supply a sample");
+                var species = BuiltInRegistries.ENTITY_TYPE.getKey(sample.getEntityType());
+                if (first.equals(species)) {
+                    firstCount++;
+                } else {
+                    helper.assertValueEqual(species, second, "other species from the fixture");
+                }
+                // Keep the twin at the yield draw after the independent species draw.
+                twin.nextInt(pair.size());
+                double expectedYield = AmberItem.rollYieldFraction(twin, maximum);
+                helper.assertValueEqual(
+                        sample.getDnaPercentage(), expectedYield, "yield on roll " + i);
+            }
+            helper.assertTrue(
+                    Math.abs(firstCount - rolls / 2) <= 50,
+                    "expected a 45–55% share for each species, first species count " + firstCount);
+        } finally {
+            FossilTable.publish(previous);
+        }
+        helper.succeed();
+    }
+
+    /** Accepts amber even while the fossil table is empty and waits for a species to roll. */
+    public static void theInputSlotTakesAmber(GameTestHelper helper) {
+        var machine = ready(helper);
+        var amber = new ItemStack(ItemInit.AMBER_ITEM.get());
+        var table = FossilTable.current();
+        try {
+            FossilTable.publish(FossilTable.EMPTY);
+            helper.assertTrue(machine.canPlaceItem(SLOT_INPUT, amber), "input slot accepts amber");
+            machine.setItem(SLOT_INPUT, amber);
+            ProcessorFixtures.runTurboCycle(helper.getLevel(), machine);
+            helper.assertTrue(ProcessorFixtures.noInput(machine), "empty table raises NO_INPUT");
+            helper.assertValueEqual(ProcessorFixtures.progress(machine), 0, "idle progress");
+            helper.assertTrue(
+                    machine.getItem(SLOT_INPUT).is(ItemInit.AMBER_ITEM.get()), "amber kept");
+        } finally {
+            FossilTable.publish(table);
+        }
+        helper.succeed();
     }
 
     /** Refuses a tube carrying any sample component. */

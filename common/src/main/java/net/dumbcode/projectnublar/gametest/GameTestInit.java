@@ -96,6 +96,16 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::aPartOutOfOrderIsRefused);
         TEST_FUNCTIONS.register("arunmakesonetube",
                 () -> ProcessorGameTests::aRunMakesOneTube);
+        TEST_FUNCTIONS.register("theprocessorprocessesamber",
+                () -> ProcessorGameTests::theProcessorProcessesAmber);
+        TEST_FUNCTIONS.register("processorambertubehidesitsspecies",
+                () -> ProcessorGameTests::anAmberTubeHidesItsSpecies);
+        TEST_FUNCTIONS.register("amberwithnooriginstillgivesatube",
+                () -> ProcessorGameTests::amberWithNoOriginStillGivesATube);
+        TEST_FUNCTIONS.register("originlessamberrollsbothspeciesandyield",
+                () -> ProcessorGameTests::originlessAmberRollsBothSpeciesAndYield);
+        TEST_FUNCTIONS.register("theinputslottakesamber",
+                () -> ProcessorGameTests::theInputSlotTakesAmber);
         TEST_FUNCTIONS.register("thetubekeepsthefossilsbiomegroupandsource",
                 () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
         TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",

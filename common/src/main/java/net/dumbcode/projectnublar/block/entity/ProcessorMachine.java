@@ -81,7 +81,8 @@ public final class ProcessorMachine {
     private static MachineLayout layout() {
         var builder = MachineLayout.builder(NAME).size(176, 222).inventoryAt(8, 140);
         builder.slot(slot(0, 22, 40, SlotRole.FLUID, stack -> stack.is(Items.WATER_BUCKET)));
-        builder.slot(slot(1, 80, 18, SlotRole.INPUT, ProcessorInput.FOSSIL::matches));
+        builder.slot(
+                slot(1, 80, 18, SlotRole.INPUT, stack -> ProcessorInput.matching(stack) != null));
         builder.slot(slot(2, 136, 40, SlotRole.INPUT, ProcessorMachine::plainTube));
         for (int i = 0; i < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; i++) {
             builder.slot(
