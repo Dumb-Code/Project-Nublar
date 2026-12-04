@@ -3,8 +3,6 @@ package net.dumbcode.projectnublar.client.screen;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gui.TextFit;
@@ -14,13 +12,10 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -52,8 +47,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The On/Off switch: the vanilla menu-button click ({@link GeneratorMenu#SWITCH_BUTTON_ID}).
  *       Its face (a bar or a ring mark) and its word show the switch; its tooltip and narration
  *       say what a click does.</li>
- *   <li>The F1.10 green status bar outside the left edge: the stored energy, the red tick while
- *       fuel burns; its tooltip and narration say "x / y FE".</li>
+ *   <li>The F1.10 green status bar outside the left edge ({@link StatusBarWidget}): the stored
+ *       energy, the red tick while fuel burns; its tooltip and narration say "x / y FE".</li>
  * </ul>
  *
  * <p>A text that does not fit its box is cut to end in "…" and shows whole on hover (D353). The
@@ -89,8 +84,9 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     private static final Identifier LOAD_SCALE = sprite("load_scale");
     private static final Identifier LOAD_SCALE_FILL = sprite("load_scale_fill");
     private static final Identifier LOAD_MARKER = sprite("load_marker");
-    // The F1.10 status bar sprites (MachineSprites); named here, as the screen package may not
-    // use the machine client package (it would close a package cycle).
+    // The F1.10 status bar sprites, the same ids as MachineSprites.STATUS_BAR, STATUS_BAR_FILL
+    // and STATUS_BAR_TICK. They are named again here because the screen package may not use the
+    // machine client package (it would close a package cycle).
     private static final Identifier STATUS_BAR = Constants.modLoc("machine/status_bar");
     private static final Identifier STATUS_BAR_FILL = Constants.modLoc("machine/status_bar_fill");
     private static final Identifier STATUS_BAR_TICK = Constants.modLoc("machine/status_bar_tick");
@@ -144,7 +140,7 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
 
     /** The cut texts of the labels that do not fit, measured in this screen's font. */
     private final TextFit.CutCache cutLabels = new TextFit.CutCache(text -> this.font.width(text));
-    private @Nullable EnergyBar energyBar;
+    private @Nullable StatusBarWidget energyBar;
     private int lastMouseX;
     private int lastMouseY;
     private int shownStored = -1;
@@ -185,8 +181,9 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
         super.init();
         // A resource reload lays the screen out again and can change the font, so cut again.
         this.cutLabels.clear();
-        this.energyBar = addRenderableWidget(new EnergyBar(this.leftPos - StatusBarWidget.WIDTH,
-                this.topPos, this.imageHeight, this::energyPerMille, this::isBurning,
+        this.energyBar = addRenderableWidget(new StatusBarWidget(
+                this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight, STATUS_BAR,
+                STATUS_BAR_FILL, STATUS_BAR_TICK, this::energyPerMille, this::isBurning,
                 () -> this.energyText));
         addRenderableWidget(new SwitchButton(this.leftPos + SWITCH_X, this.topPos + SWITCH_Y,
                 this.font, () -> value(GeneratorMenu.SWITCHED_ON) != 0, this::pressSwitch));
@@ -402,66 +399,6 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     protected boolean hasClickedOutside(double mouseX, double mouseY, int left, int top) {
         return super.hasClickedOutside(mouseX, mouseY, left, top)
                 && (this.energyBar == null || !this.energyBar.isMouseOver(mouseX, mouseY));
-    }
-
-    /**
-     * The F1.10 status bar outside the left edge, for the generator: the green fill of the stored
-     * energy and the red tick while fuel burns, drawn as {@link StatusBarWidget} draws them. Its
-     * tooltip and narration give the stored energy as "x / y FE". It is not clickable.
-     */
-    private static final class EnergyBar extends AbstractWidget {
-        private final IntSupplier energyPerMille;
-        private final BooleanSupplier running;
-        private final Supplier<Component> text;
-        private @Nullable Component shownText;
-
-        EnergyBar(int x, int y, int height, IntSupplier energyPerMille, BooleanSupplier running,
-                Supplier<Component> text) {
-            super(x, y, StatusBarWidget.WIDTH, height, Component.empty());
-            this.energyPerMille = Objects.requireNonNull(energyPerMille, "energyPerMille");
-            this.running = Objects.requireNonNull(running, "running");
-            this.text = Objects.requireNonNull(text, "text");
-        }
-
-        @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX,
-                int mouseY, float partialTick) {
-            Component current = this.text.get();
-            if (current != this.shownText) {
-                this.shownText = current;
-                setMessage(current);
-                // The widget narrates its message, so the tooltip adds no narration of its own.
-                setTooltip(Tooltip.create(current, null));
-            }
-            int left = getX();
-            int top = getY();
-            int inset = StatusBarWidget.TRACK_INSET;
-            int trackWidth = StatusBarWidget.TRACK_WIDTH;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, STATUS_BAR, left, top,
-                    getWidth(), getHeight());
-            int track = Math.max(0, getHeight() - 2 * inset);
-            int filled = StatusBarWidget.fillPixels(this.energyPerMille.getAsInt(), track);
-            if (filled > 0) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, STATUS_BAR_FILL,
-                        left + inset, top + inset + track - filled, trackWidth, filled);
-            }
-            if (this.running.getAsBoolean() && track >= StatusBarWidget.TICK_HEIGHT) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, STATUS_BAR_TICK,
-                        left + inset, top + inset, trackWidth, StatusBarWidget.TICK_HEIGHT);
-            }
-        }
-
-        /** Takes no click, so a click on the bar does nothing. */
-        @Override
-        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            return false;
-        }
-
-        /** Narrates the stored energy, "x / y FE". */
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, getMessage());
-        }
     }
 
     /**

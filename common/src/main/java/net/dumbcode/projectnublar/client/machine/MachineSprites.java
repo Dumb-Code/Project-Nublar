@@ -13,6 +13,9 @@ import net.minecraft.resources.Identifier;
  * where the GUI sprite atlas is not bound, so it binds the {@code _TEXTURE} files directly. The
  * size constants equal the source images and their {@code .png.mcmeta} files
  * ({@code MachineSpriteFilesTest} checks that).
+ *
+ * <p>{@code client.screen.GeneratorScreen} names the three status bar ids again, because its
+ * package may not use this one (a package cycle). A change of these ids changes that copy too.
  */
 public final class MachineSprites {
 

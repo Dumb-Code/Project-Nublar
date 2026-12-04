@@ -9,6 +9,7 @@ import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
@@ -40,7 +41,10 @@ public final class GeneratorScreenGameTests {
     /** Where the generator stands. */
     private static final BlockPos GENERATOR = new BlockPos(3, FLOOR_Y, 3);
 
-    /** Where the second generator of the button test stands, away from the first one. */
+    /**
+     * Where the second generator stands, away from the first one: the Creative Generator of the
+     * sync test, the second Basic Generator of the button test.
+     */
     private static final BlockPos SECOND_GENERATOR = new BlockPos(7, FLOOR_Y, 3);
 
     /** The coal in the generator's slot. */
@@ -51,6 +55,9 @@ public final class GeneratorScreenGameTests {
 
     /** The default output of a Basic Generator, its network's supply when it stands alone. */
     private static final int OUTPUT_FE_PER_TICK = 200;
+
+    /** The rated output of the Creative Generator, its network's supply when it stands alone. */
+    private static final int CREATIVE_OUTPUT_FE_PER_TICK = 256;
 
     /** The network demand that the sync test shows the generator: the concept's load. */
     private static final int SHOWN_DEMAND_FE_PER_TICK = 180;
@@ -66,11 +73,12 @@ public final class GeneratorScreenGameTests {
     }
 
     /**
-     * A player opens a burning Basic Generator's menu. After 2 ticks the menu holds the generator's
-     * values, and a client menu built from the data packets that the server sent (each one written
-     * to the wire and read back, as 16-bit numbers) holds the same: the stored energy and the
-     * buffer size, the burn ticks left and of the lit item, the switch, the tripped and burning
-     * flags, the network's load and the creative flag.
+     * A player opens a burning Basic Generator's menu, and a second player a full Creative
+     * Generator's (99,999 FE, more than one 16-bit data slot holds). After 2 ticks each menu holds
+     * its generator's values, and a client menu built from the data packets that the server sent
+     * (each one written to the wire and read back, as 16-bit numbers) holds the same: the stored
+     * energy and the buffer size, the burn ticks left and of the lit item, the switch, the tripped
+     * and burning flags, the network's load and the creative flag.
      */
     public static void theGeneratorMenuSyncsBurnAndEnergy(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeGenerator(helper, GENERATOR);
@@ -78,46 +86,104 @@ public final class GeneratorScreenGameTests {
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, GENERATOR);
         player.openMenu(generator);
         GeneratorMenu menu = assertGeneratorMenu(helper, player);
+        helper.setBlock(SECOND_GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
+        GeneratorBlockEntity creative =
+                helper.getBlockEntity(SECOND_GENERATOR, GeneratorBlockEntity.class);
+        ServerPlayer creativePlayer =
+                MachineFrameworkGameTests.makeMenuPlayer(helper, SECOND_GENERATOR);
+        creativePlayer.openMenu(creative);
+        GeneratorMenu creativeMenu = assertGeneratorMenu(helper, creativePlayer);
 
         helper.startSequence()
                 .thenExecuteAfter(
                         MENU_SYNC_TICKS,
                         () -> {
-                            // The network shows its load once a second; this shows it now.
-                            generator.showLoad(SHOWN_DEMAND_FE_PER_TICK, OUTPUT_FE_PER_TICK);
-                            menu.broadcastChanges();
-                            GeneratorMenu client = clientCopy(helper, player, menu);
-                            EnergyStorage storage = generator.getEnergyStorage();
-                            helper.assertTrue(
-                                    storage.getEnergy() > 0 && generator.burnTicksLeft() > 0,
-                                    "the generator did not burn: "
-                                            + storage.getEnergy()
-                                            + " FE, "
-                                            + generator.burnTicksLeft()
-                                            + " burn ticks left");
-                            int[] expected = new int[GeneratorMenu.VALUE_COUNT];
-                            expected[GeneratorMenu.STORED_ENERGY] = storage.getEnergy();
-                            expected[GeneratorMenu.CAPACITY] = storage.getCapacity();
-                            expected[GeneratorMenu.BURN_TICKS_LEFT] = generator.burnTicksLeft();
-                            expected[GeneratorMenu.LIT_ITEM_BURN_TICKS] = COAL_BURN_TICKS;
-                            expected[GeneratorMenu.SWITCHED_ON] = 1;
-                            expected[GeneratorMenu.TRIPPED] = 0;
-                            expected[GeneratorMenu.BURNING] = 1;
-                            expected[GeneratorMenu.LOAD_DEMAND] = SHOWN_DEMAND_FE_PER_TICK;
-                            expected[GeneratorMenu.LOAD_SUPPLY] = OUTPUT_FE_PER_TICK;
-                            expected[GeneratorMenu.CREATIVE] = 0;
-                            for (int index = 0; index < GeneratorMenu.VALUE_COUNT; index++) {
-                                helper.assertValueEqual(
-                                        menu.value(index),
-                                        expected[index],
-                                        "menu value " + index + " on the server");
-                                helper.assertValueEqual(
-                                        client.value(index),
-                                        expected[index],
-                                        "menu value " + index + " on the client");
-                            }
+                            assertBasicMenuSynced(helper, generator, player, menu);
+                            assertCreativeMenuSynced(
+                                    helper, creative, creativePlayer, creativeMenu);
                         })
                 .thenSucceed();
+    }
+
+    /** Checks the burning Basic Generator's menu, on the server and on the client. */
+    private static void assertBasicMenuSynced(
+            GameTestHelper helper,
+            GeneratorBlockEntity generator,
+            ServerPlayer player,
+            GeneratorMenu menu) {
+        // The network shows its load once a second; this shows it now.
+        generator.showLoad(SHOWN_DEMAND_FE_PER_TICK, OUTPUT_FE_PER_TICK);
+        EnergyStorage storage = generator.getEnergyStorage();
+        helper.assertTrue(
+                storage.getEnergy() > 0 && generator.burnTicksLeft() > 0,
+                "the generator did not burn: "
+                        + storage.getEnergy()
+                        + " FE, "
+                        + generator.burnTicksLeft()
+                        + " burn ticks left");
+        int[] expected = new int[GeneratorMenu.VALUE_COUNT];
+        expected[GeneratorMenu.STORED_ENERGY] = storage.getEnergy();
+        expected[GeneratorMenu.CAPACITY] = storage.getCapacity();
+        expected[GeneratorMenu.BURN_TICKS_LEFT] = generator.burnTicksLeft();
+        expected[GeneratorMenu.LIT_ITEM_BURN_TICKS] = COAL_BURN_TICKS;
+        expected[GeneratorMenu.SWITCHED_ON] = 1;
+        expected[GeneratorMenu.BURNING] = 1;
+        expected[GeneratorMenu.LOAD_DEMAND] = SHOWN_DEMAND_FE_PER_TICK;
+        expected[GeneratorMenu.LOAD_SUPPLY] = OUTPUT_FE_PER_TICK;
+        assertMenuSynced(helper, player, menu, expected, "Basic Generator");
+    }
+
+    /**
+     * Checks the full Creative Generator's menu, on the server and on the client: its energy and
+     * buffer are above 32,767 FE, so each crosses the wire in two data slots.
+     */
+    private static void assertCreativeMenuSynced(
+            GameTestHelper helper,
+            GeneratorBlockEntity creative,
+            ServerPlayer player,
+            GeneratorMenu menu) {
+        creative.showLoad(SHOWN_DEMAND_FE_PER_TICK, CREATIVE_OUTPUT_FE_PER_TICK);
+        EnergyStorage storage = creative.getEnergyStorage();
+        helper.assertTrue(
+                storage.getEnergy() > Short.MAX_VALUE && storage.getCapacity() > Short.MAX_VALUE,
+                "the Creative Generator holds "
+                        + storage.getEnergy()
+                        + " of "
+                        + storage.getCapacity()
+                        + " FE, not more than one data slot holds");
+        int[] expected = new int[GeneratorMenu.VALUE_COUNT];
+        expected[GeneratorMenu.STORED_ENERGY] = storage.getEnergy();
+        expected[GeneratorMenu.CAPACITY] = storage.getCapacity();
+        expected[GeneratorMenu.SWITCHED_ON] = 1;
+        expected[GeneratorMenu.BURNING] = 1;
+        expected[GeneratorMenu.LOAD_DEMAND] = SHOWN_DEMAND_FE_PER_TICK;
+        expected[GeneratorMenu.LOAD_SUPPLY] = CREATIVE_OUTPUT_FE_PER_TICK;
+        expected[GeneratorMenu.CREATIVE] = 1;
+        assertMenuSynced(helper, player, menu, expected, "Creative Generator");
+    }
+
+    /**
+     * Sends the menu's changes, then checks that the server's menu and a client menu built from the
+     * sent packets hold {@code expected}, by value index.
+     */
+    private static void assertMenuSynced(
+            GameTestHelper helper,
+            ServerPlayer player,
+            GeneratorMenu menu,
+            int[] expected,
+            String what) {
+        menu.broadcastChanges();
+        GeneratorMenu client = clientCopy(helper, player, menu);
+        for (int index = 0; index < GeneratorMenu.VALUE_COUNT; index++) {
+            helper.assertValueEqual(
+                    menu.value(index),
+                    expected[index],
+                    what + " menu value " + index + " on the server");
+            helper.assertValueEqual(
+                    client.value(index),
+                    expected[index],
+                    what + " menu value " + index + " on the client");
+        }
     }
 
     /**
