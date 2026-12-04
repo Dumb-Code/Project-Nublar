@@ -1239,6 +1239,10 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 
+#### Carried from F1.11
+
+- The generator screen shows the name of the block as its title: "Basic Generator" or "Creative Generator". Today it shows the fixed text "Generator" (`GeneratorBlockEntity.getDefaultName`). The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 6). The title part of the P4 golden templates in `GeneratorScreenClientGameTest` changes with it.
+
 #### Today in the code
 
 - The base, drum and lid cap are cubes of the root bone `FossilProcessor`.
