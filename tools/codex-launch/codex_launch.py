@@ -6,7 +6,8 @@
 The model and the effort are required, also for a resume: `codex exec resume` takes the
 config default model, not the model the session began on. After the start the script
 reads the `model:` and `reasoning effort:` lines that Codex prints at the top of its log.
-If either is not the one asked for, it kills the run, deletes its output and starts it
+It also checks that the whole prompt arrived (the last prompt line shows in the log).
+If any of these is wrong, it kills the run, deletes its output and starts it
 again once with the same flags. If the second start is wrong too, it exits with code 2.
 On success it prints the session id and the log path, leaves Codex running and exits 0.
 
@@ -24,14 +25,25 @@ def start(a, log, last):
     cmd += ["-m", a.model, "-c", f'model_reasoning_effort="{a.effort}"']
     if a.network:
         cmd += ["-c", "sandbox_workspace_write.network_access=true"]
-    cmd += ["-o", str(last), pathlib.Path(a.prompt_file).read_text(encoding="utf-8")]
+    cmd += ["-o", str(last), "-"]          # "-" = read the prompt from stdin: a multi-line prompt as an
+                                           # argument is cut at its first line break by the Windows shell
     env = dict(os.environ)
     tmp = pathlib.Path.home() / ".cache" / "codex-tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     env["TEMP"] = env["TMP"] = str(tmp)
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                            env=env, shell=(os.name == "nt"), creationflags=flags)
+    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT,
+                            stdin=open(a.prompt_file, "rb"), env=env, shell=(os.name == "nt"), creationflags=flags)
+
+def prompt_arrived(a, log, wait_s=30):
+    """True when the last line of the prompt shows in the log's echo of the user message."""
+    lines = [l.strip() for l in pathlib.Path(a.prompt_file).read_text(encoding="utf-8").splitlines() if l.strip()]
+    end = time.time() + wait_s
+    while lines and time.time() < end:
+        if lines[-1][:60] in log.read_text(encoding="utf-8", errors="replace"):
+            return True
+        time.sleep(1)
+    return not lines
 
 def header(log, wait_s=60):
     """Return (model, effort, session id) from the log header, or Nones after wait_s."""
@@ -69,6 +81,10 @@ def main():
             f.unlink(missing_ok=True)
         proc = start(a, log, last)
         model, effort, session = header(log)
+        if model == a.model and effort == a.effort and not prompt_arrived(a, log):
+            kill(proc)
+            print(f"attempt {attempt}: the prompt did not arrive whole; run killed", file=sys.stderr)
+            continue
         if model == a.model and effort == a.effort:
             print(f"started on {model}, effort {effort}; session id {session}; log {log}")
             return 0
