@@ -5,7 +5,6 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
-import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -217,8 +216,9 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
         scene.context.waitFor(client -> {
             var screen = Fixture.screen(client);
             var state = GuiProbe.screen(client, screen, 0, 0);
+            // The fill sprite tiles, so the bar draws it as a tiled blit, not a plain one.
             return screen.getMenu().data(MachineMenu.DATA_ENERGY_PER_MILLE) == FULL_ENERGY_PER_MILLE
-                    && GuiProbe.hasSprite(client, state, MachineSprites.STATUS_BAR_FILL);
+                    && !MachineStatusBarClientGameTest.fillSpans(client, state).isEmpty();
         });
         scene.context.runOnClient(client ->
                 require(

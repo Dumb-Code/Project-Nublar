@@ -94,7 +94,7 @@ public final class MachineStatusBarClientGameTest implements FabricClientGameTes
      * Returns the vertical spans {y0, y1} of the green fill. The fill sprite tiles, so it is
      * drawn as a {@link TiledBlitRenderState}, not a plain blit; both kinds count.
      */
-    private static List<int[]> fillSpans(Minecraft client, GuiRenderState state) {
+    static List<int[]> fillSpans(Minecraft client, GuiRenderState state) {
         var atlas = client.getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
         var sprite = atlas.getSprite(MachineSprites.STATUS_BAR_FILL);
         List<int[]> spans = new ArrayList<>();
