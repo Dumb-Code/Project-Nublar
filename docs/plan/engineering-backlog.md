@@ -1241,7 +1241,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 #### Carried from F1.11
 
-- The generator screen shows the name of the block as its title: "Basic Generator" or "Creative Generator". Today it shows the fixed text "Generator" (`GeneratorBlockEntity.getDefaultName`). The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 6). The title part of the P4 golden templates in `GeneratorScreenClientGameTest` changes with it.
+- The generator screen shows the name of the block as its title: "Basic Generator" or "Creative Generator". Today it shows the fixed text "Generator" (`GeneratorBlockEntity.getDefaultName`). The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 6). The title part of the P4 golden templates in `GeneratorScreenClientGameTest` changes with it. `GeneratorBlockEntity.java` is at 999 lines: move helpers out before the file grows.
 - The Dinosaur Feeder takes no energy from other mods' cables. Today it gives its energy storage to every side (`DinosaurFeederBlockEntity`, `BalmEnergyStorageProvider`). Feature specs, F1.11 "Outside cables": other mods' cables connect to generators and machines only. The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 3).
 
 #### Today in the code
@@ -6052,6 +6052,15 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - A line draws between two connected pylons on both clients and stays visible while its span is on screen.
 - Each generator state plays its own sound event.
 - The recipe rows craft in survival: F3.4 tests it, because F3.4 adds them after this package.
+
+#### Carried from F1.11
+
+Found by the F1.11 reviews. They matter once fence posts and pylons become flag consumers on the conduit network.
+
+- A consumer that lost its network at a chunk edge can keep its powered flag. A later check must clear it (a recheck when the neighbour chunk loads, or a heartbeat).
+- A consumer on a powered network and an unpowered network keeps "powered" when the powered side is cut.
+- An endpoint that spans several cells needs its edge check by contact, not by one cell.
+- A network whose conductors sat in a chunk at level 34 is not rebuilt when that chunk comes back.
 
 #### Today in the code
 
