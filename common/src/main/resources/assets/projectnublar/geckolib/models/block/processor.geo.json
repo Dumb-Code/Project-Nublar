@@ -13,32 +13,13 @@
 			"bones": [
 				{
 					"name": "FossilProcessor",
-					"pivot": [12, 14, -5],
+					"pivot": [12, 14, -5]
+				},
+				{
+					"name": "base",
+					"parent": "FossilProcessor",
+					"pivot": [0, 0, 0],
 					"cubes": [
-						{
-							"origin": [-2, 12, 0],
-							"size": [20, 29, 20],
-							"uv": {
-								"north": {"uv": [0, 0], "uv_size": [20, 29]},
-								"east": {"uv": [20, 0], "uv_size": [20, 29]},
-								"south": {"uv": [0, 29], "uv_size": [20, 29]},
-								"west": {"uv": [20, 29], "uv_size": [20, 29]},
-								"up": {"uv": [64, 0], "uv_size": [20, 20]},
-								"down": {"uv": [64, 40], "uv_size": [20, -20]}
-							}
-						},
-						{
-							"origin": [-4, 41, -2],
-							"size": [24, 3, 24],
-							"uv": {
-								"north": {"uv": [19, 84], "uv_size": [24, 3]},
-								"east": {"uv": [84, 24], "uv_size": [24, 3]},
-								"south": {"uv": [84, 27], "uv_size": [24, 3]},
-								"west": {"uv": [84, 30], "uv_size": [24, 3]},
-								"up": {"uv": [40, 0], "uv_size": [24, 24]},
-								"down": {"uv": [40, 48], "uv_size": [24, -24]}
-							}
-						},
 						{
 							"origin": [-4, 0, -2],
 							"size": [24, 12, 24],
@@ -97,6 +78,61 @@
 								"west": {"uv": [19, 87], "uv_size": [6, 12]},
 								"up": {"uv": [92, 33], "uv_size": [7, 6]},
 								"down": {"uv": [89, 98], "uv_size": [7, -6]}
+							}
+						},
+						{
+							"origin": [17.5, 10, 12.975],
+							"size": [6, 4, 0.025],
+							"uv": {
+								"north": {"uv": [25, 102], "uv_size": [6, 4]},
+								"east": {"uv": [55, 108], "uv_size": [1, 4]},
+								"south": {"uv": [31, 102], "uv_size": [6, 4]},
+								"west": {"uv": [56, 108], "uv_size": [1, 4]},
+								"up": {"uv": [108, 59], "uv_size": [6, 1]},
+								"down": {"uv": [60, 109], "uv_size": [6, -1]}
+							}
+						},
+						{
+							"origin": [19.5, 5, -1.5],
+							"size": [5, 2, 23],
+							"uv": {
+								"north": {"uv": [17, 107], "uv_size": [5, 2]},
+								"east": {"uv": [89, 88], "uv_size": [23, 2]},
+								"south": {"uv": [68, 107], "uv_size": [5, 2]},
+								"west": {"uv": [89, 90], "uv_size": [23, 2]},
+								"up": {"uv": [78, 76], "uv_size": [5, 23]},
+								"down": {"uv": [0, 105], "uv_size": [5, -23]}
+							}
+						},
+						{
+							"origin": [20, 0, -2],
+							"size": [5, 2, 24],
+							"uv": {
+								"north": {"uv": [73, 107], "uv_size": [5, 2]},
+								"east": {"uv": [88, 72], "uv_size": [24, 2]},
+								"south": {"uv": [107, 100], "uv_size": [5, 2]},
+								"west": {"uv": [88, 74], "uv_size": [24, 2]},
+								"up": {"uv": [58, 72], "uv_size": [5, 24]},
+								"down": {"uv": [63, 100], "uv_size": [5, -24]}
+							}
+						}
+					]
+				},
+				{
+					"name": "body",
+					"parent": "FossilProcessor",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-2, 12, 0],
+							"size": [20, 29, 20],
+							"uv": {
+								"north": {"uv": [0, 0], "uv_size": [20, 29]},
+								"east": {"uv": [20, 0], "uv_size": [20, 29]},
+								"south": {"uv": [0, 29], "uv_size": [20, 29]},
+								"west": {"uv": [20, 29], "uv_size": [20, 29]},
+								"up": {"uv": [64, 0], "uv_size": [20, 20]},
+								"down": {"uv": [64, 40], "uv_size": [20, -20]}
 							}
 						},
 						{
@@ -222,42 +258,6 @@
 							}
 						},
 						{
-							"origin": [17.5, 10, 12.975],
-							"size": [6, 4, 0.025],
-							"uv": {
-								"north": {"uv": [25, 102], "uv_size": [6, 4]},
-								"east": {"uv": [55, 108], "uv_size": [1, 4]},
-								"south": {"uv": [31, 102], "uv_size": [6, 4]},
-								"west": {"uv": [56, 108], "uv_size": [1, 4]},
-								"up": {"uv": [108, 59], "uv_size": [6, 1]},
-								"down": {"uv": [60, 109], "uv_size": [6, -1]}
-							}
-						},
-						{
-							"origin": [19.5, 5, -1.5],
-							"size": [5, 2, 23],
-							"uv": {
-								"north": {"uv": [17, 107], "uv_size": [5, 2]},
-								"east": {"uv": [89, 88], "uv_size": [23, 2]},
-								"south": {"uv": [68, 107], "uv_size": [5, 2]},
-								"west": {"uv": [89, 90], "uv_size": [23, 2]},
-								"up": {"uv": [78, 76], "uv_size": [5, 23]},
-								"down": {"uv": [0, 105], "uv_size": [5, -23]}
-							}
-						},
-						{
-							"origin": [20, 0, -2],
-							"size": [5, 2, 24],
-							"uv": {
-								"north": {"uv": [73, 107], "uv_size": [5, 2]},
-								"east": {"uv": [88, 72], "uv_size": [24, 2]},
-								"south": {"uv": [107, 100], "uv_size": [5, 2]},
-								"west": {"uv": [88, 74], "uv_size": [24, 2]},
-								"up": {"uv": [58, 72], "uv_size": [5, 24]},
-								"down": {"uv": [63, 100], "uv_size": [5, -24]}
-							}
-						},
-						{
 							"origin": [-1, 15, -0.025],
 							"size": [2, 8, 0.025],
 							"uv": {
@@ -284,8 +284,32 @@
 					]
 				},
 				{
-					"name": "water_port",
+					"name": "lid",
 					"parent": "FossilProcessor",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-4, 41, -2],
+							"size": [24, 3, 24],
+							"uv": {
+								"north": {"uv": [19, 84], "uv_size": [24, 3]},
+								"east": {"uv": [84, 24], "uv_size": [24, 3]},
+								"south": {"uv": [84, 27], "uv_size": [24, 3]},
+								"west": {"uv": [84, 30], "uv_size": [24, 3]},
+								"up": {"uv": [40, 0], "uv_size": [24, 24]},
+								"down": {"uv": [40, 48], "uv_size": [24, -24]}
+							}
+						}
+					]
+				},
+				{
+					"name": "tanks",
+					"parent": "FossilProcessor",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "water_port",
+					"parent": "base",
 					"pivot": [0, 0, 0],
 					"cubes": [
 						{
@@ -304,7 +328,7 @@
 				},
 				{
 					"name": "power_port",
-					"parent": "FossilProcessor",
+					"parent": "base",
 					"pivot": [0, 0, 0],
 					"cubes": [
 						{
@@ -323,7 +347,7 @@
 				},
 				{
 					"name": "base_tanks",
-					"parent": "FossilProcessor",
+					"parent": "tanks",
 					"pivot": [4, 14, -5],
 					"cubes": [
 						{
@@ -378,7 +402,7 @@
 				},
 				{
 					"name": "iron_tanks",
-					"parent": "FossilProcessor",
+					"parent": "tanks",
 					"pivot": [12, 14, -5],
 					"cubes": [
 						{
@@ -409,7 +433,7 @@
 				},
 				{
 					"name": "gold_tanks",
-					"parent": "FossilProcessor",
+					"parent": "tanks",
 					"pivot": [4, 14, -5],
 					"cubes": [
 						{
@@ -440,7 +464,7 @@
 				},
 				{
 					"name": "diamond_tanks",
-					"parent": "FossilProcessor",
+					"parent": "tanks",
 					"pivot": [12, 14, -5],
 					"cubes": [
 						{
