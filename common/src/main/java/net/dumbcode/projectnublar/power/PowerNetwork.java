@@ -37,9 +37,11 @@ import org.jetbrains.annotations.Nullable;
  * {@link PowerSplit} (the rated draw of each running consumer, then what each other energy block
  * accepts, then the consumer buffers); each endpoint is filled through its own storage, and the
  * sources give, in even shares, exactly what the endpoints took. What an endpoint refuses stays in
- * the sources. The network is {@link #isPowered() powered} while the offer is above 0 and its
- * {@link FlickerGuard} does not hold it; a change of the flag raises {@link #version()} and tells
- * each consumer once, after every network of the level fed ({@link #tellConsumersIfDue}): a
+ * the sources. Each source then hears what is left of its offer ({@link
+ * PowerSource#leaveForOutside}): only that much may go to blocks on no network (other mods' cables)
+ * before the next feed. The network is {@link #isPowered() powered} while the offer is above 0 and
+ * its {@link FlickerGuard} does not hold it; a change of the flag raises {@link #version()} and
+ * tells each consumer once, after every network of the level fed ({@link #tellConsumersIfDue}): a
  * consumer is powered while any network that feeds it is. The demand and supply sums are computed
  * only after a membership change or a {@code demandChanged} ({@link #needsSums()}), never on a
  * quiet tick. A network with no source and no change reads a few fields per tick. A feed allocates
@@ -502,7 +504,22 @@ public final class PowerNetwork {
         if (this.powered && !this.endpoints.isEmpty()) {
             takeFromSources(fillEndpoints(level, cursor, offer));
         }
+        leaveRestForOutside();
         Arrays.fill(this.tickSources, null);
+    }
+
+    /**
+     * Tells each source that {@link #readOffers} found loaded what is left of its offer after the
+     * endpoints took their share ({@link PowerSource#leaveForOutside}), so blocks on no network
+     * come after the endpoints (plan decision 7).
+     */
+    private void leaveRestForOutside() {
+        for (int i = 0; i < this.tickSources.length; i++) {
+            PowerSource source = this.tickSources[i];
+            if (source != null) {
+                source.leaveForOutside(this.offers[i] - this.sent[i]);
+            }
+        }
     }
 
     /**
@@ -534,7 +551,10 @@ public final class PowerNetwork {
         }
     }
 
-    /** Reads each source's offer this tick: 0 for a tripped source or one that is not loaded. */
+    /**
+     * Reads each source's offer this tick: 0 for a tripped source or one that is not loaded. It
+     * sets what each source sent to 0.
+     */
     private long readOffers(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         int count = this.sources.size();
         if (this.tickSources.length != count) {
@@ -555,6 +575,7 @@ public final class PowerNetwork {
                             : Math.max(0, source.energyOnOfferFe());
             this.tickSources[i] = source;
             this.offers[i] = given;
+            this.sent[i] = 0;
             offer += given;
         }
         return offer;

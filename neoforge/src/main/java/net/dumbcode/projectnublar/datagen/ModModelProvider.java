@@ -196,6 +196,7 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
+     *   <li>{@code gametest_cable}: a GameTest-only block with no look.</li>
      * </ul>
      */
     @Override
@@ -206,7 +207,8 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
-                PowerTestInit.CONSUMER.get());
+                PowerTestInit.CONSUMER.get(),
+                PowerTestInit.CABLE.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
     }
 

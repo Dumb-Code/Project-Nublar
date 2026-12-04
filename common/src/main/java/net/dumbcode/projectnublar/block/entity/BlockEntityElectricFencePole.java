@@ -481,6 +481,18 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
                 : this.energyStorage;
     }
 
+    /**
+     * Returns null: a fence post offers no storage to other mods' cables (spec F1.11, "Outside
+     * cables"). Balm 26.2.0.9 answers each loader's energy lookup that names a side (NeoForge's
+     * {@code Capabilities.Energy.BLOCK}, Team Reborn Energy's {@code EnergyStorage.SIDED} on
+     * Fabric) with this accessor, so such a lookup finds nothing here. The mod's own code, the
+     * power network and the poles, uses {@link #getEnergyStorage()}.
+     */
+    @Override
+    public @Nullable EnergyStorage getEnergyStorage(Direction side) {
+        return null;
+    }
+
     private BlockEntityElectricFencePole getBasePoleForEnergyStorage() {
         if (this.level == null) {
             return this;

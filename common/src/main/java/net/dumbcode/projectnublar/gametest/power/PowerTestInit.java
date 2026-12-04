@@ -15,9 +15,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 /**
  * Registers the GameTest-only blocks and the GameTest functions of lab power with registers of its
  * own. Like the test machine, they are registered on every server, because the test instance files
- * that name them ship in the mod's data. The consumer has no item and is in no creative tab. The
- * NeoForge and Fabric entry points call {@link #loadClass}, not {@code ProjectNublar.init}, so no
- * class of the mod's other packages names this package.
+ * that name them ship in the mod's data. The consumer and the cable have no item and are in no
+ * creative tab. The NeoForge and Fabric entry points call {@link #loadClass}, not {@code
+ * ProjectNublar.init}, so no class of the mod's other packages names this package.
  *
  * <p>A test function's id is its method name in lower case, as in {@code GameTestInit}.
  */
@@ -54,6 +54,24 @@ public final class PowerTestInit {
                             () ->
                                     new BlockEntityType<>(
                                             TestConsumerBlockEntity::new, Set.of(CONSUMER.get())));
+
+    private static final String CABLE_NAME = "gametest_cable";
+
+    /** The GameTest cable, id {@code gametest_cable}: a stand-in for another mod's energy cable. */
+    public static final RegistrySupplier<Block> CABLE =
+            BLOCKS.register(
+                    CABLE_NAME,
+                    () ->
+                            new TestCableBlock(
+                                    BlockBehaviour.Properties.of()
+                                            .setId(BlockInit.blockKey(CABLE_NAME))
+                                            .noLootTable()));
+
+    /** The GameTest cable's block entity type. */
+    public static final RegistrySupplier<BlockEntityType<TestCableBlockEntity>> CABLE_BLOCK_ENTITY =
+            BLOCK_ENTITIES.register(
+                    CABLE_NAME,
+                    () -> new BlockEntityType<>(TestCableBlockEntity::new, Set.of(CABLE.get())));
 
     static {
         TEST_FUNCTIONS.register(
@@ -253,6 +271,24 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "alistfoundwhileamachinechunkisawayisnotkept",
                 () -> PowerNetworkTabsGameTests::aListFoundWhileAMachineChunkIsAwayIsNotKept);
+        TEST_FUNCTIONS.register(
+                "anoutsidecablepowersamachine",
+                () -> PowerInteropGameTests::anOutsideCablePowersAMachine);
+        TEST_FUNCTIONS.register(
+                "anoutsidecabletakesthefulloutput",
+                () -> PowerInteropGameTests::anOutsideCableTakesTheFullOutput);
+        TEST_FUNCTIONS.register(
+                "anoutsidecablecannotfillaconduitorapost",
+                () -> PowerInteropGameTests::anOutsideCableCannotFillAConduitOrAPost);
+        TEST_FUNCTIONS.register(
+                "anoutsidecablecannotdrainamachine",
+                () -> PowerInteropGameTests::anOutsideCableCannotDrainAMachine);
+        TEST_FUNCTIONS.register(
+                "atrippedgeneratorgivesnothingtoacable",
+                () -> PowerInteropGameTests::aTrippedGeneratorGivesNothingToACable);
+        TEST_FUNCTIONS.register(
+                "runningmachinesgettheirdrawbeforeanoutsidecable",
+                () -> PowerInteropGameTests::runningMachinesGetTheirDrawBeforeAnOutsideCable);
     }
 
     private PowerTestInit() {

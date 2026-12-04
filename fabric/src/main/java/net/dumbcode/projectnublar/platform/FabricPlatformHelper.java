@@ -124,6 +124,30 @@ public class FabricPlatformHelper implements IPlatformHelper {
     }
 
     /**
+     * Extracts through the block's Team Reborn Energy {@code EnergyStorage.SIDED} storage on
+     * {@code side}, in an outer transaction that commits only when {@code simulate} is false.
+     * Returns 0 when {@code power.team_reborn_energy_bridge} was false at game start, as
+     * {@link #insertEnergy} does.
+     */
+    @Override
+    public int extractEnergy(Level level, BlockPos pos, Direction side, int amount, boolean simulate) {
+        if (!TeamRebornEnergySwitch.bridgeEnabled()) {
+            return 0;
+        }
+        EnergyStorage storage = EnergyStorage.SIDED.find(level, pos, side);
+        if (storage == null) {
+            return 0;
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            long extracted = storage.extract(amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return (int) extracted;
+        }
+    }
+
+    /**
      * Does nothing. Fabric API's {@code BlockApiCache} reads the block state at each lookup and
      * asks the block's provider again when the state changed, so no cache keeps a stale answer.
      */

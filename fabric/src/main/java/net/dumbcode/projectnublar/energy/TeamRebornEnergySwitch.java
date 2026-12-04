@@ -48,10 +48,11 @@ import team.reborn.energy.api.EnergyStorage;
  * most: Fabric API keeps the first registration for a block and ignores a later one with a
  * warning, so the machine blocks are registered once, by block, in either case.
  *
- * <p>The switch never touches Nublar-to-Nublar power: the generator fills Nublar neighbours
- * through the direct {@code BalmEnergyStorageProvider} path, not through this lookup.
- * {@code FabricPlatformHelper.insertEnergy} reads {@link #bridgeEnabled()}, so the bridge is off
- * in both directions. NeoForge ignores the key.
+ * <p>The switch never touches Nublar-to-Nublar power: the power network fills Nublar blocks
+ * through their own storages in common code, not through this lookup. The power conduit, the
+ * GameTest consumer and the GameTest cable offer no storage to any lookup, so they need no entry
+ * here. {@code FabricPlatformHelper.insertEnergy} and {@code extractEnergy} read
+ * {@link #bridgeEnabled()}, so the bridge is off in both directions. NeoForge ignores the key.
  */
 public final class TeamRebornEnergySwitch {
 

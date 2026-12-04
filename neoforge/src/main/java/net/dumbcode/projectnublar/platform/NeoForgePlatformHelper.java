@@ -122,6 +122,25 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
         }
     }
 
+    /**
+     * Extracts through the block's {@code Capabilities.Energy.BLOCK} handler on {@code side}, in a
+     * root transaction that commits only when {@code simulate} is false.
+     */
+    @Override
+    public int extractEnergy(Level level, BlockPos pos, Direction side, int amount, boolean simulate) {
+        EnergyHandler handler = level.getCapability(Capabilities.Energy.BLOCK, pos, side);
+        if (handler == null) {
+            return 0;
+        }
+        try (Transaction transaction = Transaction.openRoot()) {
+            int extracted = handler.extract(amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return extracted;
+        }
+    }
+
     /** Invalidates the capabilities at {@code pos}, so the capability caches there ask again. */
     @Override
     public void invalidateCapabilities(ServerLevel level, BlockPos pos) {

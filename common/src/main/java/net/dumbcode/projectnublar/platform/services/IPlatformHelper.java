@@ -80,8 +80,8 @@ public interface IPlatformHelper {
 
     /**
      * Offers energy to a block of another mod through the loader's energy lookup. The generator
-     * calls this only for a neighbour that is not a {@code BalmEnergyStorageProvider}; Nublar
-     * blocks are filled directly in common code.
+     * calls this only for a neighbour that is on no power network; the power network fills the
+     * Nublar blocks directly in common code.
      *
      * <p>NeoForge reads {@code Capabilities.Energy.BLOCK}. Fabric reads Team Reborn Energy's
      * {@code EnergyStorage.SIDED} and returns 0 when {@code power.team_reborn_energy_bridge} is
@@ -95,6 +95,23 @@ public interface IPlatformHelper {
      * @return the energy that the block accepted, 0 when it has no energy storage on that side
      */
     int insertEnergy(Level level, BlockPos pos, Direction side, int amount, boolean simulate);
+
+    /**
+     * Takes energy out of a block through the loader's energy lookup, as a cable of another mod
+     * does: the mirror of {@link #insertEnergy}. The GameTest cable calls it.
+     *
+     * <p>NeoForge reads {@code Capabilities.Energy.BLOCK}. Fabric reads Team Reborn Energy's
+     * {@code EnergyStorage.SIDED} and returns 0 when {@code power.team_reborn_energy_bridge} is
+     * false or Team Reborn Energy is absent.
+     *
+     * @param level    the level of the giving block
+     * @param pos      the position of the giving block
+     * @param side     the face of the giving block that the energy leaves
+     * @param amount   the most energy to take, at least 0
+     * @param simulate true to only compute the result, false to move the energy
+     * @return the energy that the block gave, 0 when it has no energy storage on that side
+     */
+    int extractEnergy(Level level, BlockPos pos, Direction side, int amount, boolean simulate);
 
     /**
      * Tells the loader that what a block offers to other mods (energy, items, fluids) may have

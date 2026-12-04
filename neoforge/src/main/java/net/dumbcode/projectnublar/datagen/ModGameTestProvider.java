@@ -396,7 +396,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("amachineontwonetworkslinksthemachinesofboth", 20),
             // The kept tab lists (F1.11 Task 8, fix round 1), registered by PowerTestInit.
             machineTest("amachinethatjoinsthenetworkshowsatthenextask", 20),
-            machineTest("alistfoundwhileamachinechunkisawayisnotkept", 200));
+            machineTest("alistfoundwhileamachinechunkisawayisnotkept", 200),
+            // Other mods' cables (F1.11 Task 9), registered by PowerTestInit.
+            machineTest("anoutsidecablepowersamachine", 260),
+            machineTest("anoutsidecabletakesthefulloutput", 40),
+            machineTest("anoutsidecablecannotfillaconduitorapost", 40),
+            machineTest("anoutsidecablecannotdrainamachine", 40),
+            machineTest("atrippedgeneratorgivesnothingtoacable", 40),
+            machineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

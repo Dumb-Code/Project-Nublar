@@ -64,20 +64,21 @@ import java.util.function.Consumer;
  * starts its burn clock at the present tick, so a save that is older than the switch burns no fuel
  * for the time the generator was off or tripped.
  *
- * <p>Power network: a generator is a source of its power network ({@link PowerSource}). The
- * network takes what its endpoints use, at most the rated output per tick (the config output for
- * the Basic Generator, {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator), also
- * while the generator is switched off, until the buffer is empty. A burning edge, a switch, and
- * fuel that comes or goes ({@link #hasFuel()} changes, checked at each tick, also while it is
- * tripped or off) tell the network that the supply changed ({@link PowerHooks#demandChanged}), so
+ * <p>Power network: a generator is a source of its power network ({@link PowerSource}). Each tick
+ * the network offers what the buffer holds, at most the rated output (the config output for the
+ * Basic Generator, {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator), also
+ * while the generator is switched off, until the buffer is empty; its endpoints take their share
+ * of it first. A burning edge, a switch, and fuel that comes or goes ({@link #hasFuel()} changes,
+ * checked at each tick, also while it is tripped or off) tell the network that the supply changed
+ * ({@link PowerHooks#demandChanged}), so
  * the overload rule counts it at once. An overload on the
  * network trips the generator ({@link #setTripped}): it burns nothing, keeps its fuel and burn
  * time, and sends no energy, to the network or to an outside block, until the network starts it
  * again. The network shows the generator its load once a second ({@link #showLoad}).
  *
  * <p>The storage takes no energy from outside and gives up to the rated output per drain (the
- * config output for the Basic Generator). A change of the stored energy marks the chunk for
- * saving.
+ * config output for the Basic Generator), and to a drain from outside no more than the outside
+ * share (see "Outside blocks"). A change of the stored energy marks the chunk for saving.
  *
  * <p>Save: the fuel, the burn ticks left, the burn ticks of the lit item, the stored energy (cut
  * to the buffer size on load), the game time of the last tick, the tripped flag and the
@@ -98,13 +99,13 @@ import java.util.function.Consumer;
  * the burn times, the switch, the tripped and burning flags, the network's load and the creative
  * flag. The game sends a data slot to the player who has the menu open when it changes.
  *
- * <p>Outside push: the generator gives energy itself only to a neighbour that is on no power
- * network, a block of another mod, through
- * {@link net.dumbcode.projectnublar.platform.services.IPlatformHelper#insertEnergy}; the network
- * feeds the mod's own blocks. Each tick, the neighbours in {@link Direction} order take what they
- * accept of the rated output, and the network offers only the rest. Balm 26.2.0.9 has a block
- * lookup ({@code Balm.capabilities().getCapability(level, pos, state, blockEntity, side,
- * CommonCapabilities.ENERGY_STORAGE)}), but the generator does not use it: on Fabric it is Balm's own
+ * <p>Outside blocks: a block on no power network (another mod's cable) gets only what the network
+ * left of its offer at its last feed ({@link #leaveForOutside}), so the network's endpoints come
+ * first (plan decision 7); with nothing on the network, that is the full rated output. A cable's
+ * drain through a loader's lookup and the generator's own push ({@link #pushToOutside}) share it.
+ * Balm 26.2.0.9 has a block lookup ({@code Balm.capabilities().getCapability(level, pos, state,
+ * blockEntity, side, CommonCapabilities.ENERGY_STORAGE)}), but the generator's push does not use
+ * it: on Fabric it is Balm's own
  * {@code balm:energy_storage} lookup, and Balm's Team Reborn Energy bridge goes one way only (it shows
  * Balm storages to Team Reborn Energy). So it does not find a block that has Team Reborn Energy
  * only, and the 1.20.1 energy library did reach those blocks.
@@ -239,8 +240,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int smokePuffsSent;
     /** The game time from which a burning Basic Generator puffs smoke again; not saved. */
     private long nextSmokeGameTime;
-    /** The energy that the outside push gave at the last tick, in FE ({@link #pushToOutside}). */
-    private int outsideSentFe;
+    /**
+     * The stored energy that blocks on no network may not take, in FE ({@link #outsideShareFe}):
+     * the stored energy less what the network left at its last feed ({@link #leaveForOutside}),
+     * plus all energy made since. Not saved: until the first feed after the generator is made or
+     * loaded, blocks on no network get nothing.
+     */
+    private int keptForNetworkFe = Integer.MAX_VALUE;
 
     public GeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockInit.GENERATOR.get(), pos, state);
@@ -364,9 +370,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Runs one generator tick on the server: makes energy (the Basic Generator burns the game time
-     * since its last tick, see the class note), gives energy to the neighbours that are on no power
-     * network ({@link #pushToOutside}), then sends the synced values when they changed
-     * ({@link #syncShownState}). The power network takes its share later in the level's tick.
+     * since its last tick, see the class note), gives what the network left at its last feed to
+     * the neighbours that are on no power network ({@link #pushToOutside}), then sends the synced
+     * values when they changed ({@link #syncShownState}). The power network takes its share later
+     * in the level's tick.
      * Allocates nothing, unless a block update, an outside push or a smoke puff does.
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
@@ -398,13 +405,21 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Returns what the buffer holds, at most the rated output less what the outside push gave at
-     * the generator's last tick; also while the generator is switched off.
+     * Returns what the buffer holds, at most the rated output; also while the generator is
+     * switched off.
      */
     @Override
     public int energyOnOfferFe() {
-        int room = Math.max(0, ratedOutputFePerTick() - this.outsideSentFe);
-        return Math.min(getEnergyStorage().getEnergy(), room);
+        return Math.min(getEnergyStorage().getEnergy(), ratedOutputFePerTick());
+    }
+
+    /**
+     * Keeps all stored energy for the network except {@code amountFe}, which blocks on no network
+     * may take until the next feed ({@link #outsideShareFe}).
+     */
+    @Override
+    public void leaveForOutside(int amountFe) {
+        this.keptForNetworkFe = Math.max(0, getEnergyStorage().getEnergy() - Math.max(0, amountFe));
     }
 
     /** Takes the energy out of the buffer; the change marks the chunk for saving. */
@@ -902,30 +917,43 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Adds energy the generator made itself. It skips the storage's fill limit (0 for both
-     * generators) and stops at the capacity, as the internal insert did on 1.20.1.
+     * generators) and stops at the capacity, as the internal insert did on 1.20.1. The energy is
+     * kept for the network's next feed ({@link #keptForNetworkFe}).
      */
     private void generate(long amount) {
         EnergyStorage storage = getEnergyStorage();
-        storage.setEnergy((int) Math.min(storage.getCapacity(), storage.getEnergy() + amount));
+        int stored = storage.getEnergy();
+        int after = (int) Math.min(storage.getCapacity(), stored + amount);
+        storage.setEnergy(after);
+        this.keptForNetworkFe =
+                (int) Math.min(Integer.MAX_VALUE, (long) this.keptForNetworkFe + (after - stored));
+    }
+
+    /**
+     * Returns the energy that blocks on no network may take now, in FE: what the network left at
+     * its last feed ({@link #leaveForOutside}), less what they took since; 0 while tripped. It is
+     * the stored energy above {@link #keptForNetworkFe}, so an amount that a loader puts back (a
+     * simulated extract) comes back to the share too.
+     */
+    private int outsideShareFe() {
+        return this.tripped
+                ? 0
+                : Math.max(0, getEnergyStorage().getEnergy() - this.keptForNetworkFe);
     }
 
     /**
      * Gives energy to the neighbours that are on no power network, blocks of other mods, through
-     * the loader's energy lookup ({@code IPlatformHelper.insertEnergy}): up to the rated output
-     * and the buffer, the neighbours in {@link Direction} order, each taking what it accepts of
-     * what is left. Air and the blocks that a conduit joins ({@link PowerHooks#connects}) are left
-     * out: the power network feeds those. It inserts for real and takes from the buffer only what
-     * the neighbour accepted, and keeps the amount for {@link #energyOnOfferFe}. A tripped
-     * generator gives nothing. Its own code allocates nothing (the neighbour positions are made
-     * once); a loader's lookup at a block of another mod may.
+     * the loader's energy lookup ({@code IPlatformHelper.insertEnergy}): up to what the network
+     * left for them ({@link #outsideShareFe}), the neighbours in {@link Direction} order, each
+     * taking what it accepts of what is left. Air and the blocks that a conduit joins ({@link
+     * PowerHooks#connects}) are left out: the power network feeds those. It inserts for real and
+     * takes from the buffer only what the neighbour accepted. A tripped generator gives nothing.
+     * Its own code allocates nothing (the neighbour positions are made once); a loader's lookup at
+     * a block of another mod may.
      */
     private void pushToOutside(Level level) {
-        this.outsideSentFe = 0;
-        if (this.tripped) {
-            return;
-        }
         EnergyStorage storage = getEnergyStorage();
-        int left = Math.min(ratedOutputFePerTick(), storage.getEnergy());
+        int left = outsideShareFe();
         for (int i = 0; i < DIRECTIONS.length && left > 0; i++) {
             Direction side = DIRECTIONS[i];
             BlockPos at = this.neighbours[side.get3DDataValue()];
@@ -939,18 +967,24 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             if (accepted > 0) {
                 storage.setEnergy(storage.getEnergy() - accepted);
                 left -= accepted;
-                this.outsideSentFe += accepted;
             }
         }
     }
 
     /**
-     * The generator's buffer: it takes no energy from outside, and each change marks the chunk
+     * The generator's buffer: it takes no energy from outside; a drain from outside (a cable of
+     * another mod, through a loader's energy lookup) gives at most the drain limit and what the
+     * network left for blocks on no network ({@link #outsideShareFe}). Each change marks the chunk
      * for saving ({@link #markForSave}).
      */
     private final class GeneratorEnergyStorage extends DefaultEnergyStorage {
         GeneratorEnergyStorage(int capacity, int maxDrain) {
             super(capacity, 0, maxDrain);
+        }
+
+        @Override
+        public int drain(int maxDrain, boolean simulate) {
+            return super.drain(Math.min(Math.max(0, maxDrain), outsideShareFe()), simulate);
         }
 
         @Override
