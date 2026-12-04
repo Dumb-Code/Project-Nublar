@@ -5,9 +5,11 @@ import java.util.List;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
+import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
@@ -38,9 +40,11 @@ import net.minecraft.world.phys.Vec3;
  * tick, so a test opens a menu {@value #JOIN_TICKS} ticks after it builds the machines.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for the tests
- * whose checks end at tick {@value #JOIN_TICKS}; 40 for {@code acutconduitunlinksthemachines}
- * ({@value #JOIN_TICKS} ticks, then one tab check of {@link MachineMenu#TAB_CHECK_TICKS} ticks and
- * one more tick).
+ * whose checks end at tick {@value #JOIN_TICKS} or twice that; 40 for {@code
+ * acutconduitunlinksthemachines} ({@value #JOIN_TICKS} ticks, then one tab check of {@link
+ * MachineMenu#TAB_CHECK_TICKS} ticks and one more tick); 200 for {@code
+ * alistfoundwhileamachinechunkisawayisnotkept} (a far chunk loads, goes away and loads again, a few
+ * ticks each, as in the grid memory tests).
  */
 public final class PowerNetworkTabsGameTests {
     /** The arena floor is template y=0; blocks stand at y=1. */
@@ -59,6 +63,12 @@ public final class PowerNetworkTabsGameTests {
      * machine shows its panel and has a grey tab.
      */
     private static final double FAR_TAB_BLOCKS = 12.0;
+
+    /**
+     * The region of {@code alistfoundwhileamachinechunkisawayisnotkept} ({@link
+     * GridMemoryFixtures#regionChunk}); the grid memory tests use regions 0 to 7.
+     */
+    private static final int AWAY_REGION = 8;
 
     private PowerNetworkTabsGameTests() {
         throw new AssertionError("No instances");
@@ -236,6 +246,119 @@ public final class PowerNetworkTabsGameTests {
                             assertLinked(helper, machineD, List.of(machineM, machineD));
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * The kept list follows the network's members. Test Machines A and B stand on a conduit run,
+     * and C stands south of the cell past the run's east end, touching nothing. The machines linked
+     * to A are A and B, and the network keeps that list. A conduit placed at that cell touches the
+     * run and C: the run's network adopts it, stays the same object and raises its membership
+     * version, and the next ask gives A, B and C.
+     */
+    public static void aMachineThatJoinsTheNetworkShowsAtTheNextAsk(GameTestHelper helper) {
+        BlockPos run = new BlockPos(2, FLOOR_Y, 2);
+        PowerNetworkGameTests.placeRun(helper, run, RUN_LENGTH);
+        TestMachineBlockEntity machineA = placeMachine(helper, run.east().south());
+        TestMachineBlockEntity machineB = placeMachine(helper, run.east(4).south());
+        BlockPos joining = run.east(RUN_LENGTH);
+        TestMachineBlockEntity machineC = placeMachine(helper, joining.south());
+        PowerNetwork[] before = new PowerNetwork[1];
+        int[] versionBefore = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertLinked(helper, machineA, List.of(machineA, machineB));
+                            assertKeptList(helper, machineA);
+                            before[0] = PowerFlowFixtures.networkAt(helper, run);
+                            versionBefore[0] = before[0].membershipVersion();
+                            helper.setBlock(joining, BlockInit.POWER_CONDUIT.get());
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            PowerNetwork after = PowerFlowFixtures.networkAt(helper, run);
+                            helper.assertTrue(
+                                    after == before[0]
+                                            && after.membershipVersion() > versionBefore[0],
+                                    "the run's network after the join is "
+                                            + after
+                                            + ", not "
+                                            + before[0]
+                                            + " with a version above "
+                                            + versionBefore[0]);
+                            assertLinked(helper, machineA, List.of(machineA, machineB, machineC));
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A list found while a linked machine's chunk is away is not kept. A conduit run goes from a
+     * force-loaded home chunk east into an away chunk ({@link GridMemoryFixtures.SplitRun}), with a
+     * Test Machine south of its first conduit (home) and one south of its last conduit (far, in the
+     * away chunk). The test lets the away chunk go: the network stays the same object, and the
+     * first ask for the home machine's links gives the home machine only. When the away chunk is
+     * loaded again and the network is still the same object with the same membership version, the
+     * next ask gives both machines.
+     */
+    public static void aListFoundWhileAMachineChunkIsAwayIsNotKept(GameTestHelper helper) {
+        SplitRun run =
+                SplitRun.forceLoad(helper, AWAY_REGION, GridMemoryFixtures.UNLOADED_CHUNKS_APART);
+        TestMachineBlockEntity[] machines = new TestMachineBlockEntity[2];
+        PowerNetwork[] network = new PowerNetwork[1];
+        int[] version = new int[1];
+
+        helper.startSequence()
+                .thenWaitUntil(run::assertAllLoaded)
+                .thenExecute(() -> {
+                    run.placeRun();
+                    machines[0] = run.placeMachine(0);
+                    machines[1] = run.placeMachine(run.runLength() - 1);
+                })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            network[0] = run.assertNetwork();
+                            version[0] = network[0].membershipVersion();
+                            helper.assertTrue(
+                                    network[0].hasEndpoint(machines[1].getBlockPos()),
+                                    "the far machine is not an endpoint of " + network[0]);
+                            run.setAwayForced(false);
+                        })
+                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenExecute(() -> {
+                    assertSameNetwork(helper, run, network[0], version[0], "while away");
+                    assertLinked(helper, machines[0], List.of(machines[0]));
+                    run.setAwayForced(true);
+                })
+                .thenWaitUntil(run::assertAllLoaded)
+                .thenExecute(() -> {
+                    assertSameNetwork(helper, run, network[0], version[0], "after it");
+                    assertLinked(helper, machines[0], List.of(machines[0], machines[1]));
+                    run.clearMachine(run.runLength() - 1, machines[1]);
+                    run.clear(0, machines[0]);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Fails unless the run's first conduit is still on {@code expected}, with the membership
+     * version {@code version}: no pass has built the network again or joined anything to it.
+     */
+    private static void assertSameNetwork(
+            GameTestHelper helper, SplitRun run, PowerNetwork expected, int version, String when) {
+        PowerNetwork now = run.network();
+        helper.assertTrue(
+                now == expected && expected.membershipVersion() == version,
+                "the run's network "
+                        + when
+                        + " is "
+                        + now
+                        + ", not "
+                        + expected
+                        + " with the membership version "
+                        + version);
     }
 
     private static TestMachineBlockEntity placeMachine(GameTestHelper helper, BlockPos master) {

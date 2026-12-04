@@ -45,8 +45,9 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
     /**
      * Opens the other machine's menu, on the server thread (the loader adapter enqueues it), when:
      * the sender's open menu has this id and is a {@link MachineMenu}; {@code master} is another
-     * machine of that menu's {@code linkedMachines()}; its chunk is loaded and it holds an
-     * assembled {@link MachineBlockEntity}; the sender is in tab reach of it
+     * machine of that menu's {@code linkedMachines()}; its chunk is in the level now and it holds
+     * an assembled {@link MachineBlockEntity} ({@link MachineMenu#loadedMachineAt}, which never
+     * waits for a loading chunk); the sender is in tab reach of it
      * ({@link MachineMenu#isInTabReach}); and the machine is not locked to the sender
      * ({@code canOpen}). All checks run before the old menu closes, so a refused switch leaves it
      * open. The old menu is closed on the server only, so the client gets no close packet and its
@@ -70,9 +71,9 @@ public record SwitchMachineTabPayload(int containerId, BlockPos master)
             return;
         }
         Level level = current.getLevel();
-        if (level == null || !level.isLoaded(this.master)
-                || !(level.getBlockEntity(this.master) instanceof MachineBlockEntity target)
-                || !target.isAssembled()) {
+        MachineBlockEntity target =
+                level == null ? null : MachineMenu.loadedMachineAt(level, this.master);
+        if (target == null || !target.isAssembled()) {
             Constants.LOG.debug("Ignored switch_machine_tab from {}: no finished machine at {}",
                     sender.getName().getString(), this.master);
             return;

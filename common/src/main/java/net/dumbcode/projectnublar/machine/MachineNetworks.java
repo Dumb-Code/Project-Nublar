@@ -11,7 +11,8 @@ import java.util.Objects;
  * the power package, so the field starts as {@link #NO_NETWORK}, which stays only where no entry
  * point ran.
  * <p>
- * Game-thread only: set and read it on the server thread.
+ * Threads: the entry points set it at start-up, on the mod loading thread, before a server thread
+ * starts; after that only a test sets it, on the server thread. Read it on the server thread.
  */
 public final class MachineNetworks {
     /** The lookup before an entry point sets the real one: every machine is on no network. */

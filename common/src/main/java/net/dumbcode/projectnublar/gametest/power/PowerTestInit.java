@@ -247,6 +247,12 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "amachineontwonetworkslinksthemachinesofboth",
                 () -> PowerNetworkTabsGameTests::aMachineOnTwoNetworksLinksTheMachinesOfBoth);
+        TEST_FUNCTIONS.register(
+                "amachinethatjoinsthenetworkshowsatthenextask",
+                () -> PowerNetworkTabsGameTests::aMachineThatJoinsTheNetworkShowsAtTheNextAsk);
+        TEST_FUNCTIONS.register(
+                "alistfoundwhileamachinechunkisawayisnotkept",
+                () -> PowerNetworkTabsGameTests::aListFoundWhileAMachineChunkIsAwayIsNotKept);
     }
 
     private PowerTestInit() {

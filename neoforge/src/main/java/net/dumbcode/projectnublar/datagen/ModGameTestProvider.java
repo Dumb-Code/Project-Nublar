@@ -393,7 +393,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acutconduitunlinksthemachines", 40),
             machineTest("alinkedmachinebeyondeightblocksisoutofreach", 20),
             machineTest("amachineonnonetworkhasnotabs", 20),
-            machineTest("amachineontwonetworkslinksthemachinesofboth", 20));
+            machineTest("amachineontwonetworkslinksthemachinesofboth", 20),
+            // The kept tab lists (F1.11 Task 8, fix round 1), registered by PowerTestInit.
+            machineTest("amachinethatjoinsthenetworkshowsatthenextask", 20),
+            machineTest("alistfoundwhileamachinechunkisawayisnotkept", 200));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

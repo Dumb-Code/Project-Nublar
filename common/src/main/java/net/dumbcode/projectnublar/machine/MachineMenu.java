@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,7 +22,9 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The menu of a framework machine, built from its layout record. Its slots are, in this order:
@@ -38,9 +41,9 @@ import net.minecraft.world.phys.Vec3;
  * and a player stack into the machine slots that take it.
  * <p>
  * <b>Linked-machine tabs.</b> The server menu shows one tab per machine of the machine's network
- * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk, in chain
- * order, at most {@link MachineTabsPayload#MAX_TABS}. It sends them in a
- * {@link MachineTabsPayload} once the menu opens, then checks them every
+ * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk
+ * ({@link #loadedMachineAt}), in chain order, at most {@link MachineTabsPayload#MAX_TABS}. It
+ * sends them in a {@link MachineTabsPayload} once the menu opens, then checks them every
  * {@link #TAB_CHECK_TICKS} ticks and sends them again when they changed. A tab is in reach
  * ({@link #isInTabReach}) when the player's eyes are at most {@link #TAB_REACH_BLOCKS} blocks
  * from the centre of the machine's master cell (D475); beyond that the tab says "Too far". The
@@ -295,8 +298,8 @@ public abstract class MachineMenu extends AbstractContainerMenu {
             if (found.size() == MachineTabsPayload.MAX_TABS) {
                 break;
             }
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof MachineBlockEntity other
-                    && other.isAssembled()) {
+            MachineBlockEntity other = loadedMachineAt(level, pos);
+            if (other != null && other.isAssembled()) {
                 found.add(new MachineTabsPayload.Tab(pos, other.definition().name(),
                         isInTabReach(other, serverPlayer)));
             }
@@ -320,6 +323,25 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         return Container.stillValidBlockEntity(machine, player)
                 && player.getEyePosition().distanceToSqr(Vec3.atCenterOf(machine.getBlockPos()))
                         <= TAB_REACH_SQUARED;
+    }
+
+    /**
+     * Returns the machine master block entity at {@code pos} when its chunk is in the level now
+     * ({@code ChunkSource.getChunkNow}). It loads no chunk and never waits for one:
+     * {@code Level.isLoaded} is true while a chunk is still on its way, and a read then waits for
+     * it. The tab list and the server's check of a tab switch use it.
+     *
+     * @param level the machine's level
+     * @param pos   a linked machine's master cell
+     * @return the machine, or null when its chunk is not in the level or no machine stands there
+     */
+    public static @Nullable MachineBlockEntity loadedMachineAt(Level level, BlockPos pos) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(
+                SectionPos.blockToSectionCoord(pos.getX()),
+                SectionPos.blockToSectionCoord(pos.getZ()));
+        return chunk != null && chunk.getBlockEntity(pos) instanceof MachineBlockEntity machine
+                ? machine
+                : null;
     }
 
     /**
