@@ -6,7 +6,7 @@ import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
@@ -363,7 +363,7 @@ public final class MachineGameTests {
         boolean[] synthesisStarted = {false};
         helper.onEachTick(() -> {
             moveDnaTube(processor, sequencer);
-            DNAData genome = fullGenome(sequencer, fossilDna.getStorageName());
+            DriveData.Entry genome = fullGenome(sequencer, fossilDna.getStorageName());
             if (!synthesisStarted[0] && genome != null && sequencer.canSynth()) {
                 startSynthesis(sequencer, genome);
                 synthesisStarted[0] = true;
@@ -414,18 +414,21 @@ public final class MachineGameTests {
         }
     }
 
-    /** The drive's sample of the sequenced species once it reaches 100 %; {@code null} before. */
-    private static @Nullable DNAData fullGenome(SequencerBlockEntity sequencer, String storageName) {
-        DiskStorage drive = DiskStorage.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE));
-        DNAData sample = drive.get(storageName);
-        return sample != null && sample.getDnaPercentage() >= 1 ? sample : null;
+    /** The drive's entry of the sequenced species once it reaches 100 %; {@code null} before. */
+    private static @Nullable DriveData.Entry fullGenome(SequencerBlockEntity sequencer,
+                                                        String storageName) {
+        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE));
+        DriveData.Entry entry = drive.entry(storageName);
+        boolean full = entry != null && entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
+        return full ? entry : null;
     }
 
     /** The two lead-approved screen shortcuts, the species choice and Begin ({@link #machineChainSmoke}). */
-    private static void startSynthesis(SequencerBlockEntity sequencer, DNAData genome) {
+    private static void startSynthesis(SequencerBlockEntity sequencer, DriveData.Entry genome) {
         DinoData choice = new DinoData();
-        choice.setBaseDino(genome.getEntityType());
-        choice.addEntity(genome.getEntityInfo(), FULL_GENOME_PERCENT);
+        choice.setBaseDino(genome.entityType());
+        choice.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
+                FULL_GENOME_PERCENT);
         sequencer.setDinoData(choice);
         sequencer.toggleSynth();
         Constants.LOG.info("[machinetest] chain: synthesis started, isSynthesizing={}",
@@ -462,8 +465,8 @@ public final class MachineGameTests {
                                         IncubatorBlockEntity incubator) {
         return "processor input=" + processor.getItem(ProcessorBlockEntity.SLOT_INPUT)
                 + " sequencer dnaInput=" + sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
-                + " drive=" + DiskStorage.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE))
-                        .keys()
+                + " drive="
+                + DriveData.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE)).ids()
                 + " isSynthesizing=" + sequencer.isSynthesizing()
                 + " tubeOutput=" + sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT)
                 + " incubatorEggSlot=" + incubator.getItem(EGG_SLOT);

@@ -6,7 +6,7 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.AmberOrigin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -34,10 +34,10 @@ public class DataComponentInit {
             () -> DataComponentType.<DNAData>builder()
                     .persistent(DNAData.CODEC).networkSynchronized(DNAData.STREAM_CODEC).build());
 
-    /** The DNA samples on a storage drive ({@code projectnublar:disk_storage}). */
-    public static final DeferredSupplier<DataComponentType<DiskStorage>> DISK_STORAGE = COMPONENTS.register("disk_storage",
-            () -> DataComponentType.<DiskStorage>builder()
-                    .persistent(DiskStorage.CODEC).networkSynchronized(DiskStorage.STREAM_CODEC).build());
+    /** The DNA data on a storage drive ({@code projectnublar:disk_storage}; the id is a save contract). */
+    public static final DeferredSupplier<DataComponentType<DriveData>> DISK_STORAGE = COMPONENTS.register("disk_storage",
+            () -> DataComponentType.<DriveData>builder()
+                    .persistent(DriveData.CODEC).networkSynchronized(DriveData.STREAM_CODEC).build());
 
     /** The embryo flag of a syringe, the 1.20.1 root {@code Embryo} boolean ({@code projectnublar:embryo}). */
     public static final DeferredSupplier<DataComponentType<Boolean>> EMBRYO = COMPONENTS.register("embryo",

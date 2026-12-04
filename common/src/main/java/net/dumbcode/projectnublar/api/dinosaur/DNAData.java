@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * fossil piece and quality, embryo flag, biome group, sample source and state.
  *
  * <p>Items carry it as the {@link DataComponentInit#DNA_DATA} component, saved through
- * {@link #CODEC}; a storage drive holds one per storage key in {@link DiskStorage}. Every key name
+ * {@link #CODEC}; a storage drive adds its DNA to the drive's {@link DriveData}. Every key name
  * below is a frozen save contract. The tropical-fish colours are not saved (as in 1.20.1), so they
  * take no part in {@link #equals}; the {@code version} read from a save takes no part either
  * (ruling P122). The syringe's embryo flag is a separate flag on the stack, not {@link #isEmbryo()}.

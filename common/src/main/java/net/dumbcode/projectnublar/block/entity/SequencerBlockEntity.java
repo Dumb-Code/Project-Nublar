@@ -6,7 +6,7 @@ import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
@@ -276,16 +276,10 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
         if (!storage.isEmpty() && !dnaInput.isEmpty() && DNADataItem.hasSampleData(dnaInput)
                 && ((emptyVialOutput.isEmpty() || emptyVialOutput.is(dnaInput.getItem()))
                         || emptyVialOutput.getCount() < VIAL_OUTPUT_STACK_LIMIT)) {
-            double currentPercent = 0;
             DNAData dnaData = DNAData.fromStack(dnaInput);
-            String storageName = dnaData.getStorageName();
             // read only: component values are shared between stack copies
-            DiskStorage drive = DiskStorage.fromStack(storage);
-            DNAData storedDna = drive.get(storageName);
-            if (storedDna != null) {
-                currentPercent = storedDna.getDnaPercentage();
-            }
-            if (currentPercent < 1) {
+            DriveData drive = DriveData.fromStack(storage);
+            if (drive.percentHundredths(dnaData.getStorageName()) < DriveData.FULL_HUNDREDTHS) {
                 sequencingTime++;
                 if (sequencingTime >= getTotalSequencingTime()) {
                     if (emptyVialOutput.isEmpty()) {
@@ -293,12 +287,7 @@ public class SequencerBlockEntity extends SyncingContainerBlockEntity
                     } else {
                         emptyVialOutput.grow(1);
                     }
-                    if (storedDna != null) {
-                        DNAData combinedDna = DNAData.combineDNA(storedDna, dnaData);
-                        drive.with(storageName, combinedDna).saveTo(storage);
-                    } else {
-                        drive.with(storageName, dnaData).saveTo(storage);
-                    }
+                    drive.withSample(dnaData).saveTo(storage);
 
                     dnaInput.shrink(1);
                     sequencingTime = 0;

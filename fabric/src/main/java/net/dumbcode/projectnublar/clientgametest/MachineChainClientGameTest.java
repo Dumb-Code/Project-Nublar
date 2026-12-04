@@ -6,7 +6,7 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
@@ -331,8 +331,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         if (output != expectedVials || !sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
                 .isEmpty()) {
             var drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
-            var sample = DiskStorage.fromStack(drive).get(storageName);
-            double percent = sample == null ? 0D : sample.getDnaPercentage() * FULL_GENOME_PERCENT;
+            double percent = DriveData.fromStack(drive).percent(storageName);
             throw new IllegalStateException("Sequencer did not finish " + expectedVials
                     + " DNA vials. Empty vials: " + output + ". Stored DNA: " + percent + "%");
         }
@@ -370,18 +369,19 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean hasFullGenome(ItemStack drive, String storageName) {
-        DNAData sample = DiskStorage.fromStack(drive).get(storageName);
-        return sample != null && sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
-                && sample.getDnaPercentage() >= 1D;
+        DriveData.Entry entry = DriveData.fromStack(drive).entry(storageName);
+        return entry != null && entry.entityType() == EntityInit.TYRANNOSAURUS_REX.get()
+                && entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
     }
 
     private static DinoData chooseSpecies(SequencerBlockEntity sequencer, String storageName) {
         ItemStack drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
         require(hasFullGenome(drive, storageName), "Sequencer drive never reached 100% T. rex DNA");
-        DNAData genome = DiskStorage.fromStack(drive).get(storageName);
+        DriveData.Entry genome = DriveData.fromStack(drive).entry(storageName);
         DinoData selection = new DinoData();
-        selection.setBaseDino(genome.getEntityType());
-        selection.addEntity(genome.getEntityInfo(), FULL_GENOME_PERCENT);
+        selection.setBaseDino(genome.entityType());
+        selection.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
+                FULL_GENOME_PERCENT);
         return selection;
     }
 

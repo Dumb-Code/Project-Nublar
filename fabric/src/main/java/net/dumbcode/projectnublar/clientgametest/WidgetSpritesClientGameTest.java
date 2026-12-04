@@ -5,7 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -120,13 +120,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static void rigGenome(SequencerBlockEntity machine) {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
         // A full hoglin sample unlocks Aggression. Eight distinct rows overflow the sample list.
-        DiskStorage storage = DiskStorage.EMPTY;
+        DriveData storage = DriveData.EMPTY;
         for (EntityType<?> type : List.of(rex, EntityTypes.HOGLIN, EntityTypes.COW, EntityTypes.PIG,
                 EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.RABBIT, EntityTypes.HORSE)) {
             DNAData sample = new DNAData();
             sample.setEntityType(type);
             sample.setDnaPercentage(1.0);
-            storage = storage.with(sample.getStorageName(), sample);
+            storage = storage.withSample(sample);
         }
         ItemStack drive = new ItemStack(ItemInit.SSD.get());
         storage.saveTo(drive);
