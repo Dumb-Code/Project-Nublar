@@ -57,7 +57,6 @@ public class ClientRegistrationHolder {
     public static void registerBlockEntityRenderers() {
         BlockEntityRenderers.register(BlockInit.FEEDER_BLOCK_ENTITY.get(), CarnivoreFeederRenderer::new);
         BlockEntityRenderers.register(BlockInit.PROCESSOR_BLOCK_ENTITY.get(), ProcessorRenderer::new);
-         BlockEntityRenderers.register(BlockInit.SEQUENCER_BLOCK_ENTITY.get(), SequencerRenderer::new);
          BlockEntityRenderers.register(BlockInit.EGG_PRINTER_BLOCK_ENTITY.get(), EggPrinterRenderer::new);
          BlockEntityRenderers.register(BlockInit.INCUBATOR_BLOCK_ENTITY.get(), IncubatorRenderer::new);
          BlockEntityRenderers.register(BlockInit.ELECTRIC_FENCE_POST_BLOCK_ENTITY.get(), ElectricFenceRenderer::new);

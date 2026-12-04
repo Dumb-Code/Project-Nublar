@@ -10,10 +10,12 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -66,6 +68,8 @@ public final class NeoForgeClientEvents {
         ClientRegistrationHolder.registerBlockEntityRenderers();
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
+        event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
+                SequencerRenderer::new);
     }
 
     /**

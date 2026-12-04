@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -20,6 +21,7 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -88,6 +90,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
+        BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
+                SequencerRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new));
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,

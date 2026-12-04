@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "animated=false": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true": {
+      "model": "projectnublar:block/sequencer_empty"
+    }
+  }
+}

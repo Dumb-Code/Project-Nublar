@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
@@ -50,8 +51,7 @@ public class ModLangProvider extends LanguageProvider {
     protected static final Map<String, String> REPLACE_LIST = ImmutableMap.of(
             "tnt", "TNT",
             "sus", "",
-            "incubator", "Incubator Base",
-            "sequencer", "Sequencer Base"
+            "incubator", "Incubator Base"
     );
 
     /**
@@ -155,12 +155,10 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.INCUBATOR_ARM,
                 ItemInit.INCUBATOR_LID,
                 ItemInit.INCUBATOR_NEST,
-                ItemInit.SEQUENCER_COMPUTER,
-                ItemInit.SEQUENCER_DOOR,
-                ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addMachineFramework();
+        addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
     }
 
@@ -234,6 +232,23 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /**
+     * The Sequencer's framework texts: its four part items, its creative pair and its two task
+     * names. Its master and part blocks are named with the other blocks
+     * ({@code Sequencer}, {@code Sequencer Part}).
+     */
+    private void addSequencer() {
+        MachineRegistration<?> sequencer = BlockInit.SEQUENCER;
+        addItem(sequencer.partItems().get(SequencerMachine.BASE), "Sequencer Base");
+        addItem(sequencer.partItems().get(SequencerMachine.DOOR), "Sequencer Door");
+        addItem(sequencer.partItems().get(SequencerMachine.COMPUTER), "Sequencer Computer");
+        addItem(sequencer.partItems().get(SequencerMachine.MONITOR), "Sequencer Monitor");
+        addItem(sequencer.assembledItem(), "Sequencer (Assembled)");
+        addItem(sequencer.maxUpgradedItem(), "Sequencer (Max Upgraded)");
+        add(SequencerMachine.SEQUENCE_TASK_KEY, "Sequence");
+        add(SequencerMachine.SYNTHESIS_TASK_KEY, "Synthesis");
     }
 
     /**

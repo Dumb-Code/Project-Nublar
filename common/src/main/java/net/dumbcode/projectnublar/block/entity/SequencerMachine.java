@@ -1,0 +1,402 @@
+package net.dumbcode.projectnublar.block.entity;
+
+import java.util.List;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.item.DiskStorageItem;
+import net.dumbcode.projectnublar.item.SyringeItem;
+import net.dumbcode.projectnublar.item.TestTubeItem;
+import net.dumbcode.projectnublar.item.api.DNADataItem;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.UpgradeSlot;
+import net.dumbcode.projectnublar.machine.layout.MachineLayout;
+import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.machine.layout.SlotRole;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.TagInit;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * The Sequencer on the shared machine framework (F1.4): 2 rows, 2 columns and 2 deep, with four
+ * parts in placing order ({@code base}, then {@code door} and {@code computer} in either order,
+ * then {@code monitor}), 11 slots, a 1,000 FE buffer and two tasks (sequencing, then synthesis).
+ *
+ * <p>The slots keep the indexes of the Sequencer before the framework (0 to 8); 9 and 10 are the
+ * chip and the tank upgrade slots. Every slot sits at {@link #POPUP_SLOT_X}, {@link #POPUP_SLOT_Y}:
+ * the old screen shows one slot at a time there, in its pop-up, above the player inventory at
+ * {@link #INVENTORY_X}, {@link #INVENTORY_Y}. The drive, the DNA input and the four ingredient
+ * slots let a hopper put items in; the leftover slot and the synthesis output let a hopper take
+ * items out.
+ *
+ * <p>The part shapes, in master-local space for a machine that faces north: the base is the body
+ * column of the old Sequencer shape ({@code ModShapes.SEQUENCER_NORTH}, column 1, behind the door);
+ * the door, the computer and the monitor are the boxes of their model bones in the same shape. The
+ * body stands in column 1, the computer and the monitor in the master's column.
+ *
+ * <p>This class lives in {@code block.entity}, not in a package of its own: every class that it
+ * names is in a package that {@code block.entity} already depends on, so it closes no new package
+ * cycle ({@code ArchitectureTest}).
+ *
+ * <p>The linked-machine tab sprites are the builder's default for the name, {@code
+ * projectnublar:machine/tab_sequencer_active} and {@code _inactive} (F1.10).
+ *
+ * <p>Nothing here touches a registry when the class loads, so unit tests can read the definition.
+ */
+public final class SequencerMachine {
+    /** The machine's name and block id. */
+    public static final String NAME = "sequencer";
+
+    /** The index of the {@code base} part. */
+    public static final int BASE = 0;
+
+    /** The index of the {@code door} part. */
+    public static final int DOOR = 1;
+
+    /** The index of the {@code computer} part. */
+    public static final int COMPUTER = 2;
+
+    /** The index of the {@code monitor} part. */
+    public static final int MONITOR = 3;
+
+    /** The drive slot: a Hard Drive or an SSD. */
+    public static final int SLOT_STORAGE = 0;
+
+    /** The DNA input slot: a test tube or a syringe with DNA data. */
+    public static final int SLOT_DNA_INPUT = 1;
+
+    /** The leftover slot: the empty tube or syringe of a sequenced sample. */
+    public static final int SLOT_EMPTY_VIAL_OUTPUT = 2;
+
+    /** The water slot: a water bucket. */
+    public static final int SLOT_WATER = 3;
+
+    /** The bone matter slot. */
+    public static final int SLOT_BONE_MATTER = 4;
+
+    /** The sugar slot. */
+    public static final int SLOT_SUGAR = 5;
+
+    /** The plant matter slot. */
+    public static final int SLOT_PLANT_MATTER = 6;
+
+    /** The empty test tube slot of synthesis. */
+    public static final int SLOT_EMPTY_TUBE_INPUT = 7;
+
+    /** The synthesis output slot: the test tube with the edited DNA. */
+    public static final int SLOT_DNA_TEST_TUBE_OUTPUT = 8;
+
+    /** The computer chip upgrade slot. */
+    public static final int SLOT_CHIP = 9;
+
+    /** The tank upgrade slot. */
+    public static final int SLOT_TANK = 10;
+
+    /** The number of machine slots. */
+    public static final int SLOT_COUNT = 11;
+
+    /** The index of the chip slot in the definition's upgrade slots, for {@code tier}. */
+    public static final int CHIP_UPGRADE = 0;
+
+    /** The index of the tank slot in the definition's upgrade slots, for {@code tier}. */
+    public static final int TANK_UPGRADE = 1;
+
+    /** The index of the sequencing task in {@code tasks()}. */
+    public static final int SEQUENCE_TASK = 0;
+
+    /** The index of the synthesis task in {@code tasks()}. */
+    public static final int SYNTHESIS_TASK = 1;
+
+    /** The language key of the sequencing task's name. */
+    public static final String SEQUENCE_TASK_KEY = "task.projectnublar.sequencer.sequence";
+
+    /** The language key of the synthesis task's name. */
+    public static final String SYNTHESIS_TASK_KEY = "task.projectnublar.sequencer.synthesis";
+
+    /** The energy buffer in FE (decision 9: the Sequencer keeps its 1,000 FE). */
+    public static final int ENERGY_CAPACITY_FE = 1_000;
+
+    /** The left edge of the old screen's pop-up slot, where every machine slot sits. */
+    public static final int POPUP_SLOT_X = 167;
+
+    /** The top edge of the old screen's pop-up slot. */
+    public static final int POPUP_SLOT_Y = 61;
+
+    /** The left edge of the player inventory in the old screen's pop-up. */
+    public static final int INVENTORY_X = 95;
+
+    /** The top edge of the player inventory in the old screen's pop-up. */
+    public static final int INVENTORY_Y = 85;
+
+    /** The old screen's width in GUI pixels. */
+    public static final int SCREEN_WIDTH = 351;
+
+    /** The old screen's height in GUI pixels. */
+    public static final int SCREEN_HEIGHT = 199;
+
+    /**
+     * The items of each ingredient slot that the rig puts in, a fixture value: the stack of the
+     * Sequencer GameTests, which fills each ingredient level of a machine with no tank.
+     */
+    public static final int RIG_INGREDIENT_COUNT = 16;
+
+    /** The fossil quality whose DNA yield the rig's sample has. */
+    private static final String RIG_SAMPLE_QUALITY = "pristine";
+
+    /** The share of the species that the rig chooses on the Edit tab, in percent. */
+    private static final double RIG_BASE_PERCENTAGE = 100.0;
+
+    /** The share of a whole genome in a percent value. */
+    private static final double PERCENT = 100.0;
+
+    /** The chip upgrade slot, on layout entry {@link #SLOT_CHIP}. */
+    public static final UpgradeSlot CHIP_SLOT =
+            new UpgradeSlot("chip", SLOT_CHIP, UpgradeKind.CHIP);
+
+    /** The tank upgrade slot, on layout entry {@link #SLOT_TANK}. */
+    public static final UpgradeSlot TANK_SLOT =
+            new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
+
+    /**
+     * The body boxes of the old Sequencer shape, in blocks, as {minX, minY, minZ, maxX, maxY,
+     * maxZ}: the frame, the shelves, the tube rack and the cables of column 1.
+     */
+    private static final double[][] BASE_BOXES = {
+        {-0.9375, 0.4375, 1.125, -0.0625, 0.875, 1.6875},
+        {-0.6703125, 1.471875, 0.671875, -0.6390625, 1.528125, 0.703125},
+        {-0.7953125, 1.221875, 0.671875, -0.7640625, 1.278125, 0.703125},
+        {-0.7953125, 1.471875, 0.671875, -0.7640625, 1.528125, 0.703125},
+        {-0.5453125, 0.971875, 0.671875, -0.5140625, 1.028125, 0.703125},
+        {-1.0, 0.4375, 0.375, -0.9375, 1.625, 1.6875},
+        {-0.0625, 0.4375, 0.375, 0.0, 1.625, 1.6875},
+        {-1.0, 1.625, 0.375, 0.0, 1.6875, 1.75},
+        {-1.0, 0.0, 0.375, 0.0, 0.4375, 1.75},
+        {-1.0, 0.4375, 1.6875, 0.0, 1.625, 1.75},
+        {-0.75, 0.4375, 0.5, -0.25, 0.625, 1.0},
+        {-0.34375, 0.53125, 0.53125, -0.28125, 0.78125, 0.59375},
+        {-0.46875, 0.53125, 0.53125, -0.40625, 0.78125, 0.59375},
+        {-0.59375, 0.53125, 0.53125, -0.53125, 0.78125, 0.59375},
+        {-0.71875, 0.53125, 0.53125, -0.65625, 0.78125, 0.59375},
+        {-0.71875, 0.53125, 0.65625, -0.65625, 0.78125, 0.71875},
+        {-0.59375, 0.53125, 0.65625, -0.53125, 0.78125, 0.71875},
+        {-0.46875, 0.53125, 0.65625, -0.40625, 0.78125, 0.71875},
+        {-0.34375, 0.53125, 0.65625, -0.28125, 0.78125, 0.71875},
+        {-0.71875, 0.53125, 0.78125, -0.65625, 0.78125, 0.84375},
+        {-0.59375, 0.53125, 0.78125, -0.53125, 0.78125, 0.84375},
+        {-0.46875, 0.53125, 0.78125, -0.40625, 0.78125, 0.84375},
+        {-0.34375, 0.53125, 0.78125, -0.28125, 0.78125, 0.84375},
+        {-0.71875, 0.53125, 0.90625, -0.65625, 0.78125, 0.96875},
+        {-0.59375, 0.53125, 0.90625, -0.53125, 0.78125, 0.96875},
+        {-0.46875, 0.53125, 0.90625, -0.40625, 0.78125, 0.96875},
+        {-0.34375, 0.53125, 0.90625, -0.28125, 0.78125, 0.96875},
+        {-0.9375, 1.375, 0.6875, -0.0625, 1.5625, 1.6875},
+        {-0.9375, 1.125, 0.6875, -0.0625, 1.3125, 1.6875},
+        {-0.67734375, 1.45625, 0.484375, -0.63359375, 1.54375, 0.671875},
+        {-0.80234375, 1.20625, 0.484375, -0.75859375, 1.29375, 0.671875},
+        {-0.80234375, 1.45625, 0.484375, -0.75859375, 1.54375, 0.671875},
+        {-0.55234375, 0.95625, 0.484375, -0.50859375, 1.04375, 0.671875},
+        {-0.9375, 0.875, 0.6875, -0.0625, 1.0625, 1.6875},
+    };
+
+    /** The door boxes of the old Sequencer shape: the door and its handle. */
+    private static final double[][] DOOR_BOXES = {
+        {-1.0, 0.0, 0.25, 0.0, 1.6875, 0.375},
+        {-0.125, 0.625, 0.1875, -0.0625, 0.9375, 0.25},
+    };
+
+    /** The computer boxes of the old Sequencer shape: the desk, the keyboard and the stand. */
+    private static final double[][] COMPUTER_BOXES = {
+        {0.0, 0.625, 0.5, 0.8125, 0.75, 1.75},
+        {0.8125, 0.625, 0.4984375, 1.0375, 0.75, 1.7515625},
+        {0.0, 0.0, 0.5, 1.0, 0.625, 1.75},
+        {0.875, 0.1875, 0.25, 0.9375, 0.375, 0.5},
+        {0.875, 0.375, 0.2484375, 0.9375, 0.4640625, 0.5015625},
+        {0.875, 0.0984375, 0.2484375, 0.9375, 0.1875, 0.5015625},
+        {0.0, 0.125, 0.25, 0.875, 0.4375, 0.5},
+        {0.25, 0.375, 0.1875, 0.8125, 0.4375, 0.5},
+        {-0.0625, 0.90625, 0.625, 0.0625, 1.59375, 0.75},
+    };
+
+    /** The monitor box of the old Sequencer shape. */
+    private static final double[][] MONITOR_BOXES = {
+        {0.0, 0.9375, 0.6546875, 1.0, 1.5625, 0.7171875},
+    };
+
+    /**
+     * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
+     * only its own kind of upgrade. The ingredient slots take what the intake uses: water buckets
+     * and the {@code projectnublar:bone_matter}, {@code sugar} and {@code plant_matter} tags.
+     */
+    public static final MachineLayout LAYOUT =
+            MachineLayout.builder(NAME)
+                    .size(SCREEN_WIDTH, SCREEN_HEIGHT)
+                    .inventoryAt(INVENTORY_X, INVENTORY_Y)
+                    .slot(
+                            insertSlot(
+                                    SLOT_STORAGE,
+                                    SlotRole.STORAGE,
+                                    stack -> stack.getItem() instanceof DiskStorageItem))
+                    .slot(insertSlot(SLOT_DNA_INPUT, SlotRole.INPUT, SequencerMachine::isSample))
+                    .slot(extractSlot(SLOT_EMPTY_VIAL_OUTPUT, SlotRole.OUTPUT))
+                    .slot(
+                            insertSlot(
+                                    SLOT_WATER,
+                                    SlotRole.FLUID,
+                                    stack -> stack.is(Items.WATER_BUCKET)))
+                    .slot(
+                            insertSlot(
+                                    SLOT_BONE_MATTER,
+                                    SlotRole.INPUT,
+                                    stack -> stack.is(TagInit.BONE_MATTER)))
+                    .slot(insertSlot(SLOT_SUGAR, SlotRole.INPUT, stack -> stack.is(TagInit.SUGAR)))
+                    .slot(
+                            insertSlot(
+                                    SLOT_PLANT_MATTER,
+                                    SlotRole.INPUT,
+                                    stack -> stack.is(TagInit.PLANT_MATTER)))
+                    .slot(
+                            insertSlot(
+                                    SLOT_EMPTY_TUBE_INPUT,
+                                    SlotRole.INPUT,
+                                    stack -> stack.getItem() instanceof TestTubeItem))
+                    .slot(extractSlot(SLOT_DNA_TEST_TUBE_OUTPUT, SlotRole.RESULT))
+                    .slot(upgradeSlot(CHIP_SLOT))
+                    .slot(upgradeSlot(TANK_SLOT))
+                    .build();
+
+    /** The Sequencer's definition. */
+    public static final MachineDefinition DEFINITION =
+            MachineDefinition.builder(NAME)
+                    .rows(2)
+                    .columns(2)
+                    .depth(2)
+                    .part(new MachinePart("base", "Sequencer", 0, union(BASE_BOXES)))
+                    .part(new MachinePart("door", "Door", 1 << BASE, union(DOOR_BOXES)))
+                    .part(new MachinePart("computer", "computer", 1 << BASE, union(COMPUTER_BOXES)))
+                    .part(
+                            new MachinePart(
+                                    "monitor",
+                                    "monitor_primary",
+                                    1 << COMPUTER,
+                                    union(MONITOR_BOXES)))
+                    .layout(LAYOUT)
+                    .upgrade(CHIP_SLOT)
+                    .upgrade(TANK_SLOT)
+                    .energyCapacityFe(ENERGY_CAPACITY_FE)
+                    .raisedIssues(
+                            (1 << MachineIssue.NO_POWER.bit())
+                                    | (1 << MachineIssue.NO_INPUT.bit())
+                                    | (1 << MachineIssue.OUTPUT_FULL.bit()))
+                    .tasks(2)
+                    .rig(SequencerMachine::rig)
+                    .bestUpgrades(
+                            List.of(
+                                    () -> ItemInit.DIAMOND_COMPUTER_CHIP.get(),
+                                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get()))
+                    .build();
+
+    private SequencerMachine() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
+     * with sample data.
+     *
+     * @param stack the stack to test
+     * @return true for a sample
+     */
+    public static boolean isSample(ItemStack stack) {
+        return (stack.getItem() instanceof TestTubeItem || stack.getItem() instanceof SyringeItem)
+                && DNADataItem.hasSampleData(stack);
+    }
+
+    /**
+     * Returns the rig's sample: one test tube of Tyrannosaurus DNA at the DNA yield of a pristine
+     * fossil ({@code fossils.qualities.pristine.dna_yield}).
+     *
+     * @return a new stack
+     */
+    public static ItemStack rigSample() {
+        NublarConfig.QualityWeights pristine = NublarConfig.getQuality(RIG_SAMPLE_QUALITY);
+        DNAData dna = new DNAData();
+        dna.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
+        dna.setDnaPercentage(pristine == null ? 0.0 : pristine.yieldPercent() / PERCENT);
+        ItemStack sample = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        dna.saveTo(sample);
+        return sample;
+    }
+
+    /**
+     * The rig ({@code /projectnublar machine rig sequencer}): a Hard Drive, the rig's sample
+     * ({@link #rigSample}), the synthesis inputs (a water bucket, {@link #RIG_INGREDIENT_COUNT}
+     * bone meal, sugar and oak leaves, one empty test tube) and a full buffer. The Edit tab's
+     * choice becomes the sample's species at 100 %, as a player picks it before Begin.
+     */
+    private static void rig(MachineBlockEntity machine) {
+        if (machine instanceof SequencerBlockEntity sequencer) {
+            DinoData choice = new DinoData();
+            choice.setBaseDino(EntityInit.TYRANNOSAURUS_REX.get());
+            choice.setBasePercentage(RIG_BASE_PERCENTAGE);
+            sequencer.setDinoData(choice);
+        }
+        machine.setItem(SLOT_STORAGE, new ItemStack(ItemInit.HARD_DRIVE.get()));
+        machine.setItem(SLOT_DNA_INPUT, rigSample());
+        machine.setItem(SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        machine.setItem(SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, RIG_INGREDIENT_COUNT));
+        machine.setItem(SLOT_SUGAR, new ItemStack(Items.SUGAR, RIG_INGREDIENT_COUNT));
+        machine.setItem(SLOT_PLANT_MATTER, new ItemStack(Items.OAK_LEAVES, RIG_INGREDIENT_COUNT));
+        machine.setItem(SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        machine.getEnergyStorage().setEnergy(ENERGY_CAPACITY_FE);
+    }
+
+    /** Returns a slot that a hopper may fill on every face. */
+    private static SlotEntry insertSlot(int index, SlotRole role, Predicate<ItemStack> accepts) {
+        return new SlotEntry(
+                index, POPUP_SLOT_X, POPUP_SLOT_Y, role, accepts, true, false, SlotEntry.ALL_SIDES);
+    }
+
+    /** Returns a slot that a hopper may empty on every face; nothing goes in. */
+    private static SlotEntry extractSlot(int index, SlotRole role) {
+        return new SlotEntry(
+                index,
+                POPUP_SLOT_X,
+                POPUP_SLOT_Y,
+                role,
+                stack -> false,
+                false,
+                true,
+                SlotEntry.ALL_SIDES);
+    }
+
+    /** Returns the slot of an upgrade, which only a player fills. */
+    private static SlotEntry upgradeSlot(UpgradeSlot upgrade) {
+        return new SlotEntry(
+                upgrade.slot(),
+                POPUP_SLOT_X,
+                POPUP_SLOT_Y,
+                SlotRole.ENVIRONMENT,
+                upgrade::accepts,
+                false,
+                false,
+                SlotEntry.ALL_SIDES);
+    }
+
+    /** Returns the union of the boxes, each {minX, minY, minZ, maxX, maxY, maxZ} in blocks. */
+    private static VoxelShape union(double[][] boxes) {
+        VoxelShape shape = Shapes.empty();
+        for (double[] box : boxes) {
+            shape = Shapes.or(shape, Shapes.box(box[0], box[1], box[2], box[3], box[4], box[5]));
+        }
+        return shape;
+    }
+}

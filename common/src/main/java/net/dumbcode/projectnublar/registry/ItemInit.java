@@ -92,9 +92,6 @@ public class ItemInit {
 
     public static final DeferredSupplier<Item> SYRINGE =
             ITEMS.register("syringe", () -> new SyringeItem(getItemProperties("syringe")));
-    public static final DeferredSupplier<Item> SEQUENCER_DOOR = registerSingleItem("sequencer_door");
-    public static final DeferredSupplier<Item> SEQUENCER_SCREEN = registerSingleItem("sequencer_monitor");
-    public static final DeferredSupplier<Item> SEQUENCER_COMPUTER = registerSingleItem("sequencer_computer");
 
     public static final DeferredSupplier<Item> CRACKED_ARTIFICIAL_EGG =
             ITEMS.register("cracked_artificial_egg",

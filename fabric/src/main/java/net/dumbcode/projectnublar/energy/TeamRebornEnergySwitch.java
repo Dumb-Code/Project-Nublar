@@ -27,8 +27,8 @@ import team.reborn.energy.api.EnergyStorage;
  *
  * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
  * Nublar storage block to other mods. Balm finds the storage through the block entity, and of a
- * machine (Processor, Sequencer, Egg Printer, Incubator) only the core block has one, so this class
- * gives the four machine blocks a provider of their own: at a non-core block it answers with the
+ * machine (Processor, Egg Printer, Incubator) only the core block has one, so this class
+ * gives the three machine blocks a provider of their own: at a non-core block it answers with the
  * lookup at the machine's core, so a cable that touches any face of a machine reaches the core's
  * storage through Balm's fallback, the single source of that storage. At the core it returns null
  * and Balm's fallback answers, as before.
@@ -37,7 +37,7 @@ import team.reborn.energy.api.EnergyStorage;
  * while the key is {@code true}: each of its cells has a block entity that hands out the master's
  * storage, so Balm's fallback answers at every cell.
  *
- * <p>When the key is {@code false}, every block of the four machines, the other three Nublar
+ * <p>When the key is {@code false}, every block of the three machines, the other three Nublar
  * storage block entities, and the master and part block entities of every framework machine
  * ({@code MachineDefinitions.all()}) get an explicit {@code EnergyStorage.SIDED} provider that
  * returns {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the
@@ -82,7 +82,6 @@ public final class TeamRebornEnergySwitch {
         bridgeEnabled = NublarConfig.teamRebornEnergyBridge();
         Block[] machines = {
                 BlockInit.PROCESSOR.get(),
-                BlockInit.SEQUENCER.get(),
                 BlockInit.EGG_PRINTER.get(),
                 BlockInit.INCUBATOR.get()
         };

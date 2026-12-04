@@ -9,13 +9,14 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.widget.*;
-import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.widget.*;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
+import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -113,22 +114,14 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         for (int i = 0; i < this.ringModifiers.length; i++) {
             this.ringModifiers[i] = random.nextFloat() * 0.5F + 0.25F;
         }
-        processorMenu.storageSlot.setActive(false);
-        processorMenu.dnaInputSlot.setActive(false);
-        processorMenu.emptyVialOutputSlot.setActive(false);
-        processorMenu.waterInputSlot.setActive(false);
+        // The menu starts with every machine and inventory slot off; only the Sequence tab's
+        // display slots show at first.
         processorMenu.waterInputDisplaySlot.setActive(false);
-        processorMenu.boneMatterInputSlot.setActive(false);
         processorMenu.boneMatterInputDisplaySlot.setActive(false);
-        processorMenu.sugarInputSlot.setActive(false);
         processorMenu.sugarInputDisplaySlot.setActive(false);
-        processorMenu.plantMatterInputSlot.setActive(false);
         processorMenu.plantMatterInputDisplaySlot.setActive(false);
-        processorMenu.emptyVialInputSlot.setActive(false);
         processorMenu.emptyVialInputDisplaySlot.setActive(false);
-        processorMenu.dnaTestTubeOutputSlot.setActive(false);
         processorMenu.dnaTestTubeOutputDisplaySlot.setActive(false);
-        processorMenu.inventorySlots.forEach(slot -> slot.setActive(false));
     }
 
 
@@ -352,16 +345,16 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         double mouseY = event.y();
         if (showInventory()) {
             if (mouseX < leftPos + 87 || mouseX > leftPos + imageWidth - 87 || mouseY < topPos + 31 || mouseY > topPos + imageHeight - 31) {
-                this.menu.inventorySlots.forEach(slot -> slot.setActive(false));
-                this.menu.storageSlot.setActive(false);
-                this.menu.dnaInputSlot.setActive(false);
-                this.menu.emptyVialOutputSlot.setActive(false);
-                this.menu.waterInputSlot.setActive(false);
-                this.menu.boneMatterInputSlot.setActive(false);
-                this.menu.sugarInputSlot.setActive(false);
-                this.menu.plantMatterInputSlot.setActive(false);
-                this.menu.emptyVialInputSlot.setActive(false);
-                this.menu.dnaTestTubeOutputSlot.setActive(false);
+                this.menu.inventorySlots.forEach(slot -> this.menu.setActive(slot, false));
+                this.menu.setActive(this.menu.storageSlot, false);
+                this.menu.setActive(this.menu.dnaInputSlot, false);
+                this.menu.setActive(this.menu.emptyVialOutputSlot, false);
+                this.menu.setActive(this.menu.waterInputSlot, false);
+                this.menu.setActive(this.menu.boneMatterInputSlot, false);
+                this.menu.setActive(this.menu.sugarInputSlot, false);
+                this.menu.setActive(this.menu.plantMatterInputSlot, false);
+                this.menu.setActive(this.menu.emptyVialInputSlot, false);
+                this.menu.setActive(this.menu.dnaTestTubeOutputSlot, false);
                 if (currentTab == TAB_SEQUENCE) {
                     enableSequenceScreen();
                 }
@@ -535,12 +528,13 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         super.slotClicked(clickedSlot, slotId, mouseButton, clickType);
     }
 
-    private void toggleSlotExclusive(ToggleSlot toggled, ToggleSlot... others) {
-        toggled.toggleActive();
-        for (ToggleSlot other : others) {
-            other.setActive(false);
+    private void toggleSlotExclusive(Slot toggled, Slot... others) {
+        SequencerMenu sequencerMenu = getMenu();
+        sequencerMenu.setActive(toggled, !toggled.isActive());
+        for (Slot other : others) {
+            sequencerMenu.setActive(other, false);
         }
-        getMenu().inventorySlots.forEach(slot -> slot.setActive(toggled.isActive()));
+        sequencerMenu.inventorySlots.forEach(slot -> sequencerMenu.setActive(slot, toggled.isActive()));
         this.children().forEach(child -> ((AbstractWidget) child).active = !toggled.isActive());
     }
 
@@ -554,7 +548,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         isolatedTextScrollBox.setText(List.of());
         listWidget.getButtons().forEach(b -> ((SequenceDataDisplayWidget) b).selected = false);
         textScrollBox.setText(List.of());
-        menu.slots.forEach(slot -> ((ToggleSlot) slot).setActive(false));
+        menu.slots.forEach(slot -> menu.setActive(slot, false));
         selectedDino = null;
     }
 
@@ -931,10 +925,19 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x, y, 351, 128, Mth.floor(98 * percent), 8, 479, 199);
     }
 
+    /**
+     * Sends the Edit tab's data to this Sequencer on the server ({@link UpdateEditInfoPacket}).
+     *
+     * @param data the Edit tab's data
+     */
+    public void sendUpdate(DinoData data) {
+        Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (currentTab == TAB_EDIT) {
-            this.menu.sendUpdate(dinoData);
+            sendUpdate(dinoData);
         }
         return super.mouseReleased(event);
     }

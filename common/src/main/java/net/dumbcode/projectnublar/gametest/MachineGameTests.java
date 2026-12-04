@@ -14,9 +14,11 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -46,58 +48,51 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * GameTests for the machines: the Sequencer's synthesis start ("Begin"), the energy that reaches
- * it from a creative generator, and the machine chain from a fossil to an incubated egg; plus one
- * check of the data load condition of the feature switch. The
- * Sequencer is a 2 x 2 x 2 multiblock, and only its core block (rows, columns and depth all 0) has
- * the block entity that stores energy; the first two tests put the generator against that core
- * block, and {@code generatoronpartfillseachmachine} checks that a generator and the loader energy
- * lookup reach it from one non-core block of each machine (its far corner); on Fabric it checks
- * the lookup only while {@code power.team_reborn_energy_bridge} is on. Every test uses the
- * herd arena template ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except
- * {@code machinechainsmoke}, which runs in its own {@code projectnublar:machinechainsmoke}
- * environment. {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes
- * their test instances. Run one test with {@code /test run projectnublar:<name>}, where the name
- * is the method name in lower case:
+ * GameTests for the machines: the machine chain from a fossil to an incubated egg, the energy that
+ * reaches the multiblock machines of before the framework from a creative generator, and one check
+ * of the data load condition of the feature switch. Such a machine has the block entity that
+ * stores energy only at its core block (rows, columns and depth all 0);
+ * {@code generatoronpartfillseachmachine} checks that a generator and the loader energy lookup
+ * reach it from one non-core block of each machine (its far corner); on Fabric it checks the
+ * lookup only while {@code power.team_reborn_energy_bridge} is on. The Sequencer is a machine of
+ * the framework: its own tests are in {@code SequencerGameTests}, and the chain places it through
+ * {@code SequencerGameTests.placeAssembled}. Every test uses the herd arena template
+ * ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except {@code machinechainsmoke},
+ * which runs in its own {@code projectnublar:machinechainsmoke} environment.
+ * {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
+ * instances. Run one test with {@code /test run projectnublar:<name>}, where the name is the
+ * method name in lower case:
  * <ul>
- * <li>{@code sequencersynthstartswithgeneratoroncore}: generator against the core, all inputs filled;
- * synthesis must start.</li>
- * <li>{@code sequencercorereceivesenergy}: generator against the core, no inputs; the core must store more
- * than the 32 FE a synthesis tick needs.</li>
  * <li>{@code machinechainsmoke}: a first stage runs the framework's test machine with turbo on;
  * then fossils go through the Processor, Sequencer and Incubator to an incubated egg.</li>
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
- * four machines; each machine must fill up.</li>
+ * three machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
  * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * </ul>
- * The Sequencer tests and {@code machinechainsmoke} log their readings with the prefix
- * {@code [machinetest]}; {@code generatoronpartfillseachmachine} puts its readings in its failure
- * message.
+ * {@code machinechainsmoke} logs its readings with the prefix {@code [machinetest]};
+ * {@code generatoronpartfillseachmachine} puts its readings in its failure message.
  */
 public final class MachineGameTests {
 
     /** First layer above the arena floor (see {@code HerdGameTests.FLOOR_Y}): template y=0 is relative y=0. */
     private static final int FLOOR_Y = 1;
-    /** Core block of the Sequencer. With FACING north the parts extend west (columns), south (depth) and up (rows). */
+    /**
+     * Master cell of the chain test's Sequencer. Facing north, its cells extend west (columns),
+     * south (depth) and up (rows).
+     */
     private static final BlockPos CORE = new BlockPos(10, FLOOR_Y, 10);
-    /** East of the core: touches the core only. */
-    private static final BlockPos GENERATOR_ON_CORE = CORE.east();
     /** Core of the chain test's Processor (3 x 2 x 2), clear of the Sequencer at {@link #CORE}. */
     private static final BlockPos PROCESSOR_CORE = new BlockPos(5, FLOOR_Y, 4);
     /** Core of the chain test's Incubator (2 x 2 x 1), clear of the other two machines. */
     private static final BlockPos INCUBATOR_CORE = new BlockPos(17, FLOOR_Y, 4);
-    private static final int SETTLE_TICKS = 40;
     /** The platform name of Fabric ({@code IPlatformHelper.getPlatformName}). */
     private static final String FABRIC = "Fabric";
-    private static final int AFTER_TOGGLE_TICKS = 5;
-    private static final String[] LEVEL_FIELDS = {"waterLevel", "boneMatterLevel", "sugarLevel", "plantMatterLevel"};
     /**
      * Fossils the chain needs for a full genome. A PRISTINE fossil yields 30 % DNA
      * ({@code NublarConfig} quality {@code pristine}, {@code dna_yield} 30). The diamond filter has
@@ -117,50 +112,18 @@ public final class MachineGameTests {
     /** The loot table probe of {@link #loadConditionFollowsFeatureSwitch}; it names breeding. */
     private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
             Constants.modLoc("gametest/feature_on_probe");
-    /** The four machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. */
+    /**
+     * The three machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
+     * Sequencer's case is {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
+     */
     private static final List<Supplier<Block>> MACHINES = List.of(BlockInit.PROCESSOR,
-            BlockInit.SEQUENCER, BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
+            BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
     /** Core of the first machine of {@link #generatorOnPartFillsEachMachine}. */
     private static final BlockPos FIRST_MACHINE_CORE = new BlockPos(4, FLOOR_Y, 4);
     /** East step between two cores: 2 machine columns and a gap, so no generator touches two. */
     private static final int MACHINE_SPACING = 6;
 
     private MachineGameTests() {
-    }
-
-    /**
-     * Generator against the core block, all synthesis inputs filled: Begin starts synthesis.
-     */
-    public static void sequencerSynthStartsWithGeneratorOnCore(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = placeSequencer(helper, GENERATOR_ON_CORE);
-        fillSynthInputs(sequencer);
-        String[] before = new String[1];
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            before[0] = readings(sequencer);
-            Constants.LOG.info("[machinetest] onCore before toggle: {}", before[0]);
-            sequencer.toggleSynth();
-        });
-        helper.runAfterDelay(SETTLE_TICKS + AFTER_TOGGLE_TICKS, () -> {
-            String after = readings(sequencer);
-            Constants.LOG.info("[machinetest] onCore {} ticks after toggle: {}", AFTER_TOGGLE_TICKS, after);
-            helper.succeedIf(() -> helper.assertTrue(sequencer.isSynthesizing(),
-                    "synthesis did not start with the generator on the core; before toggle: " + before[0]
-                            + "; after: " + after));
-        });
-    }
-
-    /**
-     * Generator against the core block, no inputs: the core stores more than one synthesis tick of energy.
-     */
-    public static void sequencerCoreReceivesEnergy(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = placeSequencer(helper, GENERATOR_ON_CORE);
-        helper.runAfterDelay(SETTLE_TICKS, () -> {
-            String now = readings(sequencer);
-            Constants.LOG.info("[machinetest] coreEnergy after {} ticks: {}", SETTLE_TICKS, now);
-            long stored = sequencer.getEnergyStorage().getEnergy();
-            helper.succeedIf(() -> helper.assertTrue(stored > sequencer.calculateEnergyConsumption(),
-                    "the core stored only " + stored + " FE; " + now));
-        });
     }
 
     /**
@@ -344,8 +307,7 @@ public final class MachineGameTests {
     private static void fossilToEggChain(GameTestHelper helper) {
         ProcessorBlockEntity processor = placeMachine(helper, BlockInit.PROCESSOR.get(), PROCESSOR_CORE,
                 ProcessorBlockEntity.class);
-        SequencerBlockEntity sequencer = placeMachine(helper, BlockInit.SEQUENCER.get(), CORE,
-                SequencerBlockEntity.class);
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, CORE);
         IncubatorBlockEntity incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
                 IncubatorBlockEntity.class);
         for (BlockPos core : List.of(PROCESSOR_CORE, CORE, INCUBATOR_CORE)) {
@@ -353,8 +315,9 @@ public final class MachineGameTests {
         }
         DNAData fossilDna = pristineFossilDna();
         loadProcessor(processor, fossilDna);
-        sequencer.setItem(SequencerBlockEntity.SLOT_STORAGE, new ItemStack(ItemInit.DEV_SSD.get()));
-        sequencer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, new ItemStack(ItemInit.DEV_SSD.get()));
+        sequencer.setItem(SequencerMachine.SLOT_CHIP,
+                new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         fillSynthInputs(sequencer);
         incubator.setItem(IncubatorBlockEntity.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
@@ -399,7 +362,7 @@ public final class MachineGameTests {
 
     /** Moves the first DNA tube stack from the Processor's output into the Sequencer's empty DNA input. */
     private static void moveDnaTube(ProcessorBlockEntity processor, SequencerBlockEntity sequencer) {
-        if (!sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT).isEmpty()) {
+        if (!sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty()) {
             return;
         }
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
@@ -408,7 +371,7 @@ public final class MachineGameTests {
                 ItemStack tubes = processor.removeItem(slot, processor.getItem(slot).getCount());
                 Constants.LOG.info("[machinetest] chain: {} moved to the sequencer, {}", tubes,
                         DNAData.fromStack(tubes).getFormattedDNA().getString());
-                sequencer.setItem(SequencerBlockEntity.SLOT_DNA_INPUT, tubes);
+                sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tubes);
                 return;
             }
         }
@@ -417,7 +380,7 @@ public final class MachineGameTests {
     /** The drive's entry of the sequenced species once it reaches 100 %; {@code null} before. */
     private static @Nullable DriveData.Entry fullGenome(SequencerBlockEntity sequencer,
                                                         String storageName) {
-        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE));
+        DriveData drive = DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
         DriveData.Entry entry = drive.entry(storageName);
         boolean full = entry != null && entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
         return full ? entry : null;
@@ -438,11 +401,11 @@ public final class MachineGameTests {
     /** Crafts the Sequencer's DinoData tube into an unincubated egg and puts it into {@link #EGG_SLOT}. */
     private static void incubateSynthesizedTube(GameTestHelper helper, SequencerBlockEntity sequencer,
                                                 IncubatorBlockEntity incubator) {
-        if (sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty()
+        if (sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty()
                 || !incubator.getItem(EGG_SLOT).isEmpty()) {
             return;
         }
-        ItemStack tube = sequencer.removeItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
+        ItemStack tube = sequencer.removeItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
         ItemStack egg = craftUnincubatedEgg(helper, tube);
         Constants.LOG.info("[machinetest] chain: crafted {} from {}", egg, tube);
         incubator.setItem(EGG_SLOT, egg);
@@ -464,20 +427,12 @@ public final class MachineGameTests {
     private static String chainReadings(ProcessorBlockEntity processor, SequencerBlockEntity sequencer,
                                         IncubatorBlockEntity incubator) {
         return "processor input=" + processor.getItem(ProcessorBlockEntity.SLOT_INPUT)
-                + " sequencer dnaInput=" + sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
+                + " sequencer dnaInput=" + sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT)
                 + " drive="
-                + DriveData.fromStack(sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE)).ids()
+                + DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE)).ids()
                 + " isSynthesizing=" + sequencer.isSynthesizing()
-                + " tubeOutput=" + sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT)
+                + " tubeOutput=" + sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT)
                 + " incubatorEggSlot=" + incubator.getItem(EGG_SLOT);
-    }
-
-    /** Places the Sequencer at {@link #CORE}, then a creative generator at {@code generatorPos}. */
-    private static SequencerBlockEntity placeSequencer(GameTestHelper helper, BlockPos generatorPos) {
-        SequencerBlockEntity sequencer = placeMachine(helper, BlockInit.SEQUENCER.get(), CORE,
-                SequencerBlockEntity.class);
-        helper.setBlock(generatorPos, BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
-        return sequencer;
     }
 
     /**
@@ -513,36 +468,12 @@ public final class MachineGameTests {
     }
 
     private static void fillSynthInputs(SequencerBlockEntity sequencer) {
-        sequencer.setItem(SequencerBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        sequencer.setItem(SequencerBlockEntity.SLOT_BONE_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER,
                 new ItemStack(Items.BONE_MEAL, MATTER_STACK));
-        sequencer.setItem(SequencerBlockEntity.SLOT_SUGAR, new ItemStack(Items.SUGAR, MATTER_STACK));
-        sequencer.setItem(SequencerBlockEntity.SLOT_PLANT_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, MATTER_STACK));
+        sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
-        sequencer.setItem(SequencerBlockEntity.SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-    }
-
-    private static String readings(SequencerBlockEntity sequencer) {
-        StringBuilder text = new StringBuilder()
-                .append("energy=").append(sequencer.getEnergyStorage().getEnergy())
-                .append(" consumption=").append(sequencer.calculateEnergyConsumption())
-                .append(" canSynth=").append(sequencer.canSynth());
-        for (String name : LEVEL_FIELDS) {
-            text.append(' ').append(name).append('=').append(intField(sequencer, name));
-        }
-        text.append(" tubeSlot=").append(sequencer.getItem(SequencerBlockEntity.SLOT_EMPTY_TUBE_INPUT))
-                .append(" isSynthesizing=").append(sequencer.isSynthesizing());
-        return text.toString();
-    }
-
-    /** The resource levels have no getters; read them by reflection (test diagnostics only). */
-    private static String intField(SequencerBlockEntity sequencer, String name) {
-        try {
-            Field field = SequencerBlockEntity.class.getDeclaredField(name);
-            field.setAccessible(true);
-            return Integer.toString(field.getInt(sequencer));
-        } catch (ReflectiveOperationException e) {
-            return "?(" + e.getClass().getSimpleName() + ")";
-        }
+        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
     }
 }

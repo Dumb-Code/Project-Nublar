@@ -207,6 +207,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("anunmodifiableslotconsumesbothpouchclicks", 20),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
+            // The Sequencer on the machine framework (F1.4 Task 3).
+            machineTest("asurvivalplayerbuildsitinthevideoorder", 20),
+            machineTest("themonitorisrefusedbeforethecomputer", 20),
+            machineTest("abrokensequencerdropseveryitemanditsparts", 20),
+            machineTest("ahalfbuiltsequencerrefusesitemsandenergy", 40),
+            machineTest("theupdatetagroundtrips", 40),
+            machineTest("thecreativeitemplacesafullsequencer", 20),
+            machineTest("ageneratoronanycellfillsthesequencer", 40),
+            machineTest("synthesisdrawsitsenergyforreal", 40),
+            machineTest("sequencingandsynthesistogetherdrawthesum", 40),
+            machineTest("amenuslotaftertheinventorytakesnoshiftclick", 20),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

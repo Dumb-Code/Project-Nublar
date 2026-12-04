@@ -27,7 +27,8 @@ import java.util.stream.Stream;
 /**
  * The block loot tables: fossil and amber blocks drop their item with its data, and Fortune adds
  * extra fossils by vanilla's ore formula; the machines, fence posts, feeder, generators and the
- * Power Conduit drop themselves.
+ * Power Conduit drop themselves. A framework machine, such as the Sequencer, has no loot table:
+ * its blocks drop its slots and its part items in code.
  */
 public class ModBlockLootTables extends BlockLootSubProvider {
     protected ModBlockLootTables(HolderLookup.Provider registries) {
@@ -39,7 +40,6 @@ public class ModBlockLootTables extends BlockLootSubProvider {
 
         Stream.of(
                         BlockInit.PROCESSOR,
-                        BlockInit.SEQUENCER,
                         BlockInit.EGG_PRINTER,
                         BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,

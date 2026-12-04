@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -86,10 +87,31 @@ public final class GameTestInit {
                 () -> DinosaurSaveGameTests::starvedDinosaurStaysDeadAfterSaveAndLoad);
         TEST_FUNCTIONS.register("needtimesandcountssurvivesaveandload",
                 () -> DinosaurSaveGameTests::needTimesAndCountsSurviveSaveAndLoad);
+        // The Sequencer on the machine framework (F1.4); the first two moved from MachineGameTests.
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
-                () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
+                () -> SequencerGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
-                () -> MachineGameTests::sequencerCoreReceivesEnergy);
+                () -> SequencerGameTests::sequencerCoreReceivesEnergy);
+        TEST_FUNCTIONS.register("asurvivalplayerbuildsitinthevideoorder",
+                () -> SequencerGameTests::aSurvivalPlayerBuildsItInTheVideoOrder);
+        TEST_FUNCTIONS.register("themonitorisrefusedbeforethecomputer",
+                () -> SequencerGameTests::theMonitorIsRefusedBeforeTheComputer);
+        TEST_FUNCTIONS.register("abrokensequencerdropseveryitemanditsparts",
+                () -> SequencerGameTests::aBrokenSequencerDropsEveryItemAndItsParts);
+        TEST_FUNCTIONS.register("ahalfbuiltsequencerrefusesitemsandenergy",
+                () -> SequencerGameTests::aHalfBuiltSequencerRefusesItemsAndEnergy);
+        TEST_FUNCTIONS.register("theupdatetagroundtrips",
+                () -> SequencerGameTests::theUpdateTagRoundTrips);
+        TEST_FUNCTIONS.register("thecreativeitemplacesafullsequencer",
+                () -> SequencerGameTests::theCreativeItemPlacesAFullSequencer);
+        TEST_FUNCTIONS.register("ageneratoronanycellfillsthesequencer",
+                () -> SequencerGameTests::aGeneratorOnAnyCellFillsTheSequencer);
+        TEST_FUNCTIONS.register("synthesisdrawsitsenergyforreal",
+                () -> SequencerGameTests::synthesisDrawsItsEnergyForReal);
+        TEST_FUNCTIONS.register("sequencingandsynthesistogetherdrawthesum",
+                () -> SequencerGameTests::sequencingAndSynthesisTogetherDrawTheSum);
+        TEST_FUNCTIONS.register("amenuslotaftertheinventorytakesnoshiftclick",
+                () -> SequencerGameTests::aMenuSlotAfterTheInventoryTakesNoShiftClick);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

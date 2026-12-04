@@ -15,6 +15,8 @@ import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.screen.ProcessorScreen;
@@ -24,7 +26,6 @@ import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Regio
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
 import net.dumbcode.projectnublar.menutypes.ProcessorMenu;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -38,11 +39,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -124,6 +127,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int SYNTHESIS_TAB_Y = 10;
     private static final int LEFT_MOUSE_BUTTON = 0;
     private static final double FULL_GENOME_PERCENT = 100D;
+    /** The yaw of a player who looks south; a machine that it places faces north. */
+    private static final float SOUTH_YAW = 0.0F;
     private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
 
     /** Runs the lab machine chain and checks its in-game readouts. */
@@ -155,15 +160,11 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static Machines buildLab(ServerLevel level) {
         ProcessorBlockEntity processor = placeMachine(
                 level, BlockInit.PROCESSOR.get(), PROCESSOR, ProcessorBlockEntity.class);
-        SequencerBlockEntity sequencer = placeMachine(
-                level, BlockInit.SEQUENCER.get(), SEQUENCER, SequencerBlockEntity.class);
+        SequencerBlockEntity sequencer = placeSequencer(level, SEQUENCER);
         EggPrinterBlockEntity printer = placeMachine(
                 level, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
         IncubatorBlockEntity incubator = placeMachine(
                 level, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
-        sequencer.setHasComputer(true);
-        sequencer.setHasDoor(true);
-        sequencer.setHasScreen(true);
         incubator.setNestStack(new ItemStack(ItemInit.INCUBATOR_NEST.get()));
         incubator.setLidStack(new ItemStack(ItemInit.INCUBATOR_LID.get()));
         incubator.setBaseStack(new ItemStack(ItemInit.INCUBATOR_ARM_BASE.get()));
@@ -194,6 +195,35 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         BlockEntity placed = level.getBlockEntity(core);
         require(type.isInstance(placed), "Missing " + type.getSimpleName() + " at " + core);
         return type.cast(placed);
+    }
+
+    /**
+     * Places a finished Sequencer with its master at {@code master}, facing north, as a creative
+     * player places its assembled item on the block below: every part and a full buffer. The
+     * world's player looks south for the use, so the cells reach west, south and up, as the
+     * Sequencer of before the framework did. A Creative Generator goes east of the master.
+     * Server thread only.
+     *
+     * @param level  the server level
+     * @param master the master cell
+     * @return the Sequencer's master block entity
+     */
+    static SequencerBlockEntity placeSequencer(ServerLevel level, BlockPos master) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        float yaw = player.getYRot();
+        ItemStack held = player.getMainHandItem();
+        player.setYRot(SOUTH_YAW);
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(BlockInit.SEQUENCER.assembledItem().get()));
+        BlockHitResult top = new BlockHitResult(Vec3.atCenterOf(master), Direction.UP,
+                master.below(), false);
+        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, top));
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        player.setYRot(yaw);
+        require(level.getBlockEntity(master) instanceof SequencerBlockEntity,
+                "Missing the Sequencer at " + master);
+        level.setBlockAndUpdate(master.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+        return (SequencerBlockEntity) level.getBlockEntity(master);
     }
 
     private static DNAData pristineFossil() {
@@ -268,9 +298,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         beginSynthesis(context, world, sequencer, storageName);
         closeMachine(context, world);
         world.getServer().waitFor(server -> !sequencer.getItem(
-                SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(), 25);
+                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(), 25);
         world.getServer().runOnServer(server -> requireRexData(
-                sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT),
+                sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT),
                 "Sequencer synthesis output"));
         captureSynthesizedTube(context, world);
     }
@@ -317,7 +347,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             for (int vial = 0; vial < count; vial++) {
                 int expected = ++sequencedVials;
                 world.getServer().waitFor(server -> sequencer.getItem(
-                        SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
+                        SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
             }
             int expectedVials = sequencedVials;
             world.getServer().runOnServer(
@@ -327,10 +357,10 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
 
     private static void checkSequencedVials(SequencerBlockEntity sequencer, int expectedVials,
                                             String storageName) {
-        int output = sequencer.getItem(SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT).getCount();
-        if (output != expectedVials || !sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
+        int output = sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount();
+        if (output != expectedVials || !sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT)
                 .isEmpty()) {
-            var drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
+            var drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
             double percent = DriveData.fromStack(drive).percent(storageName);
             throw new IllegalStateException("Sequencer did not finish " + expectedVials
                     + " DNA vials. Empty vials: " + output + ". Stored DNA: " + percent + "%");
@@ -338,22 +368,23 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static void loadSequencer(SequencerBlockEntity sequencer) {
-        sequencer.setItem(SequencerBlockEntity.SLOT_STORAGE, new ItemStack(ItemInit.SSD.get()));
-        sequencer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        sequencer.setItem(SequencerBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        sequencer.setItem(SequencerBlockEntity.SLOT_BONE_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, new ItemStack(ItemInit.SSD.get()));
+        sequencer.setItem(SequencerMachine.SLOT_CHIP,
+                new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER,
                 new ItemStack(Items.BONE_MEAL, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_SUGAR,
+        sequencer.setItem(SequencerMachine.SLOT_SUGAR,
                 new ItemStack(Items.SUGAR, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_PLANT_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_EMPTY_TUBE_INPUT,
+        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
     }
 
     private static int transferVials(Machines machines) {
         SequencerBlockEntity sequencer = machines.sequencer();
-        require(sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT).isEmpty(),
+        require(sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
                 "The Sequencer still has the previous vial in its DNA input");
         ProcessorBlockEntity processor = machines.processor();
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
@@ -361,7 +392,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             int count = processor.getItem(slot).getCount();
             if (count > 0) {
                 ItemStack vials = processor.removeItem(slot, count);
-                sequencer.setItem(SequencerBlockEntity.SLOT_DNA_INPUT, vials);
+                sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, vials);
                 return count;
             }
         }
@@ -375,7 +406,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static DinoData chooseSpecies(SequencerBlockEntity sequencer, String storageName) {
-        ItemStack drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
+        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
         require(hasFullGenome(drive, storageName), "Sequencer drive never reached 100% T. rex DNA");
         DriveData.Entry genome = DriveData.fromStack(drive).entry(storageName);
         DinoData selection = new DinoData();
@@ -390,7 +421,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         DinoData selection = world.getServer().computeOnServer(
                 server -> chooseSpecies(sequencer, storageName));
         context.runOnClient(client -> ((SequencerScreen) client.gui.screen())
-                .getMenu().sendUpdate(selection));
+                .sendUpdate(selection));
         world.getConnection().waitForServerboundPackets();
         world.getServer().runOnServer(server -> require(
                 sequencer.getDinoData().getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get()
@@ -468,7 +499,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static void loadIncubator(ServerLevel level, Machines machines) {
         ItemStack egg = machines.printer().removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
         ItemStack tube = machines.sequencer().removeItem(
-                SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
+                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
         CraftingInput grid = CraftingInput.of(2, 1, List.of(egg, tube));
         ItemStack unincubated = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
                 .filter(holder -> holder.id().identifier().equals(UNINCUBATED_EGG_RECIPE))

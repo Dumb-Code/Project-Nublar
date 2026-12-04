@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "projectnublar:item/sequencer"
+    "model": "projectnublar:item/sequencer_base"
   }
 }
