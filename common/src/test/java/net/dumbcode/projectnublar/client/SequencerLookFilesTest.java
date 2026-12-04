@@ -16,16 +16,17 @@ import org.junit.jupiter.api.Test;
  * (D474, D483).
  */
 class SequencerLookFilesTest {
-    private static final Path BLOCK = RepositoryFiles.resolve(
-            Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
-    private static final Path MAP = RepositoryFiles.resolve(
-            Path.of("tools/machine-looks/sequencer_lit_map.png"));
+    private static final Path BLOCK =
+            RepositoryFiles.resolve(
+                    Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
+    private static final Path MAP =
+            RepositoryFiles.resolve(Path.of("tools/machine-looks/sequencer_lit_map.png"));
     private static final int SIZE = 128;
 
     @Test
     void bothLooksAndTheMapAreTheSizeOfTheTexture() throws IOException {
-        for (Path file : new Path[] {texturePath("sequencer_glow"),
-                texturePath("sequencer_dark"), MAP}) {
+        for (Path file :
+                new Path[] {texturePath("sequencer_glow"), texturePath("sequencer_dark"), MAP}) {
             assertTrue(Files.isRegularFile(file), file.toString());
             BufferedImage image = ImageIO.read(file.toFile());
             assertEquals(SIZE, image.getWidth(), file.toString());
@@ -62,7 +63,8 @@ class SequencerLookFilesTest {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 if (isOpaque(map, x, y)) {
-                    assertTrue(luma(dark.getRGB(x, y)) < luma(texture.getRGB(x, y)),
+                    assertTrue(
+                            luma(dark.getRGB(x, y)) < luma(texture.getRGB(x, y)),
                             "light not darker at " + x + "," + y);
                 }
             }
