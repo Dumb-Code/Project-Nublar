@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.Lab;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.FlickerGuard;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
@@ -46,7 +47,7 @@ import net.minecraft.world.level.block.Blocks;
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 220 for {@code
  * anetworkatitslimitdoesnotflipeverytick} (3 + 200 ticks); 40 for the others (at most 3 + 2 + 20
- * ticks).
+ * ticks), {@code acreativegeneratornevertrips} included (3 + 20 ticks).
  */
 public final class PowerOverloadGameTests {
     /** Ticks before a test reads its first values: the network is built and feeds. */
@@ -72,6 +73,9 @@ public final class PowerOverloadGameTests {
 
     /** Where the second generator stands: at the east end of the lab's conduit run. */
     private static final BlockPos SECOND_GENERATOR = Lab.RUN_START.east(Lab.RUN_LENGTH);
+
+    /** The conduits east of the Creative Generator; three consumers touch each one. */
+    private static final int CREATIVE_RUN_LENGTH = 10;
 
     private PowerOverloadGameTests() {
         throw new AssertionError("No instances");
@@ -591,9 +595,74 @@ public final class PowerOverloadGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The Creative Generator never trips (plan Task 4; final fix pass): it stands at the west end
+     * of a run of ten conduits with thirty consumers, 300 FE per tick against its 256. For 20 ticks
+     * it is not tripped and the network is powered. The consumers take its whole rated output at
+     * each tick, each of them a share, and a client's hover box says "Burning", not "Overload".
+     */
+    public static void aCreativeGeneratorNeverTrips(GameTestHelper helper) {
+        BlockPos generatorPos = new BlockPos(1, FLOOR_Y, 2);
+        helper.setBlock(generatorPos, BlockInit.CREATIVE_GENERATOR.get());
+        GeneratorBlockEntity generator =
+                helper.getBlockEntity(generatorPos, GeneratorBlockEntity.class);
+        PowerNetworkGameTests.placeRun(helper, generatorPos.east(), CREATIVE_RUN_LENGTH);
+        TestConsumerBlockEntity[] consumers = new TestConsumerBlockEntity[3 * CREATIVE_RUN_LENGTH];
+        for (int i = 0; i < CREATIVE_RUN_LENGTH; i++) {
+            BlockPos conduit = generatorPos.east(i + 1);
+            consumers[3 * i] = placeConsumer(helper, conduit.north());
+            consumers[3 * i + 1] = placeConsumer(helper, conduit.south());
+            consumers[3 * i + 2] = placeConsumer(helper, conduit.above());
+        }
+        long[] start = new long[consumers.length + 1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    networkAt(helper, generatorPos).demandFePerTick()
+                                            > generator.ratedOutputFePerTick(),
+                                    "the consumers draw no more than the Creative Generator gives");
+                            readReceived(consumers, start);
+                            start[consumers.length] = helper.getTick();
+                        })
+                .thenExecuteFor(
+                        WATCH_TICKS,
+                        () -> {
+                            assertTripped(helper, generator, false, "as the Creative Generator");
+                            helper.assertTrue(
+                                    networkAt(helper, generatorPos).isPowered(),
+                                    "the Creative Generator's network is not powered");
+                        })
+                .thenExecute(() -> {
+                    long[] now = new long[consumers.length + 1];
+                    readReceived(consumers, now);
+                    long taken = 0L;
+                    for (int i = 0; i < consumers.length; i++) {
+                        helper.assertTrue(now[i] > start[i], "consumer " + i + " took no share");
+                        taken += now[i] - start[i];
+                    }
+                    helper.assertValueEqual(
+                            taken,
+                            (helper.getTick() - start[consumers.length])
+                                    * generator.ratedOutputFePerTick(),
+                            "FE that the consumers took from the Creative Generator");
+                    assertClientState(helper, generator, GeneratorBlockEntity.BURNING_KEY);
+                })
+                .thenSucceed();
+    }
+
     /** Returns the lab's demand with the second paddock: 280 FE per tick at the defaults. */
     private static int paddockLabDemand(Lab lab) {
         return lab.demandFePerTick() + PADDOCK * TestConsumerBlockEntity.DRAW_FE_PER_TICK;
+    }
+
+    /** Reads what each consumer took so far, its energy plus what it drained, into {@code into}. */
+    private static void readReceived(TestConsumerBlockEntity[] consumers, long[] into) {
+        for (int i = 0; i < consumers.length; i++) {
+            into[i] = consumers[i].energyFe() + consumers[i].drainedFe();
+        }
     }
 
     /** Places the second paddock: ten consumers on top of the lab's conduit run. */

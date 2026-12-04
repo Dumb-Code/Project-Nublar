@@ -289,6 +289,12 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "runningmachinesgettheirdrawbeforeanoutsidecable",
                 () -> PowerInteropGameTests::runningMachinesGetTheirDrawBeforeAnOutsideCable);
+        TEST_FUNCTIONS.register(
+                "acreativegeneratornevertrips",
+                () -> PowerOverloadGameTests::aCreativeGeneratorNeverTrips);
+        TEST_FUNCTIONS.register(
+                "azerogeneratorbufferstoresandoffersnothing",
+                () -> PowerFlowGameTests::aZeroGeneratorBufferStoresAndOffersNothing);
     }
 
     private PowerTestInit() {

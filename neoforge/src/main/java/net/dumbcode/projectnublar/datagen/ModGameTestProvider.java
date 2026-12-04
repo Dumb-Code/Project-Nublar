@@ -96,16 +96,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("alockedmachinetabkeepstheopenmenu"));
 
     /**
-     * The environments of the five-second tests that set a power value of the common config:
-     * the value is set when their batch starts and put back at its end, also when a test fails,
-     * times out or is stopped ({@link CommonConfigTestEnvironment}).
+     * The environments of the tests that set a power value of the common config (the five-second
+     * tests and the zero generator buffer): the value is set when their batch starts and put back
+     * at its end, also when a test fails, times out or is stopped ({@link
+     * CommonConfigTestEnvironment}).
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             CommonConfigTestEnvironment> CONFIG_ENVIRONMENTS = Map.of(
                     environment("afullbufferneverstopsafedmachine"),
                     new CommonConfigTestEnvironment("power.unpowered_run_ticks", 0),
                     environment("amachinethatdrawsnothingneverstops"),
-                    new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0));
+                    new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0),
+                    environment("azerogeneratorbufferstoresandoffersnothing"),
+                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0));
 
     /**
      * The environments of the overload tests that set a switch of the common config: the switch
@@ -405,7 +408,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("atrippedgeneratorgivesnothingtoacable", 40),
             machineTest("runningmachinesgettheirdrawbeforeanoutsidecable", 120),
             // The generator's sound events (F1.11 Task 13), registered by GameTestInit.
-            machineTest("eachgeneratorstateplaysitsownsoundevent", 200));
+            machineTest("eachgeneratorstateplaysitsownsoundevent", 200),
+            // The final fix pass (F1.11), registered by PowerTestInit. The zero buffer has its
+            // own environment (CONFIG_ENVIRONMENTS): it sets power.basic_buffer_fe to 0.
+            machineTest("acreativegeneratornevertrips", 40),
+            new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
+                    environment("azerogeneratorbufferstoresandoffersnothing"), true));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

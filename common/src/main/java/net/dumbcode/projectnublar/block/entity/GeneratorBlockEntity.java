@@ -53,7 +53,7 @@ import java.util.function.Consumer;
  * keeps the burn time of its lit item. {@link GeneratorBlock#LIT} follows the burn, and changes
  * only on a burning edge. While fuel burns, the Basic Generator puffs vanilla smoke above its
  * block every {@value #SMOKE_INTERVAL_TICKS} ticks, the first at once. The Creative Generator fills
- * its buffer every tick while it is on. Its burning edges and run loop: {@link GeneratorSounds}.
+ * its buffer every tick while it is on, and never trips. Edges and loop: {@link GeneratorSounds}.
  *
  * <p>Catch-up burn: each tick of the Basic Generator burns the game time that passed since its last
  * tick ({@code last_burn_game_time}), 1 tick in normal play. After its chunk was away (not loaded,
@@ -319,7 +319,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.burnTicksLeft = Math.max(0, input.getIntOr(BURN_TICKS_LEFT_TAG, 0));
         this.litItemBurnTicks = Math.max(0, input.getIntOr(LIT_ITEM_BURN_TICKS_TAG, 0));
         this.lastBurnGameTime = input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
-        this.tripped = input.getBooleanOr(TRIPPED_TAG, false);
+        this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, false);
         EnergyStorage storage = getEnergyStorage();
         storage.setEnergy(Math.clamp(input.getIntOr(ENERGY_TAG, 0), 0, storage.getCapacity()));
@@ -490,13 +490,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Trips the generator or starts it again; its network calls it by the overload rule. A start
-     * sets the burn clock to the present tick, so no catch-up burn covers the time it was tripped.
-     * The flag is saved, and the next tick syncs it.
+     * Trips the Basic Generator or starts it again (overload rule); the Creative Generator never
+     * trips. A start sets the burn clock to the present tick, so no catch-up burn covers the time
+     * it was tripped. The flag is saved, and the next tick syncs it.
      */
     @Override
     public void setTripped(boolean tripped) {
-        if (this.tripped == tripped) {
+        if (this.tripped == tripped || (tripped && isCreative())) {
             return;
         }
         this.tripped = tripped;
@@ -657,15 +657,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /**
      * Sends a block update with the synced values when the burning flag, the tripped flag, the
      * switch, the network's load or the Basic Generator's fuel time changed or the energy change
-     * is due by the {@link EnergySync} rule, and keeps the energy and the burning flag as the
-     * synced values.
+     * is due by the {@link EnergySync} rule (never for a buffer of 0 FE, which holds nothing), and
+     * keeps the energy and the burning flag as the synced values.
      */
     private void syncShownState(Level level, BlockPos pos) {
         EnergyStorage storage = getEnergyStorage();
         int stored = storage.getEnergy();
         long gameTime = level.getGameTime();
-        boolean energyDue = EnergySync.isDue(this.syncedEnergy, stored, storage.getCapacity(),
-                gameTime >= this.nextEnergySyncTick);
+        boolean energyDue = storage.getCapacity() > 0 && EnergySync.isDue(this.syncedEnergy,
+                stored, storage.getCapacity(), gameTime >= this.nextEnergySyncTick);
         boolean fuelDue = !isCreative() && refreshShownFuel(level.fuelValues(), gameTime);
         if (!energyDue && !fuelDue && this.burning == this.syncedBurning
                 && !this.shownValuesChanged) {

@@ -9,8 +9,9 @@
  * direction keeps these packages free of new dependency cycles. The pure rules are in {@code
  * power.rule}.
  *
- * <p>The Fabric and NeoForge entry points install the hook handler and the linked-machine lookup
- * through {@code MachineNetworks.setLookup}. The loaders wire the manager to the end of each server
- * level tick. Their entry points also register the power GameTests through {@code PowerTestInit}.
+ * <p>The Fabric and NeoForge entry points install the hook handler with {@code
+ * PowerNetworkManager.installHooks()}. They set the linked-machine lookup with {@code
+ * MachineNetworks.setLookup}. The loaders connect the manager to the end of each server level tick.
+ * The entry points also register the power GameTests through {@code PowerTestInit}.
  */
 package net.dumbcode.projectnublar.power;

@@ -66,9 +66,10 @@ import net.minecraft.world.phys.Vec3;
  * 100 + 4 ticks); 130 for {@code anidlenetworkcomputesnosums} (5 + 100 + 2 ticks); 120 for {@code
  * energyisneithermadenorlost} (5 + 100 ticks); 60 for {@code
  * runningmachinesgettheirdrawbeforeanybuffercharges} (3 + 40 ticks), {@code
- * leftoverchargesmachinebuffersbeforethegeneratorbuffer} (about 32 ticks) and {@code
- * aconduitonanypartpowersthemachine} (two phases of a few ticks); 40 for the others (at most 30
- * ticks), {@code arefusedsharestaysinthegenerator} included (3 + 20 ticks).
+ * leftoverchargesmachinebuffersbeforethegeneratorbuffer} (about 32 ticks), {@code
+ * aconduitonanypartpowersthemachine} (two phases of a few ticks) and {@code
+ * azerogeneratorbufferstoresandoffersnothing} (40 + 1 ticks); 40 for the others (at most 30 ticks),
+ * {@code arefusedsharestaysinthegenerator} included (3 + 20 ticks).
  */
 public final class PowerFlowGameTests {
     /** Ticks after a change by which the manager has handled it. */
@@ -103,6 +104,9 @@ public final class PowerFlowGameTests {
 
     /** Blocks in a Low Security post column (fence parity F1). */
     private static final int POST_HEIGHT = 3;
+
+    /** Ticks over which a generator with a buffer of 0 FE must run with no error. */
+    private static final int ZERO_BUFFER_TICKS = 40;
 
     /**
      * A test consumer's rated draw above its drain, so a full buffer has less room than the draw
@@ -634,6 +638,46 @@ public final class PowerFlowGameTests {
         helper.setBlock(generatorPos.east(2).north(), PowerTestInit.CONSUMER.get());
         return PowerNetworkGameTests.placeAssembledTestMachine(
                 helper, generatorPos.east(3).south());
+    }
+
+    /**
+     * A generator buffer of 0 FE stores and offers nothing and stops nothing (final fix pass): in
+     * its own environment, {@code power.basic_buffer_fe} is 0. A Basic Generator with coal beside a
+     * consumer burns for 40 ticks with no error; its buffer size, its energy and its offer stay 0,
+     * and the consumer gets no energy.
+     */
+    public static void aZeroGeneratorBufferStoresAndOffersNothing(GameTestHelper helper) {
+        BlockPos generatorPos = new BlockPos(2, FLOOR_Y, 2);
+        GeneratorBlockEntity generator = placeGenerator(helper, generatorPos);
+        generator.setItem(0, new ItemStack(Items.COAL));
+        TestConsumerBlockEntity consumer = placeConsumer(helper, generatorPos.east());
+
+        helper.startSequence()
+                .thenExecuteFor(
+                        ZERO_BUFFER_TICKS,
+                        () -> {
+                            EnergyStorage buffer = generator.getEnergyStorage();
+                            helper.assertValueEqual(
+                                    buffer.getCapacity(), 0, "the buffer size of the generator");
+                            helper.assertValueEqual(
+                                    buffer.getEnergy(), 0, "FE in a buffer of 0 FE");
+                            helper.assertValueEqual(
+                                    generator.energyOnOfferFe(), 0, "the offer of a 0 FE buffer");
+                            helper.assertValueEqual(
+                                    consumer.energyFe() + consumer.drainedFe(),
+                                    0L,
+                                    "FE that the consumer got from a 0 FE buffer");
+                        })
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                generator.burnTicksLeft() > 0
+                                        && generator.burnTicksLeft() < generator.litItemBurnTicks(),
+                                "the coal did not burn: "
+                                        + generator.burnTicksLeft()
+                                        + " of "
+                                        + generator.litItemBurnTicks()
+                                        + " burn ticks left"))
+                .thenSucceed();
     }
 
     /**
