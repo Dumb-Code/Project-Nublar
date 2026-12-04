@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -115,13 +116,14 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     }
 
     /**
-     * Forgets what the server sent when the client leaves it: the recipes, the breeding switch and
-     * the species projection, so the next world loads with its own values.
+     * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
+     * species projection and the animal cards, so the next world loads with its own values.
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
+        AnimalCard.clearSynced();
     }
 
     /**

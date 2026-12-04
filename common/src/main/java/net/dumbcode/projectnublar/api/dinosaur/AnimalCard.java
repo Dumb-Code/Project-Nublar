@@ -24,8 +24,9 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The loaded cards ({@link #loaded()}), server only: the server's {@code
  *       AnimalCardReloadListener} publishes each data pack load ({@link #publishLoaded}).
  *   <li>The synced cards ({@link #of}), client only: what the server sent in its {@code
- *       AnimalCardSyncPayload} ({@link #acceptSynced}). In an integrated game the sync never
- *       replaces the cards that the server reads, also when the server cut it to its most cards.
+ *       AnimalCardSyncPayload} ({@link #acceptSynced}), until the client leaves the server ({@link
+ *       #clearSynced}). In an integrated game the sync never replaces the cards that the server
+ *       reads, also when the server cut it to its most cards.
  * </ul>
  *
  * <p>Thread-safe. Each set is published through one {@code volatile} write of an immutable map, so
@@ -98,6 +99,14 @@ public record AnimalCard(Diet diet) {
      */
     public static void acceptSynced(Map<Identifier, AnimalCard> cards) {
         synced = Map.copyOf(cards);
+    }
+
+    /**
+     * Removes the synced cards; a client calls it when it leaves a server, so the next world shows
+     * only the cards that its own server sends. The loaded cards do not change.
+     */
+    public static void clearSynced() {
+        synced = Map.of();
     }
 
     /**
