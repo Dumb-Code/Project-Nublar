@@ -248,10 +248,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
             ItemStack stack = processor.getItem(slot);
-            if (!stack.isEmpty()) {
-                DNAData data = DNAData.fromStack(stack);
-                require(stack.is(ItemInit.TEST_TUBE_ITEM.get()) && data != null
-                                && data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())) {
+                DNAData data = stack.get(DataComponentInit.DNA_DATA.get());
+                require(data != null && data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
                                 && data.getDnaPercentage() > 0D,
                         "Processor output slot " + slot + " lacked a T. rex DNA sample");
                 count += stack.getCount();
@@ -367,7 +366,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         ProcessorBlockEntity processor = machines.processor();
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
-            if (!processor.getItem(slot).isEmpty()) {
+            ItemStack stack = processor.getItem(slot);
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())
+                    && stack.has(DataComponentInit.DNA_DATA.get())) {
                 ItemStack vial = processor.removeItem(slot, 1);
                 sequencer.setItem(SequencerBlockEntity.SLOT_DNA_INPUT, vial);
                 return;

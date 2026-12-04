@@ -144,6 +144,24 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::anIdleProcessorStaysOnItsRendererAndSendsNothing);
         TEST_FUNCTIONS.register("ageneratoronanycellfillstheprocessor",
                 () -> ProcessorGameTests::aGeneratorOnAnyCellFillsTheProcessor);
+        TEST_FUNCTIONS.register("arunaddsonebyproduct",
+                () -> ProcessorOutputGameTests::aRunAddsOneByproduct);
+        TEST_FUNCTIONS.register("byproductsstackinthegrid",
+                () -> ProcessorOutputGameTests::byproductsStackInTheGrid);
+        TEST_FUNCTIONS.register("afullgridstopstherun",
+                () -> ProcessorOutputGameTests::aFullGridStopsTheRun);
+        TEST_FUNCTIONS.register("noroomforabyproductstopstherun",
+                () -> ProcessorOutputGameTests::noRoomForAByproductStopsTheRun);
+        TEST_FUNCTIONS.register("astackabletubestillneedsroomforeverybyproduct",
+                () -> ProcessorOutputGameTests::aStackableTubeStillNeedsRoomForEveryByproduct);
+        TEST_FUNCTIONS.register("azeroweightbyproductneedsnoroom",
+                () -> ProcessorOutputGameTests::aZeroWeightByproductNeedsNoRoom);
+        TEST_FUNCTIONS.register("eachbyproductindexproducesitsitem",
+                () -> ProcessorOutputGameTests::eachByproductIndexProducesItsItem);
+        TEST_FUNCTIONS.register("takinganitemoutstartstherunagain",
+                () -> ProcessorOutputGameTests::takingAnItemOutStartsTheRunAgain);
+        TEST_FUNCTIONS.register("breakinganypartdropseveryslotonceandtheparts",
+                () -> ProcessorOutputGameTests::breakingAnyPartDropsEverySlotOnceAndTheParts);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

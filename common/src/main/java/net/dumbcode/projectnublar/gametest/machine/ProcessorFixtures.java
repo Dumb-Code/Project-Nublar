@@ -129,6 +129,11 @@ public final class ProcessorFixtures {
         return (machine.issueMask() & (1 << MachineIssue.NO_POWER.bit())) != 0;
     }
 
+    /** Returns whether the output grid cannot hold the possible results. */
+    public static boolean outputFull(ProcessorBlockEntity machine) {
+        return (machine.issueMask() & (1 << MachineIssue.OUTPUT_FULL.bit())) != 0;
+    }
+
     /** Returns whether the master's renderer is enabled. */
     public static boolean animated(ProcessorBlockEntity machine) {
         return machine.getBlockState().getValue(MachineBlock.ANIMATED);

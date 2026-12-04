@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:arunaddsonebyproduct",
+  "function": "projectnublar:arunaddsonebyproduct",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.processor.rule.ByproductTable;
 import net.dumbcode.projectnublar.processor.rule.FilterBoost;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -45,10 +46,16 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     public static final int SLOT_CHIP_UPGRADE = 14;
     private static final int BUCKET_MB = 1000;
     private static final String TANK_TAG = "tank";
+    // Plain single-item probes in ByproductTable order. Only copies enter the inventory.
+    private static final List<ItemStack> byproducts = List.of(new ItemStack(Items.SAND),
+            new ItemStack(Items.GRAVEL), new ItemStack(Items.IRON_NUGGET),
+            new ItemStack(Items.GOLD_NUGGET), new ItemStack(Items.DIAMOND));
     private final WaterTank tank = new WaterTank();
-    // For a full grid, remember which stacks match the fossil in every component except yield.
+    // In a tight grid, remember which stacks match the fossil in every component except yield.
     // The rules compare the yield with live config even after a server data reload.
     private int compatibleOutputs;
+    // Bit i marks a ByproductTable item that can join an existing stack in a tight grid.
+    private int stackableByproducts;
 
     /** Creates a master at the registered block position. */
     public ProcessorBlockEntity(BlockPos pos, BlockState state) {
@@ -118,26 +125,47 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
                 && waterMb() >= NublarConfig.processorWaterPerRunMb();
     }
 
-    private int outputSlot(ItemStack tube) {
+    private int outputSlot(ItemStack stack, int reservedSlot) {
         int empty = -1;
         for (int i = OUTPUT_SLOT_START; i < OUTPUT_SLOT_START + OUTPUT_SLOT_COUNT; i++) {
+            if (i == reservedSlot) {
+                continue;
+            }
             ItemStack output = getItem(i);
             if (output.isEmpty()) {
                 if (empty < 0) {
                     empty = i;
                 }
             } else if (output.getCount() < output.getMaxStackSize()
-                    && ItemStack.isSameItemSameComponents(output, tube)) {
+                    && ItemStack.isSameItemSameComponents(output, stack)) {
                 return i;
             }
         }
         return empty;
     }
 
+    private int firstEmptyFrom(int start) {
+        for (int slot = start; slot < OUTPUT_SLOT_START + OUTPUT_SLOT_COUNT; slot++) {
+            if (getItem(slot).isEmpty()) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
     private void refreshCompatibleOutputs() {
         this.compatibleOutputs = 0;
-        if (outputSlot(ItemStack.EMPTY) >= 0
-                || !ProcessorInput.FOSSIL.matches(getItem(SLOT_INPUT))) {
+        this.stackableByproducts = 0;
+        int empty = firstEmptyFrom(OUTPUT_SLOT_START);
+        if (empty >= 0 && firstEmptyFrom(empty + 1) >= 0) {
+            return;
+        }
+        for (int i = 0; i < ByproductTable.COUNT; i++) {
+            if (outputSlot(byproducts.get(i), empty) >= 0) {
+                this.stackableByproducts |= 1 << i;
+            }
+        }
+        if (!ProcessorInput.FOSSIL.matches(getItem(SLOT_INPUT))) {
             return;
         }
         DNAData sample = ProcessorInput.fossilSample(getItem(SLOT_INPUT));
@@ -156,9 +184,28 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     }
 
     private boolean hasOutputRoom() {
-        if (outputSlot(ItemStack.EMPTY) >= 0) {
+        int empty = firstEmptyFrom(OUTPUT_SLOT_START);
+        if (empty >= 0 && firstEmptyFrom(empty + 1) >= 0) {
             return true;
         }
+        boolean tubeStacks = canStackTube();
+        if (empty < 0 && !tubeStacks) {
+            return false;
+        }
+        if (empty >= 0 && tubeStacks) {
+            return true;
+        }
+        // The tube uses the last empty slot, or stacks in a grid with no empty slots.
+        for (int i = 0; i < ByproductTable.COUNT; i++) {
+            if ((this.stackableByproducts & (1 << i)) == 0
+                    && NublarConfig.processorByproductWeight(i) > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean canStackTube() {
         if (this.compatibleOutputs == 0 || !usableFilter()) {
             return false;
         }
@@ -192,6 +239,15 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
         ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
         sample.saveTo(tube);
         return tube;
+    }
+
+    private void placeOutput(int slot, ItemStack stack) {
+        if (getItem(slot).isEmpty()) {
+            setItem(slot, stack);
+        } else {
+            getItem(slot).grow(1);
+            setChanged();
+        }
     }
 
     private void wearFilter() {
@@ -249,19 +305,26 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             }
             DNAData sample = ProcessorInput.FOSSIL.extract(getItem(SLOT_INPUT), level.getRandom());
             ItemStack tube = filteredTube(sample);
-            int slot = outputSlot(tube);
+            int slot = outputSlot(tube, -1);
             if (slot < 0) {
+                return;
+            }
+            int[] weights = new int[ByproductTable.COUNT];
+            for (int i = 0; i < weights.length; i++) {
+                weights[i] = NublarConfig.processorByproductWeight(i);
+            }
+            int pick = ByproductTable.pick(weights, level.getRandom().nextDouble());
+            int byproductSlot = pick < 0 ? -1 : outputSlot(byproducts.get(pick), slot);
+            if (pick >= 0 && byproductSlot < 0) {
                 return;
             }
             removeItem(SLOT_INPUT, 1);
             removeItem(SLOT_TEST_TUBE, 1);
             tank.setAmount(0, waterMb() - NublarConfig.processorWaterPerRunMb());
             wearFilter();
-            if (getItem(slot).isEmpty()) {
-                setItem(slot, tube);
-            } else {
-                getItem(slot).grow(1);
-                setChanged();
+            placeOutput(slot, tube);
+            if (pick >= 0) {
+                placeOutput(byproductSlot, byproducts.get(pick).copy());
             }
             intakeBucket();
         }

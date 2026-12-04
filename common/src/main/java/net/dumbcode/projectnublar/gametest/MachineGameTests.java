@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGam
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -400,8 +401,10 @@ public final class MachineGameTests {
         }
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
-            if (!processor.getItem(slot).isEmpty()) {
-                ItemStack tubes = processor.removeItem(slot, processor.getItem(slot).getCount());
+            ItemStack stack = processor.getItem(slot);
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())
+                    && stack.has(DataComponentInit.DNA_DATA.get())) {
+                ItemStack tubes = processor.removeItem(slot, stack.getCount());
                 Constants.LOG.info("[machinetest] chain: {} moved to the sequencer, {}", tubes,
                         DNAData.fromStack(tubes).getFormattedDNA().getString());
                 sequencer.setItem(SequencerBlockEntity.SLOT_DNA_INPUT, tubes);
