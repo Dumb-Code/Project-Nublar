@@ -7,9 +7,6 @@ import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.GeneHolder;
 import net.dumbcode.projectnublar.client.widget.GeneSlider;
-import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
-import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.network.chat.Component;
@@ -49,7 +46,6 @@ public class CommonClientClass {
     public static void initClient() {
         registerGeneWidgets();
         registerLayerNames();
-        MotionSettings.setSource(new ConfigScreenSettings());
     }
     public static void registerLayerNames(){
 
@@ -259,22 +255,4 @@ public class CommonClientClass {
         GENE_WIDGET.put(gene, widget);
     }
 
-    /**
-     * The screen settings of the client file ({@code screen.reduced_motion} and
-     * {@code screen.contrast}). Each call reads the file's cached value, so a reload of the file
-     * reaches the next frame. While the file is not loaded, the key defaults apply.
-     */
-    private static final class ConfigScreenSettings implements MotionSettings.Source {
-        @Override
-        public boolean reducedMotion() {
-            return NublarConfig.CLIENT_SPEC.isLoaded() && NublarConfig.screenReducedMotion();
-        }
-
-        @Override
-        public ContrastLevel contrast() {
-            return NublarConfig.CLIENT_SPEC.isLoaded()
-                    ? ContrastLevel.fromConfigName(NublarConfig.screenContrast())
-                    : ContrastLevel.STANDARD;
-        }
-    }
 }
