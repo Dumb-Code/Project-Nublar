@@ -341,10 +341,12 @@ public final class GridMemoryGameTests {
     /**
      * An off generator burns nothing while its chunk is away, and a burning one burns the time that
      * passed: two Basic Generators in a lone chunk far from the test, one switched off with a lit
-     * stick, one burning coal. The test lets the chunk unload (their block entities are removed and
-     * saved), waits 200 ticks and loads it again. At the burning generator's first tick, the off
-     * one has the same burn ticks left and is still off; the burning one has burned the game time
-     * since its last tick before the unload, and holds the energy of one more tick only.
+     * stick, one burning coal. The force loads the chunk at once, but its block entities tick only
+     * once its entities have loaded, 1 or 2 ticks later, so the test waits until both generators
+     * burn. Then it lets the chunk unload (their block entities are removed and saved), waits 200
+     * ticks and loads it again. At the burning generator's first tick, the off one has the same
+     * burn ticks left and is still off; the burning one has burned the game time since its last
+     * tick before the unload, and holds the energy of one more tick only.
      */
     public static void anOffGeneratorBurnsNothingWhileItsChunkIsAway(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -367,16 +369,15 @@ public final class GridMemoryGameTests {
                     before[1] = placeFarGenerator(helper, positions[1]);
                     before[1].setItem(0, new ItemStack(Items.COAL));
                 })
-                .thenExecuteAfter(
-                        LIGHT_UP_TICKS,
-                        () -> {
-                            before[0].setSwitchedOn(false);
-                            offBurnTicks[0] = before[0].burnTicksLeft();
-                            helper.assertTrue(
-                                    offBurnTicks[0] > 0 && before[1].burnTicksLeft() > 0,
-                                    "a generator is not lit");
-                            level.setChunkForced(lone.x(), lone.z(), false);
-                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                before[0].burnTicksLeft() > 0 && before[1].burnTicksLeft() > 0,
+                                "a generator is not lit yet"))
+                .thenExecute(() -> {
+                    before[0].setSwitchedOn(false);
+                    offBurnTicks[0] = before[0].burnTicksLeft();
+                    level.setChunkForced(lone.x(), lone.z(), false);
+                })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 before[0].isRemoved() && before[1].isRemoved(),
