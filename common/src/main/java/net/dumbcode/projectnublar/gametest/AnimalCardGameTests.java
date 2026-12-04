@@ -20,12 +20,15 @@ public final class AnimalCardGameTests {
 
     private AnimalCardGameTests() {}
 
-    /** Checks that the server holds the fixture card with its diet word. */
+    /** Checks that the server holds the fixture card with its diet. */
     public static void theServerHoldsACardForAShippedFile(GameTestHelper helper) {
+        AnimalCard card = AnimalCard.loaded().get(PROBE);
+        if (card == null) {
+            helper.fail("The server holds no card " + PROBE);
+            return;
+        }
         helper.assertValueEqual(
-                new AnimalCard("herbivore"),
-                AnimalCard.all().get(PROBE),
-                "the server's card of " + PROBE);
+                card.diet(), AnimalCard.Diet.HERBIVORE, "the diet of the server's card " + PROBE);
         helper.succeed();
     }
 }

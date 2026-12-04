@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.Diet;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,7 +47,7 @@ class AnimalCardSyncPayloadTest {
         for (int i = 0; i < FORTY; i++) {
             cards.put(
                     Identifier.fromNamespaceAndPath("projectnublar", "animal_" + i),
-                    new AnimalCard(AnimalCard.DIETS.get(i % AnimalCard.DIETS.size())));
+                    new AnimalCard(Diet.values()[i % Diet.values().length]));
         }
         AnimalCardSyncPayload payload = new AnimalCardSyncPayload(cards);
         RegistryFriendlyByteBuf buf = newBuffer();
@@ -78,18 +79,33 @@ class AnimalCardSyncPayloadTest {
                 IllegalArgumentException.class, () -> new AnimalCardSyncPayload(cards(max + 1)));
     }
 
-    /** A card holds only one of the three diet words, also when it comes off the wire. */
+    /** A name that is no diet, also the right name in another case, fails the decode. */
     @Test
     void aDietWordThatNoCardHoldsFailsTheDecode() {
-        RegistryFriendlyByteBuf buf = newBuffer();
-        buf.writeVarInt(1);
-        buf.writeIdentifier(Identifier.fromNamespaceAndPath("minecraft", "cow"));
-        buf.writeUtf("grass");
+        for (String word : new String[] {"grass", "Carnivore"}) {
+            RegistryFriendlyByteBuf buf = newBuffer();
+            buf.writeVarInt(1);
+            buf.writeIdentifier(Identifier.fromNamespaceAndPath("minecraft", "cow"));
+            buf.writeUtf(word);
 
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> AnimalCardSyncPayload.STREAM_CODEC.decode(buf));
-        assertThrows(IllegalArgumentException.class, () -> new AnimalCard("grass"));
+            assertThrows(
+                    DecoderException.class,
+                    () -> AnimalCardSyncPayload.STREAM_CODEC.decode(buf),
+                    word);
+        }
+    }
+
+    /** A diet travels as its lowercase name, the word of a card file, never as its ordinal. */
+    @Test
+    void aDietTravelsAsItsLowercaseName() {
+        for (Diet diet : Diet.values()) {
+            RegistryFriendlyByteBuf buf = newBuffer();
+
+            AnimalCard.STREAM_CODEC.encode(buf, new AnimalCard(diet));
+
+            assertEquals(diet.name().toLowerCase(Locale.ROOT), buf.readUtf());
+            assertEquals(0, buf.readableBytes(), diet.toString());
+        }
     }
 
     /**
@@ -106,9 +122,9 @@ class AnimalCardSyncPayloadTest {
         }
         assertTrue(longestId.length() > COUNTER_DIGITS, longestId);
         String stem = longestId.substring(0, longestId.length() - COUNTER_DIGITS);
-        String longestDiet = AnimalCard.DIETS.getFirst();
-        for (String diet : AnimalCard.DIETS) {
-            if (diet.length() > longestDiet.length()) {
+        Diet longestDiet = Diet.CARNIVORE;
+        for (Diet diet : Diet.values()) {
+            if (diet.getSerializedName().length() > longestDiet.getSerializedName().length()) {
                 longestDiet = diet;
             }
         }
@@ -145,7 +161,7 @@ class AnimalCardSyncPayloadTest {
         for (int i = 0; i < count; i++) {
             cards.put(
                     Identifier.fromNamespaceAndPath("projectnublar", "animal_" + i),
-                    new AnimalCard("herbivore"));
+                    new AnimalCard(Diet.HERBIVORE));
         }
         return cards;
     }

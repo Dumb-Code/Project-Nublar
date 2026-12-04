@@ -45,7 +45,8 @@ import net.neoforged.fml.config.ModConfig;
  * both sides and registers what NeoForge registers through its events: the config files, the
  * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe,
  * species and animal card sync, the wire-spool repair and the power network tick, plus the
- * Fabric-only Team Reborn Energy switch. The client entry point is {@code ProjectNublarClientFabric}.
+ * Fabric-only Team Reborn Energy switch. The client entry point is
+ * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
 
