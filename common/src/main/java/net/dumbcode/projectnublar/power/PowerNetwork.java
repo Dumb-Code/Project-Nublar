@@ -48,14 +48,14 @@ import org.jetbrains.annotations.Nullable;
  * nothing, except the scratch arrays after a membership change.
  *
  * <p><b>Overload.</b> Each time the network computes its sums, it applies {@link OverloadRule}
- * ({@code power.overload_trips}): a demand above the supply trips every source, and a tripped
- * network starts again when the supply covers the demand. The supply counts only the sources that
- * are switched on and have fuel, tripped or not, so a switch is a source edge. A network with no
- * such source is not overloaded: it runs until the buffers are empty (plan decisions 11 and 24).
- * While the network is open or one of its generators is away, it never trips, but a tripped one may
- * start again; a short supply is shared by the split (plan decision 29), so the loaded side does
- * not go dark only because a generator on the far side is away. The trip lives in each source,
- * which saves it, so a network built again keeps it.
+ * ({@code power.overload_trips}): a demand above the supply trips every source that can trip (a
+ * Creative Generator never trips), and a tripped network starts again when the supply covers the
+ * demand. The supply counts only the sources that are switched on and have fuel, tripped or not, so
+ * a switch is a source edge. A network with no such source is not overloaded: it runs until the
+ * buffers are empty (plan decisions 11 and 24). While the network is open or one of its generators
+ * is away, it never trips, but a tripped one may start again; a short supply is shared by the split
+ * (plan decision 29), so the loaded side does not go dark only because a generator on the far side
+ * is away. The trip lives in each source, which saves it, so a network built again keeps it.
  *
  * <p><b>Load.</b> Every {@value #LOAD_REFRESH_TICKS} ticks, offset by its id, the network shows its
  * demand and supply to each source that is loaded ({@link PowerSource#showLoad}), for the hover

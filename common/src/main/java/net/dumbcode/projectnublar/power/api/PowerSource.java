@@ -43,7 +43,8 @@ public interface PowerSource {
 
     /**
      * Trips the source or starts it again; its network calls it after it computed its sums. A
-     * tripped source burns nothing and sends no energy, and keeps its fuel and its burn time.
+     * tripped source burns nothing and sends no energy, and keeps its fuel and its burn time. A
+     * source that never trips (the Creative Generator) ignores {@code true}.
      *
      * @param tripped true when an overload trips the source
      */
