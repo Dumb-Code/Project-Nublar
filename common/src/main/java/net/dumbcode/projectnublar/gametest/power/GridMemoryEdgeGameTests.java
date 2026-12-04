@@ -17,22 +17,27 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * GameTests of the edges of grid memory (F1.11 Task 7, review fix round 1): a consumer that a
- * rebuild leaves on no network goes unpowered; a full, powered consumer that loads from a save
- * drains again; and a network whose generator is away never trips (plan decision 29), so its loaded
- * side shares the supply of the generator that ticks. {@link PowerTestInit} registers the bodies,
- * and {@code ModGameTestProvider} writes their test instances.
+ * GameTests of the edges of grid memory (F1.11 Task 7, review fix rounds 1 and 2): a consumer that
+ * a rebuild leaves on no network goes unpowered, but one at the edge of a chunk that went away
+ * keeps its flag; a full, powered consumer that loads from a save drains again; and a network whose
+ * generator is away never trips (plan decision 29), so its loaded side shares the supply of the
+ * generator that ticks. {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider}
+ * writes their test instances.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 100 for {@code
  * aconsumerleftonnonetworkgoesunpowered} (a few ticks to fill, then 2 + 37 ticks); 60 for {@code
  * afullpoweredconsumerfromasavedrainsagain} (a few ticks to fill, then 3 ticks); 240 for {@code
  * anetworkwithanawaygeneratordoesnottrip} (the chunks load and the machines start, the away chunk
- * goes, then about 5 + 20 ticks, and the away chunk loads again).
+ * goes, then about 5 + 20 ticks, and the away chunk loads again); 200 for {@code
+ * aconsumeratanunloadedchunkedgekeepsitsflag} (the chunks load and the consumer fills, the away
+ * chunk goes, then 2 ticks, and the away chunk loads again).
  */
 public final class GridMemoryEdgeGameTests {
     /** Ticks after a change by which the manager has handled it. */
@@ -63,6 +68,12 @@ public final class GridMemoryEdgeGameTests {
      * GridMemoryGameTests} uses regions 0 to 5.
      */
     private static final int MIXED_REGION = 6;
+
+    /** The region of the chunk-edge test. */
+    private static final int EDGE_REGION = 7;
+
+    /** Conduits in the branch north of the run, from the run to the edge consumer's neighbour. */
+    private static final int BRANCH_CONDUITS = 2;
 
     private GridMemoryEdgeGameTests() {
         throw new AssertionError("No instances");
@@ -189,6 +200,86 @@ public final class GridMemoryEdgeGameTests {
                     run.clear(0, null);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A consumer at the edge of a chunk that went away keeps its flag (fix round 2): a run to a
+     * generator with a full buffer, whose conduit at the away chunk's west edge has a branch of two
+     * conduits north. A consumer west of the branch's end stands in the last loaded chunk and
+     * touches only that branch. When the generator's chunk goes away and a consumer placed at the
+     * run's start builds the network again, the new network cannot reach the branch, so the edge
+     * consumer is on no network; still, 2 ticks later it is powered and holds its energy.
+     */
+    public static void aConsumerAtAnUnloadedChunkEdgeKeepsItsFlag(GameTestHelper helper) {
+        SplitRun run = SplitRun.forceLoad(helper, EDGE_REGION, UNLOADED_CHUNKS_APART);
+        BlockPos branchEnd =
+                new BlockPos(run.away.getBlockX(0), run.runStart.getY(), run.runStart.getZ())
+                        .north(BRANCH_CONDUITS);
+        BlockPos edgePos = branchEnd.west();
+        TestConsumerBlockEntity[] edge = new TestConsumerBlockEntity[1];
+        int[] edgeFe = new int[1];
+
+        helper.startSequence()
+                .thenWaitUntil(run::assertAllLoaded)
+                .thenExecute(() -> {
+                    run.placeRun();
+                    fillBuffer(run.placeGenerator());
+                    edge[0] = placeBranch(helper, branchEnd, edgePos);
+                })
+                .thenWaitUntil(() -> assertFullAndPowered(helper, edge[0], "the edge consumer"))
+                .thenExecute(() -> run.setAwayForced(false))
+                .thenWaitUntil(run::assertAwayNotLoaded)
+                .thenExecute(() -> {
+                    edgeFe[0] = edge[0].energyFe();
+                    run.placeConsumer(0);
+                })
+                .thenExecuteAfter(JOIN_TICKS, () -> assertEdgeKept(helper, run, edge[0], edgeFe[0]))
+                .thenExecute(() -> run.setAwayForced(true))
+                .thenWaitUntil(run::assertAllLoaded)
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    BlockState air = Blocks.AIR.defaultBlockState();
+                    level.setBlockAndUpdate(edgePos, air);
+                    for (int i = 0; i < BRANCH_CONDUITS; i++) {
+                        level.setBlockAndUpdate(branchEnd.south(i), air);
+                    }
+                    run.clear(1, null);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Places the branch conduits from {@code branchEnd} south to the run, and the edge consumer at
+     * {@code edgePos}; returns the consumer. Every chunk of the run must be loaded.
+     */
+    private static TestConsumerBlockEntity placeBranch(
+            GameTestHelper helper, BlockPos branchEnd, BlockPos edgePos) {
+        ServerLevel level = helper.getLevel();
+        BlockState conduit = BlockInit.POWER_CONDUIT.get().defaultBlockState();
+        for (int i = 0; i < BRANCH_CONDUITS; i++) {
+            level.setBlockAndUpdate(branchEnd.south(i), conduit);
+        }
+        level.setBlockAndUpdate(edgePos, PowerTestInit.CONSUMER.get().defaultBlockState());
+        return GridMemoryFixtures.blockEntityAt(helper, edgePos, TestConsumerBlockEntity.class);
+    }
+
+    /**
+     * Fails unless the run's network, built again while its generator is away, is open, has no
+     * generator and lacks the edge consumer, and the edge consumer is powered and holds {@code fe}.
+     */
+    private static void assertEdgeKept(
+            GameTestHelper helper, SplitRun run, TestConsumerBlockEntity edge, int fe) {
+        PowerNetwork rebuilt = run.assertNetwork();
+        helper.assertTrue(
+                rebuilt.isOpen()
+                        && rebuilt.sourceCount() == 0
+                        && !rebuilt.hasEndpoint(edge.getBlockPos()),
+                "the network built again while its generator is away is " + rebuilt);
+        helper.assertTrue(
+                edge.isPowered(),
+                "the consumer at the edge of the chunk that went away lost its flag");
+        helper.assertValueEqual(
+                edge.energyFe(), fe, "FE in the consumer at the edge of the chunk that went away");
     }
 
     /** Places a Test Machine south of the run's conduit {@code index}, with cobblestone to work. */

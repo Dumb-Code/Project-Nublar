@@ -69,7 +69,8 @@ import org.jetbrains.annotations.Nullable;
  * cached load to its generators every {@value PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their
  * hover box. After every network fed, each network whose flag or members changed tells its
  * consumers the flag ({@link #isEndpointPowered}): a consumer on two networks is powered while
- * either is. A consumer that a rebuild pass leaves on no network hears once that it is not powered.
+ * either is. A consumer that a rebuild pass leaves on no network hears once that it is not powered,
+ * unless a block next to it lies in a chunk that is not loaded: then it keeps its flag.
  *
  * <p><b>Grid memory.</b> Before its sums and its feed, each network checks its generators ({@link
  * PowerNetwork#updateGridMemory}): a network that is open or has a generator that is away (its
@@ -109,8 +110,8 @@ public final class PowerNetworkManager extends SavedData {
 
     /**
      * The endpoints of the networks that this tick's pass dropped; after the pass, each one that is
-     * on no network any more hears that it is not powered ({@link #tellOrphans}). Empty between
-     * ticks.
+     * on no network any more and not next to a chunk that is not loaded hears that it is not
+     * powered ({@link #tellOrphans}). Empty between ticks.
      */
     private final LongArrayList droppedEndpoints = new LongArrayList();
 
@@ -438,12 +439,15 @@ public final class PowerNetworkManager extends SavedData {
     /**
      * Tells each endpoint of this pass's dropped networks that is on no network now that it is not
      * powered: no network tells it anything any more, so a consumer that ended up alone does not
-     * keep its saved flag. It reads each one through the chunk that holds it now.
+     * keep its saved flag. An endpoint next to a chunk that is not loaded hears nothing: a
+     * conductor there may still link it to its network, which the pass cannot see, so it keeps its
+     * flag as a member of a network in grid memory does. It reads each one through the chunk that
+     * holds it now.
      */
     private void tellOrphans(ServerLevel level) {
         for (int i = 0; i < this.droppedEndpoints.size(); i++) {
             long pos = this.droppedEndpoints.getLong(i);
-            if (isOnAnyNetwork(pos)) {
+            if (isOnAnyNetwork(pos) || isNextToMissingChunk(level, pos)) {
                 continue;
             }
             LevelChunk chunk = chunkAt(level, pos);
@@ -454,6 +458,16 @@ public final class PowerNetworkManager extends SavedData {
             }
         }
         this.droppedEndpoints.clear();
+    }
+
+    /** Returns true when a block next to {@code pos} lies in a chunk that is not loaded. */
+    private static boolean isNextToMissingChunk(ServerLevel level, long pos) {
+        for (Direction side : DIRECTIONS) {
+            if (chunkAt(level, BlockPos.offset(pos, side)) == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns true when a network has the endpoint at {@code pos}. */

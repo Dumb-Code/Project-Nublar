@@ -226,6 +226,9 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "thescreenbuttonswitchesthegeneratorontheserver",
                 () -> GeneratorScreenGameTests::theScreenButtonSwitchesTheGeneratorOnTheServer);
+        TEST_FUNCTIONS.register(
+                "aconsumeratanunloadedchunkedgekeepsitsflag",
+                () -> GridMemoryEdgeGameTests::aConsumerAtAnUnloadedChunkEdgeKeepsItsFlag);
     }
 
     private PowerTestInit() {
