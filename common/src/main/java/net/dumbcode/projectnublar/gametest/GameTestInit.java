@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -124,6 +125,9 @@ public final class GameTestInit {
                 () -> SequencerGameTests::anOldSequencerRemovesItselfWithNoDrop);
         TEST_FUNCTIONS.register("thebasehookbeforethecellcheckchangesnothing",
                 () -> SequencerGameTests::theBaseHookBeforeTheCellCheckChangesNothing);
+        // The Sequencer's looks (F1.4 Task 7).
+        TEST_FUNCTIONS.register("apoweredsequencerisnotdarkandanunpoweredoneis",
+                () -> SequencerLookGameTests::aPoweredSequencerIsNotDarkAndAnUnpoweredOneIs);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

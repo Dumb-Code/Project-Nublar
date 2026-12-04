@@ -226,6 +226,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("beginwithaninputmissingrestartssynthesis", 40),
             machineTest("anoldsequencerremovesitselfwithnodrop", 20),
             machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
+            // The Sequencer's looks (F1.4 Task 7).
+            machineTest("apoweredsequencerisnotdarkandanunpoweredoneis", 80),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

@@ -1,9 +1,30 @@
 {
   "variants": {
-    "animated=false": {
+    "animated=false,facing=north": {
+      "model": "projectnublar:block/sequencer_idle"
+    },
+    "animated=false,facing=east": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 90
+    },
+    "animated=false,facing=south": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 180
+    },
+    "animated=false,facing=west": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 270
+    },
+    "animated=true,facing=north": {
       "model": "projectnublar:block/sequencer_empty"
     },
-    "animated=true": {
+    "animated=true,facing=east": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true,facing=south": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true,facing=west": {
       "model": "projectnublar:block/sequencer_empty"
     }
   }
