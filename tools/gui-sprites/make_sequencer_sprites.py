@@ -17,6 +17,7 @@ Made here by code:
   - contrast variants (D313): each sprite in P.bd, P.off or P.panel (row_bar_track, gene_square,
     list_panel, card_panel, and message_frame from the trial) also has _medium and _high files in
     the colours of the mock-up's CT levels;
+  - icon_lock: IC.lock in white, tinted by the screen with P.dim of its contrast level;
   - the isolated look of the m3e mock-up: the purple gene square, the chosen row, the badge and
     the message accent; the "Locked" badge and the chosen row of a gene that is not isolated; the chosen species row's track; the list and card panels;
   - chip icons and run icons: the mock-up's IC, SPIN and MS bitmaps;
@@ -99,6 +100,7 @@ ICONS = {
     "warn": "..###..|.#...#.|#..#..#|#..#..#|#.....#|.#.#.#.|..###..",
     "ok": ".......|......#|.....#.|#...#..|.#.#...|..#....|.......",
     "iso": ".......|..###..|.#####.|.#####.|.#####.|..###..|.......",
+    "lock": ".###.|#...#|#####|##.##|#####",
 }
 SPIN = [(2, 0), (3, 0), (4, 0), (5, 1), (6, 2), (6, 3), (6, 4), (5, 5), (4, 6), (3, 6), (2, 6),
         (1, 5), (0, 4), (0, 3), (0, 2), (1, 1)]
@@ -320,6 +322,8 @@ def build_sprites():
         "gene_square_filled": solid(4, 4, HI),
         "gene_square_isolated": iso_gradient(4, 4),
         "gene_mark": bitmap(ICONS["iso"], ISO),
+        # A white mask: the screen tints it with the dim text colour of its contrast level.
+        "icon_lock": bitmap(ICONS["lock"], WHITE),
         "badge_isolated": badge(ISO_ROW, ISO_EDGE),
         "message_accent_isolated": iso_gradient(2, 8),
         "animal_tick": bitmap(TICK_GLYPH, OK, font_shadow(OK)),

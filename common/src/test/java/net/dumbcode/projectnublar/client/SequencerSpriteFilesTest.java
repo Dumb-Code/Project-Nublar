@@ -64,6 +64,7 @@ class SequencerSpriteFilesTest {
                     "gene_square_filled",
                     "gene_square_isolated",
                     "gene_mark",
+                    "icon_lock",
                     "row_selected_isolated",
                     "row_selected_gene",
                     "message_accent_isolated",
@@ -123,6 +124,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("chip_ring", 7, 7),
                     new SpriteSize("chip_dot", 7, 7),
                     new SpriteSize("gene_mark", 7, 7),
+                    new SpriteSize("icon_lock", 5, 5),
                     new SpriteSize("run_square", 7, 7),
                     new SpriteSize("run_circle", 7, 7),
                     new SpriteSize("run_diamond", 7, 7),
@@ -160,7 +162,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(55, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
