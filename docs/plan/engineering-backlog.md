@@ -1242,6 +1242,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 #### Carried from F1.11
 
 - The generator screen shows the name of the block as its title: "Basic Generator" or "Creative Generator". Today it shows the fixed text "Generator" (`GeneratorBlockEntity.getDefaultName`). The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 6). The title part of the P4 golden templates in `GeneratorScreenClientGameTest` changes with it.
+- The Dinosaur Feeder takes no energy from other mods' cables. Today it gives its energy storage to every side (`DinosaurFeederBlockEntity`, `BalmEnergyStorageProvider`). Feature specs, F1.11 "Outside cables": other mods' cables connect to generators and machines only. The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 3).
 
 #### Today in the code
 
