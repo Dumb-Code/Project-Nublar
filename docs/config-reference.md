@@ -61,6 +61,26 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
+| `processor.rounding` | `NONE` | enum, NONE / HALF / WHOLE (DNA yield rounding) | 11.4 | F1.3 |
+| `processor.run_time_ticks.iron` | `3600` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
+| `processor.run_time_ticks.gold` | `2400` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
+| `processor.run_time_ticks.diamond` | `1200` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
+| `processor.tank_buckets.base` | `2` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
+| `processor.tank_buckets.iron` | `3` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
+| `processor.tank_buckets.gold` | `4` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
+| `processor.tank_buckets.diamond` | `8` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
+| `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_durability.iron` | `150` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
+| `processor.filter_durability.gold` | `250` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
+| `processor.filter_durability.diamond` | `500` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
+| `processor.water_per_run_mb` | `250` | int, 0..32000 (mB consumed per run) | 11.4 | F1.3 |
+| `processor.byproduct_weight.sand` | `35` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `processor.byproduct_weight.gravel` | `35` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `processor.byproduct_weight.iron_nugget` | `13` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `processor.byproduct_weight.gold_nugget` | `12` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `processor.byproduct_weight.diamond` | `1` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
 
 Notes:
 

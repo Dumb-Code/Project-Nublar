@@ -25,6 +25,8 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.processor.rule.ByproductTable;
+import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.dumbcode.projectnublar.worldgen.placement.FossilColumnPlacement;
 import net.dumbcode.projectnublar.worldgen.placement.FossilCountPlacement;
 import net.minecraft.core.BlockPos;
@@ -249,6 +251,125 @@ class NublarConfigTest {
         String key = "processor.base_run_time_ticks";
         assertEquals(4800, valueSpec(NublarConfig.SERVER_SPEC, key).getDefault());
         assertRange(NublarConfig.SERVER_SPEC, key, 1, 32_767);
+    }
+
+    @Test
+    void processorKeysHaveTheirServerDefaultsAndRanges() {
+        var rounding = valueSpec(NublarConfig.SERVER_SPEC, "processor.rounding");
+        assertEquals(DnaRounding.NONE, rounding.getDefault());
+        for (String mode : List.of("NONE", "HALF", "WHOLE")) {
+            assertTrue(rounding.test(mode), mode);
+        }
+        assertFalse(rounding.test("UNKNOWN"));
+
+        assertProcessorInt("run_time_ticks.iron", 3600, 1, 32_767);
+        assertProcessorInt("run_time_ticks.gold", 2400, 1, 32_767);
+        assertProcessorInt("run_time_ticks.diamond", 1200, 1, 32_767);
+        assertProcessorInt("tank_buckets.base", 2, 1, 32);
+        assertProcessorInt("tank_buckets.iron", 3, 1, 32);
+        assertProcessorInt("tank_buckets.gold", 4, 1, 32);
+        assertProcessorInt("tank_buckets.diamond", 8, 1, 32);
+        assertServerYield("processor.filter_boost.iron", 0.15, 10.0);
+        assertServerYield("processor.filter_boost.gold", 0.20, 10.0);
+        assertServerYield("processor.filter_boost.diamond", 0.25, 10.0);
+        assertProcessorInt("filter_durability.iron", 150, 1, 100_000);
+        assertProcessorInt("filter_durability.gold", 250, 1, 100_000);
+        assertProcessorInt("filter_durability.diamond", 500, 1, 100_000);
+        assertProcessorInt("water_per_run_mb", 250, 0, 32_000);
+        assertProcessorInt("byproduct_weight.sand", 35, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.gravel", 35, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.iron_nugget", 13, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.gold_nugget", 12, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.diamond", 1, 0, 1_000_000);
+    }
+
+    private static void assertProcessorInt(String key, int expected, int min, int max) {
+        String path = "processor." + key;
+        assertEquals(expected, valueSpec(NublarConfig.SERVER_SPEC, path).getDefault());
+        assertRange(NublarConfig.SERVER_SPEC, path, min, max);
+    }
+
+    @Test
+    void processorGettersUseDefaultsBeforeTheServerFileLoads() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        int[] ticks = {4800, 3600, 2400, 1200};
+        int[] capacities = {2000, 3000, 4000, 8000};
+        for (int tier = 0; tier < ticks.length; tier++) {
+            assertEquals(ticks[tier], NublarConfig.processorRunTimeTicks(tier));
+            assertEquals(capacities[tier], NublarConfig.processorTankMb(tier));
+        }
+        double[] boosts = {0.15, 0.20, 0.25};
+        int[] runs = {150, 250, 500};
+        for (int tier = 1; tier <= runs.length; tier++) {
+            assertEquals(boosts[tier - 1], NublarConfig.processorFilterBoost(tier), TOLERANCE);
+            assertEquals(runs[tier - 1], NublarConfig.processorFilterDurability(tier));
+        }
+        assertEquals(DnaRounding.NONE, NublarConfig.processorRounding());
+        assertEquals(250, NublarConfig.processorWaterPerRunMb());
+    }
+
+    @Test
+    void theDefaultWeightsAddUpTo96() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        int[] expected = {35, 35, 13, 12, 1};
+        int total = 0;
+        for (int index = 0; index < ByproductTable.COUNT; index++) {
+            int weight = NublarConfig.processorByproductWeight(index);
+            assertEquals(expected[index], weight);
+            total += weight;
+        }
+        assertEquals(96, total);
+    }
+
+    @Test
+    void rejectsByproductIndexesOutsideTheTable() {
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> NublarConfig.processorByproductWeight(-1));
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> NublarConfig.processorByproductWeight(ByproductTable.COUNT));
+    }
+
+    @Test
+    void processorGettersReadTheLoadedServerValues() {
+        var config = defaults(NublarConfig.SERVER_SPEC);
+        config.set("processor.rounding", "HALF");
+        config.set("processor.base_run_time_ticks", 1200);
+        config.set("processor.run_time_ticks.gold", 3600);
+        config.set("processor.tank_buckets.iron", 32);
+        config.set("processor.filter_boost.diamond", 0.20);
+        config.set("processor.filter_durability.gold", 150);
+        config.set("processor.water_per_run_mb", 0);
+        config.set("processor.byproduct_weight.sand", 0);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            assertEquals(DnaRounding.HALF, NublarConfig.processorRounding());
+            assertEquals(1200, NublarConfig.processorRunTimeTicks(0));
+            assertEquals(3600, NublarConfig.processorRunTimeTicks(2));
+            assertEquals(32_000, NublarConfig.processorTankMb(1));
+            assertEquals(0.20, NublarConfig.processorFilterBoost(3), TOLERANCE);
+            assertEquals(150, NublarConfig.processorFilterDurability(2));
+            assertEquals(0, NublarConfig.processorWaterPerRunMb());
+            assertEquals(0, NublarConfig.processorByproductWeight(ByproductTable.SAND));
+            assertEquals(35, NublarConfig.processorByproductWeight(ByproductTable.GRAVEL));
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void processorGettersRejectTiersOutsideTheirRange() {
+        for (int tier : new int[]{-1, 4}) {
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorRunTimeTicks(tier));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorTankMb(tier));
+        }
+        for (int tier : new int[]{0, 4}) {
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorFilterBoost(tier));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorFilterDurability(tier));
+        }
     }
 
     /** A client ticks a Processor too, also before it has the server file. */
