@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.neoforged.bus.api.IEventBus;
@@ -36,8 +37,9 @@ public class ProjectNublarNeoForge {
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
      * themselves), registers lab power's GameTest blocks and test functions
      * ({@link PowerTestInit}), installs the power network hooks
-     * ({@link PowerNetworkManager#installHooks}), registers SmartBrainLib's sensor types, the
-     * data-load condition type and the common and server config files, and adds the data
+     * ({@link PowerNetworkManager#installHooks}), sets the power networks as the machines' tab
+     * lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's sensor
+     * types, the data-load condition type and the common and server config files, and adds the data
      * generation listener. The power network classes are named only in the loader entry points,
      * so no common block or machine class depends on them.
      *
@@ -53,6 +55,8 @@ public class ProjectNublarNeoForge {
         ProjectNublar.init();
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
+        MachineNetworks.setLookup(
+                (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,

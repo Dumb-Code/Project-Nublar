@@ -229,6 +229,24 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "aconsumeratanunloadedchunkedgekeepsitsflag",
                 () -> GridMemoryEdgeGameTests::aConsumerAtAnUnloadedChunkEdgeKeepsItsFlag);
+        TEST_FUNCTIONS.register(
+                "tabsfollowtheconduitnetwork",
+                () -> PowerNetworkTabsGameTests::tabsFollowTheConduitNetwork);
+        TEST_FUNCTIONS.register(
+                "ageneratoralonelinksthemachinesthattouchit",
+                () -> PowerNetworkTabsGameTests::aGeneratorAloneLinksTheMachinesThatTouchIt);
+        TEST_FUNCTIONS.register(
+                "acutconduitunlinksthemachines",
+                () -> PowerNetworkTabsGameTests::aCutConduitUnlinksTheMachines);
+        TEST_FUNCTIONS.register(
+                "alinkedmachinebeyondeightblocksisoutofreach",
+                () -> PowerNetworkTabsGameTests::aLinkedMachineBeyondEightBlocksIsOutOfReach);
+        TEST_FUNCTIONS.register(
+                "amachineonnonetworkhasnotabs",
+                () -> PowerNetworkTabsGameTests::aMachineOnNoNetworkHasNoTabs);
+        TEST_FUNCTIONS.register(
+                "amachineontwonetworkslinksthemachinesofboth",
+                () -> PowerNetworkTabsGameTests::aMachineOnTwoNetworksLinksTheMachinesOfBoth);
     }
 
     private PowerTestInit() {

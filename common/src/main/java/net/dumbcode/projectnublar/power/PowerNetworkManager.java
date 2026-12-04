@@ -3,13 +3,20 @@ package net.dumbcode.projectnublar.power;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongCollection;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineDefinition;
+import net.dumbcode.projectnublar.machine.MachineDefinitions;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
@@ -79,6 +86,10 @@ import org.jetbrains.annotations.Nullable;
  * a pass builds from the conductors of a powered network starts powered, so it keeps the flag when
  * the pass ran while a generator was away.
  *
+ * <p><b>Machine tabs.</b> The machines on one network show each other as tabs ({@link
+ * #machinesLinkedTo}): the loader entry points set it as the lookup of {@code MachineNetworks},
+ * because no class of the machine package may name this package.
+ *
  * <p>The tick of a manager with no change and no heartbeat due reads a few fields per network and
  * allocates nothing. Game-thread only: call every method on the server thread.
  */
@@ -95,6 +106,13 @@ public final class PowerNetworkManager extends SavedData {
                     null);
 
     private static final Direction[] DIRECTIONS = Direction.values();
+
+    /** The tab order of linked machines (plan decision 13). */
+    private static final Comparator<LinkedMachine> CHAIN_ORDER =
+            Comparator.comparingInt(LinkedMachine::rank)
+                    .thenComparingInt(machine -> machine.master().getX())
+                    .thenComparingInt(machine -> machine.master().getY())
+                    .thenComparingInt(machine -> machine.master().getZ());
 
     /**
      * The noted positions in the order they came, each once ({@link #queuedSet}); {@link
@@ -252,6 +270,95 @@ public final class PowerNetworkManager extends SavedData {
             }
         }
         return false;
+    }
+
+    /**
+     * Returns the master cells of the framework machines on every network that has the machine at
+     * {@code master} as an endpoint (a cell of it touches a conductor), that machine included, in
+     * chain order: the order of {@link MachineDefinitions#all()}, then x, then y, then z (plan
+     * decision 13). The loader entry points set it as the machines' lookup ({@code
+     * MachineNetworks.setLookup}), so it sets which machines show as tabs. A network keeps its list
+     * until its membership version changes, because an open menu asks every {@code
+     * MachineMenu.TAB_CHECK_TICKS} ticks; a list found while an endpoint's chunk was not loaded is
+     * not kept, and the joined list of a machine on two networks is found at each call. It reads
+     * each endpoint through the chunk that holds it now, so it loads no chunk.
+     *
+     * @param level this manager's level
+     * @param master the asking machine's master cell
+     * @return an unmodifiable list; empty when the machine touches no network
+     */
+    public List<BlockPos> machinesLinkedTo(ServerLevel level, BlockPos master) {
+        long packed = master.asLong();
+        PowerNetwork first = null;
+        LongOpenHashSet joinedEndpoints = null;
+        for (int i = 0; i < this.networks.size(); i++) {
+            PowerNetwork network = this.networks.get(i);
+            if (!network.hasEndpoint(packed)) {
+                continue;
+            }
+            if (first == null) {
+                first = network;
+                continue;
+            }
+            if (joinedEndpoints == null) {
+                joinedEndpoints = new LongOpenHashSet(first.endpoints());
+            }
+            joinedEndpoints.addAll(network.endpoints());
+        }
+        if (first == null) {
+            return List.of();
+        }
+        if (joinedEndpoints != null) {
+            return findMachines(level, joinedEndpoints).masters();
+        }
+        List<BlockPos> kept = first.keptMachines();
+        if (kept != null) {
+            return kept;
+        }
+        FoundMachines found = findMachines(level, first.endpoints());
+        if (found.complete()) {
+            first.keepMachines(found.masters());
+        }
+        return found.masters();
+    }
+
+    /**
+     * Finds the framework machine masters among {@code endpoints}, in chain order. An endpoint
+     * whose chunk is not loaded is left out and makes the result incomplete.
+     */
+    private FoundMachines findMachines(ServerLevel level, LongCollection endpoints) {
+        List<LinkedMachine> machines = new ArrayList<>();
+        boolean complete = true;
+        LongIterator iterator = endpoints.iterator();
+        while (iterator.hasNext()) {
+            long pos = iterator.nextLong();
+            LevelChunk chunk = chunkAt(level, pos);
+            if (chunk == null) {
+                complete = false;
+            } else if (chunk.getBlockEntity(this.cursor.set(pos))
+                    instanceof MachineBlockEntity machine) {
+                machines.add(
+                        new LinkedMachine(chainRank(machine.definition()), machine.getBlockPos()));
+            }
+        }
+        machines.sort(CHAIN_ORDER);
+        List<BlockPos> masters = new ArrayList<>(machines.size());
+        for (LinkedMachine machine : machines) {
+            masters.add(machine.master());
+        }
+        return new FoundMachines(List.copyOf(masters), complete);
+    }
+
+    /** Returns the place of {@code definition} in {@link MachineDefinitions#all()}, from 0. */
+    private static int chainRank(MachineDefinition definition) {
+        int rank = 0;
+        for (MachineRegistration<?> registration : MachineDefinitions.all()) {
+            if (registration.definition().name().equals(definition.name())) {
+                return rank;
+            }
+            rank++;
+        }
+        return rank;
     }
 
     /**
@@ -659,6 +766,22 @@ public final class PowerNetworkManager extends SavedData {
             }
         }
     }
+
+    /**
+     * One framework machine of a network, for the tab order.
+     *
+     * @param rank the place of the machine's definition in {@link MachineDefinitions#all()}
+     * @param master the machine's master cell
+     */
+    private record LinkedMachine(int rank, BlockPos master) {}
+
+    /**
+     * The framework machine masters that {@link #findMachines} found.
+     *
+     * @param masters the masters in chain order, unmodifiable
+     * @param complete false when an endpoint's chunk was not loaded, so a master may be missing
+     */
+    private record FoundMachines(List<BlockPos> masters, boolean complete) {}
 
     /** The handler that {@link #installHooks} puts in {@link PowerHooks}. */
     private static final class Hooks implements PowerHooks.Handler {

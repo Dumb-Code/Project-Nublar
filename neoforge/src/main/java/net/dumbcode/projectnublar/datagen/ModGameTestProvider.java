@@ -383,7 +383,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thegeneratormenusyncsburnandenergy", 40),
             machineTest("thescreenbuttonswitchesthegeneratorontheserver", 20),
             // Grid memory at a chunk edge (F1.11 Task 7), registered by PowerTestInit.
-            machineTest("aconsumeratanunloadedchunkedgekeepsitsflag", 200));
+            machineTest("aconsumeratanunloadedchunkedgekeepsitsflag", 200),
+            // Machine tabs from the power networks (F1.11 Task 8), registered by PowerTestInit.
+            machineTest("tabsfollowtheconduitnetwork", 20),
+            machineTest("ageneratoralonelinksthemachinesthattouchit", 20),
+            machineTest("acutconduitunlinksthemachines", 40),
+            machineTest("alinkedmachinebeyondeightblocksisoutofreach", 20),
+            machineTest("amachineonnonetworkhasnotabs", 20),
+            machineTest("amachineontwonetworkslinksthemachinesofboth", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

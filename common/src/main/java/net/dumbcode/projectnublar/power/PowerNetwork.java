@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.LongPredicate;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -134,6 +135,15 @@ public final class PowerNetwork {
     private int demandFePerTick;
     private int supplyFePerTick;
     private long sumsComputed;
+
+    /**
+     * The framework machine masters among the endpoints, in chain order, that {@link
+     * PowerNetworkManager#machinesLinkedTo} last found; null until it keeps a list.
+     */
+    private @Nullable List<BlockPos> keptMachines;
+
+    /** The {@link #membershipVersion} at which {@link #keptMachines} was found. */
+    private int keptMachinesVersion;
 
     /**
      * The scratch of one feed, sized to the endpoints and the sources; it allocates only after a
@@ -327,6 +337,26 @@ public final class PowerNetwork {
         this.membershipVersion++;
         this.sumsDirty = true;
         this.consumersToTell = true;
+    }
+
+    /**
+     * Returns the machine masters that {@link #keepMachines} kept, while no conductor or endpoint
+     * has joined since; null when no list is kept.
+     */
+    @Nullable
+    List<BlockPos> keptMachines() {
+        return this.keptMachinesVersion == this.membershipVersion ? this.keptMachines : null;
+    }
+
+    /**
+     * Keeps the framework machine masters of this network, in chain order, until the next
+     * membership change ({@link #markMembershipChanged}).
+     *
+     * @param masters an unmodifiable list
+     */
+    void keepMachines(List<BlockPos> masters) {
+        this.keptMachines = masters;
+        this.keptMachinesVersion = this.membershipVersion;
     }
 
     /** Notes that a consumer's draw or a source's supply changed: the next tick computes sums. */

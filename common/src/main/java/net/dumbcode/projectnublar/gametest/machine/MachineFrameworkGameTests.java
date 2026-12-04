@@ -1669,7 +1669,7 @@ public final class MachineFrameworkGameTests {
      * Puts the player on the floor south of the cell {@code southOf}, so that its eyes are
      * {@code blocks} from the centre of the cell {@code target}, and checks that distance.
      */
-    static void standWithEyesAt(GameTestHelper helper, Player player, BlockPos southOf,
+    public static void standWithEyesAt(GameTestHelper helper, Player player, BlockPos southOf,
             BlockPos target, double blocks) {
         Vec3 feet = Vec3.atBottomCenterOf(helper.absolutePos(southOf));
         Vec3 centre = Vec3.atCenterOf(helper.absolutePos(target));
