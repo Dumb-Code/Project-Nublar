@@ -6,6 +6,8 @@ import java.util.Set;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
+import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -19,13 +21,14 @@ import net.minecraft.world.level.block.PipeBlock;
  *
  * <p>{@code f111_p11_copper_joins}: a thin copper straight run leads to a T-joint and a corner. The
  * cables meet without gaps or missing textures. One arm reaches the generator and one reaches the
- * Test Machine. The free end has no arm pointing into air.
+ * Test Machine. The foreground branch runs into the redstone-lamp face of the test consumer.
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
     private static final BlockPos JUNCTION = STRAIGHT.east();
     private static final BlockPos CORNER = JUNCTION.east();
-    private static final BlockPos FREE_END = JUNCTION.north();
+    private static final BlockPos BRANCH = JUNCTION.north();
+    private static final BlockPos CONSUMER = BRANCH.north();
     private static final BlockPos MACHINE = CORNER.south();
     private static final BlockPos GENERATOR = STRAIGHT.west();
 
@@ -37,7 +40,8 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
         try (var world = Fixture.createWorld(context)) {
             Scene scene = new Scene(context, world);
             scene.line(STRAIGHT, 3);
-            scene.line(FREE_END, 1);
+            scene.line(BRANCH, 1);
+            scene.place(CONSUMER, PowerTestInit.CONSUMER.get());
             scene.place(GENERATOR, BlockInit.BASIC_GENERATOR.get());
             scene.machines.assemble(MACHINE);
             scene.view(4.5, -56, -4.5, 4.8, -59.7, 0.4);
@@ -54,10 +58,16 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
         GeneratorLookClientGameTest.generator(client.level, GENERATOR);
         GeneratorLookClientGameTest.requireInView(client, GENERATOR);
         GeneratorLookClientGameTest.requireInView(client, MACHINE);
+        require(
+                client.level.getBlockState(CONSUMER).is(PowerTestInit.CONSUMER.get())
+                        && client.level.getBlockEntity(CONSUMER) instanceof TestConsumerBlockEntity,
+                "The foreground conduit must end at the test consumer");
+        GeneratorLookClientGameTest.requireInView(client, CONSUMER);
+        GeneratorLookClientGameTest.requireTexturedModel(client, CONSUMER);
         requireArms(client, STRAIGHT, Set.of(Direction.WEST, Direction.EAST));
         requireArms(client, JUNCTION, Set.of(Direction.WEST, Direction.EAST, Direction.NORTH));
         requireArms(client, CORNER, Set.of(Direction.WEST, Direction.SOUTH));
-        requireArms(client, FREE_END, Set.of(Direction.SOUTH));
+        requireArms(client, BRANCH, Set.of(Direction.NORTH, Direction.SOUTH));
     }
 
     private static void requireArms(Minecraft client, BlockPos pos, Set<Direction> expected) {

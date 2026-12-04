@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Sce
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -23,11 +24,13 @@ import net.minecraft.world.item.Items;
  *
  * <p>{@code f111_p09_before_relog}: the paused Basic Generator's hover box shows its name, "Off",
  * the load, the held fuel time and nonzero stored FE. {@code f111_p09_after_relog}: the same
- * generator has the same lines and values after reopening the saved world.
+ * generator has the same lines and values after reopening the saved world. Both pictures show the
+ * complete Test Machine panel in the background with its red "No input" line.
  */
 public final class GeneratorRelogClientGameTest implements FabricClientGameTest {
     private static final BlockPos GENERATOR = Fixture.MASTER;
-    private static final BlockPos MACHINE = GENERATOR.east(3);
+    private static final BlockPos MACHINE = GENERATOR.east(3).south(6);
+    private static final int NO_INPUT = 1 << MachineIssue.NO_INPUT.bit();
     private static final String UNFED_TICKS = "unfed_ticks";
 
     @Override
@@ -50,7 +53,7 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
                     "Relog must preserve four nonzero values, found " + before);
             hoverBefore = awaitHover(context, world);
             require(read(world).equals(before), "The pre-save energy and fuel are still changing");
-            ClientGameTestScreenshots.capture(context, "f111_p09_before_relog");
+            capture(context, world, "f111_p09_before_relog");
             save = world.getWorldSave();
         }
         try (var world = save.open()) {
@@ -61,7 +64,7 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
             require(
                     hoverAfter.equals(hoverBefore),
                     "Relog changed the hover lines: " + hoverBefore + " -> " + hoverAfter);
-            ClientGameTestScreenshots.capture(context, "f111_p09_after_relog");
+            capture(context, world, "f111_p09_after_relog");
         }
     }
 
@@ -117,6 +120,32 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
         return Fixture.machine(level, MACHINE)
                 .saveWithoutMetadata(level.registryAccess())
                 .getIntOr(UNFED_TICKS, -1);
+    }
+
+    private static void capture(
+            ClientGameTestContext context, TestSingleplayerContext world, String name) {
+        var server = world.getServer();
+        // Slot edits and world loads both schedule a rules check for the next server tick.
+        long now = server.computeOnServer(s -> s.overworld().getGameTime());
+        server.waitFor(s -> s.overworld().getGameTime() > now);
+        server.runOnServer(s -> {
+            var machine = Fixture.machine(s.overworld(), MACHINE);
+            ItemStack input = machine.getItem(TestMachine.SLOT_INPUT);
+            int issues = machine.issueMask();
+            require(
+                    input.isEmpty() && issues == NO_INPUT,
+                    name
+                            + " expected empty input and issue mask "
+                            + NO_INPUT
+                            + ", found "
+                            + input
+                            + " and "
+                            + issues);
+        });
+        context.waitFor(client -> Fixture.machine(client.level, MACHINE).issueMask() == NO_INPUT);
+        // StatusDisplay can already have drawn the previous mask at this client game time.
+        context.waitTick();
+        ClientGameTestScreenshots.capture(context, name);
     }
 
     private static List<String> awaitHover(
