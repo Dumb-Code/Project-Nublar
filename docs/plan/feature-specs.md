@@ -1388,7 +1388,7 @@ All values are config values, and playtests tune them.
 | Coal per in-game day | 15 | 7.5 |
 | Posts it runs with no other load | 20 | 80 |
 
-Machine draw in FE per tick, with the run time in brackets. Machines draw only while they work. A faster tier draws base × speed × run-cost factor. The factor is 1.05, 1.10 or 1.15, so each run costs 5, 10 or 15 % more energy. Burn times are config values.
+Machine draw in FE per tick, with the run time in brackets. Machines draw only while they work. A faster tier draws base × speed × run-cost factor. The factor is 1.05, 1.10 or 1.15, so each run costs 5, 10 or 15 % more energy. Burn times are the vanilla furnace burn times. The config sets the generator output and buffer.
 
 | Machine | Base | Tier 1 (iron chip, warm bulb, SSD) | Tier 2 (gold chip, warmer bulb) | Tier 3 (diamond chip, hot bulb) |
 | --- | --- | --- | --- | --- |

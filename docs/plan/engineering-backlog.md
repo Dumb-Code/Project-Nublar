@@ -2752,35 +2752,35 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 #### Basic Generator
 
 - [ ] Remove the simulate flag. Machines extract their draw each tick through the F1.10 power hook.
-- [ ] The generator saves its energy.
-- [ ] Basic Generator: burns any furnace fuel at furnace rate (coal 80 s), also with no load.
+- [x] The generator saves its energy.
+- [x] Basic Generator: burns any furnace fuel at furnace rate (coal 80 s), also with no load.
   - Output is `power.basic_output_fe_per_tick`, 200 FE per tick.
   - Its buffer holds 20,000 FE, 5 s of full output.
   - The Creative Generator stays.
-- [ ] One constant "energy per fuel tick" sets generator output and burn time.
-- [ ] Generator screen (D512): the T2b steel housing with a fuel slot, a lightning-bolt meter that fills with the output and pulses while the generator makes power, the stored energy, the load, the state chip and an On/Off switch. Concept: `build/concept/f1.11/texture-concepts/` (T2b).
+- [x] One constant "energy per fuel tick" sets generator output and burn time.
+- [x] Generator screen (D512): the T2b steel housing with a fuel slot, a lightning-bolt meter that fills with the output and pulses while the generator makes power, the stored energy, the load, the state chip and an On/Off switch. Concept: `build/concept/f1.11/texture-concepts/` (T2b).
 - [ ] Generator look: while it burns, the flame glows and a smoke puff rises every 2 s. It gives light 13 while it burns, like a lit furnace.
-- [ ] On and off: the player switches a generator with a button on its screen, or with sneak + right-click on the block.
+- [x] On and off: the player switches a generator with a button on its screen, or with sneak + right-click on the block.
   - An off generator burns no fuel. Its flame, light, smoke and run sound go off.
   - Its stored energy still goes out to the network until it is empty.
   - An off generator is no supply for the overload rule.
   - The hover box shows "Off". The flag is saved. A new generator is on.
-- [ ] Creative Generator look: the 1.12.2 creative power block, a plain cube (parent `block/cube`) with the five 1.12.2 coal generator textures. Today a placed Creative Generator shows the missing-texture cube.
+- [x] Creative Generator look: the 1.12.2 creative power block, a plain cube (parent `block/cube`) with the five 1.12.2 coal generator textures. Today a placed Creative Generator shows the missing-texture cube.
   - Faces: down `coal_generator_bottom`, up `coal_generator_top`, north `coal_generator_front`, east `coal_generator_left`, south `coal_generator_bottom`, west `coal_generator_right`. Particle `coal_generator_front`.
   - Source: `Dumb-Code/ProjectNublar`, branch `master`: `blockstates/creative_power.json`, `models/block/creative_power.json`, `models/item/creative_power.json`, and `textures/blocks/coal_generator_{bottom,front,left,right,top}.png` (Art list → Lab power).
 - [ ] Generator sounds: ignite, running loop and out of fuel.
   - Each event has its own file.
   - The generator gets sounds of its own, not the generic lab sounds.
-- [ ] The generator sends block updates only on change.
-- [ ] Save data and sync data apart.
+- [x] The generator sends block updates only on change.
+- [x] Save data and sync data apart.
 
 #### Power Conduit and the network
 
-- [ ] Power Conduit block: the mod's own thin cable block. Until an artist makes it, an agent-made plain thin-cable model on the vanilla copper block texture stands in (Placeholder).
+- [x] Power Conduit block: the mod's own thin cable block. Until an artist makes it, an agent-made plain thin-cable model on the vanilla copper block texture stands in (Placeholder).
   - Its network also sets which machines show as tabs (F1.10).
   - A network has no capacity limit. It carries all that its generators make.
-- [ ] Conduits run no tick.
-- [ ] One power network object per connected group:
+- [x] Conduits run no tick.
+- [x] One power network object per connected group:
   - A placed member joins the network next to it. With several networks next to it, the largest adopts the others.
   - A removed member marks its network invalid. The next tick, a flood fill builds the new networks. Several changes in one tick make one rebuild.
   - A chunk full of members joins its networks in one batch per tick.
@@ -2791,25 +2791,25 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
   - A flicker guard holds a network unpowered for 100 ticks after 4 flips in 100 ticks.
   - Store per-level networks in level attachments or `SavedData`. Never cache a `Level` in a static field.
   - Fence posts and pylons join the same network in F3.2.
-- [ ] Split per tick: the running machines get their rated draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
-- [ ] Overload: when the demand of a network is more than its supply, every generator on it trips.
+- [x] Split per tick: the running machines get their rated draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
+- [x] Overload: when the demand of a network is more than its supply, every generator on it trips.
   - A tripped generator sends no energy.
   - The hover box shows "Overload" in the fault colour.
   - A generator starts again when the player removes load or adds a generator, so that supply covers demand. "The player has to build another generator."
-- [ ] No comparator output and no power meter block. The hover box shows the generator state: "Burning", "Idle", "Off" or "Overload" (fault colour), the line "Load: 180 / 200 FE/t" and the fuel time left, for example "Fuel: 1:20".
+- [x] No comparator output and no power meter block. The hover box shows the generator state: "Burning", "Idle", "Off" or "Overload" (fault colour), the line "Load: 180 / 200 FE/t" and the fuel time left, for example "Fuel: 1:20".
 
 #### Other mods
 
-- [ ] Other mods' cables connect through Balm on each loader.
+- [x] Other mods' cables connect through Balm on each loader.
   - Test with the M0.P2 GameTest-only cable block on each loader. No run uses another mod's cable (D472).
   - On NeoForge, Balm bridges to `EnergyHandler`.
   - On Fabric, only with Team Reborn Energy installed.
-- [ ] Generators give energy to outside cables. Machines accept it. Conduits, posts and pylons do not.
-- [ ] No export cap: an outside cable can take the full output.
+- [x] Generators give energy to outside cables. Machines accept it. Conduits, posts and pylons do not.
+- [x] No export cap: an outside cable can take the full output.
 
 #### Balance
 
-- [ ] One Basic Generator (200 FE per tick) runs the four base-tier machines (80) and 10 low-security posts (100). 20 FE per tick stay spare. While the Sequencer runs both of its jobs, the machines draw 100 and nothing stays spare.
+- [x] One Basic Generator (200 FE per tick) runs the four base-tier machines (80) and 10 low-security posts (100). 20 FE per tick stay spare. While the Sequencer runs both of its jobs, the machines draw 100 and nothing stays spare.
   - Each post drains 10 FE per tick and holds 350 FE.
   - A second paddock of 10 posts with the lab at work needs 280 FE per tick, so the generator trips.
   - Machine draw per tier: the F1.10 run-cost rule and the spec F1.11 table.
@@ -2817,12 +2817,12 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 
 #### Unloaded chunks and fuel end
 
-- [ ] Grid memory: while a generator's chunk is not loaded, its fence keeps its last power state.
+- [x] Grid memory: while a generator's chunk is not loaded, its fence keeps its last power state.
   - Each post saves its powered flag.
   - When the chunk loads, the generator burns fuel for the game time that passed.
   - No chunk tickets and no forced chunk loading.
-- [ ] The developer decides in the task plan whether this catch-up burn makes energy.
-- [ ] Fuel ends: the generator runs on its buffer for about 5 s.
+- [x] The developer decides in the task plan whether this catch-up burn makes energy.
+- [x] Fuel ends: the generator runs on its buffer for about 5 s.
   - Then each machine runs on its own charge for at most 5 s (config key `power.unpowered_run_ticks`). It then stops with "No power", whatever charge it holds. So "No power" shows up to about 10 s after the fuel ends.
   - The fence lamps fade post by post over about 2 s (F3.2).
 
