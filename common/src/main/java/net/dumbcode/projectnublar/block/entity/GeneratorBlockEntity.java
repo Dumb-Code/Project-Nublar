@@ -732,7 +732,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     private void tickBasicGenerator(Level level, BlockPos pos, BlockState state,
             long elapsedTicks) {
-        this.burning = burn(level.fuelValues(), elapsedTicks);
+        this.burning = burn(level.fuelValues(), elapsedTicks, state.getValue(GeneratorBlock.LIT));
         boolean fuelled = hasFuel();
         boolean supplyChanged = fuelled != this.fuelledAtLastTick;
         this.fuelledAtLastTick = fuelled;
@@ -748,20 +748,22 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Burns the fuel of {@code elapsedTicks}: when the generator burned at its last tick (it has a
-     * lit item, or its last tick burned), first the ticks before the present one, with no energy
-     * ({@link #burnWhileAway}); then the present tick, which lights the next fuel item when none
-     * burns and adds one fuel tick's energy ({@link FuelBurn}) to the buffer, up to its size. A
-     * normal tick has 1 elapsed tick and burns only the present tick. A switched-off or tripped
-     * generator burns nothing.
+     * lit item, or it is {@link GeneratorBlock#LIT}, which the save keeps, so an item that ran out
+     * at the last tick before a save still counts), first the ticks before the present one, with
+     * no energy ({@link #burnWhileAway}); then the present tick, which lights the next fuel item
+     * when none burns and adds one fuel tick's energy ({@link FuelBurn}) to the buffer, up to its
+     * size. A normal tick has 1 elapsed tick and burns only the present tick. A switched-off or
+     * tripped generator burns nothing.
      *
      * @param elapsedTicks the game time since the last tick
+     * @param lit whether the block is {@link GeneratorBlock#LIT}: fuel burned at the last tick
      * @return true when fuel burned at the present tick
      */
-    private boolean burn(FuelValues fuelValues, long elapsedTicks) {
+    private boolean burn(FuelValues fuelValues, long elapsedTicks, boolean lit) {
         if (this.switchedOff || this.tripped) {
             return false;
         }
-        if (this.burning || this.burnTicksLeft > 0) {
+        if (lit || this.burnTicksLeft > 0) {
             burnWhileAway(fuelValues, elapsedTicks - ONE_TICK);
         }
         if (this.burnTicksLeft == 0 && !lightNextItem(fuelValues)) {

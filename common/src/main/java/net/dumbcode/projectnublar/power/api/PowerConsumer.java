@@ -31,7 +31,8 @@ public interface PowerConsumer {
      * powered. A network calls it on every one of its consumers when its flag changes, and at its
      * next tick after any change of its members (a block joined, or the network was built again),
      * also when the flag did not change. So a consumer may get the same flag twice in a row. A
-     * network in grid memory (a generator of it is away) calls it on no consumer.
+     * network in grid memory (a generator of it is away) calls it on no consumer. A consumer that a
+     * rebuild leaves on no network gets {@code false} once.
      *
      * @param powered true while a network that feeds the block is not tripped and a generator on it
      *     has energy, or remembers that state

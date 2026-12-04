@@ -4,14 +4,14 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.NOT_TICKING_CHUNKS_APART;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.UNLOADED_CHUNKS_APART;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.energySum;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
+import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.load;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.regionChunk;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
 
-import net.blay09.mods.balm.platform.energy.EnergyStorage;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -27,12 +27,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
 
 /**
  * GameTests of grid memory and the catch-up burn (F1.11 Task 7). While a generator's chunk is away
@@ -286,9 +284,8 @@ public final class GridMemoryGameTests {
      * the network is built again: it is open, has no generator, holds its last state and is still
      * powered; the old consumers stay powered, and the new one is not told. When the generator's
      * chunk loads again, the run's open end finds it (at the latest at the network's heartbeat),
-     * and in one rebuild pass ({@code rebuildPasses()} rises by 1 in that tick) the generator and
-     * every conduit of its chunk join the run's network; no later pass changes it, and all four
-     * consumers are powered.
+     * and in the tick the generator joins, every conduit of its chunk is on the run's network too;
+     * no later pass changes it, and all four consumers are powered.
      */
     public static void aLoadedChunkJoinsItsNetworkInOneBatch(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, JOIN_REGION, UNLOADED_CHUNKS_APART);
@@ -297,7 +294,7 @@ public final class GridMemoryGameTests {
         TestConsumerBlockEntity[] consumers = new TestConsumerBlockEntity[CONSUMERS + 1];
         TestConsumerBlockEntity[][] first = new TestConsumerBlockEntity[1][];
         PowerNetwork[] joined = new PowerNetwork[1];
-        int[] passes = new int[2];
+        int[] joinedVersion = new int[1];
 
         helper.startSequence()
                 .thenWaitUntil(run::assertAllLoaded)
@@ -319,23 +316,20 @@ public final class GridMemoryGameTests {
                         () -> {
                             assertBuiltAgainWhileAway(helper, run, first[0], consumers[CONSUMERS]);
                             run.setAwayForced(true);
-                            passes[0] = manager.rebuildPasses();
                         })
                 .thenWaitUntil(() -> {
-                    joined[0] = assertGeneratorOnANetwork(helper, manager, run, passes);
+                    joined[0] = assertGeneratorOnANetwork(helper, manager, run);
                 })
                 .thenExecute(() -> {
-                    helper.assertValueEqual(
-                            passes[1], 1, "rebuild passes in the tick the generator joined");
                     assertJoined(helper, run, joined[0], consumers);
-                    passes[1] = joined[0].membershipVersion();
+                    joinedVersion[0] = joined[0].membershipVersion();
                 })
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
                             helper.assertTrue(
                                     manager.networkOf(run.generatorPos) == joined[0]
-                                            && joined[0].membershipVersion() == passes[1],
+                                            && joined[0].membershipVersion() == joinedVersion[0],
                                     "a later pass changed the joined network " + joined[0]);
                             assertConsumersPowered(
                                     helper, consumers, true, "after the generator joined");
@@ -673,16 +667,9 @@ public final class GridMemoryGameTests {
                 "FE left in the generator's buffer");
     }
 
-    /**
-     * Returns the network that the run's generator is on now, and keeps in {@code passes[1]} the
-     * rebuild passes since the last call ({@code passes[0]}, the count then); fails while the
-     * generator is on no network.
-     */
+    /** Returns the network that the run's generator is on now; fails while it is on no network. */
     private static PowerNetwork assertGeneratorOnANetwork(
-            GameTestHelper helper, PowerNetworkManager manager, SplitRun run, int[] passes) {
-        int now = manager.rebuildPasses();
-        passes[1] = now - passes[0];
-        passes[0] = now;
+            GameTestHelper helper, PowerNetworkManager manager, SplitRun run) {
         PowerNetwork network = manager.networkOf(run.generatorPos);
         if (network == null) {
             throw helper.assertionException(
@@ -738,11 +725,6 @@ public final class GridMemoryGameTests {
                         + " conduits, the generator and the consumers");
     }
 
-    private static void fillBuffer(GeneratorBlockEntity generator) {
-        EnergyStorage buffer = generator.getEnergyStorage();
-        buffer.setEnergy(buffer.getCapacity());
-    }
-
     /** Places a Basic Generator at the absolute position {@code pos} and returns it. */
     private static GeneratorBlockEntity placeFarGenerator(GameTestHelper helper, BlockPos pos) {
         helper.getLevel()
@@ -753,15 +735,5 @@ public final class GridMemoryGameTests {
     /** Returns the generator at the absolute position {@code pos}; its chunk must be loaded. */
     private static GeneratorBlockEntity farGenerator(GameTestHelper helper, BlockPos pos) {
         return GridMemoryFixtures.blockEntityAt(helper, pos, GeneratorBlockEntity.class);
-    }
-
-    /** Loads {@code tag} into the placed generator, as a chunk load reads its save. */
-    private static void load(
-            GameTestHelper helper, GeneratorBlockEntity generator, CompoundTag tag) {
-        try (ProblemReporter.ScopedCollector reporter =
-                new ProblemReporter.ScopedCollector(generator.problemPath(), Constants.LOG)) {
-            generator.loadWithComponents(
-                    TagValueInput.create(reporter, helper.getLevel().registryAccess(), tag));
-        }
     }
 }

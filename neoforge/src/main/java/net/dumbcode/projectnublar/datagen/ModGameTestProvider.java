@@ -375,7 +375,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anemptygeneratorthatgetsfuelstartsatrippednetwork", 40),
             machineTest("refuellinganemptytrippedgeneratorstartsthenetworkagain", 40),
             machineTest("takingthefuelofatrippedgeneratorendstheoverload", 40),
-            machineTest("thehoverkeychangesonceasecondatmost", 80));
+            machineTest("thehoverkeychangesonceasecondatmost", 80),
+            machineTest("aconsumerleftonnonetworkgoesunpowered", 100),
+            machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
+            machineTest("anetworkwithanawaygeneratordoesnottrip", 240));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

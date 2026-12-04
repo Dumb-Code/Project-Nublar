@@ -211,6 +211,15 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "thehoverkeychangesonceasecondatmost",
                 () -> GeneratorHoverGameTests::theHoverKeyChangesOnceASecondAtMost);
+        TEST_FUNCTIONS.register(
+                "aconsumerleftonnonetworkgoesunpowered",
+                () -> GridMemoryEdgeGameTests::aConsumerLeftOnNoNetworkGoesUnpowered);
+        TEST_FUNCTIONS.register(
+                "afullpoweredconsumerfromasavedrainsagain",
+                () -> GridMemoryEdgeGameTests::aFullPoweredConsumerFromASaveDrainsAgain);
+        TEST_FUNCTIONS.register(
+                "anetworkwithanawaygeneratordoesnottrip",
+                () -> GridMemoryEdgeGameTests::aNetworkWithAnAwayGeneratorDoesNotTrip);
     }
 
     private PowerTestInit() {

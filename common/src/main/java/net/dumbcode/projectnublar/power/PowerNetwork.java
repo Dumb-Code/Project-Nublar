@@ -49,7 +49,10 @@ import org.jetbrains.annotations.Nullable;
  * network starts again when the supply covers the demand. The supply counts only the sources that
  * are switched on and have fuel, tripped or not, so a switch is a source edge. A network with no
  * such source is not overloaded: it runs until the buffers are empty (plan decisions 11 and 24).
- * The trip lives in each source, which saves it, so a network built again keeps it.
+ * While the network is open or one of its generators is away, it never trips, but a tripped one may
+ * start again; a short supply is shared by the split (plan decision 29), so the loaded side does
+ * not go dark only because a generator on the far side is away. The trip lives in each source,
+ * which saves it, so a network built again keeps it.
  *
  * <p><b>Load.</b> Every {@value #LOAD_REFRESH_TICKS} ticks, offset by its id, the network shows its
  * demand and supply to each source that is loaded ({@link PowerSource#showLoad}), for the hover
@@ -60,10 +63,11 @@ import org.jetbrains.annotations.Nullable;
  * open or has a generator that is away, and has no generator that ticks, keeps its last {@code
  * powered} flag ({@link #holdsGridMemory()}): it computes no sums, moves no energy and tells no
  * consumer, so a consumer with a saved flag keeps it. It reads its sources each tick for this, and
- * computes its sums again when it leaves grid memory. A network built from the conductors of a
- * powered network starts powered, so a network built again while its generator is away keeps the
- * flag too. A machine keeps no flag: with no energy coming in, it runs on its own charge for at
- * most {@code power.unpowered_run_ticks}.
+ * computes its sums again when it leaves grid memory, and when it becomes open or partly away or
+ * stops being so (the overload rule changes). A network built from the conductors of a powered
+ * network starts powered, so a network built again while its generator is away keeps the flag too.
+ * A machine keeps no flag: with no energy coming in, it runs on its own charge for at most {@code
+ * power.unpowered_run_ticks}.
  *
  * <p>Game-thread only.
  */
@@ -108,6 +112,12 @@ public final class PowerNetwork {
      * True while the network keeps its last {@link #powered} flag; see {@link #holdsGridMemory}.
      */
     private boolean gridMemory;
+
+    /**
+     * True while the network is open or a generator of it is away, whether or not another one
+     * ticks: it does not trip (plan decision 29).
+     */
+    private boolean partlyAway;
 
     /** Holds the network unpowered after too many flips of {@link #powered}. */
     private final FlickerGuard flickerGuard = new FlickerGuard();
@@ -251,6 +261,11 @@ public final class PowerNetwork {
         return this.conductors;
     }
 
+    /** Returns the packed positions of the endpoints; the manager must not change the list. */
+    LongList endpoints() {
+        return this.endpoints;
+    }
+
     /** Returns the packed open ends; the manager must not change the list. */
     LongList openEnds() {
         return this.openEnds;
@@ -336,31 +351,22 @@ public final class PowerNetwork {
     /**
      * Updates grid memory before the network's sums and feed, and returns it (see the class note):
      * true while the network is open or a generator of it is away, and none of its generators
-     * ticks. A network that leaves grid memory computes its sums again, so the overload rule sees
-     * the generators that came back. It reads each source through the chunk that holds it now.
+     * ticks. A source is away while its chunk is not loaded, or while its last tick is older than
+     * the level's game time; a loaded chunk with no source block entity at the position (a broken
+     * generator that the manager has not handled yet) counts as neither. It also notes whether the
+     * network is open or partly away, which stops a trip (plan decision 29). A network that leaves
+     * grid memory, or whose partly-away state changes, computes its sums again, so the overload
+     * rule sees the generators as they are now. It reads each source through the chunk that holds
+     * it now.
      *
      * @param level the network's level
      * @param cursor a position that the reads may change
      * @return true when the network keeps its last state this tick: no sums, no feed, no event
      */
     boolean updateGridMemory(ServerLevel level, BlockPos.MutableBlockPos cursor) {
-        boolean holds = isLastStateKept(level, cursor);
-        if (this.gridMemory && !holds) {
-            this.sumsDirty = true;
-        }
-        this.gridMemory = holds;
-        return holds;
-    }
-
-    /**
-     * Returns true when no source ticks now and a source is away or the network is open. A source
-     * is away while its chunk is not loaded, or while its last tick is older than the level's game
-     * time; a loaded chunk with no source block entity at the position (a broken generator that the
-     * manager has not handled yet) counts as neither.
-     */
-    private boolean isLastStateKept(ServerLevel level, BlockPos.MutableBlockPos cursor) {
         long gameTime = level.getGameTime();
         boolean away = false;
+        boolean ticking = false;
         for (int i = 0; i < this.sources.size(); i++) {
             long pos = this.sources.getLong(i);
             LevelChunk chunk = PowerNetworkManager.chunkAt(level, pos);
@@ -368,12 +374,20 @@ public final class PowerNetwork {
                 away = true;
             } else if (chunk.getBlockEntity(cursor.set(pos)) instanceof PowerSource source) {
                 if (source.lastTickGameTime() >= gameTime) {
-                    return false;
+                    ticking = true;
+                } else {
+                    away = true;
                 }
-                away = true;
             }
         }
-        return away || isOpen();
+        boolean partly = away || isOpen();
+        boolean holds = partly && !ticking;
+        if (partly != this.partlyAway || (this.gridMemory && !holds)) {
+            this.sumsDirty = true;
+        }
+        this.partlyAway = partly;
+        this.gridMemory = holds;
+        return holds;
     }
 
     /**
@@ -408,21 +422,22 @@ public final class PowerNetwork {
         this.supplyFePerTick = supply;
         this.sumsDirty = false;
         this.sumsComputed++;
-        tripSources(level, cursor, isOverloaded(tripped, demand, supply));
+        tripSources(level, cursor, isOverloaded(tripped, demand, supply, !this.partlyAway));
     }
 
     /**
      * Returns whether the network is overloaded now. An untripped network trips by {@link
-     * OverloadRule#trips}; a tripped one stays tripped until {@link OverloadRule#canRestart} holds,
-     * or until no source is switched on with fuel or {@code power.overload_trips} is off: then
-     * nothing is overloaded at all.
+     * OverloadRule#trips}, unless {@code mayTrip} is false; a tripped one stays tripped until
+     * {@link OverloadRule#canRestart} holds, or until no source is switched on with fuel or {@code
+     * power.overload_trips} is off: then nothing is overloaded at all.
      *
      * @param tripped whether a source of the network is tripped now
+     * @param mayTrip false while the network is open or partly away (plan decision 29)
      */
-    private static boolean isOverloaded(boolean tripped, int demand, int supply) {
+    private static boolean isOverloaded(boolean tripped, int demand, int supply, boolean mayTrip) {
         boolean overloadTrips = NublarConfig.overloadTrips();
         if (!tripped) {
-            return OverloadRule.trips(demand, supply, overloadTrips);
+            return mayTrip && OverloadRule.trips(demand, supply, overloadTrips);
         }
         return overloadTrips && supply > 0 && !OverloadRule.canRestart(demand, supply);
     }

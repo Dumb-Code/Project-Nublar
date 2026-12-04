@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -12,8 +14,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -25,15 +29,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The fixtures of the grid memory tests ({@link GridMemoryGameTests}): a conduit run from a chunk
- * that the test keeps loaded (its home) to a generator in a chunk that the test loads and lets go
- * (the away chunk). Both lie far west of the test, each test in a region of its own, so no ticket
- * of another test's structure or region keeps the away chunk loaded.
+ * The fixtures of the grid memory tests ({@link GridMemoryGameTests}, {@link
+ * GridMemoryEdgeGameTests}): a conduit run from a chunk that the test keeps loaded (its home) to a
+ * generator in a chunk that the test loads and lets go (the away chunk). Both lie far west of the
+ * test, each test in a region of its own, so no ticket of another test's structure or region keeps
+ * the away chunk loaded.
  *
  * <p>A forced chunk has ticket level 31, and each ring of chunks around it adds 1: level 32 still
  * ticks blocks, level 33 is a loaded chunk whose blocks do not tick, and from level 34 on the chunk
@@ -104,6 +110,21 @@ final class GridMemoryFixtures {
         return sum;
     }
 
+    /** Fills the generator's buffer. */
+    static void fillBuffer(GeneratorBlockEntity generator) {
+        EnergyStorage buffer = generator.getEnergyStorage();
+        buffer.setEnergy(buffer.getCapacity());
+    }
+
+    /** Loads {@code tag} into the placed block entity, as a chunk load reads its save. */
+    static void load(GameTestHelper helper, BlockEntity blockEntity, CompoundTag tag) {
+        try (ProblemReporter.ScopedCollector reporter =
+                new ProblemReporter.ScopedCollector(blockEntity.problemPath(), Constants.LOG)) {
+            blockEntity.loadWithComponents(
+                    TagValueInput.create(reporter, helper.getLevel().registryAccess(), tag));
+        }
+    }
+
     /**
      * Returns the block entity at the absolute position {@code pos}; fails when it is not a {@code
      * type}. The chunk must be loaded: a read of a chunk that is not loaded loads it. ({@code
@@ -128,8 +149,9 @@ final class GridMemoryFixtures {
 
     /**
      * A conduit run along the middle row of its chunks, from the middle of the home chunk east to a
-     * generator in the middle of the away chunk, with consumers north of the run's first conduits
-     * and a Test Machine south of its first conduit. Positions are absolute.
+     * generator in the middle of the away chunk, with consumers north of the run's first conduits,
+     * Test Machines south of them, and a second generator west of its first conduit (the home
+     * generator). Positions are absolute.
      */
     static final class SplitRun {
         final GameTestHelper helper;
@@ -217,6 +239,13 @@ final class GridMemoryFixtures {
             return generator();
         }
 
+        /** Places a Basic Generator west of the run's start and returns its block entity. */
+        GeneratorBlockEntity placeHomeGenerator() {
+            this.level.setBlockAndUpdate(
+                    homeGeneratorPos(), BlockInit.BASIC_GENERATOR.get().defaultBlockState());
+            return blockEntityAt(this.helper, homeGeneratorPos(), GeneratorBlockEntity.class);
+        }
+
         /** Returns the generator's block entity now; fails when none stands there. */
         GeneratorBlockEntity generator() {
             return blockEntityAt(this.helper, this.generatorPos, GeneratorBlockEntity.class);
@@ -238,13 +267,18 @@ final class GridMemoryFixtures {
             return consumers;
         }
 
-        /**
-         * Places a finished Test Machine with a full buffer south of the run's first conduit, on a
-         * stone floor, as a creative player who uses the Assembled item on the floor's top face,
-         * and returns its master's block entity.
-         */
+        /** Places a Test Machine south of the run's first conduit ({@link #placeMachine(int)}). */
         TestMachineBlockEntity placeMachine() {
-            BlockPos master = machinePos();
+            return placeMachine(0);
+        }
+
+        /**
+         * Places a finished Test Machine with a full buffer south of the run's conduit {@code
+         * index}, on a stone floor, as a creative player who uses the Assembled item on the floor's
+         * top face, and returns its master's block entity.
+         */
+        TestMachineBlockEntity placeMachine(int index) {
+            BlockPos master = machinePos(index);
             this.level.setBlockAndUpdate(master.below(), Blocks.STONE.defaultBlockState());
             this.level.setBlockAndUpdate(master, Blocks.AIR.defaultBlockState());
             this.level.setBlockAndUpdate(master.above(), Blocks.AIR.defaultBlockState());
@@ -278,11 +312,11 @@ final class GridMemoryFixtures {
         }
 
         /**
-         * Removes every block of the run, the generator, the consumers and the machine, and lets
+         * Removes every block of the run, the generators, the consumers and the machine, and lets
          * both chunks go. Both chunks must be loaded.
          *
          * @param consumers how many consumers the test placed
-         * @param machine the machine the test placed, or null
+         * @param machine the machine the test placed south of the first conduit, or null
          */
         void clear(int consumers, @Nullable TestMachineBlockEntity machine) {
             BlockState air = Blocks.AIR.defaultBlockState();
@@ -290,26 +324,41 @@ final class GridMemoryFixtures {
                 this.level.setBlockAndUpdate(consumerPos(i), air);
             }
             if (machine != null) {
-                machine.setItem(TestMachine.SLOT_INPUT, ItemStack.EMPTY);
-                machine.setItem(TestMachine.SLOT_OUTPUT, ItemStack.EMPTY);
-                this.level.setBlockAndUpdate(machinePos().above(), air);
-                this.level.setBlockAndUpdate(machinePos(), air);
-                this.level.setBlockAndUpdate(machinePos().below(), air);
+                clearMachine(0, machine);
             }
             for (int i = 0; i < runLength(); i++) {
                 this.level.setBlockAndUpdate(this.runStart.east(i), air);
             }
             this.level.setBlockAndUpdate(this.generatorPos, air);
+            this.level.setBlockAndUpdate(homeGeneratorPos(), air);
             this.level.setChunkForced(this.home.x(), this.home.z(), false);
             setAwayForced(false);
+        }
+
+        /**
+         * Empties the machine south of the run's conduit {@code index} and removes it and its
+         * floor; its chunk must be loaded.
+         */
+        void clearMachine(int index, TestMachineBlockEntity machine) {
+            BlockState air = Blocks.AIR.defaultBlockState();
+            machine.setItem(TestMachine.SLOT_INPUT, ItemStack.EMPTY);
+            machine.setItem(TestMachine.SLOT_OUTPUT, ItemStack.EMPTY);
+            BlockPos master = machinePos(index);
+            this.level.setBlockAndUpdate(master.above(), air);
+            this.level.setBlockAndUpdate(master, air);
+            this.level.setBlockAndUpdate(master.below(), air);
         }
 
         private BlockPos consumerPos(int index) {
             return this.runStart.east(index).north();
         }
 
-        private BlockPos machinePos() {
-            return this.runStart.south();
+        private BlockPos machinePos(int index) {
+            return this.runStart.east(index).south();
+        }
+
+        private BlockPos homeGeneratorPos() {
+            return this.runStart.west();
         }
     }
 
