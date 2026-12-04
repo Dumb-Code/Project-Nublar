@@ -65,6 +65,7 @@ class SequencerSpriteFilesTest {
                     "gene_square_isolated",
                     "gene_mark",
                     "row_selected_isolated",
+                    "row_selected_gene",
                     "message_accent_isolated",
                     "card_panel",
                     "card_panel_medium",
@@ -79,6 +80,9 @@ class SequencerSpriteFilesTest {
                     "glow_panel",
                     "chip_frame",
                     "badge_isolated",
+                    "badge_locked",
+                    "badge_locked_medium",
+                    "badge_locked_high",
                     "message_frame",
                     "message_frame_medium",
                     "message_frame_high",
@@ -124,6 +128,9 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("run_diamond", 7, 7),
                     new SpriteSize("chip_frame", ANY, 11),
                     new SpriteSize("badge_isolated", ANY, 11),
+                    new SpriteSize("badge_locked", ANY, 11),
+                    new SpriteSize("badge_locked_medium", ANY, 11),
+                    new SpriteSize("badge_locked_high", ANY, 11),
                     new SpriteSize("message_frame", ANY, 34),
                     new SpriteSize("message_frame_medium", ANY, 34),
                     new SpriteSize("message_frame_high", ANY, 34),
@@ -135,6 +142,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("row_hover", ANY, 15),
                     new SpriteSize("row_selected", ANY, 15),
                     new SpriteSize("row_selected_isolated", ANY, 15),
+                    new SpriteSize("row_selected_gene", ANY, 15),
                     new SpriteSize("row_bar_track", ANY, 3),
                     new SpriteSize("row_bar_track_medium", ANY, 3),
                     new SpriteSize("row_bar_track_high", ANY, 3),
@@ -152,7 +160,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(51, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(55, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

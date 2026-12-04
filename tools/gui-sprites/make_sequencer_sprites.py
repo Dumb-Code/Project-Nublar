@@ -18,7 +18,7 @@ Made here by code:
     list_panel, card_panel, and message_frame from the trial) also has _medium and _high files in
     the colours of the mock-up's CT levels;
   - the isolated look of the m3e mock-up: the purple gene square, the chosen row, the badge and
-    the message accent; the chosen species row's track; the list and card panels;
+    the message accent; the "Locked" badge and the chosen row of a gene that is not isolated; the chosen species row's track; the list and card panels;
   - chip icons and run icons: the mock-up's IC, SPIN and MS bitmaps;
   - chip_frame and card_bracket: white masks that the screen tints with its fixed colours, because
     the mock-up draws one shape in several state colours (the chip: P.dark, then the state colour
@@ -80,6 +80,8 @@ RING_OFF = (255, 255, 255, alpha_of(0.15))
 TRACK_SELECTED = (15, 34, 52, alpha_of(0.9))   # prog() track of the chosen species row (L112)
 ISO_ROW = hex_colour("#4A3270")       # the chosen Isolated-list row when isolated (L129)
 ISO_EDGE = hex_colour("#7E4FE0")      # the edge of the "Isolated" badge (L132)
+LOCKED_FILL = hex_colour("#13293D")   # the "Locked" badge (L132); its edge is P.bd
+GENE_ROW = hex_colour("#2A4D6E")      # the chosen Isolated-list row when not isolated (L129)
 ISO_GRADIENT = (hex_colour("#D0A8FF"), hex_colour("#B07CFF"), hex_colour("#7E4FE0"))  # GR._iso
 
 # The contrast levels CT of the m3e mock-up (D313): P.bd, P.off and P.panel at standard, medium and
@@ -116,6 +118,9 @@ NINE_SLICES = {
     "glow_panel": 24,
     "chip_frame": 2,
     "badge_isolated": 2,
+    "badge_locked": 2,
+    "badge_locked_medium": 2,
+    "badge_locked_high": 2,
     "message_frame": 12,
     "message_frame_medium": 12,
     "message_frame_high": 12,
@@ -198,10 +203,10 @@ def recolour(image, old, new):
     return out
 
 
-def badge_isolated():
-    """The "Isolated" badge: #4A3270 with a 1 px #7E4FE0 edge and the chip's cut corners."""
+def badge(fill, edge):
+    """A gene-card badge: the fill with a 1 px edge and the chip's 45 degree cut corners."""
     mask = cut_mask(16, 11, 1, 1, 1, 1)
-    return paint(16, 11, [(mask, ISO_ROW), (ring(mask), ISO_EDGE)])
+    return paint(16, 11, [(mask, fill), (ring(mask), edge)])
 
 
 def list_panel(level):
@@ -221,6 +226,7 @@ def contrast_sprites():
                                                       (ring(mask), colours["bd"])])
         sprites["list_panel" + level] = list_panel(level)
         sprites["card_panel" + level] = solid(16, 16, colours["panel"])
+        sprites["badge_locked" + level] = badge(LOCKED_FILL, colours["bd"])
     return sprites
 
 
@@ -305,6 +311,7 @@ def build_sprites():
         "row_hover": solid(16, 15, (255, 255, 255, HOVER)),
         "row_selected": paint(16, 15, [(cut_mask(16, 15, 2, 2, 2, 2), SELECTED)]),
         "row_selected_isolated": solid(16, 15, ISO_ROW),
+        "row_selected_gene": solid(16, 15, GENE_ROW),
         "row_bar_track_selected": row_bar_track(TRACK_SELECTED),
         "row_bar_fill": solid(16, 3, HI),
         "row_bar_fill_done": solid(16, 3, OK),
@@ -313,7 +320,7 @@ def build_sprites():
         "gene_square_filled": solid(4, 4, HI),
         "gene_square_isolated": iso_gradient(4, 4),
         "gene_mark": bitmap(ICONS["iso"], ISO),
-        "badge_isolated": badge_isolated(),
+        "badge_isolated": badge(ISO_ROW, ISO_EDGE),
         "message_accent_isolated": iso_gradient(2, 8),
         "animal_tick": bitmap(TICK_GLYPH, OK, font_shadow(OK)),
         "back_arrow": bitmap(BACK_GLYPH, HI, font_shadow(HI)),
@@ -564,6 +571,28 @@ def state_isolated():
     return canvas
 
 
+def state_isolated_running(level=""):
+    """drawIso() before the turtle is done: the chosen gene row is blue and its badge Locked."""
+    canvas = screen_wide()
+    tabs(canvas, 180)
+    panels(canvas, level)
+    chip(canvas, 340, 21, HI, "run_diamond", width=80)
+    genes = [[1, 0], [1], [1, 0], [1, 1, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0]]
+    for i, squares in enumerate(genes):
+        y = 45 + i * 16
+        isolated = all(squares)
+        if i == 0:
+            put(canvas, load("row_selected_gene").resize((140, 15), Image.NEAREST), 38, y)
+        for k, filled in enumerate(squares):
+            name = "gene_square_isolated" if isolated else "gene_square_filled"
+            put(canvas, load(name if filled else "gene_square" + level), 120 + k * 6, y + 6)
+    put(canvas, tinted(nine_slice("card_bracket", 144, 110), HI), 196, 36)
+    put(canvas, nine_slice("badge_locked" + level, 49, 11), 332 - 49, 41)
+    put(canvas, load("animal_tick"), 327, 73)
+    helix(canvas, 56, 0.6, True)
+    return canvas
+
+
 def state_popup():
     canvas = state_no_drive()
     dim = Image.new("RGBA", canvas.size, (4, 10, 16, alpha_of(0.55)))
@@ -601,7 +630,8 @@ def state_narrow_list():
 def make_context(trial, out_path):
     """Approved mock-up state (trial reconstruction, left) beside the sprites on the real art.
 
-    Rows: no drive, sequencing, done, isolated, slot pop-up, narrow list, narrow card; then the
+    Rows: no drive, sequencing, done, isolated while sequencing (Locked), isolated, slot pop-up,
+    narrow list, narrow card; then the
     sequencing state at standard, medium and high contrast; then GUI scales 1, 2 and 3.
     """
     trial = Path(trial)
@@ -614,7 +644,8 @@ def make_context(trial, out_path):
         return image.crop((8, y, 359, y + 199))
 
     pairs = [(mock(seq, 0), state_no_drive()), (mock(seq, 2), state_sequencing()),
-             (mock(seq, 3), state_done()), (mock(seq, 5), state_isolated()),
+             (mock(seq, 3), state_done()), (mock(seq, 4), state_isolated_running()),
+             (mock(seq, 5), state_isolated()),
              (mock(seq, 6), state_popup()), (mock(narrow, 0), state_narrow_list()),
              (mock(narrow, 1), state_narrow())]
     scale, pad = 2, 10
