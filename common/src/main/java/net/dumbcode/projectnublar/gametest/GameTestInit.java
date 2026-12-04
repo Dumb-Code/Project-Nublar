@@ -366,6 +366,10 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::aSaveWithoutTheKeyLoadsSwitchedOn);
         TEST_FUNCTIONS.register("anoffcreativegeneratormakesnoenergy",
                 () -> GeneratorGameTests::anOffCreativeGeneratorMakesNoEnergy);
+        TEST_FUNCTIONS.register("aburninggeneratorpuffssmokeevery40ticks",
+                () -> GeneratorGameTests::aBurningGeneratorPuffsSmokeEvery40Ticks);
+        TEST_FUNCTIONS.register("anemptygeneratorpuffsnosmoke",
+                () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
     }
 
     private GameTestInit() {

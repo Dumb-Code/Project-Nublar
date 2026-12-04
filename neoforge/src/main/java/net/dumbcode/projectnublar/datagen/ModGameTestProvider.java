@@ -327,6 +327,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("theswitchsurvivessaveandload", 20),
             machineTest("asavewithoutthekeyloadsswitchedon", 20),
             machineTest("anoffcreativegeneratormakesnoenergy", 40),
+            // The Basic Generator's smoke (F1.11 Task 12), registered by GameTestInit.
+            machineTest("aburninggeneratorpuffssmokeevery40ticks", 120),
+            machineTest("anemptygeneratorpuffsnosmoke", 120),
             // Energy flow (F1.11 Task 5), registered by PowerTestInit.
             machineTest("onebasicgeneratorrunsthestarterlab", 220),
             machineTest("fuelendstopsthelabafterthegeneratorbuffer", 160),

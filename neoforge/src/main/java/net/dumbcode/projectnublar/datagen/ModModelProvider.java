@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -30,6 +31,8 @@ import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.ModelProvider;
 import net.minecraft.client.data.models.blockstates.ConditionBuilder;
 import net.minecraft.client.data.models.blockstates.MultiPartGenerator;
+import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
+import net.minecraft.client.data.models.blockstates.PropertyDispatch;
 import net.minecraft.client.data.models.model.DelegatedModel;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelInstance;
@@ -109,6 +112,7 @@ public class ModModelProvider extends ModelProvider {
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
         creativeGenerator(blockModels);
+        basicGenerator(blockModels, itemModels);
         powerConduit(blockModels, itemModels);
 
         Stream.of(
@@ -189,7 +193,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code electric_fence}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code low_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code high_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
-     *   <li>{@code basic_generator}: no look yet; F1.11 Task 12 makes its model.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
@@ -201,7 +204,6 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.ELECTRIC_FENCE.get(),
                 BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
-                BlockInit.BASIC_GENERATOR.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
                 PowerTestInit.CONSUMER.get());
@@ -222,7 +224,6 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code gold_plant_tank_upgrade}: no item model or texture.</li>
      *   <li>{@code leveling_sensor}: no item model or texture.</li>
      *   <li>{@code electric_fence}: no item model; the block has no model either.</li>
-     *   <li>{@code basic_generator}: no item model; the block has no model either.</li>
      *   <li>{@code gametest_machine_base} and {@code gametest_machine_top}: hand-written item
      *       definitions in the main resources that use vanilla models (the test machine, T7).</li>
      *   <li>{@code gametest_machine_assembled} and {@code gametest_machine_max_upgraded}: the
@@ -240,7 +241,6 @@ public class ModModelProvider extends ModelProvider {
                 ItemInit.GOLD_PLANT_TANK.get(),
                 ItemInit.LEVELING_SENSOR.get(),
                 BlockInit.ELECTRIC_FENCE.get().asItem(),
-                BlockInit.BASIC_GENERATOR.get().asItem(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.BASE).get(),
                 TestMachineInit.MACHINE.partItems().get(TestMachine.TOP).get(),
                 TestMachineInit.MACHINE.assembledItem().get(),
@@ -412,6 +412,30 @@ public class ModModelProvider extends ModelProvider {
         Identifier model = ModelTemplates.CUBE.create(block, textures, blockModels.modelOutput);
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(model)));
+    }
+
+    /**
+     * The Basic Generator (F1.11 Task 12): the artist's model, which
+     * {@code tools/dcm2bb/tbl2blockmodel.py} converts from the Tabula file into the hand-placed
+     * {@code models/block/basic_generator.json}, turned to each facing as a furnace is. Both
+     * {@code lit} values use the same model until the flame glow art exists. The item shows the
+     * block model.
+     */
+    private static void basicGenerator(
+            BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
+        Block block = BlockInit.BASIC_GENERATOR.get();
+        MultiVariant model = BlockModelGenerators.plainVariant(
+                ModelLocationUtils.getModelLocation(block));
+        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(
+                PropertyDispatch.initial(GeneratorBlock.FACING, GeneratorBlock.LIT)
+                        .generate((facing, lit) -> model.with(switch (facing) {
+                            case EAST -> BlockModelGenerators.Y_ROT_90;
+                            case SOUTH -> BlockModelGenerators.Y_ROT_180;
+                            case WEST -> BlockModelGenerators.Y_ROT_270;
+                            default -> BlockModelGenerators.NOP;
+                        }))));
+        itemModels.itemModelOutput.accept(block.asItem(),
+                ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(block)));
     }
 
     /**

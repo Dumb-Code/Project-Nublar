@@ -67,7 +67,9 @@ public class GeneratorBlock extends BaseEntityBlock {
 
     /**
      * Makes a generator block of one kind. A Basic Generator gets {@link #LIT}, {@link #FACING}
-     * and its light; its default state faces north and is not lit.
+     * and its light; its default state faces north and is not lit. Its model fills less than its
+     * cell, so it hides no neighbour's face and lets light through; its collision shape stays one
+     * full block.
      *
      * @param properties the block properties
      * @param kind which generator this is
@@ -77,7 +79,9 @@ public class GeneratorBlock extends BaseEntityBlock {
         // Set before super(): the Block constructor calls createBlockStateDefinition, which
         // reads it (a Java 25 constructor prologue).
         this.kind = Objects.requireNonNull(kind, "kind");
-        super(kind == Kind.BASIC ? properties.lightLevel(GeneratorBlock::lightLevel) : properties);
+        super(kind == Kind.BASIC
+                ? properties.lightLevel(GeneratorBlock::lightLevel).noOcclusion()
+                : properties);
         if (kind == Kind.BASIC) {
             registerDefaultState(this.stateDefinition.any()
                     .setValue(FACING, Direction.NORTH)

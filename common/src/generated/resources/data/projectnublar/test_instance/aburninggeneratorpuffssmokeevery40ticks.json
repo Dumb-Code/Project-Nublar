@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:aburninggeneratorpuffssmokeevery40ticks",
+  "max_ticks": 120,
+  "structure": "projectnublar:herd_arena"
+}

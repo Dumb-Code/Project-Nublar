@@ -20,9 +20,11 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -49,7 +51,9 @@ import java.util.function.Consumer;
  * {@link NublarConfig#basicOutputFePerTick()}) to its buffer of
  * {@link NublarConfig#basicBufferFe()}. A switched-off or tripped generator lights nothing and
  * keeps the burn time of its lit item. {@link GeneratorBlock#LIT} follows the burn, and changes
- * only on a burning edge. The Creative Generator fills its buffer every tick while it is on.
+ * only on a burning edge. While fuel burns, the Basic Generator puffs vanilla smoke above its
+ * block every {@value #SMOKE_INTERVAL_TICKS} ticks, the first at once. The Creative Generator fills
+ * its buffer every tick while it is on.
  *
  * <p>Catch-up burn: each tick of the Basic Generator burns the game time that passed since its last
  * tick ({@code last_burn_game_time}), 1 tick in normal play. After its chunk was away (not loaded,
@@ -160,6 +164,22 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** The game time one burn step covers. */
     private static final long ONE_TICK = 1L;
     private static final Direction[] DIRECTIONS = Direction.values();
+    /** The game time between two smoke puffs of a burning Basic Generator (plan decision 18). */
+    private static final long SMOKE_INTERVAL_TICKS = 40L;
+    /** The smoke particles of one puff; a start value, as the machines' fault smoke puff. */
+    private static final int SMOKE_PARTICLES_PER_PUFF = 8;
+    /**
+     * The spread of a puff's particles around its centre, in blocks, across the two horizontal
+     * axes; a start value, as the machines' fault smoke puff.
+     */
+    private static final double SMOKE_SPREAD_BLOCKS = 0.25;
+    /**
+     * How far above the top of the block a puff starts, in blocks; a start value, as the
+     * machines' fault smoke puff.
+     */
+    private static final double SMOKE_HEIGHT_BLOCKS = 0.2;
+    /** The particles' speed: none; smoke rises on its own. */
+    private static final double SMOKE_SPEED = 0.0;
 
     /** The six blocks next to the generator, by {@link Direction#get3DDataValue()}. */
     private final BlockPos[] neighbours = new BlockPos[DIRECTIONS.length];
@@ -215,6 +235,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private long nextEnergySyncTick;
     /** The block updates this generator asked for since it was made or loaded. */
     private int blockUpdatesSent;
+    /** The smoke puffs this generator sent since it was made or loaded. */
+    private int smokePuffsSent;
+    /** The game time from which a burning Basic Generator puffs smoke again; not saved. */
+    private long nextSmokeGameTime;
     /** The energy that the outside push gave at the last tick, in FE ({@link #pushToOutside}). */
     private int outsideSentFe;
 
@@ -343,7 +367,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * since its last tick, see the class note), gives energy to the neighbours that are on no power
      * network ({@link #pushToOutside}), then sends the synced values when they changed
      * ({@link #syncShownState}). The power network takes its share later in the level's tick.
-     * Allocates nothing, unless a block update or an outside push does.
+     * Allocates nothing, unless a block update, an outside push or a smoke puff does.
      */
     public void tick(Level level, BlockPos pos, BlockState state, GeneratorBlockEntity be) {
         long gameTime = level.getGameTime();
@@ -504,6 +528,14 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      */
     public int blockUpdatesSent() {
         return this.blockUpdatesSent;
+    }
+
+    /**
+     * Returns how many smoke puffs this generator sent since it was made or loaded. The GameTests
+     * read it.
+     */
+    public int smokePuffsSent() {
+        return this.smokePuffsSent;
     }
 
     /**
@@ -767,6 +799,27 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (supplyChanged) {
             PowerHooks.demandChanged(level, pos);
         }
+        if (this.burning && level instanceof ServerLevel server) {
+            puffSmoke(server, pos);
+        }
+    }
+
+    /**
+     * Sends one puff of vanilla smoke above the block to the players who see it, when the last
+     * puff was {@value #SMOKE_INTERVAL_TICKS} ticks ago or more. The Basic Generator calls it at
+     * each tick that burns fuel.
+     */
+    private void puffSmoke(ServerLevel level, BlockPos pos) {
+        long gameTime = level.getGameTime();
+        if (gameTime < this.nextSmokeGameTime) {
+            return;
+        }
+        this.nextSmokeGameTime = gameTime + SMOKE_INTERVAL_TICKS;
+        level.sendParticles(ParticleTypes.SMOKE, pos.getX() + 0.5,
+                pos.getY() + 1 + SMOKE_HEIGHT_BLOCKS, pos.getZ() + 0.5,
+                SMOKE_PARTICLES_PER_PUFF, SMOKE_SPREAD_BLOCKS, 0.0, SMOKE_SPREAD_BLOCKS,
+                SMOKE_SPEED);
+        this.smokePuffsSent++;
     }
 
     /**

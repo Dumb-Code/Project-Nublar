@@ -48,7 +48,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 140 for
  * {@code anoffgeneratorburnsnothing} (10 + 100 + 10 ticks), 130 for
- * {@code anidlegeneratorsendsnoblockupdate} (5 + 100 ticks), 60 for
+ * {@code anidlegeneratorsendsnoblockupdate} (5 + 100 ticks), 120 for
+ * {@code aburninggeneratorpuffssmokeevery40ticks} and {@code anemptygeneratorpuffsnosmoke}
+ * (100 ticks), 60 for
  * {@code thegeneratorburnswithafullbufferandnoload} (2 × 20 ticks) and
  * {@code aburninggeneratorislitandgiveslight13} (light spreads a few ticks after the lit
  * state), 20 for the tests that finish in their first tick, and 40 for the others (at most 20
@@ -73,6 +75,11 @@ public final class GeneratorGameTests {
     private static final int LIGHT_UP_TICKS = 10;
     /** Ticks over which an idle or switched-off generator must not change. */
     private static final int WATCH_TICKS = 100;
+    /**
+     * The smoke puffs of a generator that burns through {@link #WATCH_TICKS}: one at once and one
+     * each 40 ticks.
+     */
+    private static final int BURNING_PUFFS_IN_WATCH = 3;
     /** Ticks in which a switched-on Creative Generator fills its buffer. */
     private static final int FILL_TICKS = 2;
     /** Energy in the buffer of the idle generator: not empty and not full. */
@@ -447,6 +454,32 @@ public final class GeneratorGameTests {
                 })
                 .thenExecuteAfter(FILL_TICKS, () -> helper.assertValueEqual(storage.getEnergy(),
                         storage.getCapacity(), "the energy of a switched-on Creative Generator"))
+                .thenSucceed();
+    }
+
+    /**
+     * A burning Basic Generator puffs smoke at its first burning tick and then every 40 ticks:
+     * over 100 ticks, three puffs (ticks 1, 41 and 81).
+     */
+    public static void aBurningGeneratorPuffsSmokeEvery40Ticks(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+        generator.setItem(0, new ItemStack(Items.COAL));
+
+        helper.startSequence()
+                .thenExecuteAfter(WATCH_TICKS, () -> helper.assertValueEqual(
+                        generator.smokePuffsSent(), BURNING_PUFFS_IN_WATCH,
+                        "the smoke puffs of a burning generator in " + WATCH_TICKS + " ticks"))
+                .thenSucceed();
+    }
+
+    /** A Basic Generator with no fuel puffs no smoke over 100 ticks. */
+    public static void anEmptyGeneratorPuffsNoSmoke(GameTestHelper helper) {
+        GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
+
+        helper.startSequence()
+                .thenExecuteAfter(WATCH_TICKS, () -> helper.assertValueEqual(
+                        generator.smokePuffsSent(), 0,
+                        "the smoke puffs of an empty generator in " + WATCH_TICKS + " ticks"))
                 .thenSucceed();
     }
 
