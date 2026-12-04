@@ -63,8 +63,10 @@ import java.util.function.Consumer;
  * <p>Power network: a generator is a source of its power network ({@link PowerSource}). The
  * network takes what its endpoints use, at most the rated output per tick (the config output for
  * the Basic Generator, {@value #CREATIVE_DISTRIBUTION_LIMIT} FE for the Creative Generator), also
- * while the generator is switched off, until the buffer is empty. A burning edge and a switch tell
- * the network that the supply changed ({@link PowerHooks#demandChanged}). An overload on the
+ * while the generator is switched off, until the buffer is empty. A burning edge, a switch, and
+ * fuel that comes or goes ({@link #hasFuel()} changes, checked at each tick, also while it is
+ * tripped or off) tell the network that the supply changed ({@link PowerHooks#demandChanged}), so
+ * the overload rule counts it at once. An overload on the
  * network trips the generator ({@link #setTripped}): it burns nothing, keeps its fuel and burn
  * time, and sends no energy, to the network or to an outside block, until the network starts it
  * again. The network shows the generator its load once a second ({@link #showLoad}).
@@ -140,9 +142,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final int SECONDS_PER_MINUTE = 60;
     /** Seconds below this get a leading 0 in the fuel line's "m:ss" text. */
     private static final int TWO_DIGIT_SECONDS = 10;
-    /** The bits of the hover lines key below the count of syncs read: the fuel seconds left. */
-    private static final int SYNCS_READ_SHIFT = Integer.SIZE;
-    private static final long FUEL_SECONDS_MASK = 0xFFFF_FFFFL;
+    /**
+     * The bit that marks the hover lines key of a burning Basic Generator, its fuel seconds left,
+     * so it never equals the key of another state, the count of syncs read.
+     */
+    private static final long COUNTDOWN_KEY_BIT = Long.MIN_VALUE;
     private static final int CONTAINER_SIZE = 1;
     private static final int STORED_ENERGY_DATA_INDEX = 0;
     private static final int MAX_ENERGY_DATA_INDEX = 1;
@@ -197,6 +201,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int syncsRead;
     /** On the server, true while the Basic Generator burns: fuel burned at its last tick. */
     private boolean burning;
+    /**
+     * On the server, {@link #hasFuel()} at the Basic Generator's last tick; a change tells the
+     * network that the supply changed. Not saved: the first tick after a load tells it once.
+     */
+    private boolean fuelledAtLastTick;
     /** On the server, the burning flag that the last sync sent; on the client, the synced one. */
     private boolean syncedBurning;
     /** On the server, the stored energy that the last sync sent; on the client, the synced one. */
@@ -500,18 +509,24 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Returns the count of syncs read, which changes with every synced value that the lines show,
-     * with the whole seconds of fuel left in the low bits, which change once a second while the
-     * generator burns. Allocates nothing.
+     * Returns the key of the lines, which changes once a second at most in steady use. While the
+     * Basic Generator burns, its fuel line counts down, so the key is the whole seconds of fuel
+     * left: it changes once a second, and a sync that comes in the middle of a second (the stored
+     * energy, the load) shows when that second ends. A sync that moves the fuel end (fuel put in
+     * or taken out) or ends the burn changes the key at once. In every other state nothing counts
+     * down, and the key is the count of syncs read, which changes only with a sync; the energy
+     * syncs at most once a second ({@link EnergySync}). Allocates nothing.
      *
      * @param gameTime the client level's game time
      * @return the key of the lines now
      */
     @Override
     public long hoverLinesKey(long gameTime) {
-        long fuelSeconds = isCreative() ? 0L
-                : shownFuelTicksLeft(gameTime) / SharedConstants.TICKS_PER_SECOND;
-        return ((long) this.syncsRead << SYNCS_READ_SHIFT) | (fuelSeconds & FUEL_SECONDS_MASK);
+        if (isCreative() || !this.syncedBurning) {
+            return this.syncsRead;
+        }
+        return COUNTDOWN_KEY_BIT
+                | (shownFuelTicksLeft(gameTime) / SharedConstants.TICKS_PER_SECOND);
     }
 
     /**
@@ -708,16 +723,25 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Burns the fuel of the ticks since the last tick ({@link #burn}), and on a burning edge sets
-     * {@link GeneratorBlock#LIT} and tells the power network that the supply changed.
+     * {@link GeneratorBlock#LIT} and tells the power network that the supply changed. It tells the
+     * network too when the generator gets fuel or loses it ({@link #hasFuel()}): a tripped or
+     * switched-off generator burns nothing, so fuel put in or taken out makes no burning edge, but
+     * it changes the supply that the overload rule counts.
      *
      * @param elapsedTicks the game time since the last tick; 1 in normal play
      */
     private void tickBasicGenerator(Level level, BlockPos pos, BlockState state,
             long elapsedTicks) {
         this.burning = burn(level.fuelValues(), elapsedTicks);
+        boolean fuelled = hasFuel();
+        boolean supplyChanged = fuelled != this.fuelledAtLastTick;
+        this.fuelledAtLastTick = fuelled;
         if (state.getValue(GeneratorBlock.LIT) != this.burning) {
             level.setBlock(pos, state.setValue(GeneratorBlock.LIT, this.burning), Block.UPDATE_ALL);
             this.blockUpdatesSent++;
+            supplyChanged = true;
+        }
+        if (supplyChanged) {
             PowerHooks.demandChanged(level, pos);
         }
     }

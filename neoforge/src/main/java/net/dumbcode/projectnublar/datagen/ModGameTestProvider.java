@@ -369,7 +369,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 360),
             machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 260),
             machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
-            machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80));
+            machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
+            // Fuel changes and the hover key (F1.11 Task 6, fix round 1), registered by
+            // PowerTestInit.
+            machineTest("anemptygeneratorthatgetsfuelstartsatrippednetwork", 40),
+            machineTest("refuellinganemptytrippedgeneratorstartsthenetworkagain", 40),
+            machineTest("takingthefuelofatrippedgeneratorendstheoverload", 40),
+            machineTest("thehoverkeychangesonceasecondatmost", 80));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

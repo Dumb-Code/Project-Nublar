@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import net.blay09.mods.balm.platform.energy.EnergyStorage;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -14,13 +15,19 @@ import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The fixtures that the energy flow tests ({@link PowerFlowGameTests}) and the overload tests
- * ({@link PowerOverloadGameTests}) share: the starter lab ({@link Lab}), a watch of its machines
- * ({@link LabWatch}), the energy sums of a lab ({@link EnergySnapshot}), and small helpers.
+ * The fixtures that the energy flow tests ({@link PowerFlowGameTests}), the overload tests ({@link
+ * PowerOverloadGameTests}) and the hover tests ({@link GeneratorHoverGameTests}) share: the starter
+ * lab ({@link Lab}), a watch of its machines ({@link LabWatch}), the energy sums of a lab ({@link
+ * EnergySnapshot}), and small helpers.
  */
 final class PowerFlowFixtures {
     /** The arena floor is template y=0; blocks stand at y=1. */
     static final int FLOOR_Y = 1;
+
+    /**
+     * Cobblestone in each machine of a running lab: two runs, more than any of these tests lasts.
+     */
+    private static final int RUNNING_LAB_COBBLESTONE = 2;
 
     private PowerFlowFixtures() {
         throw new AssertionError("No instances");
@@ -36,6 +43,25 @@ final class PowerFlowFixtures {
     static TestConsumerBlockEntity placeConsumer(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, PowerTestInit.CONSUMER.get());
         return helper.getBlockEntity(pos, TestConsumerBlockEntity.class);
+    }
+
+    /**
+     * Places the starter lab with {@code coal} coal in the generator, a full generator buffer and
+     * cobblestone in each machine, so it runs at 180 FE per tick.
+     */
+    static Lab placeRunningLab(GameTestHelper helper, int coal) {
+        Lab lab = Lab.place(helper);
+        lab.generator.setItem(0, new ItemStack(Items.COAL, coal));
+        EnergyStorage buffer = lab.generator.getEnergyStorage();
+        buffer.setEnergy(buffer.getCapacity());
+        lab.fillMachines(RUNNING_LAB_COBBLESTONE);
+        return lab;
+    }
+
+    /** Fails unless the generator's tripped flag is {@code tripped}. */
+    static void assertTripped(
+            GameTestHelper helper, GeneratorBlockEntity generator, boolean tripped, String when) {
+        helper.assertValueEqual(generator.isTripped(), tripped, "the generator tripped " + when);
     }
 
     /** Returns a Test Machine's work: its finished runs times the run time, plus its progress. */

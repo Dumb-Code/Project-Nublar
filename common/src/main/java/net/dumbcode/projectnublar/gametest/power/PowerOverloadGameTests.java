@@ -1,63 +1,52 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.power.GeneratorHoverGameTests.assertClientState;
+import static net.dumbcode.projectnublar.gametest.power.GeneratorHoverGameTests.assertSyncedSince;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.FLOOR_Y;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.assertTripped;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeRunningLab;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
-import java.util.ArrayList;
-import java.util.List;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.Lab;
-import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.FlickerGuard;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.storage.TagValueInput;
 
 /**
- * GameTests of overload, the flicker guard and the generator's hover lines (F1.11 Task 6). Too much
- * demand trips every generator on a network: a tripped generator burns nothing, keeps its fuel and
- * sends nothing, and the network starts again when the supply covers the demand. Only generators
- * that are switched on and have fuel count as supply. A network whose load crosses the limit again
- * and again flips at most 4 times in 100 ticks, then stays unpowered for 100 ticks. The hover box
- * shows the state, the network's load and the fuel time from synced values. Every test uses the
- * herd arena template and {@code minecraft:default} with the default config, except {@code
+ * GameTests of overload and the flicker guard (F1.11 Task 6). Too much demand trips every generator
+ * on a network: a tripped generator burns nothing, keeps its fuel and sends nothing, and the
+ * network starts again when the supply covers the demand. Only generators that are switched on and
+ * have fuel count as supply, so fuel put in or taken out counts at once, also in a tripped
+ * generator. A network whose load crosses the limit again and again flips at most 4 times in 100
+ * ticks, then stays unpowered for 100 ticks. The state that the hover box shows is checked as a
+ * client sees it ({@link GeneratorHoverGameTests}). Every test uses the herd arena template and
+ * {@code minecraft:default} with the default config, except {@code
  * overloadtripsoffsharesthesupply}, whose own environment sets {@code power.overload_trips} to
  * false. {@link PowerTestInit} registers the bodies, and {@code ModGameTestProvider} writes their
  * test instances.
  *
  * <p>A value that a test reads at its tick {@code t} is the state after the level's tick {@code t}
  * (see {@link PowerFlowGameTests}). A change that a test makes at tick {@code t} reaches the
- * network at the level's tick {@code t + 1}, and a generator syncs it at its tick {@code t + 2}. A
- * test that checks what a client shows reads the lines of a second generator that loads the first
- * one's update tag, as a client does.
+ * network at the level's tick {@code t + 1}, and a generator syncs it at its tick {@code t + 2}.
  *
  * <p>Many tests run the starter lab ({@link Lab}, 180 FE per tick) and add a second paddock of ten
  * consumers above its conduit run, 280 FE per tick in all (backlog F1.11, "Balance"). A second
  * generator stands at the east end of the run.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 220 for {@code
- * anetworkatitslimitdoesnotflipeverytick} (3 + 200 ticks); 140 for {@code
- * thefuellinecountsthelititemandtheslot} (22 + 100 + 2 ticks); 60 for {@code
- * thehoverloadlinefollowsthenetwork} (23 + 22 ticks); 20 for {@code
- * thehoverstateofanoffgeneratorisoff} (3 + 2 ticks); 40 for the others (at most 3 + 2 + 20 ticks).
+ * anetworkatitslimitdoesnotflipeverytick} (3 + 200 ticks); 40 for the others (at most 3 + 2 + 20
+ * ticks).
  */
 public final class PowerOverloadGameTests {
     /** Ticks before a test reads its first values: the network is built and feeds. */
@@ -78,35 +67,8 @@ public final class PowerOverloadGameTests {
     /** The ticks over which the flicker test moves its load: two windows of the guard. */
     private static final int FLICKER_TICKS = 2 * FlickerGuard.WINDOW_TICKS;
 
-    /** The ticks over which a steady burn must send no block update (plan, Task 6). */
-    private static final int FUEL_WATCH_TICKS = 100;
-
-    /** The burn ticks left of the lit coal in the fuel line test (plan, Task 6). */
-    private static final int LIT_BURN_TICKS_LEFT = 1000;
-
-    /** The coal in the slot in the fuel line test (plan, Task 6). */
+    /** The coal in the slot of the tripped generator that keeps its fuel. */
     private static final int COAL_IN_SLOT = 2;
-
-    /** The furnace burn time of one coal. */
-    private static final int COAL_BURN_TICKS = 1600;
-
-    /** The hover line with the state. */
-    private static final int STATE_LINE = 1;
-
-    /** The hover line with the network's load. */
-    private static final int LOAD_LINE = 2;
-
-    /** The RGB part of a colour; a component's colour keeps only it. */
-    private static final int RGB_MASK = 0xFF_FFFF;
-
-    /** The update tag key of the game time at which the burning fuel ends. */
-    private static final String FUEL_END_TAG = "synced_fuel_end_game_time";
-
-    /** The update tag key of the burn time held while nothing burns. */
-    private static final String FUEL_TICKS_LEFT_TAG = "synced_fuel_ticks_left";
-
-    /** The update tag key of the synced burning flag. */
-    private static final String BURNING_TAG = "synced_burning";
 
     /** Where the second generator stands: at the east end of the lab's conduit run. */
     private static final BlockPos SECOND_GENERATOR = Lab.RUN_START.east(Lab.RUN_LENGTH);
@@ -125,12 +87,14 @@ public final class PowerOverloadGameTests {
     public static void aSecondPaddockTripsEveryGenerator(GameTestHelper helper) {
         Lab lab = placeRunningLab(helper, 1);
         long[] held = new long[2];
+        int[] updates = new int[1];
 
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
                             assertTripped(helper, lab.generator, false, "with the starter lab");
+                            updates[0] = lab.generator.blockUpdatesSent();
                             placeSecondPaddock(helper);
                         })
                 .thenExecuteAfter(
@@ -144,6 +108,7 @@ public final class PowerOverloadGameTests {
                             assertTripped(helper, lab.generator, true, "by the second paddock");
                             helper.assertFalse(
                                     network.isPowered(), "the tripped network is powered");
+                            assertSyncedSince(helper, lab.generator, updates[0], "the trip");
                             assertClientState(
                                     helper, lab.generator, GeneratorBlockEntity.OVERLOAD_KEY);
                             held[0] = lab.generator.burnTicksLeft();
@@ -388,34 +353,6 @@ public final class PowerOverloadGameTests {
     }
 
     /**
-     * The hover load line follows the network: after 20 ticks the running starter lab's generator
-     * shows "Load: 180 / 200 FE/t" (the synced numbers); one more consumer makes it show 190 within
-     * the next 20 ticks.
-     */
-    public static void theHoverLoadLineFollowsTheNetwork(GameTestHelper helper) {
-        Lab lab = placeRunningLab(helper, 1);
-        int output = NublarConfig.basicOutputFePerTick();
-
-        helper.startSequence()
-                .thenExecuteAfter(
-                        SETTLE_TICKS + PowerNetwork.LOAD_REFRESH_TICKS,
-                        () -> {
-                            assertClientLoad(helper, lab.generator, lab.demandFePerTick(), output);
-                            placeConsumer(helper, Lab.RUN_START.above());
-                        })
-                .thenExecuteAfter(
-                        JOIN_TICKS + PowerNetwork.LOAD_REFRESH_TICKS,
-                        () ->
-                                assertClientLoad(
-                                        helper,
-                                        lab.generator,
-                                        lab.demandFePerTick()
-                                                + TestConsumerBlockEntity.DRAW_FE_PER_TICK,
-                                        output))
-                .thenSucceed();
-    }
-
-    /**
      * Switching off the only generator is not an overload (plan decision 24): the running starter
      * lab on a generator with a full buffer. Switched off, the generator has no supply against the
      * lab's 180 FE per tick, but for 20 ticks it is not tripped, the network is powered from its
@@ -423,14 +360,21 @@ public final class PowerOverloadGameTests {
      */
     public static void switchingOffTheOnlyGeneratorIsNotAnOverload(GameTestHelper helper) {
         Lab lab = placeRunningLab(helper, 1);
+        int[] updates = new int[1];
 
         helper.startSequence()
-                .thenExecuteAfter(SETTLE_TICKS, () -> lab.generator.setSwitchedOn(false))
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            updates[0] = lab.generator.blockUpdatesSent();
+                            lab.generator.setSwitchedOn(false);
+                        })
                 .thenExecuteAfter(
                         JOIN_TICKS,
-                        () ->
-                                assertClientState(
-                                        helper, lab.generator, GeneratorBlockEntity.OFF_KEY))
+                        () -> {
+                            assertSyncedSince(helper, lab.generator, updates[0], "the switch off");
+                            assertClientState(helper, lab.generator, GeneratorBlockEntity.OFF_KEY);
+                        })
                 .thenExecuteFor(
                         WATCH_TICKS,
                         () -> {
@@ -551,88 +495,100 @@ public final class PowerOverloadGameTests {
     }
 
     /**
-     * The hover state of an off generator is "Off" (the synced flag): a burning Basic Generator
-     * shows "Burning"; switched off, it shows "Off", and its synced fuel time is the burn time it
-     * holds, paused, with no end time.
+     * An empty generator that gets fuel starts a tripped network again (fix round 1): the running
+     * starter lab trips by the second paddock, and a second Basic Generator placed with no fuel at
+     * the east end of the run trips with it. Once it gets coal, the supply is 400 FE per tick:
+     * within two ticks neither generator is tripped and the network is powered.
      */
-    public static void theHoverStateOfAnOffGeneratorIsOff(GameTestHelper helper) {
-        GeneratorBlockEntity generator = placeGenerator(helper, new BlockPos(2, FLOOR_Y, 2));
-        generator.setItem(0, new ItemStack(Items.COAL));
+    public static void anEmptyGeneratorThatGetsFuelStartsATrippedNetwork(GameTestHelper helper) {
+        Lab lab = placeRunningLab(helper, 1);
+        GeneratorBlockEntity[] second = new GeneratorBlockEntity[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> placeSecondPaddock(helper))
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertTripped(helper, lab.generator, true, "by the second paddock");
+                            second[0] = placeGenerator(helper, SECOND_GENERATOR);
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> {
+                            assertTripped(helper, second[0], true, "as an empty generator");
+                            second[0].setItem(0, new ItemStack(Items.COAL));
+                        })
+                .thenExecuteAfter(
+                        JOIN_TICKS,
+                        () -> assertRestarted(helper, lab, second[0], "after it got coal"))
+                .thenSucceed();
+    }
+
+    /**
+     * Refuelling an empty tripped generator starts the network again (fix round 1): the running
+     * starter lab, the second paddock and a second Basic Generator with no fuel; the network trips
+     * at 280 FE per tick against 200. Once the empty generator gets coal, within two ticks neither
+     * generator is tripped and the network is powered.
+     */
+    public static void refuellingAnEmptyTrippedGeneratorStartsTheNetworkAgain(
+            GameTestHelper helper) {
+        Lab lab = placeRunningLab(helper, 1);
+        GeneratorBlockEntity second = placeGenerator(helper, SECOND_GENERATOR);
+        placeSecondPaddock(helper);
 
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
                         () -> {
-                            assertClientState(helper, generator, GeneratorBlockEntity.BURNING_KEY);
-                            generator.setSwitchedOn(false);
+                            assertTripped(
+                                    helper, lab.generator, true, "with one fuelled generator");
+                            assertTripped(helper, second, true, "with no fuel");
+                            helper.assertFalse(second.hasFuel(), "the empty generator has fuel");
+                            second.setItem(0, new ItemStack(Items.COAL));
                         })
                 .thenExecuteAfter(
-                        JOIN_TICKS,
-                        () -> {
-                            assertClientState(helper, generator, GeneratorBlockEntity.OFF_KEY);
-                            assertPausedFuel(helper, generator, "switched off");
-                        })
+                        JOIN_TICKS, () -> assertRestarted(helper, lab, second, "after the refuel"))
                 .thenSucceed();
     }
 
     /**
-     * The fuel line counts the lit item and the slot (plan decision 21): a Basic Generator with a
-     * full buffer, one lit coal with 1,000 burn ticks left and two coal in the slot. Its synced end
-     * time is the setup's game time plus 4,200 ticks (1,000 + 2 x 1,600), and over the next 100
-     * ticks it stays so and the generator sends no block update. Then a consumer that draws more
-     * than the generator's output trips it, and it syncs the paused time left, with no end time.
+     * Taking the fuel of a tripped generator ends the overload (fix round 1, plan decision 24): a
+     * Basic Generator that is tripped with one unlit coal in its slot, as a chunk saved while it
+     * was tripped loads, beside a consumer that draws more than its output. Once the coal is taken
+     * out, no generator of the network has fuel: within two ticks the generator is no longer
+     * tripped and the network's supply is 0.
      */
-    public static void theFuelLineCountsTheLitItemAndTheSlot(GameTestHelper helper) {
+    public static void takingTheFuelOfATrippedGeneratorEndsTheOverload(GameTestHelper helper) {
         BlockPos generatorPos = new BlockPos(2, FLOOR_Y, 2);
         GeneratorBlockEntity generator = placeGenerator(helper, generatorPos);
-        EnergyStorage buffer = generator.getEnergyStorage();
-        buffer.setEnergy(buffer.getCapacity());
-        generator.setItem(0, new ItemStack(Items.COAL, COAL_IN_SLOT));
-        long setupTime = helper.getLevel().getGameTime();
-        lightOneCoal(helper, generator, setupTime);
-        long expectedEnd = setupTime + LIT_BURN_TICKS_LEFT + (long) COAL_IN_SLOT * COAL_BURN_TICKS;
-        int[] updates = new int[1];
+        generator.setItem(0, new ItemStack(Items.COAL));
+        generator.setTripped(true);
+        placeConsumer(helper, generatorPos.east())
+                .setRatedDrawFePerTick(
+                        NublarConfig.basicOutputFePerTick()
+                                + TestConsumerBlockEntity.DRAW_FE_PER_TICK);
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        JOIN_TICKS + PowerNetwork.LOAD_REFRESH_TICKS,
+                        SETTLE_TICKS,
                         () -> {
-                            assertFuelEnd(helper, generator, expectedEnd);
-                            updates[0] = generator.blockUpdatesSent();
+                            assertTripped(helper, generator, true, "with its coal unlit");
+                            helper.assertValueEqual(
+                                    generator.burnTicksLeft(),
+                                    0,
+                                    "the burn ticks left of the tripped generator");
+                            generator.removeItem(0, 1);
                         })
-                .thenExecuteFor(
-                        FUEL_WATCH_TICKS, () -> assertFuelEnd(helper, generator, expectedEnd))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(
-                            generator.blockUpdatesSent(),
-                            updates[0],
-                            "block updates of a generator that burns steadily");
-                    placeConsumer(helper, generatorPos.east())
-                            .setRatedDrawFePerTick(
-                                    NublarConfig.basicOutputFePerTick()
-                                            + TestConsumerBlockEntity.DRAW_FE_PER_TICK);
-                })
                 .thenExecuteAfter(
                         JOIN_TICKS,
                         () -> {
-                            assertTripped(
-                                    helper, generator, true, "by a consumer above its output");
-                            assertPausedFuel(helper, generator, "tripped");
+                            assertTripped(helper, generator, false, "after its coal was taken");
+                            helper.assertValueEqual(
+                                    networkAt(helper, generatorPos).supplyFePerTick(),
+                                    0,
+                                    "the supply with no fuel");
                         })
                 .thenSucceed();
-    }
-
-    /**
-     * Places the starter lab with {@code coal} coal in the generator, a full generator buffer and
-     * cobblestone in each machine, so it runs at 180 FE per tick.
-     */
-    private static Lab placeRunningLab(GameTestHelper helper, int coal) {
-        Lab lab = Lab.place(helper);
-        lab.generator.setItem(0, new ItemStack(Items.COAL, coal));
-        EnergyStorage buffer = lab.generator.getEnergyStorage();
-        buffer.setEnergy(buffer.getCapacity());
-        lab.fillMachines(LAB_COBBLESTONE);
-        return lab;
     }
 
     /** Returns the lab's demand with the second paddock: 280 FE per tick at the defaults. */
@@ -718,103 +674,18 @@ public final class PowerOverloadGameTests {
     }
 
     /**
-     * Makes the generator's slot coal lit with {@value #LIT_BURN_TICKS_LEFT} burn ticks left, as a
-     * chunk load does: it saves the generator, sets the burn times in the save and loads it again.
+     * Fails unless the lab's network has the supply of two generators, neither the lab's generator
+     * nor {@code second} is tripped, and the network is powered.
      */
-    private static void lightOneCoal(
-            GameTestHelper helper, GeneratorBlockEntity generator, long gameTime) {
-        RegistryAccess registries = helper.getLevel().registryAccess();
-        CompoundTag saved = generator.saveWithoutMetadata(registries);
-        saved.putInt("burn_ticks_left", LIT_BURN_TICKS_LEFT);
-        saved.putInt("lit_item_burn_ticks", COAL_BURN_TICKS);
-        saved.putLong("last_burn_game_time", gameTime);
-        try (ProblemReporter.ScopedCollector reporter =
-                new ProblemReporter.ScopedCollector(generator.problemPath(), Constants.LOG)) {
-            generator.loadWithComponents(TagValueInput.create(reporter, registries, saved));
-        }
-    }
-
-    private static void assertTripped(
-            GameTestHelper helper, GeneratorBlockEntity generator, boolean tripped, String when) {
-        helper.assertValueEqual(generator.isTripped(), tripped, "the generator tripped " + when);
-    }
-
-    /** Fails unless the generator's update tag holds the burning flag and the fuel end time. */
-    private static void assertFuelEnd(
-            GameTestHelper helper, GeneratorBlockEntity generator, long expectedEnd) {
-        CompoundTag tag = updateTag(helper, generator);
-        helper.assertTrue(tag.getBooleanOr(BURNING_TAG, false), "no burning flag in " + tag);
+    private static void assertRestarted(
+            GameTestHelper helper, Lab lab, GeneratorBlockEntity second, String when) {
+        PowerNetwork network = lab.network(helper);
         helper.assertValueEqual(
-                tag.getLongOr(FUEL_END_TAG, -1L), expectedEnd, "the synced fuel end time");
-    }
-
-    /**
-     * Fails unless the generator's update tag holds no burning flag, no end time, and the burn time
-     * that it holds: the lit item's burn ticks left and the coal in its slot.
-     */
-    private static void assertPausedFuel(
-            GameTestHelper helper, GeneratorBlockEntity generator, String when) {
-        CompoundTag tag = updateTag(helper, generator);
-        long held =
-                generator.burnTicksLeft()
-                        + (long) generator.getItem(0).getCount() * COAL_BURN_TICKS;
-        helper.assertTrue(held > 0, "the generator holds no fuel " + when);
-        helper.assertFalse(tag.getBooleanOr(BURNING_TAG, true), "a burning flag in " + tag);
-        helper.assertValueEqual(
-                tag.getLongOr(FUEL_END_TAG, -1L), 0L, "the synced fuel end time " + when);
-        helper.assertValueEqual(
-                tag.getLongOr(FUEL_TICKS_LEFT_TAG, -1L), held, "the synced fuel time " + when);
-    }
-
-    /**
-     * Fails unless a client's hover box of the generator says {@code stateKey}, in the fault colour
-     * for "Overload".
-     */
-    private static void assertClientState(
-            GameTestHelper helper, GeneratorBlockEntity generator, String stateKey) {
-        List<Component> lines = clientLines(helper, generator);
-        Component state = lines.get(STATE_LINE);
-        helper.assertTrue(
-                isKey(state, stateKey), "the state line is " + state + ", not " + stateKey);
-        if (GeneratorBlockEntity.OVERLOAD_KEY.equals(stateKey)) {
-            TextColor colour = state.getStyle().getColor();
-            helper.assertTrue(
-                    colour != null
-                            && colour.getValue() == (HoverInfoProvider.FAULT_COLOUR & RGB_MASK),
-                    "the \"Overload\" line has the colour " + colour);
-        }
-    }
-
-    /**
-     * Fails unless a client's hover box of the generator shows the load {@code demand / supply}.
-     */
-    private static void assertClientLoad(
-            GameTestHelper helper, GeneratorBlockEntity generator, int demand, int supply) {
-        Component load = clientLines(helper, generator).get(LOAD_LINE);
-        helper.assertTrue(
-                isKey(load, GeneratorBlockEntity.LOAD_KEY)
-                        && load.getContents() instanceof TranslatableContents text
-                        && text.getArgs().length == 2
-                        && text.getArgs()[0].equals(demand)
-                        && text.getArgs()[1].equals(supply),
-                "the load line is " + load + ", not " + demand + " / " + supply);
-    }
-
-    /** Returns the hover lines of a second generator that loaded the generator's update tag. */
-    private static List<Component> clientLines(
-            GameTestHelper helper, GeneratorBlockEntity generator) {
-        GeneratorBlockEntity client =
-                GeneratorGameTests.loadCopy(helper, generator, updateTag(helper, generator));
-        List<Component> lines = new ArrayList<>();
-        client.addHoverLines(lines::add, helper.getLevel().getGameTime());
-        return lines;
-    }
-
-    private static CompoundTag updateTag(GameTestHelper helper, GeneratorBlockEntity generator) {
-        return generator.getUpdateTag(helper.getLevel().registryAccess());
-    }
-
-    private static boolean isKey(Component line, String key) {
-        return line.getContents() instanceof TranslatableContents text && text.getKey().equals(key);
+                network.supplyFePerTick(),
+                2 * NublarConfig.basicOutputFePerTick(),
+                "the supply of two generators " + when);
+        assertTripped(helper, lab.generator, false, when);
+        assertTripped(helper, second, false, "as the second generator " + when);
+        helper.assertTrue(network.isPowered(), "the network is not powered " + when);
     }
 }

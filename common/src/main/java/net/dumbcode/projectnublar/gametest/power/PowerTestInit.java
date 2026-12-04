@@ -152,7 +152,7 @@ public final class PowerTestInit {
                 () -> PowerOverloadGameTests::aNetworkAtItsLimitDoesNotFlipEveryTick);
         TEST_FUNCTIONS.register(
                 "thehoverloadlinefollowsthenetwork",
-                () -> PowerOverloadGameTests::theHoverLoadLineFollowsTheNetwork);
+                () -> GeneratorHoverGameTests::theHoverLoadLineFollowsTheNetwork);
         TEST_FUNCTIONS.register(
                 "switchingofftheonlygeneratorisnotanoverload",
                 () -> PowerOverloadGameTests::switchingOffTheOnlyGeneratorIsNotAnOverload);
@@ -167,10 +167,10 @@ public final class PowerTestInit {
                 () -> PowerOverloadGameTests::aTripHoldsTheBufferOfAnOffGenerator);
         TEST_FUNCTIONS.register(
                 "thehoverstateofanoffgeneratorisoff",
-                () -> PowerOverloadGameTests::theHoverStateOfAnOffGeneratorIsOff);
+                () -> GeneratorHoverGameTests::theHoverStateOfAnOffGeneratorIsOff);
         TEST_FUNCTIONS.register(
                 "thefuellinecountsthelititemandtheslot",
-                () -> PowerOverloadGameTests::theFuelLineCountsTheLitItemAndTheSlot);
+                () -> GeneratorHoverGameTests::theFuelLineCountsTheLitItemAndTheSlot);
         TEST_FUNCTIONS.register(
                 "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded",
                 () ->
@@ -197,6 +197,20 @@ public final class PowerTestInit {
         TEST_FUNCTIONS.register(
                 "aconsumerontwonetworksstayspoweredwhileeitherispowered",
                 () -> GridMemoryGameTests::aConsumerOnTwoNetworksStaysPoweredWhileEitherIsPowered);
+        TEST_FUNCTIONS.register(
+                "anemptygeneratorthatgetsfuelstartsatrippednetwork",
+                () -> PowerOverloadGameTests::anEmptyGeneratorThatGetsFuelStartsATrippedNetwork);
+        TEST_FUNCTIONS.register(
+                "refuellinganemptytrippedgeneratorstartsthenetworkagain",
+                () ->
+                        PowerOverloadGameTests
+                                ::refuellingAnEmptyTrippedGeneratorStartsTheNetworkAgain);
+        TEST_FUNCTIONS.register(
+                "takingthefuelofatrippedgeneratorendstheoverload",
+                () -> PowerOverloadGameTests::takingTheFuelOfATrippedGeneratorEndsTheOverload);
+        TEST_FUNCTIONS.register(
+                "thehoverkeychangesonceasecondatmost",
+                () -> GeneratorHoverGameTests::theHoverKeyChangesOnceASecondAtMost);
     }
 
     private PowerTestInit() {

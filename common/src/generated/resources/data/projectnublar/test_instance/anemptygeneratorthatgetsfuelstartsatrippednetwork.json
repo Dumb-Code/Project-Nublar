@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anemptygeneratorthatgetsfuelstartsatrippednetwork",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}
