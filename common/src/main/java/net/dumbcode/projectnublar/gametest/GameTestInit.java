@@ -150,15 +150,15 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("withnopowerthesamplepausesandkeepsitsprogress",
                 () -> SequencingGameTests::withNoPowerTheSamplePausesAndKeepsItsProgress);
         TEST_FUNCTIONS.register("afullleftoverslotholdstherunatitsend",
-                () -> SequencingGameTests::aFullLeftoverSlotHoldsTheRunAtItsEnd);
+                () -> SequencingHoldGameTests::aFullLeftoverSlotHoldsTheRunAtItsEnd);
         TEST_FUNCTIONS.register("anotheritemintheleftoverslotholdstherun",
-                () -> SequencingGameTests::anotherItemInTheLeftoverSlotHoldsTheRun);
+                () -> SequencingHoldGameTests::anotherItemInTheLeftoverSlotHoldsTheRun);
         TEST_FUNCTIONS.register("ahopperthattakestheleftoverletstherunend",
-                () -> SequencingGameTests::aHopperThatTakesTheLeftoverLetsTheRunEnd);
+                () -> SequencingHoldGameTests::aHopperThatTakesTheLeftoverLetsTheRunEnd);
         TEST_FUNCTIONS.register("ahopperthatrefillstheleftoverslotneverlosesanitem",
-                () -> SequencingGameTests::aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem);
+                () -> SequencingHoldGameTests::aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem);
         TEST_FUNCTIONS.register("therunsurvivesasaveandload",
-                () -> SequencingGameTests::theRunSurvivesASaveAndLoad);
+                () -> SequencingHoldGameTests::theRunSurvivesASaveAndLoad);
         TEST_FUNCTIONS.register("aswappeddrivestartstherunagain",
                 () -> SequencingGameTests::aSwappedDriveStartsTheRunAgain);
         TEST_FUNCTIONS.register("nodriveornosampleraisesnoinput",
