@@ -141,7 +141,7 @@ public final class SequencingGameTests {
      * leftover slot gets one plain test tube with no data component.
      */
     public static void aTubeAddsItsPercentAndTheEmptyTubeComesBack(GameTestHelper helper) {
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        ItemStack tube = rexTube();
         assertOneRun(helper, tube, FORTY_PERCENT_HUNDREDTHS, ItemInit.TEST_TUBE_ITEM.get());
     }
 
@@ -160,21 +160,14 @@ public final class SequencingGameTests {
     private static void assertOneRun(
             GameTestHelper helper, ItemStack sample, int hundredths, Item empty) {
         String id = storageName(sample);
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, sample);
         helper.succeedWhen(() -> {
-            helper.assertValueEqual(
-                    drive(sequencer).percentHundredths(id), hundredths, "DNA of " + id);
+            assertDna(helper, sequencer, id, hundredths, "after the run");
             helper.assertTrue(
                     sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
                     "the sample is still in the input slot");
-            assertPlainStack(
-                    helper,
-                    sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT),
-                    empty,
-                    1,
-                    "the leftover slot");
+            assertPlainStack(helper, leftover(sequencer), empty, 1, "the leftover slot");
         });
     }
 
@@ -208,22 +201,21 @@ public final class SequencingGameTests {
                                             + progress(sequencer));
                         })
                 .thenWaitUntil(() ->
-                        helper.assertValueEqual(
-                                drive(sequencer).percentHundredths(id),
-                                HALF_HUNDREDTHS + THIRTY_PERCENT_HUNDREDTHS,
-                                "DNA after the first tube"))
-                .thenWaitUntil(() ->
-                        helper.assertValueEqual(
-                                drive(sequencer).percentHundredths(id),
-                                DriveData.FULL_HUNDREDTHS,
-                                "DNA after the second tube"))
-                .thenExecute(() ->
-                        assertPlainStack(
+                        assertDna(
                                 helper,
-                                sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT),
-                                ItemInit.TEST_TUBE_ITEM.get(),
-                                2,
-                                "the leftover slot"))
+                                sequencer,
+                                id,
+                                HALF_HUNDREDTHS + THIRTY_PERCENT_HUNDREDTHS,
+                                "after the first tube"))
+                .thenWaitUntil(() ->
+                        assertDna(
+                                helper,
+                                sequencer,
+                                id,
+                                DriveData.FULL_HUNDREDTHS,
+                                "after the second tube"))
+                .thenExecute(
+                        () -> assertPlainTubes(helper, leftover(sequencer), 2, "the leftover slot"))
                 .thenSucceed();
     }
 
@@ -236,29 +228,22 @@ public final class SequencingGameTests {
         ItemStack green = parrot(Parrot.Variant.GREEN, SIXTY_PERCENT);
         String redId = storageName(red);
         String greenId = storageName(green);
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, red);
 
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertValueEqual(
-                                drive(sequencer).percentHundredths(redId),
-                                FORTY_PERCENT_HUNDREDTHS,
-                                "DNA of " + redId))
+                .thenWaitUntil(() -> assertForty(helper, sequencer, redId, "after the red parrot"))
                 .thenExecute(() -> sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, green))
                 .thenWaitUntil(() ->
-                        helper.assertValueEqual(
-                                drive(sequencer).percentHundredths(greenId),
+                        assertDna(
+                                helper,
+                                sequencer,
+                                greenId,
                                 SIXTY_PERCENT_HUNDREDTHS,
-                                "DNA of " + greenId))
+                                "after the green"))
                 .thenExecute(() -> {
-                    DriveData data = drive(sequencer);
-                    helper.assertValueEqual(
-                            data.percentHundredths(redId),
-                            FORTY_PERCENT_HUNDREDTHS,
-                            "DNA of " + redId + " after the green parrot");
-                    helper.assertValueEqual(data.ids().size(), 2, "drive entries");
+                    assertForty(helper, sequencer, redId, "after the green parrot");
+                    helper.assertValueEqual(drive(sequencer).ids().size(), 2, "drive entries");
                 })
                 .thenSucceed();
     }
@@ -304,8 +289,7 @@ public final class SequencingGameTests {
         amber.setState(DnaState.UNIDENTIFIED);
         ItemStack tube = sample(ItemInit.TEST_TUBE_ITEM.get(), amber);
         String id = storageName(tube);
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
 
         helper.succeedWhen(() -> {
@@ -328,9 +312,8 @@ public final class SequencingGameTests {
         int ssdTicks = configRunTicks(SSD_KEY);
         SequencerBlockEntity hardDrive =
                 placePowered(helper, MASTER, new ItemStack(ItemInit.HARD_DRIVE.get()));
-        SequencerBlockEntity ssd =
-                placePowered(helper, SECOND_MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        SequencerBlockEntity ssd = placeWithSsd(helper, SECOND_MASTER);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
         hardDrive.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
         ssd.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
@@ -344,18 +327,12 @@ public final class SequencingGameTests {
                 .thenExecuteAfter(
                         2 * TIMING_MARGIN_TICKS,
                         () -> {
-                            assertDna(helper, ssd, id, FORTY_PERCENT_HUNDREDTHS, "on the SSD");
+                            assertForty(helper, ssd, id, "on the SSD");
                             assertDna(helper, hardDrive, id, 0, "on the Hard Drive at that time");
                         })
                 .thenExecuteAfter(
                         hardDriveTicks - ssdTicks,
-                        () ->
-                                assertDna(
-                                        helper,
-                                        hardDrive,
-                                        id,
-                                        FORTY_PERCENT_HUNDREDTHS,
-                                        "on the Hard Drive"))
+                        () -> assertForty(helper, hardDrive, id, "on the Hard Drive"))
                 .thenSucceed();
     }
 
@@ -384,8 +361,7 @@ public final class SequencingGameTests {
                                 helper.assertValueEqual(
                                         idle.getEnergyStorage().getEnergy(), full, "idle buffer");
                             }
-                            ItemStack tube =
-                                    tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+                            ItemStack tube = rexTube();
                             hardDrive.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
                             ssd.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
                         })
@@ -420,7 +396,7 @@ public final class SequencingGameTests {
     public static void theDevSsdDrawsLikeAnSsdAndTakesTenTicks(GameTestHelper helper) {
         SequencerBlockEntity sequencer =
                 placePowered(helper, MASTER, new ItemStack(ItemInit.DEV_SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copyWithCount(2));
         helper.assertValueEqual(runTime(sequencer), DEV_SSD_TICKS, "dev SSD run time");
@@ -434,13 +410,7 @@ public final class SequencingGameTests {
                         })
                 .thenExecuteAfter(
                         DEV_SSD_TICKS,
-                        () ->
-                                assertDna(
-                                        helper,
-                                        sequencer,
-                                        id,
-                                        FORTY_PERCENT_HUNDREDTHS,
-                                        "after one dev SSD run"))
+                        () -> assertForty(helper, sequencer, id, "after one dev SSD run"))
                 .thenSucceed();
     }
 
@@ -450,9 +420,8 @@ public final class SequencingGameTests {
      * back, the run goes on from where it was and ends.
      */
     public static void withNoPowerTheSamplePausesAndKeepsItsProgress(GameTestHelper helper) {
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
         int[] paused = new int[1];
@@ -468,16 +437,11 @@ public final class SequencingGameTests {
                 .thenExecuteAfter(
                         STALL_TICKS,
                         () -> {
-                            helper.assertTrue(
-                                    hasIssue(sequencer, MachineIssue.NO_POWER),
-                                    "no NO_POWER in the issue mask " + sequencer.issueMask());
+                            assertIssue(helper, sequencer, MachineIssue.NO_POWER);
                             helper.assertValueEqual(
                                     progress(sequencer), paused[0], "progress with no power");
                             assertDna(helper, sequencer, id, 0, "with no power");
-                            helper.assertValueEqual(
-                                    sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).getCount(),
-                                    1,
-                                    "samples with no power");
+                            helper.assertValueEqual(samples(sequencer), 1, "samples with no power");
                             placeGenerator(helper, MASTER);
                         })
                 .thenExecuteAfter(
@@ -490,8 +454,7 @@ public final class SequencingGameTests {
                                                 + " to "
                                                 + progress(sequencer)
                                                 + " after the power came back"))
-                .thenWaitUntil(
-                        () -> assertDna(helper, sequencer, id, FORTY_PERCENT_HUNDREDTHS, "at end"))
+                .thenWaitUntil(() -> assertForty(helper, sequencer, id, "at end"))
                 .thenSucceed();
     }
 
@@ -502,8 +465,7 @@ public final class SequencingGameTests {
      * not a whole run later.
      */
     public static void aFullLeftoverSlotHoldsTheRunAtItsEnd(GameTestHelper helper) {
-        ItemStack fullSlot = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        fullSlot.setCount(fullSlot.getMaxStackSize());
+        ItemStack fullSlot = fullTubes();
         assertHeldUntilRoom(helper, fullSlot, fullSlot.copyWithCount(fullSlot.getCount() - 1));
     }
 
@@ -522,9 +484,8 @@ public final class SequencingGameTests {
      */
     private static void assertHeldUntilRoom(
             GameTestHelper helper, ItemStack blocking, ItemStack withRoom) {
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
         sequencer.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, blocking.copy());
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
@@ -539,7 +500,7 @@ public final class SequencingGameTests {
                 .thenExecuteAfter(
                         HELD_END_TICKS,
                         () -> {
-                            assertDna(helper, sequencer, id, FORTY_PERCENT_HUNDREDTHS, "at room");
+                            assertForty(helper, sequencer, id, "at room");
                             helper.assertTrue(
                                     sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
                                     "the sample is still in the input slot");
@@ -555,17 +516,12 @@ public final class SequencingGameTests {
     private static void assertHeld(
             GameTestHelper helper, SequencerBlockEntity sequencer, String id, ItemStack blocking) {
         assertDna(helper, sequencer, id, 0, "while the run holds");
-        helper.assertValueEqual(
-                sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).getCount(),
-                1,
-                "samples while the run holds");
-        ItemStack leftover = sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+        helper.assertValueEqual(samples(sequencer), 1, "samples while the run holds");
+        ItemStack leftover = leftover(sequencer);
         helper.assertTrue(
                 ItemStack.matches(leftover, blocking),
                 "the leftover slot holds " + leftover + ", not " + blocking);
-        helper.assertTrue(
-                hasIssue(sequencer, MachineIssue.OUTPUT_FULL),
-                "no OUTPUT_FULL in the issue mask " + sequencer.issueMask());
+        assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);
         helper.assertValueEqual(
                 progress(sequencer), runTime(sequencer), "shown progress of a held run");
     }
@@ -575,12 +531,10 @@ public final class SequencingGameTests {
      * drive gets the DNA, the sample is used, and the hopper and the leftover slot hold every tube.
      */
     public static void aHopperThatTakesTheLeftoverLetsTheRunEnd(GameTestHelper helper) {
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
-        ItemStack fullSlot = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        fullSlot.setCount(fullSlot.getMaxStackSize());
+        ItemStack fullSlot = fullTubes();
         sequencer.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, fullSlot.copy());
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
         // Placed once the run holds; in the floor layer, pointing at a floor block, it keeps what
@@ -594,11 +548,9 @@ public final class SequencingGameTests {
                             placeHopper(helper, taker, Direction.WEST);
                             assertHeld(helper, sequencer, id, fullSlot);
                         })
-                .thenWaitUntil(
-                        () -> assertDna(helper, sequencer, id, FORTY_PERCENT_HUNDREDTHS, "at end"))
+                .thenWaitUntil(() -> assertForty(helper, sequencer, id, "at end"))
                 .thenExecute(() -> {
-                    int inSlot =
-                            sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount();
+                    int inSlot = leftover(sequencer).getCount();
                     int inHopper =
                             helper.getBlockEntity(taker, HopperBlockEntity.class)
                                     .countItem(ItemInit.TEST_TUBE_ITEM.get());
@@ -620,9 +572,8 @@ public final class SequencingGameTests {
      * empty tube slot of synthesis, and every tube is in a slot or in the hopper.
      */
     public static void aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem(GameTestHelper helper) {
-        SequencerBlockEntity sequencer =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
         ItemStack almostFull = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
         int stackLimit = almostFull.getMaxStackSize();
@@ -636,14 +587,8 @@ public final class SequencingGameTests {
                 .thenExecuteAfter(
                         2 * configRunTicks(SSD_KEY) + HOLD_TICKS,
                         () -> {
-                            ItemStack leftover =
-                                    sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
-                            assertPlainStack(
-                                    helper,
-                                    leftover,
-                                    ItemInit.TEST_TUBE_ITEM.get(),
-                                    stackLimit,
-                                    "the leftover slot");
+                            ItemStack leftover = leftover(sequencer);
+                            assertPlainTubes(helper, leftover, stackLimit, "the leftover slot");
                             int emptyTubes =
                                     sequencer
                                             .getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT)
@@ -653,14 +598,9 @@ public final class SequencingGameTests {
                                     leftover.getCount() + emptyTubes + inHopper,
                                     stackLimit - 1 + SMALL_STACK + 1,
                                     "tubes in the slots and the hopper");
-                            assertDna(helper, sequencer, id, FORTY_PERCENT_HUNDREDTHS, "one run");
-                            helper.assertValueEqual(
-                                    sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).getCount(),
-                                    1,
-                                    "samples left");
-                            helper.assertTrue(
-                                    hasIssue(sequencer, MachineIssue.OUTPUT_FULL),
-                                    "no OUTPUT_FULL in the issue mask " + sequencer.issueMask());
+                            assertForty(helper, sequencer, id, "one run");
+                            helper.assertValueEqual(samples(sequencer), 1, "samples left");
+                            assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);
                         })
                 .thenSucceed();
     }
@@ -673,15 +613,12 @@ public final class SequencingGameTests {
      */
     public static void theRunSurvivesASaveAndLoad(GameTestHelper helper) {
         int ssdTicks = configRunTicks(SSD_KEY);
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        ItemStack tube = rexTube();
         String id = storageName(tube);
-        SequencerBlockEntity running =
-                placePowered(helper, MASTER, new ItemStack(ItemInit.SSD.get()));
+        SequencerBlockEntity running = placeWithSsd(helper, MASTER);
         running.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
-        SequencerBlockEntity held =
-                placePowered(helper, SECOND_MASTER, new ItemStack(ItemInit.SSD.get()));
-        ItemStack fullSlot = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-        fullSlot.setCount(fullSlot.getMaxStackSize());
+        SequencerBlockEntity held = placeWithSsd(helper, SECOND_MASTER);
+        ItemStack fullSlot = fullTubes();
         held.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, fullSlot.copy());
         held.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
         // The originals until the loads replace them: a step after a failed one still runs.
@@ -698,7 +635,7 @@ public final class SequencingGameTests {
                         ssdTicks - MID_RUN_TICKS + HOLD_TICKS,
                         () -> {
                             loaded[1] = savedAndLoaded(helper, held);
-                            assertDna(helper, loaded[0], id, FORTY_PERCENT_HUNDREDTHS, "loaded");
+                            assertForty(helper, loaded[0], id, "loaded");
                             assertHeld(helper, held, id, fullSlot);
                             assertSameProgress(helper, held, loaded[1], "at a held end");
                         })
@@ -712,13 +649,7 @@ public final class SequencingGameTests {
                         })
                 .thenExecuteAfter(
                         HELD_END_TICKS,
-                        () ->
-                                assertDna(
-                                        helper,
-                                        loaded[1],
-                                        id,
-                                        FORTY_PERCENT_HUNDREDTHS,
-                                        "after the loaded hold got room"))
+                        () -> assertForty(helper, loaded[1], id, "after the loaded hold got room"))
                 .thenSucceed();
     }
 
@@ -810,12 +741,8 @@ public final class SequencingGameTests {
                             helper.assertValueEqual(progress(sequencer), 0, "drive put back");
                         })
                 .thenWaitUntil(() ->
-                        assertDna(
-                                helper,
-                                sequencer,
-                                storageName(raptorTube),
-                                FORTY_PERCENT_HUNDREDTHS,
-                                "on the second drive"))
+                        assertForty(
+                                helper, sequencer, storageName(raptorTube), "on the second drive"))
                 .thenExecute(() -> {
                     assertDna(helper, sequencer, storageName(rexTube), 0, "second drive");
                     helper.assertTrue(
@@ -832,7 +759,7 @@ public final class SequencingGameTests {
      */
     public static void noDriveOrNoSampleRaisesNoInput(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
-        ItemStack tube = tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+        ItemStack tube = rexTube();
 
         helper.startSequence()
                 .thenExecuteAfter(
@@ -970,6 +897,54 @@ public final class SequencingGameTests {
         placeGenerator(helper, master);
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
         return sequencer;
+    }
+
+    /**
+     * Places a finished Sequencer with a full buffer, a Creative Generator east of the master and
+     * an empty SSD.
+     */
+    private static SequencerBlockEntity placeWithSsd(GameTestHelper helper, BlockPos master) {
+        return placePowered(helper, master, new ItemStack(ItemInit.SSD.get()));
+    }
+
+    /** Returns a tube of 40 % Tyrannosaurus DNA, the sample of most tests. */
+    private static ItemStack rexTube() {
+        return tube(EntityInit.TYRANNOSAURUS_REX.get(), FORTY_PERCENT);
+    }
+
+    /** Checks that the drive holds 40 % DNA of {@code id}: one 40 % sample went on. */
+    private static void assertForty(
+            GameTestHelper helper, SequencerBlockEntity sequencer, String id, String when) {
+        assertDna(helper, sequencer, id, FORTY_PERCENT_HUNDREDTHS, when);
+    }
+
+    /** Returns the count of samples in the DNA input slot. */
+    private static int samples(SequencerBlockEntity sequencer) {
+        return sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).getCount();
+    }
+
+    /** Returns the stack in the leftover slot. */
+    private static ItemStack leftover(SequencerBlockEntity sequencer) {
+        return sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+    }
+
+    /** Returns a full stack of plain test tubes: a full leftover slot. */
+    private static ItemStack fullTubes() {
+        ItemStack tubes = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        tubes.setCount(tubes.getMaxStackSize());
+        return tubes;
+    }
+
+    private static void assertPlainTubes(
+            GameTestHelper helper, ItemStack stack, int count, String where) {
+        assertPlainStack(helper, stack, ItemInit.TEST_TUBE_ITEM.get(), count, where);
+    }
+
+    private static void assertIssue(
+            GameTestHelper helper, SequencerBlockEntity sequencer, MachineIssue issue) {
+        helper.assertTrue(
+                hasIssue(sequencer, issue),
+                "no " + issue + " in issue mask " + sequencer.issueMask());
     }
 
     private static void placeGenerator(GameTestHelper helper, BlockPos master) {
