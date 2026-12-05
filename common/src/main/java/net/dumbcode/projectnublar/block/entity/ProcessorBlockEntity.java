@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -104,11 +105,17 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
         super.setChanged();
         if (this.level != null && !this.level.isClientSide()) {
             refreshCompatibleOutputs();
-            intakeBucket();
         }
     }
 
-    private void intakeBucket() {
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return (slot != SLOT_WATER || stack.is(Items.BUCKET))
+                && super.canTakeItemThroughFace(slot, stack, side);
+    }
+
+    @Override
+    protected void prepareInputs() {
         if (isAssembled() && getItem(SLOT_WATER).is(Items.WATER_BUCKET)
                 && this.tank.fill(0, Fluids.WATER, BUCKET_MB, true) == BUCKET_MB) {
             setItem(SLOT_WATER, new ItemStack(Items.BUCKET));
@@ -336,7 +343,6 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             if (pick >= 0) {
                 placeOutput(byproductSlot, byproducts.get(pick).copy());
             }
-            intakeBucket();
         }
     }
 

@@ -1179,6 +1179,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         long now = level.getGameTime();
         List<MachineTask> all = tasks();
         if (this.rulesDirty) {
+            prepareInputs();
             this.rulesDirty = false;
             checkRules(all);
         }
@@ -1196,6 +1197,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now);
+    }
+
+    /**
+     * Processes pending inventory inputs on the server tick before dirty task rules are checked.
+     *
+     * <p>{@link #work} calls this once per server tick, only while the task rules are dirty and
+     * just before they are checked again. The default does nothing.
+     */
+    protected void prepareInputs() {
+        // Most machines use their inputs directly.
     }
 
     /**

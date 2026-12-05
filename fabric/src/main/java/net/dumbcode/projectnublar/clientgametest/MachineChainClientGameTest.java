@@ -51,6 +51,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -233,8 +234,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 new ItemStack(ItemInit.DIAMOND_FILTER.get()));
         processor.setItem(ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
                 new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
-        // One bucket fills immediately. The second keeps water available through the last check.
-        processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        // Prime the tank with one bucket. The next server tick takes the second from its slot.
+        processor.getFluidTank().fill(0, Fluids.WATER, 1000, false);
         processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         processor.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), FOSSIL_COUNT));

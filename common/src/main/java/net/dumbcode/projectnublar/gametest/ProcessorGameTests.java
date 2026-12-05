@@ -573,9 +573,10 @@ public final class ProcessorGameTests {
     public static void aWaterBucketFillsTheTankAndComesBackEmpty(GameTestHelper helper) {
         var machine = ProcessorFixtures.place(helper, MASTER);
         machine.setItem(SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        helper.assertValueEqual(machine.waterMb(), 1000, "water from bucket");
-        helper.assertTrue(machine.getItem(SLOT_WATER).is(Items.BUCKET), "empty bucket");
-        helper.succeed();
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(machine.waterMb(), 1000, "water from bucket");
+            helper.assertTrue(machine.getItem(SLOT_WATER).is(Items.BUCKET), "empty bucket");
+        });
     }
 
     /** Waits until completing the run makes room for a whole bucket. */

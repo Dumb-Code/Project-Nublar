@@ -1,8 +1,12 @@
 package net.dumbcode.projectnublar.block.entity;
 
+import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.item.FilterItem;
+import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.TankItem;
+import net.dumbcode.projectnublar.machine.AssembledMachineItem;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
@@ -15,6 +19,7 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -43,6 +48,7 @@ public final class ProcessorMachine {
 
     private static final UpgradeSlot TANK_SLOT = new UpgradeSlot("tank", 13, UpgradeKind.TANK);
     private static final UpgradeSlot CHIP_SLOT = new UpgradeSlot("chip", 14, UpgradeKind.CHIP);
+    private static final int RIG_RUNS = 4;
 
     /** Slot coordinates and accepted stacks, in inventory order. */
     public static final MachineLayout LAYOUT = layout();
@@ -65,6 +71,12 @@ public final class ProcessorMachine {
                     .layout(LAYOUT)
                     .upgrade(TANK_SLOT)
                     .upgrade(CHIP_SLOT)
+                    .bestUpgrades(
+                            List.of(
+                                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get(),
+                                    () -> ItemInit.DIAMOND_COMPUTER_CHIP.get()))
+                    .onCreativePlace(ProcessorMachine::onCreativePlace)
+                    .rig(ProcessorMachine::rig)
                     .energyCapacityFe(1000)
                     .tasks(1)
                     .raisedIssues(
@@ -114,6 +126,32 @@ public final class ProcessorMachine {
         return builder.build();
     }
 
+    private static void onCreativePlace(
+            MachineBlockEntity machine, AssembledMachineItem.Variant variant) {
+        if (variant == AssembledMachineItem.Variant.MAX_UPGRADED) {
+            fillTank(machine);
+        }
+    }
+
+    private static void rig(MachineBlockEntity machine) {
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_TEST_TUBE,
+                new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), RIG_RUNS));
+        machine.setItem(
+                ProcessorBlockEntity.SLOT_INPUT,
+                FossilItem.pristineRexSkull().copyWithCount(RIG_RUNS));
+        fillTank(machine);
+        var energy = machine.getEnergyStorage();
+        energy.setEnergy(energy.getCapacity());
+    }
+
+    private static void fillTank(MachineBlockEntity machine) {
+        var tank = machine.getFluidTank();
+        tank.fill(0, Fluids.WATER, tank.getCapacity(0), false);
+    }
+
     static boolean plainTube(ItemStack stack) {
         return stack.is(ItemInit.TEST_TUBE_ITEM.get())
                 && !stack.has(DataComponentInit.DNA_DATA.get())
@@ -123,7 +161,12 @@ public final class ProcessorMachine {
 
     private static SlotEntry slot(
             int index, int x, int y, SlotRole role, Predicate<ItemStack> accepts) {
-        return new SlotEntry(index, x, y, role, accepts, false, false, SlotEntry.ALL_SIDES);
+        boolean insert =
+                role == SlotRole.FLUID
+                        || role == SlotRole.INPUT
+                        || index == ProcessorBlockEntity.SLOT_FILTER;
+        boolean extract = role == SlotRole.FLUID || role == SlotRole.OUTPUT;
+        return new SlotEntry(index, x, y, role, accepts, insert, extract, SlotEntry.ALL_SIDES);
     }
 
     private static VoxelShape base() {

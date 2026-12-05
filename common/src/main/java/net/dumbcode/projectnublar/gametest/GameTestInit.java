@@ -154,6 +154,30 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::anIdleProcessorStaysOnItsRendererAndSendsNothing);
         TEST_FUNCTIONS.register("ageneratoronanycellfillstheprocessor",
                 () -> ProcessorGameTests::aGeneratorOnAnyCellFillsTheProcessor);
+        TEST_FUNCTIONS.register("ahopperchainrunstenrunswithnoplayer",
+                () -> ProcessorAutomationGameTests::aHopperChainRunsTenRunsWithNoPlayer);
+        TEST_FUNCTIONS.register("ahopperfeedsafilterandawaterbucket",
+                () -> ProcessorAutomationGameTests::aHopperFeedsAFilterAndAWaterBucket);
+        TEST_FUNCTIONS.register("bucketwatertransfersonlyonthenexttick",
+                () -> ProcessorAutomationGameTests::bucketWaterTransfersOnlyOnTheNextTick);
+        TEST_FUNCTIONS.register("awaitingwaterbucketdoesnotleave",
+                () -> ProcessorAutomationGameTests::aWaitingWaterBucketDoesNotLeave);
+        TEST_FUNCTIONS.register("ahoppercannottakethefossilortheemptytube",
+                () -> ProcessorAutomationGameTests::aHopperCannotTakeTheFossilOrTheEmptyTube);
+        TEST_FUNCTIONS.register("ahoppercannotfeedanupgradeslot",
+                () -> ProcessorAutomationGameTests::aHopperCannotFeedAnUpgradeSlot);
+        TEST_FUNCTIONS.register("waterentersthroughanycell",
+                () -> ProcessorAutomationGameTests::waterEntersThroughAnyCell);
+        TEST_FUNCTIONS.register("onlywaterenters",
+                () -> ProcessorAutomationGameTests::onlyWaterEnters);
+        TEST_FUNCTIONS.register("anunfinishedprocessortakesnothing",
+                () -> ProcessorAutomationGameTests::anUnfinishedProcessorTakesNothing);
+        TEST_FUNCTIONS.register("thecreativeitemplacesafullprocessor",
+                () -> ProcessorAutomationGameTests::theCreativeItemPlacesAFullProcessor);
+        TEST_FUNCTIONS.register("themaxupgradeditemhasadiamondtankachipandfullwater",
+                () -> ProcessorAutomationGameTests::theMaxUpgradedItemHasADiamondTankAChipAndFullWater);
+        TEST_FUNCTIONS.register("rigfillstheprocessor",
+                () -> ProcessorAutomationGameTests::rigFillsTheProcessor);
         TEST_FUNCTIONS.register("arunaddsonebyproduct",
                 () -> ProcessorOutputGameTests::aRunAddsOneByproduct);
         TEST_FUNCTIONS.register("byproductsstackinthegrid",

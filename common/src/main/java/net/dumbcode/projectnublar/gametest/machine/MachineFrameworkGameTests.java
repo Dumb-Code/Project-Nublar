@@ -1882,7 +1882,7 @@ public final class MachineFrameworkGameTests {
      * Places a hopper that points to {@code facing} and returns its block entity. A hopper in the
      * floor layer points to the side, at a floor block, so it keeps what it pulls.
      */
-    static HopperBlockEntity placeHopper(GameTestHelper helper, BlockPos pos,
+    public static HopperBlockEntity placeHopper(GameTestHelper helper, BlockPos pos,
             Direction facing) {
         helper.setBlock(pos,
                 Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, facing));

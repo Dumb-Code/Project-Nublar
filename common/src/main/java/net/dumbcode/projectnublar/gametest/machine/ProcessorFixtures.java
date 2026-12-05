@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -27,11 +28,19 @@ public final class ProcessorFixtures {
 
     /** Uses the assembled creative item on the floor below the requested master. */
     public static ProcessorBlockEntity place(GameTestHelper helper, BlockPos master) {
+        return placeWithItem(helper, master, BlockInit.PROCESSOR_MACHINE.assembledItem().get());
+    }
+
+    /** Uses the max-upgraded creative item on the floor below the requested master. */
+    public static ProcessorBlockEntity placeMaxUpgraded(GameTestHelper helper, BlockPos master) {
+        return placeWithItem(helper, master, BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get());
+    }
+
+    private static ProcessorBlockEntity placeWithItem(
+            GameTestHelper helper, BlockPos master, Item item) {
         Player player = helper.makeMockPlayer(GameType.CREATIVE);
         player.setYRot(0);
-        player.setItemInHand(
-                InteractionHand.MAIN_HAND,
-                new ItemStack(BlockInit.PROCESSOR_MACHINE.assembledItem().get()));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
         MachineFrameworkGameTests.use(helper, player, master.below(), Direction.UP);
         return helper.getBlockEntity(master, ProcessorBlockEntity.class);
     }
