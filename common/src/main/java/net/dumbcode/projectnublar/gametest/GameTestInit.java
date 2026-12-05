@@ -128,6 +128,45 @@ public final class GameTestInit {
         // The Sequencer's looks (F1.4 Task 7).
         TEST_FUNCTIONS.register("apoweredsequencerisnotdarkandanunpoweredoneis",
                 () -> SequencerLookGameTests::aPoweredSequencerIsNotDarkAndAnUnpoweredOneIs);
+        // The Sequencer's sequencing run (F1.4 Task 4).
+        TEST_FUNCTIONS.register("atubeaddsitspercentandtheemptytubecomesback",
+                () -> SequencingGameTests::aTubeAddsItsPercentAndTheEmptyTubeComesBack);
+        TEST_FUNCTIONS.register("asyringeaddsitspercentandtheemptysyringecomesback",
+                () -> SequencingGameTests::aSyringeAddsItsPercentAndTheEmptySyringeComesBack);
+        TEST_FUNCTIONS.register("asecondtubeaddsandneverresets",
+                () -> SequencingGameTests::aSecondTubeAddsAndNeverResets);
+        TEST_FUNCTIONS.register("twoparrotcoloursgivetwoentries",
+                () -> SequencingGameTests::twoParrotColoursGiveTwoEntries);
+        TEST_FUNCTIONS.register("adesertfossiltubechangesthebiomeshare",
+                () -> SequencingGameTests::aDesertFossilTubeChangesTheBiomeShare);
+        TEST_FUNCTIONS.register("anambertubeaddstoitsspeciesandtheentrynamesit",
+                () -> SequencingGameTests::anAmberTubeAddsToItsSpeciesAndTheEntryNamesIt);
+        TEST_FUNCTIONS.register("aharddrivetakestensecondsandanssdfive",
+                () -> SequencingGameTests::aHardDriveTakesTenSecondsAndAnSsdFive);
+        TEST_FUNCTIONS.register("themeterfallsonlywhileasampleruns",
+                () -> SequencingGameTests::theMeterFallsOnlyWhileASampleRuns);
+        TEST_FUNCTIONS.register("thedevssddrawslikeanssdandtakestenticks",
+                () -> SequencingGameTests::theDevSsdDrawsLikeAnSsdAndTakesTenTicks);
+        TEST_FUNCTIONS.register("withnopowerthesamplepausesandkeepsitsprogress",
+                () -> SequencingGameTests::withNoPowerTheSamplePausesAndKeepsItsProgress);
+        TEST_FUNCTIONS.register("afullleftoverslotholdstherunatitsend",
+                () -> SequencingGameTests::aFullLeftoverSlotHoldsTheRunAtItsEnd);
+        TEST_FUNCTIONS.register("anotheritemintheleftoverslotholdstherun",
+                () -> SequencingGameTests::anotherItemInTheLeftoverSlotHoldsTheRun);
+        TEST_FUNCTIONS.register("ahopperthattakestheleftoverletstherunend",
+                () -> SequencingGameTests::aHopperThatTakesTheLeftoverLetsTheRunEnd);
+        TEST_FUNCTIONS.register("ahopperthatrefillstheleftoverslotneverlosesanitem",
+                () -> SequencingGameTests::aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem);
+        TEST_FUNCTIONS.register("therunsurvivesasaveandload",
+                () -> SequencingGameTests::theRunSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("aswappeddrivestartstherunagain",
+                () -> SequencingGameTests::aSwappedDriveStartsTheRunAgain);
+        TEST_FUNCTIONS.register("nodriveornosampleraisesnoinput",
+                () -> SequencingGameTests::noDriveOrNoSampleRaisesNoInput);
+        TEST_FUNCTIONS.register("thedriveslotholdsonedrive",
+                () -> SequencingGameTests::theDriveSlotHoldsOneDrive);
+        TEST_FUNCTIONS.register("onlyatubeorsyringewithdnaisasample",
+                () -> SequencingGameTests::onlyATubeOrSyringeWithDnaIsASample);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

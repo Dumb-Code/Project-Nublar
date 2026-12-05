@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
@@ -243,14 +244,14 @@ public final class SequencerMachine {
 
     /**
      * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
-     * with sample data.
+     * with DNA data. A synthesized tube or an embryo syringe has no DNA data and is not one.
      *
      * @param stack the stack to test
      * @return true for a sample
      */
     public static boolean isSample(ItemStack stack) {
         return (stack.getItem() instanceof TestTubeItem || stack.getItem() instanceof SyringeItem)
-                && DNADataItem.hasSampleData(stack);
+                && stack.has(DataComponentInit.DNA_DATA.get());
     }
 
     /**

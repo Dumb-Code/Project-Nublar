@@ -3,14 +3,11 @@ package net.dumbcode.projectnublar.block.entity;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
-import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
-import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineTask;
@@ -18,7 +15,6 @@ import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
-import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
@@ -34,14 +30,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk.EntityCreationType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The Sequencer's master block entity on the machine framework ({@link SequencerMachine}). It has
  * three jobs:
  * <ol>
- *   <li><b>Sequencing</b> (task 0): a sample in the DNA input goes onto the drive, and its empty
- *       tube or syringe goes to the leftover slot. In this task it keeps the rules of the
- *       Sequencer before the framework; F1.4 Task 4 replaces it with {@code SequenceTask}.</li>
+ *   <li><b>Sequencing</b> (task 0, {@link SequenceTask}): a sample in the DNA input goes onto the
+ *       drive, and its empty tube or syringe goes to the leftover slot; a run with no room there
+ *       holds at its end with {@code OUTPUT_FULL}. The drive slot holds one drive
+ *       ({@link #getMaxStackSize(ItemStack)}), so a run writes exactly one drive.</li>
  *   <li><b>Ingredient intake</b>: water buckets, bone matter, sugar and plant matter in their
  *       slots fill four levels, up to the limits of the tank upgrade. The intake runs at each slot
  *       change on the server ({@link #setChanged}) and takes all that fits; an idle machine does
@@ -52,7 +51,8 @@ import net.minecraft.world.level.storage.ValueOutput;
  * </ol>
  * Both jobs can run at once, and then the Sequencer draws the sum of their draws (D506,
  * {@link #powerDraw}). The framework pays each tick from the 1,000 FE buffer and raises
- * {@code NO_POWER}; this class raises {@code NO_INPUT} ({@link #findIssues}).
+ * {@code NO_POWER}; this class raises {@code NO_INPUT} and {@code OUTPUT_FULL}
+ * ({@link #findIssues}).
  * <p>
  * The client reads the Edit data and the synthesis switch from the update tag
  * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
@@ -60,7 +60,10 @@ import net.minecraft.world.level.storage.ValueOutput;
  * removes itself with no drop at its first tick ({@link #beforePartCellCheck}). Game-thread only.
  */
 public final class SequencerBlockEntity extends MachineBlockEntity {
-    /** The menu data index of the sequencing progress in ticks. */
+    /**
+     * The menu data index of the sequencing progress in ticks; a whole run while the run holds at
+     * its end for room in the leftover slot.
+     */
     public static final int DATA_SEQUENCING_TIME = 0;
     /** The menu data index of the drive's sequencing time in ticks; 0 with no drive. */
     public static final int DATA_TOTAL_SEQUENCING_TIME = 1;
@@ -82,6 +85,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     public static final int DATA_MAX_SYNTH_TIME = 9;
     /** The number of menu data values of the old screen. */
     public static final int DATA_COUNT = 10;
+
+    /**
+     * The mod's logger, the one that {@code Constants.LOG} holds: SLF4J keeps one logger per name.
+     * It is looked up by the inlined mod name, because a use of {@code Constants.LOG} here would
+     * make {@code block.entity} depend on the root package and close a package cycle
+     * ({@code ArchitectureTest}).
+     */
+    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
     /** The save key of the water level. */
     private static final String WATER_LEVEL_TAG = "waterLevel";
@@ -123,12 +134,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final int GOLD_CHIP_EXTRA_DRAW_FE = 32;
     /** The synthesis draw that an iron chip adds, in FE. */
     private static final int IRON_CHIP_EXTRA_DRAW_FE = 16;
-    /** The most items that the leftover slot holds before the old sequencing rule waits. */
-    private static final int VIAL_OUTPUT_STACK_LIMIT = 64;
-    /** The config key of the Hard Drive, whose time is the base run time of sequencing. */
-    private static final String HARD_DRIVE_KEY = "hard_drive";
+    /** The most drives that the drive slot holds, so a run writes exactly one drive. */
+    private static final int DRIVE_SLOT_LIMIT = 1;
 
     private final ContainerData sequencerData = new SequencerData();
+    private final SequenceTask sequence = new SequenceTask(this);
     private int waterLevel;
     private int boneMatterLevel;
     private int sugarLevel;
@@ -156,34 +166,43 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /** Returns the sequencing task, then the synthesis task. */
     @Override
     protected List<MachineTask> createTasks() {
-        return List.of(new SequencingTask(), new SynthesisTask(this));
+        return List.of(this.sequence, new SynthesisTask(this));
     }
 
     /**
      * Returns {@code NO_INPUT} while a job is asked for and one of its inputs is missing: a drive
-     * with no sample or a sample with no drive, or synthesis switched on with an input missing.
+     * with no sample or a sample with no drive, or synthesis switched on with an input missing;
+     * and {@code OUTPUT_FULL} while a sequencing run holds at its end for room in the leftover
+     * slot.
      */
     @Override
     protected int findIssues() {
-        boolean hasDrive = !getItem(SequencerMachine.SLOT_STORAGE).isEmpty();
-        boolean hasSample = !getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty();
+        boolean hasDrive =
+                getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem;
+        boolean hasSample = SequencerMachine.isSample(getItem(SequencerMachine.SLOT_DNA_INPUT));
         boolean synthesisWaits = this.synthesizing && !hasSynthesisInputs();
-        return hasDrive != hasSample || synthesisWaits ? 1 << MachineIssue.NO_INPUT.bit() : 0;
+        int issues = hasDrive != hasSample || synthesisWaits
+                ? 1 << MachineIssue.NO_INPUT.bit()
+                : 0;
+        if (this.sequence.waitsForRoom()) {
+            issues |= 1 << MachineIssue.OUTPUT_FULL.bit();
+        }
+        return issues;
     }
 
     /**
-     * Returns the sum of the draws of the running jobs (decision 7, D506): the sequencing draw
-     * ({@code power.machine_draw.sequencer.sequence}) while sequencing runs, plus the synthesis
-     * draw of the chip ({@link #calculateEnergyConsumption}) while synthesis runs; 0 while both
-     * are idle. At most the buffer's size, because a tick is paid from the buffer. Allocates
-     * nothing.
+     * Returns the sum of the draws of the running jobs (decision 7, D506): the sequencing draw of
+     * the drive in the slot ({@link SequenceTask#drawFePerTick}: 20 FE with a Hard Drive, 42 with
+     * an SSD by default) while sequencing runs, plus the synthesis draw of the chip
+     * ({@link #calculateEnergyConsumption}) while synthesis runs; 0 while both are idle. At most
+     * the buffer's size, because a tick is paid from the buffer. Allocates nothing.
      */
     @Override
     public int powerDraw() {
         List<MachineTask> all = tasks();
         int draw = 0;
         if (all.get(SequencerMachine.SEQUENCE_TASK).running()) {
-            draw += NublarConfig.sequencerSequenceDrawFePerTick();
+            draw += this.sequence.drawFePerTick();
         }
         if (all.get(SequencerMachine.SYNTHESIS_TASK).running()) {
             draw += calculateEnergyConsumption();
@@ -329,21 +348,40 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 : DEFAULT_MAX_PLANT_MATTER_LEVEL;
     }
 
-    /** Returns the drive's sequencing time in ticks; 0 with no drive. */
-    private int driveTicks() {
-        return getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem drive
-                ? drive.getProcessingTime()
-                : 0;
+    /**
+     * Returns 1 for a drive, so the drive slot holds one drive and a run writes exactly one; for
+     * any other item the container's limit. A drive goes into no other slot. The menu's slots
+     * and the loaders' item wrappers ask this limit for each item.
+     */
+    @Override
+    public int getMaxStackSize(ItemStack stack) {
+        return stack.getItem() instanceof DiskStorageItem
+                ? DRIVE_SLOT_LIMIT
+                : super.getMaxStackSize(stack);
     }
 
     /**
-     * Takes the ingredients in, then marks the block entity changed as the framework does. Every
-     * slot change ends here, so the levels take what their slots hold at once.
+     * Adds one rule to the framework's: the drive slot takes a drive only while it is empty. A
+     * vanilla hopper grows a stack in a slot up to the item's own limit, so this keeps a hopper
+     * from putting a second drive in.
+     */
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return super.canPlaceItem(slot, stack)
+                && (slot != SequencerMachine.SLOT_STORAGE || getItem(slot).isEmpty());
+    }
+
+    /**
+     * Takes the ingredients in and lets the sequencing run check its drive and sample
+     * ({@link SequenceTask#slotsChanged}), then marks the block entity changed as the framework
+     * does. Every slot change ends here, so the levels take what their slots hold at once, and a
+     * swapped drive or sample starts the run again at once.
      */
     @Override
     public void setChanged() {
         if (this.level != null && !this.level.isClientSide()) {
             takeIngredients();
+            this.sequence.slotsChanged();
         }
         super.setChanged();
     }
@@ -395,7 +433,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
     }
 
-    /** Writes the four levels, the Edit data and the synthesis switch. */
+    /**
+     * Writes the four levels, the Edit data, the synthesis switch and the sequencing run's hold
+     * and sample ({@link SequenceTask#save}).
+     */
     @Override
     protected void saveMachine(ValueOutput output) {
         output.putInt(WATER_LEVEL_TAG, this.waterLevel);
@@ -404,6 +445,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putInt(PLANT_MATTER_LEVEL_TAG, this.plantMatterLevel);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+        this.sequence.save(output);
         if (this.oldSequencer) {
             output.putBoolean(OLD_SEQUENCER_TAG, true);
         }
@@ -422,6 +464,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+        this.sequence.load(input);
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
     }
 
@@ -434,6 +477,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * core. A Sequencer of the framework is never one of them: its master always has a block
      * entity and its other cells are part blocks. The first pass updates no neighbour, as
      * {@code MachineBlock} removes part cells; the second sends the neighbour and shape updates.
+     * Each removal writes one log line (D482).
      */
     @Override
     protected void beforePartCellCheck(ServerLevel level) {
@@ -458,69 +502,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
             level.updateNeighborsAt(pos, sequencer);
             air.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
         }
-    }
-
-    /**
-     * Sequencing with the rules of the Sequencer before the framework: a drive, a sample with
-     * DNA data whose drive entry is below 100 %, and a leftover slot that is empty, holds the
-     * sample's item, or holds fewer than 64 items. The run time is the drive's time. F1.4 Task 4
-     * replaces this task with {@code SequenceTask}.
-     */
-    private final class SequencingTask extends MachineTask {
-        SequencingTask() {
-            super(SequencerMachine.SEQUENCE_TASK_KEY);
-        }
-
-        /** Returns the Hard Drive's time ({@code sequencer.drive_seconds.hard_drive}). */
-        @Override
-        protected int baseRunTimeTicks() {
-            return SequenceRun.runTicks(NublarConfig.sequencerDriveSeconds(HARD_DRIVE_KEY));
-        }
-
-        /** Returns the drive's time, or the Hard Drive's time with no drive. */
-        @Override
-        protected int runTimeTicks() {
-            int ticks = driveTicks();
-            return ticks > 0 ? ticks : baseRunTimeTicks();
-        }
-
-        @Override
-        protected boolean canRun() {
-            ItemStack drive = getItem(SequencerMachine.SLOT_STORAGE);
-            ItemStack input = getItem(SequencerMachine.SLOT_DNA_INPUT);
-            if (!(drive.getItem() instanceof DiskStorageItem) || input.isEmpty()
-                    || !DNADataItem.hasSampleData(input)) {
-                return false;
-            }
-            ItemStack leftover = getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
-            boolean leftoverWaits = !leftover.isEmpty() && !leftover.is(input.getItem())
-                    && leftover.getCount() >= VIAL_OUTPUT_STACK_LIMIT;
-            String id = DNAData.fromStack(input).getStorageName();
-            return !leftoverWaits
-                    && DriveData.fromStack(drive).percentHundredths(id) < DriveData.FULL_HUNDREDTHS;
-        }
-
-        /**
-         * Puts the sample on the drive, the sample's empty item in the leftover slot and takes the
-         * sample; does nothing when the rules no longer hold.
-         */
-        @Override
-        protected void finish() {
-            if (!canRun()) {
-                return;
-            }
-            ItemStack drive = getItem(SequencerMachine.SLOT_STORAGE);
-            ItemStack input = getItem(SequencerMachine.SLOT_DNA_INPUT);
-            // The drive component is immutable: a new value goes onto the stack in the slot.
-            DriveData.fromStack(drive).withSample(DNAData.fromStack(input)).saveTo(drive);
-            ItemStack leftover = getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
-            if (leftover.isEmpty()) {
-                setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, new ItemStack(input.getItem()));
-            } else {
-                leftover.grow(1);
-            }
-            removeItem(SequencerMachine.SLOT_DNA_INPUT, 1);
-        }
+        LOG.info("Removed a Sequencer from before F1.4 at {} ({} cells) with its contents (D482)",
+                core, cells.size());
     }
 
     /**
@@ -532,8 +515,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         public int get(int index) {
             return switch (index) {
                 case DATA_SEQUENCING_TIME ->
-                        tasks().get(SequencerMachine.SEQUENCE_TASK).progressTicks();
-                case DATA_TOTAL_SEQUENCING_TIME -> driveTicks();
+                        SequencerBlockEntity.this.sequence.shownProgressTicks();
+                case DATA_TOTAL_SEQUENCING_TIME ->
+                        SequenceTask.driveRunTicks(getItem(SequencerMachine.SLOT_STORAGE));
                 case DATA_WATER_LEVEL -> SequencerBlockEntity.this.waterLevel;
                 case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel;
                 case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel;

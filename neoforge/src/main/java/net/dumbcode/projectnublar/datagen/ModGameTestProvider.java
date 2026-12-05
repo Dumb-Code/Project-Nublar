@@ -228,6 +228,27 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
             // The Sequencer's looks (F1.4 Task 7).
             machineTest("apoweredsequencerisnotdarkandanunpoweredoneis", 80),
+            // The Sequencer's sequencing run (F1.4 Task 4): an SSD run is 100 ticks, a Hard Drive
+            // run 200.
+            machineTest("atubeaddsitspercentandtheemptytubecomesback", 160),
+            machineTest("asyringeaddsitspercentandtheemptysyringecomesback", 160),
+            machineTest("asecondtubeaddsandneverresets", 280),
+            machineTest("twoparrotcoloursgivetwoentries", 280),
+            machineTest("adesertfossiltubechangesthebiomeshare", 160),
+            machineTest("anambertubeaddstoitsspeciesandtheentrynamesit", 160),
+            machineTest("aharddrivetakestensecondsandanssdfive", 260),
+            machineTest("themeterfallsonlywhileasampleruns", 40),
+            machineTest("thedevssddrawslikeanssdandtakestenticks", 40),
+            machineTest("withnopowerthesamplepausesandkeepsitsprogress", 240),
+            machineTest("afullleftoverslotholdstherunatitsend", 160),
+            machineTest("anotheritemintheleftoverslotholdstherun", 160),
+            machineTest("ahopperthattakestheleftoverletstherunend", 200),
+            machineTest("ahopperthatrefillstheleftoverslotneverlosesanitem", 260),
+            machineTest("therunsurvivesasaveandload", 180),
+            machineTest("aswappeddrivestartstherunagain", 280),
+            machineTest("nodriveornosampleraisesnoinput", 40),
+            machineTest("thedriveslotholdsonedrive", 80),
+            machineTest("onlyatubeorsyringewithdnaisasample", 20),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),
