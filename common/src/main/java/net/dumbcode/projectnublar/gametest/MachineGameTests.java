@@ -253,9 +253,9 @@ public final class MachineGameTests {
      * <p>
      * <b>First stage</b> (F1.10):
      * {@code MachineUpgradeTabsAndToolsGameTests.frameworkChainStage} runs the framework's test
-     * machine with turbo on; the Processor and Sequencer stages, both framework machines, also
-     * run with turbo ({@link #fossilToEggChain}). Turbo is one static switch, so this test has an
-     * environment of its own in {@code ModGameTestProvider}.
+     * machine with turbo on. The Processor also uses turbo until its last fossil is processed
+     * ({@link #fossilToEggChain}). The test's own environment in {@code ModGameTestProvider}
+     * turns the shared turbo switch off at teardown, including on failure or timeout.
      * <ol>
      * <li>Processor: {@link #FOSSIL_COUNT} PRISTINE T. rex fossils (built as a mined fossil is), as many
      * empty test tubes, a diamond filter, the dev computer chip, and water filled through
@@ -277,19 +277,21 @@ public final class MachineGameTests {
      * matches an artificial egg and the DinoData tube, checks that it is
      * {@code projectnublar:unincubated_egg}, and calls its {@code assemble}.</li>
      * </ul>
-     * <b>Items</b> (P185, P186): the dev chip, dev SSD and dev bulb, the fastest of each.
-     * The Processor uses a diamond filter.
+     * <b>Items</b> (P185, P186): the dev SSD sets the Sequencer's sequencing time and the
+     * dev chip sets its synthesis time. The Incubator uses the dev bulb and the Processor
+     * uses a diamond filter.
      * <p>
      * <b>Time limit</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 1.5 x the sum of the
-     * fastest stage times, from the item and block entity constants:
+     * fossil-to-egg stage times, plus the framework stage:
      * <ul>
      * <li>Processor: 4 turbo runs x 20 paid ticks = 80;</li>
-     * <li>sequencing: at most 4 turbo runs x 20 ticks = 80;</li>
-     * <li>synthesis: 1 turbo run of 20 ticks = 20;</li>
+     * <li>sequencing: at most 4 runs x 10 ticks (dev SSD) = 40;</li>
+     * <li>synthesis: 1 run x 10 ticks (dev chip) = 10;</li>
      * <li>incubation: 0.01 per step, one step every 2 ticks (dev bulb); 100 steps reach 1 (the double
      * sum is 1.0000000000000007) and 1 more step makes the incubated egg: 101 x 2 = 202.</li>
      * </ul>
-     * The chain takes up to 382 ticks. With the framework stage and timing margin the limit is 600.
+     * The fossil-to-egg stages take up to 332 work ticks. With the timing margin and about
+     * 56 ticks for the framework stage, the budget is 1.5 x 332 + 56 = 554 ticks, within 600.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
         MachineUpgradeTabsAndToolsGameTests.frameworkChainStage(helper,
@@ -321,8 +323,17 @@ public final class MachineGameTests {
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
         incubator.setBulbStack(new ItemStack(ItemInit.DEV_BULB.get()));
 
+        boolean[] processorFinished = {false};
         boolean[] synthesisStarted = {false};
         helper.onEachTick(() -> {
+            if (!processorFinished[0]) {
+                // The Processor consumes the last fossil in the same tick it makes the last tube.
+                if (!processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty()) {
+                    return;
+                }
+                ProcessorFixtures.turbo(false);
+                processorFinished[0] = true;
+            }
             moveDnaTube(processor, sequencer);
             DriveData.Entry genome = fullGenome(sequencer, fossilDna.getStorageName());
             if (!synthesisStarted[0] && genome != null && sequencer.canSynth()) {
