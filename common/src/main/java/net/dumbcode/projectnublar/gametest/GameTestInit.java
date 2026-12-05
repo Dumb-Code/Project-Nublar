@@ -4,8 +4,10 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.minecraft.core.registries.Registries;
@@ -451,6 +453,23 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
         TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
                 () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
+        // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
+        TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
+                () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);
+        TEST_FUNCTIONS.register("theflagclearswhenthelastplayerleaves",
+                () -> MachineScreenFlagGameTests::theFlagClearsWhenTheLastPlayerLeaves);
+        TEST_FUNCTIONS.register("aremovedplayerclosestheflag",
+                () -> MachineScreenFlagGameTests::aRemovedPlayerClosesTheFlag);
+        TEST_FUNCTIONS.register("theflagsendsonesyncperchange",
+                () -> MachineScreenFlagGameTests::theFlagSendsOneSyncPerChange);
+        TEST_FUNCTIONS.register("areloadedmachinehasaclosedscreen",
+                () -> MachineScreenFlagGameTests::aReloadedMachineHasAClosedScreen);
+        TEST_FUNCTIONS.register("thedoorisopententicksafteraplayeropensthescreen",
+                () -> SequencerDoorGameTests::theDoorIsOpenTenTicksAfterAPlayerOpensTheScreen);
+        TEST_FUNCTIONS.register("acloseinthemiddlestartsfromthecurrentangle",
+                () -> SequencerDoorGameTests::aCloseInTheMiddleStartsFromTheCurrentAngle);
+        TEST_FUNCTIONS.register("anopensequencerisanimatedandanidleclosedoneisnot",
+                () -> SequencerDoorGameTests::anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot);
     }
 
     private GameTestInit() {

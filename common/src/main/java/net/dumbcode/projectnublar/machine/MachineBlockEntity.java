@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
+import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
@@ -109,16 +110,19 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
- * is dark ({@code NO_POWER}) and for {@link #ACTIVE_LOOK_TICKS} after its work stops; the block
- * entity renderer draws it then, and the block model at all other times. While the block model
- * draws it, the master's block state also holds {@link MachineBlock#POWERED}, the powered flag,
+ * is dark ({@code NO_POWER}), for {@link #ACTIVE_LOOK_TICKS} after its work stops, and while its
+ * screen is open or its door still swings shut ({@link #screenAnimated}); the block entity
+ * renderer draws it then, and the block model at all other times. While the block model draws
+ * it, the master's block state also holds {@link MachineBlock#POWERED}, the powered flag,
  * so the block model shows the lit look with power and the unlit look without. The update tag
  * ({@link #writeSync}) holds the flags ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue
- * mask, the upgrade tiers and one {@link RunClock} per task, and no save data. The server sends
- * it only on an edge: work starts or stops, a run ends or changes its run time, a clock runs
- * {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress, the power flag, an issue or a
- * tier changes, or a slot that shows in the world ({@link #slotShowsInWorld}) changes. The
- * changes of {@link #SYNC_DELAY_TICKS} ticks go out as one block update ({@link #markSyncDirty}).
+ * mask, the upgrade tiers, one {@link RunClock} per task and the screen flag with the game time
+ * and the door angle of its last flip, and no save data. The server sends it only on an edge:
+ * work starts or stops, a run ends or changes its run time, a clock runs
+ * {@link #CLOCK_LEAD_LIMIT_TICKS} ahead of the counted progress, the power flag, an issue, a tier
+ * or the screen flag changes, or a slot that shows in the world ({@link #slotShowsInWorld})
+ * changes. The changes of {@link #SYNC_DELAY_TICKS} ticks go out as one block update
+ * ({@link #markSyncDirty}).
  * The client works out the progress from the clock and its game time ({@link #progressFraction}).
  * An open menu gets the values that its screen shows through {@link #menuData}. The server
  * decides every edge from the values it reads, never from a count of change callbacks.
@@ -138,6 +142,14 @@ import org.jetbrains.annotations.Nullable;
  * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
  * starts from the synced {@code ACTIVE} through the client sync listener
  * ({@link #setClientSyncListener}), so this common class names no client class.
+ * <p>
+ * <b>Screen open.</b> On the server the machine counts the players whose menu of it is open
+ * ({@link MachineMenu} reports each open and each removal). The screen flag ({@link #screenOpen})
+ * is true while the count is above 0. At each flip the machine keeps the game time and the door
+ * angle then ({@link DoorSwing}) and sends one sync; nothing goes out while the flag stays the
+ * same. Every client gets the door angle from these three values and its game time, so all show
+ * the same angle at the same tick. The values are not saved: a loaded machine has a closed screen.
+ * A machine with no door shows nothing of the flag but its {@code ANIMATED} look.
  * <p>
  * <b>Hover box.</b> On the client, the machine gives its hover box lines
  * ({@link #addHoverLines}) from the synced fields only: name, state and installed upgrades.
@@ -219,6 +231,12 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String TIERS_TAG = "tiers";
     /** The sync key of the task clocks, in task order. */
     private static final String CLOCKS_TAG = "clocks";
+    /** The sync key of the screen flag ({@link #screenOpen}). */
+    private static final String SCREEN_OPEN_TAG = "screen_open";
+    /** The sync key of the game time of the screen flag's last flip. */
+    private static final String SCREEN_FLIP_TIME_TAG = "screen_flip_time";
+    /** The sync key of the door angle at the screen flag's last flip. */
+    private static final String DOOR_ANGLE_AT_FLIP_TAG = "door_angle_at_flip";
     /** The save form of a machine with no task progress. */
     private static final int[] NO_PROGRESS = new int[0];
     /** The sync form of a machine with no upgrade tiers. */
@@ -326,6 +344,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private int syncsSent;
     /** The update tags that this block entity has read; client only, for the hover box. */
     private int syncsRead;
+    /** The players whose menu of this machine is open; server only, never saved. */
+    private int screenViewers;
+    /** The screen flag ({@link #screenOpen}); synced, never saved. */
+    private boolean screenOpen;
+    /** The game time of the last flip of {@link #screenOpen}; synced, never saved. */
+    private long screenFlipGameTime;
+    /** The door angle at the last flip, in degrees ({@link #doorAngleAtFlip}); synced. */
+    private float doorAngleAtFlip = DoorSwing.CLOSED_ANGLE;
 
     /**
      * Makes the block entity with empty slots, one per layout entry.
@@ -886,6 +912,90 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns true while a player has the machine's screen open: on the server while at least
+     * one player's menu of this machine is open, on the client the last synced flag. A loaded
+     * machine has a closed screen. A machine's door swings open while it is true and shut after
+     * ({@link DoorSwing}).
+     */
+    public boolean screenOpen() {
+        return this.screenOpen;
+    }
+
+    /**
+     * Returns the game time of the last flip of {@link #screenOpen}: on the server the time of
+     * the flip, on the client the synced one; 0 before the first flip.
+     */
+    public long screenFlipGameTime() {
+        return this.screenFlipGameTime;
+    }
+
+    /**
+     * Returns the door angle at the last flip of {@link #screenOpen}, in degrees from 0 (shut) to
+     * 90 (open): on the server the angle that the door had then, on the client the synced one.
+     * With the flag and {@link #screenFlipGameTime} it gives the door angle at any game time
+     * ({@link DoorSwing#angle}), the same on every client.
+     */
+    public float doorAngleAtFlip() {
+        return this.doorAngleAtFlip;
+    }
+
+    /**
+     * Returns true while a machine's screen is open or its door still swings shut, so that the
+     * renderer draws the door (decision 11). With the screen closed and the door shut, the block
+     * model may draw the machine. Allocates nothing.
+     *
+     * @param screenOpen   the screen flag ({@link #screenOpen})
+     * @param flipGameTime the game time of the flag's last flip
+     * @param angleAtFlip  the door angle at that flip, in degrees
+     * @param gameTime     the game time now
+     * @return true while the screen is open or the door moves
+     */
+    static boolean screenAnimated(boolean screenOpen, long flipGameTime, float angleAtFlip,
+            long gameTime) {
+        return screenOpen || DoorSwing.moving(false, flipGameTime, angleAtFlip, gameTime, 0.0F);
+    }
+
+    /**
+     * Counts one more player whose menu of this machine is open; {@link MachineMenu} calls it on
+     * the server when the menu opens. The first one flips {@link #screenOpen} on.
+     */
+    void screenOpened() {
+        this.screenViewers++;
+        if (this.screenViewers == 1) {
+            flipScreen(true);
+        }
+    }
+
+    /**
+     * Counts one player fewer whose menu of this machine is open; {@link MachineMenu} calls it on
+     * the server once for each menu that it counted, when the menu is removed. The last one flips
+     * {@link #screenOpen} off.
+     */
+    void screenClosed() {
+        if (this.screenViewers == 0) {
+            return;
+        }
+        this.screenViewers--;
+        if (this.screenViewers == 0) {
+            flipScreen(false);
+        }
+    }
+
+    /**
+     * Flips {@link #screenOpen} and keeps the game time and the door angle of the flip, so that
+     * the door swings on from where it is, with no jump. It marks the sync dirty, which also has
+     * the next tick check the {@code ANIMATED} look.
+     */
+    private void flipScreen(boolean open) {
+        long now = this.level == null ? 0L : this.level.getGameTime();
+        this.doorAngleAtFlip = DoorSwing.angle(this.screenOpen, this.screenFlipGameTime,
+                this.doorAngleAtFlip, now, 0.0F);
+        this.screenOpen = open;
+        this.screenFlipGameTime = now;
+        markSyncDirty();
+    }
+
+    /**
      * Returns how many syncs this machine has sent since it was made or loaded: block updates
      * that carry its update tag, whether for a pending sync or an {@code ANIMATED} change. The
      * GameTests read it.
@@ -1432,7 +1542,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Sets the flags from this tick (the work edge plays the {@code start} sound), then the
-     * master's {@code ANIMATED} and, while the block model draws the machine, its
+     * master's {@code ANIMATED} (also while the screen is open or the door swings,
+     * {@link #screenAnimated}) and, while the block model draws the machine, its
      * {@code POWERED} ({@link #lookState}), then sends a sync that is due and the smoke puffs that
      * are due. A change of either is a block change, which sends the update tag with it, so it
      * also sends a pending sync early.
@@ -1449,7 +1560,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
-        boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime);
+        boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime)
+                || screenAnimated(this.screenOpen, this.screenFlipGameTime, this.doorAngleAtFlip,
+                        now);
         BlockState look = lookState(state, animated, isPowered());
         if (look != state) {
             countSync();
@@ -1459,8 +1572,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
         sendDuePuffs(level, now);
-        // The next tick must run for a sync that is not due yet, for the end of the look or for
-        // a puff still to come.
+        // The next tick must run for a sync that is not due yet, for the end of the look (the
+        // active look or the door swing) or for a puff still to come.
         this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working)
                 || this.faultSmoke.pending();
     }
@@ -1558,8 +1671,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
-     * Writes the data that a client draws or shows: the flags, the issue mask, the upgrade tiers
-     * and one clock per task. It never writes save data.
+     * Writes the data that a client draws or shows: the flags, the issue mask, the upgrade
+     * tiers, one clock per task, and the screen flag with the game time and the door angle of its
+     * last flip. It never writes save data.
      * <p>
      * A subclass adds what its renderer or screen reads, calls {@code super}, and reads the same
      * in {@link #readSync}. When such a value changes, it calls {@link #markSyncDirty}.
@@ -1575,12 +1689,15 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         for (RunClock clock : this.clocks) {
             clockList.add(clock);
         }
+        output.putBoolean(SCREEN_OPEN_TAG, this.screenOpen);
+        output.putLong(SCREEN_FLIP_TIME_TAG, this.screenFlipGameTime);
+        output.putFloat(DOOR_ANGLE_AT_FLIP_TAG, this.doorAngleAtFlip);
     }
 
     /**
      * Reads the data that {@link #writeSync} wrote, on the client. A value that is missing reads
-     * as 0, a stopped clock or no tier; values beyond the definition's tasks and upgrade slots are
-     * ignored.
+     * as 0, a stopped clock, no tier or a closed screen with its door shut; values beyond the
+     * definition's tasks and upgrade slots are ignored.
      * <p>
      * A subclass reads what its {@code writeSync} adds and calls {@code super}.
      *
@@ -1602,6 +1719,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             task++;
         }
         Arrays.fill(this.clocks, task, this.clocks.length, RunClock.STOPPED);
+        this.screenOpen = input.getBooleanOr(SCREEN_OPEN_TAG, false);
+        this.screenFlipGameTime = input.getLongOr(SCREEN_FLIP_TIME_TAG, 0L);
+        this.doorAngleAtFlip = input.getFloatOr(DOOR_ANGLE_AT_FLIP_TAG, DoorSwing.CLOSED_ANGLE);
     }
 
     /**

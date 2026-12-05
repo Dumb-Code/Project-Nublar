@@ -249,6 +249,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("nodriveornosampleraisesnoinput", 40),
             machineTest("thedriveslotholdsonedrive", 80),
             machineTest("onlyatubeorsyringewithdnaisasample", 20),
+            // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
+            machineTest("anopenmenusetstheflagandasecondplayerkeepsit", 20),
+            machineTest("theflagclearswhenthelastplayerleaves", 20),
+            machineTest("aremovedplayerclosestheflag", 20),
+            machineTest("theflagsendsonesyncperchange", 80),
+            machineTest("areloadedmachinehasaclosedscreen", 40),
+            machineTest("thedoorisopententicksafteraplayeropensthescreen", 40),
+            machineTest("acloseinthemiddlestartsfromthecurrentangle", 20),
+            machineTest("anopensequencerisanimatedandanidleclosedoneisnot", 80),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),
