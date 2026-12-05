@@ -288,6 +288,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anupgradeinitsslotequalsarightclick", 20),
             new TestEntry("waternevergoesbelowzero", HerdGameTests.ARENA, 40,
                     environment("waternevergoesbelowzero"), true),
+            machineTest("apoweredprocessorisnotdarkandanunpoweredoneis", 80),
             machineTest("theprocessordrawspoweronlywhileitruns", 20),
             machineTest("nopowerpausestherunandkeepsitsprogress", 200),
             machineTest("nofilterraiseswrongfilter", 20),

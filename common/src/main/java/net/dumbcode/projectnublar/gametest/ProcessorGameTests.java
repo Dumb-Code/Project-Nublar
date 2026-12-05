@@ -519,6 +519,27 @@ public final class ProcessorGameTests {
         sequence.thenSucceed();
     }
 
+    /** Checks the synced look while idle, then after a working Processor loses power. */
+    public static void aPoweredProcessorIsNotDarkAndAnUnpoweredOneIs(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, MASTER);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(machine.isPowered(), "waiting for charge"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            !machine.isActive() && !machine.isDark(), "charged idle look");
+                    ProcessorFixtures.roundTrip(helper, machine);
+                    load(machine, NublarConfig.processorWaterPerRunMb());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(machine.isActive(), "waiting for work"))
+                .thenExecute(() -> machine.getEnergyStorage().setEnergy(0))
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(), "waiting for power fault"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!machine.isPowered() && !machine.isActive(), "stalled look");
+                    ProcessorFixtures.roundTrip(helper, machine);
+                })
+                .thenSucceed();
+    }
+
     /** Holds partial progress throughout an outage and resumes on power. */
     public static void noPowerPausesTheRunAndKeepsItsProgress(GameTestHelper helper) {
         var machine = ready(helper);

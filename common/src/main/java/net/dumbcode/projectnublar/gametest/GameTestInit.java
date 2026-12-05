@@ -170,6 +170,8 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::anUpgradeInItsSlotEqualsARightClick);
         TEST_FUNCTIONS.register("waternevergoesbelowzero",
                 () -> ProcessorGameTests::waterNeverGoesBelowZero);
+        TEST_FUNCTIONS.register("apoweredprocessorisnotdarkandanunpoweredoneis",
+                () -> ProcessorGameTests::aPoweredProcessorIsNotDarkAndAnUnpoweredOneIs);
         TEST_FUNCTIONS.register("theprocessordrawspoweronlywhileitruns",
                 () -> ProcessorGameTests::theProcessorDrawsPowerOnlyWhileItRuns);
         TEST_FUNCTIONS.register("nopowerpausestherunandkeepsitsprogress",
