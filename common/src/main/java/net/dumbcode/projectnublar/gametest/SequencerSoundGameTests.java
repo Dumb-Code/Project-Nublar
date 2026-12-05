@@ -17,7 +17,9 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -59,9 +61,16 @@ public final class SequencerSoundGameTests {
      * ends, the finished sound has played once. A second tube starts the work again, which plays
      * the start sound a second time. In the middle of that run the power stops: once {@code
      * NO_POWER} is set, the power-down sound has played once, and the second run has played no
-     * finished sound. The working loop never plays on the server.
+     * finished sound. The working loop never plays on the server. The counts are per supplier, so
+     * the test first checks that each of the six suppliers gives its own event.
      */
     public static void eachSequencerStatePlaysItsOwnEvent(GameTestHelper helper) {
+        assertEvent(helper, SequencerMachine.START_SOUND, SequencerSounds.START_ID);
+        assertEvent(helper, SequencerMachine.WORKING_SOUND, SequencerSounds.WORKING_ID);
+        assertEvent(helper, SequencerMachine.FINISHED_SOUND, SequencerSounds.FINISHED_ID);
+        assertEvent(helper, SequencerMachine.POWER_DOWN_SOUND, SequencerSounds.POWER_DOWN_ID);
+        assertEvent(helper, SequencerMachine.DOOR_OPEN_SOUND, SequencerSounds.DOOR_OPEN_ID);
+        assertEvent(helper, SequencerMachine.DOOR_CLOSE_SOUND, SequencerSounds.DOOR_CLOSE_ID);
         SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
         ItemStack tube = rexTube();
         String id = storageName(tube);
@@ -138,6 +147,12 @@ public final class SequencerSoundGameTests {
                                     "after the held run ended");
                         })
                 .thenSucceed();
+    }
+
+    /** Checks that a sound supplier gives the registered event with the id {@code expected}. */
+    private static void assertEvent(
+            GameTestHelper helper, Supplier<SoundEvent> sound, Identifier expected) {
+        helper.assertValueEqual(sound.get().location(), expected, "event of the sound supplier");
     }
 
     /** Checks the counts of the start, finished and power-down sounds. */

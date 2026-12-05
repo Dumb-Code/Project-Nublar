@@ -358,7 +358,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Returns how many times this Sequencer played one of its sounds on the server since it was
-     * made or loaded. The GameTests read it.
+     * made or loaded. Visible for GameTests only: they live in {@code gametest} and {@code
+     * gametest.machine}, so package-private access cannot reach them, and the Sequencer's block
+     * entity type has no test subclass. No game code calls it.
      *
      * @param sound one of the sound suppliers of {@link SequencerMachine}, such as {@link
      *     SequencerMachine#FINISHED_SOUND}

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -14,7 +15,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.RepositoryFiles;
@@ -65,6 +69,20 @@ final class SequencerSoundFilesTest {
 
     /** The bytes between the header word and the channel count: the Vorbis version. */
     private static final int VORBIS_VERSION_BYTES = 4;
+
+    /** The working loop in the mod, a byte copy of the artist's file. */
+    private static final Path WORKING_FILE = SOUND_FOLDER.resolve("block/sequencer/working.ogg");
+
+    /**
+     * The artist's loop file ({@code REPO/machines/sequencer/sounds}), where the controller puts it
+     * for the build. It is not in git, so a checkout without it checks the hash only.
+     */
+    private static final Path WORKING_SOURCE =
+            RepositoryFiles.resolve(Path.of("build/art/f1.4-sounds/computersound_06.ogg"));
+
+    /** The SHA-256 of the artist's {@code computersound_06.ogg}, in lowercase hex. */
+    private static final String WORKING_SOURCE_SHA256 =
+            "6942338a2d4263ce8b764ddd2ead045454816220bca72a64c38d902c4d4155d7";
 
     @Test
     void theEventIdsAreThePlannedOnes() {
@@ -143,6 +161,28 @@ final class SequencerSoundFilesTest {
             Path file = SOUND_FOLDER.resolve(path);
             assertTrue(Files.isRegularFile(file), "no file " + file);
             assertEquals(1, vorbisChannels(Files.readAllBytes(file)), file + " is not mono");
+        }
+    }
+
+    @Test
+    void theWorkingLoopIsTheArtistsFileUnchanged() throws IOException {
+        byte[] working = Files.readAllBytes(WORKING_FILE);
+        assertEquals(WORKING_SOURCE_SHA256, sha256(working), "SHA-256 of " + WORKING_FILE);
+        if (Files.isRegularFile(WORKING_SOURCE)) {
+            assertArrayEquals(
+                    Files.readAllBytes(WORKING_SOURCE),
+                    working,
+                    WORKING_FILE + " is not a byte copy of " + WORKING_SOURCE);
+        }
+    }
+
+    /** Returns the SHA-256 of the bytes in lowercase hex. */
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            // Every Java platform must support SHA-256 (MessageDigest Javadoc).
+            throw new IllegalStateException("no SHA-256 on this Java platform", e);
         }
     }
 
