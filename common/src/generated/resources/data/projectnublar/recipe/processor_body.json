@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:grindstone",
+    "I": "#c:ingots/iron",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " O ",
+    "IGI",
+    "IRI"
+  ],
+  "result": {
+    "id": "projectnublar:processor_body"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "D": "#c:gems/diamond",
+    "O": "#c:ingots/gold",
+    "X": "minecraft:iron_bars"
+  },
+  "pattern": [
+    " D ",
+    "OXO",
+    " D "
+  ],
+  "result": {
+    "id": "projectnublar:diamond_filter"
+  }
+}
