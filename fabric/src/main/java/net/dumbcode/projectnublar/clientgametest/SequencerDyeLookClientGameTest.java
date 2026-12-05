@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -31,6 +32,10 @@ import org.jetbrains.annotations.Nullable;
  * unlit idle block model, the dye darker with the dark texture. {@code f14_t9_blue_working}: rigged
  * and working beside a Creative Generator, drawn by the renderer with its tint pass and its glow.
  * Each name ends in {@code _front} or {@code _corner}.
+ *
+ * <p>At each look the test also checks the client's dye cache, which the idle model's block tint
+ * reads: it holds the colour of each dye at the master (the client's block entity writes it when
+ * the sync arrives), and nothing once the Sequencer is broken (the removed block entity clears it).
  */
 public final class SequencerDyeLookClientGameTest implements FabricClientGameTest {
     /** The master cell; the cells reach west, south and up, so the front faces north. */
@@ -59,14 +64,17 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                     .runOnServer(server ->
                             MachineChainClientGameTest.placeSequencer(server.overworld(), MASTER));
             waitForIdleLook(fixture, true, null);
+            requireCachedColour(context, null);
             captureBothViews(fixture, "f14_t9_undyed_idle_powered");
 
             dye(fixture, DyeColor.RED);
             waitForIdleLook(fixture, true, DyeColor.RED);
+            requireCachedColour(context, DyeColor.RED);
             captureBothViews(fixture, "f14_t9_red_idle_powered");
 
             dye(fixture, DyeColor.BLUE);
             waitForIdleLook(fixture, true, DyeColor.BLUE);
+            requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_idle_powered");
 
             world.getServer()
@@ -76,6 +84,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                         sequencer(server.overworld()).getEnergyStorage().setEnergy(0);
                     });
             waitForIdleLook(fixture, false, DyeColor.BLUE);
+            requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_idle_unpowered");
 
             world.getServer()
@@ -96,8 +105,23 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                         && sequencer.dyeColor() == DyeColor.BLUE
                         && sequencer.getBlockState().getValue(MachineBlock.ANIMATED);
             });
+            requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_working");
+
+            world.getServer().runOnServer(server -> server.overworld().destroyBlock(MASTER, false));
+            context.waitFor(client -> client.level.getBlockEntity(MASTER) == null);
+            requireCachedColour(context, null);
         }
+    }
+
+    /** Checks that the client's dye cache holds the colour at the master, or nothing for null. */
+    private static void requireCachedColour(
+            ClientGameTestContext context, @Nullable DyeColor colour) {
+        DyeColor cached =
+                context.computeOnClient(client -> SequencerDyeCache.client().colour(MASTER));
+        require(
+                cached == colour,
+                "The client's dye cache holds " + cached + " at the master, not " + colour);
     }
 
     /**

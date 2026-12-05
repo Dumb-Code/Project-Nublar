@@ -15,9 +15,8 @@ import org.jetbrains.annotations.Nullable;
  * it here. A Sequencer with no colour has no entry, and a block entity that the client level
  * removes (its block broken, its chunk unloaded) takes its entry away.
  *
- * <p>An entry can outlive its Sequencer only when the client leaves a level without unloading its
- * chunks; the next Sequencer that loads at that position writes its own colour or none, and only a
- * Sequencer's block tint reads the cache.
+ * <p>Each loader's client set-up clears the cache when the client leaves a world or a server
+ * ({@link #clear}), so no entry outlives the level whose chunks the client left loaded.
  *
  * <p>Thread-safe: one {@link ConcurrentHashMap}.
  */
@@ -74,6 +73,11 @@ public final class SequencerDyeCache {
      */
     public void remove(BlockPos master) {
         this.colours.remove(Objects.requireNonNull(master, "master"));
+    }
+
+    /** Takes away every entry; the client calls it when it leaves a world or a server. */
+    public void clear() {
+        this.colours.clear();
     }
 
     /** Returns the number of entries, for tests. */

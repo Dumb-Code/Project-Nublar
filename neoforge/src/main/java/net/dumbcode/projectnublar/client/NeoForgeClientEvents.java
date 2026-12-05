@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
@@ -10,7 +11,6 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -39,11 +39,11 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
- * the Sequencer's dye tint, the Sequencer's picture-in-picture renderer, the item model
- * properties of the fossil and the
+ * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
  * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
  * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
  * names client classes.
+ * It also registers the Sequencer's dye tint.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */

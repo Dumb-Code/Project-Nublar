@@ -186,6 +186,7 @@ net.dumbcode.projectnublar.block.api.fence.ConnectionOrderingTest#northSouthBuil
 net.dumbcode.projectnublar.block.api.fence.ConnectionOrderingTest#northSouthBuiltFromTheSouth
 net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#aColourSetOnOneThreadIsReadOnAnother
 net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#aRemovedMachineLeavesNoEntry
+net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#clearLeavesNoEntry
 net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#noColourLeavesNoEntry
 net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#onlyANewColourIsAChange
 net.dumbcode.projectnublar.block.entity.SequencerDyeCacheTest#theCacheKeepsItsOwnCopyOfThePosition

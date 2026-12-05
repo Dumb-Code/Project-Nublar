@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -61,6 +62,7 @@ public final class NeoForgeClientGameEvents {
      * Forgets the breeding switch, the species projection and the animal cards that the server
      * sent when the client leaves the world or server, so the next world loads its data with its
      * own values.
+     * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
      *
      * @param event the logging-out event of the client player
      */
@@ -69,6 +71,7 @@ public final class NeoForgeClientGameEvents {
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
+        SequencerDyeCache.client().clear();
     }
 
     /**

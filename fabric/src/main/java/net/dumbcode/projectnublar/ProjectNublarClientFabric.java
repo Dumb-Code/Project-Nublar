@@ -4,6 +4,7 @@ import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -14,7 +15,6 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
-import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
@@ -58,11 +58,11 @@ import net.neoforged.fml.config.ModConfig;
  * the physical client only, after {@code ProjectNublarFabric}. It registers what NeoForge's
  * {@code NeoForgeClientEvents} and {@code NeoForgeClientGameEvents} register: the entity and block
  * entity renderers, the menu screens, the colour layers and gene widgets,
- * the fossil block tint, the Sequencer's dye tint, the Sequencer's picture-in-picture renderer,
- * the item model properties of the fossil and the test tube, the hook that fills the client
- * recipe store, the receivers of the
+ * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
+ * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
  * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
  * and species projection. It is the one class of the Fabric module that names client classes.
+ * It also registers the Sequencer's dye tint, and the disconnect hook clears its dye colours.
  */
 public class ProjectNublarClientFabric implements ClientModInitializer {
 
@@ -127,12 +127,14 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     /**
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
      * species projection and the animal cards, so the next world loads with its own values.
+     * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
+        SequencerDyeCache.client().clear();
     }
 
     /**

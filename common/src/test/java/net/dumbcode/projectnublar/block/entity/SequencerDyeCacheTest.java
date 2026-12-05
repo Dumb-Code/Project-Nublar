@@ -51,6 +51,19 @@ class SequencerDyeCacheTest {
         assertEquals(0, cache.size());
     }
 
+    /** Leaving a world or a server clears every entry. */
+    @Test
+    void clearLeavesNoEntry() {
+        SequencerDyeCache cache = new SequencerDyeCache();
+        cache.put(MASTER, DyeColor.RED);
+        cache.put(MASTER.above(4), DyeColor.BLUE);
+
+        cache.clear();
+
+        assertNull(cache.colour(MASTER));
+        assertEquals(0, cache.size());
+    }
+
     /** A sync with no colour leaves no entry either. */
     @Test
     void noColourLeavesNoEntry() {

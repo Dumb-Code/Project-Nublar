@@ -153,11 +153,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private static final DataTicket<StatusDisplay> STATUS =
             DataTicket.create("projectnublar_machine_status", StatusDisplay.class);
     /** The machine's glow colour, set for this frame, in a frame that draws the glow. */
-    private static final DataTicket<PassColour> GLOW =
-            DataTicket.create("projectnublar_machine_glow", PassColour.class);
+    private static final DataTicket<Glow> GLOW =
+            DataTicket.create("projectnublar_machine_glow", Glow.class);
     /** The machine's tint colour, set for this frame, in a frame that draws the tint. */
-    private static final DataTicket<PassColour> TINT =
-            DataTicket.create("projectnublar_machine_tint", PassColour.class);
+    private static final DataTicket<Tint> TINT =
+            DataTicket.create("projectnublar_machine_tint", Tint.class);
     /** The brightness of a steady glow, the default of {@link #glowBrightness}: the full mask. */
     protected static final float STEADY_GLOW = 1.0F;
     /** The glow colour that draws no glow pass ({@link #glowColour}). */
@@ -448,12 +448,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         if (lighting == null || !pass.willRender() || pass.model().isMissingno()) {
             return;
         }
-        PassColour tint = pass.getGeckolibData(TINT);
+        Tint tint = pass.getGeckolibData(TINT);
         RenderType tintType = this.tintRenderType;
         if (tint != null && tintType != null) {
             submitLit(pass, tasks.order(TINT_ORDER), tintType, lighting, tint.colour);
         }
-        PassColour glow = pass.getGeckolibData(GLOW);
+        Glow glow = pass.getGeckolibData(GLOW);
         RenderType glowType = this.glowRenderType;
         if (glow != null && glowType != null) {
             submitLit(pass, tasks.order(GLOW_ORDER), glowType, lighting, glow.colour);
@@ -693,9 +693,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private final StatusDisplay status;
         private final BlockFaceLighting lighting = new BlockFaceLighting();
         /** Set again in each frame that draws the tint, so a frame makes no object for it. */
-        private final PassColour tint = new PassColour();
+        private final Tint tint = new Tint();
         /** Set again in each frame that draws the glow, so a frame makes no object for it. */
-        private final PassColour glow = new PassColour();
+        private final Glow glow = new Glow();
         /** The last game tick at which the model draws after {@code ANIMATED} turned false. */
         private long handoverEnd = NO_HANDOVER;
         private @Nullable BlockState state;
@@ -729,12 +729,14 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         }
     }
 
-    /**
-     * One machine's colour of one extra pass in the frame being drawn: its tint
-     * ({@link #tintColour}) or its glow ({@link #glowColour}).
-     */
-    private static final class PassColour {
-        private int colour;
+    /** One machine's glow colour in the frame being drawn ({@link #glowColour}). */
+    private static final class Glow {
+        private int colour = NO_GLOW;
+    }
+
+    /** One machine's tint colour in the frame being drawn ({@link #tintColour}). */
+    private static final class Tint {
+        private int colour = NO_TINT;
     }
 
     /**
