@@ -1,0 +1,175 @@
+package net.dumbcode.projectnublar.gametest;
+
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MASTER;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MID_RUN_TICKS;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.RULES_TICKS;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.SSD_KEY;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertDna;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertForty;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertIssue;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.configRunTicks;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.fullTubes;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeWithSsd;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.rexTube;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName;
+
+import java.util.function.Supplier;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+
+/**
+ * GameTests of the Sequencer's work sounds (F1.4 Task 10): the start, finished and power-down
+ * events each play at their own state edge on the server, and a run that holds at its end for room
+ * in the leftover slot plays no finished sound until it really ends. The Sequencer counts each
+ * sound that plays ({@link SequencerBlockEntity#soundsPlayed}). The working loop plays on the
+ * client only, so the server never counts it. The door sounds are in {@code
+ * SequencerDoorGameTests}.
+ *
+ * <p>The class lives in {@code gametest} for the reason that {@link SequencingGameTests} gives, and
+ * shares its places and samples through {@link SequencingFixtures}. Every test uses the herd arena
+ * template and {@code minecraft:default}. {@code GameTestInit} registers the bodies, and {@code
+ * ModGameTestProvider} writes their test instances.
+ *
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 240 for {@code
+ * eachsequencerstateplaysitsownevent} (3 + 100 + 40 + 30 ticks) and 160 for {@code
+ * aheldrunplaysthefinishedsoundonlywhenitends} (100 + 10 + 2 ticks).
+ */
+public final class SequencerSoundGameTests {
+    /** The ticks with no energy after which the Sequencer has set {@code NO_POWER}. */
+    private static final int STALL_TICKS = 30;
+
+    /** The ticks past a run's end by which a run with no room holds. */
+    private static final int HOLD_TICKS = 10;
+
+    /** The ticks after the leftover slot gets room by which a held run has ended. */
+    private static final int HELD_END_TICKS = 2;
+
+    private SequencerSoundGameTests() {
+        throw new AssertionError("No instances");
+    }
+
+    /**
+     * Each work state plays its own event, once, at its edge. A tube goes into a powered Sequencer
+     * with an SSD: by the third tick the start sound has played once and nothing else. When the run
+     * ends, the finished sound has played once. A second tube starts the work again, which plays
+     * the start sound a second time. In the middle of that run the power stops: once {@code
+     * NO_POWER} is set, the power-down sound has played once, and the second run has played no
+     * finished sound. The working loop never plays on the server.
+     */
+    public static void eachSequencerStatePlaysItsOwnEvent(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
+        String id = storageName(tube);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS, () -> assertSounds(helper, sequencer, 1, 0, 0, "at the start"))
+                .thenExecuteAfter(
+                        configRunTicks(SSD_KEY),
+                        () -> {
+                            assertForty(helper, sequencer, id, "after the first run");
+                            assertSounds(helper, sequencer, 1, 1, 0, "after the first run");
+                            sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube());
+                        })
+                .thenExecuteAfter(
+                        MID_RUN_TICKS,
+                        () -> {
+                            assertSounds(helper, sequencer, 2, 1, 0, "in the second run");
+                            helper.setBlock(MASTER.east(), Blocks.AIR.defaultBlockState());
+                            sequencer.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            assertIssue(helper, sequencer, MachineIssue.NO_POWER);
+                            assertSounds(helper, sequencer, 2, 1, 1, "with no power");
+                            helper.assertValueEqual(
+                                    sequencer.soundsPlayed(SequencerMachine.WORKING_SOUND),
+                                    0,
+                                    "working loops played on the server");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A run that holds at its end plays no finished sound: a full leftover slot holds an SSD run,
+     * and {@link #HOLD_TICKS} ticks past its end no finished sound has played. When a tube leaves
+     * the leftover slot, the run ends and the finished sound plays once.
+     */
+    public static void aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeWithSsd(helper, MASTER);
+        ItemStack tube = rexTube();
+        String id = storageName(tube);
+        ItemStack fullSlot = fullTubes();
+        sequencer.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, fullSlot.copy());
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        configRunTicks(SSD_KEY) + HOLD_TICKS,
+                        () -> {
+                            assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);
+                            assertDna(helper, sequencer, id, 0, "while the run holds");
+                            assertPlayed(
+                                    helper,
+                                    sequencer,
+                                    SequencerMachine.FINISHED_SOUND,
+                                    0,
+                                    "while the run holds");
+                            sequencer.setItem(
+                                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT,
+                                    fullSlot.copyWithCount(fullSlot.getCount() - 1));
+                        })
+                .thenExecuteAfter(
+                        HELD_END_TICKS,
+                        () -> {
+                            assertForty(helper, sequencer, id, "at room");
+                            assertPlayed(
+                                    helper,
+                                    sequencer,
+                                    SequencerMachine.FINISHED_SOUND,
+                                    1,
+                                    "after the held run ended");
+                        })
+                .thenSucceed();
+    }
+
+    /** Checks the counts of the start, finished and power-down sounds. */
+    private static void assertSounds(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            int starts,
+            int finishes,
+            int powerDowns,
+            String when) {
+        assertPlayed(helper, sequencer, SequencerMachine.START_SOUND, starts, when);
+        assertPlayed(helper, sequencer, SequencerMachine.FINISHED_SOUND, finishes, when);
+        assertPlayed(helper, sequencer, SequencerMachine.POWER_DOWN_SOUND, powerDowns, when);
+    }
+
+    private static void assertPlayed(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            Supplier<SoundEvent> sound,
+            int count,
+            String when) {
+        helper.assertValueEqual(
+                sequencer.soundsPlayed(sound), count, soundName(sound) + " sounds " + when);
+    }
+
+    private static String soundName(Supplier<SoundEvent> sound) {
+        if (sound == SequencerMachine.START_SOUND) {
+            return "start";
+        }
+        if (sound == SequencerMachine.FINISHED_SOUND) {
+            return "finished";
+        }
+        return sound == SequencerMachine.POWER_DOWN_SOUND ? "power-down" : "other";
+    }
+}

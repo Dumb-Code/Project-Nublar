@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.block.entity;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
@@ -19,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -62,6 +64,10 @@ import org.slf4j.LoggerFactory;
  * <p>
  * A player dyes the finished Sequencer with a use of a vanilla dye on any cell
  * ({@link #useHeldItem}); the colour is saved and synced ({@link #dyeColor}).
+ * <p>
+ * The framework plays the work sounds of {@link SequencerMachine#SOUNDS}; this class adds the door
+ * sounds at each flip of the screen flag ({@link #screenFlipped}) and counts every sound that
+ * plays ({@link #soundsPlayed}).
  * <p>
  * The client reads the Edit data, the synthesis switch and the dye colour from the update tag
  * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
@@ -147,8 +153,19 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final int IRON_CHIP_EXTRA_DRAW_FE = 16;
     /** The most drives that the drive slot holds, so a run writes exactly one drive. */
     private static final int DRIVE_SLOT_LIMIT = 1;
+    /** The six sounds that {@link #soundsPlayed} counts, in the order of its counters. */
+    private static final List<Supplier<SoundEvent>> COUNTED_SOUNDS =
+            List.of(
+                    SequencerMachine.START_SOUND,
+                    SequencerMachine.WORKING_SOUND,
+                    SequencerMachine.FINISHED_SOUND,
+                    SequencerMachine.POWER_DOWN_SOUND,
+                    SequencerMachine.DOOR_OPEN_SOUND,
+                    SequencerMachine.DOOR_CLOSE_SOUND);
 
     private final ContainerData sequencerData = new SequencerData();
+    /** How often each of {@link #COUNTED_SOUNDS} played on the server; never saved. */
+    private final int[] soundCounts = new int[COUNTED_SOUNDS.size()];
     private final SequenceTask sequence = new SequenceTask(this);
     private int waterLevel;
     private int boneMatterLevel;
@@ -337,6 +354,43 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      */
     public ContainerData sequencerData() {
         return this.sequencerData;
+    }
+
+    /**
+     * Returns how many times this Sequencer played one of its sounds on the server since it was
+     * made or loaded. The GameTests read it.
+     *
+     * @param sound one of the sound suppliers of {@link SequencerMachine}, such as {@link
+     *     SequencerMachine#FINISHED_SOUND}
+     * @return the count; 0 for any other supplier
+     */
+    public int soundsPlayed(Supplier<SoundEvent> sound) {
+        int index = COUNTED_SOUNDS.indexOf(sound);
+        return index < 0 ? 0 : this.soundCounts[index];
+    }
+
+    /** Plays the sound, then counts it on the server ({@link #soundsPlayed}). */
+    @Override
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        super.playStateSound(event);
+        if (event == null || this.level == null || this.level.isClientSide()) {
+            return;
+        }
+        int index = COUNTED_SOUNDS.indexOf(event);
+        if (index >= 0) {
+            this.soundCounts[index]++;
+        }
+    }
+
+    /**
+     * Plays the door sound of the flip at the master: {@link SequencerMachine#DOOR_OPEN_SOUND} when
+     * the first player opens the screen, {@link SequencerMachine#DOOR_CLOSE_SOUND} when the last one
+     * closes it.
+     */
+    @Override
+    protected void screenFlipped(boolean open) {
+        playStateSound(
+                open ? SequencerMachine.DOOR_OPEN_SOUND : SequencerMachine.DOOR_CLOSE_SOUND);
     }
 
     /**

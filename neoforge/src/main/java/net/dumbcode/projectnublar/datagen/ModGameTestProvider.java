@@ -268,6 +268,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ahalfbuiltsequencertakesnodye", 20),
             machineTest("alockedsequencertakesnodye", 20),
             machineTest("anadventureplayertakesnodye", 20),
+            // The Sequencer's sound events (F1.4 Task 10).
+            machineTest("eachsequencerstateplaysitsownevent", 240),
+            machineTest("aheldrunplaysthefinishedsoundonlywhenitends", 160),
+            machineTest("thedoorplaysitsownopenandcloseevents", 20),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

@@ -28,6 +28,8 @@ public abstract class MachineTask {
     private final String nameKey;
     private int progressTicks;
     private boolean running;
+    /** False when the last run end put no result in ({@link #endWithoutResult}). */
+    private boolean runHadResult = true;
 
     /**
      * Makes a task with no progress, not running.
@@ -74,9 +76,28 @@ public abstract class MachineTask {
      * {@code finish} earlier in the same tick may have changed the slots since that check, so
      * this method checks the inputs that it takes. A change of the slots must go through the
      * container ({@code setItem}, {@code removeItem}, or {@code setChanged} after a change in
-     * place), so that the work loop checks the rules again.
+     * place), so that the work loop checks the rules again. A {@code finish} that puts no result
+     * in calls {@link #endWithoutResult}.
      */
     protected abstract void finish();
+
+    /**
+     * Marks the run that {@link #finish} ends now as one with no result, for example because an
+     * input is gone or the run holds at its end for room: the work loop then plays no
+     * {@code finished} sound for it. The loop still sets the progress back to 0 and checks the
+     * rules again. Call it only from {@code finish}; each run end starts as one with a result.
+     */
+    protected final void endWithoutResult() {
+        this.runHadResult = false;
+    }
+
+    /**
+     * Returns false when the last run end put no result in ({@link #endWithoutResult}); true
+     * after any other run end.
+     */
+    boolean runHadResult() {
+        return this.runHadResult;
+    }
 
     /**
      * Sets the progress of the current run back to 0, for a task whose run starts again when its
@@ -145,6 +166,7 @@ public abstract class MachineTask {
             return false;
         }
         this.progressTicks = 0;
+        this.runHadResult = true;
         finish();
         return true;
     }

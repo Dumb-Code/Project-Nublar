@@ -138,8 +138,9 @@ import org.jetbrains.annotations.Nullable;
  * the server: the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}), plays the
  * definition's {@code powerDown} sound and puffs smoke {@link #POWER_LOSS_PUFFS} times, one each
  * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back, when the machine works
- * again, puffs once. The work edge plays the {@code start} sound, and each run that ends plays
- * {@code finished}. The save keeps the work state and {@code NO_POWER}, so a load replays none of
+ * again, puffs once. The work edge plays the {@code start} sound, and each run that ends with a
+ * result plays {@code finished} (a run end with none, {@code MachineTask.endWithoutResult}, plays
+ * nothing). The save keeps the work state and {@code NO_POWER}, so a load replays none of
  * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
  * starts from the synced {@code ACTIVE} through the client sync listener
  * ({@link #setClientSyncListener}), so this common class names no client class.
@@ -768,7 +769,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Plays one of the definition's state sounds ({@link MachineDefinition#sounds}) at the
      * master, to the players near it: one {@code level.playSound(null, ...)} in
      * {@code SoundSource.BLOCKS}. The work loop calls it on the server on an edge only: the
-     * {@code start} sound when the machine starts to work, {@code finished} when a run ends, and
+     * {@code start} sound when the machine starts to work, {@code finished} when a run ends with a
+     * result, and
      * {@code powerDown} when {@code NO_POWER} is set. A subclass may count or add to it and call
      * {@code super}.
      *
@@ -1000,6 +1002,17 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (this.syncDueAt != NO_SYNC_DUE) {
             this.syncDueAt = now;
         }
+        screenFlipped(open);
+    }
+
+    /**
+     * Runs on the server after each flip of {@link #screenOpen}, once the flag, the flip time and
+     * the door angle are set: when the first player opens the screen and when the last one closes
+     * it. A subclass may play its door sound here ({@link #playStateSound}). The base does nothing.
+     *
+     * @param open the new value of the flag
+     */
+    protected void screenFlipped(boolean open) {
     }
 
     /**
@@ -1329,7 +1342,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             boolean runEnded = paid && task.running() && task.advance();
             if (runEnded) {
                 markRulesDirty();
-                playStateSound(this.definition.sounds().finished());
+                // A run end with no result (a held run, an input gone) is not a finished run.
+                if (task.runHadResult()) {
+                    playStateSound(this.definition.sounds().finished());
+                }
             }
             updateClock(i, task, this.working && task.running(), runEnded, now);
         }

@@ -490,6 +490,13 @@ public final class GameTestInit {
                 () -> SequencerDyeGameTests::aLockedSequencerTakesNoDye);
         TEST_FUNCTIONS.register("anadventureplayertakesnodye",
                 () -> SequencerDyeGameTests::anAdventurePlayerTakesNoDye);
+        // The Sequencer's sound events (F1.4 Task 10).
+        TEST_FUNCTIONS.register("eachsequencerstateplaysitsownevent",
+                () -> SequencerSoundGameTests::eachSequencerStatePlaysItsOwnEvent);
+        TEST_FUNCTIONS.register("aheldrunplaysthefinishedsoundonlywhenitends",
+                () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
+        TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
+                () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
     }
 
     private GameTestInit() {

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest.machine;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import net.minecraft.core.BlockPos;
@@ -29,7 +30,8 @@ import net.minecraft.world.level.storage.TagValueInput;
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 40 for {@code
  * thedoorisopententicksafteraplayeropensthescreen} (10 ticks), 20 for {@code
  * acloseinthemiddlestartsfromthecurrentangle} (4 ticks) and 80 for {@code
- * anopensequencerisanimatedandanidleclosedoneisnot} (5 + 5 + 20 + 5 + 10 ticks).
+ * anopensequencerisanimatedandanidleclosedoneisnot} (5 + 5 + 20 + 5 + 10 ticks), and 20 for {@code
+ * thedoorplaysitsownopenandcloseevents} (no tick).
  */
 public final class SequencerDoorGameTests {
     /** The master cell of the Sequencer. */
@@ -203,6 +205,47 @@ public final class SequencerDoorGameTests {
                                 MachineFrameworkGameTests.assertAnimated(
                                         helper, MASTER, false, "after the door swing"))
                 .thenSucceed();
+    }
+
+    /**
+     * The door plays its own event at each flip of the screen flag (F1.4 Task 10): the first player
+     * who opens the screen plays the door-open sound once, a second player plays nothing, the first
+     * player's close plays nothing while the second still has the screen open, and the last close
+     * plays the door-close sound once. No work sound plays.
+     */
+    public static void theDoorPlaysItsOwnOpenAndCloseEvents(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer first = openScreen(helper, sequencer);
+        assertDoorSounds(helper, sequencer, 1, 0, "after the first open");
+        ServerPlayer second = openScreen(helper, sequencer);
+        assertDoorSounds(helper, sequencer, 1, 0, "after the second open");
+        first.doCloseContainer();
+        assertDoorSounds(helper, sequencer, 1, 0, "after the first close");
+        second.doCloseContainer();
+        assertDoorSounds(helper, sequencer, 1, 1, "after the last close");
+        helper.assertValueEqual(
+                sequencer.soundsPlayed(SequencerMachine.START_SOUND)
+                        + sequencer.soundsPlayed(SequencerMachine.FINISHED_SOUND)
+                        + sequencer.soundsPlayed(SequencerMachine.POWER_DOWN_SOUND),
+                0,
+                "work sounds of an idle Sequencer");
+        helper.succeed();
+    }
+
+    private static void assertDoorSounds(
+            GameTestHelper helper,
+            SequencerBlockEntity sequencer,
+            int opens,
+            int closes,
+            String when) {
+        helper.assertValueEqual(
+                sequencer.soundsPlayed(SequencerMachine.DOOR_OPEN_SOUND),
+                opens,
+                "door-open sounds " + when);
+        helper.assertValueEqual(
+                sequencer.soundsPlayed(SequencerMachine.DOOR_CLOSE_SOUND),
+                closes,
+                "door-close sounds " + when);
     }
 
     /**

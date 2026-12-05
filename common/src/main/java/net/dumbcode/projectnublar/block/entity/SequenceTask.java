@@ -113,17 +113,19 @@ final class SequenceTask extends MachineTask {
      * Ends one run in one step, or not at all. With room in the leftover slot: the drive gets the
      * sample's DNA, the leftover slot gets the empty item, and the sample count falls by 1. With no
      * room: the run holds at its end and changes no slot. With an input gone since the last check:
-     * nothing.
+     * nothing. Both ends with no result play no {@code finished} sound ({@link #endWithoutResult}).
      */
     @Override
     protected void finish() {
         ItemStack drive = drive();
         ItemStack sample = sample();
         if (!inputsReady(drive, sample)) {
+            endWithoutResult();
             return;
         }
         if (!leftoverHasRoom(sample)) {
             this.held = true;
+            endWithoutResult();
             return;
         }
         this.held = false;
