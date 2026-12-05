@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "#c:ingots/copper",
+    "I": "#c:ingots/iron",
+    "Q": "#c:glass_panes/colorless",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "CCC",
+    "CQC",
+    "IRI"
+  ],
+  "result": {
+    "id": "projectnublar:sequencer_monitor"
+  }
+}
