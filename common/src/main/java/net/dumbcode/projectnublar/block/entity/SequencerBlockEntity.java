@@ -267,8 +267,10 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Takes a vanilla dye that a player uses on any cell of the finished Sequencer: on the server
      * the dye's colour becomes the Sequencer's ({@link #dyeColor}), and the stack loses one dye,
      * none for a creative player (lead decision L6). The colour that the Sequencer has already
-     * changes nothing and uses nothing. The use ends with any dye, also on the client, so a dye
-     * never opens the screen. A colour change sends one sync.
+     * changes nothing and uses nothing; so does a player who may not build (adventure mode, as on
+     * a vanilla sign) or whom the lock refuses ({@code canOpen}, which shows the lock's message, as
+     * for the upgrade slots). The use ends with any dye, also on the client, so a dye never opens
+     * the screen. A colour change sends one sync.
      *
      * @param player the player who uses the stack
      * @param hand   the hand that holds the stack
@@ -281,12 +283,14 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         if (color == null) {
             return false;
         }
-        if (this.level != null && !this.level.isClientSide() && color != this.dyeColor) {
-            this.dyeColor = color;
-            held.consume(1, player);
-            markSyncDirty();
-            setChanged();
+        if (this.level == null || this.level.isClientSide() || color == this.dyeColor
+                || !player.mayBuild() || !canOpen(player)) {
+            return true;
         }
+        this.dyeColor = color;
+        held.consume(1, player);
+        markSyncDirty();
+        setChanged();
         return true;
     }
 

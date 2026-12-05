@@ -486,6 +486,10 @@ public final class GameTestInit {
                 () -> SequencerDyeGameTests::theColourIsInTheUpdateTag);
         TEST_FUNCTIONS.register("ahalfbuiltsequencertakesnodye",
                 () -> SequencerDyeGameTests::aHalfBuiltSequencerTakesNoDye);
+        TEST_FUNCTIONS.register("alockedsequencertakesnodye",
+                () -> SequencerDyeGameTests::aLockedSequencerTakesNoDye);
+        TEST_FUNCTIONS.register("anadventureplayertakesnodye",
+                () -> SequencerDyeGameTests::anAdventurePlayerTakesNoDye);
     }
 
     private GameTestInit() {

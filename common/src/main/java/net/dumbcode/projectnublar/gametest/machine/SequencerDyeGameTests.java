@@ -5,14 +5,20 @@ import java.util.function.Function;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.LockCode;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -26,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * GameTests of the Sequencer's dye (F1.4 Task 8): a use with one of the 16 vanilla dyes on any cell
  * of a finished Sequencer sets its colour, the colour saves and syncs, and a dye never opens the
  * screen. A survival player uses one dye, a creative player none, and the colour that the Sequencer
- * has already uses nothing (lead decision L6). A half-built Sequencer takes no dye. The look of the
- * colour is Task 9.
+ * has already uses nothing (lead decision L6). A half-built Sequencer, a locked one and an
+ * adventure player take no dye. The look of the colour is Task 9.
  *
  * <p>Every test uses the herd arena template and {@code minecraft:default}. {@code GameTestInit}
  * registers the bodies, and {@code ModGameTestProvider} writes their test instances. The class
@@ -55,7 +61,7 @@ public final class SequencerDyeGameTests {
     /** The ticks that a Sequencer gets to settle, or to send a pending sync. */
     private static final int SETTLE_TICKS = 5;
 
-    /** How far south of the master a creative player stands, in blocks. */
+    /** How far south of the master a creative or adventure player stands, in blocks. */
     private static final int STAND_BLOCKS = 2;
 
     private SequencerDyeGameTests() {
@@ -126,16 +132,60 @@ public final class SequencerDyeGameTests {
      */
     public static void aCreativePlayerKeepsTheDye(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
-        ServerPlayer creative = (ServerPlayer) helper.makeMockServerPlayer(GameType.CREATIVE);
-        // The listener's constructor sets itself as the player's connection, so a menu could open.
-        new MachineFrameworkGameTests.RecordingPacketListener(
-                helper.getLevel().getServer(), creative);
-        MachineFrameworkGameTests.standAt(helper, creative, MASTER, STAND_BLOCKS);
+        ServerPlayer creative = makeConnectedPlayer(helper, GameType.CREATIVE);
 
         dye(helper, creative, DyeColor.GREEN, 1);
         assertColour(helper, sequencer, DyeColor.GREEN, "after a creative player's dye");
         assertDyesLeft(helper, creative, DyeColor.GREEN, 1);
         assertNoScreen(helper, creative, "after a creative player's dye");
+        helper.succeed();
+    }
+
+    /**
+     * A locked Sequencer takes no dye, as its upgrade slots take no upgrade. A finished Sequencer
+     * is locked to a diamond. A survival player who can have a menu open and holds 3 red dyes uses
+     * them on it: the use ends with no screen, the Sequencer has no colour, and the player keeps
+     * all 3 dyes.
+     */
+    public static void aLockedSequencerTakesNoDye(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        LockCode diamondLock =
+                new LockCode(
+                        ItemPredicate.Builder.item()
+                                .of(
+                                        helper.getLevel()
+                                                .registryAccess()
+                                                .lookupOrThrow(Registries.ITEM),
+                                        Items.DIAMOND)
+                                .build());
+        sequencer.applyComponents(
+                DataComponentMap.builder().set(DataComponents.LOCK, diamondLock).build(),
+                DataComponentPatch.EMPTY);
+        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        helper.assertTrue(!sequencer.canOpen(player), "the Sequencer is not locked to the player");
+
+        dye(helper, player, DyeColor.RED, DYES_IN_HAND);
+        assertColour(helper, sequencer, null, "after a dye on a locked Sequencer");
+        assertDyesLeft(helper, player, DyeColor.RED, DYES_IN_HAND);
+        assertNoScreen(helper, player, "after a dye on a locked Sequencer");
+        helper.succeed();
+    }
+
+    /**
+     * An adventure player takes no dye, as on a vanilla sign: the player may not build. An
+     * adventure player who can have a menu open and holds 3 red dyes uses them on a finished
+     * Sequencer: the use ends with no screen, the Sequencer has no colour, and the player keeps all
+     * 3 dyes.
+     */
+    public static void anAdventurePlayerTakesNoDye(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        ServerPlayer adventurer = makeConnectedPlayer(helper, GameType.ADVENTURE);
+        helper.assertTrue(!adventurer.mayBuild(), "the adventure player may build");
+
+        dye(helper, adventurer, DyeColor.RED, DYES_IN_HAND);
+        assertColour(helper, sequencer, null, "after an adventure player's dye");
+        assertDyesLeft(helper, adventurer, DyeColor.RED, DYES_IN_HAND);
+        assertNoScreen(helper, adventurer, "after an adventure player's dye");
         helper.succeed();
     }
 
@@ -221,6 +271,19 @@ public final class SequencerDyeGameTests {
         helper.assertTrue(
                 result.consumesAction(),
                 "a " + colour.getName() + " dye gave " + result + ", not a success");
+    }
+
+    /**
+     * Makes a mock server player of a game mode, with the abilities of that mode, whose connection
+     * keeps its packets, so a menu could open; it stands south of the master.
+     */
+    private static ServerPlayer makeConnectedPlayer(GameTestHelper helper, GameType gameType) {
+        ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(gameType);
+        // The listener's constructor sets itself as the player's connection.
+        new MachineFrameworkGameTests.RecordingPacketListener(
+                helper.getLevel().getServer(), player);
+        MachineFrameworkGameTests.standAt(helper, player, MASTER, STAND_BLOCKS);
+        return player;
     }
 
     /** Uses the player's main hand item on the north face of a cell, as a server player does. */
