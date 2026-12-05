@@ -146,8 +146,8 @@ import org.jetbrains.annotations.Nullable;
  * <b>Screen open.</b> On the server the machine counts the players whose menu of it is open
  * ({@link MachineMenu} reports each open and each removal). The screen flag ({@link #screenOpen})
  * is true while the count is above 0. At each flip the machine keeps the game time and the door
- * angle then ({@link DoorSwing}) and sends one sync; nothing goes out while the flag stays the
- * same. Every client gets the door angle from these three values and its game time, so all show
+ * angle then ({@link DoorSwing}) and sends one sync at its next tick, not
+ * {@link #SYNC_DELAY_TICKS} later; nothing goes out while the flag stays the same. Every client gets the door angle from these three values and its game time, so all show
  * the same angle at the same tick. The values are not saved: a loaded machine has a closed screen.
  * A machine with no door shows nothing of the flag but its {@code ANIMATED} look.
  * <p>
@@ -983,8 +983,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Flips {@link #screenOpen} and keeps the game time and the door angle of the flip, so that
-     * the door swings on from where it is, with no jump. It marks the sync dirty, which also has
-     * the next tick check the {@code ANIMATED} look.
+     * the door swings on from where it is, with no jump. It marks the sync dirty and makes it due
+     * at once, so the flip goes out at the next tick, also when the look does not change, with
+     * the changes pending then in one update; the next tick also checks the {@code ANIMATED} look.
      */
     private void flipScreen(boolean open) {
         long now = this.level == null ? 0L : this.level.getGameTime();
@@ -993,6 +994,11 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         this.screenOpen = open;
         this.screenFlipGameTime = now;
         markSyncDirty();
+        // Clients swing the door from the flip's game time: a sync SYNC_DELAY_TICKS late would
+        // make every door jump by those ticks of swing.
+        if (this.syncDueAt != NO_SYNC_DUE) {
+            this.syncDueAt = now;
+        }
     }
 
     /**

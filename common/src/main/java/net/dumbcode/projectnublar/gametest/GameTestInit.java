@@ -470,6 +470,8 @@ public final class GameTestInit {
                 () -> SequencerDoorGameTests::aCloseInTheMiddleStartsFromTheCurrentAngle);
         TEST_FUNCTIONS.register("anopensequencerisanimatedandanidleclosedoneisnot",
                 () -> SequencerDoorGameTests::anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot);
+        TEST_FUNCTIONS.register("aflipsendsitssyncatonce",
+                () -> MachineScreenFlagGameTests::aFlipSendsItsSyncAtOnce);
     }
 
     private GameTestInit() {

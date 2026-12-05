@@ -258,6 +258,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thedoorisopententicksafteraplayeropensthescreen", 40),
             machineTest("acloseinthemiddlestartsfromthecurrentangle", 20),
             machineTest("anopensequencerisanimatedandanidleclosedoneisnot", 80),
+            machineTest("aflipsendsitssyncatonce", 40),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

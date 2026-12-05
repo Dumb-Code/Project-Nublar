@@ -12,7 +12,8 @@ import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTe
 
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
-import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -27,27 +28,38 @@ import net.minecraft.world.entity.Entity;
  * the close packet and a switch to a linked machine's tab call), a logout and a respawn after a
  * death (each removes the player, {@code ServerLevel.removePlayerImmediately}, which closes its
  * menu), and a walk out of reach (the player's tick closes a menu that is no longer valid). Each
- * flip sends one sync, a loaded machine has a closed screen, and the machine keeps {@code ANIMATED}
- * while its screen is open and while its door swings shut.
+ * flip sends one sync, at the machine's next tick, a loaded machine has a closed screen, and the
+ * machine keeps {@code ANIMATED} while its screen is open and while its door swings shut.
  *
  * <p>The players are menu players ({@link MachineFrameworkGameTests#makeMenuPlayer}), in no level
  * and no player list; a test ticks them itself. Every test uses the herd arena template and {@code
  * minecraft:default}. {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider}
  * writes their test instances.
  *
- * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for the three
- * tests whose checks all run in their first tick; 80 for {@code theflagsendsonesyncperchange} (5 +
- * 5 + 20 + 5 + 10 ticks) and 40 for {@code areloadedmachinehasaclosedscreen} (5 + 5 ticks).
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 20 for the two
+ * tests whose checks all run in their first tick and for {@code
+ * theflagclearswhenthelastplayerleaves} (2 ticks); 80 for {@code theflagsendsonesyncperchange} (5 +
+ * 5 + 20 + 5 + 10 ticks); 40 for {@code areloadedmachinehasaclosedscreen} (5 + 5 ticks) and {@code
+ * aflipsendsitssyncatonce} (15 + 1 + 3 + 1 ticks).
  */
 public final class MachineScreenFlagGameTests {
     /** The master cell of the test machine. */
     private static final BlockPos MASTER = new BlockPos(3, FLOOR_Y, 3);
 
+    /** The Basic Generator that touches both test machines and so links them. */
+    private static final BlockPos GENERATOR = MASTER.east();
+
     /** The master cell of the second test machine, the target of a tab switch. */
-    private static final BlockPos SECOND_MASTER = new BlockPos(9, FLOOR_Y, 3);
+    private static final BlockPos SECOND_MASTER = GENERATOR.east();
+
+    /** Ticks after a build by which the power network manager has linked the machines. */
+    private static final int LINK_TICKS = 2;
 
     /** The ticks that a machine gets to send the syncs of its last change. */
     private static final int SETTLE_TICKS = 5;
+
+    /** The ticks after a close at which the sync test opens the menu again, mid-swing. */
+    private static final int MID_SWING_TICKS = 3;
 
     /** The ticks that an open screen is watched for syncs. */
     private static final int OPEN_WATCH_TICKS = 20;
@@ -77,25 +89,87 @@ public final class MachineScreenFlagGameTests {
     }
 
     /**
-     * Two players have the menu open. The first closes it: the flag stays on. The second switches
-     * to the tab of a second machine, the two calls of the tab switch's handler: its menu closes
-     * and the second machine's opens. The first machine's flag goes off, and the second machine's
-     * goes on.
+     * A Basic Generator between two machines links them, so each shows the other as a tab. Two
+     * players have the first machine's menu open. The first closes it: the flag stays on. The
+     * second switches to the second machine's tab through the tab switch's handler ({@code
+     * SwitchMachineTabPayload.handle}), which closes its menu and opens the second machine's. The
+     * first machine's flag goes off, and the second machine's goes on. The network manager links
+     * the machines at the end of the next level tick, so the players open the menu 2 ticks after
+     * the build.
      */
     public static void theFlagClearsWhenTheLastPlayerLeaves(GameTestHelper helper) {
+        helper.setBlock(GENERATOR, BlockInit.BASIC_GENERATOR.get());
         TestMachineBlockEntity machine = assemble(helper, MASTER);
         TestMachineBlockEntity second = assemble(helper, SECOND_MASTER);
-        ServerPlayer first = openedBy(helper, machine);
-        ServerPlayer last = openedBy(helper, machine);
 
-        first.doCloseContainer();
-        assertScreen(helper, machine, true, "while one player still has the menu open");
-        last.doCloseContainer();
-        Services.PLATFORM.openMenu(last, second, second.getBlockPos());
+        helper.runAfterDelay(
+                LINK_TICKS,
+                () -> {
+                    ServerPlayer first = openedBy(helper, machine);
+                    ServerPlayer last = openedBy(helper, machine);
+                    first.doCloseContainer();
+                    assertScreen(helper, machine, true, "while one player still has the menu open");
 
-        assertScreen(helper, machine, false, "after the last player switched to another tab");
-        assertScreen(helper, second, true, "of the machine whose tab the player switched to");
-        helper.succeed();
+                    new SwitchMachineTabPayload(
+                                    last.containerMenu.containerId, second.getBlockPos())
+                            .handle(last);
+
+                    assertMenuOpen(helper, last, second);
+                    assertScreen(
+                            helper,
+                            machine,
+                            false,
+                            "after the last player switched to another tab");
+                    assertScreen(
+                            helper,
+                            second,
+                            true,
+                            "of the machine whose tab the player switched to");
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * A flip's sync goes out at the machine's next tick, also when the look does not change, so
+     * every client's door starts from the flip with no jump. A machine's menu is open and its door
+     * at rest. The player closes the menu: one tick later {@code syncsSent()} has risen by 1, while
+     * the master is still {@code ANIMATED} because the door swings shut. 3 ticks later the player
+     * opens the menu again while the door still swings, so the look does not change: one tick later
+     * the count has risen by 1 more.
+     */
+    public static void aFlipSendsItsSyncAtOnce(GameTestHelper helper) {
+        TestMachineBlockEntity machine = assemble(helper, MASTER);
+        ServerPlayer player = openedBy(helper, machine);
+        int[] before = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS + SWING_TICKS,
+                        () -> {
+                            before[0] = machine.syncsSent();
+                            player.doCloseContainer();
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertSyncs(helper, machine, before[0] + 1, "one tick after the close");
+                            assertAnimated(helper, MASTER, true, "while the door swings shut");
+                        })
+                .thenExecuteAfter(
+                        MID_SWING_TICKS,
+                        () -> {
+                            use(helper, player, MASTER, Direction.NORTH);
+                            assertMenuOpen(helper, player, machine);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                assertSyncs(
+                                        helper,
+                                        machine,
+                                        before[0] + 2,
+                                        "one tick after the open in the middle of the swing"))
+                .thenSucceed();
     }
 
     /**
