@@ -845,7 +845,7 @@ public final class SequencerGameTests {
     }
 
     /** Places only the base of a Sequencer, as a survival player, with its master at master. */
-    private static void placeBase(GameTestHelper helper, Player player, BlockPos master) {
+    static void placeBase(GameTestHelper helper, Player player, BlockPos master) {
         player.setItemInHand(
                 InteractionHand.MAIN_HAND, new ItemStack(partItem(SequencerMachine.BASE)));
         MachineFrameworkGameTests.use(helper, player, master.below(), Direction.UP);
@@ -892,7 +892,7 @@ public final class SequencerGameTests {
     }
 
     /** Returns the Sequencer master block entity at the master cell {@code master}. */
-    private static SequencerBlockEntity machineAt(GameTestHelper helper, BlockPos master) {
+    static SequencerBlockEntity machineAt(GameTestHelper helper, BlockPos master) {
         BlockEntity blockEntity = helper.getLevel().getBlockEntity(helper.absolutePos(master));
         if (!(blockEntity instanceof SequencerBlockEntity sequencer)) {
             throw helper.assertionException(

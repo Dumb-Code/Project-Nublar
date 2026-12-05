@@ -17,10 +17,15 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -30,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk.EntityCreationType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,7 +60,10 @@ import org.slf4j.LoggerFactory;
  * {@code NO_POWER}; this class raises {@code NO_INPUT} and {@code OUTPUT_FULL}
  * ({@link #findIssues}).
  * <p>
- * The client reads the Edit data and the synthesis switch from the update tag
+ * A player dyes the finished Sequencer with a use of a vanilla dye on any cell
+ * ({@link #useHeldItem}); the colour is saved and synced ({@link #dyeColor}).
+ * <p>
+ * The client reads the Edit data, the synthesis switch and the dye colour from the update tag
  * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
  * {@link #sequencerData}. A Sequencer of before the framework, from a world saved before F1.4,
  * removes itself with no drop at its first tick ({@link #beforePartCellCheck}). Game-thread only.
@@ -106,6 +115,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private static final String DINO_DATA_TAG = "DinoData";
     /** The save and sync key of the synthesis switch. */
     private static final String SYNTHESIZING_TAG = "isSynthesizing";
+    /** The save and sync key of the dye colour; a Sequencer with no colour has no such key. */
+    private static final String DYE_COLOR_TAG = "dye_color";
     /**
      * A save key that only the Sequencer before the framework wrote, in its core cell's save; this
      * class writes it again only for a cell that it has not yet removed.
@@ -145,6 +156,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     private int plantMatterLevel;
     private DinoData dinoData = new DinoData();
     private boolean synthesizing;
+    private @Nullable DyeColor dyeColor;
     /** True when this block entity loaded the save of an old Sequencer's core cell. */
     private boolean oldSequencer;
 
@@ -241,6 +253,41 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dinoData = dinoData;
         markSyncDirty();
         setChanged();
+    }
+
+    /**
+     * Returns the colour that a dye gave the Sequencer, or null when no dye has (Task 8). On the
+     * client, the last synced colour.
+     */
+    public @Nullable DyeColor dyeColor() {
+        return this.dyeColor;
+    }
+
+    /**
+     * Takes a vanilla dye that a player uses on any cell of the finished Sequencer: on the server
+     * the dye's colour becomes the Sequencer's ({@link #dyeColor}), and the stack loses one dye,
+     * none for a creative player (lead decision L6). The colour that the Sequencer has already
+     * changes nothing and uses nothing. The use ends with any dye, also on the client, so a dye
+     * never opens the screen. A colour change sends one sync.
+     *
+     * @param player the player who uses the stack
+     * @param hand   the hand that holds the stack
+     * @return true for a stack of a vanilla dye; false for any other stack
+     */
+    @Override
+    protected boolean useHeldItem(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        DyeColor color = held.getItem() instanceof DyeItem ? held.get(DataComponents.DYE) : null;
+        if (color == null) {
+            return false;
+        }
+        if (this.level != null && !this.level.isClientSide() && color != this.dyeColor) {
+            this.dyeColor = color;
+            held.consume(1, player);
+            markSyncDirty();
+            setChanged();
+        }
+        return true;
     }
 
     /** Returns true while synthesis is switched on. On the client, the last synced value. */
@@ -417,25 +464,34 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         return level + taken;
     }
 
-    /** Adds the Edit data and the synthesis switch, which the screen reads, to the sync data. */
+    /**
+     * Adds the Edit data and the synthesis switch, which the screen reads, and the dye colour (none
+     * written when there is none) to the sync data.
+     */
     @Override
     protected void writeSync(ValueOutput output) {
         super.writeSync(output);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+        output.storeNullable(DYE_COLOR_TAG, DyeColor.CODEC, this.dyeColor);
     }
 
-    /** Reads the Edit data and the synthesis switch from the sync data. */
+    /**
+     * Reads the Edit data, the synthesis switch and the dye colour from the sync data; a missing
+     * colour reads as none.
+     */
     @Override
     protected void readSync(ValueInput input) {
         super.readSync(input);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+        this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
     }
 
     /**
-     * Writes the four levels, the Edit data, the synthesis switch and the sequencing run's hold
-     * and sample ({@link SequenceTask#save}).
+     * Writes the four levels, the Edit data, the synthesis switch, the dye colour (by its name;
+     * none written when there is none) and the sequencing run's hold and sample
+     * ({@link SequenceTask#save}).
      */
     @Override
     protected void saveMachine(ValueOutput output) {
@@ -445,6 +501,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         output.putInt(PLANT_MATTER_LEVEL_TAG, this.plantMatterLevel);
         output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
         output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+        output.storeNullable(DYE_COLOR_TAG, DyeColor.CODEC, this.dyeColor);
         this.sequence.save(output);
         if (this.oldSequencer) {
             output.putBoolean(OLD_SEQUENCER_TAG, true);
@@ -464,6 +521,7 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+        this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
         this.sequence.load(input);
         this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
     }

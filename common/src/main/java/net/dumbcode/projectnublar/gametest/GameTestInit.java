@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.minecraft.core.registries.Registries;
@@ -472,6 +473,19 @@ public final class GameTestInit {
                 () -> SequencerDoorGameTests::anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot);
         TEST_FUNCTIONS.register("aflipsendsitssyncatonce",
                 () -> MachineScreenFlagGameTests::aFlipSendsItsSyncAtOnce);
+        // The Sequencer's dye colour (F1.4 Task 8).
+        TEST_FUNCTIONS.register("adyesetsthecolourandusesonedye",
+                () -> SequencerDyeGameTests::aDyeSetsTheColourAndUsesOneDye);
+        TEST_FUNCTIONS.register("thesamecolourusesnothing",
+                () -> SequencerDyeGameTests::theSameColourUsesNothing);
+        TEST_FUNCTIONS.register("acreativeplayerkeepsthedye",
+                () -> SequencerDyeGameTests::aCreativePlayerKeepsTheDye);
+        TEST_FUNCTIONS.register("thecoloursurvivesasaveandload",
+                () -> SequencerDyeGameTests::theColourSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("thecolourisintheupdatetag",
+                () -> SequencerDyeGameTests::theColourIsInTheUpdateTag);
+        TEST_FUNCTIONS.register("ahalfbuiltsequencertakesnodye",
+                () -> SequencerDyeGameTests::aHalfBuiltSequencerTakesNoDye);
     }
 
     private GameTestInit() {

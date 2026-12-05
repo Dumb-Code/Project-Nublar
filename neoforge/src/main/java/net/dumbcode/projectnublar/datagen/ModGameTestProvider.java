@@ -259,6 +259,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acloseinthemiddlestartsfromthecurrentangle", 20),
             machineTest("anopensequencerisanimatedandanidleclosedoneisnot", 80),
             machineTest("aflipsendsitssyncatonce", 40),
+            // The Sequencer's dye colour (F1.4 Task 8).
+            machineTest("adyesetsthecolourandusesonedye", 20),
+            machineTest("thesamecolourusesnothing", 40),
+            machineTest("acreativeplayerkeepsthedye", 20),
+            machineTest("thecoloursurvivesasaveandload", 20),
+            machineTest("thecolourisintheupdatetag", 40),
+            machineTest("ahalfbuiltsequencertakesnodye", 20),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 550,
                     environment("machinechainsmoke"), true),

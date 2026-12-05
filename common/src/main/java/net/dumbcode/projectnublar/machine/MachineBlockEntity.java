@@ -131,7 +131,8 @@ import org.jetbrains.annotations.Nullable;
  * player puts in through its menu slot or with a use on the machine ({@link #installUpgrade}).
  * Both paths end in {@link #setChanged}, which updates the slot's tier ({@link #tier}) and calls
  * {@link #onUpgradeChanged} when the tier changes. Upgrade slots are numbered by their index in
- * {@code definition().upgrades()}, never by their layout slot.
+ * {@code definition().upgrades()}, never by their layout slot. A use with any other stack can go
+ * to the machine's own hook ({@link #useHeldItem}) before it opens the menu.
  * <p>
  * <b>Fault feedback and sounds.</b> They hang on the edges above, never on a steady tick. On
  * the server: the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}), plays the
@@ -1042,6 +1043,22 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     public boolean installUpgrade(Player player, InteractionHand hand) {
         return UpgradeInstaller.install(this, player, hand);
+    }
+
+    /**
+     * Lets a finished machine take the stack that a player uses on any of its cells, when no
+     * upgrade slot took it ({@link #installUpgrade}); {@code MachineBlock} asks here on the client
+     * and on the server before the use opens the menu. A subclass gives the same answer on both
+     * sides, from the held stack, and changes the machine and the stack only on the server. The
+     * base takes nothing.
+     *
+     * @param player the player who uses the stack
+     * @param hand   the hand that holds the stack
+     * @return true when the machine takes the use, which then ends and opens no menu; false, the
+     *         default, when the use goes on to open the menu
+     */
+    protected boolean useHeldItem(Player player, InteractionHand hand) {
+        return false;
     }
 
     /**
