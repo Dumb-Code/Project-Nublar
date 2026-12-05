@@ -118,8 +118,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * frame and the tab row above it. The game calls this again after a window resize. In a window
      * with no room beside the frame, the status bar and the warning tab stay inside the window and
      * lie over the frame's edge.
-     *
-     * @implSpec Calls {@link #frameLeft()} and {@link #frameWidth()} to place the three parts.
+     * <p>
+     * It calls {@link #frameLeft()} and {@link #frameWidth()} to place the three parts.
      */
     @Override
     protected void init() {
