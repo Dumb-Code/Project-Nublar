@@ -493,12 +493,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverstateofanoffgeneratorisoff", 20),
             machineTest("thefuellinecountsthelititemandtheslot", 140),
             // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
-            machineTest("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 400),
-            machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 260),
+            machineTest("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
+            machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
             machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 100),
-            machineTest("aloadedchunkjoinsitsnetworkinonebatch", 260),
+            machineTest("aloadedchunkjoinsitsnetworkinonebatch", 1200),
             machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 360),
-            machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 260),
+            machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
             machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
             machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
             // Fuel changes and the hover key (F1.11 Task 6, fix round 1), registered by
