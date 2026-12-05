@@ -14,6 +14,9 @@ final class SequencerSprites {
     /** The brighter tab shape of the chosen tab (Task 14, a recolour of the frame's tab). */
     static final Identifier TAB_SELECTED = sprite("tab_selected");
 
+    /** The light over a tab under the mouse or with keyboard focus: the tab shape, white 9 %. */
+    static final Identifier TAB_HOVER = sprite("tab_hover");
+
     /** The short cyan line under the chosen tab's name. */
     static final Identifier MARKER_LINE = sprite("marker_line");
 

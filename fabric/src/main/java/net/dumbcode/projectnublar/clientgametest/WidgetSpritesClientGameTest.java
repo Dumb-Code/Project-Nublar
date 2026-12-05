@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.List;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.gui.widget.EditBox;
 import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
 import net.dumbcode.projectnublar.gui.widget.SliderSprites;
+import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -54,9 +56,17 @@ import org.lwjgl.glfw.GLFW;
  * details beside the SSD sample list, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
  * tab's Begin button at rest and under the pointer.
+ * {@code f14_t15_tab_hover} shows the white hover light on the Edit tab under the pointer.
+ * {@code f14_t15_narrow_330} and {@code f14_t15_narrow_320} show the 320 px narrow frame in a
+ * window 330 and 320 GUI pixels wide, with the status bar and the warning tab inside the window.
+ * {@code f14_t15_wide_scale_1} and {@code f14_t15_wide_scale_3} show the wide frame at GUI scales 1
+ * and 3.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
+    private static final Identifier TAB_HOVER = Constants.modLoc("sequencer/tab_hover");
+    /** The ticks that a window resize takes to reach the screen. */
+    private static final int SETTLE_TICKS = 5;
     private static final List<String> VANILLA_WIDGETS = List.of(
             "slider", "slider_highlighted", "slider_handle", "slider_handle_highlighted",
             "button", "button_disabled", "button_highlighted", "scroller", "scroller_background",
@@ -81,6 +91,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkSliders(fixture);
             checkDropdown(fixture);
             checkSynthesis(fixture);
+            checkFrame(fixture);
         }
     }
 
@@ -271,6 +282,76 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         throw new IllegalStateException("The Synthesis tab has no Begin button");
     }
 
+    /**
+     * The Sequence tab's frame: the hover light on a tab, then the narrow frame at 330 and 320 px
+     * and the wide frame at GUI scales 1 and 3. In each size the status bar and the warning tab
+     * stay inside the window.
+     */
+    private static void checkFrame(Fixture fixture) {
+        click(fixture, atPanel(fixture, 131, 10));
+        capture(fixture, "f14_t15_tab_hover", atPanel(fixture, 215, 10), List.of(TAB_HOVER));
+        ClientGameTestContext context = fixture.context;
+        var original = context.computeOnClient(client -> new WindowSize(
+                client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
+                client.options.guiScale().get()));
+        try {
+            captureAtSize(fixture, "f14_t15_narrow_330", new WindowSize(660, 520, 2), 330);
+            captureAtSize(fixture, "f14_t15_narrow_320", new WindowSize(640, 520, 2), 320);
+            captureAtSize(fixture, "f14_t15_wide_scale_1",
+                    new WindowSize(original.width(), original.height(), 1), original.width());
+            captureAtSize(fixture, "f14_t15_wide_scale_3", new WindowSize(1080, 720, 3), 360);
+        } finally {
+            context.getInput().resizeWindow(original.width(), original.height());
+            context.runOnClient(client -> {
+                client.options.guiScale().set(original.scale());
+                client.resizeGui();
+            });
+        }
+    }
+
+    private static void captureAtSize(Fixture fixture, String name, WindowSize size,
+            int guiWidth) {
+        ClientGameTestContext context = fixture.context;
+        // The window first: the GUI scale option refuses a scale that the current window is too
+        // small for.
+        context.getInput().resizeWindow(size.width(), size.height());
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> {
+            client.options.guiScale().set(size.scale());
+            client.resizeGui();
+        });
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> {
+            var window = client.getWindow();
+            require(window.getGuiScaledWidth() == guiWidth && screen(client).width == guiWidth,
+                    name + ": the window is " + window.getScreenWidth() + " x "
+                            + window.getScreenHeight() + " at GUI width "
+                            + window.getGuiScaledWidth() + ", not GUI width " + guiWidth);
+        });
+        context.runOnClient(client -> requireFramePartsInWindow(screen(client), name));
+        capture(fixture, name, AWAY, List.of());
+    }
+
+    /** Requires the status bar and a shown warning tab to lie wholly inside the window. */
+    private static void requireFramePartsInWindow(SequencerScreen screen, String name) {
+        boolean bar = false;
+        for (var child : screen.children()) {
+            if (!(child instanceof AbstractWidget widget) || !widget.visible) {
+                continue;
+            }
+            boolean statusBar = widget instanceof StatusBarWidget;
+            if (!statusBar && !"WarningTab".equals(widget.getClass().getSimpleName())) {
+                continue;
+            }
+            bar = bar || statusBar;
+            require(widget.getX() >= 0 && widget.getX() + widget.getWidth() <= screen.width,
+                    name + ": " + widget.getClass().getSimpleName() + " at x " + widget.getX()
+                            + ", width " + widget.getWidth() + " is outside the window of width "
+                            + screen.width);
+        }
+        require(bar, name + ": no status bar");
+    }
+
     private static void capture(Fixture fixture, String name, GuiPoint mouse,
             List<Identifier> sprites) {
         fixture.pointAtGui(mouse.x(), mouse.y());
@@ -312,5 +393,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private record GuiPoint(int x, int y) {
+    }
+
+    private record WindowSize(int width, int height, int scale) {
     }
 }

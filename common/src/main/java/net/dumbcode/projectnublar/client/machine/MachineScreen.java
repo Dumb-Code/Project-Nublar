@@ -114,8 +114,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Places the screen, then adds the status bar left of it, the warning tab right of it and the
-     * tab row above it. The game calls this again after a window resize.
+     * Places the screen, then adds the status bar left of its frame, the warning tab right of the
+     * frame and the tab row above it. The game calls this again after a window resize. In a window
+     * with no room beside the frame, the status bar and the warning tab stay inside the window and
+     * lie over the frame's edge.
+     *
+     * @implSpec Calls {@link #frameLeft()} and {@link #frameWidth()} to place the three parts.
      */
     @Override
     protected void init() {
@@ -123,11 +127,13 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         // A resource reload lays the screen out again and can change the font, so cut again.
         this.cutLabels.clear();
         this.tooltip = new MachineTooltip(this.font);
+        int frameLeft = frameLeft();
         this.statusBar = addRenderableWidget(new StatusBarWidget(
-                this.leftPos - StatusBarWidget.WIDTH, this.topPos, this.imageHeight,
+                Math.max(0, frameLeft - StatusBarWidget.WIDTH), this.topPos, this.imageHeight,
                 MachineSprites.STATUS_BAR, MachineSprites.STATUS_BAR_FILL,
                 MachineSprites.STATUS_BAR_TICK, this::energyPerMille, this::machineRuns));
-        int tabLeft = this.leftPos + this.imageWidth;
+        int tabLeft = Math.min(frameLeft + frameWidth(),
+                this.width - WarningTab.smallestWidth(this.font));
         this.warningTab = addRenderableWidget(new WarningTab(tabLeft, this.topPos + WARNING_TAB_TOP,
                 this.width - tabLeft, this.font));
         this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
@@ -169,8 +175,24 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             masters.add(tab.master());
         }
         this.tabMasters = List.copyOf(masters);
-        this.tabBar = addRenderableWidget(new TabBarWidget(this.leftPos, this.topPos, rowTabs,
+        this.tabBar = addRenderableWidget(new TabBarWidget(frameLeft(), this.topPos, rowTabs,
                 openIndex, this::selectTab));
+    }
+
+    /**
+     * Returns the left edge of the machine's frame art, which the status bar, the warning tab and
+     * the tab row sit against: {@code leftPos}. A screen whose frame is narrower than its slot area
+     * in a small window returns the frame's own edge.
+     */
+    protected int frameLeft() {
+        return this.leftPos;
+    }
+
+    /**
+     * Returns the width of the machine's frame art: {@code imageWidth}. See {@link #frameLeft()}.
+     */
+    protected int frameWidth() {
+        return this.imageWidth;
     }
 
     /** Asks the server to open the menu of the machine of tab {@code index}. */
@@ -355,6 +377,15 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         private String reasonText = "";
         /** Every set issue in fault order, one per line; null while the tab is hidden. */
         private @Nullable Component tooltipText;
+
+        /**
+         * Returns the width of the tab with no room for words: its frame, the "!" and the "…" of a
+         * cut reason. A window with less room right of the machine moves the tab left by the rest,
+         * over the machine's edge.
+         */
+        static int smallestWidth(Font font) {
+            return PADDING + font.width(MARK) + MARK_GAP + font.width(TextFit.ELLIPSIS) + PADDING;
+        }
 
         WarningTab(int x, int y, int room, Font font) {
             super(x, y, 0, HEIGHT, Component.empty());

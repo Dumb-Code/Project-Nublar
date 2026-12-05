@@ -26,6 +26,7 @@ Made here by code:
     at 0.2; the brackets: cyan, or purple for an isolated gene);
   - helix_light: a white recolour of gui/dna_spiral.png (whiteHelix());
   - tab_selected: the tab trapezoid of gui/sequencer.png with a brighter fill;
+  - tab_hover: the same trapezoid's shape in white at 0.09, the mock-up's hov() light (Task 15);
   - the list pieces: row, bars, wave strip, gene squares, tick and back arrow.
 
 Copied unchanged from the trial with --trial (glows with canvas blur, the event frame with its
@@ -263,6 +264,15 @@ def tab_selected():
     return tab
 
 
+def tab_hover():
+    """hov() on a tab: the tab trapezoid of sequencer.png as a mask, white at 0.09."""
+    sequencer = Image.open(TEXTURES / "gui/sequencer.png").convert("RGBA")
+    tab = sequencer.crop((92, 204, 171, 214))
+    light = (255, 255, 255, HOVER)
+    tab.putdata([light if pixel[3] > 0 else CLEAR for pixel in tab.getdata()])
+    return tab
+
+
 def row_bar_track(colour):
     """prog(): the empty track with its cyan stop dot 2 px from the end."""
     image = solid(16, 3, colour)
@@ -309,6 +319,7 @@ def build_sprites():
         "run_circle": bitmap(RUN_SHAPES["run_circle"], HI),
         "run_diamond": bitmap(RUN_SHAPES["run_diamond"], HI),
         "tab_selected": tab_selected(),
+        "tab_hover": tab_hover(),
         "marker_line": solid(16, 2, HI),
         "row_hover": solid(16, 15, (255, 255, 255, HOVER)),
         "row_selected": paint(16, 15, [(cut_mask(16, 15, 2, 2, 2, 2), SELECTED)]),

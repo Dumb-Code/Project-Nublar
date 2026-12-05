@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.Easing;
+import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
@@ -67,6 +68,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final int NAME_COLOUR = 0xFFFFFFFF;
     private static final double NANOS_PER_SECOND = 1.0e9;
 
+    /** The fade of a tab's hover light: the approved mock-up's hover spring (900, 1). */
+    private static final ExactSpring.Tuning HOVER_FADE = new ExactSpring.Tuning(900, 1);
+
+    /** A hover light below this strength is not drawn. */
+    private static final float HOVER_VISIBLE = 0.01F;
+
     private final List<SequencerPage> pages;
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
@@ -81,9 +88,17 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private final int[] boldNameWidths = new int[SequencerFrameLayout.TAB_COUNT];
     private final int[] nameWidths = new int[SequencerFrameLayout.TAB_COUNT];
     private final boolean[] nameCut = new boolean[SequencerFrameLayout.TAB_COUNT];
+
+    /** The strength of each tab's hover light, 0 to 1. */
+    private final ExactSpring[] tabHover = {
+        new ExactSpring(HOVER_FADE, 0),
+        new ExactSpring(HOVER_FADE, 0),
+        new ExactSpring(HOVER_FADE, 0)
+    };
+
     private int currentTab = TAB_SEQUENCE;
     private boolean narrow;
-    private int frameLeft;
+    private int frameX;
     private int dimNameColour;
     private long lastFrameNanos;
     private double frameSeconds;
@@ -126,7 +141,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         super.init();
         this.pageWidgets.clear();
         this.narrow = SequencerFrameLayout.isNarrow(this.width);
-        this.frameLeft = SequencerFrameLayout.frameLeft(this.leftPos, this.width);
+        this.frameX = frameLeft();
         this.dimNameColour = MotionSettings.contrast().dimText();
         for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
             layOutTab(tab);
@@ -157,7 +172,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.tabButtons[tab] =
                 addWidget(
                         new TabButton(
-                                this.frameLeft + SequencerFrameLayout.tabHitX(tab, this.narrow),
+                                this.frameX + SequencerFrameLayout.tabHitX(tab, this.narrow),
                                 this.topPos + SequencerFrameLayout.TAB_HIT_TOP,
                                 full,
                                 tab,
@@ -180,7 +195,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     private int markerX(int tab) {
-        return this.frameLeft
+        return this.frameX
                 + SequencerFrameLayout.markerX(tab, this.narrow, this.boldNameWidths[tab]);
     }
 
@@ -238,7 +253,25 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.frameSeconds += stepSeconds;
         this.marker.step(stepSeconds);
         stepPageChange();
+        stepTabHover(mouseX, mouseY, stepSeconds);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    /**
+     * Fades each tab's hover light towards on while the mouse is on the tab or the keyboard focus
+     * is on it, and towards off otherwise.
+     */
+    private void stepTabHover(int mouseX, int mouseY, double stepSeconds) {
+        boolean keyboard = this.minecraft.getLastInputType().isKeyboard();
+        for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
+            TabButton button = this.tabButtons[tab];
+            boolean lit =
+                    button != null
+                            && (button.isMouseOver(mouseX, mouseY)
+                                    || (keyboard && button.isFocused()));
+            this.tabHover[tab].set(lit ? 1 : 0);
+            this.tabHover[tab].step(stepSeconds);
+        }
     }
 
     /** Works out the page's slide offset and the alpha of its art for this frame. */
@@ -270,22 +303,56 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 SequencerSprites.TAB_SELECTED,
-                this.frameLeft + SequencerFrameLayout.tabShapeX(this.currentTab, this.narrow),
+                this.frameX + SequencerFrameLayout.tabShapeX(this.currentTab, this.narrow),
                 this.topPos + SequencerFrameLayout.TAB_TOP,
                 SequencerFrameLayout.TAB_SHAPE_WIDTH,
                 SequencerFrameLayout.TAB_SHAPE_HEIGHT);
+        extractTabHover(graphics);
         graphics.pose().pushMatrix();
         graphics.pose().translate(this.pageOffset, 0);
         this.pages.get(this.currentTab).extract(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popMatrix();
     }
 
+    /** Draws the hover light over each tab whose light is on or fading. */
+    private void extractTabHover(GuiGraphicsExtractor graphics) {
+        for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
+            float strength = (float) this.tabHover[tab].value();
+            if (strength < HOVER_VISIBLE) {
+                continue;
+            }
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    SequencerSprites.TAB_HOVER,
+                    this.frameX + SequencerFrameLayout.tabShapeX(tab, this.narrow),
+                    this.topPos + SequencerFrameLayout.TAB_TOP,
+                    SequencerFrameLayout.TAB_SHAPE_WIDTH,
+                    SequencerFrameLayout.TAB_SHAPE_HEIGHT,
+                    ARGB.white(Math.min(1F, strength)));
+        }
+    }
+
+    /**
+     * Returns the left edge of the frame art: in a narrow window the 320 px frame in the middle of
+     * the 351 px page area, so the status bar, the warning tab and the tab row sit against it.
+     */
+    @Override
+    protected int frameLeft() {
+        return SequencerFrameLayout.frameLeft(this.leftPos, this.width);
+    }
+
+    /** Returns the width of the frame art: 351 px, or 320 px in a narrow window. */
+    @Override
+    protected int frameWidth() {
+        return SequencerFrameLayout.frameWidth(this.width);
+    }
+
     private void extractWideFrame(GuiGraphicsExtractor graphics) {
         int width = SequencerFrameLayout.WIDE_WIDTH;
         int height = SequencerFrameLayout.HEIGHT;
-        frameBlit(graphics, this.frameLeft, this.topPos, 0, 0, width, height);
-        extractRings(graphics, this.frameLeft + width / 2F);
-        frameBlit(graphics, this.frameLeft, this.topPos, 0, height, width, height);
+        frameBlit(graphics, this.frameX, this.topPos, 0, 0, width, height);
+        extractRings(graphics, this.frameX + width / 2F);
+        frameBlit(graphics, this.frameX, this.topPos, 0, height, width, height);
     }
 
     /**
@@ -296,7 +363,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private void extractNarrowFrame(GuiGraphicsExtractor graphics) {
         int half = SequencerFrameLayout.HALF_WIDTH;
         int height = SequencerFrameLayout.HEIGHT;
-        int left = this.frameLeft;
+        int left = this.frameX;
         int top = this.topPos;
         frameBlit(graphics, left, top, SequencerFrameLayout.halfSourceU(0), 0, half, height);
         frameBlit(graphics, left + half, top, SequencerFrameLayout.halfSourceU(1), 0, half, height);
@@ -392,7 +459,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             graphics.text(
                     font,
                     chosen ? this.boldNames[tab] : this.names[tab],
-                    this.frameLeft + SequencerFrameLayout.nameX(tab, this.narrow, nameWidth),
+                    this.frameX + SequencerFrameLayout.nameX(tab, this.narrow, nameWidth),
                     this.topPos + SequencerFrameLayout.TAB_TOP,
                     chosen ? NAME_COLOUR : this.dimNameColour,
                     true);

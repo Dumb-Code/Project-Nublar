@@ -53,6 +53,7 @@ class SequencerSpriteFilesTest {
                     "run_circle",
                     "run_diamond",
                     "tab_selected",
+                    "tab_hover",
                     "marker_line",
                     "row_hover",
                     "row_bar_fill",
@@ -140,6 +141,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("message_accent_isolated", 2, 8),
                     new SpriteSize("helix_read_head", 15, 33),
                     new SpriteSize("tab_selected", 79, 10),
+                    new SpriteSize("tab_hover", 79, 10),
                     new SpriteSize("marker_line", ANY, 2),
                     new SpriteSize("row_hover", ANY, 15),
                     new SpriteSize("row_selected", ANY, 15),
@@ -162,7 +164,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(57, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

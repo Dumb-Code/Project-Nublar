@@ -69,9 +69,11 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * <li>{@code m0_lab_processor.png} shows the Processor panel centred on screen, with blue water
  * in the gauge on the left, a fossil in the input and a partly filled central progress arrow.</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
- * the T. rex sample at 100% in the list on the left.</li>
+ * the T. rex sample at 100% in the list on the left. The frame shows the brighter Sequence tab
+ * with its bold name and the cyan line under it, and the still rings (reduced motion).</li>
  * <li>{@code m0_lab_sequencer_synthesis.png} shows the Sequencer's Synthesis tab with the
- * finished DNA tube in the output square right of the arrow at the bottom of the panel.</li>
+ * finished DNA tube in the output square right of the arrow at the bottom of the panel, and the
+ * brighter Synthesis tab with its bold name and the cyan line under it.</li>
  * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel centred on screen, with bone
  * meal in the left gauge and a partially drawn egg silhouette in the middle.</li>
  * <li>{@code m0_lab_egg_printer_done.png} shows the finished artificial egg in the upper
