@@ -30,7 +30,7 @@
     {"package": "F1.11", "label": "T", "path": "docs/superpowers/plans/2026-12-02-f1.11-lab-power.md", "default": "To do",
      "ranges": [{"from": 1, "to": 17, "status": "Done"}]},
     {"package": "F1.3", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.3-fossil-processor.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 7, "status": "Done"}, {"from": 14, "to": 14, "status": "Done"}, {"from": 15, "to": 15, "status": "In progress"}]},
+     "ranges": [{"from": 1, "to": 7, "status": "Done"}, {"from": 14, "to": 14, "status": "Done"}, {"from": 15, "to": 15, "status": "Paused"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
