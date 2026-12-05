@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.data;
 
+import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,13 +16,48 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** Checks the shipped Sequencer cards against vanilla gene donors and the F2.0 species table. */
 class AnimalCardFilesTest {
-    private static final Set<String> DIETS = Set.of("carnivore", "herbivore", "omnivore");
+    private static final Map<String, String> VANILLA_DIETS =
+            Map.ofEntries(
+                    entry("allay", "omnivore"),
+                    entry("axolotl", "carnivore"),
+                    entry("bat", "carnivore"),
+                    entry("bee", "herbivore"),
+                    entry("cat", "carnivore"),
+                    entry("cave_spider", "carnivore"),
+                    entry("chicken", "omnivore"),
+                    entry("cod", "carnivore"),
+                    entry("cow", "herbivore"),
+                    entry("dolphin", "carnivore"),
+                    entry("donkey", "herbivore"),
+                    entry("fox", "omnivore"),
+                    entry("glow_squid", "carnivore"),
+                    entry("goat", "herbivore"),
+                    entry("hoglin", "herbivore"),
+                    entry("horse", "herbivore"),
+                    entry("llama", "herbivore"),
+                    entry("mooshroom", "herbivore"),
+                    entry("mule", "herbivore"),
+                    entry("ocelot", "carnivore"),
+                    entry("panda", "herbivore"),
+                    entry("parrot", "herbivore"),
+                    entry("pig", "omnivore"),
+                    entry("polar_bear", "carnivore"),
+                    entry("pufferfish", "omnivore"),
+                    entry("rabbit", "herbivore"),
+                    entry("salmon", "carnivore"),
+                    entry("sheep", "herbivore"),
+                    entry("spider", "carnivore"),
+                    entry("squid", "carnivore"),
+                    entry("tropical_fish", "omnivore"),
+                    entry("turtle", "herbivore"),
+                    entry("wolf", "carnivore"));
     private static final Map<String, String> SPECIES_DIETS =
             Map.of(
                     "tyrannosaurus_rex", "carnivore",
@@ -35,14 +71,15 @@ class AnimalCardFilesTest {
     void everyVanillaGeneDonorHasACardWithAKnownDiet() throws IOException, URISyntaxException {
         URL folder = getClass().getResource("/data/minecraft/gene_data");
         assertNotNull(folder, "Missing vanilla gene data");
+        Map<String, String> actual = new HashMap<>();
         try (var files = Files.newDirectoryStream(Path.of(folder.toURI()), "*.json")) {
-            var donors = files.iterator();
-            assertTrue(donors.hasNext(), "Empty vanilla gene data");
-            while (donors.hasNext()) {
-                String file = donors.next().getFileName().toString();
-                assertTrue(DIETS.contains(diet("minecraft", file)), file);
+            for (Path donor : files) {
+                String file = donor.getFileName().toString();
+                String animal = file.substring(0, file.length() - ".json".length());
+                actual.put(animal, diet("minecraft", file));
             }
         }
+        assertEquals(VANILLA_DIETS, actual);
     }
 
     @Test
