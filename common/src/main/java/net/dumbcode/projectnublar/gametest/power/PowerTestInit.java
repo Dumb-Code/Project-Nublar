@@ -239,6 +239,9 @@ public final class PowerTestInit {
                 "anetworkwithanawaygeneratordoesnottrip",
                 () -> GridMemoryEdgeGameTests::aNetworkWithAnAwayGeneratorDoesNotTrip);
         TEST_FUNCTIONS.register(
+                "thegeneratortitleisitsblockname",
+                () -> GeneratorScreenGameTests::theGeneratorTitleIsItsBlockName);
+        TEST_FUNCTIONS.register(
                 "thegeneratormenusyncsburnandenergy",
                 () -> GeneratorScreenGameTests::theGeneratorMenuSyncsBurnAndEnergy);
         TEST_FUNCTIONS.register(

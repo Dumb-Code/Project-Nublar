@@ -483,6 +483,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
             machineTest("anetworkwithanawaygeneratordoesnottrip", 240),
             // Generator screen (F1.11 Task 10), registered by PowerTestInit.
+            machineTest("thegeneratortitleisitsblockname", 20),
             machineTest("thegeneratormenusyncsburnandenergy", 40),
             machineTest("thescreenbuttonswitchesthegeneratorontheserver", 20),
             // Grid memory at a chunk edge (F1.11 Task 7), registered by PowerTestInit.

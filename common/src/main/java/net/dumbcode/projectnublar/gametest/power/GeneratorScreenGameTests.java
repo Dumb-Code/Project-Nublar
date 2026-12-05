@@ -72,6 +72,24 @@ public final class GeneratorScreenGameTests {
         throw new AssertionError("No instances");
     }
 
+    /** Checks that each generator's menu title uses its block's translation key. */
+    public static void theGeneratorTitleIsItsBlockName(GameTestHelper helper) {
+        GeneratorBlockEntity basic = placeGenerator(helper, GENERATOR);
+        helper.setBlock(SECOND_GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
+        GeneratorBlockEntity creative =
+                helper.getBlockEntity(SECOND_GENERATOR, GeneratorBlockEntity.class);
+
+        helper.assertValueEqual(
+                basic.getDisplayName(),
+                Component.translatable("block.projectnublar.basic_generator"),
+                "Basic Generator menu title");
+        helper.assertValueEqual(
+                creative.getDisplayName(),
+                Component.translatable("block.projectnublar.creative_generator"),
+                "Creative Generator menu title");
+        helper.succeed();
+    }
+
     /**
      * A player opens a burning Basic Generator's menu, and a second player a full Creative
      * Generator's (99,999 FE, more than one 16-bit data slot holds). After 2 ticks each menu holds
