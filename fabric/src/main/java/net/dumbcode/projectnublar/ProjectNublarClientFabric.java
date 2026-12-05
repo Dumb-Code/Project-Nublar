@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.FossilTintSource;
@@ -14,6 +15,7 @@ import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
@@ -94,6 +96,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
                 ProcessorRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
+        BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
+                SequencerRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> {
                     MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
@@ -120,13 +124,14 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     }
 
     /**
-     * Forgets what the server sent when the client leaves it: the recipes, the breeding switch and
-     * the species projection, so the next world loads with its own values.
+     * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
+     * species projection and the animal cards, so the next world loads with its own values.
      */
     private static void forgetServerData() {
         ClientRecipeStore.clear();
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
+        AnimalCard.clearSynced();
     }
 
     /**

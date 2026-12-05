@@ -71,7 +71,8 @@ public class ItemInit {
             ITEMS.register("diamond_tank_upgrade",
                     () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, 8000, 4000, 40, -1));
 
-    // Computer chips: (maxProcessingTime, maxSynthTime, maxPrintTime) in ticks; -1 = unlimited.
+    // Computer chips: (maxProcessingTime, maxSynthTime, maxPrintTime) in ticks. Synthesis takes
+    // 7, 4 and 2 minutes with the iron, gold and diamond chip (D139).
     public static final DeferredSupplier<Item> IRON_COMPUTER_CHIP =
             ITEMS.register("iron_computer_chip", () -> new ComputerChipItem(
                     getItemProperties("iron_computer_chip"), 1, 3 * 20 * 60, 7 * 20 * 60, 8 * 20 * 60));
@@ -80,7 +81,7 @@ public class ItemInit {
                     getItemProperties("gold_computer_chip"), 2, 2 * 20 * 60, 4 * 60 * 20, 6 * 20 * 60));
     public static final DeferredSupplier<Item> DIAMOND_COMPUTER_CHIP =
             ITEMS.register("diamond_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("diamond_computer_chip"), 3, 20 * 60, -1, 4 * 20 * 60));
+                    getItemProperties("diamond_computer_chip"), 3, 20 * 60, 2 * 20 * 60, 4 * 20 * 60));
     public static final DeferredSupplier<Item> DEV_COMPUTER_CHIP =
             ITEMS.register("dev_computer_chip",
                     () -> new ComputerChipItem(getItemProperties("dev_computer_chip"), 3, 10, 10, 10));
@@ -95,9 +96,6 @@ public class ItemInit {
 
     public static final DeferredSupplier<Item> SYRINGE =
             ITEMS.register("syringe", () -> new SyringeItem(getItemProperties("syringe")));
-    public static final DeferredSupplier<Item> SEQUENCER_DOOR = registerSingleItem("sequencer_door");
-    public static final DeferredSupplier<Item> SEQUENCER_SCREEN = registerSingleItem("sequencer_monitor");
-    public static final DeferredSupplier<Item> SEQUENCER_COMPUTER = registerSingleItem("sequencer_computer");
 
     public static final DeferredSupplier<Item> CRACKED_ARTIFICIAL_EGG =
             ITEMS.register("cracked_artificial_egg",

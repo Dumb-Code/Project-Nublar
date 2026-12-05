@@ -35,14 +35,16 @@ class MachineMenuSlotsTest {
     }
 
     private static List<Slot> testMachineSlots() {
-        return MachineMenu.machineSlots(TestMachine.DEFINITION, new SimpleContainer(4));
+        return MachineMenu.machineSlots(TestMachine.DEFINITION, new SimpleContainer(4),
+                slot -> true);
     }
 
     @Test
     void slotCountEqualsTheLayout() {
         SimpleContainer container = new SimpleContainer(4);
 
-        List<Slot> slots = MachineMenu.machineSlots(TestMachine.DEFINITION, container);
+        List<Slot> slots = MachineMenu.machineSlots(TestMachine.DEFINITION, container,
+                slot -> true);
 
         List<SlotEntry> entries = TestMachine.LAYOUT.slots();
         assertEquals(entries.size(), slots.size());
@@ -84,5 +86,17 @@ class MachineMenuSlotsTest {
         assertTrue(input.mayPlace(stack(Items.COBBLESTONE)));
         assertFalse(input.mayPlace(stack(Items.STONE)));
         assertFalse(input.mayPlace(stack(Items.STICK)));
+    }
+
+    @Test
+    void aSlotIsActiveWhileTheMenuHookSaysSo() {
+        // The menu's hook, isSlotActive, gets the slot's index; here only the chip slot is off.
+        List<Slot> slots = MachineMenu.machineSlots(TestMachine.DEFINITION, new SimpleContainer(4),
+                slot -> slot != TestMachine.SLOT_CHIP);
+
+        for (Slot slot : slots) {
+            assertEquals(slot.getContainerSlot() != TestMachine.SLOT_CHIP, slot.isActive(),
+                    "isActive of slot " + slot.getContainerSlot());
+        }
     }
 }

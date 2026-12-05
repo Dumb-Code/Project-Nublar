@@ -5,10 +5,9 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
@@ -21,7 +20,6 @@ import net.dumbcode.projectnublar.gui.widget.EditBox;
 import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
 import net.dumbcode.projectnublar.gui.widget.SliderSprites;
-import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -30,7 +28,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -71,8 +68,10 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         try (TestSingleplayerContext world = Fixture.createWorld(context)) {
             Fixture fixture = new Fixture(context, world);
-            world.getServer().runOnServer(server -> rigSequencer(server.overworld()));
+            // The player stands clear of the Sequencer's cells first, so the assembled item fits.
             fixture.view(4.5, -60, -3.5, 1.0);
+            world.getServer().runOnServer(server -> rigSequencer(server.overworld()));
+            world.getConnection().waitForClientboundPackets();
             fixture.use(Fixture.MASTER, Direction.NORTH);
             context.waitForScreen(SequencerScreen.class);
             context.waitFor(client -> screen(client).getMenu().storageSlot.getItem()
@@ -85,52 +84,32 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static void rigSequencer(ServerLevel level) {
-        MultiEntityBlock sequencer = (MultiEntityBlock) BlockInit.SEQUENCER.get();
-        BlockPos master = Fixture.MASTER;
-        var front = sequencer.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        var footprint = sequencer.getFootprint(master, front);
-        for (int row = 0; row < footprint.getYsize(); row++) {
-            for (int column = 0; column < footprint.getXsize(); column++) {
-                for (int depth = 0; depth < footprint.getZsize(); depth++) {
-                    BlockPos pos = master.above(row).west(column).south(depth);
-                    level.setBlockAndUpdate(pos, front.setValue(MultiBlock.ROWS, row)
-                            .setValue(MultiBlock.COLUMNS, column)
-                            .setValue(MultiBlock.DEPTH, depth));
-                }
-            }
-        }
-        require(level.getBlockEntity(master) instanceof SequencerBlockEntity,
-                "The Sequencer master is missing");
-        var machine = (SequencerBlockEntity) level.getBlockEntity(master);
-        machine.setHasComputer(true);
-        machine.setHasDoor(true);
-        machine.setHasScreen(true);
+        SequencerBlockEntity machine =
+                MachineChainClientGameTest.placeSequencer(level, Fixture.MASTER);
         rigGenome(machine);
-        machine.setItem(SequencerBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        machine.setItem(SequencerBlockEntity.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, 16));
-        machine.setItem(SequencerBlockEntity.SLOT_SUGAR, new ItemStack(Items.SUGAR, 16));
-        machine.setItem(SequencerBlockEntity.SLOT_PLANT_MATTER,
+        machine.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        machine.setItem(SequencerMachine.SLOT_BONE_MATTER, new ItemStack(Items.BONE_MEAL, 16));
+        machine.setItem(SequencerMachine.SLOT_SUGAR, new ItemStack(Items.SUGAR, 16));
+        machine.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, 16));
-        machine.setItem(SequencerBlockEntity.SLOT_EMPTY_TUBE_INPUT,
+        machine.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-        level.setBlockAndUpdate(master.east(),
-                BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
     }
 
     private static void rigGenome(SequencerBlockEntity machine) {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
         // A full hoglin sample unlocks Aggression. Eight distinct rows overflow the sample list.
-        DiskStorage storage = DiskStorage.EMPTY;
+        DriveData storage = DriveData.EMPTY;
         for (EntityType<?> type : List.of(rex, EntityTypes.HOGLIN, EntityTypes.COW, EntityTypes.PIG,
                 EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.RABBIT, EntityTypes.HORSE)) {
             DNAData sample = new DNAData();
             sample.setEntityType(type);
             sample.setDnaPercentage(1.0);
-            storage = storage.with(sample.getStorageName(), sample);
+            storage = storage.withSample(sample);
         }
         ItemStack drive = new ItemStack(ItemInit.SSD.get());
         storage.saveTo(drive);
-        machine.setItem(SequencerBlockEntity.SLOT_STORAGE, drive);
+        machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
         DinoData genome = new DinoData();
         genome.setBaseDino(rex);
         genome.addEntity(new DinoData.EntityInfo(rex, null), 100);

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,13 +21,14 @@ import org.jetbrains.annotations.Nullable;
  *
  * <ul>
  *   <li>{@link #COMMON_SPEC}, type COMMON: the feature switch, the fossil generation settings, the
- *       Team Reborn Energy bridge, the size mode and the worldgen switches. Both sides load it at
- *       game start; the server does not send it to clients.</li>
+ *       Team Reborn Energy bridge, the Sequencer drive times, the size mode and the worldgen
+ *       switches. Both sides load it at game start; the server does not send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
  *       the Processor settings. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
- *       settings, and the species name form. Only the physical client loads this file.</li>
+ *       settings, the species name form, and the motion and contrast of machine screens. Only
+ *       the physical client loads this file.</li>
  * </ul>
  *
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
@@ -253,6 +255,34 @@ public final class NublarConfig {
     }
 
     /**
+     * The energy that the Sequencer draws per working tick while it sequences a sample on a Hard
+     * Drive ({@code power.machine_draw.sequencer.sequence}). A faster drive draws more through
+     * the run-cost rule ({@code SequenceRun.drawFePerTick}).
+     *
+     * @return the draw in FE per tick, 0 to 10,000
+     */
+    public static int sequencerSequenceDrawFePerTick() {
+        return common.sequencerSequenceDrawFePerTick.getAsInt();
+    }
+
+    /**
+     * The seconds that one sequencing run takes on a drive
+     * ({@code sequencer.drive_seconds.<drive>}).
+     *
+     * @param drive the drive name: {@code hard_drive} or {@code ssd}
+     * @return the run time in seconds, 1 to 3,600
+     * @throws IllegalArgumentException if no drive has this name
+     */
+    public static int sequencerDriveSeconds(String drive) {
+        ModConfigSpec.IntValue seconds = common.sequencerDriveSeconds.get(drive);
+        if (seconds == null) {
+            throw new IllegalArgumentException("no key sequencer.drive_seconds." + drive + " in "
+                    + COMMON_FILE);
+        }
+        return seconds.getAsInt();
+    }
+
+    /**
      * The energy that a Basic Generator makes per tick while it burns
      * ({@code power.basic_output_fe_per_tick}). It is also the energy of one fuel tick
      * ({@code FuelBurn.energyFor}).
@@ -378,6 +408,24 @@ public final class NublarConfig {
     public static boolean fullSpeciesNames() {
         ModConfigSpec.BooleanValue value = client.fullSpeciesNames;
         return CLIENT_SPEC.isLoaded() ? value.getAsBoolean() : value.getDefault();
+    }
+
+    /**
+     * Whether machine screens use reduced motion ({@code screen.reduced_motion} in the client
+     * file). Call it on the client only.
+     */
+    public static boolean screenReducedMotion() {
+        return client.screenReducedMotion.getAsBoolean();
+    }
+
+    /**
+     * The contrast level of machine screens ({@code screen.contrast} in the client file). Call it
+     * on the client only.
+     *
+     * @return {@code standard}, {@code medium} or {@code high}
+     */
+    public static String screenContrast() {
+        return client.screenContrast.get();
     }
 
     /** Whether the scale attribute sets dinosaur size; read once when an animal joins the level. */
@@ -583,6 +631,9 @@ public final class NublarConfig {
         /** Numbers, not doubles: TOML reads a whole number such as {@code 2} as an integer. */
         private final ModConfigSpec.ConfigValue<List<? extends Number>> runCostFactor;
         private final ModConfigSpec.IntValue machineBaseDrawFePerTick;
+        private final ModConfigSpec.IntValue sequencerSequenceDrawFePerTick;
+        /** The run time in seconds of each drive, by drive name. */
+        private final Map<String, ModConfigSpec.IntValue> sequencerDriveSeconds;
         private final ModConfigSpec.IntValue basicOutputFePerTick;
         private final ModConfigSpec.IntValue basicBufferFe;
         private final ModConfigSpec.BooleanValue overloadTrips;
@@ -662,6 +713,11 @@ public final class NublarConfig {
                             "machine draws nothing. A draw above a machine's energy buffer",
                             "size is cut to that size.")
                     .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
+            sequencerSequenceDrawFePerTick = builder
+                    .comment("The energy in FE that the Sequencer draws per working tick while",
+                            "it sequences a sample on a Hard Drive. An SSD draws this x 2 x",
+                            "the tier 1 run-cost factor, because it runs twice as fast.")
+                    .defineInRange("machine_draw.sequencer.sequence", 20, 0, 10_000);
             basicOutputFePerTick = builder
                     .comment("The energy in FE that a Basic Generator makes per tick while it",
                             "burns. It is also the energy of each fuel tick, so one coal",
@@ -681,6 +737,16 @@ public final class NublarConfig {
                             "energy comes in (100 = 5 s). It then stops with \"No power\",",
                             "whatever charge it holds. 0 runs a machine only while it is fed.")
                     .defineInRange("unpowered_run_ticks", 100, 0, 1200);
+            builder.pop();
+
+            builder.push("sequencer");
+            sequencerDriveSeconds = Map.of(
+                    "hard_drive", builder
+                            .comment("The seconds that one sequencing run takes on a Hard Drive.")
+                            .defineInRange("drive_seconds.hard_drive", 10, 1, 3600),
+                    "ssd", builder
+                            .comment("The seconds that one sequencing run takes on an SSD.")
+                            .defineInRange("drive_seconds.ssd", 5, 1, 3600));
             builder.pop();
 
             builder.push("size");
@@ -895,6 +961,8 @@ public final class NublarConfig {
         private final ModConfigSpec.BooleanValue statusDisplayEnabled;
         private final ModConfigSpec.IntValue statusDisplayRange;
         private final ModConfigSpec.BooleanValue fullSpeciesNames;
+        private final ModConfigSpec.BooleanValue screenReducedMotion;
+        private final ModConfigSpec.ConfigValue<String> screenContrast;
 
         private Client(ModConfigSpec.Builder builder) {
             builder.push("machines");
@@ -938,6 +1006,18 @@ public final class NublarConfig {
                             "restart.")
                     .translation(FULL_SPECIES_NAMES_TRANSLATION)
                     .define("full_species_names", false);
+            builder.pop();
+            builder.push("screen");
+            screenReducedMotion = builder
+                    .comment("When true, machine screens show their changes with no slide,",
+                            "spring or pulse motion.")
+                    .define("reduced_motion", false);
+            // Arrays.asList, not List.of: the load-time check asks contains(null) for a missing
+            // key, and List.of throws on that.
+            screenContrast = builder
+                    .comment("The contrast of machine screens: standard, medium or high.")
+                    .defineInList("contrast", "standard",
+                            Arrays.asList("standard", "medium", "high"));
             builder.pop();
         }
     }

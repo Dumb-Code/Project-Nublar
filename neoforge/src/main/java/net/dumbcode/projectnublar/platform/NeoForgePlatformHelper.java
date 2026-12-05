@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.dumbcode.projectnublar.platform.services.IPlatformHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -77,11 +76,6 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public boolean isDevelopmentEnvironment() {
         return !FMLEnvironment.isProduction();
-    }
-
-    @Override
-    public MenuType<SequencerMenu> registerSequenceMenu() {
-        return IMenuTypeExtension.create((id, inventory, buf) -> new SequencerMenu(id, inventory, buf.readBlockPos()));
     }
 
     @Override

@@ -44,10 +44,11 @@ class SpeciesRegistryTest {
     @Test
     void acceptProjectionsKeepsKnownTypesAndSkipsTheRest() {
         assertTrue(BuiltInRegistries.ENTITY_TYPE.getOptional(ABSENT_TYPE).isEmpty());
-        SpeciesProjection cow = new SpeciesProjection(EntityType.getKey(EntityTypes.COW), 1.4F);
+        SpeciesProjection cow =
+                new SpeciesProjection(EntityType.getKey(EntityTypes.COW), 1.4F, "cretaceous");
         try {
             SpeciesRegistry.acceptProjections(
-                    List.of(cow, new SpeciesProjection(ABSENT_TYPE, 9F)));
+                    List.of(cow, new SpeciesProjection(ABSENT_TYPE, 9F, "jurassic")));
 
             assertEquals(cow, SpeciesRegistry.projection(EntityTypes.COW));
             assertNull(SpeciesRegistry.projection(EntityTypes.PIG), "the absent id is left out");
@@ -60,7 +61,8 @@ class SpeciesRegistryTest {
     @Test
     void clearProjectionsRemovesWhatTheServerSent() {
         SpeciesRegistry.acceptProjections(
-                List.of(new SpeciesProjection(EntityType.getKey(EntityTypes.COW), 1.4F)));
+                List.of(new SpeciesProjection(EntityType.getKey(EntityTypes.COW), 1.4F,
+                        "cretaceous")));
 
         SpeciesRegistry.clearProjections();
 
@@ -68,14 +70,14 @@ class SpeciesRegistryTest {
     }
 
     @Test
-    void theSyncPayloadCarriesOneProjectionPerRecordWithItsBaseHeight() {
+    void theSyncPayloadCarriesOneProjectionPerRecordWithItsBaseHeightAndPeriod() {
         Identifier cow = EntityType.getKey(EntityTypes.COW);
         Identifier sheep = EntityType.getKey(EntityTypes.SHEEP);
         Map<EntityType<?>, SpeciesData> recordsBefore = SpeciesRegistry.records();
         NublarFeatures.acceptServerValue(true);
         try {
-            SpeciesRegistry.replace(Map.of(EntityTypes.COW, withBaseHeight(1.4),
-                    EntityTypes.SHEEP, withBaseHeight(1.3)));
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW, record(1.4, "jurassic"),
+                    EntityTypes.SHEEP, record(1.3, "triassic")));
 
             SpeciesSyncPayload payload = SpeciesRegistry.syncPayload();
 
@@ -84,8 +86,10 @@ class SpeciesRegistryTest {
             Set<Identifier> types = new HashSet<>();
             for (SpeciesProjection projection : payload.species()) {
                 types.add(projection.entityType());
-                double expected = projection.entityType().equals(cow) ? 1.4 : 1.3;
-                assertEquals(expected, projection.baseHeightBlocks(), DELTA,
+                boolean isCow = projection.entityType().equals(cow);
+                assertEquals(isCow ? 1.4 : 1.3, projection.baseHeightBlocks(), DELTA,
+                        projection.toString());
+                assertEquals(isCow ? "jurassic" : "triassic", projection.period(),
                         projection.toString());
             }
             assertEquals(Set.of(cow, sheep), types);
@@ -95,15 +99,21 @@ class SpeciesRegistryTest {
         }
     }
 
-    /** The fallback record with {@code baseHeightBlocks} as its adult height. */
-    private static SpeciesData withBaseHeight(double baseHeightBlocks) {
+    /**
+     * The fallback record with {@code baseHeightBlocks} as its adult height and {@code period} as
+     * its fossil period.
+     */
+    private static SpeciesData record(double baseHeightBlocks, String period) {
         SpeciesData base = SpeciesData.FALLBACK;
         SpeciesData.Growth growth = base.growth();
         SpeciesData.Growth tall = new SpeciesData.Growth(growth.growthDays(), baseHeightBlocks,
                 growth.heightRangeMin(), growth.heightRangeMax(), growth.youngSizeRatios(),
                 growth.genderSizeWeights());
+        SpeciesData.Fossil fossil = base.fossil();
+        SpeciesData.Fossil dated = new SpeciesData.Fossil(period, fossil.depthMin(),
+                fossil.depthMax(), fossil.biomes(), fossil.fossilSet(), fossil.amberWeight());
         return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
-                base.breeding(), tall, base.behaviour(), base.diet(), base.fossil(),
+                base.breeding(), tall, base.behaviour(), base.diet(), dated,
                 base.movement(), base.look(), base.carriedOver());
     }
 }

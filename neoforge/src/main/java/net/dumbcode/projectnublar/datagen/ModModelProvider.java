@@ -15,6 +15,8 @@ import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
@@ -107,7 +109,6 @@ public class ModModelProvider extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
         processor(blockModels, itemModels);
-        particleOnlyBlock(blockModels, BlockInit.SEQUENCER.get(), "block/sequencer");
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
         creativeGenerator(blockModels);
@@ -126,9 +127,6 @@ public class ModModelProvider extends ModelProvider {
                         ItemInit.DIAMOND_TANK_UPGRADE,
                         ItemInit.HARD_DRIVE,
                         ItemInit.SSD,
-                        ItemInit.SEQUENCER_COMPUTER,
-                        ItemInit.SEQUENCER_DOOR,
-                        ItemInit.SEQUENCER_SCREEN,
                         ItemInit.CRACKED_ARTIFICIAL_EGG,
                         ItemInit.ARTIFICIAL_EGG,
                         ItemInit.SMALL_CONTAINER_UPGRADE,
@@ -146,8 +144,8 @@ public class ModModelProvider extends ModelProvider {
                 )
                 .map(Supplier::get)
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
+        sequencerItems(itemModels);
         Stream.of(
-                        BlockInit.SEQUENCER,
                         BlockInit.EGG_PRINTER,
                         BlockInit.INCUBATOR,
                         BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST,
@@ -188,6 +186,8 @@ public class ModModelProvider extends ModelProvider {
      *   <li>{@code high_security_electric_fence_post}: invisible; its block entity renderer draws it.</li>
      *   <li>{@code gametest_machine} and {@code gametest_machine_part}: hand-written block states
      *       in the main resources (the test machine, T7).</li>
+     *   <li>{@code sequencer} and {@code sequencer_part}: hand-written block states in the main
+     *       resources (the Sequencer on the machine framework, F1.4).</li>
      *   <li>{@code gametest_consumer}: a GameTest-only block with no look.</li>
      *   <li>{@code gametest_cable}: a GameTest-only block with no look.</li>
      * </ul>
@@ -200,6 +200,8 @@ public class ModModelProvider extends ModelProvider {
                 BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get(),
                 TestMachineInit.MACHINE.block().get(),
                 TestMachineInit.MACHINE.partBlock().get(),
+                BlockInit.SEQUENCER.block().get(),
+                BlockInit.SEQUENCER.partBlock().get(),
                 PowerTestInit.CONSUMER.get(),
                 PowerTestInit.CABLE.get());
         return super.getKnownBlocks().filter(block -> !withoutBlockState.contains(block.value()));
@@ -241,6 +243,28 @@ public class ModModelProvider extends ModelProvider {
                 TestMachineInit.MACHINE.assembledItem().get(),
                 TestMachineInit.MACHINE.maxUpgradedItem().get());
         return super.getKnownItems().filter(item -> !withoutDefinition.contains(item.value()));
+    }
+
+    /**
+     * The Sequencer's items: the door, computer and monitor part items are flat items with their
+     * own textures ({@code item/sequencer_<part>}); the base part item and the creative pair use
+     * the Sequencer's item texture ({@code item/sequencer}), because no texture of their own
+     * exists.
+     */
+    private static void sequencerItems(ItemModelGenerators itemModels) {
+        MachineRegistration<?> sequencer = BlockInit.SEQUENCER;
+        for (int part : new int[] {SequencerMachine.DOOR, SequencerMachine.COMPUTER,
+            SequencerMachine.MONITOR}) {
+            itemModels.generateFlatItem(sequencer.partItems().get(part).get(),
+                    ModelTemplates.FLAT_ITEM);
+        }
+        List<Item> plain = List.of(sequencer.partItems().get(SequencerMachine.BASE).get(),
+                sequencer.assembledItem().get(), sequencer.maxUpgradedItem().get());
+        for (Item item : plain) {
+            Identifier model = flatModel(itemModels, ModelLocationUtils.getModelLocation(item),
+                    "item/" + SequencerMachine.NAME);
+            itemModels.itemModelOutput.accept(item, ItemModelUtils.plainModel(model));
+        }
     }
 
     /**

@@ -1,637 +1,559 @@
 package net.dumbcode.projectnublar.block.entity;
 
-import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
-import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
-import net.blay09.mods.balm.platform.energy.EnergyStorage;
-import java.util.function.Consumer;
+import com.mojang.serialization.Codec;
+import java.util.ArrayList;
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
-import net.dumbcode.projectnublar.block.api.multiblock.IMachineParts;
-import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.MachineTask;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.TagInit;
-import net.dumbcode.projectnublar.util.SaveVersion;
-import net.minecraft.ChatFormatting;
+import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
-import net.minecraft.world.Containers;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk.EntityCreationType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import com.geckolib.animatable.GeoBlockEntity;
-import com.geckolib.animatable.instance.AnimatableInstanceCache;
-import com.geckolib.animatable.manager.AnimatableManager;
-import com.geckolib.util.GeckoLibUtil;
 
 /**
- * The DNA sequencer machine. It has three concerns, ticked in this order on the server:
- *
+ * The Sequencer's master block entity on the machine framework ({@link SequencerMachine}). It has
+ * three jobs:
  * <ol>
- *   <li><b>Sequencing</b>: drains DNA vials from the input slot into the storage drive.
- *   <li><b>Resource intake</b>: converts water buckets / bone matter / sugar / plant matter items
- *       into internal fluid/resource levels.
- *   <li><b>Synthesis</b>: while toggled on and resourced, fills an empty test tube with the
- *       configured {@link DinoData}.
+ *   <li><b>Sequencing</b> (task 0): a sample in the DNA input goes onto the drive, and its empty
+ *       tube or syringe goes to the leftover slot. In this task it keeps the rules of the
+ *       Sequencer before the framework; F1.4 Task 4 replaces it with {@code SequenceTask}.</li>
+ *   <li><b>Ingredient intake</b>: water buckets, bone matter, sugar and plant matter in their
+ *       slots fill four levels, up to the limits of the tank upgrade. The intake runs at each slot
+ *       change on the server ({@link #setChanged}) and takes all that fits; an idle machine does
+ *       no work on a tick.</li>
+ *   <li><b>Synthesis</b> (task 1, {@link SynthesisTask}): while switched on ({@link #toggleSynth})
+ *       and while the inputs are there, it fills an empty test tube with the Edit tab's
+ *       {@link DinoData}; its run time is the chip's synthesis time.</li>
  * </ol>
- *
- * <p>All NBT tag names (including the snake_case ones mirroring old field names) are frozen save
- * contracts. Container slot indices 0–8 and ContainerData indices 0–9 are frozen menu contracts.
+ * Both jobs can run at once, and then the Sequencer draws the sum of their draws (D506,
+ * {@link #powerDraw}). The framework pays each tick from the 1,000 FE buffer and raises
+ * {@code NO_POWER}; this class raises {@code NO_INPUT} ({@link #findIssues}).
+ * <p>
+ * The client reads the Edit data and the synthesis switch from the update tag
+ * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
+ * {@link #sequencerData}. A Sequencer of before the framework, from a world saved before F1.4,
+ * removes itself with no drop at its first tick ({@link #beforePartCellCheck}). Game-thread only.
  */
-public class SequencerBlockEntity extends SyncingContainerBlockEntity
-        implements GeoBlockEntity, IMachineParts, BalmEnergyStorageProvider {
-
-    // Container slot indices (frozen contract with SequencerMenu).
-    public static final int SLOT_STORAGE = 0;
-    public static final int SLOT_DNA_INPUT = 1;
-    public static final int SLOT_EMPTY_VIAL_OUTPUT = 2;
-    public static final int SLOT_WATER = 3;
-    public static final int SLOT_BONE_MATTER = 4;
-    public static final int SLOT_SUGAR = 5;
-    public static final int SLOT_PLANT_MATTER = 6;
-    public static final int SLOT_EMPTY_TUBE_INPUT = 7;
-    public static final int SLOT_DNA_TEST_TUBE_OUTPUT = 8;
-
-    // ContainerData indices (frozen sync contract with SequencerMenu/SequencerScreen).
+public final class SequencerBlockEntity extends MachineBlockEntity {
+    /** The menu data index of the sequencing progress in ticks. */
     public static final int DATA_SEQUENCING_TIME = 0;
+    /** The menu data index of the drive's sequencing time in ticks; 0 with no drive. */
     public static final int DATA_TOTAL_SEQUENCING_TIME = 1;
+    /** The menu data index of the water level in mB. */
     public static final int DATA_WATER_LEVEL = 2;
+    /** The menu data index of the bone matter level. */
     public static final int DATA_BONE_MATTER_LEVEL = 3;
+    /** The menu data index of the sugar level. */
     public static final int DATA_SUGAR_LEVEL = 4;
+    /** The menu data index of the plant matter level. */
     public static final int DATA_PLANT_MATTER_LEVEL = 5;
+    /** The menu data index of the synthesis progress in ticks. */
     public static final int DATA_SYNTH_TIME = 6;
+    /** The menu data index of the limit of the bone matter, sugar and plant matter levels. */
     public static final int DATA_MAX_PLANT_MATTER_LEVEL = 7;
+    /** The menu data index of the water limit in mB. */
     public static final int DATA_MAX_WATER_LEVEL = 8;
+    /** The menu data index of the synthesis run time in ticks. */
     public static final int DATA_MAX_SYNTH_TIME = 9;
+    /** The number of menu data values of the old screen. */
     public static final int DATA_COUNT = 10;
 
-    // NBT tag names (frozen save contracts).
-    private static final String STORAGE_TAG = "storage";
-    private static final String DNA_INPUT_TAG = "dna_input";
-    private static final String EMPTY_VIAL_OUTPUT_TAG = "empty_vial_output";
-    private static final String WATER_TAG = "water";
-    private static final String BONE_MATTER_TAG = "bone_matter";
-    private static final String SUGAR_TAG = "sugar";
-    private static final String PLANT_MATTER_TAG = "plant_matter";
-    private static final String EMPTY_TUBE_INPUT_TAG = "empty_tube_input";
-    private static final String DNA_TEST_TUBE_OUTPUT_TAG = "dna_test_tube_output";
-    private static final String SEQUENCING_TIME_TAG = "sequencingTime";
-    private static final String HAS_COMPUTER_TAG = "hasComputer";
-    private static final String HAS_DOOR_TAG = "hasDoor";
-    private static final String HAS_SCREEN_TAG = "hasScreen";
+    /** The save key of the water level. */
     private static final String WATER_LEVEL_TAG = "waterLevel";
+    /** The save key of the bone matter level. */
     private static final String BONE_MATTER_LEVEL_TAG = "boneMatterLevel";
+    /** The save key of the sugar level. */
     private static final String SUGAR_LEVEL_TAG = "sugarLevel";
+    /** The save key of the plant matter level. */
     private static final String PLANT_MATTER_LEVEL_TAG = "plantMatterLevel";
+    /** The save and sync key of the Edit data. */
     private static final String DINO_DATA_TAG = "DinoData";
-    private static final String IS_SYNTHESIZING_TAG = "isSynthesizing";
-    private static final String SYNTH_TIME_TAG = "synthTime";
-    private static final String COMPUTER_CHIP_TAG = "computer_chip";
-    private static final String TANK_TAG = "tank";
+    /** The save and sync key of the synthesis switch. */
+    private static final String SYNTHESIZING_TAG = "isSynthesizing";
+    /**
+     * A save key that only the Sequencer before the framework wrote, in its core cell's save; this
+     * class writes it again only for a cell that it has not yet removed.
+     */
+    private static final String OLD_SEQUENCER_TAG = "hasComputer";
+    /**
+     * The flags of the first pass that removes an old Sequencer: tell clients, update no
+     * neighbour, and drop nothing from the block entity.
+     */
+    private static final int OLD_CELL_REMOVAL_FLAGS = Block.UPDATE_CLIENTS
+            | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 
-    // Behavioral constants
-    private static final int DEFAULT_MAX_SYNTH_TIME_TICKS = 10 * 20 * 60;
-    private static final int DEFAULT_MAX_WATER_LEVEL = 1000;
+    /** The water limit with no tank, in mB. */
+    private static final int DEFAULT_MAX_WATER_LEVEL = 1_000;
+    /** The limit of the other three levels with no tank. */
     private static final int DEFAULT_MAX_PLANT_MATTER_LEVEL = 16;
-    private static final int WATER_PER_BUCKET = 1000;
+    /** The water of one bucket, in mB. */
+    private static final int WATER_PER_BUCKET = 1_000;
+    /** The water of one synthesis run, in mB. */
     private static final int SYNTH_WATER_COST = 500;
+    /** The bone matter, sugar and plant matter of one synthesis run, each. */
     private static final int SYNTH_RESOURCE_COST = 8;
-    private static final int BASE_ENERGY_CONSUMPTION = 32;
-    private static final int GOLD_CHIP_EXTRA_ENERGY = 32;
-    private static final int IRON_CHIP_EXTRA_ENERGY = 16;
-    private static final int ENERGY_CAPACITY = 1000;
-    private static final int ENERGY_MAX_TRANSFER = 1000;
+    /** The synthesis draw with no chip, or with a chip other than iron and gold, in FE. */
+    private static final int BASE_SYNTHESIS_DRAW_FE = 32;
+    /** The synthesis draw that a gold chip adds, in FE. */
+    private static final int GOLD_CHIP_EXTRA_DRAW_FE = 32;
+    /** The synthesis draw that an iron chip adds, in FE. */
+    private static final int IRON_CHIP_EXTRA_DRAW_FE = 16;
+    /** The most items that the leftover slot holds before the old sequencing rule waits. */
     private static final int VIAL_OUTPUT_STACK_LIMIT = 64;
+    /** The config key of the Hard Drive, whose time is the base run time of sequencing. */
+    private static final String HARD_DRIVE_KEY = "hard_drive";
 
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-
-    private ItemStack storage = ItemStack.EMPTY;
-    private ItemStack dnaInput = ItemStack.EMPTY;
-    private ItemStack emptyVialOutput = ItemStack.EMPTY;
-    private ItemStack water = ItemStack.EMPTY;
-    private ItemStack boneMatter = ItemStack.EMPTY;
-    private ItemStack sugar = ItemStack.EMPTY;
-    private ItemStack plantMatter = ItemStack.EMPTY;
-    private ItemStack emptyTubeInput = ItemStack.EMPTY;
-    private ItemStack dnaTestTubeOutput = ItemStack.EMPTY;
-    private ItemStack computerChip = ItemStack.EMPTY;
-    private ItemStack tank = ItemStack.EMPTY;
-
-    private float sequencingTime = 0;
-    private boolean hasComputer = false;
-    private boolean hasDoor = false;
-    private boolean hasScreen = false;
-    private int waterLevel = 0;
-    private int boneMatterLevel = 0;
-    private int sugarLevel = 0;
-    private int plantMatterLevel = 0;
+    private final ContainerData sequencerData = new SequencerData();
+    private int waterLevel;
+    private int boneMatterLevel;
+    private int sugarLevel;
+    private int plantMatterLevel;
     private DinoData dinoData = new DinoData();
-    private boolean isSynthesizing = false;
-    private int synthTime = 0;
-    /** Insert-only buffer; a change updates and syncs this block entity, as 1.20.1 did on every insert. */
-    private final EnergyStorage energyStorage = new DefaultEnergyStorage(ENERGY_CAPACITY, ENERGY_MAX_TRANSFER, 0) {
-        @Override
-        public void setChanged() {
-            if (getLevel() != null) {
-                updateBlock();
+    private boolean synthesizing;
+    /** True when this block entity loaded the save of an old Sequencer's core cell. */
+    private boolean oldSequencer;
+
+    /**
+     * Makes the block entity; the Sequencer's block entity type calls this.
+     *
+     * @param pos   the master cell
+     * @param state the master's block state
+     */
+    public SequencerBlockEntity(BlockPos pos, BlockState state) {
+        super(BlockInit.SEQUENCER.masterType().get(), pos, state, SequencerMachine.DEFINITION);
+    }
+
+    @Override
+    protected MachineMenu createMenu(int containerId, Inventory inventory) {
+        return new SequencerMenu(containerId, inventory, this);
+    }
+
+    /** Returns the sequencing task, then the synthesis task. */
+    @Override
+    protected List<MachineTask> createTasks() {
+        return List.of(new SequencingTask(), new SynthesisTask(this));
+    }
+
+    /**
+     * Returns {@code NO_INPUT} while a job is asked for and one of its inputs is missing: a drive
+     * with no sample or a sample with no drive, or synthesis switched on with an input missing.
+     */
+    @Override
+    protected int findIssues() {
+        boolean hasDrive = !getItem(SequencerMachine.SLOT_STORAGE).isEmpty();
+        boolean hasSample = !getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty();
+        boolean synthesisWaits = this.synthesizing && !hasSynthesisInputs();
+        return hasDrive != hasSample || synthesisWaits ? 1 << MachineIssue.NO_INPUT.bit() : 0;
+    }
+
+    /**
+     * Returns the sum of the draws of the running jobs (decision 7, D506): the sequencing draw
+     * ({@code power.machine_draw.sequencer.sequence}) while sequencing runs, plus the synthesis
+     * draw of the chip ({@link #calculateEnergyConsumption}) while synthesis runs; 0 while both
+     * are idle. At most the buffer's size, because a tick is paid from the buffer. Allocates
+     * nothing.
+     */
+    @Override
+    public int powerDraw() {
+        List<MachineTask> all = tasks();
+        int draw = 0;
+        if (all.get(SequencerMachine.SEQUENCE_TASK).running()) {
+            draw += NublarConfig.sequencerSequenceDrawFePerTick();
+        }
+        if (all.get(SequencerMachine.SYNTHESIS_TASK).running()) {
+            draw += calculateEnergyConsumption();
+        }
+        return Math.min(draw, getEnergyStorage().getCapacity());
+    }
+
+    /**
+     * Returns the synthesis draw per tick: 32 FE, plus 32 with a gold chip or 16 with an iron
+     * chip (the values of the Sequencer before the framework; F1.6 sets the synthesis draw).
+     *
+     * @return the draw in FE per tick
+     */
+    public int calculateEnergyConsumption() {
+        Item chip = getItem(SequencerMachine.SLOT_CHIP).getItem();
+        if (chip == ItemInit.GOLD_COMPUTER_CHIP.get()) {
+            return BASE_SYNTHESIS_DRAW_FE + GOLD_CHIP_EXTRA_DRAW_FE;
+        }
+        if (chip == ItemInit.IRON_COMPUTER_CHIP.get()) {
+            return BASE_SYNTHESIS_DRAW_FE + IRON_CHIP_EXTRA_DRAW_FE;
+        }
+        return BASE_SYNTHESIS_DRAW_FE;
+    }
+
+    /** Returns the Edit tab's data: the species and genes of the next synthesis. */
+    public DinoData getDinoData() {
+        return this.dinoData;
+    }
+
+    /**
+     * Sets the Edit tab's data; the server sends it to the clients that see the Sequencer.
+     *
+     * @param dinoData the new data; the block entity keeps this object
+     */
+    public void setDinoData(DinoData dinoData) {
+        this.dinoData = dinoData;
+        markSyncDirty();
+        setChanged();
+    }
+
+    /** Returns true while synthesis is switched on. On the client, the last synced value. */
+    public boolean isSynthesizing() {
+        return this.synthesizing;
+    }
+
+    /**
+     * Returns true when Begin may switch synthesis on: an empty test tube and enough of each
+     * level are there, and the buffer holds more than one tick of the synthesis draw (the rule of
+     * the Sequencer before the framework).
+     */
+    public boolean canSynth() {
+        return hasSynthesisInputs()
+                && getEnergyStorage().getEnergy() > calculateEnergyConsumption();
+    }
+
+    /**
+     * Begin: switches synthesis on when it is off and {@link #canSynth} holds, and off when it is
+     * on. When {@code canSynth} does not hold, it switches synthesis off and sets the synthesis
+     * progress back to 0, as the Sequencer before the framework did. A run that stops in any other
+     * way keeps its progress, as every framework task does.
+     */
+    public void toggleSynth() {
+        boolean canStart = canSynth();
+        boolean on = canStart && !this.synthesizing;
+        if (on != this.synthesizing) {
+            this.synthesizing = on;
+            markSyncDirty();
+        }
+        if (!canStart
+                && tasks().get(SequencerMachine.SYNTHESIS_TASK) instanceof SynthesisTask synthesis) {
+            synthesis.restartRun();
+        }
+        setChanged();
+    }
+
+    /**
+     * Returns the values that the old screen reads, at the {@code DATA_} indices of this class:
+     * the server reads them now at each read. The menu sends them to its client.
+     *
+     * @return the data; game-thread only
+     */
+    public ContainerData sequencerData() {
+        return this.sequencerData;
+    }
+
+    /**
+     * Returns true when an empty test tube ({@link SequencerMachine#isEmptyTube}: no DNA or
+     * synthesis data) and enough of each level for one run are there.
+     */
+    boolean hasSynthesisInputs() {
+        return SequencerMachine.isEmptyTube(getItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT))
+                && this.waterLevel >= SYNTH_WATER_COST
+                && this.boneMatterLevel >= SYNTH_RESOURCE_COST
+                && this.sugarLevel >= SYNTH_RESOURCE_COST
+                && this.plantMatterLevel >= SYNTH_RESOURCE_COST;
+    }
+
+    /**
+     * Returns the synthesis run time: the chip's synthesis time (D139: iron 7, gold 4, diamond 2
+     * minutes), or 10 minutes with no chip; at least 1 tick, because a run takes at least one.
+     */
+    int synthesisRunTicks() {
+        ItemStack chip = getItem(SequencerMachine.SLOT_CHIP);
+        int ticks = chip.getItem() instanceof ComputerChipItem item
+                ? item.getMaxSynthTime()
+                : SynthesisTask.BASE_RUN_TIME_TICKS;
+        return Math.max(1, ticks);
+    }
+
+    /**
+     * Ends one synthesis run: the levels pay its cost, a new test tube with the Edit data goes to
+     * the output slot (in place of what is there, the rule before the framework), the empty tube
+     * input loses one tube and synthesis switches off. Does nothing when the rules no longer
+     * hold.
+     */
+    void finishSynthesis() {
+        if (!this.synthesizing || !hasSynthesisInputs()) {
+            return;
+        }
+        this.waterLevel -= SYNTH_WATER_COST;
+        this.boneMatterLevel -= SYNTH_RESOURCE_COST;
+        this.sugarLevel -= SYNTH_RESOURCE_COST;
+        this.plantMatterLevel -= SYNTH_RESOURCE_COST;
+        this.synthesizing = false;
+        markSyncDirty();
+        ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+        this.dinoData.saveTo(tube);
+        setItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, tube);
+        removeItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT, 1);
+    }
+
+    /** Returns the water limit: the tank's synthesis water, else 1,000 mB. */
+    private int maxWaterLevel() {
+        return getItem(SequencerMachine.SLOT_TANK).getItem() instanceof TankItem tank
+                ? tank.getSynthFluid()
+                : DEFAULT_MAX_WATER_LEVEL;
+    }
+
+    /** Returns the limit of bone matter, sugar and plant matter: the tank's, else 16. */
+    private int maxPlantMatterLevel() {
+        return getItem(SequencerMachine.SLOT_TANK).getItem() instanceof TankItem tank
+                ? tank.getSynthPlant()
+                : DEFAULT_MAX_PLANT_MATTER_LEVEL;
+    }
+
+    /** Returns the drive's sequencing time in ticks; 0 with no drive. */
+    private int driveTicks() {
+        return getItem(SequencerMachine.SLOT_STORAGE).getItem() instanceof DiskStorageItem drive
+                ? drive.getProcessingTime()
+                : 0;
+    }
+
+    /**
+     * Takes the ingredients in, then marks the block entity changed as the framework does. Every
+     * slot change ends here, so the levels take what their slots hold at once.
+     */
+    @Override
+    public void setChanged() {
+        if (this.level != null && !this.level.isClientSide()) {
+            takeIngredients();
+        }
+        super.setChanged();
+    }
+
+    /**
+     * Fills the levels from the ingredient slots: one water bucket while 1,000 mB fit (the bucket
+     * stays as an empty one), and as many bone matter, sugar and plant matter items as fit. It
+     * changes the stacks in place; the caller marks the change.
+     */
+    private void takeIngredients() {
+        NonNullList<ItemStack> items = getItems();
+        if (items.get(SequencerMachine.SLOT_WATER).is(Items.WATER_BUCKET)
+                && this.waterLevel <= maxWaterLevel() - WATER_PER_BUCKET) {
+            this.waterLevel += WATER_PER_BUCKET;
+            items.set(SequencerMachine.SLOT_WATER, new ItemStack(Items.BUCKET));
+        }
+        int limit = maxPlantMatterLevel();
+        this.boneMatterLevel = take(items.get(SequencerMachine.SLOT_BONE_MATTER),
+                TagInit.BONE_MATTER, this.boneMatterLevel, limit);
+        this.sugarLevel = take(items.get(SequencerMachine.SLOT_SUGAR), TagInit.SUGAR,
+                this.sugarLevel, limit);
+        this.plantMatterLevel = take(items.get(SequencerMachine.SLOT_PLANT_MATTER),
+                TagInit.PLANT_MATTER, this.plantMatterLevel, limit);
+    }
+
+    /** Moves as many items of the tag from the stack into a level as fit under the limit. */
+    private static int take(ItemStack stack, TagKey<Item> tag, int level, int limit) {
+        if (level >= limit || !stack.is(tag)) {
+            return level;
+        }
+        int taken = Math.min(stack.getCount(), limit - level);
+        stack.shrink(taken);
+        return level + taken;
+    }
+
+    /** Adds the Edit data and the synthesis switch, which the screen reads, to the sync data. */
+    @Override
+    protected void writeSync(ValueOutput output) {
+        super.writeSync(output);
+        output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
+        output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+    }
+
+    /** Reads the Edit data and the synthesis switch from the sync data. */
+    @Override
+    protected void readSync(ValueInput input) {
+        super.readSync(input);
+        this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
+        this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+    }
+
+    /** Writes the four levels, the Edit data and the synthesis switch. */
+    @Override
+    protected void saveMachine(ValueOutput output) {
+        output.putInt(WATER_LEVEL_TAG, this.waterLevel);
+        output.putInt(BONE_MATTER_LEVEL_TAG, this.boneMatterLevel);
+        output.putInt(SUGAR_LEVEL_TAG, this.sugarLevel);
+        output.putInt(PLANT_MATTER_LEVEL_TAG, this.plantMatterLevel);
+        output.store(DINO_DATA_TAG, DinoData.CODEC, this.dinoData);
+        output.putBoolean(SYNTHESIZING_TAG, this.synthesizing);
+        if (this.oldSequencer) {
+            output.putBoolean(OLD_SEQUENCER_TAG, true);
+        }
+    }
+
+    /**
+     * Reads what {@link #saveMachine} wrote; a value that is missing reads as 0 or empty. A save
+     * with the old Sequencer's key marks this block entity for removal at its first tick
+     * ({@link #beforePartCellCheck}).
+     */
+    @Override
+    protected void loadMachine(ValueInput input) {
+        this.waterLevel = input.getIntOr(WATER_LEVEL_TAG, 0);
+        this.boneMatterLevel = input.getIntOr(BONE_MATTER_LEVEL_TAG, 0);
+        this.sugarLevel = input.getIntOr(SUGAR_LEVEL_TAG, 0);
+        this.plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
+        this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
+        this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
+        this.oldSequencer = input.read(OLD_SEQUENCER_TAG, Codec.BOOL).isPresent();
+    }
+
+    /**
+     * Removes a Sequencer of before the framework, from a world saved before F1.4, with no drop;
+     * decision 3 accepts the loss of its contents. The old Sequencer had eight cells in a 2×2×2
+     * shape, and only its core cell had a block entity; each old cell loads as a Sequencer master
+     * block with the base only. So this removes each {@code sequencer} block with no block entity
+     * one block or less to the side of the core, on the core's layer or the one above, then the
+     * core. A Sequencer of the framework is never one of them: its master always has a block
+     * entity and its other cells are part blocks. The first pass updates no neighbour, as
+     * {@code MachineBlock} removes part cells; the second sends the neighbour and shape updates.
+     */
+    @Override
+    protected void beforePartCellCheck(ServerLevel level) {
+        if (!this.oldSequencer) {
+            return;
+        }
+        Block sequencer = getBlockState().getBlock();
+        BlockPos core = getBlockPos();
+        List<BlockPos> cells = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(core.offset(-1, 0, -1), core.offset(1, 1, 1))) {
+            if (!pos.equals(core) && level.isLoaded(pos) && level.getBlockState(pos).is(sequencer)
+                    && level.getChunkAt(pos).getBlockEntity(pos, EntityCreationType.CHECK) == null) {
+                cells.add(pos.immutable());
             }
         }
-    };
+        cells.add(core);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : cells) {
+            level.setBlock(pos, air, OLD_CELL_REMOVAL_FLAGS);
+        }
+        for (BlockPos pos : cells) {
+            level.updateNeighborsAt(pos, sequencer);
+            air.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+        }
+    }
 
-    protected final ContainerData dataAccess = new ContainerData() {
+    /**
+     * Sequencing with the rules of the Sequencer before the framework: a drive, a sample with
+     * DNA data whose drive entry is below 100 %, and a leftover slot that is empty, holds the
+     * sample's item, or holds fewer than 64 items. The run time is the drive's time. F1.4 Task 4
+     * replaces this task with {@code SequenceTask}.
+     */
+    private final class SequencingTask extends MachineTask {
+        SequencingTask() {
+            super(SequencerMachine.SEQUENCE_TASK_KEY);
+        }
+
+        /** Returns the Hard Drive's time ({@code sequencer.drive_seconds.hard_drive}). */
         @Override
-        public int get(int slot) {
-            return switch (slot) {
-                case DATA_SEQUENCING_TIME -> Mth.floor(SequencerBlockEntity.this.sequencingTime);
-                case DATA_TOTAL_SEQUENCING_TIME -> SequencerBlockEntity.this.getTotalSequencingTime();
+        protected int baseRunTimeTicks() {
+            return SequenceRun.runTicks(NublarConfig.sequencerDriveSeconds(HARD_DRIVE_KEY));
+        }
+
+        /** Returns the drive's time, or the Hard Drive's time with no drive. */
+        @Override
+        protected int runTimeTicks() {
+            int ticks = driveTicks();
+            return ticks > 0 ? ticks : baseRunTimeTicks();
+        }
+
+        @Override
+        protected boolean canRun() {
+            ItemStack drive = getItem(SequencerMachine.SLOT_STORAGE);
+            ItemStack input = getItem(SequencerMachine.SLOT_DNA_INPUT);
+            if (!(drive.getItem() instanceof DiskStorageItem) || input.isEmpty()
+                    || !DNADataItem.hasSampleData(input)) {
+                return false;
+            }
+            ItemStack leftover = getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+            boolean leftoverWaits = !leftover.isEmpty() && !leftover.is(input.getItem())
+                    && leftover.getCount() >= VIAL_OUTPUT_STACK_LIMIT;
+            String id = DNAData.fromStack(input).getStorageName();
+            return !leftoverWaits
+                    && DriveData.fromStack(drive).percentHundredths(id) < DriveData.FULL_HUNDREDTHS;
+        }
+
+        /**
+         * Puts the sample on the drive, the sample's empty item in the leftover slot and takes the
+         * sample; does nothing when the rules no longer hold.
+         */
+        @Override
+        protected void finish() {
+            if (!canRun()) {
+                return;
+            }
+            ItemStack drive = getItem(SequencerMachine.SLOT_STORAGE);
+            ItemStack input = getItem(SequencerMachine.SLOT_DNA_INPUT);
+            // The drive component is immutable: a new value goes onto the stack in the slot.
+            DriveData.fromStack(drive).withSample(DNAData.fromStack(input)).saveTo(drive);
+            ItemStack leftover = getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+            if (leftover.isEmpty()) {
+                setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, new ItemStack(input.getItem()));
+            } else {
+                leftover.grow(1);
+            }
+            removeItem(SequencerMachine.SLOT_DNA_INPUT, 1);
+        }
+    }
+
+    /**
+     * The server's data of the old screen: it reads the values at each read, so an open menu
+     * sends a value only when it changes. It ignores a write; the client menu keeps its own copy.
+     */
+    private final class SequencerData implements ContainerData {
+        @Override
+        public int get(int index) {
+            return switch (index) {
+                case DATA_SEQUENCING_TIME ->
+                        tasks().get(SequencerMachine.SEQUENCE_TASK).progressTicks();
+                case DATA_TOTAL_SEQUENCING_TIME -> driveTicks();
                 case DATA_WATER_LEVEL -> SequencerBlockEntity.this.waterLevel;
                 case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel;
                 case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel;
                 case DATA_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.plantMatterLevel;
-                case DATA_SYNTH_TIME -> SequencerBlockEntity.this.synthTime;
-                case DATA_MAX_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.getMaxPlantMatterLevel();
-                case DATA_MAX_WATER_LEVEL -> SequencerBlockEntity.this.getMaxWaterLevel();
-                case DATA_MAX_SYNTH_TIME -> SequencerBlockEntity.this.getMaxSynthTime();
+                case DATA_SYNTH_TIME -> tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks();
+                case DATA_MAX_PLANT_MATTER_LEVEL -> maxPlantMatterLevel();
+                case DATA_MAX_WATER_LEVEL -> maxWaterLevel();
+                case DATA_MAX_SYNTH_TIME -> synthesisRunTicks();
                 default -> 0;
             };
         }
 
         @Override
-        public void set(int slot, int value) {
-            switch (slot) {
-                case DATA_SEQUENCING_TIME -> SequencerBlockEntity.this.sequencingTime = value;
-                case DATA_WATER_LEVEL -> SequencerBlockEntity.this.waterLevel = value;
-                case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel = value;
-                case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel = value;
-                case DATA_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.plantMatterLevel = value;
-                case DATA_SYNTH_TIME -> SequencerBlockEntity.this.synthTime = value;
-            }
+        public void set(int index, int value) {
+            // The values are the Sequencer's own; only the client menu stores what it is sent.
         }
 
         @Override
         public int getCount() {
             return DATA_COUNT;
         }
-    };
-
-    public SequencerBlockEntity(BlockPos pos, BlockState state) {
-        super(BlockInit.SEQUENCER_BLOCK_ENTITY.get(), pos, state);
-    }
-
-    public DinoData getDinoData() {
-        return dinoData;
-    }
-
-    public void setDinoData(DinoData dinoData) {
-        this.dinoData = dinoData;
-        updateBlock();
-    }
-
-    public int getMaxSynthTime() {
-        return computerChip.isEmpty()
-                ? DEFAULT_MAX_SYNTH_TIME_TICKS
-                : ((ComputerChipItem) computerChip.getItem()).getMaxSynthTime();
-    }
-
-    public int getMaxWaterLevel() {
-        return tank.isEmpty() ? DEFAULT_MAX_WATER_LEVEL : ((TankItem) tank.getItem()).getSynthFluid();
-    }
-
-    public int getMaxPlantMatterLevel() {
-        return tank.isEmpty()
-                ? DEFAULT_MAX_PLANT_MATTER_LEVEL
-                : ((TankItem) tank.getItem()).getSynthPlant();
-    }
-
-    private int getTotalSequencingTime() {
-        return storage.isEmpty() ? 0 : ((DiskStorageItem) storage.getItem()).getProcessingTime();
-    }
-
-    public boolean isHasComputer() {
-        return hasComputer;
-    }
-
-    public void setHasComputer(boolean hasComputer) {
-        this.hasComputer = hasComputer;
-        updateBlock();
-    }
-
-    public boolean isHasDoor() {
-        return hasDoor;
-    }
-
-    public void setHasDoor(boolean hasDoor) {
-        this.hasDoor = hasDoor;
-        updateBlock();
-    }
-
-    public boolean isHasScreen() {
-        return hasScreen;
-    }
-
-    public void setHasScreen(boolean hasScreen) {
-        this.hasScreen = hasScreen;
-        updateBlock();
-    }
-
-    public boolean isSynthesizing() {
-        return isSynthesizing;
-    }
-
-    public void tick(Level world, BlockPos pos, BlockState state, SequencerBlockEntity blockEntity) {
-        if (!world.isClientSide()) {
-            boolean shouldUpdate = false;
-            shouldUpdate |= tickSequencing();
-            shouldUpdate |= intakeWater();
-            shouldUpdate |= intakeBoneMatter();
-            shouldUpdate |= intakeSugar();
-            shouldUpdate |= intakePlantMatter();
-            shouldUpdate |= tickSynthesis();
-            if (shouldUpdate) {
-                updateBlock();
-            }
-        }
-    }
-
-    /**
-     * Sequences the DNA vial in the input slot into the storage drive, one tick of progress at a
-     * time, and ejects an empty vial when a sample completes.
-     */
-    private boolean tickSequencing() {
-        if (!storage.isEmpty() && !dnaInput.isEmpty() && DNADataItem.hasSampleData(dnaInput)
-                && ((emptyVialOutput.isEmpty() || emptyVialOutput.is(dnaInput.getItem()))
-                        || emptyVialOutput.getCount() < VIAL_OUTPUT_STACK_LIMIT)) {
-            double currentPercent = 0;
-            DNAData dnaData = DNAData.fromStack(dnaInput);
-            String storageName = dnaData.getStorageName();
-            // read only: component values are shared between stack copies
-            DiskStorage drive = DiskStorage.fromStack(storage);
-            DNAData storedDna = drive.get(storageName);
-            if (storedDna != null) {
-                currentPercent = storedDna.getDnaPercentage();
-            }
-            if (currentPercent < 1) {
-                sequencingTime++;
-                if (sequencingTime >= getTotalSequencingTime()) {
-                    if (emptyVialOutput.isEmpty()) {
-                        emptyVialOutput = new ItemStack(dnaInput.getItem());
-                    } else {
-                        emptyVialOutput.grow(1);
-                    }
-                    if (storedDna != null) {
-                        DNAData combinedDna = DNAData.combineDNA(storedDna, dnaData);
-                        drive.with(storageName, combinedDna).saveTo(storage);
-                    } else {
-                        drive.with(storageName, dnaData).saveTo(storage);
-                    }
-
-                    dnaInput.shrink(1);
-                    sequencingTime = 0;
-                }
-            }
-            return true;
-        } else if (sequencingTime != 0) {
-            sequencingTime = 0;
-            return true;
-        }
-        return false;
-    }
-
-    private boolean intakeWater() {
-        if (water.is(Items.WATER_BUCKET) && waterLevel <= getMaxWaterLevel() - WATER_PER_BUCKET) {
-            waterLevel += WATER_PER_BUCKET;
-            water = new ItemStack(Items.BUCKET);
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Accepts any item in the {@code projectnublar:bone_matter} tag.
-     *
-     * <p>TODO(BUG): {@code SequencerMenu}'s slot filter only accepts {@code Items.BONE_MEAL}, so
-     * other tagged items can be piped in but not inserted through the GUI. Also note the cap is
-     * {@code getMaxPlantMatterLevel()}, not a dedicated bone-matter cap (same below for sugar).
-     */
-    private boolean intakeBoneMatter() {
-        if (boneMatter.is(TagInit.BONE_MATTER) && boneMatterLevel < getMaxPlantMatterLevel()) {
-            boneMatterLevel++;
-            boneMatter.shrink(1);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean intakeSugar() {
-        if (sugar.is(TagInit.SUGAR) && sugarLevel < getMaxPlantMatterLevel()) {
-            sugarLevel++;
-            sugar.shrink(1);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean intakePlantMatter() {
-        if (plantMatter.is(TagInit.PLANT_MATTER) && plantMatterLevel < getMaxPlantMatterLevel()) {
-            plantMatterLevel++;
-            plantMatter.shrink(1);
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Advances synthesis while toggled on and resourced; on completion produces the DNA test tube
-     * and consumes resources.
-     *
-     * <p>TODO(BUG): completion uses {@code synthTime > getMaxSynthTime()} (strict), so synthesis
-     * runs one tick longer than the displayed maximum.
-     */
-    private boolean tickSynthesis() {
-        if (isSynthesizing && canSynth()) {
-            synthTime++;
-            // TODO(BUG): 1.20.1 simulated the extract (simulate=true), so machines never use energy; fixing it is a machine-package change.
-            if (synthTime > getMaxSynthTime()) {
-                synthTime = 0;
-                dnaTestTubeOutput = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
-                dinoData.saveTo(dnaTestTubeOutput);
-                waterLevel -= SYNTH_WATER_COST;
-                boneMatterLevel -= SYNTH_RESOURCE_COST;
-                sugarLevel -= SYNTH_RESOURCE_COST;
-                plantMatterLevel -= SYNTH_RESOURCE_COST;
-                emptyTubeInput.shrink(1);
-                isSynthesizing = false;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    public int calculateEnergyConsumption() {
-        int consumption = BASE_ENERGY_CONSUMPTION;
-        if (computerChip.getItem() == ItemInit.GOLD_COMPUTER_CHIP.get()) {
-            consumption += GOLD_CHIP_EXTRA_ENERGY;
-        }
-        if (computerChip.getItem() == ItemInit.IRON_COMPUTER_CHIP.get()) {
-            consumption += IRON_CHIP_EXTRA_ENERGY;
-        }
-        return consumption;
-    }
-
-    @Override
-    public EnergyStorage getEnergyStorage() {
-        return energyStorage;
-    }
-
-    @Override
-    protected void saveData(ValueOutput output) {
-        SaveVersion.write(output);
-        output.store(STORAGE_TAG, ItemStack.OPTIONAL_CODEC, storage);
-        output.store(DNA_INPUT_TAG, ItemStack.OPTIONAL_CODEC, dnaInput);
-        output.store(EMPTY_VIAL_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, emptyVialOutput);
-        output.store(WATER_TAG, ItemStack.OPTIONAL_CODEC, water);
-        output.store(BONE_MATTER_TAG, ItemStack.OPTIONAL_CODEC, boneMatter);
-        output.store(SUGAR_TAG, ItemStack.OPTIONAL_CODEC, sugar);
-        output.store(PLANT_MATTER_TAG, ItemStack.OPTIONAL_CODEC, plantMatter);
-        output.store(EMPTY_TUBE_INPUT_TAG, ItemStack.OPTIONAL_CODEC, emptyTubeInput);
-        output.store(DNA_TEST_TUBE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC, dnaTestTubeOutput);
-        output.putFloat(SEQUENCING_TIME_TAG, sequencingTime);
-        output.putBoolean(HAS_COMPUTER_TAG, hasComputer);
-        output.putBoolean(HAS_DOOR_TAG, hasDoor);
-        output.putBoolean(HAS_SCREEN_TAG, hasScreen);
-        output.putInt(WATER_LEVEL_TAG, waterLevel);
-        output.putInt(BONE_MATTER_LEVEL_TAG, boneMatterLevel);
-        output.putInt(SUGAR_LEVEL_TAG, sugarLevel);
-        output.putInt(PLANT_MATTER_LEVEL_TAG, plantMatterLevel);
-        output.store(DINO_DATA_TAG, DinoData.CODEC, dinoData);
-        output.putBoolean(IS_SYNTHESIZING_TAG, isSynthesizing);
-        output.putInt(SYNTH_TIME_TAG, synthTime);
-        output.store(COMPUTER_CHIP_TAG, ItemStack.OPTIONAL_CODEC, computerChip);
-        output.store(TANK_TAG, ItemStack.OPTIONAL_CODEC, tank);
-    }
-
-    @Override
-    protected void loadData(ValueInput input) {
-        storage = input.read(STORAGE_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        dnaInput = input.read(DNA_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        emptyVialOutput = input.read(EMPTY_VIAL_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        water = input.read(WATER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        boneMatter = input.read(BONE_MATTER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        sugar = input.read(SUGAR_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        plantMatter = input.read(PLANT_MATTER_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        emptyTubeInput = input.read(EMPTY_TUBE_INPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        dnaTestTubeOutput = input.read(DNA_TEST_TUBE_OUTPUT_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        sequencingTime = input.getFloatOr(SEQUENCING_TIME_TAG, 0F);
-        hasComputer = input.getBooleanOr(HAS_COMPUTER_TAG, false);
-        hasDoor = input.getBooleanOr(HAS_DOOR_TAG, false);
-        hasScreen = input.getBooleanOr(HAS_SCREEN_TAG, false);
-        waterLevel = input.getIntOr(WATER_LEVEL_TAG, 0);
-        boneMatterLevel = input.getIntOr(BONE_MATTER_LEVEL_TAG, 0);
-        sugarLevel = input.getIntOr(SUGAR_LEVEL_TAG, 0);
-        plantMatterLevel = input.getIntOr(PLANT_MATTER_LEVEL_TAG, 0);
-        dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
-        isSynthesizing = input.getBooleanOr(IS_SYNTHESIZING_TAG, false);
-        synthTime = input.getIntOr(SYNTH_TIME_TAG, 0);
-        computerChip = input.read(COMPUTER_CHIP_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-        tank = input.read(TANK_TAG, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
-    }
-
-    @Override
-    protected Component getDefaultName() {
-        return Component.translatable("container.projectnublar.sequencer")
-                .withStyle(ChatFormatting.WHITE);
-    }
-
-    @Override
-    protected AbstractContainerMenu createMenu(int containerId, Inventory inventory) {
-        return new SequencerMenu(containerId, inventory, null, this, dataAccess, worldPosition);
-    }
-
-    // TODO(BUG): reports 3 while slots 0–8 are used; SequencerMenu works around this with its own
-    // slot handling, so the value is load-bearing and must not be "fixed".
-    @Override
-    public int getContainerSize() {
-        return 3;
-    }
-
-    // TODO(BUG): always reports non-empty regardless of contents.
-    @Override
-    public boolean isEmpty() {
-        return false;
-    }
-
-    @Override
-    public ItemStack getItem(int slot) {
-        return switch (slot) {
-            case SLOT_STORAGE -> storage;
-            case SLOT_DNA_INPUT -> dnaInput;
-            case SLOT_EMPTY_VIAL_OUTPUT -> emptyVialOutput;
-            case SLOT_WATER -> water;
-            case SLOT_BONE_MATTER -> boneMatter;
-            case SLOT_SUGAR -> sugar;
-            case SLOT_PLANT_MATTER -> plantMatter;
-            case SLOT_EMPTY_TUBE_INPUT -> emptyTubeInput;
-            case SLOT_DNA_TEST_TUBE_OUTPUT -> dnaTestTubeOutput;
-            default -> ItemStack.EMPTY;
-        };
-    }
-
-    @Override
-    public ItemStack removeItem(int slot, int count) {
-        return switch (slot) {
-            case SLOT_STORAGE -> removeFromSlot(storage, stack -> storage = stack, count);
-            case SLOT_DNA_INPUT -> removeFromSlot(dnaInput, stack -> dnaInput = stack, count);
-            case SLOT_EMPTY_VIAL_OUTPUT ->
-                    removeFromSlot(emptyVialOutput, stack -> emptyVialOutput = stack, count);
-            case SLOT_WATER -> removeFromSlot(water, stack -> water = stack, count);
-            case SLOT_BONE_MATTER -> removeFromSlot(boneMatter, stack -> boneMatter = stack, count);
-            case SLOT_SUGAR -> removeFromSlot(sugar, stack -> sugar = stack, count);
-            case SLOT_PLANT_MATTER -> removeFromSlot(plantMatter, stack -> plantMatter = stack, count);
-            case SLOT_EMPTY_TUBE_INPUT ->
-                    removeFromSlot(emptyTubeInput, stack -> emptyTubeInput = stack, count);
-            case SLOT_DNA_TEST_TUBE_OUTPUT ->
-                    removeFromSlot(dnaTestTubeOutput, stack -> dnaTestTubeOutput = stack, count);
-            default -> ItemStack.EMPTY;
-        };
-    }
-
-    /**
-     * Shared body of the nine formerly copy-pasted {@code removeItem} branches; the per-slot
-     * logic was byte-identical apart from the field being mutated.
-     */
-    private static ItemStack removeFromSlot(ItemStack current, Consumer<ItemStack> setter, int count) {
-        if (!current.isEmpty()) {
-            if (current.getCount() <= count) {
-                setter.accept(ItemStack.EMPTY);
-                return current;
-            }
-            ItemStack split = current.split(count);
-            if (current.isEmpty()) {
-                setter.accept(ItemStack.EMPTY);
-            }
-            return split;
-        }
-        return ItemStack.EMPTY;
-    }
-
-    // TODO(BUG): always returns EMPTY, so the slot contents are lost instead of returned when the
-    // container is cleared through this path.
-    @Override
-    public ItemStack removeItemNoUpdate(int slot) {
-        return ItemStack.EMPTY;
-    }
-
-    @Override
-    public void setItem(int slot, ItemStack itemStack) {
-        switch (slot) {
-            case SLOT_STORAGE -> {
-                storage = itemStack;
-                sequencingTime = 0;
-            }
-            case SLOT_DNA_INPUT -> {
-                if (!ItemStack.isSameItemSameComponents(dnaInput, itemStack)) {
-                    sequencingTime = 0;
-                }
-                dnaInput = itemStack;
-            }
-            case SLOT_EMPTY_VIAL_OUTPUT -> emptyVialOutput = itemStack;
-            case SLOT_WATER -> water = itemStack;
-            case SLOT_BONE_MATTER -> boneMatter = itemStack;
-            case SLOT_SUGAR -> sugar = itemStack;
-            case SLOT_PLANT_MATTER -> plantMatter = itemStack;
-            case SLOT_EMPTY_TUBE_INPUT -> emptyTubeInput = itemStack;
-            case SLOT_DNA_TEST_TUBE_OUTPUT -> dnaTestTubeOutput = itemStack;
-        }
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return true;
-    }
-
-    /** Note: only clears the first three slots, matching the original behavior. */
-    @Override
-    public void clearContent() {
-        storage = ItemStack.EMPTY;
-        dnaInput = ItemStack.EMPTY;
-        emptyVialOutput = ItemStack.EMPTY;
-    }
-
-    /** Drops the machine parts after the inventory (26.2 drops the inventory), as 1.20.1 did. */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
-        if (this.level != null) {
-            Containers.dropContents(this.level, pos, this.getMachineParts());
-        }
-    }
-
-    @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return cache;
-    }
-
-    public boolean canSynth() {
-        return !emptyTubeInput.isEmpty()
-                && plantMatterLevel >= SYNTH_RESOURCE_COST
-                && sugarLevel >= SYNTH_RESOURCE_COST
-                && boneMatterLevel >= SYNTH_RESOURCE_COST
-                && waterLevel >= SYNTH_WATER_COST
-                && getEnergyStorage().getEnergy() > calculateEnergyConsumption();
-    }
-
-    public void toggleSynth() {
-        if (canSynth()) {
-            isSynthesizing = !isSynthesizing;
-        } else {
-            isSynthesizing = false;
-            synthTime = 0;
-        }
-        updateBlock();
-    }
-
-    @Override
-    public NonNullList<ItemStack> getMachineParts() {
-        NonNullList<ItemStack> parts = NonNullList.of(
-                ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, computerChip, tank);
-        if (hasComputer) {
-            parts.set(0, new ItemStack(ItemInit.SEQUENCER_COMPUTER.get()));
-        }
-        if (hasDoor) {
-            parts.set(1, new ItemStack(ItemInit.SEQUENCER_DOOR.get()));
-        }
-        if (hasScreen) {
-            parts.set(2, new ItemStack(ItemInit.SEQUENCER_SCREEN.get()));
-        }
-        return parts;
-    }
-
-    public void setChip(ItemStack chipItem) {
-        computerChip = chipItem;
-        updateBlock();
-    }
-
-    public void setTank(ItemStack tankItem) {
-        tank = tankItem;
-        updateBlock();
     }
 }

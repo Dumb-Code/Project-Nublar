@@ -5,6 +5,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
@@ -42,9 +43,10 @@ import net.neoforged.fml.config.ModConfig;
 /**
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
- * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe and
- * species sync, the wire-spool repair and the power network tick, plus the Fabric-only Team Reborn
- * Energy switch. The client entry point is {@code ProjectNublarClientFabric}.
+ * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe,
+ * species and animal card sync, the wire-spool repair and the power network tick, plus the
+ * Fabric-only Team Reborn Energy switch. The client entry point is
+ * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
 
@@ -90,8 +92,10 @@ public class ProjectNublarFabric implements ModInitializer {
         // Fabric API syncs recipes by serializer, so only Nublar's crafting recipes travel to clients.
         RecipeSynchronization.synchronizeRecipeSerializer(RecipeInit.UNINCUBATED_EGG.get());
         // Fires on the server thread for a joining player and, after /reload, once per player.
-        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) ->
-                Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload()));
+        ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
+            Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload());
+            Services.NETWORK.sendToPlayer(player, AnimalCardReloadListener.syncPayload());
+        });
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))
                         // FAIL stops the click and, like NeoForge's cancelled event (PASS), consumes nothing and swings nothing.

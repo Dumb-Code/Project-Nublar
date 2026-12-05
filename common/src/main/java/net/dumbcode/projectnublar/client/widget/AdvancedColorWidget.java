@@ -44,11 +44,11 @@ public class AdvancedColorWidget extends ParentWidget<SequencerScreen> implement
         this.colorWidget = new FilteredSelectionWidget<>(this.getX(), this.getY(), this.getWidth(), Component.empty(), (selection) -> {
             currentLayer = entries.indexOf(selection);
             colorWheelWidget.setFromRBG(parent.dinoData.getLayerColors().get(currentLayer));
-            this.parent.getMenu().sendUpdate(parent.dinoData);
+            this.parent.sendUpdate(parent.dinoData);
         });
         colorWheelWidget = new DinoColorPickerWidget<>(this,this.getX(), this.getY() + 20, 80, 80, Component.empty(), (color) -> {
             parent.dinoData.getLayerColors().set(currentLayer, color);
-            this.parent.getMenu().sendUpdate(parent.dinoData);
+            this.parent.sendUpdate(parent.dinoData);
 
         });
         this.addRenderableWidget(colorWidget);

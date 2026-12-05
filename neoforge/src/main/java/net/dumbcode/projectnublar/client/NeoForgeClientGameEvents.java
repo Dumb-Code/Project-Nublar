@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
@@ -24,9 +25,9 @@ import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 /**
  * NeoForge client events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}): the recipes that the
  * server sends fill {@link ClientRecipeStore}, and the logout clears that store and forgets the
- * server's breeding switch and species projection. FML loads this class on the physical client
- * only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks the bus from
- * the event type, and every event here is a game-bus event.
+ * server's breeding switch, species projection and animal cards. FML loads this class on the
+ * physical client only ({@code value = Dist.CLIENT}). The annotation has no bus element: FML picks
+ * the bus from the event type, and every event here is a game-bus event.
  *
  * <p>Only client game-bus events go here; client mod-bus events go in {@code NeoForgeClientEvents}.
  */
@@ -57,8 +58,9 @@ public final class NeoForgeClientGameEvents {
     }
 
     /**
-     * Forgets the breeding switch and the species projection that the server sent when the
-     * client leaves the world or server, so the next world loads its data with its own values.
+     * Forgets the breeding switch, the species projection and the animal cards that the server
+     * sent when the client leaves the world or server, so the next world loads its data with its
+     * own values.
      *
      * @param event the logging-out event of the client player
      */
@@ -66,6 +68,7 @@ public final class NeoForgeClientGameEvents {
     public static void clearSpeciesSync(ClientPlayerNetworkEvent.LoggingOut event) {
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
+        AnimalCard.clearSynced();
     }
 
     /**

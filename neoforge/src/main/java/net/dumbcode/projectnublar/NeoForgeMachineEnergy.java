@@ -16,7 +16,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * NeoForge energy at every block of a machine, so a cable from another mod connects at any face
- * of the Sequencer, Egg Printer and Incubator.
+ * of the Egg Printer and Incubator. A framework machine, such as the Processor or the Sequencer,
+ * needs no entry here: each of its cells has a block entity that hands out the master's storage.
  *
  * <p>Each machine fills several block spaces, and only the core space (rows, columns and depth all
  * 0) has the block entity that stores the energy. Balm answers {@code Capabilities.Energy.BLOCK}
@@ -29,14 +30,13 @@ import org.jetbrains.annotations.Nullable;
 public final class NeoForgeMachineEnergy {
 
     /**
-     * Registers the core lookup for the four machine blocks.
+     * Registers the core lookup for the two machine blocks.
      *
      * @param event the capability registration event
      */
     @SubscribeEvent
     public static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlock(Capabilities.Energy.BLOCK, NeoForgeMachineEnergy::coreEnergy,
-                BlockInit.SEQUENCER.get(),
                 BlockInit.EGG_PRINTER.get(),
                 BlockInit.INCUBATOR.get());
     }

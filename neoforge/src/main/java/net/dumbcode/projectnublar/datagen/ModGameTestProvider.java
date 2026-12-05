@@ -194,6 +194,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("thefossilitemstabholdseveryfossilinfourqualities", 20),
             fossilTest("afossilnamesqualityspeciesandpiece", 20),
             fossilTest("serverpublishessixfossilspecies", 20),
+            // The animal card data (F1.4 Task 11): reads the loaded cards, so the default batch.
+            new TestEntry("theserverholdsacardforashippedfile", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
             fossilTest("aveinholdsonespecies", 20),
@@ -225,6 +228,27 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("anunmodifiableslotconsumesbothpouchclicks", 20),
             machineTest("sequencersynthstartswithgeneratoroncore", 200),
             machineTest("sequencercorereceivesenergy", 200),
+            // The Sequencer on the machine framework (F1.4 Task 3).
+            machineTest("asurvivalplayerbuildsitinthevideoorder", 20),
+            machineTest("themonitorisrefusedbeforethecomputer", 20),
+            machineTest("abrokensequencerdropseveryitemanditsparts", 20),
+            machineTest("ahalfbuiltsequencerrefusesitemsandenergy", 40),
+            machineTest("theupdatetagroundtrips", 40),
+            machineTest("thecreativeitemplacesafullsequencer", 20),
+            machineTest("ageneratoronanycellfillsthesequencer", 40),
+            machineTest("synthesisdrawsitsenergyforreal", 40),
+            machineTest("sequencingandsynthesistogetherdrawthesum", 40),
+            machineTest("amenuslotaftertheinventorytakesnoshiftclick", 20),
+            // The Task 3 fix round: the empty tube slot, the chip times (D139), Begin with an
+            // input missing, the old Sequencer's cells and the hook that removes them.
+            machineTest("adnatubeneverreachestheemptytubeslot", 20),
+            machineTest("synthesisneverusesadnatube", 40),
+            machineTest("thechipsetsthesynthesistime", 20),
+            machineTest("beginwithaninputmissingrestartssynthesis", 40),
+            machineTest("anoldsequencerremovesitselfwithnodrop", 20),
+            machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
+            // The Sequencer's looks (F1.4 Task 7).
+            machineTest("apoweredsequencerisnotdarkandanunpoweredoneis", 80),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 600,
                     environment("machinechainsmoke"), true),

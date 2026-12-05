@@ -26,7 +26,7 @@ import team.reborn.energy.api.EnergyStorage;
  * at game start.
  *
  * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
- * Nublar storage block to other mods. The Sequencer, Egg Printer and Incubator each store energy
+ * Nublar storage block to other mods. The Egg Printer and Incubator each store energy
  * in the core block entity. Their providers forward lookups from other blocks to the core,
  * so a cable on any face reaches its storage. At the core the provider returns null and Balm's
  * fallback supplies the storage.
@@ -79,7 +79,6 @@ public final class TeamRebornEnergySwitch {
         loaded = true;
         bridgeEnabled = NublarConfig.teamRebornEnergyBridge();
         Block[] machines = {
-                BlockInit.SEQUENCER.get(),
                 BlockInit.EGG_PRINTER.get(),
                 BlockInit.INCUBATOR.get()
         };

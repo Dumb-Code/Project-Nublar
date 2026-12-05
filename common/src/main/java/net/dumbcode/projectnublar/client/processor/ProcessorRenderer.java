@@ -14,6 +14,7 @@ public final class ProcessorRenderer extends MachineRenderer<ProcessorBlockEntit
             new MachineLook(
                     Constants.modLoc("block/processor"),
                     Constants.modLoc("textures/block/processor.png"),
+                    null,
                     null);
 
     /** Creates the renderer for the Processor master. */

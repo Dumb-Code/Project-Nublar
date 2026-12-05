@@ -5,18 +5,18 @@ import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.widget.*;
-import net.dumbcode.projectnublar.container.ToggleSlot;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.widget.*;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
-import net.dumbcode.projectnublar.item.DiskStorageItem;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
+import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -114,22 +114,14 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         for (int i = 0; i < this.ringModifiers.length; i++) {
             this.ringModifiers[i] = random.nextFloat() * 0.5F + 0.25F;
         }
-        processorMenu.storageSlot.setActive(false);
-        processorMenu.dnaInputSlot.setActive(false);
-        processorMenu.emptyVialOutputSlot.setActive(false);
-        processorMenu.waterInputSlot.setActive(false);
+        // The menu starts with every machine and inventory slot off; only the Sequence tab's
+        // display slots show at first.
         processorMenu.waterInputDisplaySlot.setActive(false);
-        processorMenu.boneMatterInputSlot.setActive(false);
         processorMenu.boneMatterInputDisplaySlot.setActive(false);
-        processorMenu.sugarInputSlot.setActive(false);
         processorMenu.sugarInputDisplaySlot.setActive(false);
-        processorMenu.plantMatterInputSlot.setActive(false);
         processorMenu.plantMatterInputDisplaySlot.setActive(false);
-        processorMenu.emptyVialInputSlot.setActive(false);
         processorMenu.emptyVialInputDisplaySlot.setActive(false);
-        processorMenu.dnaTestTubeOutputSlot.setActive(false);
         processorMenu.dnaTestTubeOutputDisplaySlot.setActive(false);
-        processorMenu.inventorySlots.forEach(slot -> slot.setActive(false));
     }
 
 
@@ -195,10 +187,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 entityList.clearButtons();
                 if (menu.storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
                     // read only: component values are shared between stack copies
-                    DiskStorage storage = DiskStorage.fromStack(menu.storageSlot.getItem());
-                    storage.keys().forEach(
+                    DriveData storage = DriveData.fromStack(menu.storageSlot.getItem());
+                    storage.ids().forEach(
                             key -> {
-                                DNAData dnaData = storage.get(key);
+                                DNAData dnaData = legacySample(storage, key);
                                 if (BuiltInRegistries.ENTITY_TYPE.getKey(dnaData.getEntityType()).getNamespace().equals(Constants.MODID)) {
                                     EntityWidget entityWidget = new EntityWidget(leftPos + 233, topPos + 25, 107, 20, dnaData, (button, selected2) -> {
                                         slider.setEntityType(dnaData.getEntityType());
@@ -241,10 +233,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 entityList.clearButtons();
                 if (menu.storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
                     // read only: component values are shared between stack copies
-                    DiskStorage storage = DiskStorage.fromStack(menu.storageSlot.getItem());
-                    storage.keys().forEach(
+                    DriveData storage = DriveData.fromStack(menu.storageSlot.getItem());
+                    storage.ids().forEach(
                             key -> {
-                                DNAData dnaData = storage.get(key);
+                                DNAData dnaData = legacySample(storage, key);
                                 if (!BuiltInRegistries.ENTITY_TYPE.getKey(dnaData.getEntityType()).getNamespace().equals(Constants.MODID)) {
                                     EntityWidget entityWidget = new EntityWidget(leftPos + 233, topPos + 25, 107, 20, dnaData, (button, selected2) -> {
                                         slider.setEntityType(dnaData.getEntityType());
@@ -353,16 +345,16 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         double mouseY = event.y();
         if (showInventory()) {
             if (mouseX < leftPos + 87 || mouseX > leftPos + imageWidth - 87 || mouseY < topPos + 31 || mouseY > topPos + imageHeight - 31) {
-                this.menu.inventorySlots.forEach(slot -> slot.setActive(false));
-                this.menu.storageSlot.setActive(false);
-                this.menu.dnaInputSlot.setActive(false);
-                this.menu.emptyVialOutputSlot.setActive(false);
-                this.menu.waterInputSlot.setActive(false);
-                this.menu.boneMatterInputSlot.setActive(false);
-                this.menu.sugarInputSlot.setActive(false);
-                this.menu.plantMatterInputSlot.setActive(false);
-                this.menu.emptyVialInputSlot.setActive(false);
-                this.menu.dnaTestTubeOutputSlot.setActive(false);
+                this.menu.inventorySlots.forEach(slot -> this.menu.setActive(slot, false));
+                this.menu.setActive(this.menu.storageSlot, false);
+                this.menu.setActive(this.menu.dnaInputSlot, false);
+                this.menu.setActive(this.menu.emptyVialOutputSlot, false);
+                this.menu.setActive(this.menu.waterInputSlot, false);
+                this.menu.setActive(this.menu.boneMatterInputSlot, false);
+                this.menu.setActive(this.menu.sugarInputSlot, false);
+                this.menu.setActive(this.menu.plantMatterInputSlot, false);
+                this.menu.setActive(this.menu.emptyVialInputSlot, false);
+                this.menu.setActive(this.menu.dnaTestTubeOutputSlot, false);
                 if (currentTab == TAB_SEQUENCE) {
                     enableSequenceScreen();
                 }
@@ -456,7 +448,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         geneButtons.forEach(button -> {
             button.active = button.type != null;
             if (button.type != null) {
-                double completion = DiskStorageItem.getGeneCompletion(button.type, menu.storageSlot.getItem());
+                List<EntityType<?>> donors = Genes.GENE_STORAGE.get(button.type).stream()
+                        .map(Pair::getFirst).toList();
+                double completion = DriveData.fromStack(menu.storageSlot.getItem())
+                        .geneCompletion(button.type, donors);
                 button.active = completion >= button.type.requirement();
             }
         });
@@ -533,12 +528,13 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         super.slotClicked(clickedSlot, slotId, mouseButton, clickType);
     }
 
-    private void toggleSlotExclusive(ToggleSlot toggled, ToggleSlot... others) {
-        toggled.toggleActive();
-        for (ToggleSlot other : others) {
-            other.setActive(false);
+    private void toggleSlotExclusive(Slot toggled, Slot... others) {
+        SequencerMenu sequencerMenu = getMenu();
+        sequencerMenu.setActive(toggled, !toggled.isActive());
+        for (Slot other : others) {
+            sequencerMenu.setActive(other, false);
         }
-        getMenu().inventorySlots.forEach(slot -> slot.setActive(toggled.isActive()));
+        sequencerMenu.inventorySlots.forEach(slot -> sequencerMenu.setActive(slot, toggled.isActive()));
         this.children().forEach(child -> ((AbstractWidget) child).active = !toggled.isActive());
     }
 
@@ -552,7 +548,7 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         isolatedTextScrollBox.setText(List.of());
         listWidget.getButtons().forEach(b -> ((SequenceDataDisplayWidget) b).selected = false);
         textScrollBox.setText(List.of());
-        menu.slots.forEach(slot -> ((ToggleSlot) slot).setActive(false));
+        menu.slots.forEach(slot -> menu.setActive(slot, false));
         selectedDino = null;
     }
 
@@ -802,14 +798,15 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
     protected void containerTick() {
         if (getMenu().storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
             // read only: component values are shared between stack copies
-            DiskStorage storage = DiskStorage.fromStack(getMenu().storageSlot.getItem());
-            if (storage.keys().size() != listWidget.size()) {
+            DriveData storage = DriveData.fromStack(getMenu().storageSlot.getItem());
+            if (storage.ids().size() != listWidget.size()) {
                 listWidget.clearButtons();
-                storage.keys().forEach(key -> {
+                storage.ids().forEach(key -> {
                     listWidget.addButton(new SequenceDataDisplayWidget(0, 0, 120, 14, () -> getMenu().storageSlot.getItem(), key, (button, selected) -> {
                         if (selected) {
                             // read only: component values are shared between stack copies
-                            DNAData data = DiskStorage.fromStack(getMenu().storageSlot.getItem()).getOrMissing(button.getValue());
+                            DriveData drive = DriveData.fromStack(getMenu().storageSlot.getItem());
+                            DNAData data = legacySample(drive, button.getValue());
                             textScrollBox.setText(List.of(
                                             data.getFormattedType().withStyle(ChatFormatting.GOLD),
                                             Component.literal("Time Period").withStyle(ChatFormatting.UNDERLINE),
@@ -881,12 +878,12 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
             return;
         }
         // read only: component values are shared between stack copies
-        DiskStorage storage = DiskStorage.fromStack(getMenu().storageSlot.getItem());
+        DriveData storage = DriveData.fromStack(getMenu().storageSlot.getItem());
         GeneInit.GENES.getRegistrar().forEach(gene -> {
             double totalPercent = 0;
             String geneInfo = ProjectNublar.checkReplace(gene.name()) + " ";
-            for (String key : storage.keys()) {
-                DNAData data = storage.get(key);
+            for (String key : storage.ids()) {
+                DNAData data = legacySample(storage, key);
                 if (Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList().contains(data.getEntityType())) {
                     totalPercent += data.getDnaPercentage();
                 }
@@ -898,9 +895,9 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                         List<Component> dinoDnas = new ArrayList<>();
                         List<EntityType<?>> entities = new ArrayList<>(Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList());
                         // read only: component values are shared between stack copies
-                        DiskStorage current = DiskStorage.fromStack(getMenu().storageSlot.getItem());
-                        for (String key : current.keys()) {
-                            DNAData data = current.get(key);
+                        DriveData current = DriveData.fromStack(getMenu().storageSlot.getItem());
+                        for (String key : current.ids()) {
+                            DNAData data = legacySample(current, key);
                             if (Genes.GENE_STORAGE.get(gene).stream().map(Pair::getFirst).toList().contains(data.getEntityType())) {
                                 entities.remove(data.getEntityType());
                                 dinoDnas.add(data.getFormattedType().append(" ").append(data.getFormattedDNANoDescriptor()));
@@ -928,10 +925,19 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
         guiGraphics.blit(RenderPipelines.GUI_TEXTURED, SYNTH, x, y, 351, 128, Mth.floor(98 * percent), 8, 479, 199);
     }
 
+    /**
+     * Sends the Edit tab's data to this Sequencer on the server ({@link UpdateEditInfoPacket}).
+     *
+     * @param data the Edit tab's data
+     */
+    public void sendUpdate(DinoData data) {
+        Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
+    }
+
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         if (currentTab == TAB_EDIT) {
-            this.menu.sendUpdate(dinoData);
+            sendUpdate(dinoData);
         }
         return super.mouseReleased(event);
     }
@@ -943,7 +949,8 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
             ItemStack stack = menu.storageSlot.getItem();
             if (stack.has(DataComponentInit.DISK_STORAGE.get())) {
                 // read only: component values are shared between stack copies
-                DNAData data = DiskStorage.fromStack(stack).getOrMissing(DNAData.createStorageKey(dinoData.getBaseDino(), null));
+                DNAData data = legacySample(DriveData.fromStack(stack),
+                        DNAData.createStorageKey(dinoData.getBaseDino(), null));
                 slider.setDNAData(data);
                 double value = dinoData.getEntityPercentage(new DinoData.EntityInfo(dinoData.getBaseDino(), null));
                 slider.setValue(value, true);
@@ -975,7 +982,10 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                         slider.setEntityType(entry.getKey().type());
                         slider.setValue(entry.getValue(), true);
                         // read only: component values are shared between stack copies
-                        DNAData data = DiskStorage.fromStack(menu.storageSlot.getItem()).getOrMissing(DNAData.createStorageKey(entry.getKey().type(), entry.getKey().variant()));
+                        String id = DNAData.createStorageKey(entry.getKey().type(),
+                                entry.getKey().variant());
+                        DriveData drive = DriveData.fromStack(menu.storageSlot.getItem());
+                        DNAData data = legacySample(drive, id);
                         slider.setDNAData(data);
                         slider.active = true;
                         shouldAdd = false;
@@ -983,6 +993,24 @@ public class SequencerScreen extends AbstractContainerScreen<SequencerMenu> {
                 }
             }
         }
+    }
+
+    /**
+     * Returns the drive's entry {@code id} as the DNA sample that the old Sequence and Edit widgets
+     * read: its species, variant and DNA fraction. A pig sample with no DNA when the drive has no
+     * such entry, as the old drive read gave.
+     */
+    public static DNAData legacySample(DriveData drive, String id) {
+        DNAData sample = new DNAData();
+        DriveData.Entry entry = drive.entry(id);
+        if (entry == null) {
+            sample.setEntityType(EntityTypes.PIG);
+            return sample;
+        }
+        sample.setEntityType(entry.entityType());
+        sample.setVariant(entry.variant());
+        sample.setDnaPercentage(entry.percentHundredths() / (double) DriveData.FULL_HUNDREDTHS);
+        return sample;
     }
 
     /**
