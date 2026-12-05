@@ -63,7 +63,10 @@ import org.slf4j.LoggerFactory;
  * ({@link #findIssues}).
  * <p>
  * A player dyes the finished Sequencer with a use of a vanilla dye on any cell
- * ({@link #useHeldItem}); the colour is saved and synced ({@link #dyeColor}).
+ * ({@link #useHeldItem}); the colour is saved and synced ({@link #dyeColor}). On the client each
+ * sync writes the colour into {@link SequencerDyeCache#client()}, where the block tint of the idle
+ * block model reads it, and a new colour asks for the chunk section to be built again; a removed
+ * block entity takes its entry away ({@link #setRemoved}).
  * <p>
  * The framework plays the work sounds of {@link SequencerMachine#SOUNDS}; this class adds the door
  * sounds at each flip of the screen flag ({@link #screenFlipped}) and counts every sound that
@@ -538,7 +541,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
 
     /**
      * Reads the Edit data, the synthesis switch and the dye colour from the sync data; a missing
-     * colour reads as none.
+     * colour reads as none. On the client it writes the colour into the client's dye cache; when
+     * that changes the colour, it asks for the chunk section to be built again, so the idle block
+     * model takes the new colour through its block tint.
      */
     @Override
     protected void readSync(ValueInput input) {
@@ -546,6 +551,25 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dinoData = input.read(DINO_DATA_TAG, DinoData.CODEC).orElseGet(DinoData::new);
         this.synthesizing = input.getBooleanOr(SYNTHESIZING_TAG, false);
         this.dyeColor = input.read(DYE_COLOR_TAG, DyeColor.CODEC).orElse(null);
+        if (this.level != null
+                && this.level.isClientSide()
+                && SequencerDyeCache.client().put(this.worldPosition, this.dyeColor)) {
+            BlockState state = getBlockState();
+            // On the client this marks the sections around the master for a new build.
+            this.level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /**
+     * Marks the block entity removed, as the base does; on the client it also takes its entry out
+     * of the client's dye cache.
+     */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (this.level != null && this.level.isClientSide()) {
+            SequencerDyeCache.client().remove(this.worldPosition);
+        }
     }
 
     /**

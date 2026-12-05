@@ -1,0 +1,158 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.registry.BlockInit;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * F1.4 Task 9. A dyed Sequencer at noon, each look from the front and from its north-east corner.
+ *
+ * <p>{@code f14_t9_undyed_idle_powered}: a powered idle Sequencer with no colour, drawn by the lit
+ * idle block model; its dye faces must draw nothing, so it looks as {@code f14_t7_idle_powered}.
+ * {@code f14_t9_red_idle_powered}: a player has used a red dye on it; the block tint colours the
+ * black parts. {@code f14_t9_blue_idle_powered}: a blue dye over the red, which builds the chunk
+ * section again. {@code f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the
+ * unlit idle block model, the dye darker with the dark texture. {@code f14_t9_blue_working}: rigged
+ * and working beside a Creative Generator, drawn by the renderer with its tint pass and its glow.
+ * Each name ends in {@code _front} or {@code _corner}.
+ */
+public final class SequencerDyeLookClientGameTest implements FabricClientGameTest {
+    /** The master cell; the cells reach west, south and up, so the front faces north. */
+    private static final BlockPos MASTER = new BlockPos(4, -60, 0);
+
+    /** The camera command: in front of the Sequencer, looking at its middle. */
+    private static final String FRONT_VIEW =
+            "execute anchored eyes run tp @p 4.0 -60 -3.2 facing 4.0 -59.2 1.0";
+
+    /** Where the player stands to use a dye: in front of the master, within reach. */
+    private static final String STAND_IN_FRONT = "tp @p 4.5 -60 -3.5";
+
+    /** The camera command: off the Sequencer's north-east corner, a little above it. */
+    private static final String CORNER_VIEW =
+            "execute anchored eyes run tp @p 7.4 -58.6 -2.6 facing 4.0 -59.4 1.0";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(getClass())) {
+            return;
+        }
+        try (TestSingleplayerContext world = Fixture.createWorld(context)) {
+            Fixture fixture = new Fixture(context, world);
+            // The Sequencer and a Creative Generator east of it: an idle Sequencer with power.
+            world.getServer()
+                    .runOnServer(server ->
+                            MachineChainClientGameTest.placeSequencer(server.overworld(), MASTER));
+            waitForIdleLook(fixture, true, null);
+            captureBothViews(fixture, "f14_t9_undyed_idle_powered");
+
+            dye(fixture, DyeColor.RED);
+            waitForIdleLook(fixture, true, DyeColor.RED);
+            captureBothViews(fixture, "f14_t9_red_idle_powered");
+
+            dye(fixture, DyeColor.BLUE);
+            waitForIdleLook(fixture, true, DyeColor.BLUE);
+            captureBothViews(fixture, "f14_t9_blue_idle_powered");
+
+            world.getServer()
+                    .runOnServer(server -> {
+                        server.overworld()
+                                .setBlockAndUpdate(MASTER.east(), Blocks.AIR.defaultBlockState());
+                        sequencer(server.overworld()).getEnergyStorage().setEnergy(0);
+                    });
+            waitForIdleLook(fixture, false, DyeColor.BLUE);
+            captureBothViews(fixture, "f14_t9_blue_idle_unpowered");
+
+            world.getServer()
+                    .runOnServer(server -> {
+                        server.overworld()
+                                .setBlockAndUpdate(
+                                        MASTER.east(),
+                                        BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+                        SequencerBlockEntity sequencer = sequencer(server.overworld());
+                        SequencerMachine.DEFINITION.rig().accept(sequencer);
+                        sequencer.toggleSynth();
+                    });
+            context.waitFor(client -> {
+                SequencerBlockEntity sequencer = sequencer(client.level);
+                return sequencer.isActive()
+                        && sequencer.isPowered()
+                        && !sequencer.isDark()
+                        && sequencer.dyeColor() == DyeColor.BLUE
+                        && sequencer.getBlockState().getValue(MachineBlock.ANIMATED);
+            });
+            captureBothViews(fixture, "f14_t9_blue_working");
+        }
+    }
+
+    /**
+     * Uses one dye of the colour on the master's front face from in front of the Sequencer, as the
+     * client sends a right-click (the client's {@code useItemOn}; a ray from the eyes meets another
+     * cell of the machine first), then empties the hand so the pictures show no item.
+     */
+    private static void dye(Fixture fixture, DyeColor colour) {
+        fixture.hold(new ItemStack(Items.DYE.pick(colour)));
+        fixture.command(STAND_IN_FRONT);
+        fixture.world.getConnection().waitForClientboundPackets();
+        fixture.use(MASTER, Direction.NORTH);
+        fixture.hold(ItemStack.EMPTY);
+    }
+
+    /**
+     * Waits until the server and the client show the idle Sequencer drawn by its block model with
+     * the given power look and colour, and the changed chunk is drawn again.
+     */
+    private static void waitForIdleLook(
+            Fixture fixture, boolean powered, @Nullable DyeColor colour) {
+        fixture.world
+                .getServer()
+                .waitFor(server -> showsIdleLook(server.overworld(), powered, colour));
+        fixture.context.waitFor(client -> showsIdleLook(client.level, powered, colour));
+        fixture.world.getConnection().waitForChunksRender();
+    }
+
+    private static boolean showsIdleLook(
+            BlockGetter level, boolean powered, @Nullable DyeColor colour) {
+        SequencerBlockEntity sequencer = sequencer(level);
+        return !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
+                && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
+                && sequencer.isPowered() == powered
+                && !sequencer.isDark()
+                && sequencer.dyeColor() == colour;
+    }
+
+    /** Takes one picture from the front and one from the north-east corner. */
+    private static void captureBothViews(Fixture fixture, String name) {
+        captureFrom(fixture, FRONT_VIEW, name + "_front");
+        captureFrom(fixture, CORNER_VIEW, name + "_corner");
+    }
+
+    private static void captureFrom(Fixture fixture, String view, String screenshot) {
+        fixture.command(view);
+        fixture.world.getConnection().waitForClientboundPackets();
+        fixture.world.getConnection().waitForChunksRender();
+        fixture.context.waitTicks(2);
+        ClientGameTestScreenshots.capture(fixture.context, screenshot);
+    }
+
+    private static SequencerBlockEntity sequencer(BlockGetter level) {
+        BlockEntity blockEntity = level.getBlockEntity(MASTER);
+        require(blockEntity instanceof SequencerBlockEntity, "Missing the Sequencer at " + MASTER);
+        return (SequencerBlockEntity) blockEntity;
+    }
+}

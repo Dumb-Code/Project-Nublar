@@ -21,6 +21,12 @@ second time, in one more element per cube with the cube's box and rotation, with
 and "light_emission": 15: the machine's powered look (D355, D483). These elements come after the
 base elements, so they draw over them.
 
+With --dye, each face whose UV area holds at least one opaque pixel of the dye mask is drawn again
+in the same way, with the dye mask texture and "tintindex": 0, so the block's first tint colours
+it (F1.4 Task 9). The dye mask is forced translucent ("force_translucent"): a tint with no alpha
+(a machine with no colour) then draws nothing. These elements come after the base elements and
+before the glow elements.
+
 The model sets "ambientocclusion": false and keeps the default face shade, so the game lights it
 as MachineRenderer lights the GeckoLib model. No face is culled: the model reaches past the master
 cell into the machine's other cells.
@@ -31,14 +37,19 @@ support (a bone rotation, a mirrored or inflated cube) and when an element leave
 limits (-16 to 32).
 
 Usage: geo2blockmodel.py <model.geo.json> <out.json> <texture id>
-           [--glow <glow mask png> <glow texture id>] [--parent <model id>]
-Example, from the repository root:
+           [--glow <glow mask png> <glow texture id>] [--dye <dye mask png> <dye texture id>]
+           [--parent <model id>]
+Example, from the repository root (the Sequencer's lit idle model):
     python tools/dcm2bb/geo2blockmodel.py
         common/src/main/resources/assets/projectnublar/geckolib/models/block/sequencer.geo.json
         common/src/main/resources/assets/projectnublar/models/block/sequencer_idle.json
         projectnublar:block/sequencer
         --glow common/src/main/resources/assets/projectnublar/textures/block/sequencer_glow.png
                projectnublar:block/sequencer_glow
+        --dye common/src/main/resources/assets/projectnublar/textures/block/sequencer_dye_mask.png
+              projectnublar:block/sequencer_dye_mask
+Its unlit idle model (sequencer_idle_unlit.json) takes the texture
+projectnublar:block/sequencer_dark, the same --dye and no --glow.
 """
 import argparse
 import json
@@ -53,6 +64,8 @@ EPSILON = 1e-4
 MIN_EXTENT = -16.0
 MAX_EXTENT = 32.0
 FULL_LIGHT_EMISSION = 15
+# The block tint index of the dye faces: the block's first tint.
+DYE_TINT_INDEX = 0
 DIRECTIONS = ["north", "east", "south", "west", "up", "down"]
 AXIS_OF = {"west": 0, "east": 0, "down": 1, "up": 1, "north": 2, "south": 2}
 
@@ -245,8 +258,8 @@ def face_uv(wanted, slot, face_name):
     raise SystemExit("face %s: no uv fits %s" % (face_name, wanted))
 
 
-def has_glow(mask, start, size):
-    """True when the face's UV area of the glow mask holds an opaque pixel."""
+def holds_pixel(mask, start, size):
+    """True when the face's UV area of the mask holds an opaque pixel."""
     u0 = math.floor(min(start[0], start[0] + size[0]))
     u1 = math.ceil(max(start[0], start[0] + size[0]))
     v0 = math.floor(min(start[1], start[1] + size[1]))
@@ -335,17 +348,51 @@ def verify(cube, element, rotation, tex_w, tex_h):
                                  % (element["name"], name, rounded(position), point, match))
 
 
-def convert(geo_path, texture, glow_path, glow_texture, parent):
+def open_mask(path, name, tex_w, tex_h):
+    """The mask image, or None without a path; stops when its size is not the texture's."""
+    if not path:
+        return None
+    mask = Image.open(path).convert("RGBA")
+    if (mask.width, mask.height) != (tex_w, tex_h):
+        raise SystemExit("the %s mask is %dx%d, the model's texture %dx%d"
+                         % (name, mask.width, mask.height, tex_w, tex_h))
+    return mask
+
+
+def overlay(cube, base, rotation, mask, slot, tex_w, tex_h, extra):
+    """One more element on the base element's box and rotation, with the faces whose UV area
+    holds a mask pixel on the slot's texture; None when no face does."""
+    frm, to = block_box(cube)
+    faces = element_faces(cube, frm, to, tex_w, tex_h, slot,
+                          lambda _, start, size: holds_pixel(mask, start, size))
+    if not faces:
+        return None
+    element = {"name": "%s %s" % (base["name"], slot), "from": base["from"], "to": base["to"]}
+    if "rotation" in base:
+        element["rotation"] = base["rotation"]
+    element.update(extra)
+    if slot == "dye":
+        for face in faces.values():
+            face["tintindex"] = DYE_TINT_INDEX
+    element["faces"] = faces
+    verify(cube, element, rotation, tex_w, tex_h)
+    return element
+
+
+def convert(geo_path, texture, glow, dye, parent):
+    """The block model, and its counts of base, dye and glow elements.
+
+    glow and dye are each (mask png, texture id) or None.
+    """
     with open(geo_path, encoding="utf-8") as handle:
         geometry = json.load(handle)["minecraft:geometry"][0]
     tex_w = geometry["description"]["texture_width"]
     tex_h = geometry["description"]["texture_height"]
-    mask = Image.open(glow_path).convert("RGBA") if glow_path else None
-    if mask is not None and (mask.width, mask.height) != (tex_w, tex_h):
-        raise SystemExit("the glow mask is %dx%d, the model's texture %dx%d"
-                         % (mask.width, mask.height, tex_w, tex_h))
+    glow_mask = open_mask(glow[0] if glow else None, "glow", tex_w, tex_h)
+    dye_mask = open_mask(dye[0] if dye else None, "dye", tex_w, tex_h)
 
     elements = []
+    dye_elements = []
     glow_elements = []
     for bone in geometry["bones"]:
         check_bone(bone)
@@ -364,26 +411,25 @@ def convert(geo_path, texture, glow_path, glow_texture, parent):
             check_limits(base)
             verify(cube, base, rotation, tex_w, tex_h)
             elements.append(base)
-            if mask is None:
-                continue
-            glow_faces = element_faces(cube, frm, to, tex_w, tex_h, "glow",
-                                       lambda _, start, size: has_glow(mask, start, size))
-            if glow_faces:
-                glow = {"name": name + " glow", "from": base["from"], "to": base["to"]}
-                if json_rotation:
-                    glow["rotation"] = json_rotation
-                glow["light_emission"] = FULL_LIGHT_EMISSION
-                glow["faces"] = glow_faces
-                verify(cube, glow, rotation, tex_w, tex_h)
-                glow_elements.append(glow)
+            if dye_mask is not None:
+                element = overlay(cube, base, rotation, dye_mask, "dye", tex_w, tex_h, {})
+                if element:
+                    dye_elements.append(element)
+            if glow_mask is not None:
+                element = overlay(cube, base, rotation, glow_mask, "glow", tex_w, tex_h,
+                                  {"light_emission": FULL_LIGHT_EMISSION})
+                if element:
+                    glow_elements.append(element)
 
     model = {"parent": parent, "ambientocclusion": False}
     textures = {"texture": texture, "particle": texture}
-    if glow_texture:
-        textures["glow"] = glow_texture
+    if glow:
+        textures["glow"] = glow[1]
+    if dye:
+        textures["dye"] = {"sprite": dye[1], "force_translucent": True}
     model["textures"] = textures
-    model["elements"] = elements + glow_elements
-    return model, len(elements), len(glow_elements)
+    model["elements"] = elements + dye_elements + glow_elements
+    return model, len(elements), len(dye_elements), len(glow_elements)
 
 
 def main():
@@ -392,14 +438,15 @@ def main():
     parser.add_argument("out")
     parser.add_argument("texture")
     parser.add_argument("--glow", nargs=2, metavar=("MASK_PNG", "TEXTURE_ID"))
+    parser.add_argument("--dye", nargs=2, metavar=("MASK_PNG", "TEXTURE_ID"))
     parser.add_argument("--parent", default="minecraft:block/block")
     args = parser.parse_args()
-    glow_path, glow_texture = args.glow if args.glow else (None, None)
-    model, bases, glows = convert(args.geo, args.texture, glow_path, glow_texture, args.parent)
+    model, bases, dyes, glows = convert(args.geo, args.texture, args.glow, args.dye, args.parent)
     with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(model, handle, indent=2)
         handle.write("\n")
-    print("%d elements and %d glow elements written to %s" % (bases, glows, args.out))
+    print("%d elements, %d dye elements and %d glow elements written to %s"
+          % (bases, dyes, glows, args.out))
 
 
 if __name__ == "__main__":

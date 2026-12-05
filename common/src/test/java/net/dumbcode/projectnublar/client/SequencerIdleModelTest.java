@@ -42,8 +42,20 @@ class SequencerIdleModelTest {
     /** The texture slot of the glow faces in the idle model. */
     private static final String GLOW_SLOT = "#glow";
 
+    /** The texture slot of the dye faces in the idle models. */
+    private static final String DYE_SLOT = "#dye";
+
     /** The glow mask's texture as the block model names it. */
     private static final String GLOW_TEXTURE = "projectnublar:block/sequencer_glow";
+
+    /** The dye mask's texture as the block model names it. */
+    private static final String DYE_TEXTURE = "projectnublar:block/sequencer_dye_mask";
+
+    /**
+     * The tint index of the dye faces: the first block tint of the Sequencer, the dye colour
+     * ({@code SequencerDyeTint}).
+     */
+    private static final int DYE_TINT_INDEX = 0;
 
     /** The dark texture as the block model names it. */
     private static final String DARK_TEXTURE = "projectnublar:block/sequencer_dark";
@@ -170,27 +182,81 @@ class SequencerIdleModelTest {
 
     /**
      * Without power the idle Sequencer shows the unlit look: the base elements of the lit look,
-     * with the dark texture, and no glow face, as the renderer draws an assembled Sequencer with no
+     * with the dark texture, then its dye elements (the block tint darkens the dye without power,
+     * as the renderer does), and no glow face, as the renderer draws an assembled Sequencer with no
      * power.
      */
     @Test
     void theUnlitIdleModelIsTheBaseWithTheDarkTextureAndNoGlow() throws IOException {
         JsonObject unlit = read(UNLIT_IDLE_MODEL);
         assertEquals(DARK_TEXTURE, unlit.getAsJsonObject("textures").get("texture").getAsString());
+        assertEquals(
+                unlit.getAsJsonObject("textures").get("dye"),
+                read(IDLE_MODEL).getAsJsonObject("textures").get("dye"),
+                "the unlit look names the dye mask as the lit look does");
         assertTrue(
                 unlit.has("ambientocclusion") && !unlit.get("ambientocclusion").getAsBoolean(),
                 "the unlit idle model sets \"ambientocclusion\": false");
-        List<JsonObject> litBase = elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT);
+        JsonObject lit = read(IDLE_MODEL);
+        List<JsonObject> litBase = elementsWithSlot(lit, TEXTURE_SLOT);
+        List<JsonObject> litDye = elementsWithSlot(lit, DYE_SLOT);
         JsonArray elements = unlit.getAsJsonArray("elements");
-        assertEquals(litBase.size(), elements.size(), "the unlit look has only base elements");
-        for (int i = 0; i < elements.size(); i++) {
+        assertEquals(
+                litBase.size() + litDye.size(),
+                elements.size(),
+                "the unlit look has only base and dye elements");
+        for (int i = 0; i < litBase.size(); i++) {
             assertEquals(litBase.get(i), elements.get(i), "unlit element " + i);
+        }
+        for (int i = 0; i < litDye.size(); i++) {
+            assertEquals(litDye.get(i), elements.get(litBase.size() + i), "unlit dye element " + i);
         }
         assertEquals(
                 textureFile(Identifier.parse(DARK_TEXTURE)), SequencerRenderer.LOOK.darkTexture());
     }
 
-    /** The renderer's glow layer and the idle model draw the same glow mask. */
+    /**
+     * Each idle model shows the dye: one more element on the box and rotation of a base element for
+     * each cube with a face that holds dye mask pixels, every face of it on the dye mask with the
+     * dye's tint index, and no light emission. The dye mask is forced translucent, so a tint with
+     * no alpha (a Sequencer with no colour) draws nothing on the black parts. No base or glow face
+     * takes a tint.
+     */
+    @Test
+    void theDyeElementsNameTheDyeMaskWithTheTintAndLieOnBaseElements() throws IOException {
+        JsonObject model = read(IDLE_MODEL);
+        JsonObject dyeTexture = model.getAsJsonObject("textures").getAsJsonObject("dye");
+        assertNotNull(dyeTexture, "the idle model names no dye texture");
+        assertEquals(DYE_TEXTURE, dyeTexture.get("sprite").getAsString());
+        assertTrue(
+                dyeTexture.get("force_translucent").getAsBoolean(),
+                "the dye mask is not forced translucent");
+        List<JsonObject> base = elementsWithSlot(model, TEXTURE_SLOT);
+        List<JsonObject> dye = elementsWithSlot(model, DYE_SLOT);
+        assertFalse(dye.isEmpty(), "the idle model has no dye face");
+        for (JsonObject element : dye) {
+            assertFalse(element.has("light_emission"), "a dye element glows: " + element);
+            assertTrue(
+                    hasMatchingBase(element, base), "a dye element on no base element: " + element);
+            for (Map.Entry<String, JsonElement> face :
+                    element.getAsJsonObject("faces").entrySet()) {
+                JsonObject faceObject = face.getValue().getAsJsonObject();
+                assertTrue(faceObject.has("tintindex"), "an untinted dye face: " + element);
+                assertEquals(DYE_TINT_INDEX, faceObject.get("tintindex").getAsInt(), "" + element);
+            }
+        }
+        for (JsonElement element : model.getAsJsonArray("elements")) {
+            JsonObject cube = element.getAsJsonObject();
+            for (Map.Entry<String, JsonElement> face : cube.getAsJsonObject("faces").entrySet()) {
+                JsonObject faceObject = face.getValue().getAsJsonObject();
+                if (!DYE_SLOT.equals(faceObject.get("texture").getAsString())) {
+                    assertFalse(faceObject.has("tintindex"), "a tinted face off the dye: " + cube);
+                }
+            }
+        }
+    }
+
+    /** The renderer's glow and dye layers and the idle model draw the same masks. */
     @Test
     void theRendererAndTheIdleModelUseTheSameLooks() throws IOException {
         Map<String, JsonElement> textures = read(IDLE_MODEL).getAsJsonObject("textures").asMap();
@@ -204,6 +270,11 @@ class SequencerIdleModelTest {
                 Identifier.fromNamespaceAndPath(
                         "projectnublar", "textures/block/sequencer_dark.png"),
                 SequencerRenderer.LOOK.darkTexture());
+        assertEquals(
+                textureFile(
+                        Identifier.parse(
+                                textures.get("dye").getAsJsonObject().get("sprite").getAsString())),
+                SequencerRenderer.DYE_MASK);
     }
 
     /**

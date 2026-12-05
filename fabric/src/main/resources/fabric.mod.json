@@ -56,7 +56,8 @@
             "net.dumbcode.projectnublar.clientgametest.GeneratorRelogClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GeneratorSwitchClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.SequencerLookClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.SequencerLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerDyeLookClientGameTest"
         ]
     },
     "depends": {

@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
@@ -23,6 +24,11 @@ import net.minecraft.world.level.Level;
  * glow mask lights the monitor face, the lamps, the rack indicators and the tube liquid, as its
  * idle block model does ({@code models/block/sequencer_idle.json}). The glow is steady (lead
  * decision L4), so it keeps the framework's default brightness.
+ *
+ * <p>A dyed Sequencer shows its colour on every black part of the texture: the framework's tint
+ * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
+ * SequencerDyeTint#tint}, darker with the dark texture; a Sequencer with no colour draws no tint
+ * pass. The idle block models show the same colour through the master block's tint.
  *
  * <p>The door swings open while a player has the screen open (backlog "Animation"; no clip exists,
  * so it moves in code): the {@code Door} bone turns about Y at its pivot by the angle of {@link
@@ -42,6 +48,10 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
                     Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dark.png"),
                     Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_glow.png"));
 
+    /** The dye mask: the black parts of the texture as light greys, every other pixel clear. */
+    public static final Identifier DYE_MASK =
+            Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
+
     /** The door's angle in this frame, in degrees; absent while the door is shut. */
     private static final DataTicket<Float> DOOR_ANGLE =
             DataTicket.create("projectnublar_sequencer_door_angle", Float.class);
@@ -56,7 +66,16 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
      * @param context the renderer context that the game gives
      */
     public SequencerRenderer(BlockEntityRendererProvider.Context context) {
-        super(context, LOOK);
+        super(context, LOOK, DYE_MASK);
+    }
+
+    /**
+     * Returns the Sequencer's dye colour ({@link SequencerDyeTint#tint}), darker while the model
+     * shows the dark texture; none for a Sequencer with no colour.
+     */
+    @Override
+    protected int tintColour(SequencerBlockEntity machine, boolean darkTexture) {
+        return SequencerDyeTint.tint(machine.dyeColor(), darkTexture);
     }
 
     /**

@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
+import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
@@ -37,7 +39,8 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 
 /**
  * NeoForge client events of the <b>mod bus</b>: renderers, menu screens, the fossil block tint,
- * the Sequencer's picture-in-picture renderer, the item model properties of the fossil and the
+ * the Sequencer's dye tint, the Sequencer's picture-in-picture renderer, the item model
+ * properties of the fossil and the
  * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
  * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
  * names client classes.
@@ -57,6 +60,18 @@ public final class NeoForgeClientEvents {
     public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         List<BlockTintSource> tints = List.of(new FossilTintSource());
         FossilBlocks.fossilOres().forEach(block -> event.register(tints, block));
+    }
+
+    /**
+     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
+     * faces, read from the client's dye cache.
+     *
+     * @param event the block tint registration event
+     */
+    @SubscribeEvent
+    public static void registerSequencerDyeTint(RegisterColorHandlersEvent.BlockTintSources event) {
+        event.register(List.of(new SequencerDyeTint(SequencerDyeCache.client())),
+                BlockInit.SEQUENCER.block().get());
     }
 
     /**

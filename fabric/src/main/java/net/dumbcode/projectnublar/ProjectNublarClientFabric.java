@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
+import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -56,8 +58,9 @@ import net.neoforged.fml.config.ModConfig;
  * the physical client only, after {@code ProjectNublarFabric}. It registers what NeoForge's
  * {@code NeoForgeClientEvents} and {@code NeoForgeClientGameEvents} register: the entity and block
  * entity renderers, the menu screens, the colour layers and gene widgets,
- * the fossil block tint, the Sequencer's picture-in-picture renderer, the item model properties of
- * the fossil and the test tube, the hook that fills the client recipe store, the receivers of the
+ * the fossil block tint, the Sequencer's dye tint, the Sequencer's picture-in-picture renderer,
+ * the item model properties of the fossil and the test tube, the hook that fills the client
+ * recipe store, the receivers of the
  * clientbound payloads, and the disconnect hook that forgets the server's recipes, breeding switch
  * and species projection. It is the one class of the Fabric module that names client classes.
  */
@@ -82,6 +85,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> ClientRegistrationHolder.menuScreens());
         CommonClientClass.initClient();
         registerFossilTint();
+        registerSequencerDyeTint();
         PictureInPictureRendererRegistry.register(
                 context -> new GuiEntityGroupRenderer(context.minecraft().getEntityRenderDispatcher()));
         registerSelectItemModelProperties();
@@ -172,5 +176,15 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
     private static void registerFossilTint() {
         List<BlockTintSource> tints = List.of(new FossilTintSource());
         FossilBlocks.fossilOres().forEach(block -> BlockColorRegistry.register(tints, block));
+    }
+
+    /**
+     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
+     * faces, read from the client's dye cache.
+     */
+    private static void registerSequencerDyeTint() {
+        BlockColorRegistry.register(
+                List.of(new SequencerDyeTint(SequencerDyeCache.client())),
+                BlockInit.SEQUENCER.block().get());
     }
 }
