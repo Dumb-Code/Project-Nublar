@@ -307,7 +307,11 @@ public class ModModelProvider extends ModelProvider {
         Identifier full = flatModel(itemModels, ModelLocationUtils.getModelLocation(testTube, "/full"), "item/test_tube_full");
         List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
         cases.add(ItemModelUtils.when(TestTubeOverlayProperty.NONE, ItemModelUtils.plainModel(empty)));
-        for (EntityType<?> species : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityInit.TRICERATOPS.get())) {
+        for (EntityType<?> species : List.of(
+                EntityInit.TYRANNOSAURUS_REX.get(),
+                EntityInit.TRICERATOPS.get(),
+                EntityInit.DILOPHOSAURUS.get(),
+                EntityInit.BRACHIOSAURUS.get())) {
             String value = EntityType.getKey(species).getPath();
             Identifier model = ModelTemplates.TWO_LAYERED_ITEM.create(
                     ModelLocationUtils.getModelLocation(testTube, "/" + value),
