@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 class SequencerIdleModelTest {
     private static final String IDLE_MODEL =
             "/assets/projectnublar/models/block/sequencer_idle.json";
+    private static final String UNLIT_IDLE_MODEL =
+            "/assets/projectnublar/models/block/sequencer_idle_unlit.json";
     private static final String GEO_MODEL =
             "/assets/projectnublar/geckolib/models/block/sequencer.geo.json";
     private static final String BLOCKSTATE = "/assets/projectnublar/blockstates/sequencer.json";
@@ -43,8 +45,14 @@ class SequencerIdleModelTest {
     /** The glow mask's texture as the block model names it. */
     private static final String GLOW_TEXTURE = "projectnublar:block/sequencer_glow";
 
-    /** The idle model of the finished Sequencer. */
+    /** The dark texture as the block model names it. */
+    private static final String DARK_TEXTURE = "projectnublar:block/sequencer_dark";
+
+    /** The idle model of the finished Sequencer with power: the lit look. */
     private static final String IDLE_MODEL_ID = "projectnublar:block/sequencer_idle";
+
+    /** The idle model of the finished Sequencer without power: the unlit look. */
+    private static final String UNLIT_IDLE_MODEL_ID = "projectnublar:block/sequencer_idle_unlit";
 
     /** The empty model that the master shows while the renderer draws it. */
     private static final String EMPTY_MODEL_ID = "projectnublar:block/sequencer_empty";
@@ -160,6 +168,28 @@ class SequencerIdleModelTest {
         }
     }
 
+    /**
+     * Without power the idle Sequencer shows the unlit look: the base elements of the lit look,
+     * with the dark texture, and no glow face, as the renderer draws an assembled Sequencer with no
+     * power.
+     */
+    @Test
+    void theUnlitIdleModelIsTheBaseWithTheDarkTextureAndNoGlow() throws IOException {
+        JsonObject unlit = read(UNLIT_IDLE_MODEL);
+        assertEquals(DARK_TEXTURE, unlit.getAsJsonObject("textures").get("texture").getAsString());
+        assertTrue(
+                unlit.has("ambientocclusion") && !unlit.get("ambientocclusion").getAsBoolean(),
+                "the unlit idle model sets \"ambientocclusion\": false");
+        List<JsonObject> litBase = elementsWithSlot(read(IDLE_MODEL), TEXTURE_SLOT);
+        JsonArray elements = unlit.getAsJsonArray("elements");
+        assertEquals(litBase.size(), elements.size(), "the unlit look has only base elements");
+        for (int i = 0; i < elements.size(); i++) {
+            assertEquals(litBase.get(i), elements.get(i), "unlit element " + i);
+        }
+        assertEquals(
+                textureFile(Identifier.parse(DARK_TEXTURE)), SequencerRenderer.LOOK.darkTexture());
+    }
+
     /** The renderer's glow layer and the idle model draw the same glow mask. */
     @Test
     void theRendererAndTheIdleModelUseTheSameLooks() throws IOException {
@@ -177,26 +207,35 @@ class SequencerIdleModelTest {
     }
 
     /**
-     * The idle master shows the idle model turned as {@code GeoBlockRenderer} turns the geo model
-     * for each facing (north none, east 90, south 180, west 270 degrees about y); the master of a
-     * machine that the renderer draws shows the empty model.
+     * The idle master shows the lit idle model with power and the unlit one without ({@code
+     * MachineBlock.POWERED}), each turned as {@code GeoBlockRenderer} turns the geo model for each
+     * facing (north none, east 90, south 180, west 270 degrees about y); the master of a machine
+     * that the renderer draws shows the empty model.
      */
     @Test
     void theBlockstateTurnsTheIdleModelAsTheRendererTurnsTheGeoModel() throws IOException {
         JsonObject variants = read(BLOCKSTATE).getAsJsonObject("variants");
         Map<String, Integer> turns = Map.of("north", 0, "east", 90, "south", 180, "west", 270);
+        Map<String, String> looks = Map.of("true", IDLE_MODEL_ID, "false", UNLIT_IDLE_MODEL_ID);
         for (Map.Entry<String, Integer> facing : turns.entrySet()) {
-            JsonObject idle = variants.getAsJsonObject("animated=false,facing=" + facing.getKey());
-            assertNotNull(idle, "no idle variant facing " + facing.getKey());
-            assertEquals(IDLE_MODEL_ID, idle.get("model").getAsString());
-            int turn = idle.has("y") ? idle.get("y").getAsInt() : 0;
-            assertEquals(facing.getValue(), turn, "turn facing " + facing.getKey());
+            for (Map.Entry<String, String> look : looks.entrySet()) {
+                String key =
+                        "animated=false,facing=" + facing.getKey() + ",powered=" + look.getKey();
+                JsonObject idle = variants.getAsJsonObject(key);
+                assertNotNull(idle, "no variant " + key);
+                assertEquals(look.getValue(), idle.get("model").getAsString(), key);
+                int turn = idle.has("y") ? idle.get("y").getAsInt() : 0;
+                assertEquals(facing.getValue(), turn, "turn of " + key);
+            }
 
             JsonObject drawn = variants.getAsJsonObject("animated=true,facing=" + facing.getKey());
             assertNotNull(drawn, "no drawn variant facing " + facing.getKey());
             assertEquals(EMPTY_MODEL_ID, drawn.get("model").getAsString());
         }
-        assertEquals(2 * turns.size(), variants.size(), "one variant per state of the master");
+        assertEquals(
+                (looks.size() + 1) * turns.size(),
+                variants.size(),
+                "one variant per state of the master");
     }
 
     /** Returns the texture file of a block model texture id. */

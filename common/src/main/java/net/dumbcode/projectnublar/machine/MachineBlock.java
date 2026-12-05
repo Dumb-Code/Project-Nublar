@@ -72,6 +72,15 @@ public class MachineBlock extends BaseEntityBlock {
      * {@code MachineBlockEntity.ACTIVE_LOOK_TICKS} after its work stops.
      */
     public static final BooleanProperty ANIMATED = BooleanProperty.create("animated");
+    /**
+     * The power look of the idle block model: true while the machine has power
+     * ({@code MachineBlockEntity.isPowered()}), so the block model shows its lit look, and false
+     * for its unlit look. The master's block entity sets it only while {@link #ANIMATED} is
+     * false, in the same block change as {@code ANIMATED} or on a power edge of the idle machine;
+     * while the renderer draws the machine it keeps its last value, so work changes no block
+     * state for it.
+     */
+    public static final BooleanProperty POWERED = BooleanProperty.create("powered");
     /** The message that names the part a player must place first; its argument is the part. */
     public static final String PART_FIRST_KEY = "message.projectnublar.machine.part_first";
 
@@ -106,7 +115,8 @@ public class MachineBlock extends BaseEntityBlock {
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(PARTS, 1)
-                .setValue(ANIMATED, true));
+                .setValue(ANIMATED, true)
+                .setValue(POWERED, false));
     }
 
     /** Returns the machine's definition. */
@@ -170,7 +180,7 @@ public class MachineBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, PARTS, ANIMATED);
+        builder.add(FACING, PARTS, ANIMATED, POWERED);
     }
 
     @Override

@@ -81,20 +81,23 @@ import org.jetbrains.annotations.Nullable;
  * of every part that is not placed hidden ({@code hiddenBones}) and the bones that
  * {@link #addHiddenBones} adds for upgrade looks. The hidden set of each machine is built again
  * only when the master's block state or a synced upgrade tier changes; the renderer keeps the
- * last state and tiers beside the set. The texture is the look's dark texture while the machine
- * is dark ({@code MachineBlockEntity.isDark()}) and the look has one, else its texture. No machine
- * clip exists: a subclass moves bones in code from synced values such as
- * {@code MachineBlockEntity.progressFraction}, through {@link #addPoseData} and
+ * last state and tiers beside the set. The texture is the look's dark texture, when it has one,
+ * while the machine is dark ({@code MachineBlockEntity.isDark()}) or has all its parts and no
+ * power ({@code isPowered()} false), as the idle block model's unlit look; else its texture
+ * ({@link #showsDarkTexture}). No machine clip exists: a subclass moves bones in code from synced
+ * values such as {@code MachineBlockEntity.progressFraction}, through {@link #addPoseData} and
  * {@link #poseBones}.
  * <p>
- * <b>Glow.</b> While the machine has all its parts and is not dark, and its look has a glow mask
- * ({@link MachineLook#glowMask}), the renderer draws the model a second time with the mask, after
- * the model, the vanilla emissive way: full brightness whatever the light, no light given to the
- * world, no shader and no bloom (D355). The mask's pixels keep the face shades of the model, as
- * the idle block model's glow faces keep theirs ({@code "light_emission": 15}). The brightness of
- * each frame comes from {@link #glowBrightness}: 1 by default, a steady glow; a machine package
- * overrides it to make its glow pulse. It fades the mask over the texture ({@link #glowColour});
- * at 0 nothing more draws. A look with no mask draws nothing more.
+ * <b>Glow.</b> While the machine has all its parts, has power and is not dark, and its look has a
+ * glow mask ({@link MachineLook#glowMask}; the rule is {@link #glows}), the renderer draws the
+ * model a second time with the mask, after the model, the vanilla emissive way: full brightness
+ * whatever the light, no light given to the world, no shader and no bloom (D355). The mask's
+ * pixels keep the face shades of the model, as the idle block model's glow faces keep theirs
+ * ({@code "light_emission": 15}); the idle block model shows them while the master's
+ * {@code MachineBlock.POWERED} is true. The brightness of each frame comes from
+ * {@link #glowBrightness}: 1 by default, a steady glow; a machine package overrides it to make
+ * its glow pulse. It fades the mask over the texture ({@link #glowColour}); at 0 nothing more
+ * draws. A look with no mask draws nothing more.
  * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
@@ -173,6 +176,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
 
     private final MachineLook look;
+    /** The glow pass's render type, made once from the look's mask; null for a look with none. */
+    private final @Nullable RenderType glowRenderType;
     /** The font of the status panels' text. */
     private final Font font;
     /**
@@ -192,6 +197,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     protected MachineRenderer(BlockEntityRendererProvider.Context context, MachineLook look) {
         super(context, new LookModel<>(look));
         this.look = look;
+        Identifier mask = look.glowMask();
+        this.glowRenderType = mask == null ? null : RenderTypes.entityTranslucentEmissive(mask);
         this.font = context.font();
     }
 
@@ -254,10 +261,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /**
      * Returns how bright the glow mask shows in this frame: 1 shows the whole mask, a lower value
      * fades it over the texture, 0 or less shows none. The renderer calls it for each frame that
-     * draws the model of a machine that glows: its look has a glow mask, and it has all its parts
-     * and is not dark. A pulse reads synced values and the level's game time, as
-     * {@link #addPoseData} does, so every client shows the same glow; it runs on each frame, so it
-     * makes no objects. The base returns {@link #STEADY_GLOW}: a steady glow.
+     * draws the model of a machine that glows ({@link #glows}). A pulse reads synced values and
+     * the level's game time, as {@link #addPoseData} does, so every client shows the same glow;
+     * it runs on each frame, so it makes no objects. The base returns {@link #STEADY_GLOW}: a
+     * steady glow.
      *
      * @param machine     the machine
      * @param partialTick the part of the next tick that has passed, 0 to 1
@@ -265,6 +272,35 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      */
     protected float glowBrightness(T machine, float partialTick) {
         return STEADY_GLOW;
+    }
+
+    /**
+     * Returns true when a machine's model shows its glow mask: its look has one, and the machine
+     * has all its parts, has power and is not dark. It is the lit look of the idle block model;
+     * without power the machine shows neither.
+     *
+     * @param hasMask   whether the look has a glow mask
+     * @param assembled whether the machine has all its parts
+     * @param powered   the machine's powered flag ({@code MachineBlockEntity.isPowered()})
+     * @param dark      the machine's dark flag ({@code MachineBlockEntity.isDark()})
+     * @return true when the glow pass draws
+     */
+    static boolean glows(boolean hasMask, boolean assembled, boolean powered, boolean dark) {
+        return hasMask && assembled && powered && !dark;
+    }
+
+    /**
+     * Returns true when a machine's model shows the look's dark texture: while it is dark, and
+     * while it has all its parts and no power, as the idle block model's unlit look does. An
+     * unfinished machine keeps its texture.
+     *
+     * @param assembled whether the machine has all its parts
+     * @param powered   the machine's powered flag ({@code MachineBlockEntity.isPowered()})
+     * @param dark      the machine's dark flag ({@code MachineBlockEntity.isDark()})
+     * @return true for the dark texture
+     */
+    static boolean showsDarkTexture(boolean assembled, boolean powered, boolean dark) {
+        return dark || (assembled && !powered);
     }
 
     /**
@@ -295,8 +331,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         MachineView view = view(machine);
         renderState.addGeckolibData(HIDDEN_BONES, view.hiddenBones);
         boolean dark = machine.isDark();
-        renderState.addGeckolibData(TEXTURE, texture(dark));
-        if (this.look.glowMask() != null && !dark && machine.isAssembled()) {
+        boolean assembled = machine.isAssembled();
+        boolean powered = machine.isPowered();
+        renderState.addGeckolibData(TEXTURE, texture(showsDarkTexture(assembled, powered, dark)));
+        if (glows(this.glowRenderType != null, assembled, powered, dark)) {
             int colour = glowColour(glowBrightness(machine, partialTick));
             if (colour != NO_GLOW) {
                 view.glow.colour = colour;
@@ -345,13 +383,12 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         super.applyRenderLayers(pass, tasks);
         Glow glow = pass.getGeckolibData(GLOW);
         BlockFaceLighting lighting = pass.getGeckolibData(FACE_LIGHTING);
-        Identifier mask = this.look.glowMask();
-        if (glow == null || lighting == null || mask == null || !pass.willRender()
+        RenderType glowType = this.glowRenderType;
+        if (glow == null || lighting == null || glowType == null || !pass.willRender()
                 || pass.model().isMissingno()) {
             return;
         }
-        submitLit(pass, tasks.order(GLOW_ORDER), RenderTypes.entityTranslucentEmissive(mask),
-                lighting, glow.colour);
+        submitLit(pass, tasks.order(GLOW_ORDER), glowType, lighting, glow.colour);
     }
 
     /**
@@ -522,7 +559,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         return NublarConfig.statusDisplayEnabled() ? view.boxWithPanel : view.box;
     }
 
-    /** Returns the texture of a machine that is dark or not. */
+    /** Returns the texture of a machine that shows the dark texture or not. */
     private Identifier texture(boolean dark) {
         Identifier darkTexture = this.look.darkTexture();
         return dark && darkTexture != null ? darkTexture : this.look.texture();

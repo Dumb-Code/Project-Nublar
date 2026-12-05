@@ -110,7 +110,9 @@ import org.jetbrains.annotations.Nullable;
  * <b>Sync.</b> A client sees the machine in two ways. The master's block state holds
  * {@link MachineBlock#ANIMATED}: true while the machine is unfinished, while it works, while it
  * is dark ({@code NO_POWER}) and for {@link #ACTIVE_LOOK_TICKS} after its work stops; the block
- * entity renderer draws it then, and the block model at all other times. The update tag
+ * entity renderer draws it then, and the block model at all other times. While the block model
+ * draws it, the master's block state also holds {@link MachineBlock#POWERED}, the powered flag,
+ * so the block model shows the lit look with power and the unlit look without. The update tag
  * ({@link #writeSync}) holds the flags ({@link #FLAG_ACTIVE}, {@link #FLAG_POWERED}), the issue
  * mask, the upgrade tiers and one {@link RunClock} per task, and no save data. The server sends
  * it only on an edge: work starts or stops, a run ends or changes its run time, a clock runs
@@ -238,8 +240,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      */
     private static final int NO_ENERGY_READING = Integer.MAX_VALUE;
     /**
-     * The flags of an {@code ANIMATED} change: tell clients only. Neighbours and shapes do not
-     * depend on the look.
+     * The flags of an {@code ANIMATED} or {@code POWERED} change: tell clients only. Neighbours
+     * and shapes do not depend on the look.
      */
     private static final int ANIMATED_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     /** The volume of a state sound: vanilla's neutral 1. */
@@ -1430,9 +1432,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Sets the flags from this tick (the work edge plays the {@code start} sound), then the
-     * master's {@code ANIMATED}, then sends a sync that is due and the smoke puffs that are due.
-     * An {@code ANIMATED} change is a block change, which sends the update tag with it, so it also
-     * sends a pending sync early.
+     * master's {@code ANIMATED} and, while the block model draws the machine, its
+     * {@code POWERED} ({@link #lookState}), then sends a sync that is due and the smoke puffs that
+     * are due. A change of either is a block change, which sends the update tag with it, so it
+     * also sends a pending sync early.
      */
     private void updateEdges(Level level, long now) {
         boolean working = this.working;
@@ -1447,10 +1450,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
         boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime);
-        if (state.getValue(MachineBlock.ANIMATED) != animated) {
+        BlockState look = lookState(state, animated, isPowered());
+        if (look != state) {
             countSync();
-            level.setBlock(this.worldPosition, state.setValue(MachineBlock.ANIMATED, animated),
-                    ANIMATED_FLAGS);
+            level.setBlock(this.worldPosition, look, ANIMATED_FLAGS);
         } else if (now >= this.syncDueAt) {
             countSync();
             level.sendBlockUpdated(this.worldPosition, state, state, Block.UPDATE_CLIENTS);
@@ -1475,6 +1478,23 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private void countSync() {
         this.syncDueAt = NO_SYNC_DUE;
         this.syncsSent++;
+    }
+
+    /**
+     * Returns the master's block state with the look of this tick: {@code ANIMATED} as given
+     * and, while the block model draws the machine ({@code ANIMATED} false), {@code POWERED} as
+     * the powered flag ({@link #isPowered}), so the idle block model shows the lit or the unlit
+     * look. While the renderer draws the machine, {@code POWERED} keeps its last value: work
+     * changes no block state for it. Allocates nothing.
+     *
+     * @param state    the master's block state
+     * @param animated the {@code ANIMATED} value of this tick ({@link #animated})
+     * @param powered  the powered flag of this tick
+     * @return the state to set; {@code state} itself when nothing changes
+     */
+    static BlockState lookState(BlockState state, boolean animated, boolean powered) {
+        BlockState look = state.setValue(MachineBlock.ANIMATED, animated);
+        return animated ? look : look.setValue(MachineBlock.POWERED, powered);
     }
 
     /**
