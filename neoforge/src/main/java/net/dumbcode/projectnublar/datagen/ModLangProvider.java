@@ -121,6 +121,12 @@ public class ModLangProvider extends LanguageProvider {
         add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
         add("container." + Constants.MODID + ".processor", "Fossil Processor");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
+        add("diet.projectnublar.carnivore", "Carnivore");
+        add("diet.projectnublar.herbivore", "Herbivore");
+        add("diet.projectnublar.omnivore", "Omnivore");
+        add("period.projectnublar.modern", "Modern");
+        add("period.projectnublar.cretaceous", "Cretaceous");
+        add("period.projectnublar.jurassic", "Jurassic");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");
         add("gui_tab." + Constants.MODID + ".edit", "Edit");
         add("gui_tab." + Constants.MODID + ".synthesis", "Synthesis");
