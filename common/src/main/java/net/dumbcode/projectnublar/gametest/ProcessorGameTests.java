@@ -540,6 +540,50 @@ public final class ProcessorGameTests {
                 .thenSucceed();
     }
 
+    /** Counts the server sound edges across consecutive turbo runs and a power outage. */
+    public static void eachProcessorStatePlaysItsOwnSoundEvent(GameTestHelper helper) {
+        int inputs = 3;
+        var machine = ready(helper, MASTER, inputs * NublarConfig.processorWaterPerRunMb());
+        machine.setItem(SLOT_INPUT, machine.getItem(SLOT_INPUT).copyWithCount(inputs));
+        machine.setItem(SLOT_TEST_TUBE, machine.getItem(SLOT_TEST_TUBE).copyWithCount(inputs));
+        ProcessorFixtures.checkSoundEvents(helper, machine);
+        var sequence =
+                helper.startSequence()
+                        .thenWaitUntil(() -> helper.assertTrue(machine.isActive(), "work started"))
+                        .thenExecute(() -> assertSounds(helper, machine, 1, 0, 0))
+                        .thenIdle(1)
+                        .thenExecute(() -> assertSounds(helper, machine, 1, 0, 0));
+        for (int run = 1; run < inputs; run++) {
+            int completed = run;
+            sequence.thenWaitUntil(() ->
+                            helper.assertValueEqual(
+                                    machine.getItem(SLOT_TEST_TUBE).getCount(),
+                                    inputs - completed,
+                                    "tubes remaining"))
+                    .thenExecute(() -> assertSounds(helper, machine, 1, completed, 0));
+        }
+        sequence.thenExecute(() -> machine.getEnergyStorage().setEnergy(0))
+                .thenWaitUntil(() -> helper.assertTrue(machine.isDark(), "power lost"))
+                .thenExecute(() -> assertSounds(helper, machine, 1, inputs - 1, 1))
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    helper.assertTrue(!machine.isActive(), "work loop stopped");
+                    assertSounds(helper, machine, 1, inputs - 1, 1);
+                })
+                .thenSucceed();
+    }
+
+    private static void assertSounds(
+            GameTestHelper helper,
+            ProcessorBlockEntity machine,
+            int starts,
+            int finishes,
+            int powerDowns) {
+        helper.assertValueEqual(machine.startSounds(), starts, "start events");
+        helper.assertValueEqual(machine.finishedSounds(), finishes, "finished events");
+        helper.assertValueEqual(machine.powerDownSounds(), powerDowns, "power-down events");
+    }
+
     /** Holds partial progress throughout an outage and resumes on power. */
     public static void noPowerPausesTheRunAndKeepsItsProgress(GameTestHelper helper) {
         var machine = ready(helper);

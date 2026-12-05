@@ -324,5 +324,9 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
+        add("subtitles.projectnublar.block.processor.start", "Fossil Processor starts");
+        add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
+        add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");
+        add("subtitles.projectnublar.block.processor.power_down", "Fossil Processor powers down");
     }
 }

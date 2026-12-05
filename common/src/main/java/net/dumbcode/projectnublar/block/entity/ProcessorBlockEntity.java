@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import java.util.List;
+import java.util.function.Supplier;
 import net.blay09.mods.balm.platform.fluid.DefaultFluidTank;
 import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -15,9 +16,11 @@ import net.dumbcode.projectnublar.processor.rule.FilterBoost;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -58,6 +61,9 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     private int compatibleOutputs;
     // Bit i marks a ByproductTable item that can join an existing stack in a tight grid.
     private int stackableByproducts;
+    private int startSounds;
+    private int finishedSounds;
+    private int powerDownSounds;
 
     /** Creates a master at the registered block position. */
     public ProcessorBlockEntity(BlockPos pos, BlockState state) {
@@ -73,6 +79,33 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     @Override
     protected boolean hasStaticModel() {
         return false;
+    }
+
+    @Override
+    protected void playStateSound(@Nullable Supplier<SoundEvent> event) {
+        super.playStateSound(event);
+        if (event == SoundInit.PROCESSOR_START) {
+            this.startSounds++;
+        } else if (event == SoundInit.PROCESSOR_FINISHED) {
+            this.finishedSounds++;
+        } else if (event == SoundInit.PROCESSOR_POWER_DOWN) {
+            this.powerDownSounds++;
+        }
+    }
+
+    /** Returns the number of start events played by this master. */
+    public int startSounds() {
+        return this.startSounds;
+    }
+
+    /** Returns the number of finished events played by this master. */
+    public int finishedSounds() {
+        return this.finishedSounds;
+    }
+
+    /** Returns the number of power-down events played by this master. */
+    public int powerDownSounds() {
+        return this.powerDownSounds;
     }
 
     @Override

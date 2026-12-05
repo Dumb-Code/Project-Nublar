@@ -112,5 +112,33 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.basic_generator.fuel_out",
     "sounds": []
+  },
+
+  "block.processor.start":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.processor.start",
+    "sounds": []
+  },
+
+  "block.processor.run":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.processor.run",
+    "sounds": ["projectnublar:block/processor/run_1", "projectnublar:block/processor/run_2"]
+  },
+
+  "block.processor.finished":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.processor.finished",
+    "sounds": ["projectnublar:block/processor/finished"]
+  },
+
+  "block.processor.power_down":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.processor.power_down",
+    "sounds": ["projectnublar:block/processor/power_down"]
   }
 }

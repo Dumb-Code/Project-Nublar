@@ -134,6 +134,8 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::aPartOutOfOrderIsRefused);
         TEST_FUNCTIONS.register("arunmakesonetube",
                 () -> ProcessorGameTests::aRunMakesOneTube);
+        TEST_FUNCTIONS.register("eachprocessorstateplaysitsownsoundevent",
+                () -> ProcessorGameTests::eachProcessorStatePlaysItsOwnSoundEvent);
         TEST_FUNCTIONS.register("theprocessorprocessesamber",
                 () -> ProcessorGameTests::theProcessorProcessesAmber);
         TEST_FUNCTIONS.register("processorambertubehidesitsspecies",

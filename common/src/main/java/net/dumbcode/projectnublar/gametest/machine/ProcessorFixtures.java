@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest.machine;
 
 import java.util.List;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.machine.MachineBlock;
@@ -13,12 +14,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import org.jetbrains.annotations.Nullable;
 
 /** Framework placement, power and synchronization helpers shared by Processor tests. */
 public final class ProcessorFixtures {
@@ -111,6 +114,22 @@ public final class ProcessorFixtures {
             MachineBlockEntity.serverTick(
                     level, machine.getBlockPos(), machine.getBlockState(), machine);
         }
+    }
+
+    /** Checks the registered sound used by each server edge and the client work loop. */
+    public static void checkSoundEvents(GameTestHelper helper, ProcessorBlockEntity machine) {
+        var sounds = machine.definition().sounds();
+        checkSound(helper, sounds.start(), "start");
+        checkSound(helper, sounds.loop(), "run");
+        checkSound(helper, sounds.finished(), "finished");
+        checkSound(helper, sounds.powerDown(), "power_down");
+    }
+
+    private static void checkSound(
+            GameTestHelper helper, @Nullable Supplier<SoundEvent> event, String kind) {
+        helper.assertTrue(event != null, "missing Processor sound: " + kind);
+        helper.assertValueEqual(
+                event.get().location().toString(), "projectnublar:block.processor." + kind, kind);
     }
 
     /** Returns the placed parts mask. */

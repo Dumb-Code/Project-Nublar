@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.machine.AssembledMachineItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.MachineSounds;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
@@ -77,6 +79,12 @@ public final class ProcessorMachine {
                                     () -> ItemInit.DIAMOND_COMPUTER_CHIP.get()))
                     .onCreativePlace(ProcessorMachine::onCreativePlace)
                     .rig(ProcessorMachine::rig)
+                    .sounds(
+                            new MachineSounds(
+                                    SoundInit.PROCESSOR_START,
+                                    SoundInit.PROCESSOR_RUN,
+                                    SoundInit.PROCESSOR_FINISHED,
+                                    SoundInit.PROCESSOR_POWER_DOWN))
                     .energyCapacityFe(1000)
                     .tasks(1)
                     .raisedIssues(
