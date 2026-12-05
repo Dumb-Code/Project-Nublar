@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.widget;
 
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -41,7 +40,7 @@ public class EntityWidget extends AbstractButton {
 
     @Override
     protected void extractContents(GuiGraphicsExtractor guiGraphics, int x, int y, float partialTicks) {
-        SequencerScreen.drawBorder(guiGraphics, getX(), getY(), getWidth(), getHeight(), Constants.BORDER_COLOR, 1);
+        LegacySequencerHelpers.drawBorder(guiGraphics, getX(), getY(), getWidth(), getHeight(), Constants.BORDER_COLOR, 1);
         if (selected) {
             guiGraphics.fill(getX() + 1, getY() + 1, getX() + getWidth() - 1, getY() + getHeight() - 1, 0xFF063B6B);
         } else {

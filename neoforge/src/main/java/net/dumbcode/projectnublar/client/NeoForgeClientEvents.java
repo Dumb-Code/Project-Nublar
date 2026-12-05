@@ -11,11 +11,13 @@ import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -128,13 +130,16 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the screen of the GameTest-only test machine's menu.
+     * Registers the screens of the GameTest-only test machine's menu and of the Sequencer. The
+     * Sequencer screen's package is one that no common class names (no package cycle), so the
+     * common menu screen list leaves it out.
      *
      * @param event the menu screen registration event
      */
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+        event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }
 
     /**

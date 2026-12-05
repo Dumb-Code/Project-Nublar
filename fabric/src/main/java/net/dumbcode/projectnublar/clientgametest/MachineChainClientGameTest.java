@@ -20,7 +20,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.screen.ProcessorScreen;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
@@ -54,6 +54,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * A creative flat-world lab that turns three pristine T. rex skull fossils into a living T. rex.
@@ -120,7 +121,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
     private static final int PRINTER_PREVIEW_PROGRESS = 2;
     private static final int M0_HATCH_GROWTH_STAGE = 4;
-    // The Synthesis tab hitbox in SequencerScreen, relative to the 351 x 199 panel.
+    // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
     private static final int SEQUENCER_PANEL_HEIGHT = 199;
     private static final int SYNTHESIS_TAB_X = 305;
@@ -150,7 +151,18 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
 
             DNAData fossil = pristineFossil();
             processFossils(context, world, machines.processor(), fossil);
-            sequenceAndSynthesize(context, world, machines, fossil.getStorageName());
+            // The Sequencer's rings turn by frame time; with reduced motion they stand still and
+            // the tab motion ends at once, so its golden pictures do not depend on the frame rate.
+            ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                    client -> MachineHoverBoxClientGameTest.configValue("screen",
+                            "reduced_motion"));
+            boolean before = context.computeOnClient(client -> reducedMotion.get());
+            try {
+                context.runOnClient(client -> reducedMotion.set(true));
+                sequenceAndSynthesize(context, world, machines, fossil.getStorageName());
+            } finally {
+                context.runOnClient(client -> reducedMotion.set(before));
+            }
             printEgg(context, world, machines.printer());
             incubateEgg(context, world, machines);
             hatchEgg(context, world, machines.incubator());

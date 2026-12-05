@@ -8,10 +8,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.client.widget.DNASlider;
+import net.dumbcode.projectnublar.client.widget.GeneButton;
 import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -143,16 +144,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 SliderSprites.NUBLAR.track(), SliderSprites.NUBLAR.handle()));
         click(fixture, atPanel(fixture, 49, 13));
         GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                screen(client).geneButtons.stream().filter(button -> button.active
-                        && button.type != GeneInit.COLOR.get()).findFirst().orElseThrow()));
+                geneButton(screen(client), false)));
         click(fixture, gene);
         GuiPoint slider = fixture.context.computeOnClient(client -> {
-            var screen = screen(client);
-            require(screen.selectedGene != null && screen.selectedGene != GeneInit.COLOR.get()
-                            && screen.slider instanceof GeneSlider widget
-                            && widget.active && widget.visible,
+            GeneSlider widget = geneSlider(screen(client));
+            require(widget != null,
                     "Advanced Edit did not open the selected gene's percentage slider");
-            return center((GeneSlider) screen.slider);
+            return center(widget);
         });
         var sprites = SliderSprites.NUBLAR;
         capture(fixture, "f110_p08_slider_normal", AWAY,
@@ -160,17 +158,19 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f110_p08_slider_highlight", slider,
                 List.of(sprites.track(), sprites.handleHighlighted()));
         // NGLSlider handles arrow keys itself and does not forward Enter to AbstractSliderButton.
-        // Moving focus right from the gene buttons reaches the slider outside value-edit mode.
+        // Moving focus right from the gene buttons reaches the slider outside value-edit mode. The
+        // machine frame's warning tab right of the screen shares the first gene row's height, so
+        // right from that row ends on the tab; down from the tab reaches the slider below it.
         int widgets = fixture.context.computeOnClient(client -> screen(client).children().size());
         for (int step = 0; step < widgets; step++) {
-            if (fixture.context.computeOnClient(client ->
-                    screen(client).getFocused() == screen(client).slider)) {
+            if (fixture.context.computeOnClient(client -> focusesGeneSlider(screen(client)))) {
                 break;
             }
-            fixture.context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT);
+            boolean onGenes = fixture.context.computeOnClient(
+                    client -> screen(client).getFocused() instanceof GeneButton);
+            fixture.context.getInput().pressKey(onGenes ? GLFW.GLFW_KEY_RIGHT : GLFW.GLFW_KEY_DOWN);
         }
-        fixture.context.runOnClient(client -> require(
-                screen(client).getFocused() == screen(client).slider,
+        fixture.context.runOnClient(client -> require(focusesGeneSlider(screen(client)),
                 "Arrow-key navigation did not focus the gene slider"));
         capture(fixture, "f110_p08_slider_track", slider,
                 List.of(sprites.trackHighlighted(), sprites.handleHighlighted()));
@@ -178,9 +178,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     private static void checkDropdown(Fixture fixture) {
         GuiPoint gene = fixture.context.computeOnClient(client -> center(
-                screen(client).geneButtons.stream().filter(button ->
-                        button.active && button.type == GeneInit.COLOR.get())
-                        .findFirst().orElseThrow()));
+                geneButton(screen(client), true)));
         click(fixture, gene);
         GuiPoint arrow = fixture.context.computeOnClient(client -> {
             var dropdown = dropdown(screen(client));
@@ -209,10 +207,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static FilteredSelectionWidget<?, ?> dropdown(SequencerScreen screen) {
-        require(screen.selectedGene == GeneInit.COLOR.get()
-                        && screen.slider instanceof AdvancedColorWidget,
-                "The Color gene did not open its dropdown editor");
-        var editor = (AdvancedColorWidget) screen.slider;
+        AdvancedColorWidget editor = null;
+        for (var child : screen.children()) {
+            if (child instanceof AdvancedColorWidget colour && colour.visible && colour.active) {
+                editor = colour;
+            }
+        }
+        require(editor != null, "The Color gene did not open its dropdown editor");
         for (var child : editor.children()) {
             if (child instanceof FilteredSelectionWidget<?, ?> dropdown) {
                 return dropdown;
@@ -225,13 +226,49 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, atPanel(fixture, 305, 10));
         GuiPoint button = fixture.context.computeOnClient(client -> {
             var screen = screen(client);
-            require(screen.getMenu().waterInputDisplaySlot.isActive() && screen.beginButton.active,
+            BorderedButton begin = beginButton(screen);
+            require(screen.getMenu().waterInputDisplaySlot.isActive() && begin.active,
                     "The Synthesis tab and Begin button did not activate");
-            return center(screen.beginButton);
+            return center(begin);
         });
         capture(fixture, "f110_p08_synthesis_normal", AWAY, List.of(BorderedButton.SPRITE));
         capture(fixture, "f110_p08_synthesis_highlight", button,
                 List.of(BorderedButton.HIGHLIGHTED_SPRITE));
+    }
+
+    /** Returns the first active gene button of the Advanced view: Color, or another gene. */
+    private static GeneButton geneButton(SequencerScreen screen, boolean colour) {
+        for (var child : screen.children()) {
+            if (child instanceof GeneButton button && button.active
+                    && (button.type == GeneInit.COLOR.get()) == colour) {
+                return button;
+            }
+        }
+        throw new IllegalStateException("No active gene button, colour " + colour);
+    }
+
+    /** Returns the shown percentage control of the chosen gene, or null when none shows. */
+    private static GeneSlider geneSlider(SequencerScreen screen) {
+        for (var child : screen.children()) {
+            if (child instanceof GeneSlider slider && slider.active && slider.visible) {
+                return slider;
+            }
+        }
+        return null;
+    }
+
+    private static boolean focusesGeneSlider(SequencerScreen screen) {
+        GeneSlider slider = geneSlider(screen);
+        return slider != null && screen.getFocused() == slider;
+    }
+
+    private static BorderedButton beginButton(SequencerScreen screen) {
+        for (var child : screen.children()) {
+            if (child instanceof BorderedButton button) {
+                return button;
+            }
+        }
+        throw new IllegalStateException("The Synthesis tab has no Begin button");
     }
 
     private static void capture(Fixture fixture, String name, GuiPoint mouse,
