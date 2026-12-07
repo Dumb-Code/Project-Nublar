@@ -9,7 +9,9 @@ import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
 import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -71,6 +73,10 @@ public class ProjectNublarFabric implements ModInitializer {
         ProjectNublar.init();
         // The GameTests of the gene data sync; only the loader entry points name them.
         GeneTestInit.loadClass();
+        // The Sequencer's pipe GameTest, with this loader's item transfer API.
+        GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
+                SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
+                        helper, FabricItemPipe::move));
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.

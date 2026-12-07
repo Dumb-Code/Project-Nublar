@@ -13,7 +13,9 @@ import net.dumbcode.projectnublar.datagen.ModRecipeProvider;
 import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
+import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -37,7 +39,8 @@ public class ProjectNublarNeoForge {
 
     /**
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
-     * themselves), registers the GameTests of the gene data sync ({@link GeneTestInit}) and lab
+     * themselves), registers the GameTests of the gene data sync ({@link GeneTestInit}),
+     * the Sequencer's pipe GameTest with this loader's item transfer API and lab
      * power's GameTest blocks and test functions ({@link PowerTestInit}), installs the power
      * network hooks ({@link PowerNetworkManager#installHooks}), sets the power networks as the
      * machines' tab lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's
@@ -56,6 +59,9 @@ public class ProjectNublarNeoForge {
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
         GeneTestInit.loadClass();
+        GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
+                SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
+                        helper, NeoForgeItemPipe::move));
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(

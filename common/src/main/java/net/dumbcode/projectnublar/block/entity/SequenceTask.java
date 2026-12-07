@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.LeftoverRule;
@@ -69,6 +70,9 @@ final class SequenceTask extends MachineTask {
 
     /** True while a run holds at its end for room in the leftover slot. */
     private boolean held;
+
+    /** True while the drive already has all the DNA of the sample ({@link #sampleIsFull}). */
+    private boolean sampleFull;
 
     /**
      * Makes the task of one Sequencer.
@@ -152,11 +156,31 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
-     * Returns the progress that the screen shows: a whole run while the run holds at its end, else
-     * the progress ticks.
+     * Returns the progress that the screen shows, in per-mille of the run time that the work loop
+     * uses now ({@link #perMille}, so also with turbo); a whole run while the run holds at its end.
      */
-    int shownProgressTicks() {
-        return this.held ? driveRunTicks(drive()) : progressTicks();
+    int shownPerMille() {
+        return this.held ? MachineProgress.FULL : perMille();
+    }
+
+    /**
+     * Returns the time left that the screen shows, in whole seconds at the run time that the work
+     * loop uses now; 0 for a run that has not started or holds at its end.
+     */
+    int shownSecondsLeft() {
+        if (this.held || progressTicks() == 0) {
+            return 0;
+        }
+        return SequenceRun.secondsLeft(progressTicks(), currentRunTimeTicks());
+    }
+
+    /**
+     * Returns true while a drive and a sample are in and the drive's entry of the sample is at 100
+     * %: no run starts, and the player must take the sample out. It holds for an unidentified
+     * sample too, whose species the client must not work out.
+     */
+    boolean sampleIsFull() {
+        return this.sampleFull;
     }
 
     /**
@@ -203,6 +227,7 @@ final class SequenceTask extends MachineTask {
                 startAgain();
             }
         }
+        this.sampleFull = isFull(drive, sample);
     }
 
     /**
@@ -227,6 +252,7 @@ final class SequenceTask extends MachineTask {
         this.held = input.getBooleanOr(HELD_TAG, false);
         this.runSampleId = input.getString(SAMPLE_TAG).orElse(null);
         this.runDrive = drive().copy();
+        this.sampleFull = isFull(drive(), sample());
     }
 
     /** Sets the progress back to 0 and ends a hold. */
@@ -245,10 +271,18 @@ final class SequenceTask extends MachineTask {
 
     /** Returns true for a drive and a sample whose drive entry is below 100 %. */
     private static boolean inputsReady(ItemStack drive, ItemStack sample) {
-        return drive.getItem() instanceof DiskStorageItem
-                && SequencerMachine.isSample(sample)
+        return hasInputs(drive, sample) && !isFull(drive, sample);
+    }
+
+    private static boolean hasInputs(ItemStack drive, ItemStack sample) {
+        return drive.getItem() instanceof DiskStorageItem && SequencerMachine.isSample(sample);
+    }
+
+    /** Returns true for a drive and a sample whose drive entry is at 100 %. */
+    private static boolean isFull(ItemStack drive, ItemStack sample) {
+        return hasInputs(drive, sample)
                 && DriveData.fromStack(drive).percentHundredths(sampleId(sample))
-                        < DriveData.FULL_HUNDREDTHS;
+                        >= DriveData.FULL_HUNDREDTHS;
     }
 
     /** Returns true when the leftover slot can take one more empty item of the sample. */
@@ -277,7 +311,7 @@ final class SequenceTask extends MachineTask {
      * Returns the run time of a drive in ticks: the config time of the Hard Drive and the SSD, the
      * dev SSD's own time; 0 for no drive.
      */
-    static int driveRunTicks(ItemStack drive) {
+    private static int driveRunTicks(ItemStack drive) {
         if (drive.is(ItemInit.HARD_DRIVE.get())) {
             return SequenceRun.runTicks(NublarConfig.sequencerDriveSeconds(HARD_DRIVE_KEY));
         }

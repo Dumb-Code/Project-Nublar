@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -34,6 +35,15 @@ import org.junit.jupiter.api.Test;
  * The Sequence tab in the narrow frame (D317): the places of its parts, the list and the card in
  * one place, and what a resize keeps. The texts are measured as if every character was 6 px wide,
  * which is the width of most characters of the game's font.
+ *
+ * <p>The tests that compare the parts with each other leave out three parts on purpose:
+ *
+ * <ul>
+ *   <li>The slot pop-up: it covers the dimmed page, and the parts under it take no input.
+ *   <li>The linked-machine tabs: they are above the frame, where the page has no part.
+ *   <li>The corner brackets of the card: in the mock-up they are 1 px around the card's panel, so
+ *       they belong to its edge.
+ * </ul>
  */
 class SequenceNarrowLayoutTest {
     private static final double TOLERANCE = 1e-6;
@@ -48,6 +58,12 @@ class SequenceNarrowLayoutTest {
     private static final int WARNING_TAB_WIDTH = 20;
 
     private static final int WARNING_TAB_HEIGHT = 20;
+
+    /** The event message of the longest name of an animal and its variant. */
+    private static final String LONGEST_MESSAGE = "+12.5% British Shorthair Cat DNA";
+
+    /** The room of the event message's frame beside its text. */
+    private static final int MESSAGE_ROOM = 16;
 
     @BeforeAll
     static void bootstrap() {
@@ -97,6 +113,14 @@ class SequenceNarrowLayoutTest {
         parts.put("input slot", layout.sampleBox());
         parts.put("helix", layout.helix());
         parts.put("leftover slot", layout.leftoverBox());
+        int messageWidth = SIX_PIXELS.applyAsInt(LONGEST_MESSAGE) + MESSAGE_ROOM;
+        parts.put(
+                "event message",
+                new ScreenRectangle(
+                        layout.messageCentreX() - messageWidth / 2,
+                        SequencePage.MESSAGE_TOP,
+                        messageWidth,
+                        EventMessage.HEIGHT));
         parts.put("list", layout.listPanel());
         parts.put(
                 "Regular",

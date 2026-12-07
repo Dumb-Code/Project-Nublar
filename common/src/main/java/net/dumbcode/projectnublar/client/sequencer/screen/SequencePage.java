@@ -1,13 +1,17 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
@@ -16,9 +20,9 @@ import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
-import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,6 +36,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -91,7 +96,8 @@ final class SequencePage implements SequencerPage {
     /** What the chip adds to the width of its text: the icon and the room around both. */
     private static final int CHIP_ROOM = 18;
 
-    private static final int MESSAGE_TOP = 178;
+    /** The top edge of the event message's body. */
+    static final int MESSAGE_TOP = 178;
 
     /** The hint that the list panel shows with no drive, from its top. */
     private static final int HINT_ICON_STEP = 26;
@@ -177,6 +183,11 @@ final class SequencePage implements SequencerPage {
     /** The drive data after the run of the sample in the input slot; no run adds nothing. */
     private DriveData driveAfterRun = DriveData.EMPTY;
 
+    /** The species data and the cards that the texts show; a reload gives other maps. */
+    private Map<EntityType<?>, SpeciesProjection> shownSpecies = SpeciesRegistry.projections();
+
+    private Map<Identifier, AnimalCard> shownCards = AnimalCard.synced();
+
     /** The run's progress at the last tick, 0 to 1, which belongs to {@link #lastDrive}. */
     private double tickProgress;
 
@@ -197,7 +208,7 @@ final class SequencePage implements SequencerPage {
         return new BackLink(
                 Component.translatable(KEY + "back." + list),
                 Component.translatable(KEY + "back." + list + ".narration"),
-                this::closeCard);
+                this::goBack);
     }
 
     @Override
@@ -331,24 +342,32 @@ final class SequencePage implements SequencerPage {
                         this.nowSeconds, Easing.VIEW_CHANGE_SECONDS, Easing.EMPHASIZED_DECELERATE);
     }
 
-    /** Shows the card of the selected row in the place of the list, in the narrow frame. */
+    /**
+     * Shows the card of the selected row in the place of the list, in the narrow frame, with the
+     * keyboard focus on its link: a click on the row or Enter on the list chose the card.
+     */
     private void openCard() {
         this.panels.openCard(this.screen.frameSeconds());
         showViewWidgets();
-        moveFocus(rows(), backLink());
+        this.screen.setFocused(backLink());
     }
 
-    /** Shows the list again, at its old place, in the narrow frame. */
+    /** Shows the list again after a click or Enter on the link, with the keyboard focus on it. */
+    private void goBack() {
+        closeCard();
+        this.screen.setFocused(rows());
+    }
+
+    /**
+     * Shows the list again, at its old place, in the narrow frame. The keyboard focus moves to it
+     * only from the link, which goes.
+     */
     private void closeCard() {
+        boolean linkHadFocus = this.screen.getFocused() == backLink();
         this.panels.closeCard(this.screen.frameSeconds());
         showViewWidgets();
-        moveFocus(backLink(), rows());
-    }
-
-    /** Moves the keyboard focus from the panel that goes to the one that comes. */
-    private void moveFocus(AbstractWidget from, AbstractWidget to) {
-        if (this.screen.getFocused() == from) {
-            this.screen.setFocused(to);
+        if (linkHadFocus) {
+            this.screen.setFocused(rows());
         }
     }
 
@@ -452,8 +471,8 @@ final class SequencePage implements SequencerPage {
         return this.helix.tooltip(
                 mouseX,
                 mouseY,
-                this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_TIME),
-                this.menu.getDataSlot(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME));
+                progressPerMille(),
+                this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_SECONDS_LEFT));
     }
 
     /** Returns true on the room of the chip, which a cut text fills. */
@@ -638,12 +657,13 @@ final class SequencePage implements SequencerPage {
                             font,
                             this.nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
         }
-        this.chip.extract(graphics, font, this.nowSeconds, isMachineActive());
+        this.chip.extract(graphics, font, this.nowSeconds, this.sampleRuns);
         this.message.extract(graphics, font, this.nowSeconds);
     }
 
-    private boolean isMachineActive() {
-        return (this.menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) != 0;
+    /** Returns true while the sequencing job works; a synthesis run does not count. */
+    private boolean isSequencing() {
+        return this.menu.machine().clock(SequencerMachine.SEQUENCE_TASK).running();
     }
 
     /**
@@ -653,11 +673,10 @@ final class SequencePage implements SequencerPage {
     private void updateGuidance() {
         int issues = this.menu.data(MachineMenu.DATA_ISSUES);
         boolean waitsForRoom = (issues & (1 << MachineIssue.OUTPUT_FULL.bit())) != 0;
+        SequenceTabRules.Sample sample = sampleInSlot();
         this.nextInput =
                 SequenceTabRules.nextInput(
-                        !this.menu.storageSlot.getItem().isEmpty(),
-                        SequencerMachine.isSample(this.menu.dnaInputSlot.getItem()),
-                        waitsForRoom);
+                        !this.menu.storageSlot.getItem().isEmpty(), sample, waitsForRoom);
         if (this.nextInput == SequencerMachine.SLOT_STORAGE) {
             glowAt(this.drivePlace.box());
         } else if (this.nextInput == SequencerMachine.SLOT_DNA_INPUT) {
@@ -671,12 +690,13 @@ final class SequencePage implements SequencerPage {
         SequenceTabRules.Chip state =
                 SequenceTabRules.chip(
                         this.nextInput,
+                        sample,
                         !this.menu.emptyVialOutputSlot.getItem().isEmpty(),
                         issues != 0);
         if (this.view == View.ISOLATED && this.isolatedView.count().total() > 0) {
             state = SequenceTabRules.isolatedViewChip(state);
         }
-        this.sampleRuns = state == SequenceTabRules.Chip.SEQUENCING && isMachineActive();
+        this.sampleRuns = state == SequenceTabRules.Chip.SEQUENCING && isSequencing();
         int percent = state == SequenceTabRules.Chip.SEQUENCING ? progressPercent() : 0;
         if (state != this.shownChip || percent != this.shownPercent || issues != this.shownIssues) {
             this.shownChip = state;
@@ -684,6 +704,19 @@ final class SequencePage implements SequencerPage {
             this.shownIssues = issues;
             showChip(state, percent, issues);
         }
+    }
+
+    /**
+     * Returns what the input slot holds. The server says whether the drive has all its DNA already,
+     * because the client must not work out the species of an unidentified sample.
+     */
+    private SequenceTabRules.Sample sampleInSlot() {
+        if (!SequencerMachine.isSample(this.menu.dnaInputSlot.getItem())) {
+            return SequenceTabRules.Sample.MISSING;
+        }
+        return this.menu.getDataSlot(SequencerBlockEntity.DATA_SAMPLE_FULL) == 0
+                ? SequenceTabRules.Sample.USABLE
+                : SequenceTabRules.Sample.FULL;
     }
 
     private void glowAt(ScreenRectangle box) {
@@ -695,6 +728,7 @@ final class SequencePage implements SequencerPage {
         switch (state) {
             case INSERT_DRIVE -> showChip("chip.drive", SequencerWidgetLooks.CHIP_NEXT);
             case INSERT_SAMPLE -> showChip("chip.sample", SequencerWidgetLooks.CHIP_NEXT);
+            case SAMPLE_FULL -> showChip("chip.full", SequencerWidgetLooks.CHIP_NEXT);
             case COLLECT_LEFTOVER -> showChip("chip.leftover", SequencerWidgetLooks.CHIP_NEXT);
             case SEQUENCING ->
                     showChip(
@@ -744,19 +778,16 @@ final class SequencePage implements SequencerPage {
 
     /** Returns the run's progress in whole percent, rounded down. */
     private int progressPercent() {
-        return HelixTrack.percent(
-                this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_TIME),
-                this.menu.getDataSlot(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME));
+        return HelixTrack.percent(progressPerMille());
+    }
+
+    private int progressPerMille() {
+        return this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE);
     }
 
     /** Returns the run's progress, 0 to 1. */
     private double progress() {
-        int total = this.menu.getDataSlot(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME);
-        if (total <= 0) {
-            return 0;
-        }
-        int done = this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_TIME);
-        return Math.clamp((double) done / total, 0.0, 1.0);
+        return progressPerMille() / (double) MachineProgress.FULL;
     }
 
     /**
@@ -783,8 +814,9 @@ final class SequencePage implements SequencerPage {
      * Takes the slots of this tick: the rows of a drive whose data changed, the sample, and the
      * progress of its run. When a run put DNA on the drive since the last tick (the slot held a
      * drive at both ticks and one entry grew, decision 14), the event message shows. After a data
-     * pack reload the Isolated view reads the new gene data. In the narrow frame the list comes
-     * back when the row of the open card went away.
+     * pack reload the list and the card read the new species data and diets, and the Isolated view
+     * the new gene data. In the narrow frame the list comes back when the row of the open card went
+     * away.
      */
     @Override
     public void containerTick() {
@@ -798,6 +830,7 @@ final class SequencePage implements SequencerPage {
         if (newDrive) {
             this.list.show(drive, this.screen.getFont()::width);
         }
+        updateFacts();
         if (newDrive || newSample || this.isolatedView.hasNewGeneData()) {
             List<GeneProgress> before = this.isolatedView.genes();
             this.driveAfterRun = afterRun(drive);
@@ -815,6 +848,18 @@ final class SequencePage implements SequencerPage {
         this.hadDrive = hasDrive;
         // With the drive, so that a bar does not fall back for a frame when a run ends.
         this.tickProgress = progress();
+    }
+
+    /** Reads the time periods and the diets again when the server sent new ones. */
+    private void updateFacts() {
+        Map<EntityType<?>, SpeciesProjection> species = SpeciesRegistry.projections();
+        Map<Identifier, AnimalCard> cards = AnimalCard.synced();
+        if (species != this.shownSpecies || cards != this.shownCards) {
+            this.shownSpecies = species;
+            this.shownCards = cards;
+            this.list.fitRows(this.screen.getFont()::width);
+            this.card.refresh();
+        }
     }
 
     /** Returns the drive's data after the run of the sample, which must name its species. */

@@ -70,6 +70,14 @@ final class BackLink extends TextButton {
                 ARGB.white(artAlpha));
     }
 
+    /**
+     * Returns false after a click, which put the list in the place of the link: it has the focus.
+     */
+    @Override
+    public boolean shouldTakeFocusAfterInteraction() {
+        return isActive();
+    }
+
     @Override
     protected MutableComponent createNarrationMessage() {
         return wrapDefaultNarrationMessage(this.spoken);

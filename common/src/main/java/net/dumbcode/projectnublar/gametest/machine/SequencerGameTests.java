@@ -15,6 +15,8 @@ import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
+import net.dumbcode.projectnublar.machine.rule.MachineProgress;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -666,6 +668,41 @@ public final class SequencerGameTests {
                 new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()),
                 DIAMOND_CHIP_MINUTES);
         helper.succeed();
+    }
+
+    /**
+     * With turbo on, a run of each job takes 20 ticks, and the screen's values go up to the end of
+     * it: at the last tick but one, sequencing is at 19 of 20 and synthesis too.
+     */
+    public static void withTurboTheScreenShowsBothRunsUpToTheirEnd(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = placeAssembled(helper, MASTER);
+        MachineFrameworkGameTests.placeCreativeGenerator(helper, MASTER);
+        SequencerMachine.DEFINITION.rig().accept(sequencer);
+        sequencer.toggleSynth();
+        ContainerData data = sequencer.sequencerData();
+        int lastButOne = MachineTurbo.RUN_TIME_TICKS - 1;
+        helper.assertValueEqual(
+                data.get(SequencerBlockEntity.DATA_MAX_SYNTH_TIME),
+                MachineTurbo.RUN_TIME_TICKS,
+                "synthesis ticks with turbo");
+
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                data.get(SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE),
+                                MachineProgress.perMille(lastButOne, MachineTurbo.RUN_TIME_TICKS),
+                                "sequencing progress with turbo"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            data.get(SequencerBlockEntity.DATA_SEQUENCING_SECONDS_LEFT),
+                            1,
+                            "seconds left with turbo");
+                    helper.assertValueEqual(
+                            data.get(SequencerBlockEntity.DATA_SYNTH_TIME),
+                            lastButOne,
+                            "synthesis progress with turbo");
+                })
+                .thenSucceed();
     }
 
     private static void assertSynthesisMinutes(

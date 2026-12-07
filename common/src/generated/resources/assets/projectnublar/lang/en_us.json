@@ -138,6 +138,7 @@
   "gui.projectnublar.sequencer.card.none": "No dinosaur selected",
   "gui.projectnublar.sequencer.chip.done": "Done",
   "gui.projectnublar.sequencer.chip.drive": "Insert a drive",
+  "gui.projectnublar.sequencer.chip.full": "Already at 100%%",
   "gui.projectnublar.sequencer.chip.isolated": "%s of %s isolated",
   "gui.projectnublar.sequencer.chip.leftover": "Collect leftover",
   "gui.projectnublar.sequencer.chip.sample": "Insert a sample",

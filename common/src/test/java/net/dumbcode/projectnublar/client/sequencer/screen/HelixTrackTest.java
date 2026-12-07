@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.client.sequencer.screen.HelixTrack.Run;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -132,10 +133,23 @@ class HelixTrackTest {
 
     @Test
     void theTipGivesTheSecondsLeftAndThePercent() {
-        assertEquals(9, HelixTrack.secondsLeft(26, 200), "8.7 s reads as 9 s");
-        assertEquals(13, HelixTrack.percent(26, 200));
-        assertEquals(0, HelixTrack.secondsLeft(200, 200));
-        assertEquals(0, HelixTrack.percent(5, 0), "no run time, no percent");
+        assertEquals(13, HelixTrack.percent(130));
+        assertEquals(13, HelixTrack.percent(139), "rounded down");
+        assertEquals(100, HelixTrack.percent(1_000));
+        HelixTrack track = new HelixTrack();
+
+        assertEquals(List.of(9, 13), tipNumbers(track.tooltip(0, 0, 130, 9)));
+        assertEquals(List.of(0, 100), tipNumbers(track.tooltip(0, 0, 1_000, 0)), "a held run");
+        assertEquals(
+                List.of(60, 0, 0),
+                tipNumbers(track.tooltip(0, 0, 0, 3_600)),
+                "the first seconds of a run of one hour");
+    }
+
+    /** Returns the numbers that a text under the pointer shows. */
+    private static List<Object> tipNumbers(Component tip) {
+        assertNotNull(tip);
+        return List.of(((TranslatableContents) tip.getContents()).getArgs());
     }
 
     @Test
@@ -143,13 +157,13 @@ class HelixTrackTest {
         HelixTrack track = new HelixTrack();
         track.place(56, 152);
 
-        Component text = track.tooltip(60, 160, 26, 200);
+        Component text = track.tooltip(60, 160, 130, 9);
         assertNotNull(text);
-        assertSame(text, track.tooltip(70, 155, 27, 200), "still 9 s and 13 %");
-        assertNotSame(text, track.tooltip(60, 160, 28, 200), "14 %");
-        assertNull(track.tooltip(55, 160, 26, 200), "left of the helix");
-        assertNull(track.tooltip(60, 171, 26, 200), "below the helix");
-        assertNull(track.tooltip(60, 160, 0, 200), "no run");
+        assertSame(text, track.tooltip(70, 155, 135, 9), "still 9 s and 13 %");
+        assertNotSame(text, track.tooltip(60, 160, 140, 9), "14 %");
+        assertNull(track.tooltip(55, 160, 130, 9), "left of the helix");
+        assertNull(track.tooltip(60, 171, 130, 9), "below the helix");
+        assertNull(track.tooltip(60, 160, 0, 0), "no run");
     }
 
     /** One drawn slice of light, from the left edge of the helix. */

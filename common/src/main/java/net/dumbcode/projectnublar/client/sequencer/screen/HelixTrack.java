@@ -5,7 +5,6 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -40,7 +39,7 @@ final class HelixTrack {
 
     private static final Identifier SPIRAL = Constants.modLoc("textures/gui/dna_spiral.png");
     private static final String TIP_KEY = "gui." + Constants.MODID + ".sequencer.helix.";
-    private static final int PERCENT = 100;
+    private static final int PER_MILLE_PER_PERCENT = 10;
     private static final int SECONDS_PER_MINUTE = 60;
 
     /** The percent and every other value moves in about 0.15 s on this spring. */
@@ -136,27 +135,12 @@ final class HelixTrack {
     }
 
     /**
-     * Returns the time left in whole seconds, rounded up.
+     * Returns the progress in whole percent, rounded down.
      *
-     * @param doneTicks the ticks that the run has done
-     * @param totalTicks the ticks of the whole run
+     * @param perMille the progress in per-mille, 0 to 1,000
      */
-    static int secondsLeft(int doneTicks, int totalTicks) {
-        int left = Math.max(0, totalTicks - doneTicks);
-        return Math.ceilDiv(left, SharedConstants.TICKS_PER_SECOND);
-    }
-
-    /**
-     * Returns the progress in whole percent, rounded down; 0 for a run with no time.
-     *
-     * @param doneTicks the ticks that the run has done
-     * @param totalTicks the ticks of the whole run
-     */
-    static int percent(int doneTicks, int totalTicks) {
-        if (totalTicks <= 0) {
-            return 0;
-        }
-        return Math.clamp((long) doneTicks * PERCENT / totalTicks, 0, PERCENT);
+    static int percent(int perMille) {
+        return perMille / PER_MILLE_PER_PERCENT;
     }
 
     /**
@@ -356,20 +340,21 @@ final class HelixTrack {
      *
      * @param mouseX the mouse x in GUI pixels
      * @param mouseY the mouse y in GUI pixels
-     * @param doneTicks the ticks that the run has done; 0 for no run
-     * @param totalTicks the ticks of the whole run
+     * @param perMille the progress of the run in per-mille; 0 for no run
+     * @param secondsLeft the time left of the run in seconds; 0 for no run and at its end
      */
     @Nullable
-    Component tooltip(int mouseX, int mouseY, int doneTicks, int totalTicks) {
+    Component tooltip(int mouseX, int mouseY, int perMille, int secondsLeft) {
         boolean over =
                 mouseX >= this.x
                         && mouseX < this.x + WIDTH
                         && mouseY >= this.y
                         && mouseY < this.y + HEIGHT;
-        if (!over || doneTicks <= 0 || totalTicks <= 0) {
+        // A long run has seconds left before its first per-mille.
+        if (!over || (perMille <= 0 && secondsLeft <= 0)) {
             return null;
         }
-        updateTip(secondsLeft(doneTicks, totalTicks), percent(doneTicks, totalTicks));
+        updateTip(secondsLeft, percent(perMille));
         return this.tip;
     }
 

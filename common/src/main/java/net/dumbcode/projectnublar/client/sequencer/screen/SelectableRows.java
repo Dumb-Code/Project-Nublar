@@ -108,6 +108,12 @@ abstract class SelectableRows<R extends ScrollingRows.Row> extends ScrollingRows
         return row == hovered() || (showsKeyboardFocus() && row == this.selected);
     }
 
+    /** Returns false after a click that put the card in the place of the list: it has the focus. */
+    @Override
+    public boolean shouldTakeFocusAfterInteraction() {
+        return isActive();
+    }
+
     @Override
     protected void clickRow(R row) {
         select(row);

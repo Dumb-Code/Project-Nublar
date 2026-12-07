@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.FORTY_PERCENT;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.FORTY_PERCENT_HUNDREDTHS;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.FULL_PER_MILLE;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.HARD_DRIVE_KEY;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MASTER;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MID_RUN_TICKS;
@@ -27,9 +28,9 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placePowere
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeWithSsd;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.rexTube;
-import static net.dumbcode.projectnublar.gametest.SequencingFixtures.runTime;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.sample;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.samples;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.secondsLeft;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.tube;
 
@@ -296,8 +297,9 @@ public final class SequencingGameTests {
 
     /**
      * The same sample runs on a Hard Drive and on an SSD: the run times are the config times (10 s
-     * and 5 s by default). The SSD's drive holds no DNA a little before its time and holds it a
-     * little after; the Hard Drive's holds none then and holds it a little after its own time.
+     * and 5 s by default), which the screen shows as the time left at the start. The SSD's drive
+     * holds no DNA a little before its time and holds it a little after; the Hard Drive's holds
+     * none then and holds it a little after its own time.
      */
     public static void aHardDriveTakesTenSecondsAndAnSsdFive(GameTestHelper helper) {
         int hardDriveTicks = configRunTicks(HARD_DRIVE_KEY);
@@ -309,12 +311,22 @@ public final class SequencingGameTests {
         String id = storageName(tube);
         hardDrive.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
         ssd.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copy());
-        helper.assertValueEqual(runTime(hardDrive), hardDriveTicks, "Hard Drive run time");
-        helper.assertValueEqual(runTime(ssd), ssdTicks, "SSD run time");
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        ssdTicks - TIMING_MARGIN_TICKS,
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    secondsLeft(hardDrive),
+                                    NublarConfig.sequencerDriveSeconds(HARD_DRIVE_KEY),
+                                    "seconds left on the Hard Drive at the start");
+                            helper.assertValueEqual(
+                                    secondsLeft(ssd),
+                                    NublarConfig.sequencerDriveSeconds(SSD_KEY),
+                                    "seconds left on the SSD at the start");
+                        })
+                .thenExecuteAfter(
+                        ssdTicks - TIMING_MARGIN_TICKS - RULES_TICKS,
                         () -> assertDna(helper, ssd, id, 0, "on the SSD before its time"))
                 .thenExecuteAfter(
                         2 * TIMING_MARGIN_TICKS,
@@ -391,7 +403,6 @@ public final class SequencingGameTests {
         ItemStack tube = rexTube();
         String id = storageName(tube);
         sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tube.copyWithCount(2));
-        helper.assertValueEqual(runTime(sequencer), DEV_SSD_TICKS, "dev SSD run time");
 
         helper.startSequence()
                 .thenExecuteAfter(
@@ -399,6 +410,12 @@ public final class SequencingGameTests {
                         () -> {
                             helper.assertValueEqual(sequencer.powerDraw(), ssdDraw(), "draw");
                             assertDna(helper, sequencer, id, 0, "before the dev SSD's time");
+                            helper.assertTrue(
+                                    progress(sequencer) > 0
+                                            && progress(sequencer)
+                                                            % (FULL_PER_MILLE / DEV_SSD_TICKS)
+                                                    == 0,
+                                    "a tick is not a tenth of the run: " + progress(sequencer));
                         })
                 .thenExecuteAfter(
                         DEV_SSD_TICKS,
@@ -522,6 +539,51 @@ public final class SequencingGameTests {
                         + before
                         + " to "
                         + progress(sequencer));
+    }
+
+    /**
+     * A swap after the last tick but one of a run, so that the run would end at the next tick: the
+     * second drive gets no Tyrannosaurus DNA, and the Velociraptor tube gives none under either
+     * species. Both runs start again and give their own DNA after a whole run.
+     */
+    public static void aSwapInTheLastTickNeverGetsTheOtherDna(GameTestHelper helper) {
+        int ssdTicks = configRunTicks(SSD_KEY);
+        int beforeLastTick = (ssdTicks - 1) * FULL_PER_MILLE / ssdTicks;
+        ItemStack secondDrive = new ItemStack(ItemInit.SSD.get());
+        DriveData.EMPTY.withSample(dna(EntityTypes.COW, HALF)).saveTo(secondDrive);
+        ItemStack rexTube = rexTube();
+        ItemStack raptorTube = tube(EntityInit.VELOCIRAPTOR.get(), FORTY_PERCENT);
+        String rexId = storageName(rexTube);
+        String raptorId = storageName(raptorTube);
+        SequencerBlockEntity otherDrive = placeWithSsd(helper, MASTER);
+        SequencerBlockEntity otherSample = placeWithSsd(helper, SECOND_MASTER);
+        otherDrive.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube.copy());
+        otherSample.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube.copy());
+
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(progress(otherDrive), beforeLastTick, "progress");
+                    helper.assertValueEqual(progress(otherSample), beforeLastTick, "progress");
+                })
+                .thenExecute(() -> {
+                    otherDrive.setItem(SequencerMachine.SLOT_STORAGE, secondDrive);
+                    otherSample.setItem(SequencerMachine.SLOT_DNA_INPUT, raptorTube);
+                })
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            assertDna(helper, otherDrive, rexId, 0, "on the second drive");
+                            helper.assertValueEqual(samples(otherDrive), 1, "samples left");
+                            assertDna(helper, otherSample, rexId, 0, "from the second sample");
+                            assertDna(helper, otherSample, raptorId, 0, "of no whole run");
+                        })
+                .thenWaitUntil(() -> {
+                    assertForty(helper, otherDrive, rexId, "after a whole run");
+                    assertForty(helper, otherSample, raptorId, "after a whole run");
+                })
+                .thenExecute(
+                        () -> assertDna(helper, otherSample, rexId, 0, "from the second sample"))
+                .thenSucceed();
     }
 
     /**

@@ -16,6 +16,9 @@ import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.parrot.Parrot;
@@ -23,12 +26,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 
 /**
  * The places, samples, reads and checks that the sequencing GameTests share ({@link
- * SequencingGameTests}, {@link SequencingHoldGameTests}). Like those classes, it lives in {@code
- * gametest} and names no class of the {@code machine} package ({@code ArchitectureTest}).
+ * SequencingGameTests}, {@link SequencingHoldGameTests}, {@link SequencerMenuGameTests}). Like
+ * those classes, it lives in {@code gametest} and names no class of the {@code machine} package
+ * ({@code ArchitectureTest}).
  */
 final class SequencingFixtures {
     /** The config key of the Hard Drive's run time ({@code sequencer.drive_seconds}). */
@@ -51,6 +56,9 @@ final class SequencingFixtures {
 
     /** The ticks after which a test changes something in the middle of an SSD run. */
     static final int MID_RUN_TICKS = 40;
+
+    /** The progress of a whole run, in per-mille. */
+    static final int FULL_PER_MILLE = 1_000;
 
     /** The items of a stack that a player or a hopper puts in. */
     static final int SMALL_STACK = 5;
@@ -185,14 +193,39 @@ final class SequencingFixtures {
         return (sequencer.issueMask() & (1 << issue.bit())) != 0;
     }
 
-    /** Returns the progress that the screen shows, in ticks. */
+    /** Returns the progress that the screen shows, in per-mille. */
     static int progress(SequencerBlockEntity sequencer) {
-        return sequencer.sequencerData().get(SequencerBlockEntity.DATA_SEQUENCING_TIME);
+        return sequencer.sequencerData().get(SequencerBlockEntity.DATA_SEQUENCING_PER_MILLE);
     }
 
-    /** Returns the run time of the drive in the slot, in ticks. */
-    static int runTime(SequencerBlockEntity sequencer) {
-        return sequencer.sequencerData().get(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME);
+    /** Returns the time left that the screen shows, in seconds. */
+    static int secondsLeft(SequencerBlockEntity sequencer) {
+        return sequencer.sequencerData().get(SequencerBlockEntity.DATA_SEQUENCING_SECONDS_LEFT);
+    }
+
+    /** Returns the save of the Sequencer, as its chunk holds it. */
+    static CompoundTag saved(GameTestHelper helper, SequencerBlockEntity sequencer) {
+        return sequencer.saveWithFullMetadata(helper.getLevel().registryAccess());
+    }
+
+    /**
+     * Loads a save into a fresh block entity, as a chunk does, and puts the fresh one in the place
+     * of {@code sequencer}.
+     */
+    static SequencerBlockEntity loadedFrom(
+            GameTestHelper helper, SequencerBlockEntity sequencer, CompoundTag save) {
+        ServerLevel level = helper.getLevel();
+        BlockEntity loaded =
+                BlockEntity.loadStatic(
+                        sequencer.getBlockPos(),
+                        sequencer.getBlockState(),
+                        save,
+                        level.registryAccess());
+        if (!(loaded instanceof SequencerBlockEntity fresh)) {
+            throw helper.assertionException(Component.literal("the save loaded as " + loaded));
+        }
+        level.setBlockEntity(fresh);
+        return fresh;
     }
 
     /** Returns the stack in the leftover slot. */

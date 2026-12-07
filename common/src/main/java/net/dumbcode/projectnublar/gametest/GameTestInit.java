@@ -171,6 +171,17 @@ public final class GameTestInit {
                 () -> SequencingGameTests::theDriveSlotHoldsOneDrive);
         TEST_FUNCTIONS.register("onlyatubeorsyringewithdnaisasample",
                 () -> SequencingGameTests::onlyATubeOrSyringeWithDnaIsASample);
+        // The final fixes of F1.4; each loader's entry point registers the pipe test.
+        TEST_FUNCTIONS.register("aswapinthelastticknevergetstheotherdna",
+                () -> SequencingGameTests::aSwapInTheLastTickNeverGetsTheOtherDna);
+        TEST_FUNCTIONS.register("adrivetimeofonehourreachestheclient",
+                () -> SequencerMenuGameTests::aDriveTimeOfOneHourReachesTheClient);
+        TEST_FUNCTIONS.register("asamplewhoseentryisfullsaysso",
+                () -> SequencerMenuGameTests::aSampleWhoseEntryIsFullSaysSo);
+        TEST_FUNCTIONS.register("therunthatfillsanentrysayssoforthenexttube",
+                () -> SequencerMenuGameTests::theRunThatFillsAnEntrySaysSoForTheNextTube);
+        TEST_FUNCTIONS.register("withturbothescreenshowsbothrunsuptotheirend",
+                () -> SequencerGameTests::withTurboTheScreenShowsBothRunsUpToTheirEnd);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",

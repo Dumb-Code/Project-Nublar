@@ -33,8 +33,8 @@ import org.jetbrains.annotations.Nullable;
  * larger animal, and the link back to the list has the room above it ({@link BackLink}). The whole
  * card slides in there, so a new animal has no slide of its own.
  *
- * <p>The card makes its texts when the row or the drive data changes, not in each frame. Client
- * thread only.
+ * <p>The card makes its texts when the row, the drive data or the species data changes, not in each
+ * frame. Client thread only.
  */
 final class InfoCard {
     private static final String KEY = "gui." + Constants.MODID + ".sequencer.card.";
@@ -190,7 +190,12 @@ final class InfoCard {
         this.panel = contrast.sprite(SequencerSprites.CARD_PANEL);
         this.dimColour = contrast.dimText();
         this.lineColour = contrast.line();
-        // The font can be another one: the next frame cuts the texts again.
+        // The font can be another one.
+        refresh();
+    }
+
+    /** Makes the texts again at the next frame, because the facts of the animals can be others. */
+    void refresh() {
         this.drive = null;
     }
 

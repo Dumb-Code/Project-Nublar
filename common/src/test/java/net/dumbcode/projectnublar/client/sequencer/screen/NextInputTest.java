@@ -4,82 +4,106 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequenceTabRules.Chip;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequenceTabRules.Sample;
 import org.junit.jupiter.api.Test;
 
 /**
  * The input that the Sequence tab asks for next (D305): only one slot glows, or none. The drive
- * slot with no drive; else the input slot with no sample; else the leftover slot while the run
- * waits for room. The status chip follows the same choice.
+ * slot with no drive; else the input slot with no sample, or with one that gives the drive nothing;
+ * else the leftover slot while the run waits for room. The status chip follows the same choice.
  */
 class NextInputTest {
 
     @Test
     void withNoDriveTheDriveSlotIsNext() {
         assertEquals(
-                SequencerMachine.SLOT_STORAGE, SequenceTabRules.nextInput(false, false, false));
-        assertEquals(SequencerMachine.SLOT_STORAGE, SequenceTabRules.nextInput(false, true, true));
+                SequencerMachine.SLOT_STORAGE,
+                SequenceTabRules.nextInput(false, Sample.MISSING, false));
+        assertEquals(
+                SequencerMachine.SLOT_STORAGE,
+                SequenceTabRules.nextInput(false, Sample.USABLE, true));
     }
 
     @Test
     void withADriveAndNoSampleTheInputSlotIsNext() {
         assertEquals(
-                SequencerMachine.SLOT_DNA_INPUT, SequenceTabRules.nextInput(true, false, false));
+                SequencerMachine.SLOT_DNA_INPUT,
+                SequenceTabRules.nextInput(true, Sample.MISSING, false));
         assertEquals(
-                SequencerMachine.SLOT_DNA_INPUT, SequenceTabRules.nextInput(true, false, true));
+                SequencerMachine.SLOT_DNA_INPUT,
+                SequenceTabRules.nextInput(true, Sample.MISSING, true));
+    }
+
+    @Test
+    void aSampleWhoseEntryIsFullMustLeaveTheInputSlot() {
+        int next = SequenceTabRules.nextInput(true, Sample.FULL, false);
+
+        assertEquals(SequencerMachine.SLOT_DNA_INPUT, next);
+        assertEquals(Chip.SAMPLE_FULL, SequenceTabRules.chip(next, Sample.FULL, false, false));
+        assertEquals(
+                Chip.SAMPLE_FULL,
+                SequenceTabRules.chip(next, Sample.FULL, true, true),
+                "also with a leftover item and a fault");
+        assertEquals(Chip.SAMPLE_FULL, SequenceTabRules.isolatedViewChip(Chip.SAMPLE_FULL));
     }
 
     @Test
     void aRunThatWaitsForRoomAsksForTheLeftoverSlot() {
         assertEquals(
                 SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT,
-                SequenceTabRules.nextInput(true, true, true));
+                SequenceTabRules.nextInput(true, Sample.USABLE, true));
     }
 
     @Test
     void aRunningSequencerNeedsNoInput() {
-        assertEquals(SequenceTabRules.NONE, SequenceTabRules.nextInput(true, true, false));
+        assertEquals(SequenceTabRules.NONE, SequenceTabRules.nextInput(true, Sample.USABLE, false));
     }
 
     @Test
     void exactlyOneSlotOrNoneIsChosenInEveryCase() {
-        for (int bits = 0; bits < 8; bits++) {
-            int next =
-                    SequenceTabRules.nextInput((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0);
-            boolean oneSlot =
-                    next == SequencerMachine.SLOT_STORAGE
-                            || next == SequencerMachine.SLOT_DNA_INPUT
-                            || next == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT;
-            assertTrue(oneSlot || next == SequenceTabRules.NONE, "case " + bits);
+        for (Sample sample : Sample.values()) {
+            for (int bits = 0; bits < 4; bits++) {
+                int next = SequenceTabRules.nextInput((bits & 1) != 0, sample, (bits & 2) != 0);
+                boolean oneSlot =
+                        next == SequencerMachine.SLOT_STORAGE
+                                || next == SequencerMachine.SLOT_DNA_INPUT
+                                || next == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT;
+                assertTrue(oneSlot || next == SequenceTabRules.NONE, "case " + sample + " " + bits);
+            }
         }
     }
 
     @Test
     void theChipFollowsTheNextInput() {
         assertEquals(
-                SequenceTabRules.Chip.INSERT_DRIVE,
-                SequenceTabRules.chip(SequencerMachine.SLOT_STORAGE, false, false));
+                Chip.INSERT_DRIVE,
+                SequenceTabRules.chip(SequencerMachine.SLOT_STORAGE, Sample.MISSING, false, false));
         assertEquals(
-                SequenceTabRules.Chip.INSERT_SAMPLE,
-                SequenceTabRules.chip(SequencerMachine.SLOT_DNA_INPUT, false, false));
+                Chip.INSERT_SAMPLE,
+                SequenceTabRules.chip(
+                        SequencerMachine.SLOT_DNA_INPUT, Sample.MISSING, false, false));
         assertEquals(
-                SequenceTabRules.Chip.COLLECT_LEFTOVER,
-                SequenceTabRules.chip(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, true, true));
+                Chip.COLLECT_LEFTOVER,
+                SequenceTabRules.chip(
+                        SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, Sample.USABLE, true, true));
     }
 
     @Test
     void aFinishedRunShowsDoneUntilTheNextSampleGoesIn() {
         assertEquals(
-                SequenceTabRules.Chip.DONE,
-                SequenceTabRules.chip(SequencerMachine.SLOT_DNA_INPUT, true, false));
+                Chip.DONE,
+                SequenceTabRules.chip(
+                        SequencerMachine.SLOT_DNA_INPUT, Sample.MISSING, true, false));
     }
 
     @Test
     void aRunShowsItsProgressOrItsFault() {
         assertEquals(
-                SequenceTabRules.Chip.SEQUENCING,
-                SequenceTabRules.chip(SequenceTabRules.NONE, false, false));
+                Chip.SEQUENCING,
+                SequenceTabRules.chip(SequenceTabRules.NONE, Sample.USABLE, false, false));
         assertEquals(
-                SequenceTabRules.Chip.FAULT,
-                SequenceTabRules.chip(SequenceTabRules.NONE, true, true));
+                Chip.FAULT,
+                SequenceTabRules.chip(SequenceTabRules.NONE, Sample.USABLE, true, true));
     }
 }

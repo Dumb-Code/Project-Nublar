@@ -85,6 +85,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
             Set.of(environment("machinechainsmoke"),
+                    environment("withturbothescreenshowsbothrunsuptotheirend"),
                     environment("turbofinisheseachjobintwentyticks"));
 
     /**
@@ -97,9 +98,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("alockedmachinetabkeepstheopenmenu"));
 
     /**
-     * The environments of the tests that set a power value of the common config (the five-second
-     * tests and the zero generator buffer): the value is set when their batch starts and put back
-     * at its end, also when a test fails, times out or is stopped ({@link
+     * The environments of the tests that set a value of the common config (the five-second tests,
+     * the zero generator buffer and the longest drive time): the value is set when their batch
+     * starts and put back at its end, also when a test fails, times out or is stopped ({@link
      * CommonConfigTestEnvironment}).
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
@@ -109,7 +110,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("amachinethatdrawsnothingneverstops"),
                     new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0),
                     environment("azerogeneratorbufferstoresandoffersnothing"),
-                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0));
+                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0),
+                    environment("adrivetimeofonehourreachestheclient"),
+                    new CommonConfigTestEnvironment("sequencer.drive_seconds.hard_drive", 3600));
 
     /**
      * The environments of the overload tests that set a switch of the common config: the switch
@@ -255,6 +258,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("nodriveornosampleraisesnoinput", 40),
             machineTest("thedriveslotholdsonedrive", 80),
             machineTest("onlyatubeorsyringewithdnaisasample", 20),
+            // The final fixes of F1.4; each loader's entry point registers the first one.
+            machineTest("apipethatonlytestschangesnothing", 40),
+            machineTest("aswapinthelastticknevergetstheotherdna", 260),
+            new TestEntry("adrivetimeofonehourreachestheclient", HerdGameTests.ARENA, 40,
+                    environment("adrivetimeofonehourreachestheclient"), true),
+            machineTest("asamplewhoseentryisfullsaysso", 40),
+            machineTest("therunthatfillsanentrysayssoforthenexttube", 160),
+            new TestEntry("withturbothescreenshowsbothrunsuptotheirend", HerdGameTests.ARENA, 40,
+                    environment("withturbothescreenshowsbothrunsuptotheirend"), true),
             // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
             machineTest("anopenmenusetstheflagandasecondplayerkeepsit", 20),
             machineTest("theflagclearswhenthelastplayerleaves", 20),
