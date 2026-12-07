@@ -1242,7 +1242,6 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 #### Carried from F1.11
 
 - The generator screen shows the name of the block as its title: "Basic Generator" or "Creative Generator". Today it shows the fixed text "Generator" (`GeneratorBlockEntity.getDefaultName`). The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 6). The title part of the P4 golden templates in `GeneratorScreenClientGameTest` changes with it. `GeneratorBlockEntity.java` is at 999 lines: move helpers out before the file grows.
-- The Dinosaur Feeder takes no energy from other mods' cables. Today it gives its energy storage to every side (`DinosaurFeederBlockEntity`, `BalmEnergyStorageProvider`). Feature specs, F1.11 "Outside cables": other mods' cables connect to generators and machines only. The lead gave this to the next package on 2026-12-04 (F1.11 hand back, decision 3).
 
 #### Today in the code
 
@@ -8033,6 +8032,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D512 | F1.11 | What does the generator screen look like? | Answered 2026-12-03 (lead), from mock-ups and texture concepts: "T2b steel". Earlier rounds: the grey layouts were "too bland and generic"; "why is it copper? It's a machine not a furnace"; "replace the flames with some kind of electricity symbol meter that glows & pulsates". A steel housing with intake slats, a fuel slot, a pulsing lightning-bolt meter (green, grey with a slash when off, red on overload), the readout with stored energy and load, the state chip and an On/Off switch | Answered |
 | D513 | F1.10 | Do the shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) on machines other than the Sequencer use the Sequencer's slanted cyan bars, or the look of their own machine? | Answered 2026-12-03 (lead): "Own texture". Each machine screen has its own widget set in the colours and shapes of its own screen texture and approved mock-up. Only the Sequencer set uses slanted cyan and dark-blue bars and tab trapezoid buttons. The hover box and the status panel float in the world and keep the Sequencer-style frame (D459, D460) | Answered |
 | D514 | F2.3 | Where do the yawn and sneeze effects start: inside the mouth (D500) or at the nostrils? | Answered 2026-12-03 (lead): "Yawns from the mouth, sneezes from the nostrils". The yawn is a mouth effect (D500). The sneeze starts at the nostrils, as the snort does | Answered |
+| D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
 
 ---
 

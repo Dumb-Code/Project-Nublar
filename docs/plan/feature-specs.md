@@ -1351,7 +1351,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - One Basic Generator runs all four machines at base tier plus a first paddock of about 10 fence posts. A post draws 10 FE per tick.
 - **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator.
 - **Conduit capacity.** A network has no capacity limit. It carries all the energy that its generators make.
-- **Outside cables.** Other mods' cables connect to generators and machines only. Posts, pylons and conduits accept no outside cables.
+- **Outside cables.** Other mods' cables connect to generators, machines and the Dinosaur Feeder (D515). Posts, pylons and conduits accept no outside cables.
 
 #### Saving and unloaded chunks
 
