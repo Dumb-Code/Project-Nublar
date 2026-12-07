@@ -1124,17 +1124,19 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - When a run ends, the DNA tube in the grid glows green and the message "Tube ready: T. rex 9.2%" shows. Messages show at the bottom edge of the machine panel.
 - The finished tube tooltip names the species and the DNA percent with decimals.
   - An amber tube is the exception: the message, the tooltip and the slot icon show "Unidentified" and no species. The Sequencer gives the first species name.
+- The tube carries where its DNA came from. The Sequencer and later packages read it.
+  - A fossil tube carries the fossil's biome group and the source FOSSIL.
+  - An amber tube carries the amber's biome group and the source AMBER.
 - The Processor tab icon for the F1.10 tab host: a bone, in an active and an inactive look.
 
 #### Numbers
 
 - One run always gives one tube. Results keep decimals.
   - `processor.rounding` sets NONE, HALF or WHOLE. Default NONE.
-- Run time: 4 minutes by default. Chips: iron 3, gold 2, diamond 1 minute.
+- Run time: 4 minutes by default. Chips: iron 3, gold 2, diamond 1 minute. The config keys are in ticks (20 ticks = 1 second).
 - Tanks: 2 buckets by default, iron 3, gold 4, diamond 8.
   - Video difference: the video shows 4,000 mB for its second upgrade.
-- Water per run: `processor.water_per_run_mb`, a config value.
-  - The task plan proposes the start value, and playtests set it.
+- Water per run: 250 mB (`processor.water_per_run_mb`). Playtests tune it.
 - Filters add a boost on top of the fossil yield: iron ×1.15, gold ×1.20, diamond ×1.25. Each better filter adds less.
   - A worn filter keeps a quarter of its boost: multiplier = 1 + boost × (0.25 + 0.75 × remaining durability).
   - Fix NaN for `dev_filter`.
@@ -1163,7 +1165,8 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 #### Power draw
 
-- The Processor draws `power.machine_draw.processor.<chip>` only while a run makes progress. It draws zero while idle.
+- The Processor draws power only while a run makes progress. It draws zero while idle.
+- It has no draw key of its own. The draw is `power.machine_base_draw_fe_per_tick` × chip speed × the chip's `power.run_cost_factor`.
 - Draw: 20 FE per tick at base, 28 with an iron chip, 44 gold, 92 diamond (the F1.10 run-cost rule).
   - Filters cost no extra power.
 - With no power, the run pauses and keeps its progress.
@@ -1196,13 +1199,13 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 | Key | Default |
 | --- | --- |
 | `processor.rounding` | NONE |
-| `processor.time_minutes.<chip>` | 4, 3, 2, 1 |
+| `processor.base_run_time_ticks` | 4800 (4 minutes, no chip) |
+| `processor.run_time_ticks.<chip>` | iron 3600, gold 2400, diamond 1200 (3, 2, 1 minutes) |
 | `processor.tank_buckets.<tier>` | 2, 3, 4, 8 |
 | `processor.filter_boost.<tier>` | 0.15, 0.20, 0.25 |
 | `processor.filter_durability.<tier>` | 150, 250, 500 runs |
-| `processor.water_per_run_mb` | set in the task plan, tuned in playtest |
-| `processor.byproduct_weight.<item>` | sand and gravel 70, nuggets 25, diamond 1 |
-| `power.machine_draw.processor.<chip>` | 20, 28, 44, 92 FE per tick (F1.11 power numbers) |
+| `processor.water_per_run_mb` | 250, tuned in playtest |
+| `processor.byproduct_weight.<item>` | sand 35, gravel 35, iron_nugget 13, gold_nugget 12, diamond 1 |
 
 #### Produces, recipes, art
 
@@ -7720,7 +7723,7 @@ These rows come from the lead's review of the Sequencer screen mock-ups. The lea
 | D302 | F1.4, F1.5 | The lists grow with the number of animals and genes sequenced. How does the player reach the rest? | Answered 2026-10-29 (lead): "there will need to be scroll bars to go up and down the lists". The species list, the gene list and the Edit-tab animal list scroll by mouse wheel and by a bar drag | Answered |
 | D303 | F1.4, F1.5, F1.6 | Does the Sequencer screen use Material Design 3 motion, and can motion slow the screen? | Answered 2026-10-29 (lead). The lead asked for M3 motion ("Is it not possible to incorporate them?"). A delay after a click is one "I don't want impacting the actual experience". Motion only decorates. A click shows its result in the same frame, and text never fades | Answered |
 | D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched, Failed and Skins. Default: a failed egg counts on its drive the same way as a hatch (F1.5 clone count). What unlocks a skin variant: value open, lead decides | Lead decision pending |
-| D305 | F1.4, F1.10 | How does the screen draw the soft glow? | A glow sprite for each shape (slot, button, panel), and code pulses its opacity. No shader, so both loaders draw it the same way | Lead decision pending |
+| D305 | F1.4, F1.10 | How does the screen draw the soft glow? | A glow sprite for each shape (slot, button, panel), and code pulses its opacity. No shader, so both loaders draw it the same way | Default taken: F1.3 and F1.4 build it as a sprite with a pulsing opacity, no shader (D309). The lead checks it in game |
 
 ### D306 and later: Fossil Processor screen mock-up of 2026-10-29
 
