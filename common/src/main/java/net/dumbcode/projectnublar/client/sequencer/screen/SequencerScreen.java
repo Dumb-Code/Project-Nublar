@@ -546,6 +546,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // A new press of the button: the release of the last one never came (a loading overlay).
+        if (event.button() == this.swallowedButton) {
+            this.swallowedButton = NO_BUTTON;
+        }
         if (showInventory()) {
             if (isOutsideInventory(event.x(), event.y())) {
                 closePopup();
