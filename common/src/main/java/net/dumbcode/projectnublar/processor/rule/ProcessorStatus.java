@@ -15,35 +15,41 @@ public final class ProcessorStatus {
         DONE
     }
 
-    /**
-     * Supplies available for the next run.
-     *
-     * @param filter whether a filter is present
-     * @param water whether the tank holds enough water for one run
-     * @param testTube whether an empty test tube is present
-     * @param fossil whether an extractable input is present
-     */
-    public record Inputs(boolean filter, boolean water, boolean testTube, boolean fossil) {}
-
     private ProcessorStatus() {
         throw new AssertionError();
     }
 
-    /** Returns the running status, completed output, or first missing supply in priority order. */
-    public static Kind of(Inputs inputs, boolean dnaTubeInGrid) {
-        if (inputs.filter() && inputs.water() && inputs.testTube() && inputs.fossil()) {
+    /**
+     * Returns processing when all four supplies are present. With a missing supply, returns done if
+     * a DNA tube lies in the output grid. Otherwise requests the first missing filter, water, test
+     * tube or fossil, in that order.
+     *
+     * @param filter whether a filter is installed
+     * @param water whether the tank holds enough water for one run
+     * @param testTube whether the test tube input is filled
+     * @param fossil whether the fossil input is filled
+     * @param dnaTubeInGrid whether the output grid contains a DNA tube
+     * @return the status to show on the Processor chip
+     */
+    public static Kind of(
+            boolean filter,
+            boolean water,
+            boolean testTube,
+            boolean fossil,
+            boolean dnaTubeInGrid) {
+        if (filter && water && testTube && fossil) {
             return Kind.PROCESSING;
         }
         if (dnaTubeInGrid) {
             return Kind.DONE;
         }
-        if (!inputs.filter()) {
+        if (!filter) {
             return Kind.INSERT_FILTER;
         }
-        if (!inputs.water()) {
+        if (!water) {
             return Kind.ADD_WATER;
         }
-        if (!inputs.testTube()) {
+        if (!testTube) {
             return Kind.INSERT_TEST_TUBE;
         }
         return Kind.INSERT_FOSSIL;

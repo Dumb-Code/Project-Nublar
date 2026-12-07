@@ -70,8 +70,13 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * those steps on the server thread.
  *
  * <ul>
- * <li>{@code m0_lab_processor.png} shows the Processor panel centred on screen, with blue water
- * in the gauge on the left, a fossil in the input and a partly filled central progress arrow.</li>
+ * <li>{@code m0_lab_processor.png} shows the slate Processor panel centred on screen, with no
+ * title. The filter, the empty bucket, three fossils, three test tubes and the diamond chip are
+ * in their slots. At the top right, the dark cyan status chip shows a cyan ring and the white
+ * text "Processing · 0m 55s". The central arrow has a soft cyan glow and its first light rows.
+ * The blue water gauge on the left has a light surface row, a light grey notch near the bottom
+ * and pale flecks. No slot has an amber glow or label. The ring, the glow and the flecks stand
+ * still (reduced motion).</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
  * the T. rex sample at 100% in the list on the left. The frame shows the brighter Sequence tab
  * with its bold name and the cyan line under it, and the still rings (reduced motion).</li>
@@ -99,7 +104,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final Region SEQUENCER_PANEL = new Region(78, 42, 698, 394);
     private static final Region PRINTER_PANEL = new Region(252, 12, 346, 454);
     private static final List<Part> PROCESSOR_PARTS = List.of(
-            new Part("arrow", new Region(420, 96, 12, 26)),
+            new Part("chip", new Region(356, 24, 236, 22)),
+            new Part("arrow", new Region(408, 92, 34, 50)),
             new Part("input", new Region(407, 53, 37, 36)),
             new Part("water", new Region(294, 144, 32, 84)));
     private static final Part TITLE_ROW = new Part("title_row", new Region(150, 128, 296, 22));
@@ -257,10 +263,20 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                        ProcessorBlockEntity processor, DNAData fossil) {
         openMachine(context, world, PROCESSOR);
         world.getServer().runOnServer(server -> loadProcessor(processor, fossil));
-        captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
-                new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
-                        screen -> screen instanceof ProcessorScreen processorScreen
-                                && isProcessorPreview(processorScreen.getMenu())));
+        // The chip's ring, the arrow glow and the water flecks move by frame time, also while the
+        // server ticks are frozen; with reduced motion they stand still.
+        ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                client -> MachineHoverBoxClientGameTest.configValue("screen", "reduced_motion"));
+        boolean before = context.computeOnClient(client -> reducedMotion.get());
+        try {
+            context.runOnClient(client -> reducedMotion.set(true));
+            captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
+                    new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
+                            screen -> screen instanceof ProcessorScreen processorScreen
+                                    && isProcessorPreview(processorScreen.getMenu())));
+        } finally {
+            context.runOnClient(client -> reducedMotion.set(before));
+        }
         closeMachine(context, world);
         world.getServer().runOnServer(server -> ProcessorFixtures.turbo(true));
         try {

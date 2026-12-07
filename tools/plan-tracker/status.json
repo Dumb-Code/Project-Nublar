@@ -9,7 +9,7 @@
     "F1.1": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (3635d73, follow-up 9183b48); the lead played 0.0.27; 10 of 10 playtest fixes built and verified 2026-12-02; marked done by the lead 2026-12-03; fossil tuning and the NeoForge start check move to the F1.11 playtest; not pushed"},
     "F1.10": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (d387354, post-merge 5a2feea); 20 of 20 tasks, final reviews, one fix pass and agent playtest (12 Fabric client GameTests) passed; not pushed"},
     "F1.11": {"note": "17 of 17 tasks done; verify, final reviews with one fix pass and the agent playtest (12 lines, both judges passed, golden templates) done; handed back 2026-12-04 with jars 0.0.29; waits for the lead's in-game check; not pushed"},
-    "F1.3": {"note": "Resumed 2026-12-06 (the lead's go); 13 of 15 tasks done; Task 9 (the screen) is in work (Tasks 17 and 18 are built by F1.4; Task 15 dropped by the lead); branch m1/f1.3, local only"},
+    "F1.3": {"note": "Resumed 2026-12-06 (the lead's go); 14 of 15 tasks done; Task 16 (the docs) is in work (Tasks 17 and 18 are built by F1.4; Task 15 dropped by the lead); branch m1/f1.3, local only"},
     "F1.4": {"note": "In work since 2026-12-04 (the lead's go), resumed 2026-12-06, 17 of 21 tasks done; branch m1/f1.4, local only"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
@@ -31,7 +31,7 @@
     {"package": "F1.11", "label": "T", "path": "docs/superpowers/plans/2026-12-02-f1.11-lab-power.md", "default": "To do",
      "ranges": [{"from": 1, "to": 17, "status": "Done"}]},
     {"package": "F1.3", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.3-fossil-processor.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 8, "status": "Done"}, {"from": 9, "to": 9, "status": "In progress"}, {"from": 10, "to": 14, "status": "Done"}]},
+     "ranges": [{"from": 1, "to": 14, "status": "Done"}, {"from": 16, "to": 16, "status": "In progress"}]},
     {"package": "F1.4", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.4-sequencer.md", "default": "To do",
      "ranges": [{"from": 1, "to": 16, "status": "Done"}, {"from": 17, "to": 17, "status": "In progress"}, {"from": 20, "to": 20, "status": "Done"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
