@@ -12,10 +12,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A short event message of a machine screen, such as "+4% Velociraptor DNA" (the {@code toast} of
- * the approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). It slides up
- * into its place, stays and slides down out of it. At most one shows: a new message replaces the
- * old one at once. The text never fades; only its place moves. With reduced motion it shows and
- * goes at once.
+ * the approved mock-ups {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html} and {@code
+ * 2026-10-29-processor-screen-approved.html}). It comes in, stays and goes out, in one of two ways:
+ * {@link Uncover} or {@link Slide}. At most one shows: a new message replaces the old one at once.
+ * The text never fades. With reduced motion the message shows and goes at once.
  *
  * <p>The frame sprite is a nine-slice of the message body, {@value #HEIGHT} px high and as wide as
  * the text plus 16 px. It can have room for a shadow around the body ({@link FrameInsets}). The
@@ -38,7 +38,7 @@ public final class EventMessage {
     private static final int TEXT_X = 10;
     private static final int TEXT_Y = 4;
 
-    /** The clip of a sliding message: the mock-up's 2 px each side and 5 px below the body. */
+    /** The clip of an uncovered message: the mock-up's 2 px each side and 5 px below the body. */
     private static final int CLIP_SIDE = 2;
 
     private static final int CLIP_BELOW = 5;
@@ -110,35 +110,50 @@ public final class EventMessage {
             return false;
         }
         double age = nowSeconds - this.shownAtSeconds;
-        Motion motion = this.look.motion();
-        double end =
-                MotionSettings.reducedMotion() ? motion.outStartSeconds() : motion.lifeSeconds();
-        return age >= 0 && age < end;
+        return age >= 0 && age < this.look.motion().lifeSeconds();
     }
 
     /**
-     * Returns how far below its place the message is at a time, in GUI pixels: the full travel at
-     * the start of the slide in and the end of the slide out, 0 while it stays. Always 0 with
-     * reduced motion.
+     * Returns how much of the message body is uncovered at a time, from its bottom edge up, in GUI
+     * pixels: 0 to {@link #HEIGHT} with {@link Uncover}. Always {@link #HEIGHT} with {@link Slide}
+     * and with reduced motion.
+     *
+     * @param nowSeconds the frame time in seconds
+     */
+    public int uncoveredHeight(double nowSeconds) {
+        return switch (this.look.motion()) {
+            case Uncover _ -> (int) Math.round(HEIGHT * shownPart(nowSeconds));
+            case Slide _ -> HEIGHT;
+        };
+    }
+
+    /**
+     * Returns how far below its place the message is at a time, in GUI pixels: the full travel of a
+     * {@link Slide} at the start and the end, 0 while it stays. Always 0 with {@link Uncover} and
+     * with reduced motion.
      *
      * @param nowSeconds the frame time in seconds
      */
     public int slideOffset(double nowSeconds) {
+        return switch (this.look.motion()) {
+            case Uncover _ -> 0;
+            case Slide slide ->
+                    (int) Math.round(slide.travelPixels() * (1 - shownPart(nowSeconds)));
+        };
+    }
+
+    /** Returns how far the message has come in at a time: 0 at both ends, 1 while it stays. */
+    private double shownPart(double nowSeconds) {
         if (MotionSettings.reducedMotion()) {
-            return 0;
+            return 1;
         }
         Motion motion = this.look.motion();
         double age = nowSeconds - this.shownAtSeconds;
-        double outAge = age - motion.outStartSeconds();
-        double out;
         if (age < motion.inSeconds()) {
-            out = 1 - Easing.EMPHASIZED_DECELERATE.apply(age / motion.inSeconds());
-        } else if (outAge > 0) {
-            out = Easing.EMPHASIZED_ACCELERATE.apply(outAge / motion.outSeconds());
-        } else {
-            out = 0;
+            return Easing.EMPHASIZED_DECELERATE.apply(age / motion.inSeconds());
         }
-        return (int) Math.round(motion.travelPixels() * out);
+        double outAge = age - motion.outStartSeconds();
+        return 1 - Easing.EMPHASIZED_ACCELERATE.apply(outAge / motion.outSeconds());
     }
 
     /**
@@ -157,23 +172,22 @@ public final class EventMessage {
         if (this.textWidth < 0) {
             this.textWidth = font.width(shown);
         }
-        int width = this.textWidth + ROOM;
-        int left = this.centreX - width / 2;
-        int offset = slideOffset(nowSeconds);
-        // A message that travels its own height comes out of an edge: the clip is its box. A
-        // shorter travel moves the whole message.
-        boolean clipped = offset > 0 && this.look.motion().travelPixels() >= HEIGHT;
-        if (clipped && offset >= HEIGHT) {
+        int uncovered = uncoveredHeight(nowSeconds);
+        if (uncovered == 0) {
             return;
         }
+        int width = this.textWidth + ROOM;
+        int left = this.centreX - width / 2;
+        // The mock-up keeps the clip while the message stays, so its shadow does not jump.
+        boolean clipped = this.look.motion() instanceof Uncover;
         if (clipped) {
             graphics.enableScissor(
                     left - CLIP_SIDE,
-                    this.top,
+                    this.top + HEIGHT - uncovered,
                     left + width + CLIP_SIDE,
                     this.top + HEIGHT + CLIP_BELOW);
         }
-        int y = this.top + offset;
+        int y = this.top + slideOffset(nowSeconds);
         FrameInsets insets = this.look.insets();
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
@@ -200,7 +214,7 @@ public final class EventMessage {
      *
      * @param insets the room of the frame sprite around the message body
      * @param textColour the ARGB colour of the text, which has the vanilla shadow
-     * @param motion the times and the travel of the slide
+     * @param motion how the message comes in and goes out
      */
     public record Look(FrameInsets insets, int textColour, Motion motion) {
         /**
@@ -227,48 +241,81 @@ public final class EventMessage {
         public static final FrameInsets NONE = new FrameInsets(0, 0, 0, 0);
     }
 
+    /** How a message comes in and goes out, and its times. Immutable. */
+    public sealed interface Motion permits Uncover, Slide {
+        /** Returns the time in which the message comes in. */
+        double inSeconds();
+
+        /** Returns how long the message stays between its motion in and its motion out. */
+        double staySeconds();
+
+        /** Returns the time in which the message goes out. */
+        double outSeconds();
+
+        /** Returns the time from the start of a message to the start of its motion out. */
+        default double outStartSeconds() {
+            return inSeconds() + staySeconds();
+        }
+
+        /** Returns how long a message is on the screen, also with reduced motion. */
+        default double lifeSeconds() {
+            return outStartSeconds() + outSeconds();
+        }
+    }
+
     /**
-     * The times of a message and how far it slides.
+     * The message stays in its place and is uncovered from its bottom edge up, then covered again.
      *
-     * @param inSeconds the time of the slide in
-     * @param staySeconds how long the message stays at its place
-     * @param outSeconds the time of the slide out
-     * @param travelPixels how far below its place the slide starts and ends. From {@value #HEIGHT}
-     *     on, the message comes out of an edge below it: its own box clips it. With less, the whole
-     *     message shows while it moves
+     * @param inSeconds the time in which it is uncovered
+     * @param staySeconds how long it stays fully shown
+     * @param outSeconds the time in which it is covered again
      */
-    public record Motion(
-            double inSeconds, double staySeconds, double outSeconds, int travelPixels) {
+    public record Uncover(double inSeconds, double staySeconds, double outSeconds)
+            implements Motion {
+        /**
+         * Checks the times.
+         *
+         * @throws IllegalArgumentException if a time is not above 0 or not finite
+         */
+        public Uncover {
+            checkTimes(inSeconds, staySeconds, outSeconds);
+        }
+    }
+
+    /**
+     * The whole message moves up into its place, then down out of it. Nothing covers it.
+     *
+     * @param inSeconds the time of the move in
+     * @param staySeconds how long it stays at its place
+     * @param outSeconds the time of the move out
+     * @param travelPixels how far below its place the message starts and ends, in GUI pixels
+     */
+    public record Slide(double inSeconds, double staySeconds, double outSeconds, int travelPixels)
+            implements Motion {
         /**
          * Checks the values.
          *
          * @throws IllegalArgumentException if a time is not above 0 or not finite, or {@code
          *     travelPixels} is below 0
          */
-        public Motion {
-            if (!(inSeconds > 0 && staySeconds > 0 && outSeconds > 0)
-                    || !Double.isFinite(inSeconds + staySeconds + outSeconds)) {
-                throw new IllegalArgumentException(
-                        "message times must be above 0: "
-                                + inSeconds
-                                + ", "
-                                + staySeconds
-                                + ", "
-                                + outSeconds);
-            }
+        public Slide {
+            checkTimes(inSeconds, staySeconds, outSeconds);
             if (travelPixels < 0) {
                 throw new IllegalArgumentException("message travel below 0: " + travelPixels);
             }
         }
+    }
 
-        /** Returns the time from the start of a message to the start of its slide out. */
-        public double outStartSeconds() {
-            return this.inSeconds + this.staySeconds;
-        }
-
-        /** Returns how long a message is on the screen with full motion: in, stay and out. */
-        public double lifeSeconds() {
-            return outStartSeconds() + this.outSeconds;
+    private static void checkTimes(double inSeconds, double staySeconds, double outSeconds) {
+        if (!(inSeconds > 0 && staySeconds > 0 && outSeconds > 0)
+                || !Double.isFinite(inSeconds + staySeconds + outSeconds)) {
+            throw new IllegalArgumentException(
+                    "message times must be above 0: "
+                            + inSeconds
+                            + ", "
+                            + staySeconds
+                            + ", "
+                            + outSeconds);
         }
     }
 }

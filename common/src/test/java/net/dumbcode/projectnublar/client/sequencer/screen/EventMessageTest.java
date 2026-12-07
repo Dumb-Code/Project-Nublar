@@ -104,23 +104,31 @@ class EventMessageTest {
     }
 
     @Test
-    void aMessageSlidesInStaysAndGoes() {
-        EventMessage.Motion motion = SequencerWidgetLooks.MESSAGE.motion();
+    void aSequencerMessageIsUncoveredInItsPlace() {
         EventMessage message = new EventMessage(FRAME, SequencerWidgetLooks.MESSAGE);
         message.show(Component.literal("+4% Cow DNA"), ACCENT, 0);
 
-        assertEquals(new EventMessage.Motion(0.25, 2.0, 0.25, 14), motion);
-        assertEquals(14, message.slideOffset(0), "starts below its place");
-        assertEquals(0, message.slideOffset(0.25), "in after the slide");
-        assertEquals(0, message.slideOffset(2.0), "stays");
-        assertTrue(message.isShowing(2.0));
-        assertFalse(message.isShowing(motion.lifeSeconds()), "gone at the end");
+        assertEquals(
+                new EventMessage.Uncover(0.25, 1.9, 0.25), SequencerWidgetLooks.MESSAGE.motion());
+        assertEquals(0, message.uncoveredHeight(0), "starts covered");
+        int partWay = message.uncoveredHeight(0.01);
+        assertTrue(partWay > 0 && partWay < EventMessage.HEIGHT, "part way: " + partWay);
+        assertEquals(EventMessage.HEIGHT, message.uncoveredHeight(0.25), "in after 0.25 s");
+        assertEquals(EventMessage.HEIGHT, message.uncoveredHeight(2.15), "stays until 2.15 s");
+        partWay = message.uncoveredHeight(2.35);
+        assertTrue(partWay > 0 && partWay < EventMessage.HEIGHT, "part way out: " + partWay);
+        assertEquals(0, message.uncoveredHeight(2.4), "covered at 2.4 s");
+        assertTrue(message.isShowing(2.39));
+        assertFalse(message.isShowing(2.41), "gone after 2.4 s");
+        for (double now = 0; now < 2.4; now += 0.05) {
+            assertEquals(0, message.slideOffset(now), "an uncovered message never moves");
+        }
     }
 
     @Test
-    void aMachineSetsTheTimesAndTheTravelOfItsMessages() {
+    void aProcessorMessageSlidesWithNoCover() {
         // The Processor's message: in 0.3 s, out 0.2 s, 2.4 s in all, 8 px of travel.
-        EventMessage.Motion motion = new EventMessage.Motion(0.3, 1.9, 0.2, 8);
+        EventMessage.Motion motion = new EventMessage.Slide(0.3, 1.9, 0.2, 8);
         EventMessage message =
                 new EventMessage(
                         FRAME,
@@ -132,6 +140,7 @@ class EventMessageTest {
         assertEquals(0, message.slideOffset(10.31), "in after 0.3 s");
         assertEquals(0, message.slideOffset(12.19), "stays until 2.2 s");
         assertEquals(8, message.slideOffset(12.399), "out 8 px at 2.4 s");
+        assertEquals(EventMessage.HEIGHT, message.uncoveredHeight(10), "never covered");
         assertTrue(message.isShowing(12.39));
         assertFalse(message.isShowing(12.41), "gone after 2.4 s");
     }
@@ -143,7 +152,10 @@ class EventMessageTest {
         EventMessage message = new EventMessage(FRAME, SequencerWidgetLooks.MESSAGE);
         message.show(Component.literal("+4% Cow DNA"), ACCENT, 0);
 
-        assertEquals(0, message.slideOffset(0));
+        assertEquals(EventMessage.HEIGHT, message.uncoveredHeight(0));
+        assertEquals(EventMessage.HEIGHT, message.uncoveredHeight(2.39));
         assertTrue(message.isShowing(0));
+        assertTrue(message.isShowing(2.39), "shows as long as with full motion");
+        assertFalse(message.isShowing(2.41));
     }
 }

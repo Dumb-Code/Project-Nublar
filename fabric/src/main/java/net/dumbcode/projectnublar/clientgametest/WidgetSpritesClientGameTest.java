@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
@@ -37,6 +38,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
@@ -67,7 +69,8 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
  * the faint icons and the "Insert a drive" chip.
  * {@code f14_t16_run} shows the chip of a run with no glow, and {@code f14_t16_message} the event
- * message of a drive that gained DNA.
+ * message of a drive that gained DNA. {@code f14_t16_message_part} shows the same message while it
+ * is covered again from its top edge down.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -75,8 +78,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier GLOW_SLOT = Constants.modLoc("sequencer/glow_slot");
     private static final Identifier POPUP_OUTLINE = Constants.modLoc("sequencer/popup_outline");
     private static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
-    /** The text of an event message at its place, below the top of the screen. */
-    private static final int MESSAGE_TEXT_Y = 182;
+    private static final Identifier MESSAGE_ACCENT = Constants.modLoc("sequencer/message_accent");
+    /** The clip of a fully shown event message: its 14 px body and 5 px below it. */
+    private static final int MESSAGE_CLIP_HEIGHT = 19;
+    /** The clip of an event message that is about half uncovered. */
+    private static final int HALF_MESSAGE_CLIP_HEIGHT = 14;
     /** The ticks that a window resize takes to reach the screen. */
     private static final int SETTLE_TICKS = 5;
     private static final List<String> VANILLA_WIDGETS = List.of(
@@ -368,8 +374,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /**
      * The pop-up of the sample slot: it shows with its outline from the first frame, stays open
-     * through a resize and closes on a click outside it. A resize on the Synthesis tab switches
-     * that tab's open slot off, so its pop-up closes and leaves no dim.
+     * through a resize and closes on a click outside it.
      */
     private static void checkSlotPopup(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
@@ -391,11 +396,37 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             require(!screen(client).getMenu().storageDisplaySlot.isActive(),
                     "A resize showed a display slot over the dim");
         });
-        capture(fixture, "f14_t16_popup", AWAY, List.of(SLOT_DIALOG, GLOW_SLOT));
+        capture(fixture, "f14_t16_popup", AWAY, List.of(SLOT_DIALOG, GLOW_SLOT,
+                Constants.modLoc("sequencer/slot_well")));
+        click(fixture, sampleSlot);
+        context.runOnClient(client -> requirePopup(client, false, "A second click on the slot"));
+
+        click(fixture, sampleSlot);
+        setCarried(fixture, new ItemStack(Items.STONE));
+        click(fixture, sampleSlot);
+        context.runOnClient(client -> {
+            requirePopup(client, false, "A click on the slot with a carried stack");
+            var menu = screen(client).getMenu();
+            require(menu.getCarried().is(Items.STONE) && menu.dnaInputSlot.getItem().isEmpty(),
+                    "The click that closed the pop-up moved the carried stack");
+        });
+        setCarried(fixture, ItemStack.EMPTY);
+
+        click(fixture, sampleSlot);
+        context.runOnClient(client -> requirePopup(client, true, "A new click on the slot"));
         click(fixture, AWAY);
         context.waitFor(client -> !shows(client, POPUP_OUTLINE));
-        context.runOnClient(client -> requirePopup(client, false, "A click outside"));
+        context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
+        checkSynthesisPopup(fixture);
+    }
 
+    /**
+     * The pop-up of a Synthesis slot: a click on the part of the Begin button above it only closes
+     * it, a tab change with the keyboard closes it, and a resize, which switches this tab's open
+     * slot off, closes it and leaves no dim.
+     */
+    private static void checkSynthesisPopup(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
         click(fixture, atPanel(fixture, 305, 10));
         GuiPoint waterSlot = context.computeOnClient(client -> {
             var slot = screen(client).getMenu().waterInputDisplaySlot;
@@ -403,12 +434,63 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                     screen(client).topPos() + slot.y + 8);
         });
         click(fixture, waterSlot);
+        context.runOnClient(client -> requirePopup(client, true, "The click on the water slot"));
+        changeSequencer(fixture, machine -> require(machine.canSynth() && !machine.isSynthesizing(),
+                "The Sequencer is not ready for a synthesis"));
+        click(fixture, context.computeOnClient(client -> {
+            BorderedButton begin = beginButton(screen(client));
+            return new GuiPoint(begin.getX() + begin.getWidth() / 2, begin.getY() + 4);
+        }));
+        context.runOnClient(client -> requirePopup(client, false, "A click on the Begin button"));
+        changeSequencer(fixture, machine -> require(!machine.isSynthesizing(),
+                "The click that closed the pop-up started a synthesis"));
+
+        click(fixture, waterSlot);
+        context.runOnClient(client -> requirePopup(client, true, "A new click on the water slot"));
+        chooseTabWithKeyboard(fixture, "Sequence");
         context.runOnClient(client -> {
-            requirePopup(client, true, "The click on the water slot");
+            requirePopup(client, false, "A tab change with the keyboard");
+            var menu = screen(client).getMenu();
+            require(menu.storageDisplaySlot.isActive() && !menu.waterInputSlot.isActive()
+                            && menu.inventorySlots.stream().noneMatch(Slot::isActive),
+                    "A tab change with the keyboard left the slots of the pop-up on");
+        });
+
+        click(fixture, atPanel(fixture, 305, 10));
+        click(fixture, waterSlot);
+        context.runOnClient(client -> {
+            requirePopup(client, true, "A click on the water slot after the tab change");
             client.resizeGui();
             requirePopup(client, false, "A resize on the Synthesis tab");
         });
         click(fixture, atPanel(fixture, 131, 10));
+    }
+
+    /** Moves the focus to a tab of the frame with the Tab key, then presses Enter on it. */
+    private static void chooseTabWithKeyboard(Fixture fixture, String name) {
+        ClientGameTestContext context = fixture.context;
+        int widgets = context.computeOnClient(client -> screen(client).children().size());
+        for (int step = 0; step < widgets && !context.computeOnClient(
+                client -> focuses(screen(client), name)); step++) {
+            context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+        }
+        context.runOnClient(client -> require(focuses(screen(client), name),
+                "The Tab key did not reach the tab " + name));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        fixture.sync();
+    }
+
+    private static boolean focuses(SequencerScreen screen, String name) {
+        return screen.getFocused() instanceof AbstractWidget widget
+                && widget.getMessage().getString().equals(name);
+    }
+
+    private static void setCarried(Fixture fixture, ItemStack stack) {
+        fixture.world.getServer().runOnServer(server -> fixture.world.getConnection()
+                .getServerPlayer().containerMenu.setCarried(stack));
+        fixture.sync();
+        fixture.context.waitFor(client ->
+                ItemStack.matches(screen(client).getMenu().getCarried(), stack));
     }
 
     /** The next-input glow and its label, the chip of a run and the event message. */
@@ -443,11 +525,40 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             DriveData.fromStack(drive).withSample(gain).saveTo(drive);
             machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
         });
-        context.waitFor(client -> text(client).stream().anyMatch(line ->
-                line.value().equals("+4% Velociraptor DNA")
-                        && line.y() == screen(client).topPos() + MESSAGE_TEXT_Y));
-        capture(fixture, "f14_t16_message", AWAY,
-                List.of(Constants.modLoc("sequencer/message_accent")));
+        context.waitFor(client -> showsText(client, "+4% Velociraptor DNA")
+                && messageClipHeight(client) == MESSAGE_CLIP_HEIGHT);
+        capture(fixture, "f14_t16_message", AWAY, List.of(MESSAGE_ACCENT));
+        context.runOnClient(WidgetSpritesClientGameTest::coverHalfOfTheMessage);
+        fixture.capture("f14_t16_message_part");
+    }
+
+    /** Moves the screen's clock on until the message is about half covered on its way out. */
+    private static void coverHalfOfTheMessage(Minecraft client) {
+        try {
+            Field clock = SequencerScreen.class.getDeclaredField("frameSeconds");
+            clock.setAccessible(true);
+            int height = messageClipHeight(client);
+            require(height == MESSAGE_CLIP_HEIGHT, "The event message is not fully shown");
+            while (height > HALF_MESSAGE_CLIP_HEIGHT) {
+                clock.setDouble(screen(client), clock.getDouble(screen(client)) + 0.002);
+                height = messageClipHeight(client);
+            }
+            require(height > 0, "The event message went with no part-way height");
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Cannot move the clock of the screen", exception);
+        }
+    }
+
+    /** Returns the height of the event message's clip, or 0 when no message shows. */
+    private static int messageClipHeight(Minecraft client) {
+        var blits = GuiProbe.blits(client,
+                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), MESSAGE_ACCENT);
+        if (blits.isEmpty()) {
+            return 0;
+        }
+        var clip = blits.getFirst().scissorArea();
+        require(clip != null, "The event message has no clip");
+        return clip.height();
     }
 
     private static void changeSequencer(Fixture fixture, Consumer<SequencerBlockEntity> change) {

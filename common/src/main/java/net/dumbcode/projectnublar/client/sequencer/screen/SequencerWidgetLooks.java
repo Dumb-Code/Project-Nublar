@@ -61,15 +61,14 @@ final class SequencerWidgetLooks {
             new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 12, NextInputGlow.PEAK_OPACITY);
 
     /**
-     * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message
-     * slides its own height in 0.25 s.
+     * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message is
+     * uncovered in its place in 0.25 s, and shows for 2.4 s in all.
      */
     static final EventMessage.Look MESSAGE =
             new EventMessage.Look(
                     new EventMessage.FrameInsets(8, 8, 8, 12),
                     TEXT_COLOUR,
-                    new EventMessage.Motion(
-                            0.25, Easing.MESSAGE_STAY_SECONDS, 0.25, EventMessage.HEIGHT));
+                    new EventMessage.Uncover(0.25, Easing.MESSAGE_STAY_SECONDS, 0.25));
 
     /** The slot pop-up; the dim is rgba(4, 10, 16, 0.55). */
     static final SlotPopup.Look POPUP =

@@ -57,7 +57,7 @@ class EasingTest {
         assertEquals(0.2, Easing.POPUP_OUTLINE_OUT_SECONDS);
         assertEquals(0.2, Easing.PANEL_SLIDE_SECONDS);
         assertEquals(0.22, Easing.NARROW_CARD_SECONDS);
-        assertEquals(2, Easing.MESSAGE_STAY_SECONDS);
+        assertEquals(1.9, Easing.MESSAGE_STAY_SECONDS);
         assertEquals(2, Easing.GLOW_PULSE_SECONDS);
         assertEquals(20, Easing.RING_TURN_SECONDS);
     }

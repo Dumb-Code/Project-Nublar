@@ -69,6 +69,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final int PAGE_SLIDE_PIXELS = 10;
 
     private static final int NAME_COLOUR = 0xFFFFFFFF;
+    private static final int NO_BUTTON = -1;
 
     /**
      * The pop-up's box: where the screen before the framework drew its inventory overlay, around
@@ -125,6 +126,9 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         new ExactSpring(HOVER_FADE, 0),
         new ExactSpring(HOVER_FADE, 0)
     };
+
+    /** The mouse button whose release belongs to a click that only closed the pop-up. */
+    private int swallowedButton = NO_BUTTON;
 
     private int currentTab = TAB_SEQUENCE;
     private boolean narrow;
@@ -270,10 +274,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Shows a tab's page in this frame and tells the server. A new tab starts the page slide and
-     * the line's move.
+     * Shows a tab's page in this frame and tells the server. It closes an open pop-up, which the
+     * keyboard can leave this way. A new tab starts the page slide and the line's move.
      */
     private void selectTab(int tab) {
+        closePopup();
         int previous = this.currentTab;
         this.currentTab = tab;
         showCurrentPage();
@@ -534,29 +539,21 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Closes an open slot on a click outside the inventory, then lets the shown page and the
-     * widgets take the click.
+     * Closes an open pop-up on a click outside it. Inside the frame the click does nothing else:
+     * what it hit is under the dim. A click outside the frame goes on, so it drops a carried stack
+     * or opens a linked machine. With no pop-up open, the shown page and the widgets take the
+     * click.
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mouseX = event.x();
-        double mouseY = event.y();
-        if (showInventory() && isOutsideInventory(mouseX, mouseY)) {
-            this.menu.inventorySlots.forEach(slot -> this.menu.setActive(slot, false));
-            this.menu.setActive(this.menu.storageSlot, false);
-            this.menu.setActive(this.menu.dnaInputSlot, false);
-            this.menu.setActive(this.menu.emptyVialOutputSlot, false);
-            this.menu.setActive(this.menu.waterInputSlot, false);
-            this.menu.setActive(this.menu.boneMatterInputSlot, false);
-            this.menu.setActive(this.menu.sugarInputSlot, false);
-            this.menu.setActive(this.menu.plantMatterInputSlot, false);
-            this.menu.setActive(this.menu.emptyVialInputSlot, false);
-            this.menu.setActive(this.menu.dnaTestTubeOutputSlot, false);
-            this.popup.close(this.frameSeconds);
-            this.pages.get(this.currentTab).onShown();
-            // The click only closes the slot: before the frame, the tab boxes did not see it.
-            if (isOnTab(mouseX, mouseY)) {
-                return true;
+        if (showInventory()) {
+            if (isOutsideInventory(event.x(), event.y())) {
+                closePopup();
+                this.pages.get(this.currentTab).onShown();
+                if (isInFrame(event.x(), event.y())) {
+                    this.swallowedButton = event.button();
+                    return true;
+                }
             }
             return super.mouseClicked(event, doubleClick);
         }
@@ -566,20 +563,35 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return super.mouseClicked(event, doubleClick);
     }
 
+    /** Switches every machine slot and the player inventory off and closes the pop-up. */
+    private void closePopup() {
+        SequencerMenu menu = this.menu;
+        menu.inventorySlots.forEach(slot -> menu.setActive(slot, false));
+        menu.setActive(menu.storageSlot, false);
+        menu.setActive(menu.dnaInputSlot, false);
+        menu.setActive(menu.emptyVialOutputSlot, false);
+        menu.setActive(menu.waterInputSlot, false);
+        menu.setActive(menu.boneMatterInputSlot, false);
+        menu.setActive(menu.sugarInputSlot, false);
+        menu.setActive(menu.plantMatterInputSlot, false);
+        menu.setActive(menu.emptyVialInputSlot, false);
+        menu.setActive(menu.dnaTestTubeOutputSlot, false);
+        this.popup.close(this.frameSeconds);
+    }
+
+    /** Returns true inside the 351 px area of the frame and the page's slots. */
+    private boolean isInFrame(double mouseX, double mouseY) {
+        return mouseX >= this.leftPos
+                && mouseX < this.leftPos + this.imageWidth
+                && mouseY >= this.topPos
+                && mouseY < this.topPos + this.imageHeight;
+    }
+
     private boolean isOutsideInventory(double mouseX, double mouseY) {
         return mouseX < this.leftPos + 87
                 || mouseX > this.leftPos + this.imageWidth - 87
                 || mouseY < this.topPos + 31
                 || mouseY > this.topPos + this.imageHeight - 31;
-    }
-
-    private boolean isOnTab(double mouseX, double mouseY) {
-        for (TabButton button : this.tabButtons) {
-            if (button != null && button.isMouseOver(mouseX, mouseY)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     @Override
@@ -593,8 +605,16 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         return super.mouseDragged(event, dragX, dragY);
     }
 
+    /**
+     * Ends the release of a click that only closed the pop-up: the game would put a carried stack
+     * into the slot under the pointer.
+     */
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.button() == this.swallowedButton) {
+            this.swallowedButton = NO_BUTTON;
+            return true;
+        }
         this.pages.get(this.currentTab).mouseReleased(event);
         return super.mouseReleased(event);
     }

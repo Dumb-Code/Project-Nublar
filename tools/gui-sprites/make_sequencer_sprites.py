@@ -27,6 +27,8 @@ Made here by code:
   - helix_light: a white recolour of gui/dna_spiral.png (whiteHelix());
   - tab_selected: the tab trapezoid of gui/sequencer.png with a brighter fill;
   - tab_hover: the same trapezoid's shape in white at 0.09, the mock-up's hov() light (Task 15);
+  - slot_well: the slot box of the pop-up, drawPop()'s P.dark fill and 1 px P.bd border, at the
+    game's 18 px slot pitch (Task 16);
   - the list pieces: row, bars, wave strip, gene squares, tick and back arrow.
 
 Copied unchanged from the trial with --trial (glows with canvas blur, the event frame with its
@@ -71,6 +73,7 @@ WARN = hex_colour("#F0B43C")         # the input needed next
 ISO = hex_colour("#B07CFF")          # an isolated gene
 BORDER = hex_colour("#577694")       # P.bd
 OFF = hex_colour("#20384F")          # P.off, empty tracks
+DARK = (11, 26, 40, alpha_of(0.88))   # P.dark, the slot well of the pop-up
 SELECTED = (52, 96, 136, alpha_of(0.75))   # P.sel
 TAB = hex_colour("#163758")
 TAB_SELECTED = hex_colour("#1F4568")  # the pop-up face of the m3e mock-up, a lighter navy
@@ -303,12 +306,20 @@ def card_bracket():
     return image
 
 
+def slot_well():
+    """drawPop(): fr(sx, sy, 20, 20, P.dark) and bx(.., P.bd), 18 px for the game's slots."""
+    image = solid(18, 18, BORDER)
+    image.paste(DARK, (1, 1, 17, 17))
+    return image
+
+
 def build_sprites():
     """Every sprite that this script draws, by name."""
     sprites = {
         "slot_drive": slot_icon("hard_drive"),
         "slot_sample": slot_icon("test_tube_full"),
         "slot_leftover": slot_icon("test_tube"),
+        "slot_well": slot_well(),
         "chip_frame": paint(16, 11, [(cut_mask(16, 11, 1, 1, 1, 1), WHITE)]),
         "chip_alert": bitmap(ICONS["warn"], WARN),
         "chip_tick": bitmap(ICONS["ok"], OK),

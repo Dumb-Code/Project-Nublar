@@ -62,8 +62,8 @@ final class SequencerSprites {
     /** The frame of a slot pop-up: the shared machine dialog of F1.10. */
     static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
 
-    /** The 18 px slot well of the pop-up's slots: vanilla's container slot. */
-    static final Identifier SLOT_WELL = Identifier.withDefaultNamespace("container/slot");
+    /** The dark 18 px well with a blue border of the pop-up's slots. */
+    static final Identifier SLOT_WELL = sprite("slot_well");
 
     /** The size of {@link #FRAME} in pixels. */
     static final int FRAME_TEXTURE_WIDTH = 351;
