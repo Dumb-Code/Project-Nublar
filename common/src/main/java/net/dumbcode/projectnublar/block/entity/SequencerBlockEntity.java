@@ -680,7 +680,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
                 case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel;
                 case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel;
                 case DATA_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.plantMatterLevel;
-                case DATA_SYNTH_TIME -> tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks();
+                // A stopped run keeps its ticks, and a faster chip or turbo can make the run shorter.
+                case DATA_SYNTH_TIME ->
+                        Math.min(
+                                tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks(),
+                                tasks().get(SequencerMachine.SYNTHESIS_TASK).currentRunTimeTicks());
                 case DATA_MAX_PLANT_MATTER_LEVEL -> maxPlantMatterLevel();
                 case DATA_MAX_WATER_LEVEL -> maxWaterLevel();
                 case DATA_MAX_SYNTH_TIME ->
