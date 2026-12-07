@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
@@ -55,8 +56,8 @@ import org.lwjgl.glfw.GLFW;
  * closed down arrow and open up arrow, with the open filter focused in the focused text box frame,
  * the list in the text box frame and its scroll bar. {@code f110_p08_dropdown_row}: the row under
  * the pointer in the highlighted button frame and the ribbed thumb.
- * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the framed Sequence
- * details beside the SSD sample list, with its normal thumb and its ribbed thumb on hover.
+ * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the species list of the
+ * SSD beside its info card, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
  * tab's Begin button at rest and under the pointer.
  * {@code f14_t15_tab_hover} shows the white hover light on the Edit tab under the pointer.
@@ -71,6 +72,15 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t16_run} shows the chip of a run with no glow, and {@code f14_t16_message} the event
  * message of a drive that gained DNA. {@code f14_t16_message_part} shows the same message while it
  * is covered again from its top edge down.
+ * {@code f14_t17_no_drive} shows the Sequence tab with no drive, and {@code f14_t17_species} a drive
+ * of 8 entries with the Tyrannosaurus row selected and its card. {@code f14_t17_vanilla_card} and
+ * {@code f14_t17_variant_card} show the cards of a cow and of a tabby cat.
+ * {@code f14_t17_helix_tip} shows "9s (13%)" at the pointer on the helix, and
+ * {@code f14_t17_run_42} a run at 42 % with the light on the helix and the waving bar.
+ * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
+ * {@code f14_t17_done} the full helix with the leftover tube.
+ * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
+ * {@code f14_t17_isolated} shows the Isolated view with the line under its label.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -85,6 +95,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final int HALF_MESSAGE_CLIP_HEIGHT = 14;
     /** The ticks that a window resize takes to reach the screen. */
     private static final int SETTLE_TICKS = 5;
+    private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
+    private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
+    private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
+    private static final Identifier HELIX_READ_HEAD =
+            Constants.modLoc("sequencer/helix_read_head");
+    /** The ticks of a Hard Drive run, and its ticks at 13 % and at 42 %. */
+    private static final int RUN_TICKS = 200;
+    private static final int RUN_TICKS_AT_13_PERCENT = 26;
+    private static final int RUN_TICKS_AT_42_PERCENT = 84;
     private static final List<String> VANILLA_WIDGETS = List.of(
             "slider", "slider_highlighted", "slider_handle", "slider_handle_highlighted",
             "button", "button_disabled", "button_highlighted", "scroller", "scroller_background",
@@ -112,6 +131,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkFrame(fixture);
             checkSlotPopup(fixture);
             checkGuidance(fixture);
+            checkSequenceTab(fixture);
         }
     }
 
@@ -149,19 +169,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkScrollBox(Fixture fixture) {
-        fixture.context.waitFor(client -> screen(client).children().stream()
-                .anyMatch(child -> child instanceof ScrollingButtonListWidget<?> list
-                        && list.visible && list.size() >= 8));
-        GuiPoint pointer = atPanel(fixture, 100, 49);
+        fixture.context.waitFor(client -> showsText(client, "Chicken"));
+        GuiPoint pointer = row(fixture, 1);
         click(fixture, pointer);
-        fixture.context.runOnClient(client -> require(GuiProbe.text(
-                        GuiProbe.screen(client, screen(client), pointer.x(), pointer.y())).stream()
-                        .anyMatch(line -> line.value().equals("Time Period")),
-                "Selecting a server-supplied sample did not populate its details box"));
-        capture(fixture, "f110_p08_scroll_normal", AWAY, List.of(EditBox.FRAME_SPRITE,
+        fixture.context.runOnClient(client -> require(showsText(client, "Modern · Herbivore"),
+                "Selecting the cow of the server's drive did not fill the info card"));
+        capture(fixture, "f110_p08_scroll_normal", AWAY, List.of(
                 ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
                 ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
-        capture(fixture, "f110_p08_scroll_highlight", pointer, List.of(EditBox.FRAME_SPRITE,
+        capture(fixture, "f110_p08_scroll_highlight", pointer, List.of(
                 ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
                 ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
     }
@@ -530,6 +546,204 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f14_t16_message", AWAY, List.of(MESSAGE_ACCENT));
         context.runOnClient(WidgetSpritesClientGameTest::coverHalfOfTheMessage);
         fixture.capture("f14_t16_message_part");
+    }
+
+    /** The Regular view of the Sequence tab: the list, the card and the helix through a run. */
+    private static void checkSequenceTab(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
+        });
+        context.waitFor(client -> showsText(client, "Insert a storage drive")
+                && !shows(client, MESSAGE_ACCENT));
+        context.runOnClient(client -> require(showsText(client, "No dinosaur selected"),
+                "The card names an animal with no drive"));
+        capture(fixture, "f14_t17_no_drive", AWAY, List.of(
+                Constants.modLoc("sequencer/list_panel"), Constants.modLoc("sequencer/card_panel"),
+                Constants.modLoc("sequencer/card_bracket")));
+
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, drive(eightSpecies())));
+        context.waitFor(client -> showsText(client, "Tyrannosaurus"));
+        context.runOnClient(client -> require(showsText(client, "Jurassic · Herbivore"),
+                "The card does not show the first row of a new drive, Brachiosaurus"));
+        GuiPoint tyrannosaurus = row(fixture, 5);
+        fixture.pointAtGui(tyrannosaurus.x(), tyrannosaurus.y());
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> require(showsText(client, "Cretaceous · Carnivore"),
+                "A click on a row does not show its card in the same frame"));
+        fixture.sync();
+        capture(fixture, "f14_t17_species", AWAY, List.of(
+                Constants.modLoc("sequencer/row_selected"), ROW_BAR_FILL,
+                Constants.modLoc("sequencer/row_bar_fill_done"),
+                Constants.modLoc("sequencer/row_bar_track_selected")));
+        context.runOnClient(client -> require(showsText(client, "4") && showsText(client, "1")
+                        && showsText(client, "Hatched") && showsText(client, "Failed"),
+                "The card does not show the clone stats of the drive"));
+        click(fixture, row(fixture, 1));
+        capture(fixture, "f14_t17_vanilla_card", AWAY, List.of());
+        context.runOnClient(client -> require(showsText(client, "Modern · Herbivore"),
+                "The card of a cow does not show Modern and Herbivore"));
+        click(fixture, row(fixture, 3));
+        capture(fixture, "f14_t17_variant_card", AWAY, List.of());
+        click(fixture, tyrannosaurus);
+        checkRun(fixture);
+        checkLongList(fixture);
+        checkViewChange(fixture);
+    }
+
+    /** A run on a Hard Drive, frozen at 13 % and at 42 %, then its end. */
+    private static void checkRun(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+            sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04).saveTo(tube);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+        });
+        freezeRunAt(fixture, RUN_TICKS_AT_13_PERCENT);
+        GuiPoint helix = atPanel(fixture, 120, 161);
+        fixture.pointAtGui(helix.x(), helix.y());
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(GuiProbe.text(
+                        GuiProbe.screen(client, screen(client), helix.x(), helix.y())).stream()
+                        .anyMatch(line -> line.value().equals("9s (13%)")),
+                "The helix has no tip with 9s (13%) under the pointer"));
+        fixture.capture("f14_t17_helix_tip");
+
+        fixture.command("tick unfreeze");
+        freezeRunAt(fixture, RUN_TICKS_AT_42_PERCENT);
+        context.waitFor(client -> showsText(client, "Sequencing 42%"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t17_run_42", AWAY,
+                List.of(ROW_BAR_WAVE, HELIX_LIGHT, HELIX_READ_HEAD));
+
+        fixture.command("tick unfreeze");
+        context.waitFor(client -> showsText(client, "+4% Tyrannosaurus DNA"), RUN_TICKS);
+        fixture.capture("f14_t17_sweep");
+        context.waitFor(client -> !shows(client, MESSAGE_ACCENT));
+        context.runOnClient(client -> require(showsText(client, "92%") && showsText(client, "Done")
+                        && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_READ_HEAD),
+                "The end of the run does not show the new percent with a flat bar"));
+        capture(fixture, "f14_t17_done", AWAY, List.of());
+    }
+
+    /** Freezes the game when the run has done some ticks, and waits until the client has them. */
+    private static void freezeRunAt(Fixture fixture, int ticks) {
+        fixture.world.getServer().waitFor(server -> ((SequencerMenu) fixture.world.getConnection()
+                .getServerPlayer().containerMenu).getDataSlot(
+                        SequencerBlockEntity.DATA_SEQUENCING_TIME) == ticks, RUN_TICKS);
+        fixture.command("tick freeze");
+        fixture.context.waitFor(client -> screen(client).getMenu().getDataSlot(
+                SequencerBlockEntity.DATA_SEQUENCING_TIME) == ticks);
+    }
+
+    /** 30 entries: the wheel scrolls by rows, and a drag of the bar scrolls half way. */
+    private static void checkLongList(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_STORAGE,
+                drive(thirtySpecies())));
+        context.waitFor(client -> showsText(client, "Allay"));
+        GuiPoint list = row(fixture, 2);
+        fixture.pointAtGui(list.x(), list.y());
+        context.getInput().scroll(-2);
+        context.waitFor(client -> !showsRow(client, "Allay"));
+        context.getInput().scroll(2);
+        context.waitFor(client -> showsRow(client, "Allay"));
+
+        GuiPoint thumb = atPanel(fixture, 182, 50);
+        fixture.pointAtGui(thumb.x(), thumb.y());
+        context.getInput().holdMouse(0);
+        context.waitTick();
+        GuiPoint middle = atPanel(fixture, 182, 93);
+        fixture.pointAtGui(middle.x(), middle.y());
+        context.waitFor(client -> showsRow(client, "Goat") && !showsRow(client, "Allay"));
+        context.getInput().releaseMouse(0);
+        context.waitTicks(SETTLE_TICKS);
+        fixture.pointAtGui(thumb.x(), thumb.y());
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(showsRow(client, "Goat"),
+                "The list scrolls on after the bar was let go"));
+        capture(fixture, "f14_t17_thirty_half", AWAY, List.of(
+                ScrollingButtonListWidget.SCROLL_TRACK_SPRITE,
+                ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
+    }
+
+    /** "Isolated" shows its view in the same frame, and "Regular" brings the list back. */
+    private static void checkViewChange(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint isolated = atPanel(fixture, 195, 25);
+        fixture.pointAtGui(isolated.x(), isolated.y());
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> require(!shows(client, ROW_BAR_FILL),
+                "The species list still shows in the Isolated view"));
+        fixture.sync();
+        capture(fixture, "f14_t17_isolated", AWAY, List.of());
+        click(fixture, atPanel(fixture, 155, 25));
+        context.runOnClient(client -> require(shows(client, ROW_BAR_FILL),
+                "The Regular label does not bring the species list back"));
+    }
+
+    private static DNAData sample(EntityType<?> type, String variant, double fraction) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(type);
+        sample.setVariant(variant);
+        sample.setDnaPercentage(fraction);
+        return sample;
+    }
+
+    private static ItemStack drive(DriveData data) {
+        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
+        data.saveTo(drive);
+        return drive;
+    }
+
+    /** Eight entries, most with the percents of the mock-up; Tyrannosaurus is the sixth row. */
+    private static DriveData eightSpecies() {
+        EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
+        DriveData data = DriveData.EMPTY
+                .withSample(sample(EntityInit.VELOCIRAPTOR.get(), null, 0.62))
+                .withSample(sample(rex, null, 0.88))
+                .withSample(sample(EntityInit.TRICERATOPS.get(), null, 0.35))
+                .withSample(sample(EntityInit.GALLIMIMUS.get(), null, 1.0))
+                .withSample(sample(EntityInit.BRACHIOSAURUS.get(), null, 0.21))
+                .withSample(sample(EntityTypes.COW, null, 0.54))
+                .withSample(sample(EntityTypes.CAT, "minecraft:tabby", 0.46))
+                .withSample(sample(EntityTypes.WOLF, null, 0.93))
+                .withFailedEgg(rex);
+        for (int egg = 0; egg < 4; egg++) {
+            data = data.withHatch(rex);
+        }
+        return data;
+    }
+
+    private static DriveData thirtySpecies() {
+        List<EntityType<?>> types = List.of(EntityTypes.ALLAY, EntityTypes.ARMADILLO,
+                EntityTypes.AXOLOTL, EntityTypes.BAT, EntityTypes.BEE, EntityTypes.CAMEL,
+                EntityTypes.CHICKEN, EntityTypes.COD, EntityTypes.COW, EntityTypes.DOLPHIN,
+                EntityTypes.DONKEY, EntityTypes.FOX, EntityTypes.FROG, EntityTypes.GLOW_SQUID,
+                EntityTypes.GOAT, EntityTypes.HOGLIN, EntityTypes.HORSE, EntityTypes.LLAMA,
+                EntityTypes.MOOSHROOM, EntityTypes.OCELOT, EntityTypes.PANDA, EntityTypes.PIG,
+                EntityTypes.POLAR_BEAR, EntityTypes.RABBIT, EntityTypes.SALMON, EntityTypes.SHEEP,
+                EntityTypes.SQUID, EntityTypes.STRIDER, EntityTypes.TURTLE, EntityTypes.WOLF);
+        require(types.size() == 30, "The long list has " + types.size() + " entries");
+        DriveData data = DriveData.EMPTY;
+        for (int i = 0; i < types.size(); i++) {
+            data = data.withSample(sample(types.get(i), null, (i * 37 % 100 + 1) / 100.0));
+        }
+        return data;
+    }
+
+    /** Returns the middle of a row of the species list that is not scrolled. */
+    private static GuiPoint row(Fixture fixture, int index) {
+        return atPanel(fixture, 80, 45 + index * 16 + 7);
+    }
+
+    /** Returns true when a row of the species list shows a name: its text is at (4, 4) there. */
+    private static boolean showsRow(Minecraft client, String name) {
+        return text(client).stream().anyMatch(
+                line -> line.value().equals(name) && line.x() == 4 && line.y() == 4);
     }
 
     /** Moves the screen's clock on until the message is about half covered on its way out. */

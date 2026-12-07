@@ -17,11 +17,14 @@ import net.minecraft.resources.Identifier;
 final class SequencerWidgetLooks {
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
+    /** The cyan of progress and of the chosen item ({@code P.hi}). */
+    static final int HIGHLIGHT = 0xFF5FD3F3;
+
     /** The amber of the input needed next ({@code P.warn}). */
     private static final int NEXT_COLOUR = 0xFFF0B43C;
 
     /** The dark plate of a chip ({@code P.dark}, rgba(11, 26, 40, 0.88)). */
-    private static final int CHIP_PLATE = 0xE00B1A28;
+    static final int CHIP_PLATE = 0xE00B1A28;
 
     /** How many run icons a second the chip shows ({@code morph}). */
     private static final int RUN_ICONS_PER_SECOND = 7;

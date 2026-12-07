@@ -144,6 +144,14 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "chip.sequencing", "Sequencing %s%%");
         add(sequencerGui + "chip.done", "Done");
         add(sequencerGui + "message.dna", "+%s%% %s DNA");
+        add(sequencerGui + "list", "Species on the drive");
+        add(sequencerGui + "list.no_drive", "Insert a storage drive");
+        add(sequencerGui + "card.none", "No dinosaur selected");
+        add(sequencerGui + "card.facts", "%s · %s");
+        add(sequencerGui + "card.hatched", "Hatched");
+        add(sequencerGui + "card.failed", "Failed");
+        add(sequencerGui + "helix.seconds", "%ss (%s%%)");
+        add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
         add("item."+Constants.MODID+".test_tube2","%s Test Tube");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");

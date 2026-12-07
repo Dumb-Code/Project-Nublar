@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 
-/** The textures and GUI sprites of the Sequencer screen frame and its slot guidance. */
+/** The textures and GUI sprites of the Sequencer screen frame and its Sequence tab. */
 final class SequencerSprites {
     /** The frame art: the frame at the top half, the tabs, lines and corner piece below it. */
     static final Identifier FRAME = Constants.modLoc("textures/gui/sequencer.png");
@@ -64,6 +64,42 @@ final class SequencerSprites {
 
     /** The dark 18 px well with a blue border of the pop-up's slots. */
     static final Identifier SLOT_WELL = sprite("slot_well");
+
+    /** The panel of the species list with its thin border, of the standard contrast level. */
+    static final Identifier LIST_PANEL = sprite("list_panel");
+
+    /** The panel of the info card, of the standard contrast level. */
+    static final Identifier CARD_PANEL = sprite("card_panel");
+
+    /** The white corner brackets of the info card. */
+    static final Identifier CARD_BRACKET = sprite("card_bracket");
+
+    /** The fill of the selected row, with cut corners. */
+    static final Identifier ROW_SELECTED = sprite("row_selected");
+
+    /** The light over a row under the mouse: white 9 %. */
+    static final Identifier ROW_HOVER = sprite("row_hover");
+
+    /** The cyan fill of a row's bar. */
+    static final Identifier ROW_BAR_FILL = sprite("row_bar_fill");
+
+    /** The green bar of an entry at 100 %. */
+    static final Identifier ROW_BAR_DONE = sprite("row_bar_fill_done");
+
+    /** The empty part of a row's bar, of the standard contrast level. */
+    static final Identifier ROW_BAR_TRACK = sprite("row_bar_track");
+
+    /** The empty part of the selected row's bar. */
+    static final Identifier ROW_BAR_TRACK_SELECTED = sprite("row_bar_track_selected");
+
+    /** Two periods of the waving bar of a row whose sample runs. */
+    static final Identifier ROW_BAR_WAVE = sprite("row_bar_wave");
+
+    /** The helix of {@code gui/dna_spiral.png} in white: its light and its glow. */
+    static final Identifier HELIX_LIGHT = sprite("helix_light");
+
+    /** The read head at the fill edge of the helix, with its glow. */
+    static final Identifier HELIX_READ_HEAD = sprite("helix_read_head");
 
     /** The size of {@link #FRAME} in pixels. */
     static final int FRAME_TEXTURE_WIDTH = 351;

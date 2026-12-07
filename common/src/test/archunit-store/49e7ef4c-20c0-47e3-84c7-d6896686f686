@@ -96,7 +96,6 @@ Package net.dumbcode.projectnublar.client.widget -> net.dumbcode.projectnublar.a
 Package net.dumbcode.projectnublar.client.widget -> net.dumbcode.projectnublar.api.gene is on a cycle
 Package net.dumbcode.projectnublar.client.widget -> net.dumbcode.projectnublar.client is on a cycle
 Package net.dumbcode.projectnublar.client.widget -> net.dumbcode.projectnublar.client.renderer.layer is on a cycle
-Package net.dumbcode.projectnublar.client.widget -> net.dumbcode.projectnublar.registry is on a cycle
 Package net.dumbcode.projectnublar.config -> net.dumbcode.projectnublar is on a cycle
 Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar is on a cycle
 Package net.dumbcode.projectnublar.data -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
