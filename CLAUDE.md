@@ -18,6 +18,9 @@ Rules:
 
 - The full rules are in `.claude/rules/` (`animations.md`, `art-assets.md`, `gui.md`). They load when a file they cover is read. Read them first when you plan or ask about this work with no such file open.
 - Always: never write code, tests, plan rules or questions for an animation clip that does not exist, and never make significant new art from scratch unasked.
+- Agent clips: follow `docs/animation-clip-guide.md` and `tools/anim-clip/README.md`. Map the model in the live Blockbench app before the first pose. After every rebuild run `__checks` (bind pose, every tick) and look at close-ups before anything goes to the lead.
+- A check list gives candidates. Never say "no seams" or "passes" from joints you picked yourself; go through the full list.
+- A review covers one export. After a rebuild the old verdict is void.
 
 ## Concept renders and tool claims
 
