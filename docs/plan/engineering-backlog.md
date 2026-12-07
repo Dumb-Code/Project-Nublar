@@ -1855,6 +1855,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 
 - The diamond chip has a synthesis time of −1 in `ItemInit`, so `SequencerBlock` refuses it. The plan sets 2 minutes ("function and numbers").
 - The 1.20.1 build has no netherite tank upgrade. "Function and numbers" and F1.10 list it.
+- On Fabric, a pipe counts fluid in droplets (81 droplets = 1 mB). F1.3 converts this for the Fossil Processor in `ProcessorFluidStorage` (Fabric). The Sequencer's water tank needs the same conversion, or a pipe pays too little.
 
 **Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the new dinosaur-embryo syringe sprite. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
 
