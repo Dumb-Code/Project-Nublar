@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,8 @@ import net.minecraft.world.level.gamerules.GameRules;
 final class ClientGameTestScreenshots {
     // Fabric gives every entrypoint in a run the same context on the GameTest thread.
     private static final Map<ClientGameTestContext, List<String>> mismatches = new WeakHashMap<>();
+    // GameTest thread only. One game runs the entrypoints once, so nothing resets it.
+    private static boolean lastReportDone;
 
     private ClientGameTestScreenshots() {
     }
@@ -35,9 +38,10 @@ final class ClientGameTestScreenshots {
         settings.getGameRules().set(GameRules.SEND_COMMAND_FEEDBACK, false, null);
     }
 
-    static void capture(ClientGameTestContext context, String name) {
+    /** Saves a picture with no chat text and returns its file. */
+    static Path capture(ClientGameTestContext context, String name) {
         context.runOnClient(client -> requireEmptyChatHud(client, name));
-        context.takeScreenshot(name);
+        return context.takeScreenshot(name);
     }
 
     static void captureAndCompare(ClientGameTestContext context, String name, Region region,
@@ -72,10 +76,32 @@ final class ClientGameTestScreenshots {
         }
     }
 
-    private static void recordMismatch(ClientGameTestContext context, String name,
-                                       AssertionError mismatch) {
+    /**
+     * Logs a difference and keeps its name for {@link #reportMismatches}.
+     *
+     * @throws IllegalStateException when {@link #reportLastMismatches} ran before: no later report
+     *                               would fail the run for this difference
+     */
+    static void recordMismatch(ClientGameTestContext context, String name,
+                               AssertionError mismatch) {
+        if (lastReportDone) {
+            throw new IllegalStateException("Template difference after the last report: " + name,
+                    mismatch);
+        }
         mismatches.computeIfAbsent(context, unused -> new ArrayList<>()).add(name);
         Constants.LOG.error("Screenshot comparison failed for {}", name, mismatch);
+    }
+
+    /**
+     * Reports as {@link #reportMismatches} does, for the last entrypoint that compares templates.
+     * From then on each new difference fails at once.
+     *
+     * @throws IllegalStateException when a template differed since the report before
+     */
+    static void reportLastMismatches(ClientGameTestContext context) {
+        // Before the report, which can throw.
+        lastReportDone = true;
+        reportMismatches(context);
     }
 
     static void reportMismatches(ClientGameTestContext context) {
