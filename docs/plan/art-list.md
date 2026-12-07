@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **51** | **167** | **72** | **462** | **42** | **1** |
+| **Total (without guns)** | **252** | **51** | **168** | **72** | **461** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1046 (guns not included).
-- **Work left:** 752 rows (462 to make, 72 to export or convert, 167 to import, 51 to check in game), plus 42 shared files for the artist to confirm.
+- **Work left:** 752 rows (461 to make, 72 to export or convert, 168 to import, 51 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
