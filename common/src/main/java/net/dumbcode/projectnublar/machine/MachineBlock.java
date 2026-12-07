@@ -70,8 +70,9 @@ public class MachineBlock extends BaseEntityBlock {
     /**
      * True while the block entity renderer draws the machine; false when the block model does.
      * The master's block entity sets it, only on its edges: true while the machine is unfinished,
-     * while it works, while it is dark ({@code NO_POWER}) and for
-     * {@code MachineBlockEntity.ACTIVE_LOOK_TICKS} after its work stops.
+     * while it works or is dark ({@code NO_POWER}), for
+     * {@link MachineBlockEntity#ACTIVE_LOOK_TICKS} after work stops, while its screen is open,
+     * and while its door swings shut.
      */
     public static final BooleanProperty ANIMATED = BooleanProperty.create("animated");
     /**

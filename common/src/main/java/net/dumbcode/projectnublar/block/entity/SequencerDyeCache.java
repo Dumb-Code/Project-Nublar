@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * removes (its block broken, its chunk unloaded) takes its entry away.
  *
  * <p>Each loader's client set-up clears the cache when the client leaves a world or a server
- * ({@link #clear}), so no entry outlives the level whose chunks the client left loaded.
+ * ({@link #clear}). A dimension change can leave entries in the cache.
  *
  * <p>Thread-safe: one {@link ConcurrentHashMap}.
  */

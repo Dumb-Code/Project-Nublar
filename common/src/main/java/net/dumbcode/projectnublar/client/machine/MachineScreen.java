@@ -280,8 +280,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * mouse.
      * <p>
      * A "\n" in the text starts a new line, and a long line wraps. Return the same
-     * {@code Component} object in each frame while the text stays the same: the text is split
-     * only when the object changes, so a kept object costs no allocation here.
+     * {@code Component} object in each frame while the text stays the same. The tooltip reuses
+     * the split lines until the object changes.
      * <p>
      * The order, so that two texts never show at once:
      * <ol>
@@ -290,7 +290,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      *       does not show. Return null for a slot with an item to keep the item's tooltip.</li>
      * </ol>
      * The game asks with a carried stack too, when vanilla shows no item tooltip for most items.
-     * The text then lies over the carried stack. A screen that wants no text at that time checks
+     * The text sits beside the carried stack. It can overlap the stack if the window's left edge
+     * pushes the tooltip inward. A screen that wants no text at that time checks
      * {@code menu.getCarried()} and returns null. Do not also call
      * {@code graphics.setTooltipForNextFrame} for the same place, and do not return a text on a
      * cut {@link #label}: the game would draw its own tooltip as well.

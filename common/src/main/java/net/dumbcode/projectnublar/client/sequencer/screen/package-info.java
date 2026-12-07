@@ -1,14 +1,14 @@
 /**
- * The Sequencer screen: the frame ({@code SequencerScreen}) and the pages it hosts ({@code
- * SequencerPage}). The frame draws the art of {@code gui/sequencer.png}, the turning rings and the
- * "PN" logo, the three tabs with the sliding line under the chosen one, and the wide or narrow
- * frame; the framework's {@code MachineScreen} adds the status bar, the warning tab and the
- * linked-machine tabs. The pages are the Sequence, Edit and Synthesis tabs. The Edit and Synthesis
- * pages are the code of the screen before the framework, cut out with no change, until F1.5 and
- * F1.6 rebuild them.
+ * {@code SequencerScreen} lays out the wide or narrow frame on open and resize. It draws the rings,
+ * logo and the tab indicator. {@code MachineScreen} supplies the status bar, warning tab and
+ * linked-machine tabs. Display slots open a shared {@code SlotPopup}.
  *
- * <p>Only each loader's client set-up names this package, so no common class depends on it ({@code
- * ArchitectureTest}: the pages use the widget package, which the common client code reaches) and a
- * server never loads it. Client thread only.
+ * <p>The frame hosts {@code SequencePage}, {@code LegacyEditPage} and {@code LegacySynthesisPage}.
+ * The Sequence tab's Regular view shows drive entries, the animal card and the helix progress
+ * track. Its Isolated view shows genes and their donor progress. In the narrow Sequence layout, a
+ * card opens in place of its list. The pages use shared widgets and motion settings from {@code
+ * nublar-gui}.
+ *
+ * <p>Each loader registers the screen in its client setup. Client thread only.
  */
 package net.dumbcode.projectnublar.client.sequencer.screen;

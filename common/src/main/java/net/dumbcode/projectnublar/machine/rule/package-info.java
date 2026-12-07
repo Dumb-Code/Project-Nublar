@@ -8,6 +8,8 @@
  *   <li>{@code RunCost}: the extra energy that a faster upgrade tier costs.</li>
  *   <li>{@code RunClock}: a run's progress worked out from game time, for the client's progress
  *       bars and for code-driven machine animation.</li>
+ *   <li>{@code DoorSwing}: the door angle and whether it moves, from the screen-open flag,
+ *       the flip time, the angle at the flip and the current game time.</li>
  *   <li>{@code MachineAssembly}: the order in which a player places a machine's parts.</li>
  *   <li>{@code EnergySync}: when a stored energy value that a client shows syncs.</li>
  * </ul>

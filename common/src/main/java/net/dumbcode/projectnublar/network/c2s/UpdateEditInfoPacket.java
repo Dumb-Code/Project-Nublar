@@ -35,10 +35,10 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
             BlockPos.STREAM_CODEC, UpdateEditInfoPacket::pos,
             UpdateEditInfoPacket::new);
 
-    /** DNA percentages: the main DNA slider of {@code SequencerScreen.init} goes from 0 to 100. */
+    /** DNA percentages: the main DNA slider in {@code LegacyEditPage} goes from 0 to 100. */
     static final double MIN_PERCENTAGE = 0;
     static final double MAX_PERCENTAGE = 100;
-    /** Gene values: {@code CommonClientClass.GENE_SLIDER_MIN/MAX} and {@code SequencerScreen}'s gene slider. */
+    /** Gene values: the gene slider in {@code LegacyEditPage} uses these limits. */
     static final double MIN_GENE_VALUE = -100;
     static final double MAX_GENE_VALUE = 100;
 
