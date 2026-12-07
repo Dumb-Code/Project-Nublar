@@ -82,7 +82,8 @@ def main():
     if not elements:
         parser.error(f"No cubes in {args.bones}")
     fit(elements)
-    model = {"parent": "minecraft:block/block", "ambientocclusion": False,
+    parent = "minecraft:block/thin_block" if args.bones == "lid" else "minecraft:block/block"
+    model = {"parent": parent, "ambientocclusion": False,
              "textures": {"texture": TEXTURE, "particle": TEXTURE}, "elements": elements}
     args.out.write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8", newline="\n")
 

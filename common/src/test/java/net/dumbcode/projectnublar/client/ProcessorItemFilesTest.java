@@ -43,7 +43,9 @@ final class ProcessorItemFilesTest {
             assertEquals("minecraft:model", item.get("type").getAsString(), part);
             assertEquals("projectnublar:item/processor_" + part, item.get("model").getAsString());
             JsonObject model = model(part);
-            assertEquals("minecraft:block/block", model.get("parent").getAsString());
+            String parent =
+                    part.equals("lid") ? "minecraft:block/thin_block" : "minecraft:block/block";
+            assertEquals(parent, model.get("parent").getAsString(), part);
             assertFalse(model.get("ambientocclusion").getAsBoolean());
         }
     }
