@@ -4070,9 +4070,14 @@ The models cause most seams: the joints of a bent neck or leg are already open a
   - Brachiosaurus: `hips` to `tail1`, 4.5 px.
   - Head-look budget today, the sum of free pitch over the neck: T. rex 21°, Velociraptor 59°, Dilophosaurus 48°, Triceratops 72°, Brachiosaurus 93°, Gallimimus 150°.
 
-##### Who makes a new clip (D331)
+##### Who makes a new clip (D331, D516)
 
 - Case by case. The artist makes a new clip unless the lead gives that Art list row to an agent.
+- An agent clip is a placeholder until the artist replaces it. The kind of clip decides whether an agent can take the row at all (D516):
+  - **Agent:** the body stays upright and the feet stay planted. Idle variants, look around, call, roar, yawn, sneeze, sniff, head shake, eat, drink.
+  - **Agent, and the lead sees the first full pass:** a slow change of posture with the feet on the ground the whole time. Sit, lie down, get up, sleep, rest idle.
+  - **Artist only:** the whole body turns over or leaves the ground (roll, fall, death, jump, landing); a gait cycle (walk, run, limp, swim, turn on the spot); a limb that is free in the air (scratch with a foot, kick); contact with another animal (attack, fight).
+  - A clip with any artist-only part is the artist's as a whole. The agent stops and reports.
 - The agent builds it with the clip kit (mcblend rig of the mod model, solved key poses, the checks above) and the reference the lead approves.
 - After two rounds where a fix trades against another goal, the agent stops, states the limit and recommends a stop point.
 - The row says "Agent-made (D331)". It stays "To check in game" until the lead checks it in game.
@@ -8037,6 +8042,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D513 | F1.10 | Do the shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) on machines other than the Sequencer use the Sequencer's slanted cyan bars, or the look of their own machine? | Answered 2026-12-03 (lead): "Own texture". Each machine screen has its own widget set in the colours and shapes of its own screen texture and approved mock-up. Only the Sequencer set uses slanted cyan and dark-blue bars and tab trapezoid buttons. The hover box and the status panel float in the world and keep the Sequencer-style frame (D459, D460) | Answered |
 | D514 | F2.3 | Where do the yawn and sneeze effects start: inside the mouth (D500) or at the nostrils? | Answered 2026-12-03 (lead): "Yawns from the mouth, sneezes from the nostrils". The yawn is a mouth effect (D500). The sneeze starts at the nostrils, as the snort does | Answered |
 | D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
+| D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
 
 ---
 
@@ -8166,3 +8172,4 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 - **2026-12-03 (lead: widget look per machine):** D513. F1.10: each machine screen gets its own widget set in the colours and shapes of its own texture; only the Sequencer uses the slanted cyan bars.
 - **2026-12-03 (F2.3 spec tidy-up):** the "Effects start at the body part" rule follows D500: mouth effects start inside the mouth, between the jaws; other effects start at the bone nearest the place.
 - **2026-12-03 (lead: yawn and sneeze):** D514. F2.3: the yawn effect leaves the mouth, the sneeze effect the nostrils.
+- **2026-12-07 (lead: agent clip scope):** D516. F2.3: an agent makes placeholder clips only where the body stays upright and the feet stay planted, and slow changes of posture with an early lead check; rolls, falls, jumps, gaits, free limbs and contact with another animal are the artist's.

@@ -2550,7 +2550,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - **Play:** uses existing clips (run, Velociraptor pounce). Play needs no new clip.
 - **Nesting:** the T. rex and the Velociraptor play their nesting clip while the female builds her nest. The other four species play an idle clip.
 - **Art order:** the Gallimimus eat clip comes first.
-- **Who makes a new clip:** the artist, unless the lead gives that Art list row to an agent, case by case (D331).
+- **Who makes a new clip:** the artist, unless the lead gives that Art list row to an agent, case by case (D331). An agent clip is a placeholder, and only some kinds can go to an agent (D516): body upright and feet planted: agent. A slow change of posture with the feet on the ground: agent, and the lead sees the first full pass. The body turns over or leaves the ground, a gait cycle, a limb free in the air, or contact with another animal: artist only.
 - **Clean joints first.** Each species model gets a joint fix before its next new clip: overlap and pivots at the joints, no texture change. The lead approves each fix from before and after renders (D332).
 - **Quality bar.** No clip opens a hole or seam that the rest pose does not have, pokes a part through the body, flickers, or slides a planted foot. A loop ends on its first pose.
 - **Code layers on top of the clips** (D333):
