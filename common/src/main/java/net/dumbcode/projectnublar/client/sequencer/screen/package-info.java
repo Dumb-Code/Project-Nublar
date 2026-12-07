@@ -9,8 +9,8 @@
  * card opens in place of its list. The pages use shared widgets and motion settings from {@code
  * nublar-gui}.
  *
- * <p>Outside this package, only each loader's client setup and client GameTests name these
- * classes. No common class outside this package depends on it ({@code ArchitectureTest}).
- * A dedicated server never loads it. Client thread only.
+ * <p>Outside this package, only each loader's client setup and client GameTests name these classes.
+ * No common class outside this package depends on it ({@code ArchitectureTest}). A dedicated server
+ * never loads it. Client thread only.
  */
 package net.dumbcode.projectnublar.client.sequencer.screen;
