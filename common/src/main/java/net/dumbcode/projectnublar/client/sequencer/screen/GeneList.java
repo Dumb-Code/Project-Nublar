@@ -31,9 +31,13 @@ final class GeneList extends SelectableRows<GeneRow> {
 
     private GeneRow.Look look = GeneRow.Look.of(ContrastLevel.STANDARD);
 
-    /** Makes an empty list at the top left corner. */
-    GeneList() {
-        super(TITLE);
+    /**
+     * Makes an empty list at the top left corner.
+     *
+     * @param openCard opens the card of the selected row in the narrow frame
+     */
+    GeneList(Runnable openCard) {
+        super(TITLE, openCard);
     }
 
     /**
@@ -42,13 +46,22 @@ final class GeneList extends SelectableRows<GeneRow> {
      *
      * @param x the left edge in GUI pixels
      * @param y the top edge in GUI pixels
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      * @param textWidth the width of a text in the screen's font
      */
-    void place(int x, int y, ContrastLevel contrast, ToIntFunction<String> textWidth) {
-        setPosition(x, y);
+    void place(
+            int x, int y, boolean narrow, ContrastLevel contrast, ToIntFunction<String> textWidth) {
+        place(x, y, narrow);
         this.look = GeneRow.Look.of(contrast);
+        for (GeneRow row : rows()) {
+            row.setPlaces(places());
+        }
         fitRows(textWidth);
+    }
+
+    private GeneRow.Places places() {
+        return isNarrow() ? GeneRow.Places.NARROW : GeneRow.Places.WIDE;
     }
 
     /**
@@ -67,6 +80,7 @@ final class GeneList extends SelectableRows<GeneRow> {
             GeneRow row = known.get(gene.gene());
             if (row == null) {
                 row = new GeneRow(gene);
+                row.setPlaces(places());
             } else {
                 row.update(gene);
             }

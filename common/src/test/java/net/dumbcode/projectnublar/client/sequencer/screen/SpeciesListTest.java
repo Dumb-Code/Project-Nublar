@@ -48,7 +48,7 @@ class SpeciesListTest {
     }
 
     private static SpeciesList list(DriveData drive) {
-        SpeciesList list = new SpeciesList();
+        SpeciesList list = new SpeciesList(() -> {});
         list.show(drive, String::length);
         return list;
     }

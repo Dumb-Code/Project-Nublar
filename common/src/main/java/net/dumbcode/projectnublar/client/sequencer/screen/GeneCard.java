@@ -19,7 +19,9 @@ import org.jetbrains.annotations.Nullable;
  * "Isolated"), the animals that it needs ({@link DonorList}) and the next step. The next step is
  * the animal nearest to 100 %, or for an isolated gene a line that opens the Edit tab. The places,
  * colours and springs are those of {@code drawIso} in the approved mock-up {@code
- * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}.
+ * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. In the narrow frame ({@code drawIsoN}) the
+ * card fills the width, and the link back to the list has the room above the name ({@link
+ * BackLink}).
  *
  * <p>The card makes its texts when the gene or the drive data changes, not in each frame. Client
  * thread only.
@@ -30,32 +32,30 @@ final class GeneCard {
     private static final Component ISOLATED = Component.translatable(KEY + "isolated");
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
-    /** The places from the left top corner of the panel, which is 142 x 108 px. */
-    private static final int WIDTH = 142;
-
-    private static final int HEIGHT = 108;
-    private static final int TEXT_X = 7;
-    private static final int TEXT_WIDTH = 128;
-    private static final int TEXT_RIGHT = TEXT_X + TEXT_WIDTH;
     private static final int TEXT_HEIGHT = 9;
-    private static final int NAME_Y = 6;
     private static final int NAME_GAP = 4;
-    private static final int HINT_Y = 19;
-    private static final int UPPER_LINE_Y = 30;
-    private static final int LOWER_LINE_Y = 68;
-    private static final int NEXT_Y = 74;
-    private static final int LINK_X = 4;
-    private static final int LINK_Y = 71;
-    private static final int LINK_WIDTH = 134;
+
+    /** The places from the top of the name. */
+    private static final int HINT_STEP = 13;
+
+    private static final int UPPER_LINE_STEP = 24;
+
+    /** The places from the lower line. */
+    private static final int NEXT_STEP = 6;
+
+    private static final int LINK_STEP = 3;
+
+    /** The room of the link's click box left of its text. */
+    private static final int LINK_ROOM = 3;
 
     /** The badge at the right of the name; it has 4 px of room, and a lock when it is locked. */
-    private static final int BADGE_Y = 4;
+    private static final int BADGE_STEP = -2;
 
     private static final int BADGE_HEIGHT = 11;
     private static final int BADGE_ROOM = 4;
     private static final int BADGE_TEXT_WIDTH = 60;
     private static final int LOCK_SIZE = 5;
-    private static final int LOCK_Y = 7;
+    private static final int LOCK_STEP_Y = 1;
     private static final int LOCK_STEP = 7;
 
     private final DonorList animals = new DonorList();
@@ -65,6 +65,7 @@ final class GeneCard {
     private final ExactSpring isolation = new ExactSpring(SequencerWidgetLooks.COLOUR_CHANGE, 0);
 
     private final ExactSpring badgeWidth = new ExactSpring(ExactSpring.MARKER, 0);
+    private Places places = Places.WIDE;
     private int x;
     private int y;
     private Identifier panel = SequencerSprites.CARD_PANEL;
@@ -89,7 +90,7 @@ final class GeneCard {
      */
     GeneCard(Runnable openEditTab) {
         this.editLink =
-                new TextButton(Component.translatable(KEY + "edit"), TEXT_X - LINK_X, openEditTab);
+                new TextButton(Component.translatable(KEY + "edit"), LINK_ROOM, openEditTab);
     }
 
     /** Returns the list of the animals, a widget of the screen. */
@@ -108,21 +109,38 @@ final class GeneCard {
      *
      * @param x the left edge of the panel in GUI pixels
      * @param y the top edge of the panel in GUI pixels
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      * @param font the screen's font
      */
-    void place(int x, int y, ContrastLevel contrast, Font font) {
+    void place(int x, int y, boolean narrow, ContrastLevel contrast, Font font) {
+        this.places = narrow ? Places.NARROW : Places.WIDE;
         this.x = x;
         this.y = y;
         this.panel = contrast.sprite(SequencerSprites.CARD_PANEL);
         this.lockedBadge = contrast.sprite(SequencerSprites.BADGE_LOCKED);
         this.dimColour = contrast.dimText();
         this.lineColour = contrast.line();
-        this.animals.place(x + TEXT_X, y + UPPER_LINE_Y + 1, contrast);
-        this.editLink.setRectangle(LINK_WIDTH, TextButton.HEIGHT, x + LINK_X, y + LINK_Y);
-        this.editLink.fit(TEXT_WIDTH, font);
+        int textX = x + this.places.textX;
+        this.animals.place(textX, upperLineY() + 1, narrow, contrast);
+        this.editLink.setRectangle(
+                this.places.linkWidth,
+                TextButton.HEIGHT,
+                textX - LINK_ROOM,
+                y + this.places.lowerLineY + LINK_STEP);
+        this.editLink.fit(this.places.textWidth, font);
         // The font can be another one: the next frame cuts the texts again.
         this.progress = null;
+    }
+
+    private int upperLineY() {
+        return this.y + this.places.nameY + UPPER_LINE_STEP;
+    }
+
+    /** Makes the next gene show with no motion, because the card was not on the screen. */
+    void startAgain() {
+        this.progress = null;
+        this.shown = false;
     }
 
     /**
@@ -139,10 +157,11 @@ final class GeneCard {
         this.isolated = gene.isIsolated();
         this.badge =
                 FittedText.of(this.isolated ? ISOLATED : LOCKED, BADGE_TEXT_WIDTH, font, false);
+        int textWidth = this.places.textWidth;
         int width = this.badge.width() + 2 * BADGE_ROOM + (this.isolated ? 0 : LOCK_STEP);
-        this.name = FittedText.of(gene.name(), TEXT_WIDTH - width - NAME_GAP, font, true);
-        this.hint = FittedText.of(hintOf(gene), TEXT_WIDTH, font, false);
-        this.next = FittedText.of(nextStepOf(gene), TEXT_WIDTH, font, false);
+        this.name = FittedText.of(gene.name(), textWidth - width - NAME_GAP, font, true);
+        this.hint = FittedText.of(hintOf(gene), textWidth, font, false);
+        this.next = FittedText.of(nextStepOf(gene), textWidth, font, false);
         this.animals.show(gene, font::width);
         this.badgeWidth.set(width);
         this.isolation.set(this.isolated ? 1 : 0);
@@ -198,23 +217,25 @@ final class GeneCard {
         if (gene == null) {
             return;
         }
-        int textX = this.x + TEXT_X;
+        int textX = this.x + this.places.textX;
+        int nameY = this.y + this.places.nameY;
         graphics.text(
                 font,
                 this.name.shown(),
                 textX,
-                this.y + NAME_Y,
+                nameY,
                 SequencerWidgetLooks.mix(purple, TEXT_COLOUR, SequencerWidgetLooks.ISOLATED),
                 true);
         extractBadge(graphics, font, purple, artAlpha);
-        graphics.text(font, this.hint.shown(), textX, this.y + HINT_Y, this.dimColour, true);
+        graphics.text(font, this.hint.shown(), textX, nameY + HINT_STEP, this.dimColour, true);
         if (gene.needs().isEmpty()) {
             return;
         }
         int line = ARGB.multiplyAlpha(this.lineColour, artAlpha);
-        int lineRight = textX + TEXT_WIDTH;
-        graphics.fill(textX, this.y + UPPER_LINE_Y, lineRight, this.y + UPPER_LINE_Y + 1, line);
-        graphics.fill(textX, this.y + LOWER_LINE_Y, lineRight, this.y + LOWER_LINE_Y + 1, line);
+        int lineRight = textX + this.places.textWidth;
+        int lowerLineY = this.y + this.places.lowerLineY;
+        graphics.fill(textX, upperLineY(), lineRight, upperLineY() + 1, line);
+        graphics.fill(textX, lowerLineY, lineRight, lowerLineY + 1, line);
         if (this.isolated) {
             this.editLink.extractLabel(graphics, font, SequencerWidgetLooks.ISOLATED);
         } else {
@@ -222,40 +243,33 @@ final class GeneCard {
                     font,
                     this.next.shown(),
                     textX,
-                    this.y + NEXT_Y,
+                    lowerLineY + NEXT_STEP,
                     SequencerWidgetLooks.NEXT_COLOUR,
                     true);
         }
     }
 
     private void extractPanel(GuiGraphicsExtractor graphics, float purple, float alpha) {
-        graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, this.panel, this.x, this.y, WIDTH, HEIGHT, alpha);
         int bracket =
                 SequencerWidgetLooks.mix(
                         purple, SequencerWidgetLooks.HIGHLIGHT, SequencerWidgetLooks.ISOLATED);
-        graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
-                SequencerSprites.CARD_BRACKET,
-                this.x - 1,
-                this.y - 1,
-                WIDTH + 2,
-                HEIGHT + 2,
-                ARGB.multiplyAlpha(bracket, alpha));
+        InfoCard.extractPanel(
+                graphics, this.panel, this.x, this.y, this.places.width, bracket, alpha);
     }
 
     /** Draws the badge, whose width and colours move to a new state; its text changes at once. */
     private void extractBadge(
             GuiGraphicsExtractor graphics, Font font, float purple, float artAlpha) {
         int width = (int) Math.round(this.badgeWidth.value());
-        int left = this.x + TEXT_RIGHT - width;
-        int top = this.y + BADGE_Y;
-        extractBadgeFrame(graphics, this.lockedBadge, left, width, artAlpha);
+        int left = this.x + this.places.textRight() - width;
+        int top = this.y + this.places.nameY + BADGE_STEP;
+        extractBadgeFrame(graphics, this.lockedBadge, left, top, width, artAlpha);
         if (purple > 0) {
             extractBadgeFrame(
                     graphics,
                     SequencerSprites.BADGE_ISOLATED,
                     left,
+                    top,
                     width,
                     artAlpha * Math.min(1, purple));
         }
@@ -265,7 +279,7 @@ final class GeneCard {
                     RenderPipelines.GUI_TEXTURED,
                     SequencerSprites.ICON_LOCK,
                     textX,
-                    this.y + LOCK_Y,
+                    this.y + this.places.nameY + LOCK_STEP_Y,
                     LOCK_SIZE,
                     LOCK_SIZE,
                     ARGB.multiplyAlpha(this.dimColour, artAlpha));
@@ -280,16 +294,15 @@ final class GeneCard {
                 true);
     }
 
-    private void extractBadgeFrame(
-            GuiGraphicsExtractor graphics, Identifier sprite, int left, int width, float alpha) {
+    private static void extractBadgeFrame(
+            GuiGraphicsExtractor graphics,
+            Identifier sprite,
+            int left,
+            int top,
+            int width,
+            float alpha) {
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED,
-                sprite,
-                left,
-                this.y + BADGE_Y,
-                width,
-                BADGE_HEIGHT,
-                alpha);
+                RenderPipelines.GUI_TEXTURED, sprite, left, top, width, BADGE_HEIGHT, alpha);
     }
 
     /**
@@ -303,18 +316,20 @@ final class GeneCard {
         if (this.progress == null) {
             return null;
         }
-        if (isOverCut(this.name, TEXT_X, NAME_Y, mouseX, mouseY)) {
+        int textX = this.places.textX;
+        int nameY = this.places.nameY;
+        if (isOverCut(this.name, textX, nameY, mouseX, mouseY)) {
             return this.name.full();
         }
-        int badgeTextX = TEXT_RIGHT - BADGE_ROOM - this.badge.width();
-        if (isOverCut(this.badge, badgeTextX, NAME_Y, mouseX, mouseY)) {
+        int badgeTextX = this.places.textRight() - BADGE_ROOM - this.badge.width();
+        if (isOverCut(this.badge, badgeTextX, nameY, mouseX, mouseY)) {
             return this.badge.full();
         }
-        if (isOverCut(this.hint, TEXT_X, HINT_Y, mouseX, mouseY)) {
+        if (isOverCut(this.hint, textX, nameY + HINT_STEP, mouseX, mouseY)) {
             return this.hint.full();
         }
         FittedText last = this.isolated ? this.editLink.text() : this.next;
-        if (isOverCut(last, TEXT_X, NEXT_Y, mouseX, mouseY)) {
+        if (isOverCut(last, textX, this.places.lowerLineY + NEXT_STEP, mouseX, mouseY)) {
             return last.full();
         }
         return this.animals.tooltip();
@@ -342,5 +357,33 @@ final class GeneCard {
             parts.add(this.isolated ? this.editLink.getMessage() : this.next.full());
         }
         return CommonComponents.joinForNarration(parts.toArray(Component[]::new));
+    }
+
+    /** The places of the card in GUI pixels from the left top corner of its panel. */
+    private enum Places {
+        /** The wide frame: the places of {@code drawIso}. */
+        WIDE(142, 7, 128, 6, 68, 134),
+        /** The narrow frame: the places of {@code drawIsoN}. */
+        NARROW(264, 6, 252, 19, 80, 140);
+
+        private final int width;
+        private final int textX;
+        private final int textWidth;
+        private final int nameY;
+        private final int lowerLineY;
+        private final int linkWidth;
+
+        Places(int width, int textX, int textWidth, int nameY, int lowerLineY, int linkWidth) {
+            this.width = width;
+            this.textX = textX;
+            this.textWidth = textWidth;
+            this.nameY = nameY;
+            this.lowerLineY = lowerLineY;
+            this.linkWidth = linkWidth;
+        }
+
+        private int textRight() {
+            return this.textX + this.textWidth;
+        }
     }
 }

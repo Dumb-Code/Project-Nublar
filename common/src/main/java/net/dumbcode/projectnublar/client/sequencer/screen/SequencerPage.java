@@ -17,7 +17,8 @@ interface SequencerPage {
      *
      * @param left the left edge of the page: the 351 px screen's left edge
      * @param top the top edge of the page
-     * @param narrow true when the window is narrower than 351 px and the frame is 320 px wide
+     * @param narrow true when the window is narrower than 351 px and the frame is 320 px wide, in
+     *     the middle of the 351 px screen
      */
     void init(int left, int top, boolean narrow);
 

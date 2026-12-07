@@ -20,7 +20,7 @@ final class ListScroll {
     /** The mock-up's scroll spring. */
     private static final ExactSpring.Tuning EASE = new ExactSpring.Tuning(260, 1);
 
-    private final int viewHeight;
+    private int viewHeight;
 
     /** The distance from one row to the next. */
     private final int pitch;
@@ -52,6 +52,16 @@ final class ListScroll {
         this.viewHeight = viewHeight;
         this.pitch = pitch;
         this.room = room;
+    }
+
+    /**
+     * Sets the height of the list's view, and moves back when it is now scrolled past its end.
+     *
+     * @param viewHeight the height in GUI pixels
+     */
+    void setViewHeight(int viewHeight) {
+        this.viewHeight = viewHeight;
+        scrollTo(this.target);
     }
 
     /** Goes to the first row at once, for a list that now shows other things. */

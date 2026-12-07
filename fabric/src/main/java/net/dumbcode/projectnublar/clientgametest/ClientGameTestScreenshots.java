@@ -9,6 +9,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ExecutionException;
 import net.dumbcode.projectnublar.Constants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonAlgorithm;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotComparisonOptions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
@@ -24,6 +25,9 @@ import net.minecraft.world.level.gamerules.GameRules;
 
 /** World creation and chat-free capture for the client GameTests. */
 final class ClientGameTestScreenshots {
+    /** Fabric's own tolerance: the mean squared difference of the pixels, 0 to 1. */
+    private static final float PANEL_TOLERANCE = 0.005F;
+
     // Fabric gives every entrypoint in a run the same context on the GameTest thread.
     private static final Map<ClientGameTestContext, List<String>> mismatches = new WeakHashMap<>();
 
@@ -43,13 +47,14 @@ final class ClientGameTestScreenshots {
     static void captureAndCompare(ClientGameTestContext context, String name, Region region,
                                   List<Part> parts) {
         capture(context, name);
-        compare(context, name, region);
+        compare(context, name, region, PANEL_TOLERANCE);
         for (Part part : parts) {
-            compare(context, name + "_" + part.suffix(), part.region());
+            compare(context, name + "_" + part.suffix(), part.region(), part.tolerance());
         }
     }
 
-    private static void compare(ClientGameTestContext context, String name, Region region) {
+    private static void compare(ClientGameTestContext context, String name, Region region,
+                                float tolerance) {
         String path = "templates/" + name + ".png";
         // Loom can generate a missing reference from the very frame under test.
         if (FabricLoader.getInstance().getModContainer(Constants.MODID)
@@ -58,7 +63,9 @@ final class ClientGameTestScreenshots {
         }
         try {
             context.assertScreenshotEquals(TestScreenshotComparisonOptions.of(name)
-                    .withRegion(region.x(), region.y(), region.width(), region.height()));
+                    .withRegion(region.x(), region.y(), region.width(), region.height())
+                    .withAlgorithm(
+                            TestScreenshotComparisonAlgorithm.meanSquaredDifference(tolerance)));
         } catch (AssertionError mismatch) {
             recordMismatch(context, name, mismatch);
         } catch (RuntimeException failure) {
@@ -119,7 +126,17 @@ final class ClientGameTestScreenshots {
     record Region(int x, int y, int width, int height) {
     }
 
-    /** Named detail cropped from the same approved frame as its panel or span. */
-    record Part(String suffix, Region region) {
+    /**
+     * Named detail cropped from the same approved frame as its panel or span.
+     *
+     * @param suffix what its template adds to the name of the frame's template
+     * @param region where the detail is in the full screenshot
+     * @param tolerance the largest mean squared difference of its pixels, 0 to 1
+     */
+    record Part(String suffix, Region region, float tolerance) {
+        /** Makes a part with the tolerance of a panel. */
+        Part(String suffix, Region region) {
+            this(suffix, region, PANEL_TOLERANCE);
+        }
     }
 }

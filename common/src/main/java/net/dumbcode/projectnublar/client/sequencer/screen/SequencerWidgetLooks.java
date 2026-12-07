@@ -96,9 +96,7 @@ final class SequencerWidgetLooks {
                     TEXT_COLOUR,
                     0x8C040A10);
 
-    /** The place of a slot's label: centred, 21 px below the top of the item ("Disc"). */
-    private static final int LABEL_MIDDLE = EmptySlotIcon.SIZE / 2;
-
+    /** The place of a slot's label: 21 px below the top of the item ("Disc"). */
     private static final int LABEL_TOP = 21;
 
     private SequencerWidgetLooks() {
@@ -137,11 +135,12 @@ final class SequencerWidgetLooks {
      *
      * @param sprite the icon sprite, at full alpha
      * @param label the label that shows while the slot is needed next, such as "Drive"
+     * @param labelMiddle the middle of the label from the left edge of the slot's item
      */
-    static EmptySlotIcon slotIcon(Identifier sprite, Component label) {
+    static EmptySlotIcon slotIcon(Identifier sprite, Component label, int labelMiddle) {
         return new EmptySlotIcon(
                 sprite,
                 EmptySlotIcon.Shade.BY_CONTRAST,
-                new EmptySlotIcon.Label(label, NEXT_COLOUR, LABEL_MIDDLE, LABEL_TOP, true));
+                new EmptySlotIcon.Label(label, NEXT_COLOUR, labelMiddle, LABEL_TOP, true));
     }
 }

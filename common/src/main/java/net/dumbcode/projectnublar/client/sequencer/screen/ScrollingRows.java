@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * @param <R> the type of the rows
  */
 abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget {
-    private final Layout layout;
+    private Layout layout;
     private final ListScroll scroll;
     private List<R> rows = List.of();
 
@@ -40,7 +40,7 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
     /**
      * Makes an empty list at the top left corner.
      *
-     * @param layout the sizes of the list and its rows
+     * @param layout the sizes of the list and its rows until {@link #setLayout}
      * @param scroll the scroll state of a view with the height of the list
      * @param title what the screen reader calls the list
      */
@@ -48,6 +48,18 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         super(0, 0, layout.width(), layout.height(), title);
         this.layout = layout;
         this.scroll = scroll;
+    }
+
+    /**
+     * Sets the sizes of the list and its rows. Call it when the screen places its parts; the list
+     * stays at its scroll place.
+     *
+     * @param layout the sizes
+     */
+    protected final void setLayout(Layout layout) {
+        this.layout = layout;
+        setSize(layout.width(), layout.height());
+        this.scroll.setViewHeight(layout.height());
     }
 
     /**
@@ -118,10 +130,10 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         return this.hovered;
     }
 
-    /** Returns the full name of the row under the pointer when the row cuts it, else null. */
+    /** Returns the whole text that the row under the pointer cuts, else null. */
     @Nullable
     final Component tooltip() {
-        return this.hovered != null && this.hovered.isNameCut() ? this.hovered.name() : null;
+        return this.hovered == null ? null : this.hovered.cutText();
     }
 
     /**
@@ -250,8 +262,12 @@ abstract class ScrollingRows<R extends ScrollingRows.Row> extends AbstractWidget
         /** Returns the whole name, also when the row shows a cut one. */
         Component name();
 
-        /** Returns true when the row shows only the start of its name. */
-        boolean isNameCut();
+        /**
+         * Returns the whole text that the row shows only the start of, or null for none. The same
+         * object comes back until {@link #fit}.
+         */
+        @Nullable
+        Component cutText();
 
         /**
          * Cuts the texts of the row to their boxes (D353). Called for a new row and when the font

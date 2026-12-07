@@ -25,12 +25,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,76 +50,70 @@ import org.jetbrains.annotations.Nullable;
  * puts DNA on the drive ({@link SequenceTabRules}).
  *
  * <p>A click on a view label shows the view in the same frame. Its art fades in on the two panels,
- * which both views have in the same place, and text does not fade. The page ignores the narrow
- * window until Task 19.
+ * which both views have in the same place, and text does not fade.
+ *
+ * <p>In the narrow frame ({@code drawSeqN} and {@code drawIsoN}, {@link SequenceLayout}) the list
+ * fills the width. A click on a row opens its card in the place of the list, with a link back
+ * ({@link ListCardSwitch}, {@link BackLink}). Another view, another tab and a drive without the
+ * species of the card go back to the list.
  */
 final class SequencePage implements SequencerPage {
     private static final Identifier PAGE = Constants.modLoc("textures/gui/sequencer_page.png");
     private static final int PAGE_TEXTURE_WIDTH = 472;
-    private static final int WIDTH = SequencerFrameLayout.WIDE_WIDTH;
-    private static final int HEIGHT = SequencerFrameLayout.HEIGHT;
+    private static final int PAGE_TEXTURE_HEIGHT = 199;
+
+    /** The page art of the wide frame: all of it. */
+    private static final List<ArtPiece> WIDE_ART =
+            List.of(
+                    new ArtPiece(
+                            0, 0, 0, SequencerFrameLayout.WIDE_WIDTH, SequencerFrameLayout.HEIGHT));
+
+    /**
+     * The page art of the narrow frame ({@code pageN}): the line under the view labels, the boxes
+     * of the drive, input and leftover slots, and the dark helix, each at its new place.
+     */
+    private static final List<ArtPiece> NARROW_ART =
+            List.of(
+                    new ArtPiece(112, 23, 96, 130, 12),
+                    new ArtPiece(8, 42, 8, 22, 22),
+                    new ArtPiece(24, 150, 8, 22, 22),
+                    new ArtPiece(305, 150, 283, 22, 22),
+                    new ArtPiece(52, 148, 32, 250, 26));
+
     private static final String KEY = "gui." + Constants.MODID + ".sequencer.";
     private static final Component NO_DRIVE = Component.translatable(KEY + "list.no_drive");
+    private static final Component DRIVE_LABEL = Component.translatable(KEY + "slot.drive");
+    private static final Component SAMPLE_LABEL = Component.translatable(KEY + "slot.sample");
+    private static final Component LEFTOVER_LABEL = Component.translatable(KEY + "slot.leftover");
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
-
-    /** The mock-up's 21 px slot boxes, where a glow goes: drive, input and leftover. */
-    private static final int SLOT_BOX = 21;
-
-    private static final int DRIVE_BOX_X = 8;
-    private static final int DRIVE_BOX_Y = 42;
-    private static final int SAMPLE_BOX_X = 24;
-    private static final int LEFTOVER_BOX_X = 305;
-    private static final int LOWER_BOX_Y = 150;
-
-    /** The places of the slots' items: the display slots of the menu. */
-    private static final int DRIVE_ITEM_X = 11;
-
-    private static final int DRIVE_ITEM_Y = 45;
-    private static final int SAMPLE_ITEM_X = 27;
-    private static final int LEFTOVER_ITEM_X = 308;
-    private static final int LOWER_ITEM_Y = 153;
-
-    /** The chip's right edge and top, and the message's middle and top. */
-    private static final int CHIP_RIGHT = 340;
-
     private static final int CHIP_TOP = 21;
 
     /** What the chip adds to the width of its text: the icon and the room around both. */
     private static final int CHIP_ROOM = 18;
 
-    private static final int MESSAGE_CENTRE_X = 176;
     private static final int MESSAGE_TOP = 178;
 
-    /** The list panel, with the hint that it shows with no drive, and the card panel. */
-    private static final int LIST_PANEL_X = 36;
+    /** The hint that the list panel shows with no drive, from its top. */
+    private static final int HINT_ICON_STEP = 26;
 
-    private static final int LIST_PANEL_Y = 42;
-    private static final int LIST_PANEL_WIDTH = SelectableRows.WIDTH + 2;
-    private static final int LIST_PANEL_HEIGHT = SelectableRows.HEIGHT + 2;
-    private static final int HINT_ICON_X = 103;
-    private static final int HINT_ICON_Y = 68;
-    private static final int HINT_TEXT_X = 111;
-    private static final int HINT_TEXT_Y = 90;
-    private static final int CARD_X = 197;
-    private static final int CARD_Y = 37;
-    private static final int HELIX_X = 56;
-    private static final int HELIX_Y = 152;
+    private static final int HINT_TEXT_STEP = 48;
 
-    /** "Regular" ends here and "Isolated" starts here; their click boxes have 4 px of room. */
-    private static final int REGULAR_RIGHT = 174;
-
-    private static final int ISOLATED_LEFT = 180;
+    /** The click boxes of the two view labels have 4 px of room around the text. */
     private static final int VIEW_BOX_Y = 19;
+
     private static final int VIEW_BOX_ROOM = 4;
     private static final int VIEW_LINE_Y = 30;
     private static final int VIEW_LINE_HEIGHT = 2;
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
-    private final SpeciesList list = new SpeciesList();
+    private final SpeciesList list = new SpeciesList(this::openCard);
     private final InfoCard card;
     private final HelixTrack helix = new HelixTrack();
     private final IsolatedView isolatedView;
+    private final ListCardSwitch panels = new ListCardSwitch();
+    private final BackLink speciesBack = makeBackLink("species");
+    private final BackLink genesBack = makeBackLink("genes");
     private final ViewLabel regularLabel =
             new ViewLabel("button." + Constants.MODID + ".regular", () -> showView(View.REGULAR));
     private final ViewLabel isolatedLabel =
@@ -125,21 +121,23 @@ final class SequencePage implements SequencerPage {
     private final MarkerLine viewLine =
             new MarkerLine(SequencerSprites.MARKER_LINE, VIEW_LINE_HEIGHT);
     private final NextInputGlow glow = new NextInputGlow();
-    private final EmptySlotIcon driveIcon =
-            SequencerWidgetLooks.slotIcon(
-                    SequencerSprites.SLOT_DRIVE, Component.translatable(KEY + "slot.drive"));
-    private final EmptySlotIcon sampleIcon =
-            SequencerWidgetLooks.slotIcon(
-                    SequencerSprites.SLOT_SAMPLE, Component.translatable(KEY + "slot.sample"));
-    private final EmptySlotIcon leftoverIcon =
-            SequencerWidgetLooks.slotIcon(
-                    SequencerSprites.SLOT_LEFTOVER, Component.translatable(KEY + "slot.leftover"));
     private final StatusChip chip = new StatusChip(SequencerWidgetLooks.CHIP_NEXT);
     private final EventMessage message =
             new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
 
+    /** The left top corner of the frame in the window. */
     private int left;
+
     private int top;
+
+    /** The places in the window, which {@link #init} works out. */
+    private SequenceLayout layout = new SequenceLayout(false);
+
+    private SlotPlace drivePlace = SlotPlace.NONE;
+    private SlotPlace samplePlace = SlotPlace.NONE;
+    private SlotPlace leftoverPlace = SlotPlace.NONE;
+    private ScreenRectangle listBox = ScreenRectangle.empty();
+    private int chipRight;
     private Identifier listPanel = SequencerSprites.LIST_PANEL;
     private ContrastLevel contrast = ContrastLevel.STANDARD;
     private View view = View.REGULAR;
@@ -192,47 +190,122 @@ final class SequencePage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         this.card = new InfoCard(previews);
-        this.isolatedView = new IsolatedView(screen::openGeneEditor);
+        this.isolatedView = new IsolatedView(screen::openGeneEditor, this::openCard);
+    }
+
+    private BackLink makeBackLink(String list) {
+        return new BackLink(
+                Component.translatable(KEY + "back." + list),
+                Component.translatable(KEY + "back." + list + ".narration"),
+                this::closeCard);
     }
 
     @Override
     public void init(int left, int top, boolean narrow) {
-        this.left = left;
+        this.left = SequencerFrameLayout.frameLeft(left, this.screen.width);
         this.top = top;
+        this.layout = new SequenceLayout(narrow);
+        this.panels.setNarrow(narrow);
         this.contrast = MotionSettings.contrast();
         Font font = this.screen.getFont();
-        this.listPanel = this.contrast.sprite(SequencerSprites.LIST_PANEL);
-        this.driveIcon.place(left + DRIVE_ITEM_X, top + DRIVE_ITEM_Y);
-        this.sampleIcon.place(left + SAMPLE_ITEM_X, top + LOWER_ITEM_Y);
-        this.leftoverIcon.place(left + LEFTOVER_ITEM_X, top + LOWER_ITEM_Y);
-        this.chip.place(left + CHIP_RIGHT, top + CHIP_TOP);
+        placeSlots(left);
+        this.chipRight = this.left + this.layout.chipRight();
+        this.chip.place(this.chipRight, top + CHIP_TOP);
         this.message.place(
                 this.contrast.sprite(SequencerSprites.MESSAGE_FRAME),
-                left + MESSAGE_CENTRE_X,
+                this.left + this.layout.messageCentreX(),
                 top + MESSAGE_TOP);
-        this.helix.place(left + HELIX_X, top + HELIX_Y);
-        this.card.place(left + CARD_X, top + CARD_Y, this.contrast);
-        this.list.place(
-                left + LIST_PANEL_X + 1, top + LIST_PANEL_Y + 1, this.contrast, font::width);
-        this.isolatedView.placeList(
-                left + LIST_PANEL_X + 1, top + LIST_PANEL_Y + 1, this.contrast, font);
-        this.isolatedView.placeCard(left + CARD_X, top + CARD_Y, this.contrast, font);
-        this.isolatedView.show(this.lastDrive, this.driveAfterRun, font);
-        int regularWidth = font.width(this.regularLabel.getMessage());
-        this.regularLabel.place(left + REGULAR_RIGHT - regularWidth, top, regularWidth, font);
-        this.isolatedLabel.place(
-                left + ISOLATED_LEFT, top, font.width(this.isolatedLabel.getMessage()), font);
-        this.chipLeft = this.isolatedLabel.getRight();
+        ScreenRectangle helixBox = inWindow(this.layout.helix());
+        this.helix.place(helixBox.left(), helixBox.top());
+        placePanels(narrow, font);
+        placeViewLabels(font);
         // The font can be another one: the next frame cuts the chip's text again.
         this.shownChip = null;
-        placeViewLine();
 
         this.screen.addPageWidget(this.regularLabel);
         this.screen.addPageWidget(this.isolatedLabel);
+        this.screen.addPageWidget(this.speciesBack);
+        this.screen.addPageWidget(this.genesBack);
         this.screen.addPageWidget(this.list);
         for (AbstractWidget widget : this.isolatedView.widgets()) {
             this.screen.addPageWidget(widget);
         }
+    }
+
+    private ScreenRectangle inWindow(ScreenRectangle box) {
+        return new ScreenRectangle(
+                this.left + box.left(), this.top + box.top(), box.width(), box.height());
+    }
+
+    /** Places the three display slots of the menu with their faint icons. */
+    private void placeSlots(int screenLeft) {
+        this.drivePlace =
+                placeSlot(
+                        this.menu.storageDisplaySlot,
+                        this.layout.driveBox(),
+                        SequencerSprites.SLOT_DRIVE,
+                        DRIVE_LABEL,
+                        screenLeft);
+        this.samplePlace =
+                placeSlot(
+                        this.menu.dnaInputDisplaySlot,
+                        this.layout.sampleBox(),
+                        SequencerSprites.SLOT_SAMPLE,
+                        SAMPLE_LABEL,
+                        screenLeft);
+        this.leftoverPlace =
+                placeSlot(
+                        this.menu.emptyVialOutputDisplaySlot,
+                        this.layout.leftoverBox(),
+                        SequencerSprites.SLOT_LEFTOVER,
+                        LEFTOVER_LABEL,
+                        screenLeft);
+    }
+
+    private SlotPlace placeSlot(
+            Slot slot, ScreenRectangle box, Identifier sprite, Component label, int screenLeft) {
+        int labelWidth = this.screen.getFont().width(label);
+        int itemX = box.left() + SequenceLayout.ITEM_STEP;
+        int itemY = box.top() + SequenceLayout.ITEM_STEP;
+        EmptySlotIcon icon =
+                SequencerWidgetLooks.slotIcon(
+                        sprite, label, this.layout.labelMiddle(box, labelWidth, this.left) - itemX);
+        icon.place(this.left + itemX, this.top + itemY);
+        // The game draws and clicks a slot at its place from the corner of the 351 px screen.
+        slot.x = this.left - screenLeft + itemX;
+        slot.y = itemY;
+        return new SlotPlace(inWindow(box), icon);
+    }
+
+    private void placePanels(boolean narrow, Font font) {
+        this.listPanel = this.contrast.sprite(SequencerSprites.LIST_PANEL);
+        this.listBox = inWindow(this.layout.listPanel());
+        int listX = this.listBox.left() + 1;
+        int listY = this.listBox.top() + 1;
+        this.list.place(listX, listY, narrow, this.contrast, font::width);
+        this.isolatedView.placeList(listX, listY, narrow, this.contrast, font);
+        ScreenRectangle cardBox = inWindow(this.layout.cardPanel());
+        this.card.place(cardBox.left(), cardBox.top(), narrow, this.contrast);
+        this.isolatedView.placeCard(cardBox.left(), cardBox.top(), narrow, this.contrast, font);
+        this.isolatedView.show(this.lastDrive, this.driveAfterRun, font);
+        this.speciesBack.place(cardBox.left(), cardBox.top(), font);
+        this.genesBack.place(cardBox.left(), cardBox.top(), font);
+    }
+
+    private void placeViewLabels(Font font) {
+        int regularWidth = font.width(this.regularLabel.getMessage());
+        this.regularLabel.place(
+                this.left + this.layout.regularRight() - regularWidth,
+                this.top,
+                regularWidth,
+                font);
+        this.isolatedLabel.place(
+                this.left + this.layout.isolatedLeft(),
+                this.top,
+                font.width(this.isolatedLabel.getMessage()),
+                font);
+        this.chipLeft = this.isolatedLabel.getRight();
+        placeViewLine();
     }
 
     private ViewLabel chosenLabel() {
@@ -250,6 +323,7 @@ final class SequencePage implements SequencerPage {
             return;
         }
         this.view = chosen;
+        this.panels.reset();
         showViewWidgets();
         this.viewLine.moveTo(chosenLabel().lineX(), chosenLabel().lineWidth());
         this.viewChange =
@@ -257,12 +331,50 @@ final class SequencePage implements SequencerPage {
                         this.nowSeconds, Easing.VIEW_CHANGE_SECONDS, Easing.EMPHASIZED_DECELERATE);
     }
 
+    /** Shows the card of the selected row in the place of the list, in the narrow frame. */
+    private void openCard() {
+        this.panels.openCard(this.screen.frameSeconds());
+        showViewWidgets();
+        moveFocus(rows(), backLink());
+    }
+
+    /** Shows the list again, at its old place, in the narrow frame. */
+    private void closeCard() {
+        this.panels.closeCard(this.screen.frameSeconds());
+        showViewWidgets();
+        moveFocus(backLink(), rows());
+    }
+
+    /** Moves the keyboard focus from the panel that goes to the one that comes. */
+    private void moveFocus(AbstractWidget from, AbstractWidget to) {
+        if (this.screen.getFocused() == from) {
+            this.screen.setFocused(to);
+        }
+    }
+
+    /** Returns the list of the chosen view. */
+    private SelectableRows<?> rows() {
+        return this.view == View.REGULAR ? this.list : this.isolatedView.list();
+    }
+
+    /** Returns the link back to the list of the chosen view. */
+    private BackLink backLink() {
+        return this.view == View.REGULAR ? this.speciesBack : this.genesBack;
+    }
+
+    /** Shows the widgets of the chosen view; under an open slot pop-up they take no input. */
     private void showViewWidgets() {
         boolean regular = this.view == View.REGULAR;
-        this.list.visible = regular;
-        this.list.active = regular;
+        boolean active = !this.screen.showInventory();
+        this.list.visible = regular && this.panels.showsList();
+        this.list.active = active;
         this.list.endDrag();
-        this.isolatedView.setVisible(!regular);
+        this.speciesBack.visible = regular && this.panels.isCardOpen();
+        this.speciesBack.active = active;
+        this.genesBack.visible = !regular && this.panels.isCardOpen();
+        this.genesBack.active = active;
+        this.isolatedView.setVisible(
+                !regular && this.panels.showsList(), !regular && this.panels.showsCard(), active);
     }
 
     @Override
@@ -281,13 +393,16 @@ final class SequencePage implements SequencerPage {
     @Override
     public void onHidden() {
         this.view = View.REGULAR;
+        this.panels.reset();
         this.viewChange = null;
         placeViewLine();
         this.regularLabel.visible = false;
         this.isolatedLabel.visible = false;
+        this.speciesBack.visible = false;
+        this.genesBack.visible = false;
         this.list.visible = false;
         this.list.endDrag();
-        this.isolatedView.setVisible(false);
+        this.isolatedView.setVisible(false, false, false);
         this.menu.slots.forEach(slot -> this.menu.setActive(slot, false));
     }
 
@@ -303,18 +418,7 @@ final class SequencePage implements SequencerPage {
         this.stepSeconds = now - this.nowSeconds;
         this.nowSeconds = now;
         updateGuidance();
-        graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
-                PAGE,
-                this.left,
-                this.top,
-                0,
-                0,
-                WIDTH,
-                HEIGHT,
-                PAGE_TEXTURE_WIDTH,
-                HEIGHT,
-                this.screen.pageArtColour());
+        extractPageArt(graphics);
         extractHelix(graphics);
         extractView(graphics, mouseX, mouseY, partialTick);
         Font font = this.screen.getFont();
@@ -338,7 +442,7 @@ final class SequencePage implements SequencerPage {
             cut = this.isolatedView.tooltip(mouseX, mouseY);
         } else {
             cut = this.list.tooltip();
-            if (cut == null) {
+            if (cut == null && this.panels.showsCard()) {
                 cut = this.card.tooltip(mouseX, mouseY);
             }
         }
@@ -355,9 +459,28 @@ final class SequencePage implements SequencerPage {
     /** Returns true on the room of the chip, which a cut text fills. */
     private boolean isOverChip(int mouseX, int mouseY) {
         return mouseX >= this.chipLeft
-                && mouseX < this.left + CHIP_RIGHT
+                && mouseX < this.chipRight
                 && mouseY >= this.top + CHIP_TOP
                 && mouseY < this.top + CHIP_TOP + StatusChip.HEIGHT;
+    }
+
+    private void extractPageArt(GuiGraphicsExtractor graphics) {
+        List<ArtPiece> art = this.layout.narrow() ? NARROW_ART : WIDE_ART;
+        for (int i = 0; i < art.size(); i++) {
+            ArtPiece piece = art.get(i);
+            graphics.blit(
+                    RenderPipelines.GUI_TEXTURED,
+                    PAGE,
+                    this.left + piece.x(),
+                    this.top + piece.v(),
+                    piece.u(),
+                    piece.v(),
+                    piece.width(),
+                    piece.height(),
+                    PAGE_TEXTURE_WIDTH,
+                    PAGE_TEXTURE_HEIGHT,
+                    this.screen.pageArtColour());
+        }
     }
 
     private void extractHelix(GuiGraphicsExtractor graphics) {
@@ -372,7 +495,10 @@ final class SequencePage implements SequencerPage {
         this.helix.extract(graphics, this.screen.pageArtColour());
     }
 
-    /** Draws the chosen view. In a view change its art fades in on the two panels. */
+    /**
+     * Draws the chosen view. In a view change its art fades in on the two panels. In the narrow
+     * frame the list or the card slides in as a whole.
+     */
     private void extractView(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         float changed = 1;
@@ -385,11 +511,30 @@ final class SequencePage implements SequencerPage {
         }
         float pageAlpha = ARGB.alphaFloat(this.screen.pageArtColour());
         float artAlpha = pageAlpha * changed;
-        extractListPanel(graphics, pageAlpha);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.panels.slideOffset(this.nowSeconds), 0);
+        if (this.panels.showsList()) {
+            extractListPanel(graphics, pageAlpha);
+        }
         if (this.view == View.REGULAR) {
             extractRegularView(graphics, mouseX, mouseY, partialTick, pageAlpha, artAlpha);
-            return;
+        } else {
+            extractIsolatedView(graphics, mouseX, mouseY, pageAlpha, artAlpha);
         }
+        if (this.panels.isCardOpen()) {
+            BackLink back = backLink();
+            back.step(this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
+            back.extract(graphics, this.screen.getFont(), artAlpha);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private void extractIsolatedView(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            float panelAlpha,
+            float artAlpha) {
         Font font = this.screen.getFont();
         this.isolatedView.setRun(this.sampleRuns, this.tickProgress);
         this.isolatedView.prepareFrame(
@@ -401,7 +546,7 @@ final class SequencePage implements SequencerPage {
                 this.screen.isLastInputKeyboard(),
                 artAlpha);
         this.isolatedView.extract(
-                graphics, font, mouseX, mouseY, this.stepSeconds, pageAlpha, artAlpha);
+                graphics, font, mouseX, mouseY, this.stepSeconds, panelAlpha, artAlpha);
     }
 
     private void extractRegularView(
@@ -414,35 +559,42 @@ final class SequencePage implements SequencerPage {
         Font font = this.screen.getFont();
         this.list.setRunning(this.sampleRuns ? this.sampleId : null);
         this.list.prepareFrame(this.nowSeconds, this.stepSeconds, mouseX, mouseY, artAlpha);
-        this.card.show(this.list.cardRow(), this.lastDrive, font, this.nowSeconds);
-        if (this.menu.storageSlot.getItem().isEmpty()) {
-            graphics.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
-                    SequencerSprites.SLOT_DRIVE,
-                    this.left + HINT_ICON_X,
-                    this.top + HINT_ICON_Y,
-                    EmptySlotIcon.SIZE,
-                    EmptySlotIcon.SIZE,
-                    ARGB.multiplyAlpha(this.contrast.faintIcon(), artAlpha));
-            graphics.centeredText(
-                    font,
-                    NO_DRIVE,
-                    this.left + HINT_TEXT_X,
-                    this.top + HINT_TEXT_Y,
-                    this.contrast.dimText());
+        if (this.panels.showsList() && this.menu.storageSlot.getItem().isEmpty()) {
+            extractNoDriveHint(graphics, font, artAlpha);
         }
         this.list.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.card.extract(graphics, font, this.nowSeconds, panelAlpha, artAlpha);
+        if (this.panels.showsCard()) {
+            this.card.show(this.list.cardRow(), this.lastDrive, font, this.nowSeconds);
+            this.card.extract(graphics, font, this.nowSeconds, panelAlpha, artAlpha);
+        }
+    }
+
+    private void extractNoDriveHint(GuiGraphicsExtractor graphics, Font font, float artAlpha) {
+        int middle = this.listBox.left() + this.listBox.width() / 2;
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.SLOT_DRIVE,
+                middle - EmptySlotIcon.SIZE / 2,
+                this.listBox.top() + HINT_ICON_STEP,
+                EmptySlotIcon.SIZE,
+                EmptySlotIcon.SIZE,
+                ARGB.multiplyAlpha(this.contrast.faintIcon(), artAlpha));
+        graphics.centeredText(
+                font,
+                NO_DRIVE,
+                middle,
+                this.listBox.top() + HINT_TEXT_STEP,
+                this.contrast.dimText());
     }
 
     private void extractListPanel(GuiGraphicsExtractor graphics, float alpha) {
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 this.listPanel,
-                this.left + LIST_PANEL_X,
-                this.top + LIST_PANEL_Y,
-                LIST_PANEL_WIDTH,
-                LIST_PANEL_HEIGHT,
+                this.listBox.left(),
+                this.listBox.top(),
+                this.listBox.width(),
+                this.listBox.height(),
                 alpha);
     }
 
@@ -469,15 +621,22 @@ final class SequencePage implements SequencerPage {
     private void extractGuidance(GuiGraphicsExtractor graphics, Font font) {
         this.glow.extract(graphics, this.nowSeconds);
         if (this.menu.storageSlot.getItem().isEmpty()) {
-            this.driveIcon.extract(graphics, font, this.nextInput == SequencerMachine.SLOT_STORAGE);
+            this.drivePlace
+                    .icon()
+                    .extract(graphics, font, this.nextInput == SequencerMachine.SLOT_STORAGE);
         }
         if (this.menu.dnaInputSlot.getItem().isEmpty()) {
-            this.sampleIcon.extract(
-                    graphics, font, this.nextInput == SequencerMachine.SLOT_DNA_INPUT);
+            this.samplePlace
+                    .icon()
+                    .extract(graphics, font, this.nextInput == SequencerMachine.SLOT_DNA_INPUT);
         }
         if (this.menu.emptyVialOutputSlot.getItem().isEmpty()) {
-            this.leftoverIcon.extract(
-                    graphics, font, this.nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+            this.leftoverPlace
+                    .icon()
+                    .extract(
+                            graphics,
+                            font,
+                            this.nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
         }
         this.chip.extract(graphics, font, this.nowSeconds, isMachineActive());
         this.message.extract(graphics, font, this.nowSeconds);
@@ -500,11 +659,11 @@ final class SequencePage implements SequencerPage {
                         SequencerMachine.isSample(this.menu.dnaInputSlot.getItem()),
                         waitsForRoom);
         if (this.nextInput == SequencerMachine.SLOT_STORAGE) {
-            glowAt(DRIVE_BOX_X, DRIVE_BOX_Y);
+            glowAt(this.drivePlace.box());
         } else if (this.nextInput == SequencerMachine.SLOT_DNA_INPUT) {
-            glowAt(SAMPLE_BOX_X, LOWER_BOX_Y);
+            glowAt(this.samplePlace.box());
         } else if (this.nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT) {
-            glowAt(LEFTOVER_BOX_X, LOWER_BOX_Y);
+            glowAt(this.leftoverPlace.box());
         } else {
             this.glow.hide();
         }
@@ -527,13 +686,9 @@ final class SequencePage implements SequencerPage {
         }
     }
 
-    private void glowAt(int boxX, int boxY) {
+    private void glowAt(ScreenRectangle box) {
         this.glow.show(
-                SequencerWidgetLooks.SLOT_GLOW,
-                this.left + boxX,
-                this.top + boxY,
-                SLOT_BOX,
-                SLOT_BOX);
+                SequencerWidgetLooks.SLOT_GLOW, box.left(), box.top(), box.width(), box.height());
     }
 
     private void showChip(SequenceTabRules.Chip state, int percent, int issues) {
@@ -569,7 +724,7 @@ final class SequencePage implements SequencerPage {
 
     /** Cuts a text so that the chip starts right of the view labels (D353). */
     private FittedText fitChip(Component text, StatusChip.Look look) {
-        int room = this.left + CHIP_RIGHT - this.chipLeft - CHIP_ROOM;
+        int room = this.chipRight - this.chipLeft - CHIP_ROOM;
         return FittedText.of(text, room, this.screen.getFont(), look.bold());
     }
 
@@ -615,8 +770,12 @@ final class SequencePage implements SequencerPage {
                 event != null && this.message.isShowing(this.nowSeconds)
                         ? CommonComponents.joinForNarration(this.chipText, event)
                         : this.chipText;
-        Component card =
-                this.view == View.REGULAR ? this.card.narration() : this.isolatedView.narration();
+        Component card;
+        if (this.view == View.ISOLATED) {
+            card = this.isolatedView.narration();
+        } else {
+            card = this.panels.showsCard() ? this.card.narration() : Component.empty();
+        }
         return card.getString().isEmpty() ? state : CommonComponents.joinForNarration(state, card);
     }
 
@@ -624,7 +783,8 @@ final class SequencePage implements SequencerPage {
      * Takes the slots of this tick: the rows of a drive whose data changed, the sample, and the
      * progress of its run. When a run put DNA on the drive since the last tick (the slot held a
      * drive at both ticks and one entry grew, decision 14), the event message shows. After a data
-     * pack reload the Isolated view reads the new gene data.
+     * pack reload the Isolated view reads the new gene data. In the narrow frame the list comes
+     * back when the row of the open card went away.
      */
     @Override
     public void containerTick() {
@@ -634,6 +794,7 @@ final class SequencePage implements SequencerPage {
         DriveData drive = DriveData.fromStack(stack);
         boolean newSample = updateSample();
         boolean newDrive = drive != this.lastDrive;
+        ScrollingRows.Row cardRow = rows().selected();
         if (newDrive) {
             this.list.show(drive, this.screen.getFont()::width);
         }
@@ -646,6 +807,9 @@ final class SequencePage implements SequencerPage {
             if (newDrive && hasDrive && this.hadDrive) {
                 showGain(SequenceTabRules.gain(this.lastDrive, drive), before);
             }
+        }
+        if (this.panels.isCardOpen() && rows().selected() != cardRow) {
+            closeCard();
         }
         this.lastDrive = drive;
         this.hadDrive = hasDrive;
@@ -714,6 +878,32 @@ final class SequencePage implements SequencerPage {
                         ? null
                         : sample.getStorageName();
         return true;
+    }
+
+    /**
+     * A piece of the page art.
+     *
+     * @param u the left edge in the texture
+     * @param v the top edge in the texture and in the frame
+     * @param x the left edge in the frame
+     * @param width the width in GUI pixels
+     * @param height the height in GUI pixels
+     */
+    private record ArtPiece(int u, int v, int x, int width, int height) {}
+
+    /**
+     * Where a slot is in the window.
+     *
+     * @param box the mock-up's 21 px slot box, where the glow goes
+     * @param icon the faint icon with its label
+     */
+    private record SlotPlace(ScreenRectangle box, EmptySlotIcon icon) {
+        /** No place: the page is not laid out yet. */
+        private static final SlotPlace NONE =
+                new SlotPlace(
+                        ScreenRectangle.empty(),
+                        SequencerWidgetLooks.slotIcon(
+                                SequencerSprites.SLOT_DRIVE, Component.empty(), 0));
     }
 
     /** The two views of the page. */

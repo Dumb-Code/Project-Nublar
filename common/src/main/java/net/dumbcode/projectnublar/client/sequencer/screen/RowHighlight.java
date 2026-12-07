@@ -14,11 +14,7 @@ import net.minecraft.util.ARGB;
  * once. Client thread only.
  */
 final class RowHighlight {
-    /** The size of a row in GUI pixels. */
-    static final int ROW_WIDTH = 140;
-
-    /** The size of a row in GUI pixels. */
-    static final int ROW_HEIGHT = 15;
+    private static final int ROW_HEIGHT = 15;
 
     /** The width of the fill when it starts to grow, as a share of the full width. */
     private static final double FILL_START = 0.85;
@@ -57,20 +53,26 @@ final class RowHighlight {
      *
      * @param graphics the graphics of the frame
      * @param sprite the sprite of the fill
+     * @param rowWidth the width of the row in GUI pixels
      * @param cornerCut the cut of the sprite's corners, 0 for none: until half way the corners lie
      *     outside the drawn part, so the fill is square
      * @param alpha the alpha of the full fill, 0 to 1
      */
-    void extractFill(GuiGraphicsExtractor graphics, Identifier sprite, int cornerCut, float alpha) {
+    void extractFill(
+            GuiGraphicsExtractor graphics,
+            Identifier sprite,
+            int rowWidth,
+            int cornerCut,
+            float alpha) {
         float strength = (float) Math.min(1, this.fillStrength.value()) * alpha;
         if (strength < VISIBLE) {
             return;
         }
         double growth = this.fillGrowth.value();
-        int width = (int) Math.round(ROW_WIDTH * (FILL_START + (1 - FILL_START) * growth));
+        int width = (int) Math.round(rowWidth * (FILL_START + (1 - FILL_START) * growth));
         int outside = growth < 0.5 ? cornerCut : 0;
         graphics.pose().pushMatrix();
-        graphics.pose().translate((ROW_WIDTH - width) / 2F, 0);
+        graphics.pose().translate((rowWidth - width) / 2F, 0);
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 sprite,
@@ -91,9 +93,10 @@ final class RowHighlight {
      * origin.
      *
      * @param graphics the graphics of the frame
+     * @param rowWidth the width of the row in GUI pixels
      * @param alpha the alpha of the row's art, 0 to 1
      */
-    void extractLight(GuiGraphicsExtractor graphics, float alpha) {
+    void extractLight(GuiGraphicsExtractor graphics, int rowWidth, float alpha) {
         float light = (float) this.hoverLight.value() * alpha;
         if (light > VISIBLE) {
             graphics.blitSprite(
@@ -101,7 +104,7 @@ final class RowHighlight {
                     SequencerSprites.ROW_HOVER,
                     0,
                     0,
-                    ROW_WIDTH,
+                    rowWidth,
                     ROW_HEIGHT,
                     ARGB.white(light));
         }

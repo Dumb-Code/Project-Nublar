@@ -279,7 +279,8 @@ class IsolatedViewTest {
     void theSquaresOfEveryGeneStayBetweenTheNameAndTheCount() {
         for (int squares = 1; squares <= GeneRow.MAX_SQUARES; squares++) {
             int countWidth = squares < 10 ? 17 : 29;
-            GeneRow.SquareGrid grid = GeneRow.SquareGrid.of(squares, countWidth);
+            GeneRow.SquareGrid grid =
+                    GeneRow.SquareGrid.of(squares, countWidth, 0, GeneRow.Places.WIDE);
 
             int right = grid.x() + grid.columns() * 6 - 2;
             assertTrue(right < 139 - countWidth, squares + " squares end at " + right);
@@ -290,13 +291,16 @@ class IsolatedViewTest {
                 assertEquals(squares, grid.columns(), "one line");
             }
         }
-        assertEquals(0, GeneRow.SquareGrid.of(GeneRow.MAX_SQUARES + 1, 29).columns());
-        assertEquals(0, GeneRow.SquareGrid.of(0, 0).columns());
+        assertEquals(
+                0,
+                GeneRow.SquareGrid.of(GeneRow.MAX_SQUARES + 1, 29, 0, GeneRow.Places.WIDE)
+                        .columns());
+        assertEquals(0, GeneRow.SquareGrid.of(0, 0, 0, GeneRow.Places.WIDE).columns());
     }
 
     @Test
     void theRowsAreSortedByNameAndTheFirstIsSelected() {
-        GeneList list = new GeneList();
+        GeneList list = new GeneList(() -> {});
         list.show(read(DriveData.EMPTY), String::length);
 
         assertEquals(
@@ -364,7 +368,7 @@ class IsolatedViewTest {
     /** A reload takes three of the four animals away while the card shows the last ones. */
     @Test
     void aReloadWithFewerAnimalsShowsTheOnesThatStay() {
-        GeneList genes = new GeneList();
+        GeneList genes = new GeneList(() -> {});
         genes.show(read(DriveData.EMPTY), String::length);
         genes.select(genes.rows().getLast());
         assertSelected("Strength", "0/4", genes);

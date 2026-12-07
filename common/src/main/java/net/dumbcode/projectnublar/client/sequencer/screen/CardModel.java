@@ -24,19 +24,10 @@ import org.joml.Vector3f;
  * thread only.
  */
 final class CardModel {
-    /** The size of the model area: {@code drawSeq} of the approved mock-up. */
-    static final int AREA_WIDTH = 136;
+    /** The free room above the animal, and beside it at both sides together. */
+    private static final int ROOM_ABOVE = 3;
 
-    /** The size of the model area. */
-    static final int AREA_HEIGHT = 66;
-
-    /** The middle of the ring, where the animal stands, from the top of the area. */
-    private static final int FLOOR_Y = 57;
-
-    /** The room that the animal has: a little less than the area, above the ring. */
-    private static final float MODEL_HEIGHT = 54;
-
-    private static final float MODEL_WIDTH = 134;
+    private static final int ROOM_BESIDE = 2;
 
     /** A vanilla animal is up to about two times as long as its hitbox is wide. */
     private static final float LENGTH_PER_HITBOX = 2;
@@ -50,10 +41,9 @@ final class CardModel {
     /** The angle that a new animal starts at: it looks past the player, so its side shows. */
     private static final double START_DEGREES = 40;
 
-    /** The ring: an ellipse of 42 x 6 px, 1 px thick, in cyan at 35 %. */
-    private static final int RING_RADIUS_X = 42;
-
+    /** The ring: an ellipse, 1 px thick, in cyan at 35 %. */
     private static final int RING_RADIUS_Y = 6;
+
     private static final int RING_COLOUR = 0x595FD3F3;
 
     private final LegacyEntityPreview previews;
@@ -62,6 +52,7 @@ final class CardModel {
     private final int[] ringHole = new int[RING_RADIUS_Y + 1];
 
     private final int[] ringEdge = new int[RING_RADIUS_Y + 1];
+    private Area area = Area.WIDE;
     private @Nullable LivingEntity animal;
     private float pixelsPerBlock;
     private double shownSince;
@@ -73,6 +64,15 @@ final class CardModel {
      */
     CardModel(LegacyEntityPreview previews) {
         this.previews = previews;
+        setArea(Area.WIDE);
+    }
+
+    /** Sets the model area. Call it when the screen places its parts, on open and on resize. */
+    void setArea(Area area) {
+        this.area = area;
+        if (this.animal != null) {
+            this.pixelsPerBlock = fit(this.animal);
+        }
         for (int pixelRow = 0; pixelRow < this.ringEdge.length; pixelRow++) {
             this.ringHole[pixelRow] = ellipseHalfWidth(pixelRow, -0.5);
             this.ringEdge[pixelRow] = ellipseHalfWidth(pixelRow, 0.5);
@@ -80,11 +80,11 @@ final class CardModel {
     }
 
     /** Returns the half width of the ring's ellipse, grown by some pixels, at a pixel row. */
-    private static int ellipseHalfWidth(int pixelRow, double grown) {
+    private int ellipseHalfWidth(int pixelRow, double grown) {
         double part = (pixelRow + 0.5) / (RING_RADIUS_Y + grown);
         return part >= 1
                 ? 0
-                : (int) Math.round((RING_RADIUS_X + grown) * Math.sqrt(1 - part * part));
+                : (int) Math.round((this.area.ringRadiusX + grown) * Math.sqrt(1 - part * part));
     }
 
     /**
@@ -130,7 +130,7 @@ final class CardModel {
      * Returns the GUI pixels per block at which an animal fills the area and never leaves it while
      * it turns. A dinosaur gives the bounds of its model; its hitbox is much smaller.
      */
-    private static float fit(LivingEntity living) {
+    private float fit(LivingEntity living) {
         float length;
         float height;
         if (living instanceof Dinosaur dinosaur) {
@@ -141,7 +141,8 @@ final class CardModel {
             length = living.getBbWidth() * LENGTH_PER_HITBOX;
             height = living.getBbHeight() * HEIGHT_PER_HITBOX;
         }
-        return Math.min(MODEL_WIDTH / length, MODEL_HEIGHT / height);
+        return Math.min(
+                (this.area.width - ROOM_BESIDE) / length, (this.area.floorY - ROOM_ABOVE) / height);
     }
 
     /**
@@ -162,7 +163,7 @@ final class CardModel {
             double nowSeconds,
             float artAlpha) {
         graphics.pose().pushMatrix();
-        graphics.pose().translate(areaX + AREA_WIDTH / 2F, areaY + FLOOR_Y + slid);
+        graphics.pose().translate(areaX + this.area.width / 2F, areaY + this.area.floorY + slid);
         extractRing(graphics, ARGB.multiplyAlpha(RING_COLOUR, artAlpha));
         graphics.pose().popMatrix();
 
@@ -178,7 +179,7 @@ final class CardModel {
                 new Quaternionf()
                         .rotateZ((float) Math.PI)
                         .rotateY((float) Math.toRadians((START_DEGREES + turned) % 360));
-        float belowMiddle = FLOOR_Y + slid - AREA_HEIGHT / 2F;
+        float belowMiddle = this.area.floorY + slid - this.area.height / 2F;
         // The game draws an entity in a texture of its own, which does not follow the page's slide.
         int x = areaX + Math.round(graphics.pose().m20());
         graphics.entity(
@@ -189,8 +190,8 @@ final class CardModel {
                 null,
                 x,
                 areaY,
-                x + AREA_WIDTH,
-                areaY + AREA_HEIGHT);
+                x + this.area.width,
+                areaY + this.area.height);
     }
 
     /** Draws the ring around the origin of the pose: two short runs in each pixel row. */
@@ -204,6 +205,39 @@ final class CardModel {
                 graphics.fill(-edge, -pixelRow - 1, -hole, -pixelRow, colour);
                 graphics.fill(hole, -pixelRow - 1, edge, -pixelRow, colour);
             }
+        }
+    }
+
+    /** The size of the model area in GUI pixels, for each frame. */
+    enum Area {
+        /** The wide frame: the area of {@code drawSeq} in the approved mock-up. */
+        WIDE(136, 66, 57, 42),
+        /** The narrow frame: the area of {@code drawSeqN}. */
+        NARROW(160, 86, 74, 52);
+
+        private final int width;
+        private final int height;
+
+        /** The middle of the ring, where the animal stands, from the top of the area. */
+        private final int floorY;
+
+        private final int ringRadiusX;
+
+        Area(int width, int height, int floorY, int ringRadiusX) {
+            this.width = width;
+            this.height = height;
+            this.floorY = floorY;
+            this.ringRadiusX = ringRadiusX;
+        }
+
+        /** Returns the width of the area. */
+        int width() {
+            return this.width;
+        }
+
+        /** Returns the height of the area. */
+        int height() {
+            return this.height;
         }
     }
 }

@@ -19,10 +19,11 @@ import net.minecraft.util.ARGB;
  * thread only.
  */
 class TextButton extends AbstractButton {
-    /** The height of the click box in GUI pixels. */
+    /** The height of the click box of most of them in GUI pixels. */
     static final int HEIGHT = 13;
 
-    private static final int TEXT_Y = 3;
+    /** The height of a capital letter, which is in the middle of the click box. */
+    private static final int LETTER_HEIGHT = 7;
 
     /** The hover light: white at 9 %. */
     private static final int HOVER_COLOUR = 0x17FFFFFF;
@@ -43,7 +44,19 @@ class TextButton extends AbstractButton {
      * @param onPress what a click does
      */
     TextButton(Component message, int textX, Runnable onPress) {
-        super(0, 0, 0, HEIGHT, message);
+        this(message, textX, HEIGHT, onPress);
+    }
+
+    /**
+     * Makes a button with no place and its own height.
+     *
+     * @param message the text
+     * @param textX the left edge of the text from the left of the click box
+     * @param height the height of the click box
+     * @param onPress what a click does
+     */
+    protected TextButton(Component message, int textX, int height, Runnable onPress) {
+        super(0, 0, 0, height, message);
         this.textX = textX;
         this.onPress = onPress;
     }
@@ -96,7 +109,8 @@ class TextButton extends AbstractButton {
                     getHeight(),
                     ARGB.multiplyAlpha(HOVER_COLOUR, light));
         }
-        graphics.text(font, this.text.shown(), getX() + this.textX, getY() + TEXT_Y, colour, true);
+        int textY = getY() + (getHeight() - LETTER_HEIGHT) / 2;
+        graphics.text(font, this.text.shown(), getX() + this.textX, textY, colour, true);
     }
 
     @Override

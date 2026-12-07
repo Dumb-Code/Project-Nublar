@@ -44,12 +44,10 @@ class SequencerSpriteFilesTest {
                     "glow_slot",
                     "chip_alert",
                     "chip_tick",
-                    "chip_ring",
                     "chip_dot",
                     "message_accent",
                     "helix_light",
                     "helix_read_head",
-                    "helix_rung_flash",
                     "run_square",
                     "run_circle",
                     "run_diamond",
@@ -79,8 +77,6 @@ class SequencerSpriteFilesTest {
     /** Sprites that the game stretches to a size: each has a nine-slice {@code .mcmeta}. */
     private static final List<String> NINE_SLICES =
             List.of(
-                    "glow_button",
-                    "glow_panel",
                     "chip_frame",
                     "badge_isolated",
                     "badge_locked",
@@ -100,18 +96,17 @@ class SequencerSpriteFilesTest {
                     "list_panel_medium",
                     "list_panel_high");
 
-    /** The glows of the next input (L3): one peak frame each, which the screen pulses. */
-    private static final List<String> GLOWS = List.of("glow_slot", "glow_button", "glow_panel");
+    /** The glow of the next input (L3): one peak frame, which the screen pulses. */
+    private static final List<String> GLOWS = List.of("glow_slot");
 
     /** A width of {@link #ANY} marks a sprite that the game stretches across its width. */
     private static final int ANY = 0;
 
     /**
      * The sizes that the approved mock-ups set (m3e mock-up, line numbers in brackets): the item
-     * cell of the empty-slot icons, a 12 px glow room around the slot (21 px), the add-donor button
-     * (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC, MS and SPIN, the 11 px
-     * chip, the 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene
-     * square, the tab trapezoid and the font glyphs with their shadow.
+     * cell of the empty-slot icons, a 12 px glow room around the slot (21 px), the 7 px icons of IC
+     * and MS, the 11 px chip, the 14 px message with its shadow room, the 15 px list row, the 3 px
+     * bar, the 4 px gene square, the tab trapezoid and the font glyphs with their shadow.
      */
     private static final List<SpriteSize> SIZES =
             List.of(
@@ -120,11 +115,8 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("slot_leftover", 16, 16),
                     new SpriteSize("slot_well", 18, 18),
                     new SpriteSize("glow_slot", 45, 45),
-                    new SpriteSize("glow_button", 112, 40),
-                    new SpriteSize("glow_panel", 133, 124),
                     new SpriteSize("chip_alert", 7, 7),
                     new SpriteSize("chip_tick", 7, 7),
-                    new SpriteSize("chip_ring", 7, 7),
                     new SpriteSize("chip_dot", 7, 7),
                     new SpriteSize("gene_mark", 7, 7),
                     new SpriteSize("icon_lock", 5, 5),
@@ -166,7 +158,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(58, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(54, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

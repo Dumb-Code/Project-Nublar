@@ -116,6 +116,9 @@ final class SequencerSprites {
     /** The green tick of an animal at 100 %. */
     static final Identifier ANIMAL_TICK = sprite("animal_tick");
 
+    /** The cyan "‹" of the link from a card back to its list, in the narrow frame. */
+    static final Identifier BACK_ARROW = sprite("back_arrow");
+
     /** The white fill of a row's bar, which the bar tints. */
     static final Identifier ROW_BAR_FILL = sprite("row_bar_fill");
 

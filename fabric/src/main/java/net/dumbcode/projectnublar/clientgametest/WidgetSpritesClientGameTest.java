@@ -6,7 +6,10 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -41,6 +44,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.locale.Language;
@@ -106,6 +110,13 @@ import org.lwjgl.glfw.GLFW;
  * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
  * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
  * that no animal gives.
+ * The {@code f14_t19} pictures show the Sequence tab in the narrow frame, in windows that are 320
+ * and 350 GUI pixels wide: {@code species} the list that fills the width, {@code species_card} the
+ * card in its place with the link back, {@code genes} and {@code gene_card} the same for a gene,
+ * and {@code run} and {@code run_card} a run at 42 %. {@code f14_t19_no_drive_320} shows the hint
+ * in the list, and {@code f14_t19_long_name_320} a cut name with the whole one at the pointer.
+ * {@code f14_t19_wide_351} and {@code f14_t19_wide_360} show the wide frame in the two windows with
+ * no room beside it. In all of them no two parts cross.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -168,6 +179,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkSlotPopup(fixture);
             checkGuidance(fixture);
             checkSequenceTab(fixture);
+            checkSmallWindows(fixture);
         }
     }
 
@@ -383,6 +395,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     private static void captureAtSize(Fixture fixture, String name, WindowSize size,
             int guiWidth) {
+        resize(fixture, name, size, guiWidth);
+        fixture.context.runOnClient(client -> requireFramePartsInWindow(screen(client), name));
+        capture(fixture, name, AWAY, List.of());
+    }
+
+    private static void resize(Fixture fixture, String name, WindowSize size, int guiWidth) {
         ClientGameTestContext context = fixture.context;
         // The window first: the GUI scale option refuses a scale that the current window is too
         // small for.
@@ -400,8 +418,6 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                             + window.getScreenHeight() + " at GUI width "
                             + window.getGuiScaledWidth() + ", not GUI width " + guiWidth);
         });
-        context.runOnClient(client -> requireFramePartsInWindow(screen(client), name));
-        capture(fixture, name, AWAY, List.of());
     }
 
     /** Requires the status bar and a shown warning tab to lie wholly inside the window. */
@@ -1020,6 +1036,264 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(showsText(client, "No animal gives this gene")
                         && showsText(client, "Locked"),
                 "The card of Gender does not say that no animal gives it"));
+    }
+
+    /** The Sequence tab in the narrow frame, and in the wide one with no room beside it. */
+    private static void checkSmallWindows(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, atPanel(fixture, 131, 10));
+        changeSequencer(fixture, machine -> {
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive(nineSpecies()));
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, ItemStack.EMPTY);
+        });
+        var original = context.computeOnClient(client -> new WindowSize(
+                client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight(),
+                client.options.guiScale().get()));
+        try {
+            resize(fixture, "narrow 320", new WindowSize(640, 520, 2), 320);
+            checkNarrowTab(fixture, "_320");
+            checkNarrowKeyboard(fixture);
+            checkNarrowLongName(fixture);
+            checkCardWithoutDrive(fixture);
+            resize(fixture, "narrow 350", new WindowSize(700, 520, 2), 350);
+            checkNarrowTab(fixture, "_350");
+            checkWideAgain(fixture);
+            resize(fixture, "wide 360", new WindowSize(1080, 720, 3), 360);
+            capturePartsApart(fixture, "f14_t19_wide_360", "list_panel", "card_panel");
+        } finally {
+            context.getInput().resizeWindow(original.width(), original.height());
+            context.runOnClient(client -> {
+                client.options.guiScale().set(original.scale());
+                client.resizeGui();
+            });
+        }
+    }
+
+    /** The list, the card and the way back in both views, then a run; the list shows at the end. */
+    private static void checkNarrowTab(Fixture fixture, String suffix) {
+        ClientGameTestContext context = fixture.context;
+        context.waitFor(client -> showsText(client, "Insert a sample"));
+        capturePartsApart(fixture, "f14_t19_species" + suffix, "list_panel");
+        GuiPoint list = atNarrowFrame(fixture, 80, 52);
+        fixture.pointAtGui(list.x(), list.y());
+        context.getInput().scroll(-3);
+        context.waitFor(client -> !showsRow(client, "Cow") && showsRow(client, "Tyrannosaurus"));
+        // The scrolling eases to its place in less than half a second.
+        context.waitTicks(2 * SETTLE_TICKS);
+        // Tyrannosaurus is the sixth row, and three rows are scrolled away.
+        GuiPoint rex = atNarrowFrame(fixture, 80, 45 + 2 * 16 + 7);
+        fixture.pointAtGui(rex.x(), rex.y());
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> require(showsText(client, "Species")
+                        && showsText(client, "Carnivore") && showsText(client, "Hatched")
+                        && !showsRow(client, "Wolf"),
+                "A click on a row does not show its card in the same frame"));
+        fixture.sync();
+        context.waitTicks(2 * SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_species_card" + suffix, "card_panel");
+        click(fixture, atNarrowFrame(fixture, 60, 45));
+        context.runOnClient(client -> require(showsRow(client, "Tyrannosaurus")
+                        && !showsRow(client, "Cow") && !showsText(client, "Carnivore"),
+                "Back does not show the list at its old place"));
+
+        click(fixture, atNarrowFrame(fixture, 180, 25));
+        clickGene(fixture, IMMUNITY_ROW);
+        context.runOnClient(client -> require(showsText(client, "Genes")
+                        && showsText(client, "Next: Pig to 100%"),
+                "A click on a gene does not show its card"));
+        context.waitTicks(2 * SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_gene_card" + suffix, "card_panel");
+        click(fixture, atNarrowFrame(fixture, 60, 45));
+        context.waitTicks(2 * SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_genes" + suffix, "list_panel");
+        click(fixture, atNarrowFrame(fixture, 140, 25));
+        checkNarrowRun(fixture, suffix);
+    }
+
+    private static void checkNarrowRun(Fixture fixture, String suffix) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+            sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04).saveTo(tube);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+        });
+        freezeRunAt(fixture, RUN_TICKS_AT_42_PERCENT);
+        context.waitFor(client -> showsText(client, "Sequencing 42%"));
+        context.waitTicks(SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_run" + suffix, "list_panel");
+        click(fixture, atNarrowFrame(fixture, 80, 45 + 2 * 16 + 7));
+        context.waitTicks(2 * SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_run_card" + suffix, "card_panel");
+        click(fixture, atNarrowFrame(fixture, 60, 45));
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY));
+        fixture.command("tick unfreeze");
+        GuiPoint list = atNarrowFrame(fixture, 80, 52);
+        fixture.pointAtGui(list.x(), list.y());
+        context.getInput().scroll(GENE_SCROLL_STEPS);
+        context.waitTicks(2 * SETTLE_TICKS);
+    }
+
+    /** Enter on the list opens the card of its row, and Enter on the link goes back. */
+    private static void checkNarrowKeyboard(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        chooseTabWithKeyboard(fixture, "Species on the drive");
+        context.runOnClient(client -> require(showsText(client, "Hatched")
+                        && focuses(screen(client), "Species"),
+                "Enter on the list does not open the card with the focus on its link"));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        context.runOnClient(client -> require(!showsText(client, "Hatched")
+                        && focuses(screen(client), "Species on the drive"),
+                "Enter on the link does not bring the list back with the focus"));
+    }
+
+    /** A name that is too long for its row ends in "…" and shows whole at the pointer. */
+    private static void checkNarrowLongName(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint parrot = atNarrowFrame(fixture, 80, 45 + 5 * 16 + 7);
+        fixture.pointAtGui(parrot.x(), parrot.y());
+        context.getInput().scroll(-3);
+        context.waitTicks(2 * SETTLE_TICKS);
+        context.runOnClient(client -> {
+            require(!showsText(client, "Yellow Blue Parrot") && text(client).stream()
+                            .anyMatch(line -> line.value().matches("Yellow Blue .*…")),
+                    "The row does not cut a name that is too long");
+            require(GuiProbe.text(GuiProbe.screen(client, screen(client), parrot.x(), parrot.y()))
+                            .stream().anyMatch(line -> line.value().equals("Yellow Blue Parrot")),
+                    "The pointer on a cut name does not show it whole");
+        });
+        fixture.capture("f14_t19_long_name_320");
+        context.getInput().scroll(3);
+        context.waitTicks(2 * SETTLE_TICKS);
+    }
+
+    /** The list comes back when the drive of an open card goes, also under an open pop-up. */
+    private static void checkCardWithoutDrive(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, atNarrowFrame(fixture, 80, 52));
+        context.runOnClient(client -> require(showsText(client, "Hatched"),
+                "A click on the first row does not open its card"));
+        click(fixture, atNarrowFrame(fixture, 18, 52));
+        context.runOnClient(client -> requirePopup(client, true, "A click on the drive slot"));
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY));
+        context.waitFor(client -> showsText(client, "Insert a storage drive"));
+        context.runOnClient(client -> requirePopup(client, true, "A drive that goes"));
+        click(fixture, AWAY);
+        context.runOnClient(client -> requirePopup(client, false, "A click outside the frame"));
+        context.waitTicks(2 * SETTLE_TICKS);
+        capturePartsApart(fixture, "f14_t19_no_drive_320", "list_panel");
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, drive(nineSpecies())));
+        context.waitFor(client -> showsRow(client, "Cow"));
+    }
+
+    /** From an open narrow card to 351 px: the list with its selected row, and the card beside it. */
+    private static void checkWideAgain(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, atNarrowFrame(fixture, 80, 45 + 16 + 7));
+        context.runOnClient(client -> require(showsText(client, "Modern")
+                        && showsText(client, "Herbivore") && !showsRow(client, "Cow"),
+                "A click on the cow does not open its card"));
+        resize(fixture, "wide 351", new WindowSize(702, 520, 2), 351);
+        context.runOnClient(client -> require(showsRow(client, "Cow")
+                        && showsText(client, "Modern · Herbivore") && !showsText(client, "Species"),
+                "The wide frame does not show the list and the card of the selected row"));
+        capturePartsApart(fixture, "f14_t19_wide_351", "list_panel", "card_panel");
+    }
+
+    /**
+     * Requires that the drawn parts of the Sequence tab and of the frame do not cross, then takes
+     * the picture.
+     *
+     * @param panels the sprites of the panels that the frame must show
+     */
+    private static void capturePartsApart(Fixture fixture, String name, String... panels) {
+        // The hover light of a view label has the sprite of the chip, and fades in this time.
+        fixture.pointAtGui(AWAY.x(), AWAY.y());
+        fixture.context.waitTicks(2 * SETTLE_TICKS);
+        fixture.context.runOnClient(client -> {
+            requireFramePartsInWindow(screen(client), name);
+            Map<String, ScreenRectangle> parts = drawnParts(client);
+            for (String panel : panels) {
+                require(parts.containsKey(panel), name + " does not show " + panel);
+            }
+            List<String> names = List.copyOf(parts.keySet());
+            for (int i = 0; i < names.size(); i++) {
+                for (int j = i + 1; j < names.size(); j++) {
+                    ScreenRectangle one = parts.get(names.get(i));
+                    ScreenRectangle other = parts.get(names.get(j));
+                    require(!one.overlaps(other), name + ": " + names.get(i) + " at " + one
+                            + " crosses " + names.get(j) + " at " + other);
+                }
+            }
+        });
+        capture(fixture, name, AWAY, List.of());
+    }
+
+    /** Returns the boxes of what the Sequence tab and the frame draw, by name. */
+    private static Map<String, ScreenRectangle> drawnParts(Minecraft client) {
+        SequencerScreen screen = screen(client);
+        Map<String, ScreenRectangle> parts = new LinkedHashMap<>();
+        for (var child : screen.children()) {
+            String type = child.getClass().getSimpleName();
+            if (!(child instanceof AbstractWidget widget) || !widget.visible) {
+                continue;
+            }
+            String name = type + " " + widget.getMessage().getString();
+            if (type.equals("ViewLabel")) {
+                // The click boxes of the two labels share 2 px in the mock-up; the texts do not.
+                parts.put(name, new ScreenRectangle(
+                        widget.getX() + 4, widget.getY(), widget.getWidth() - 8, widget.getHeight()));
+            } else if (List.of("StatusBarWidget", "WarningTab", "TabButton").contains(type)) {
+                parts.put(name, widget.getRectangle());
+            }
+        }
+        var state = GuiProbe.screen(client, screen, AWAY.x(), AWAY.y());
+        for (String panel : List.of("list_panel", "card_panel")) {
+            boxOf(GuiProbe.blits(client, state, Constants.modLoc("sequencer/" + panel)))
+                    .ifPresent(box -> parts.put(panel, box));
+        }
+        int chipTop = screen.topPos() + 21;
+        boxOf(GuiProbe.blits(client, state, CHIP_FRAME).stream()
+                .filter(blit -> blit.y0() >= chipTop && blit.y1() <= chipTop + StatusChip.HEIGHT)
+                .toList()).ifPresent(box -> parts.put("status chip", box));
+        var menu = screen.getMenu();
+        for (Slot slot : List.of(menu.storageDisplaySlot, menu.dnaInputDisplaySlot,
+                menu.emptyVialOutputDisplaySlot)) {
+            parts.put("slot " + slot.index, new ScreenRectangle(
+                    screen.leftPos() + slot.x - 3, screen.topPos() + slot.y - 3, 21, 21));
+        }
+        for (GuiProbe.DrawnText line : GuiProbe.text(state)) {
+            if (List.of("Drive", "DNA in", "Leftover").contains(line.value())) {
+                parts.put("label " + line.value(), new ScreenRectangle(line.x(), line.y(),
+                        client.font.width(line.value()), client.font.lineHeight));
+            }
+        }
+        return parts;
+    }
+
+    private static Optional<ScreenRectangle> boxOf(List<BlitRenderState> blits) {
+        if (blits.isEmpty()) {
+            return Optional.empty();
+        }
+        int left = blits.stream().mapToInt(BlitRenderState::x0).min().orElseThrow();
+        int top = blits.stream().mapToInt(BlitRenderState::y0).min().orElseThrow();
+        int right = blits.stream().mapToInt(BlitRenderState::x1).max().orElseThrow();
+        int bottom = blits.stream().mapToInt(BlitRenderState::y1).max().orElseThrow();
+        return Optional.of(new ScreenRectangle(left, top, right - left, bottom - top));
+    }
+
+    /** Returns a point from the left top corner of the narrow frame. */
+    private static GuiPoint atNarrowFrame(Fixture fixture, int x, int y) {
+        // The 320 px frame is in the middle of the 351 px screen.
+        return atPanel(fixture, 15 + x, y);
+    }
+
+    /** The eight species and a parrot, whose name is too long for a row; it is the last row. */
+    private static DriveData nineSpecies() {
+        return eightSpecies().withSample(sample(EntityTypes.PARROT, "yellow_blue", 0.71));
     }
 
     /** Scrolls the gene list to a row and clicks the row. */

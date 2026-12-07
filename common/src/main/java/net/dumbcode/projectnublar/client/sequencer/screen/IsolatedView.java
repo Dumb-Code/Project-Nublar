@@ -22,7 +22,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The Isolated view of the Sequence tab: the gene list at the left ({@link GeneList}) and the card
  * of the selected gene at the right ({@link GeneCard}), as {@code drawIso} of the approved mock-up
- * {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html} draws them. With no drive every gene
+ * {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html} draws them. In the narrow frame ({@code
+ * drawIsoN}) one of them shows at a time, and the page says which one. With no drive every gene
  * shows what it needs, at 0.
  *
  * <p>The animals of each gene come from the gene data of the server. {@link #show} reads them when
@@ -37,11 +38,11 @@ final class IsolatedView {
      */
     private static final float LEAST_BRIGHTNESS = 0x5E / 255F;
 
-    private final GeneList list = new GeneList();
+    private final GeneList list;
     private final GeneCard card;
     private List<GeneProgress> genes = List.of();
     private GeneProgress.Count count = new GeneProgress.Count(0, 0);
-    private boolean visible;
+    private boolean cardShows;
 
     /** The gene data that {@link #show} last read; a data pack reload gives another one. */
     private @Nullable GeneTable shownTable;
@@ -50,8 +51,10 @@ final class IsolatedView {
      * Makes the view with no genes.
      *
      * @param openEditTab opens the Edit tab
+     * @param openCard opens the card of the selected gene in the narrow frame
      */
-    IsolatedView(Runnable openEditTab) {
+    IsolatedView(Runnable openEditTab, Runnable openCard) {
+        this.list = new GeneList(openCard);
         this.card = new GeneCard(openEditTab);
     }
 
@@ -65,11 +68,12 @@ final class IsolatedView {
      *
      * @param x the left edge of the inside of the list's panel
      * @param y the top edge of the inside of the list's panel
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      * @param font the screen's font
      */
-    void placeList(int x, int y, ContrastLevel contrast, Font font) {
-        this.list.place(x, y, contrast, font::width);
+    void placeList(int x, int y, boolean narrow, ContrastLevel contrast, Font font) {
+        this.list.place(x, y, narrow, contrast, font::width);
     }
 
     /**
@@ -77,23 +81,38 @@ final class IsolatedView {
      *
      * @param x the left edge of the card's panel
      * @param y the top edge of the card's panel
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      * @param font the screen's font
      */
-    void placeCard(int x, int y, ContrastLevel contrast, Font font) {
-        this.card.place(x, y, contrast, font);
+    void placeCard(int x, int y, boolean narrow, ContrastLevel contrast, Font font) {
+        this.card.place(x, y, narrow, contrast, font);
     }
 
-    /** Shows or hides the widgets of the view. */
-    void setVisible(boolean visible) {
-        this.visible = visible;
-        this.list.visible = visible;
-        this.list.active = visible;
-        this.card.animals().visible = visible;
-        this.card.animals().active = visible;
-        this.card.editLink().active = visible;
-        this.card.editLink().visible = visible && this.card.showsEditLink();
+    /**
+     * Shows or hides the widgets of the list and of the card.
+     *
+     * @param listShows true while the list is on the screen
+     * @param cardShows true while the card is on the screen
+     * @param active true while they take input; false under an open slot pop-up
+     */
+    void setVisible(boolean listShows, boolean cardShows, boolean active) {
+        if (cardShows && !this.cardShows) {
+            this.card.startAgain();
+        }
+        this.cardShows = cardShows;
+        this.list.visible = listShows;
+        this.list.active = active;
+        this.card.animals().visible = cardShows;
+        this.card.animals().active = active;
+        this.card.editLink().active = active;
+        this.card.editLink().visible = cardShows && this.card.showsEditLink();
         endDrag();
+    }
+
+    /** Returns the gene list. */
+    GeneList list() {
+        return this.list;
     }
 
     /** Lets the scroll bars go. */
@@ -215,14 +234,14 @@ final class IsolatedView {
             float artAlpha) {
         GeneRow selected = this.list.selected();
         this.card.show(selected == null ? null : selected.progress(), font);
-        this.card.editLink().visible = this.visible && this.card.showsEditLink();
+        this.card.editLink().visible = this.cardShows && this.card.showsEditLink();
         this.list.prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, artAlpha);
         this.card.animals().prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, artAlpha);
         this.card.editLink().step(stepSeconds, mouseX, mouseY, keyboard);
     }
 
     /**
-     * Draws the rows and the card; the page draws the panel of the list.
+     * Draws the rows, the card or both; the page draws the panel of the list.
      *
      * @param graphics the graphics of the frame
      * @param font the screen's font
@@ -241,8 +260,10 @@ final class IsolatedView {
             float panelAlpha,
             float artAlpha) {
         this.list.extractRenderState(graphics, mouseX, mouseY, 0);
-        this.card.extract(graphics, font, stepSeconds, panelAlpha, artAlpha);
-        this.card.animals().extractRenderState(graphics, mouseX, mouseY, 0);
+        if (this.cardShows) {
+            this.card.extract(graphics, font, stepSeconds, panelAlpha, artAlpha);
+            this.card.animals().extractRenderState(graphics, mouseX, mouseY, 0);
+        }
     }
 
     /**
@@ -254,11 +275,11 @@ final class IsolatedView {
     @Nullable
     Component tooltip(int mouseX, int mouseY) {
         Component name = this.list.tooltip();
-        return name != null ? name : this.card.tooltip(mouseX, mouseY);
+        return name != null || !this.cardShows ? name : this.card.tooltip(mouseX, mouseY);
     }
 
-    /** Returns what the screen reader says about the selected gene; empty for none. */
+    /** Returns what the screen reader says about the gene of the card; empty for no card. */
     Component narration() {
-        return this.card.narration();
+        return this.cardShows ? this.card.narration() : Component.empty();
     }
 }

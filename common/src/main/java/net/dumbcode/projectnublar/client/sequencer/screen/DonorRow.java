@@ -18,20 +18,14 @@ import org.jetbrains.annotations.Nullable;
  * Client thread only.
  */
 final class DonorRow implements ScrollingRows.Row {
-    /** The width of a row in GUI pixels. */
-    static final int WIDTH = 128;
-
     /** The distance from one row to the next. */
     static final int PITCH = 15;
 
-    /** The bar starts here in the mock-up; longer names move it right, up to {@link #MAX_BAR_X}. */
-    private static final int BAR_X = 50;
-
-    /** The shortest bar is as long as the bar of a species row. */
-    private static final int MAX_BAR_X = 72;
-
-    private static final int BAR_RIGHT = 98;
     private static final int BAR_Y = 4;
+
+    /** The shortest bar is as long as the bar of a species row in the wide frame. */
+    private static final int MIN_BAR_WIDTH = 26;
+
     private static final int SWATCH_SIZE = 6;
     private static final int SWATCH_Y = 3;
     private static final int NAME_X = 9;
@@ -39,13 +33,17 @@ final class DonorRow implements ScrollingRows.Row {
     private static final int TEXT_Y = 2;
     private static final int TICK_WIDTH = 6;
     private static final int TICK_HEIGHT = 7;
-    private static final int TICK_X = 123;
+
+    /** The tick ends 1 px right of the percents: its last column is its shadow. */
+    private static final int TICK_STEP = 5;
+
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
     private final Component name;
     private final PercentBar bar;
     private GeneProgress.Need need;
-    private int barX = BAR_X;
+    private Places places = Places.WIDE;
+    private int barX = Places.WIDE.barX;
     private Component shownName;
     private boolean nameCut;
     private boolean running;
@@ -69,15 +67,6 @@ final class DonorRow implements ScrollingRows.Row {
     }
 
     /**
-     * Returns where the bars of a card start, so that the longest of its names fits when it can.
-     *
-     * @param longestName the width of the longest name
-     */
-    static int barX(int longestName) {
-        return Math.clamp(NAME_X + longestName + NAME_GAP, BAR_X, MAX_BAR_X);
-    }
-
-    /**
      * Takes what the drive now has of the same animal; the bar and the number move to it. After a
      * data pack reload the animal can have another colour, which shows at once.
      */
@@ -85,9 +74,19 @@ final class DonorRow implements ScrollingRows.Row {
         this.need = changed;
     }
 
-    /** Sets where the bar starts. Call {@link #fit} after it. */
-    void setBarX(int barX) {
-        this.barX = barX;
+    /**
+     * Sets the places of the card and where the bar starts. Call {@link #fit} after it.
+     *
+     * @param places the places of the card
+     * @param longestName the width of the longest name of the card, which moves every bar right
+     */
+    void setPlaces(Places places, int longestName) {
+        this.places = places;
+        this.barX =
+                Math.clamp(
+                        NAME_X + longestName + NAME_GAP,
+                        places.barX,
+                        places.barRight - MIN_BAR_WIDTH);
     }
 
     @Override
@@ -97,7 +96,7 @@ final class DonorRow implements ScrollingRows.Row {
         this.nameCut = !fitted.equals(full);
         this.shownName = this.nameCut ? Component.literal(fitted) : this.name;
         this.measuredPercent = null;
-        this.bar.place(this.barX, BAR_Y, BAR_RIGHT - this.barX);
+        this.bar.place(this.barX, BAR_Y, this.places.barRight - this.barX);
     }
 
     @Override
@@ -106,8 +105,8 @@ final class DonorRow implements ScrollingRows.Row {
     }
 
     @Override
-    public boolean isNameCut() {
-        return this.nameCut;
+    public @Nullable Component cutText() {
+        return this.nameCut ? this.name : null;
     }
 
     /** Returns the ARGB colour of the swatch and the bar. */
@@ -166,7 +165,7 @@ final class DonorRow implements ScrollingRows.Row {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
                     SequencerSprites.ANIMAL_TICK,
-                    TICK_X,
+                    this.places.width - TICK_STEP,
                     TEXT_Y,
                     TICK_WIDTH,
                     TICK_HEIGHT,
@@ -178,6 +177,32 @@ final class DonorRow implements ScrollingRows.Row {
             this.measuredPercent = percent;
             this.percentWidth = font.width(percent);
         }
-        graphics.text(font, percent, WIDTH - this.percentWidth, TEXT_Y, dimText, true);
+        graphics.text(font, percent, this.places.width - this.percentWidth, TEXT_Y, dimText, true);
+    }
+
+    /** The places of a row in GUI pixels from its left edge, for each frame. */
+    enum Places {
+        /** The wide frame: the places of {@code drawIso}. */
+        WIDE(128, 50, 98),
+        /** The narrow frame: the places of {@code drawIsoN}. */
+        NARROW(252, 56, 206);
+
+        private final int width;
+
+        /** Where the bar starts in the mock-up; longer names move it right. */
+        private final int barX;
+
+        private final int barRight;
+
+        Places(int width, int barX, int barRight) {
+            this.width = width;
+            this.barX = barX;
+            this.barRight = barRight;
+        }
+
+        /** Returns the width of a row, which ends with the percent. */
+        int width() {
+            return this.width;
+        }
     }
 }

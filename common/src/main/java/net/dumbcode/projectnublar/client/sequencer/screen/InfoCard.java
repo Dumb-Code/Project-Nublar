@@ -8,7 +8,6 @@ import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
-import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.minecraft.ChatFormatting;
@@ -30,6 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}. The two stats share the row of the mock-up's
  * three: the skins have no rule yet (lead decision L2).
  *
+ * <p>In the narrow frame ({@code drawSeqN}) the card fills the width: the texts are right of a
+ * larger animal, and the link back to the list has the room above it ({@link BackLink}). The whole
+ * card slides in there, so a new animal has no slide of its own.
+ *
  * <p>The card makes its texts when the row or the drive data changes, not in each frame. Client
  * thread only.
  */
@@ -50,19 +53,17 @@ final class InfoCard {
     /** The model area: rgba(25, 59, 89, 0.45). */
     private static final int MODEL_AREA_COLOUR = 0x73193B59;
 
-    /** The places from the left top corner of the panel, which is 142 x 108 px. */
-    private static final int WIDTH = 142;
-
+    /** The height of the card in both frames. */
     private static final int HEIGHT = 108;
-    private static final int MODEL_AREA_X = 3;
-    private static final int MODEL_AREA_Y = 2;
-    private static final int NAME_X = 5;
-    private static final int NAME_Y = 4;
+
     private static final int NAME_HEIGHT = 11;
     private static final int NAME_ROOM = 4;
     private static final int NAME_TEXT_Y = 2;
-    private static final int NAME_WIDTH = CardModel.AREA_WIDTH - 4 - 2 * NAME_ROOM;
+    private static final int TEXT_HEIGHT = 9;
+
+    /** The texts of the wide frame, from the left top corner of the panel. */
     private static final int TEXT_X = 7;
+
     private static final int TEXT_WIDTH = 128;
     private static final int FACTS_Y = 71;
     private static final int DIVIDER_Y = 81;
@@ -71,9 +72,25 @@ final class InfoCard {
     private static final int STAT_DIVIDER_HEIGHT = 16;
     private static final int HINT_Y = 51;
 
+    /** The texts of the narrow frame, right of the animal. */
+    private static final int SIDE_X = 172;
+
+    private static final int SIDE_WIDTH = 86;
+    private static final int SIDE_PERIOD_Y = 21;
+    private static final int SIDE_DIET_Y = 32;
+    private static final int SIDE_DIVIDER_Y = 44;
+    private static final int SIDE_STATS_Y = 50;
+    private static final int SIDE_STAT_PITCH = 13;
+
+    /** The words of the stats start here, or 4 px right of a longer number. */
+    private static final int SIDE_LABEL_STEP = 24;
+
+    private static final int SIDE_LABEL_GAP = 4;
+
     private static final int SLIDE_PIXELS = 3;
 
     private final CardModel model;
+    private Places places = Places.WIDE;
     private int x;
     private int y;
     private Identifier panel = SequencerSprites.CARD_PANEL;
@@ -82,12 +99,22 @@ final class InfoCard {
     private @Nullable SpeciesRow row;
     private @Nullable DriveData drive;
     private Easing.@Nullable Tween slide;
-    private Component name = Component.empty();
-    private int nameWidth;
-    private boolean nameCut;
+    private FittedText name = FittedText.EMPTY;
     private Component facts = Component.empty();
-    private String shownFacts = "";
+
+    /** The facts of the wide frame in one line. */
+    private FittedText factsLine = FittedText.EMPTY;
+
+    /** The facts of the narrow frame in two lines; the second one can be empty. */
+    private FittedText periodLine = FittedText.EMPTY;
+
+    private FittedText dietLine = FittedText.EMPTY;
     private List<Stat> stats = List.of();
+
+    /** The words of the stats in the narrow frame, and where they start from the numbers. */
+    private List<FittedText> sideLabels = List.of();
+
+    private int sideLabelStep = SIDE_LABEL_STEP;
 
     /**
      * Makes a card with no animal.
@@ -106,17 +133,26 @@ final class InfoCard {
      * @param card the card that the server sent for the animal, or null for none: no diet shows
      */
     static Component facts(@Nullable SpeciesProjection species, @Nullable AnimalCard card) {
+        Component period = period(species);
+        return card == null ? period : Component.translatable(KEY + "facts", period, diet(card));
+    }
+
+    /**
+     * Returns the time period of an animal.
+     *
+     * @param species the client's record of the species, or null for an animal with none, which is
+     *     modern
+     */
+    static Component period(@Nullable SpeciesProjection species) {
         String period = species == null ? MODERN : species.period();
-        Component periodName =
-                Component.translatableWithFallback(
-                        PERIOD_KEY + period, ProjectNublar.checkReplace(period));
-        if (card == null) {
-            return periodName;
-        }
-        return Component.translatable(
-                KEY + "facts",
-                periodName,
-                Component.translatable(DIET_KEY + card.diet().getSerializedName()));
+        return Component.translatableWithFallback(
+                PERIOD_KEY + period, ProjectNublar.checkReplace(period));
+    }
+
+    private static Component diet(@Nullable AnimalCard card) {
+        return card == null
+                ? Component.empty()
+                : Component.translatable(DIET_KEY + card.diet().getSerializedName());
     }
 
     /**
@@ -143,9 +179,12 @@ final class InfoCard {
      *
      * @param x the left edge of the panel in GUI pixels
      * @param y the top edge of the panel in GUI pixels
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      */
-    void place(int x, int y, ContrastLevel contrast) {
+    void place(int x, int y, boolean narrow, ContrastLevel contrast) {
+        this.places = narrow ? Places.NARROW : Places.WIDE;
+        this.model.setArea(this.places.modelArea);
         this.x = x;
         this.y = y;
         this.panel = contrast.sprite(SequencerSprites.CARD_PANEL);
@@ -156,8 +195,9 @@ final class InfoCard {
     }
 
     /**
-     * Shows a row of the species list from this frame on. Another animal slides up 3 px in 0.15 s;
-     * a change of the drive data changes the texts in place. The same row and data do nothing.
+     * Shows a row of the species list from this frame on. Another animal slides up 3 px in 0.15 s
+     * in the wide frame; a change of the drive data changes the texts in place. The same row and
+     * data do nothing.
      *
      * @param shown the row, or null for no animal
      * @param shownDrive the data of the drive in the slot
@@ -166,10 +206,10 @@ final class InfoCard {
      */
     void show(@Nullable SpeciesRow shown, DriveData shownDrive, Font font, double nowSeconds) {
         if (shown != this.row) {
-            boolean first = this.row == null;
+            boolean still = this.row == null || this.places == Places.NARROW;
             this.row = shown;
             this.slide =
-                    first
+                    still
                             ? null
                             : new Easing.Tween(
                                     nowSeconds,
@@ -186,19 +226,28 @@ final class InfoCard {
     }
 
     private void updateTexts(SpeciesRow shown, DriveData shownDrive, Font font) {
-        String fullName = shown.name().getString();
-        String fitted = TextFit.fit(fullName, NAME_WIDTH, text -> font.width(bold(text)));
-        this.name = bold(fitted);
-        this.nameWidth = font.width(this.name);
-        this.nameCut = !fitted.equals(fullName);
-        this.facts =
-                facts(SpeciesRegistry.projection(shown.species()), AnimalCard.of(shown.species()));
-        this.shownFacts = TextFit.fit(this.facts.getString(), TEXT_WIDTH, font::width);
+        int nameRoom = this.places.modelArea.width() - 2 * (this.places.nameStep + NAME_ROOM);
+        this.name = FittedText.of(shown.name(), nameRoom, font, true);
+        SpeciesProjection species = SpeciesRegistry.projection(shown.species());
+        AnimalCard animalCard = AnimalCard.of(shown.species());
+        this.facts = facts(species, animalCard);
         this.stats = stats(shownDrive, shown.species());
-    }
-
-    private static Component bold(String text) {
-        return Component.literal(text).withStyle(ChatFormatting.BOLD);
+        if (this.places == Places.WIDE) {
+            this.factsLine = FittedText.of(this.facts, TEXT_WIDTH, font, false);
+            return;
+        }
+        this.periodLine = FittedText.of(period(species), SIDE_WIDTH, font, false);
+        this.dietLine = FittedText.of(diet(animalCard), SIDE_WIDTH, font, false);
+        this.sideLabelStep = SIDE_LABEL_STEP;
+        for (Stat stat : this.stats) {
+            this.sideLabelStep =
+                    Math.max(this.sideLabelStep, font.width(stat.value()) + SIDE_LABEL_GAP);
+        }
+        List<FittedText> labels = new ArrayList<>(this.stats.size());
+        for (Stat stat : this.stats) {
+            labels.add(FittedText.of(stat.label(), SIDE_WIDTH - this.sideLabelStep, font, false));
+        }
+        this.sideLabels = labels;
     }
 
     /** Returns what the screen reader says about the animal; empty for none. */
@@ -231,34 +280,60 @@ final class InfoCard {
             double nowSeconds,
             float panelAlpha,
             float artAlpha) {
-        extractPanel(graphics, panelAlpha);
+        int width = this.places.width;
+        extractPanel(
+                graphics,
+                this.panel,
+                this.x,
+                this.y,
+                width,
+                SequencerWidgetLooks.HIGHLIGHT,
+                panelAlpha);
         if (this.row == null) {
             graphics.centeredText(
-                    font, NONE_SELECTED, this.x + WIDTH / 2, this.y + HINT_Y, this.dimColour);
+                    font, NONE_SELECTED, this.x + width / 2, this.y + HINT_Y, this.dimColour);
             return;
         }
-        int areaX = this.x + MODEL_AREA_X;
-        int areaY = this.y + MODEL_AREA_Y;
+        int areaX = areaX();
+        int areaY = areaY();
         graphics.fill(
                 areaX,
                 areaY,
-                areaX + CardModel.AREA_WIDTH,
-                areaY + CardModel.AREA_HEIGHT,
+                areaX + this.places.modelArea.width(),
+                areaY + this.places.modelArea.height(),
                 ARGB.multiplyAlpha(MODEL_AREA_COLOUR, artAlpha));
         float slid = slideOffset(nowSeconds);
         this.model.extract(graphics, areaX, areaY, slid, nowSeconds, artAlpha);
-
         int line = ARGB.multiplyAlpha(this.lineColour, artAlpha);
+        if (this.places == Places.WIDE) {
+            extractLines(graphics, line);
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, slid);
+        extractName(graphics, font, artAlpha);
+        if (this.places == Places.WIDE) {
+            extractTexts(graphics, font);
+        } else {
+            extractSideTexts(graphics, font, line);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private int areaX() {
+        return this.x + this.places.modelX;
+    }
+
+    private int areaY() {
+        return this.y + this.places.modelY;
+    }
+
+    /** Draws the two lines of the wide frame, which do not slide with the texts. */
+    private void extractLines(GuiGraphicsExtractor graphics, int line) {
         int textX = this.x + TEXT_X;
         graphics.fill(textX, this.y + DIVIDER_Y, textX + TEXT_WIDTH, this.y + DIVIDER_Y + 1, line);
         int middle = textX + TEXT_WIDTH / 2;
         int statTop = this.y + STAT_VALUE_Y;
         graphics.fill(middle, statTop, middle + 1, statTop + STAT_DIVIDER_HEIGHT, line);
-
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(0, slid);
-        extractTexts(graphics, font, artAlpha);
-        graphics.pose().popMatrix();
     }
 
     /**
@@ -273,23 +348,74 @@ final class InfoCard {
         if (this.row == null) {
             return null;
         }
-        if (this.nameCut && isOverName(mouseX, mouseY)) {
-            return this.row.name();
+        int nameX = areaX() + this.places.nameStep + NAME_ROOM;
+        int nameY = areaY() + this.places.nameStep + NAME_TEXT_Y;
+        if (isOverCut(this.name, nameX, nameY, mouseX, mouseY)) {
+            return this.name.full();
         }
-        return isOverCutFacts(mouseX, mouseY) ? this.facts : null;
+        if (this.places == Places.WIDE) {
+            int factsY = this.y + FACTS_Y;
+            return isOverCut(this.factsLine, this.x + TEXT_X, factsY, mouseX, mouseY)
+                    ? this.facts
+                    : null;
+        }
+        return sideTooltip(mouseX, mouseY);
     }
 
-    private void extractPanel(GuiGraphicsExtractor graphics, float alpha) {
-        graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, this.panel, this.x, this.y, WIDTH, HEIGHT, alpha);
+    private @Nullable Component sideTooltip(int mouseX, int mouseY) {
+        int sideX = this.x + SIDE_X;
+        if (isOverCut(this.periodLine, sideX, this.y + SIDE_PERIOD_Y, mouseX, mouseY)) {
+            return this.periodLine.full();
+        }
+        if (isOverCut(this.dietLine, sideX, this.y + SIDE_DIET_Y, mouseX, mouseY)) {
+            return this.dietLine.full();
+        }
+        int labelX = sideX + this.sideLabelStep;
+        for (int i = 0; i < this.sideLabels.size(); i++) {
+            int labelY = this.y + SIDE_STATS_Y + i * SIDE_STAT_PITCH;
+            if (isOverCut(this.sideLabels.get(i), labelX, labelY, mouseX, mouseY)) {
+                return this.sideLabels.get(i).full();
+            }
+        }
+        return null;
+    }
+
+    private static boolean isOverCut(FittedText text, int x, int y, int mouseX, int mouseY) {
+        return text.cut()
+                && mouseX >= x
+                && mouseX < x + text.width()
+                && mouseY >= y
+                && mouseY < y + TEXT_HEIGHT;
+    }
+
+    /**
+     * Draws the panel of a card and its corner brackets, 1 px around it.
+     *
+     * @param graphics the graphics of the frame
+     * @param panel the panel sprite of the contrast level
+     * @param x the left edge of the panel
+     * @param y the top edge of the panel
+     * @param width the width of the panel
+     * @param bracketColour the ARGB colour of the brackets
+     * @param alpha the alpha of both, 0 to 1
+     */
+    static void extractPanel(
+            GuiGraphicsExtractor graphics,
+            Identifier panel,
+            int x,
+            int y,
+            int width,
+            int bracketColour,
+            float alpha) {
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, panel, x, y, width, HEIGHT, alpha);
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 SequencerSprites.CARD_BRACKET,
-                this.x - 1,
-                this.y - 1,
-                WIDTH + 2,
+                x - 1,
+                y - 1,
+                width + 2,
                 HEIGHT + 2,
-                ARGB.multiplyAlpha(SequencerWidgetLooks.HIGHLIGHT, alpha));
+                ARGB.multiplyAlpha(bracketColour, alpha));
     }
 
     /** Returns how far below its place the animal and its texts are, in steps of half a pixel. */
@@ -305,24 +431,30 @@ final class InfoCard {
         return Math.round((1 - current.progress(nowSeconds)) * SLIDE_PIXELS * 2) / 2F;
     }
 
-    private void extractTexts(GuiGraphicsExtractor graphics, Font font, float artAlpha) {
+    private void extractName(GuiGraphicsExtractor graphics, Font font, float artAlpha) {
+        int nameX = areaX() + this.places.nameStep;
+        int nameY = areaY() + this.places.nameStep;
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 SequencerSprites.CHIP_FRAME,
-                this.x + NAME_X,
-                this.y + NAME_Y,
-                this.nameWidth + 2 * NAME_ROOM,
+                nameX,
+                nameY,
+                this.name.width() + 2 * NAME_ROOM,
                 NAME_HEIGHT,
                 ARGB.multiplyAlpha(SequencerWidgetLooks.CHIP_PLATE, artAlpha));
         graphics.text(
-                font,
-                this.name,
-                this.x + NAME_X + NAME_ROOM,
-                this.y + NAME_Y + NAME_TEXT_Y,
-                TEXT_COLOUR,
-                true);
+                font, this.name.shown(), nameX + NAME_ROOM, nameY + NAME_TEXT_Y, TEXT_COLOUR, true);
+    }
+
+    /** Draws the facts and the stats of the wide frame, under the animal. */
+    private void extractTexts(GuiGraphicsExtractor graphics, Font font) {
         graphics.text(
-                font, this.shownFacts, this.x + TEXT_X, this.y + FACTS_Y, this.dimColour, true);
+                font,
+                this.factsLine.shown(),
+                this.x + TEXT_X,
+                this.y + FACTS_Y,
+                this.dimColour,
+                true);
         int column = TEXT_WIDTH / this.stats.size();
         int middle = this.x + TEXT_X + column / 2;
         for (int i = 0; i < this.stats.size(); i++) {
@@ -334,21 +466,21 @@ final class InfoCard {
         }
     }
 
-    private boolean isOverName(int mouseX, int mouseY) {
-        int left = this.x + NAME_X;
-        int top = this.y + NAME_Y;
-        return mouseX >= left
-                && mouseX < left + this.nameWidth + 2 * NAME_ROOM
-                && mouseY >= top
-                && mouseY < top + NAME_HEIGHT;
-    }
-
-    private boolean isOverCutFacts(int mouseX, int mouseY) {
-        return this.shownFacts.endsWith(TextFit.ELLIPSIS)
-                && mouseX >= this.x + TEXT_X
-                && mouseX < this.x + TEXT_X + TEXT_WIDTH
-                && mouseY >= this.y + FACTS_Y
-                && mouseY < this.y + DIVIDER_Y;
+    /** Draws the facts, the line and the stats of the narrow frame, right of the animal. */
+    private void extractSideTexts(GuiGraphicsExtractor graphics, Font font, int line) {
+        int sideX = this.x + SIDE_X;
+        int dim = this.dimColour;
+        graphics.text(font, this.periodLine.shown(), sideX, this.y + SIDE_PERIOD_Y, dim, true);
+        graphics.text(font, this.dietLine.shown(), sideX, this.y + SIDE_DIET_Y, dim, true);
+        int lineY = this.y + SIDE_DIVIDER_Y;
+        graphics.fill(sideX, lineY, sideX + SIDE_WIDTH, lineY + 1, line);
+        int labelX = sideX + this.sideLabelStep;
+        for (int i = 0; i < this.stats.size(); i++) {
+            Stat stat = this.stats.get(i);
+            int statY = this.y + SIDE_STATS_Y + i * SIDE_STAT_PITCH;
+            graphics.text(font, stat.value(), sideX, statY, stat.colour(), true);
+            graphics.text(font, this.sideLabels.get(i).shown(), labelX, statY, dim, true);
+        }
     }
 
     /**
@@ -359,4 +491,28 @@ final class InfoCard {
      * @param colour the ARGB colour of the count
      */
     record Stat(Component label, Component value, int colour) {}
+
+    /** The places of the card in GUI pixels from the left top corner of its panel. */
+    private enum Places {
+        /** The wide frame: the places of {@code drawSeq}. */
+        WIDE(142, CardModel.Area.WIDE, 3, 2, 2),
+        /** The narrow frame: the places of {@code drawSeqN}. */
+        NARROW(264, CardModel.Area.NARROW, 4, 17, 3);
+
+        private final int width;
+        private final CardModel.Area modelArea;
+        private final int modelX;
+        private final int modelY;
+
+        /** The place of the name's chip from the left and from the top of the model area. */
+        private final int nameStep;
+
+        Places(int width, CardModel.Area modelArea, int modelX, int modelY, int nameStep) {
+            this.width = width;
+            this.modelArea = modelArea;
+            this.modelX = modelX;
+            this.modelY = modelY;
+            this.nameStep = nameStep;
+        }
+    }
 }

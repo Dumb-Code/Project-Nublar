@@ -21,7 +21,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The species list of the Sequence tab: one {@link SpeciesRow} for each entry of the drive, sorted
  * by name. The choice stays while the drive has the entry. {@link #show} builds the rows when the
- * drive data changes. Client thread only.
+ * drive data changes. In the narrow frame the selected row has no fill, as in {@code drawSeqN} of
+ * the approved mock-up. Client thread only.
  */
 final class SpeciesList extends SelectableRows<SpeciesRow> {
     private static final Component TITLE =
@@ -36,9 +37,13 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
     private @Nullable String runningId;
     private SpeciesRow.Look look = SpeciesRow.Look.of(ContrastLevel.STANDARD);
 
-    /** Makes an empty list at the top left corner. */
-    SpeciesList() {
-        super(TITLE);
+    /**
+     * Makes an empty list at the top left corner.
+     *
+     * @param openCard opens the card of the selected row in the narrow frame
+     */
+    SpeciesList(Runnable openCard) {
+        super(TITLE, openCard);
     }
 
     /**
@@ -47,13 +52,22 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
      *
      * @param x the left edge in GUI pixels
      * @param y the top edge in GUI pixels
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      * @param textWidth the width of a text in the screen's font
      */
-    void place(int x, int y, ContrastLevel contrast, ToIntFunction<String> textWidth) {
-        setPosition(x, y);
+    void place(
+            int x, int y, boolean narrow, ContrastLevel contrast, ToIntFunction<String> textWidth) {
+        place(x, y, narrow);
         this.look = SpeciesRow.Look.of(contrast);
+        for (SpeciesRow row : rows()) {
+            row.setPlaces(places());
+        }
         fitRows(textWidth);
+    }
+
+    private SpeciesRow.Places places() {
+        return isNarrow() ? SpeciesRow.Places.NARROW : SpeciesRow.Places.WIDE;
     }
 
     /**
@@ -74,6 +88,7 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
             SpeciesRow row = known.get(id);
             if (row == null) {
                 row = new SpeciesRow(id, entry);
+                row.setPlaces(places());
                 row.fit(textWidth);
             } else {
                 row.update(entry);
@@ -84,7 +99,10 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
         showRows(built);
     }
 
-    /** Returns the row that the info card shows: the one under the pointer, else the selected. */
+    /**
+     * Returns the row that the info card of the wide frame shows: the one under the pointer, else
+     * the selected one.
+     */
     @Nullable
     SpeciesRow cardRow() {
         SpeciesRow hovered = hovered();
@@ -98,11 +116,12 @@ final class SpeciesList extends SelectableRows<SpeciesRow> {
 
     @Override
     protected void extractRow(GuiGraphicsExtractor graphics, Font font, SpeciesRow row) {
-        row.step(stepSeconds(), row == selected(), isLit(row), row.id().equals(this.runningId));
+        boolean filled = row == selected() && !isNarrow();
+        row.step(stepSeconds(), filled, isLit(row), row.id().equals(this.runningId));
         row.extract(graphics, font, this.look, artAlpha(), nowSeconds());
     }
 
-    /** Narrates the row that the card shows, with its percent. */
+    /** Narrates the row under the pointer, else the selected one, with its percent. */
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(NarratedElementType.TITLE, getMessage());

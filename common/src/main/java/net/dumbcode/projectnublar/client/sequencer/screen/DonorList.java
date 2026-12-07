@@ -25,17 +25,23 @@ import org.jetbrains.annotations.Nullable;
  * keys (D302). Client thread only.
  */
 final class DonorList extends ScrollingRows<DonorRow> {
-    /** The width of the list with its scroll bar, which is right of the percents. */
-    static final int WIDTH = 135;
+    /** The height of the place between the two lines of the card, in each frame. */
+    private static final int WIDE_HEIGHT = 37;
 
-    /** The height of the place between the two lines of the card. */
-    static final int HEIGHT = 37;
+    private static final int NARROW_HEIGHT = 36;
 
+    /** The room of the scroll bar between the percents and the edge of the card, in each frame. */
+    private static final int WIDE_SCROLL_ROOM = 7;
+
+    private static final int NARROW_SCROLL_ROOM = 6;
     private static final int ROOM = 3;
-    private static final Layout LAYOUT = new Layout(WIDTH, HEIGHT, 0, DonorRow.WIDTH);
+    private static final Layout WIDE = layout(DonorRow.Places.WIDE, WIDE_SCROLL_ROOM, WIDE_HEIGHT);
+    private static final Layout NARROW =
+            layout(DonorRow.Places.NARROW, NARROW_SCROLL_ROOM, NARROW_HEIGHT);
     private static final Component TITLE =
             Component.translatable("gui." + Constants.MODID + ".sequencer.list.animals");
 
+    private DonorRow.Places places = DonorRow.Places.WIDE;
     private Genes.@Nullable Gene gene;
     private Identifier track = SequencerSprites.ROW_BAR_TRACK;
     private int dimText = ContrastLevel.STANDARD.dimText();
@@ -44,19 +50,26 @@ final class DonorList extends ScrollingRows<DonorRow> {
 
     /** Makes an empty list at the top left corner. */
     DonorList() {
-        super(LAYOUT, new ListScroll(HEIGHT, DonorRow.PITCH, ROOM), TITLE);
+        super(WIDE, new ListScroll(WIDE_HEIGHT, DonorRow.PITCH, ROOM), TITLE);
+    }
+
+    private static Layout layout(DonorRow.Places places, int scrollRoom, int height) {
+        return new Layout(places.width() + scrollRoom, height, 0, places.width());
     }
 
     /**
      * Places the list and takes the player's contrast level. Call it when the screen places its
-     * parts, on open and on resize.
+     * parts, on open and on resize, and {@link #show} after it.
      *
      * @param x the left edge in GUI pixels
      * @param y the top edge in GUI pixels
+     * @param narrow true for the narrow frame
      * @param contrast the player's contrast level
      */
-    void place(int x, int y, ContrastLevel contrast) {
+    void place(int x, int y, boolean narrow, ContrastLevel contrast) {
         setPosition(x, y);
+        this.places = narrow ? DonorRow.Places.NARROW : DonorRow.Places.WIDE;
+        setLayout(narrow ? NARROW : WIDE);
         this.track = contrast.sprite(SequencerSprites.ROW_BAR_TRACK);
         this.dimText = contrast.dimText();
     }
@@ -89,7 +102,7 @@ final class DonorList extends ScrollingRows<DonorRow> {
             longestName = Math.max(longestName, textWidth.applyAsInt(row.name().getString()));
         }
         for (DonorRow row : rows()) {
-            row.setBarX(DonorRow.barX(longestName));
+            row.setPlaces(this.places, longestName);
         }
         fitRows(textWidth);
     }

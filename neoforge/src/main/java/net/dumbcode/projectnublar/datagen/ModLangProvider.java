@@ -166,6 +166,10 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "card.failed", "Failed");
         add(sequencerGui + "helix.seconds", "%ss (%s%%)");
         add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
+        add(sequencerGui + "back.species", "Species");
+        add(sequencerGui + "back.species.narration", "Back to the species list");
+        add(sequencerGui + "back.genes", "Genes");
+        add(sequencerGui + "back.genes.narration", "Back to the gene list");
         add("item."+Constants.MODID+".test_tube2","%s Test Tube");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");

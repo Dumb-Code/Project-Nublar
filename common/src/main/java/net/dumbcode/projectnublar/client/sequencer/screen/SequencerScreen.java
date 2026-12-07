@@ -49,9 +49,9 @@ import org.jetbrains.annotations.Nullable;
  * the new page in the same frame and tells the server through {@code clickMenuButton} with the ids
  * of {@link SequencerMenu.MenuButton}; the page slides about 10 px and its art fades in on top of
  * it. Text does not fade. In a window narrower than 351 px the frame is 320 px wide ({@link
- * SequencerFrameLayout}); the pages keep their 351 px place. Every part is placed in {@link
- * #init()}, on open and on resize. With reduced motion the rings stand still and every motion ends
- * at once.
+ * SequencerFrameLayout}), and the Sequence tab has its own layout for it; the two other pages keep
+ * their 351 px place until F1.5 and F1.6. Every part is placed in {@link #init()}, on open and on
+ * resize. With reduced motion the rings stand still and every motion ends at once.
  *
  * <p>The slot rule of the screen before the framework stays here: a click on a display slot opens
  * its machine slot with the player inventory in a {@link SlotPopup} over the dimmed page, and a
@@ -455,6 +455,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     @Override
     protected int frameWidth() {
         return SequencerFrameLayout.frameWidth(this.width);
+    }
+
+    /** Returns a height at which the tab covers no part of the Sequence tab. */
+    @Override
+    protected int warningTabTopOverFrame() {
+        return SequencerFrameLayout.warningTabTop(SequencerFrameLayout.isNarrow(this.width));
     }
 
     private void extractWideFrame(GuiGraphicsExtractor graphics) {
