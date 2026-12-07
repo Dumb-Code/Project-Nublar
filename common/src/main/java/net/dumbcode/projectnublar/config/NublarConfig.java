@@ -439,9 +439,9 @@ public final class NublarConfig {
      * instead.
      *
      * <p>The server sends its server file to each client that joins, so a client's progress arrow
-     * and time left use the server's value. The Processor ticks on both sides: while the server
-     * file is not loaded ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's
-     * default, 4800, and does not throw.
+     * and time left use the server's value. While the server file is not loaded
+     * ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's default, 4800,
+     * and does not throw.
      *
      * <p>The top of the range is 32767 because the Processor screen gets the run time and the
      * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
