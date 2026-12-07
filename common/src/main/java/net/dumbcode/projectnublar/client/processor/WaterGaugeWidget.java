@@ -5,7 +5,6 @@ import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.processor.rule.WaterGauge;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -49,10 +48,7 @@ final class WaterGaugeWidget extends AbstractWidget {
         if (water != this.waterMb || capacity != this.capacityMb) {
             this.waterMb = water;
             this.capacityMb = capacity;
-            Component reading =
-                    Component.translatable(ProcessorWidgetLooks.KEY + "water", water, capacity);
-            setMessage(reading);
-            setTooltip(Tooltip.create(reading, null));
+            setMessage(Component.translatable(ProcessorWidgetLooks.KEY + "water", water, capacity));
         }
     }
 

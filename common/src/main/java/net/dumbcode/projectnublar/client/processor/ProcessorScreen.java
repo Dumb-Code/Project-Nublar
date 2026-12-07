@@ -321,6 +321,9 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
 
     @Override
     protected @Nullable Component contentTooltip(int mouseX, int mouseY) {
+        if (this.gauge.isMouseOver(mouseX, mouseY)) {
+            return this.gauge.getMessage();
+        }
         if (this.hoveredSlot == null) {
             return null;
         }
