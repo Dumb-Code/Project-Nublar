@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.List;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -61,10 +62,21 @@ import org.lwjgl.glfw.GLFW;
  * window 330 and 320 GUI pixels wide, with the status bar and the warning tab inside the window.
  * {@code f14_t15_wide_scale_1} and {@code f14_t15_wide_scale_3} show the wide frame at GUI scales 1
  * and 3.
+ * {@code f14_t16_popup_outline} and {@code f14_t16_popup} show the pop-up of the sample slot while
+ * its outline grows and after it, over the dimmed page.
+ * {@code f14_t16_next_drive} shows the empty Sequencer: the glow and the label on the drive slot,
+ * the faint icons and the "Insert a drive" chip.
+ * {@code f14_t16_run} shows the chip of a run with no glow, and {@code f14_t16_message} the event
+ * message of a drive that gained DNA.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
     private static final Identifier TAB_HOVER = Constants.modLoc("sequencer/tab_hover");
+    private static final Identifier GLOW_SLOT = Constants.modLoc("sequencer/glow_slot");
+    private static final Identifier POPUP_OUTLINE = Constants.modLoc("sequencer/popup_outline");
+    private static final Identifier SLOT_DIALOG = Constants.modLoc("machine/slot_dialog");
+    /** The text of an event message at its place, below the top of the screen. */
+    private static final int MESSAGE_TEXT_Y = 182;
     /** The ticks that a window resize takes to reach the screen. */
     private static final int SETTLE_TICKS = 5;
     private static final List<String> VANILLA_WIDGETS = List.of(
@@ -92,6 +104,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkDropdown(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
+            checkSlotPopup(fixture);
+            checkGuidance(fixture);
         }
     }
 
@@ -350,6 +364,114 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                             + screen.width);
         }
         require(bar, name + ": no status bar");
+    }
+
+    /**
+     * The pop-up of the sample slot: it shows with its outline from the first frame, stays open
+     * through a resize and closes on a click outside it. A resize on the Synthesis tab switches
+     * that tab's open slot off, so its pop-up closes and leaves no dim.
+     */
+    private static void checkSlotPopup(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint sampleSlot = atPanel(fixture, 35, 161);
+        fixture.pointAtGui(sampleSlot.x(), sampleSlot.y());
+        context.waitTick();
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> {
+            requirePopup(client, true, "The click on the sample slot");
+            require(showsText(client, "Insert Genetic Material"), "The pop-up has no title");
+        });
+        fixture.capture("f14_t16_popup_outline");
+        fixture.sync();
+        context.waitFor(client -> !shows(client, POPUP_OUTLINE));
+        context.runOnClient(Minecraft::resizeGui);
+        context.waitTick();
+        context.runOnClient(client -> {
+            requirePopup(client, true, "A resize with the pop-up open");
+            require(!screen(client).getMenu().storageDisplaySlot.isActive(),
+                    "A resize showed a display slot over the dim");
+        });
+        capture(fixture, "f14_t16_popup", AWAY, List.of(SLOT_DIALOG, GLOW_SLOT));
+        click(fixture, AWAY);
+        context.waitFor(client -> !shows(client, POPUP_OUTLINE));
+        context.runOnClient(client -> requirePopup(client, false, "A click outside"));
+
+        click(fixture, atPanel(fixture, 305, 10));
+        GuiPoint waterSlot = context.computeOnClient(client -> {
+            var slot = screen(client).getMenu().waterInputDisplaySlot;
+            return new GuiPoint(screen(client).leftPos() + slot.x + 8,
+                    screen(client).topPos() + slot.y + 8);
+        });
+        click(fixture, waterSlot);
+        context.runOnClient(client -> {
+            requirePopup(client, true, "The click on the water slot");
+            client.resizeGui();
+            requirePopup(client, false, "A resize on the Synthesis tab");
+        });
+        click(fixture, atPanel(fixture, 131, 10));
+    }
+
+    /** The next-input glow and its label, the chip of a run and the event message. */
+    private static void checkGuidance(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY));
+        context.waitFor(client -> showsText(client, "Insert a drive"));
+        context.runOnClient(client -> require(showsText(client, "Drive")
+                        && !showsText(client, "DNA in") && !showsText(client, "Leftover"),
+                "Only the drive slot has a label while it is needed next"));
+        capture(fixture, "f14_t16_next_drive", AWAY, List.of(GLOW_SLOT,
+                Constants.modLoc("sequencer/slot_drive"), Constants.modLoc("sequencer/slot_sample"),
+                Constants.modLoc("sequencer/slot_leftover"),
+                Constants.modLoc("sequencer/chip_alert")));
+
+        changeSequencer(fixture, machine -> {
+            rigGenome(machine);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, SequencerMachine.rigSample());
+        });
+        context.waitFor(client -> text(client).stream()
+                .anyMatch(line -> line.value().startsWith("Sequencing ")));
+        context.runOnClient(client -> require(!shows(client, GLOW_SLOT),
+                "A run needs no input, and a slot glows"));
+        capture(fixture, "f14_t16_run", AWAY, List.of(Constants.modLoc("sequencer/chip_frame")));
+
+        changeSequencer(fixture, machine -> {
+            DNAData gain = new DNAData();
+            gain.setEntityType(EntityInit.VELOCIRAPTOR.get());
+            gain.setDnaPercentage(0.04);
+            ItemStack drive = machine.getItem(SequencerMachine.SLOT_STORAGE).copy();
+            DriveData.fromStack(drive).withSample(gain).saveTo(drive);
+            machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        });
+        context.waitFor(client -> text(client).stream().anyMatch(line ->
+                line.value().equals("+4% Velociraptor DNA")
+                        && line.y() == screen(client).topPos() + MESSAGE_TEXT_Y));
+        capture(fixture, "f14_t16_message", AWAY,
+                List.of(Constants.modLoc("sequencer/message_accent")));
+    }
+
+    private static void changeSequencer(Fixture fixture, Consumer<SequencerBlockEntity> change) {
+        fixture.world.getServer().runOnServer(server -> change.accept(
+                (SequencerBlockEntity) server.overworld().getBlockEntity(Fixture.MASTER)));
+        fixture.sync();
+    }
+
+    private static void requirePopup(Minecraft client, boolean open, String action) {
+        require(shows(client, SLOT_DIALOG) == open,
+                action + (open ? " shows no pop-up" : " leaves the pop-up open"));
+    }
+
+    private static boolean shows(Minecraft client, Identifier sprite) {
+        return GuiProbe.hasSprite(client,
+                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), sprite);
+    }
+
+    private static boolean showsText(Minecraft client, String value) {
+        return text(client).stream().anyMatch(line -> line.value().equals(value));
+    }
+
+    private static List<GuiProbe.DrawnText> text(Minecraft client) {
+        return GuiProbe.text(GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()));
     }
 
     private static void capture(Fixture fixture, String name, GuiPoint mouse,

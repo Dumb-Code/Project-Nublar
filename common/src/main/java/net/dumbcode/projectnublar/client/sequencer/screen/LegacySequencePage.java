@@ -9,13 +9,23 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.client.widget.IsolatedDataDisplayWidget;
 import net.dumbcode.projectnublar.client.widget.LegacySequencerHelpers;
 import net.dumbcode.projectnublar.client.widget.SequenceDataDisplayWidget;
 import net.dumbcode.projectnublar.client.widget.TextScrollBox;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.dumbcode.projectnublar.gui.widget.EmptySlotIcon;
+import net.dumbcode.projectnublar.gui.widget.EventMessage;
+import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.ProgressWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
+import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.ChatFormatting;
@@ -26,12 +36,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 
@@ -39,14 +51,43 @@ import org.joml.Quaternionf;
  * The Sequence tab of the screen before the framework: the sample list, the Regular and Isolated
  * views, the details box, the turning animal and the helix bar, cut out of the old screen with no
  * change of look or rule. Task 17 replaces it. It ignores the narrow window (decision 15).
+ *
+ * <p>Over it, the parts that let a player use the machine with no guide (Task 16), at the places of
+ * the approved mock-up: one pulsing glow on the input needed next, a faint icon in each empty slot
+ * with a label under the one needed next, the status chip at the top right, and an event message
+ * such as "+4% Velociraptor DNA" when a run puts DNA on the drive ({@link SequenceTabRules}).
  */
 final class LegacySequencePage implements SequencerPage {
     private static final Identifier PAGE = Constants.modLoc("textures/gui/sequencer_page.png");
-    private static final Identifier INVENTORY =
-            Constants.modLoc("textures/gui/inventory_overlay.png");
     private static final Identifier SPIRAL = Constants.modLoc("textures/gui/dna_spiral.png");
     private static final int WIDTH = SequencerFrameLayout.WIDE_WIDTH;
     private static final int HEIGHT = SequencerFrameLayout.HEIGHT;
+    private static final String KEY = "gui." + Constants.MODID + ".sequencer.";
+
+    /** The mock-up's 21 px slot boxes, where a glow goes: drive, input and leftover. */
+    private static final int SLOT_BOX = 21;
+
+    private static final int DRIVE_BOX_X = 8;
+    private static final int DRIVE_BOX_Y = 42;
+    private static final int SAMPLE_BOX_X = 24;
+    private static final int LEFTOVER_BOX_X = 305;
+    private static final int LOWER_BOX_Y = 150;
+
+    /** The places of the slots' items: the display slots of the menu. */
+    private static final int DRIVE_ITEM_X = 11;
+
+    private static final int DRIVE_ITEM_Y = 45;
+    private static final int SAMPLE_ITEM_X = 27;
+    private static final int LEFTOVER_ITEM_X = 308;
+    private static final int LOWER_ITEM_Y = 153;
+
+    /** The chip's right edge and top, and the message's middle and top (the mock-up). */
+    private static final int CHIP_RIGHT = 340;
+
+    private static final int CHIP_TOP = 21;
+    private static final int MESSAGE_CENTRE_X = 176;
+    private static final int MESSAGE_TOP = 178;
+    private static final int PERCENT = 100;
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
@@ -60,6 +101,29 @@ final class LegacySequencePage implements SequencerPage {
     private TextScrollBox textScrollBox;
     private TextScrollBox isolatedTextScrollBox;
     private @Nullable LivingEntity selectedDino;
+
+    private final NextInputGlow glow = new NextInputGlow();
+    private final EmptySlotIcon driveIcon =
+            SequencerWidgetLooks.slotIcon(
+                    SequencerSprites.SLOT_DRIVE, Component.translatable(KEY + "slot.drive"));
+    private final EmptySlotIcon sampleIcon =
+            SequencerWidgetLooks.slotIcon(
+                    SequencerSprites.SLOT_SAMPLE, Component.translatable(KEY + "slot.sample"));
+    private final EmptySlotIcon leftoverIcon =
+            SequencerWidgetLooks.slotIcon(
+                    SequencerSprites.SLOT_LEFTOVER, Component.translatable(KEY + "slot.leftover"));
+    private final StatusChip chip = new StatusChip(SequencerWidgetLooks.CHIP_NEXT);
+    private final EventMessage message =
+            new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
+    private int nextInput = SequenceTabRules.NONE;
+    private SequenceTabRules.@Nullable Chip shownChip;
+    private int shownPercent = -1;
+    private int shownIssues = -1;
+
+    /** The drive data at the last tick, and whether the drive slot held a drive then. */
+    private DriveData lastDrive = DriveData.EMPTY;
+
+    private boolean hadDrive;
 
     /**
      * Makes the page of a screen.
@@ -77,6 +141,14 @@ final class LegacySequencePage implements SequencerPage {
     public void init(int left, int top, boolean narrow) {
         this.left = left;
         this.top = top;
+        driveIcon.place(left + DRIVE_ITEM_X, top + DRIVE_ITEM_Y);
+        sampleIcon.place(left + SAMPLE_ITEM_X, top + LOWER_ITEM_Y);
+        leftoverIcon.place(left + LEFTOVER_ITEM_X, top + LOWER_ITEM_Y);
+        chip.place(left + CHIP_RIGHT, top + CHIP_TOP);
+        message.place(
+                MotionSettings.contrast().sprite(SequencerSprites.MESSAGE_FRAME),
+                left + MESSAGE_CENTRE_X,
+                top + MESSAGE_TOP);
         progressWidget =
                 new ProgressWidget(
                         left + 56,
@@ -276,14 +348,9 @@ final class LegacySequencePage implements SequencerPage {
         isolatedTextScrollBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTicks);
         if (inventory) {
             guiGraphics.disableScissor();
-            guiGraphics.fillGradient(0, 0, screen.width, screen.height, -1072689136, -804253680);
-            guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0, 0, WIDTH, HEIGHT, 351, 199);
         }
-        // The labels and the turning dinosaur come after the inventory dim and overlay: on 1.20.1
-        // depth kept them in front of both (P76). Nothing above overlaps the labels, and the
-        // dinosaur
-        // still comes after the text boxes it overlaps.
+        extractGuidance(guiGraphics, font);
+        // The turning dinosaur comes after the text boxes it overlaps.
         Component text = Component.translatable("button." + Constants.MODID + ".regular");
         int textWidth = font.width(text);
         guiGraphics.text(
@@ -319,11 +386,161 @@ final class LegacySequencePage implements SequencerPage {
                 guiGraphics.disableScissor();
             }
         }
+        // Last, so the dim covers the whole page.
+        screen.extractSlotPopup(guiGraphics);
     }
 
-    /** Fills the sample list again when the drive's entry count changes. */
+    /**
+     * Draws the glow on the input needed next, the faint icons of the empty slots, the status chip
+     * and the event message, over the lists and under the pop-up.
+     */
+    private void extractGuidance(GuiGraphicsExtractor graphics, Font font) {
+        updateGuidance();
+        double now = screen.frameSeconds();
+        glow.extract(graphics, now);
+        if (menu.storageSlot.getItem().isEmpty()) {
+            driveIcon.extract(graphics, font, nextInput == SequencerMachine.SLOT_STORAGE);
+        }
+        if (menu.dnaInputSlot.getItem().isEmpty()) {
+            sampleIcon.extract(graphics, font, nextInput == SequencerMachine.SLOT_DNA_INPUT);
+        }
+        if (menu.emptyVialOutputSlot.getItem().isEmpty()) {
+            leftoverIcon.extract(
+                    graphics, font, nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
+        }
+        boolean runs = (menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) != 0;
+        chip.extract(graphics, font, now, runs);
+        message.extract(graphics, font, now);
+    }
+
+    /**
+     * Works out the input needed next and moves the glow to it, then gives the chip a new text when
+     * its state, its percent or the issues changed. No allocation while nothing changes.
+     */
+    private void updateGuidance() {
+        int issues = menu.data(MachineMenu.DATA_ISSUES);
+        boolean waitsForRoom = (issues & (1 << MachineIssue.OUTPUT_FULL.bit())) != 0;
+        nextInput =
+                SequenceTabRules.nextInput(
+                        !menu.storageSlot.getItem().isEmpty(),
+                        SequencerMachine.isSample(menu.dnaInputSlot.getItem()),
+                        waitsForRoom);
+        if (nextInput == SequencerMachine.SLOT_STORAGE) {
+            glow.show(
+                    SequencerWidgetLooks.SLOT_GLOW,
+                    left + DRIVE_BOX_X,
+                    top + DRIVE_BOX_Y,
+                    SLOT_BOX,
+                    SLOT_BOX);
+        } else if (nextInput == SequencerMachine.SLOT_DNA_INPUT) {
+            glow.show(
+                    SequencerWidgetLooks.SLOT_GLOW,
+                    left + SAMPLE_BOX_X,
+                    top + LOWER_BOX_Y,
+                    SLOT_BOX,
+                    SLOT_BOX);
+        } else if (nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT) {
+            glow.show(
+                    SequencerWidgetLooks.SLOT_GLOW,
+                    left + LEFTOVER_BOX_X,
+                    top + LOWER_BOX_Y,
+                    SLOT_BOX,
+                    SLOT_BOX);
+        } else {
+            glow.hide();
+        }
+
+        SequenceTabRules.Chip state =
+                SequenceTabRules.chip(
+                        nextInput, !menu.emptyVialOutputSlot.getItem().isEmpty(), issues != 0);
+        int percent = state == SequenceTabRules.Chip.SEQUENCING ? progressPercent() : 0;
+        if (state == shownChip && percent == shownPercent && issues == shownIssues) {
+            return;
+        }
+        shownChip = state;
+        shownPercent = percent;
+        shownIssues = issues;
+        switch (state) {
+            case INSERT_DRIVE ->
+                    chip.show(
+                            Component.translatable(KEY + "chip.drive"),
+                            SequencerWidgetLooks.CHIP_NEXT);
+            case INSERT_SAMPLE ->
+                    chip.show(
+                            Component.translatable(KEY + "chip.sample"),
+                            SequencerWidgetLooks.CHIP_NEXT);
+            case COLLECT_LEFTOVER ->
+                    chip.show(
+                            Component.translatable(KEY + "chip.leftover"),
+                            SequencerWidgetLooks.CHIP_NEXT);
+            case SEQUENCING ->
+                    chip.show(
+                            Component.translatable(KEY + "chip.sequencing", percent),
+                            SequencerWidgetLooks.CHIP_RUN);
+            case DONE ->
+                    chip.show(
+                            Component.translatable(KEY + "chip.done"),
+                            SequencerWidgetLooks.CHIP_DONE);
+            case FAULT -> chip.show(faultText(issues), SequencerWidgetLooks.CHIP_NEXT);
+        }
+    }
+
+    private static Component faultText(int issues) {
+        MachineIssue top = MachineIssue.top(issues);
+        return top == null ? Component.empty() : Component.translatable(top.translationKey());
+    }
+
+    /** Returns the run's progress in whole percent, rounded down. */
+    private int progressPercent() {
+        int total = menu.getDataSlot(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME);
+        if (total <= 0) {
+            return 0;
+        }
+        int done = menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_TIME);
+        return Math.clamp((long) done * PERCENT / total, 0, PERCENT);
+    }
+
+    /** Returns the status chip's text, and the event message while one shows. */
+    @Override
+    public Component narration() {
+        Component event = message.text();
+        return event != null && message.isShowing(screen.frameSeconds())
+                ? CommonComponents.joinForNarration(chip.text(), event)
+                : chip.text();
+    }
+
+    /**
+     * Shows an event message when a run put DNA on the drive since the last tick: the drive slot
+     * held a drive at both ticks and one entry grew (decision 14).
+     */
+    private void updateMessage() {
+        ItemStack stack = menu.storageSlot.getItem();
+        boolean hasDrive = !stack.isEmpty();
+        // read only: component values are shared between stack copies
+        DriveData drive = DriveData.fromStack(stack);
+        if (hasDrive && hadDrive && drive != lastDrive) {
+            SequenceTabRules.DriveGain gain = SequenceTabRules.gain(lastDrive, drive);
+            if (gain != null) {
+                message.show(
+                        Component.translatable(
+                                KEY + "message.dna",
+                                SequenceTabRules.percentText(gain.gainedHundredths()),
+                                gain.species().getDescription()),
+                        SequencerSprites.MESSAGE_ACCENT,
+                        screen.frameSeconds());
+            }
+        }
+        lastDrive = drive;
+        hadDrive = hasDrive;
+    }
+
+    /**
+     * Shows an event message when the drive gained DNA, and fills the sample list again when the
+     * drive's entry count changes.
+     */
     @Override
     public void containerTick() {
+        updateMessage();
         if (menu.storageSlot.getItem().has(DataComponentInit.DISK_STORAGE.get())) {
             // read only: component values are shared between stack copies
             DriveData storage = DriveData.fromStack(menu.storageSlot.getItem());

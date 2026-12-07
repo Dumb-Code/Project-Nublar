@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 /**
  * One page of the Sequencer screen: the Sequence, Edit or Synthesis tab. The frame ({@link
@@ -45,6 +46,14 @@ interface SequencerPage {
      * @param event the release
      */
     default void mouseReleased(MouseButtonEvent event) {}
+
+    /**
+     * Returns what the screen reader says about the page's state, such as the status chip's text;
+     * empty for none.
+     */
+    default Component narration() {
+        return Component.empty();
+    }
 
     /** Updates the page once per client tick, shown or hidden. */
     default void containerTick() {}

@@ -13,21 +13,23 @@ import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
+import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -52,8 +54,9 @@ import org.jetbrains.annotations.Nullable;
  * at once.
  *
  * <p>The slot rule of the screen before the framework stays here: a click on a display slot opens
- * its machine slot with the player inventory over the page, and a click outside closes it. Client
- * thread only.
+ * its machine slot with the player inventory in a {@link SlotPopup} over the dimmed page, and a
+ * click outside closes it. While the pop-up is open the display slots are off, so the dim covers
+ * them too. Client thread only.
  */
 public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final int TAB_SEQUENCE = 0;
@@ -66,6 +69,22 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final int PAGE_SLIDE_PIXELS = 10;
 
     private static final int NAME_COLOUR = 0xFFFFFFFF;
+
+    /**
+     * The pop-up's box: where the screen before the framework drew its inventory overlay, around
+     * the machine slot and the player inventory.
+     */
+    private static final int POPUP_LEFT = 87;
+
+    private static final int POPUP_TOP = 31;
+    private static final int POPUP_WIDTH = 176;
+    private static final int POPUP_HEIGHT = 136;
+
+    /** A clicked slot's box, where the pop-up outline starts: the mock-up's 21 px slot box. */
+    private static final int SLOT_BOX_INSET = 3;
+
+    private static final int SLOT_BOX_SIZE = 21;
+    private static final String POPUP_KEY = "gui." + Constants.MODID + ".sequencer.popup.";
     private static final double NANOS_PER_SECOND = 1.0e9;
 
     /** The fade of a tab's hover light: the approved mock-up's hover spring (900, 1). */
@@ -80,6 +99,17 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     /** The widgets of the pages, which the slot rule switches off while a slot is open. */
     private final List<AbstractWidget> pageWidgets = new ArrayList<>();
+
+    private final SlotPopup popup = new SlotPopup(SequencerWidgetLooks.POPUP);
+
+    /** The screen's corner, which the menu's slot places are relative to; set in init. */
+    private ScreenRectangle slotOrigin = ScreenRectangle.empty();
+
+    /** The nine display slots, which the pop-up switches off while it is open. */
+    private final List<Slot> displaySlots;
+
+    /** The display slots that were on when the pop-up opened: the page draws their items dimmed. */
+    private final List<Slot> dimmedSlots = new ArrayList<>();
 
     private final TabButton[] tabButtons = new TabButton[SequencerFrameLayout.TAB_COUNT];
     private final Component[] fullNames = new Component[SequencerFrameLayout.TAB_COUNT];
@@ -130,6 +160,17 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         menu.plantMatterInputDisplaySlot.setActive(false);
         menu.emptyVialInputDisplaySlot.setActive(false);
         menu.dnaTestTubeOutputDisplaySlot.setActive(false);
+        this.displaySlots =
+                List.of(
+                        menu.storageDisplaySlot,
+                        menu.dnaInputDisplaySlot,
+                        menu.emptyVialOutputDisplaySlot,
+                        menu.waterInputDisplaySlot,
+                        menu.boneMatterInputDisplaySlot,
+                        menu.sugarInputDisplaySlot,
+                        menu.plantMatterInputDisplaySlot,
+                        menu.emptyVialInputDisplaySlot,
+                        menu.dnaTestTubeOutputDisplaySlot);
     }
 
     /**
@@ -143,6 +184,15 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         this.narrow = SequencerFrameLayout.isNarrow(this.width);
         this.frameX = frameLeft();
         this.dimNameColour = MotionSettings.contrast().dimText();
+        this.slotOrigin = new ScreenRectangle(this.leftPos, this.topPos, 0, 0);
+        this.popup.place(
+                new ScreenRectangle(
+                        this.leftPos + POPUP_LEFT,
+                        this.topPos + POPUP_TOP,
+                        POPUP_WIDTH,
+                        POPUP_HEIGHT),
+                this.width,
+                this.height);
         for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
             layOutTab(tab);
         }
@@ -199,7 +249,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 + SequencerFrameLayout.markerX(tab, this.narrow, this.boldNameWidths[tab]);
     }
 
-    /** Hides every other page, then shows the chosen one. */
+    /**
+     * Hides every other page, then shows the chosen one. An open pop-up stays open over a page
+     * whose machine slot is still on, for example after a resize, and closes when the hidden pages
+     * switched it off.
+     */
     private void showCurrentPage() {
         for (int tab = 0; tab < this.pages.size(); tab++) {
             if (tab != this.currentTab) {
@@ -207,6 +261,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             }
         }
         this.pages.get(this.currentTab).onShown();
+        if (!showInventory()) {
+            this.popup.close(this.frameSeconds);
+        } else {
+            hideDisplaySlots();
+            this.pageWidgets.forEach(widget -> widget.active = false);
+        }
     }
 
     /**
@@ -291,7 +351,10 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
     }
 
-    /** Draws the frame art, the rings and logo, the chosen tab's shape, then the shown page. */
+    /**
+     * Draws the frame art, the rings and logo, the tabs, then the shown page, whose slot pop-up
+     * dims all of them.
+     */
     @Override
     protected void extractMachine(
             GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
@@ -308,6 +371,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 SequencerFrameLayout.TAB_SHAPE_WIDTH,
                 SequencerFrameLayout.TAB_SHAPE_HEIGHT);
         extractTabHover(graphics);
+        extractTabNames(graphics, mouseX, mouseY);
         graphics.pose().pushMatrix();
         graphics.pose().translate(this.pageOffset, 0);
         this.pages.get(this.currentTab).extract(graphics, mouseX, mouseY, partialTick);
@@ -330,6 +394,25 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                     SequencerFrameLayout.TAB_SHAPE_HEIGHT,
                     ARGB.white(Math.min(1F, strength)));
         }
+    }
+
+    /** Draws the tab names and the line under the chosen one. */
+    private void extractTabNames(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
+            boolean chosen = tab == this.currentTab;
+            int nameWidth = chosen ? this.boldNameWidths[tab] : this.nameWidths[tab];
+            graphics.text(
+                    this.font,
+                    chosen ? this.boldNames[tab] : this.names[tab],
+                    this.frameX + SequencerFrameLayout.nameX(tab, this.narrow, nameWidth),
+                    this.topPos + SequencerFrameLayout.TAB_TOP,
+                    chosen ? NAME_COLOUR : this.dimNameColour,
+                    true);
+            if (this.nameCut[tab] && this.tabButtons[tab].isMouseOver(mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(this.font, this.fullNames[tab], mouseX, mouseY);
+            }
+        }
+        this.marker.extract(graphics);
     }
 
     /**
@@ -444,32 +527,6 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 SequencerSprites.CENTER_TEXTURE_HEIGHT);
     }
 
-    /**
-     * Draws the slots, then the tab names and the line under the chosen one, after the slots and
-     * under the carried item, as the screen before the framework drew its tab titles.
-     */
-    @Override
-    public void extractContents(
-            GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
-        Font font = this.font;
-        for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
-            boolean chosen = tab == this.currentTab;
-            int nameWidth = chosen ? this.boldNameWidths[tab] : this.nameWidths[tab];
-            graphics.text(
-                    font,
-                    chosen ? this.boldNames[tab] : this.names[tab],
-                    this.frameX + SequencerFrameLayout.nameX(tab, this.narrow, nameWidth),
-                    this.topPos + SequencerFrameLayout.TAB_TOP,
-                    chosen ? NAME_COLOUR : this.dimNameColour,
-                    true);
-            if (this.nameCut[tab] && this.tabButtons[tab].isMouseOver(mouseX, mouseY)) {
-                graphics.setTooltipForNextFrame(font, this.fullNames[tab], mouseX, mouseY);
-            }
-        }
-        this.marker.extract(graphics);
-    }
-
     /** Draws no title and no inventory title, as the screen before the framework. */
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -495,6 +552,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
             this.menu.setActive(this.menu.plantMatterInputSlot, false);
             this.menu.setActive(this.menu.emptyVialInputSlot, false);
             this.menu.setActive(this.menu.dnaTestTubeOutputSlot, false);
+            this.popup.close(this.frameSeconds);
             this.pages.get(this.currentTab).onShown();
             // The click only closes the slot: before the frame, the tab boxes did not see it.
             if (isOnTab(mouseX, mouseY)) {
@@ -563,7 +621,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     @Override
     protected void slotClicked(
-            Slot clickedSlot, int slotId, int mouseButton, ContainerInput clickType) {
+            @Nullable Slot clickedSlot, int slotId, int mouseButton, ContainerInput clickType) {
         SequencerMenu menu = this.menu;
         if (clickedSlot == menu.storageDisplaySlot) {
             toggleSlotExclusive(menu.storageSlot, menu.dnaInputSlot, menu.emptyVialOutputSlot);
@@ -622,8 +680,110 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                     menu.waterInputSlot,
                     menu.emptyVialInputSlot);
         }
+        // A click outside the screen has no slot, and List.of refuses null in contains.
+        if (clickedSlot != null && this.displaySlots.contains(clickedSlot)) {
+            showPopup(clickedSlot);
+        }
 
         super.slotClicked(clickedSlot, slotId, mouseButton, clickType);
+    }
+
+    /**
+     * Opens the pop-up from a clicked display slot when its machine slot is now open, with the
+     * page's display slots off under the dim, or closes it.
+     */
+    private void showPopup(Slot display) {
+        if (!showInventory()) {
+            this.popup.close(this.frameSeconds);
+            return;
+        }
+        this.popup.open(
+                popupTitle(display),
+                new ScreenRectangle(
+                        this.leftPos + display.x - SLOT_BOX_INSET,
+                        this.topPos + display.y - SLOT_BOX_INSET,
+                        SLOT_BOX_SIZE,
+                        SLOT_BOX_SIZE),
+                this.frameSeconds);
+        hideDisplaySlots();
+    }
+
+    /**
+     * Switches the display slots off while the pop-up is open. The game draws an active slot over
+     * the dim, so {@link #extractSlotPopup} draws the items of the shown page's slots under it.
+     */
+    private void hideDisplaySlots() {
+        this.dimmedSlots.clear();
+        for (Slot slot : this.displaySlots) {
+            if (slot.isActive()) {
+                this.dimmedSlots.add(slot);
+            }
+            this.menu.setActive(slot, false);
+        }
+    }
+
+    /**
+     * Returns the pop-up title of a display slot: the three slots of the Sequence tab have one; the
+     * Synthesis tab's slots have none until F1.6 sets them.
+     */
+    private Component popupTitle(Slot display) {
+        SequencerMenu menu = this.menu;
+        if (display == menu.storageDisplaySlot) {
+            return Component.translatable(POPUP_KEY + "drive");
+        }
+        if (display == menu.dnaInputDisplaySlot) {
+            return Component.translatable(POPUP_KEY + "sample");
+        }
+        if (display == menu.emptyVialOutputDisplaySlot) {
+            return Component.translatable(POPUP_KEY + "leftover");
+        }
+        return Component.empty();
+    }
+
+    /**
+     * Draws the slot pop-up, its dim and its outline. The shown page calls it last, so the dim
+     * covers the page and the items of its slots.
+     *
+     * @param graphics the draw target
+     */
+    void extractSlotPopup(GuiGraphicsExtractor graphics) {
+        if (this.popup.isOpen()) {
+            for (int i = 0; i < this.dimmedSlots.size(); i++) {
+                Slot slot = this.dimmedSlots.get(i);
+                int x = this.leftPos + slot.x;
+                int y = this.topPos + slot.y;
+                graphics.item(slot.getItem(), x, y);
+                graphics.itemDecorations(this.font, slot.getItem(), x, y);
+            }
+        }
+        this.popup.extract(
+                graphics, this.font, this.menu.slots, this.slotOrigin, this.frameSeconds);
+    }
+
+    /** Returns the frame time in seconds: the clock of the screen's motion. */
+    double frameSeconds() {
+        return this.frameSeconds;
+    }
+
+    /**
+     * Adds the shown page's state, such as the status chip's text, and the open pop-up's title to
+     * the narration of the screen.
+     */
+    @Override
+    protected void updateNarrationState(NarrationElementOutput output) {
+        super.updateNarrationState(output);
+        Component state = this.pages.get(this.currentTab).narration();
+        boolean hasState = !state.getString().isEmpty();
+        boolean hasTitle = this.popup.isOpen() && !this.popup.title().getString().isEmpty();
+        if (hasTitle && hasState) {
+            output.add(
+                    NarratedElementType.HINT,
+                    CommonComponents.joinForNarration(this.popup.title(), state));
+        } else if (hasTitle) {
+            output.add(NarratedElementType.HINT, this.popup.title());
+        } else if (hasState) {
+            output.add(NarratedElementType.HINT, state);
+        }
     }
 
     private void toggleSlotExclusive(Slot toggled, Slot... others) {

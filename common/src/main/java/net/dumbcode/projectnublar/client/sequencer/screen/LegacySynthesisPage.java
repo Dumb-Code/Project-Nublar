@@ -18,8 +18,6 @@ import net.minecraft.util.Mth;
  */
 final class LegacySynthesisPage implements SequencerPage {
     private static final Identifier SYNTH = Constants.modLoc("textures/gui/synth_page.png");
-    private static final Identifier INVENTORY =
-            Constants.modLoc("textures/gui/inventory_overlay.png");
     private static final int WIDTH = SequencerFrameLayout.WIDE_WIDTH;
     private static final int HEIGHT = SequencerFrameLayout.HEIGHT;
 
@@ -146,14 +144,6 @@ final class LegacySynthesisPage implements SequencerPage {
                 left + 9 + 236,
                 top + 68 + 70,
                 menu.getDataSlot(5) / (float) menu.getDataSlot(7));
-        if (screen.showInventory()) {
-            guiGraphics.fillGradient(0, 0, screen.width, screen.height, -1072689136, -804253680);
-            guiGraphics.blit(
-                    RenderPipelines.GUI_TEXTURED, INVENTORY, x, y, 0, 0, WIDTH, HEIGHT, WIDTH, 199);
-        }
-        // The labels come after the inventory dim and overlay: on 1.20.1 depth kept them in front
-        // of
-        // both (P76). Nothing drawn earlier in this tab overlaps them.
         guiGraphics.centeredText(
                 screen.getFont(), Component.literal("Water"), left + 58, top + 58, 0xFFFFFFFF);
         guiGraphics.centeredText(
@@ -170,6 +160,8 @@ final class LegacySynthesisPage implements SequencerPage {
                 0xFFFFFFFF);
         guiGraphics.centeredText(
                 screen.getFont(), Component.literal("Sugar"), left + 58, top + 58 + 70, 0xFFFFFFFF);
+        // Last, so the dim covers the whole page.
+        screen.extractSlotPopup(guiGraphics);
     }
 
     private void renderSynthIngredientBar(
