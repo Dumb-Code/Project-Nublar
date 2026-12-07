@@ -1,0 +1,98 @@
+"""Start a Codex run on a named model and effort, and prove it started on them.
+
+    python tools/codex-launch/codex_launch.py --model gpt-6.1-terra --effort high \
+        --name verify_video --prompt-file prompt.txt [--resume <session id>] [--search] [--network]
+
+The model and the effort are required, also for a resume: `codex exec resume` takes the
+config default model, not the model the session began on. After the start the script
+reads the `model:` and `reasoning effort:` lines that Codex prints at the top of its log.
+It also checks that the whole prompt arrived (the last prompt line shows in the log).
+If any of these is wrong, it kills the run, deletes its output and starts it
+again once with the same flags. If the second start is wrong too, it exits with code 2.
+On success it prints the session id and the log path, leaves Codex running and exits 0.
+
+Log: <log dir>/<name>.log   Final message: <log dir>/<name>.last.md
+"""
+import argparse, os, pathlib, re, subprocess, sys, time
+
+def start(a, log, last):
+    cmd = ["codex"]
+    if a.search:
+        cmd.append("--search")
+    cmd += ["exec"]
+    if a.resume:
+        cmd += ["resume", a.resume]
+    cmd += ["-m", a.model, "-c", f'model_reasoning_effort="{a.effort}"']
+    if a.network:
+        cmd += ["-c", "sandbox_workspace_write.network_access=true"]
+    cmd += ["-o", str(last), "-"]          # "-" = read the prompt from stdin: a multi-line prompt as an
+                                           # argument is cut at its first line break by the Windows shell
+    env = dict(os.environ)
+    tmp = pathlib.Path.home() / ".cache" / "codex-tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    env["TEMP"] = env["TMP"] = str(tmp)
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT,
+                            stdin=open(a.prompt_file, "rb"), env=env, shell=(os.name == "nt"), creationflags=flags)
+
+def prompt_arrived(a, log, wait_s=30):
+    """True when the last line of the prompt shows in the log's echo of the user message."""
+    lines = [l.strip() for l in pathlib.Path(a.prompt_file).read_text(encoding="utf-8").splitlines() if l.strip()]
+    end = time.time() + wait_s
+    while lines and time.time() < end:
+        if lines[-1][:60] in log.read_text(encoding="utf-8", errors="replace"):
+            return True
+        time.sleep(1)
+    return not lines
+
+def header(log, wait_s=60):
+    """Return (model, effort, session id) from the log header, or Nones after wait_s."""
+    end = time.time() + wait_s
+    found = {}
+    while time.time() < end:
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        for key, rx in (("model", r"^model:\s*(\S+)"), ("effort", r"^reasoning effort:\s*(\S+)"),
+                        ("session", r"^session id:\s*(\S+)")):
+            m = re.search(rx, text, re.M)
+            if m:
+                found[key] = m.group(1)
+        if len(found) == 3:
+            break
+        time.sleep(1)
+    return found.get("model"), found.get("effort"), found.get("session")
+
+def kill(proc):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        proc.kill()
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True); ap.add_argument("--effort", required=True)
+    ap.add_argument("--name", required=True); ap.add_argument("--prompt-file", required=True)
+    ap.add_argument("--resume"); ap.add_argument("--search", action="store_true")
+    ap.add_argument("--network", action="store_true"); ap.add_argument("--log-dir", default=".cache/codex-launch")
+    a = ap.parse_args()
+    logs = pathlib.Path(a.log_dir); logs.mkdir(parents=True, exist_ok=True)
+    log, last = logs / f"{a.name}.log", logs / f"{a.name}.last.md"
+    for attempt in (1, 2):
+        for f in (log, last):
+            f.unlink(missing_ok=True)
+        proc = start(a, log, last)
+        model, effort, session = header(log)
+        if model == a.model and effort == a.effort and not prompt_arrived(a, log):
+            kill(proc)
+            print(f"attempt {attempt}: the prompt did not arrive whole; run killed", file=sys.stderr)
+            continue
+        if model == a.model and effort == a.effort:
+            print(f"started on {model}, effort {effort}; session id {session}; log {log}")
+            return 0
+        kill(proc)
+        print(f"attempt {attempt}: asked {a.model}/{a.effort}, got {model}/{effort}; run killed", file=sys.stderr)
+    for f in (log, last):
+        f.unlink(missing_ok=True)
+    return 2
+
+if __name__ == "__main__":
+    sys.exit(main())

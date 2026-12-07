@@ -10,6 +10,9 @@ Use superpowers:subagent-driven-development. These rules add to it. The lead's s
 ## Controller session
 - The controller is the session that runs the package. It runs on Opus. Fable is the scarce pool, and the controller reads its whole history again on every step.
 - First step, before any other read: if this session is not on Opus, do not run or plan the package here. Start a fresh session with `start_session` (`initiation` "user_asked", `model` `claude-opus-5-5`, `effort` `high`). Its title names the package and the action. Its brief holds the lead's words, the package name and the path of this file. Then stop, with one line that links the new session.
+- Before that `start_session`: read this session's own effort (`get_session` "self"). The app gives a new session an effort only at or below the starter's own. It drops a higher one with no error, and the new session then runs on medium (seen 2026-12-03 and 2026-12-04). If the own effort is below `high`, first call `set_session_effort` ("self", `high`), then start the session.
+- After that `start_session`: read the new session's effort with `get_session`. If it is not `high`: call `stop_session` at once, then `set_session_effort` (`high`), then send the brief again with `send_message`. No turn of a controller runs below `high`.
+- The controller works inside the package worktree, and the app must know that it does. The app refuses every write into a worktree under `.claude/worktrees/` that the session has not entered, for the controller and for its subagents (seen 2026-12-04 on F1.4). A worktree made with `git worktree add` alone does not count. Before the first dispatch: enter the package worktree with `EnterWorktree`. Subagents then start inside it. Never tell a subagent to switch worktrees: it has no tool for that.
 - A session cannot change its own model. Never ask the lead to pick one.
 - If no tool can start a session, run the package here and name that in the decisions list.
 - One package for each controller session. The controller reads its whole history again on every step, so a long session costs more on each step.
@@ -43,7 +46,10 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - First review of a task: the task's own effort, and never below high.
 - Re-review of a fix round: medium. High when the task is tagged xhigh.
 - Docs and plan-page sync: medium. Every other Opus dispatch: high, unless a line here names another effort.
-- Codex takes its model and effort from .codex/config.toml, except where a line here names `-m` and `-c model_reasoning_effort`.
+- Codex: every run starts through the launcher, never through a bare `codex exec`: `python tools/codex-launch/codex_launch.py --model <model> --effort <effort> --name <name> --prompt-file <file>` (add `--resume <session id>` for a fix round, `--search` for web search, `--network` for network in the sandbox). Wherever this file says `codex exec` or `codex exec resume`, it means this launcher with that line's model and effort. Where a line names none: `gpt-6.2-astra`, effort high.
+  - The launcher refuses a start with no model or no effort. It reads the `model:` and `reasoning effort:` lines of the Codex log, and it kills and restarts a run that began on another model or effort. A resume needs both flags too: `codex exec resume` takes the config default, not the model the session began on (seen 2026-12-04, a Terra check resumed on Astra).
+  - It prints the session id and the log path, and exits while Codex runs. The final message is `<log dir>/<name>.last.md`.
+- A run or subagent found on the wrong model or effort is stopped and started again at once, in the same turn. Never let it finish and report it.
 - Agent playtest roles are picked by published strengths (research of 2026-11-30), not by vendor. See "Agent playtest".
 - On the first package, read /tasks once and confirm each subagent shows the effort named here.
 - Use only the Claude and ChatGPT subscriptions. Never use an API key or paid credits.
