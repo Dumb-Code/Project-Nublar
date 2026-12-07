@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.datagen.ModRecipeProvider;
 import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
+import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -54,6 +55,8 @@ public class ProjectNublarNeoForge {
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
+        GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
+                () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(

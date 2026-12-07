@@ -60,31 +60,31 @@ public class ItemInit {
     public static final DeferredSupplier<Item> DEV_FILTER =
             ITEMS.register("dev_filter", () -> new FilterItem(getItemProperties("dev_filter"), 3));
 
-    // Tank upgrades: (fluidAmount, synthFluid, synthPlant, incPlant; -1 = unlimited).
+    // Tank upgrades: (tier, synthFluid, synthPlant, incPlant; -1 = unlimited).
     public static final DeferredSupplier<Item> IRON_TANK_UPGRADE =
             ITEMS.register("iron_tank_upgrade",
-                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 1, 3000, 2000, 24, 128));
+                    () -> new TankItem(getItemProperties("iron_tank_upgrade"), 1, 2000, 24, 128));
     public static final DeferredSupplier<Item> GOLD_TANK_UPGRADE =
             ITEMS.register("gold_tank_upgrade",
-                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 2, 4000, 3000, 32, 192));
+                    () -> new TankItem(getItemProperties("gold_tank_upgrade"), 2, 3000, 32, 192));
     public static final DeferredSupplier<Item> DIAMOND_TANK_UPGRADE =
             ITEMS.register("diamond_tank_upgrade",
-                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, 8000, 4000, 40, -1));
+                    () -> new TankItem(getItemProperties("diamond_tank_upgrade"), 3, 4000, 40, -1));
 
-    // Computer chips: (maxProcessingTime, maxSynthTime, maxPrintTime) in ticks. Synthesis takes
+    // Computer chips: maxSynthTime and maxPrintTime in ticks. Synthesis takes
     // 7, 4 and 2 minutes with the iron, gold and diamond chip (D139).
     public static final DeferredSupplier<Item> IRON_COMPUTER_CHIP =
             ITEMS.register("iron_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("iron_computer_chip"), 1, 3 * 20 * 60, 7 * 20 * 60, 8 * 20 * 60));
+                    getItemProperties("iron_computer_chip"), 1, 7 * 20 * 60, 8 * 20 * 60));
     public static final DeferredSupplier<Item> GOLD_COMPUTER_CHIP =
             ITEMS.register("gold_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("gold_computer_chip"), 2, 2 * 20 * 60, 4 * 60 * 20, 6 * 20 * 60));
+                    getItemProperties("gold_computer_chip"), 2, 4 * 60 * 20, 6 * 20 * 60));
     public static final DeferredSupplier<Item> DIAMOND_COMPUTER_CHIP =
             ITEMS.register("diamond_computer_chip", () -> new ComputerChipItem(
-                    getItemProperties("diamond_computer_chip"), 3, 20 * 60, 2 * 20 * 60, 4 * 20 * 60));
+                    getItemProperties("diamond_computer_chip"), 3, 2 * 20 * 60, 4 * 20 * 60));
     public static final DeferredSupplier<Item> DEV_COMPUTER_CHIP =
             ITEMS.register("dev_computer_chip",
-                    () -> new ComputerChipItem(getItemProperties("dev_computer_chip"), 3, 10, 10, 10));
+                    () -> new ComputerChipItem(getItemProperties("dev_computer_chip"), 3, 10, 10));
 
     // Disk storage: processing time in ticks.
     public static final DeferredSupplier<Item> HARD_DRIVE =

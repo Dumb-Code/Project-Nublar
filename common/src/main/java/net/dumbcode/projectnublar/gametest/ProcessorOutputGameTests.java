@@ -10,6 +10,7 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_WATER;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -250,8 +251,21 @@ public final class ProcessorOutputGameTests {
                 .thenSucceed();
     }
 
-    /** Breaking a part in survival returns every slot and each placed part exactly once. */
+    /** Breaking any footprint cell in survival returns every slot and placed part exactly once. */
     public static void breakingAnyPartDropsEverySlotOnceAndTheParts(GameTestHelper helper) {
+        var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var brokenCells = new HashSet<BlockPos>();
+        // The north-facing fixture is two columns westward, three rows tall and two cells deep.
+        for (var cell : BlockPos.betweenClosed(MASTER, MASTER.offset(-1, 2, 1))) {
+            breakFilledMachine(helper, player, cell);
+            brokenCells.add(cell.immutable());
+        }
+        helper.assertValueEqual(brokenCells.size(), 12, "distinct cells broken in survival");
+        helper.succeed();
+    }
+
+    private static void breakFilledMachine(
+            GameTestHelper helper, ServerPlayer player, BlockPos cell) {
         var machine = ready(helper);
         machine.setItem(SLOT_WATER, new ItemStack(Items.BUCKET));
         machine.setItem(SLOT_TANK_UPGRADE, new ItemStack(ItemInit.GOLD_TANK_UPGRADE.get()));
@@ -276,8 +290,7 @@ public final class ProcessorOutputGameTests {
             expected.add(new ItemStack(BuiltInRegistries.ITEM.getValue(Constants.modLoc(part))));
         }
 
-        var player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
-        player.gameMode.destroyBlock(helper.absolutePos(MASTER.above()));
+        helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(cell)), "break " + cell);
         var drops = helper.getEntities(EntityTypes.ITEM);
         int total = 0;
         for (ItemStack stack : expected) {
@@ -288,14 +301,14 @@ public final class ProcessorOutputGameTests {
                             .filter(drop -> ItemStack.isSameItemSameComponents(stack, drop))
                             .mapToInt(ItemStack::getCount)
                             .sum();
-            helper.assertValueEqual(count, stack.getCount(), "drops of " + stack);
+            helper.assertValueEqual(count, stack.getCount(), "drops of " + stack + " at " + cell);
             total += stack.getCount();
         }
         helper.assertValueEqual(
                 drops.stream().mapToInt(entity -> entity.getItem().getCount()).sum(),
                 total,
-                "total drops including unexpected items");
-        helper.succeed();
+                "total drops including unexpected items at " + cell);
+        drops.forEach(entity -> entity.discard());
     }
 
     private static ProcessorBlockEntity ready(GameTestHelper helper) {

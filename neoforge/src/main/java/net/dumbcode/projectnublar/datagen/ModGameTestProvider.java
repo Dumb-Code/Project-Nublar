@@ -376,6 +376,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("takinganitemoutstartstherunagain", HerdGameTests.ARENA, 40,
                     environment("takinganitemoutstartstherunagain"), true),
             machineTest("breakinganypartdropseveryslotonceandtheparts", 20),
+            machineTest("processorpipewater", 20),
             machineTest("generatoronpartfillseachmachine", 200),
             machineTest("loadconditionfollowsfeatureswitch", 20),
             speciesTest("dinosaurdiesonceofthirstandhunger"),
