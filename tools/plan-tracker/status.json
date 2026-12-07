@@ -9,7 +9,7 @@
     "F1.1": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (3635d73, follow-up 9183b48); the lead played 0.0.27; 10 of 10 playtest fixes built and verified 2026-12-02; marked done by the lead 2026-12-03; fossil tuning and the NeoForge start check move to the F1.11 playtest; not pushed"},
     "F1.10": {"all": "Done", "note": "Done, merged into m1/fossil-to-egg on 2026-12-01 (d387354, post-merge 5a2feea); 20 of 20 tasks, final reviews, one fix pass and agent playtest (12 Fabric client GameTests) passed; not pushed"},
     "F1.11": {"note": "17 of 17 tasks done; verify, final reviews with one fix pass and the agent playtest (12 lines, both judges passed, golden templates) done; handed back 2026-12-04 with jars 0.0.29; waits for the lead's in-game check; not pushed"},
-    "F1.4": {"Acceptance": "In progress", "note": "In work since 2026-12-04 (the lead's go), resumed 2026-12-06, 21 of 21 tasks done; verify, final reviews and agent playtest in work; branch m1/f1.4, local only"},
+    "F1.4": {"Acceptance": "In progress", "note": "21 of 21 tasks done; verify and final reviews with one fix pass done; stopped by the lead before the agent playtest (2026-12-06); branch m1/f1.4, local only"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
