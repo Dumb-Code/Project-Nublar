@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "E": "minecraft:repeater",
+    "I": "#c:ingots/iron",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    " O ",
+    "RER",
+    "III"
+  ],
+  "result": {
+    "id": "projectnublar:sequencer_computer"
+  }
+}

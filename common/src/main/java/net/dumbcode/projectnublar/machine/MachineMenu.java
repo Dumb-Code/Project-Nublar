@@ -56,6 +56,10 @@ import org.jetbrains.annotations.Nullable;
  * open machine's own tab is always in reach while its menu is valid, because both use that test.
  * The client menu keeps the tabs that the server sent ({@link #tabs}).
  * <p>
+ * <b>Screen open.</b> On the server the menu tells its machine when it opens
+ * ({@link #sendAllDataToRemote}) and when it is removed ({@link #removed}), once each, so the
+ * machine counts the players that have its screen open ({@link MachineBlockEntity#screenOpen}).
+ * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
  * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
  * Game-thread only.
@@ -109,6 +113,11 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     private List<MachineTabsPayload.Tab> tabs = List.of();
     /** The game time of the next tab check on the server. */
     private long nextTabCheckAt;
+    /**
+     * True from the server menu's open until its {@link #removed}: the machine counts this menu
+     * among its open screens ({@link MachineBlockEntity#screenOpen}). False on the client.
+     */
+    private boolean countedOpen;
 
     /**
      * Adds the machine slots, the player inventory and the data slots.
@@ -294,7 +303,11 @@ public abstract class MachineMenu extends AbstractContainerMenu {
 
     /**
      * Sends everything to the client, the tabs included when there are any; the server calls it
-     * when the menu opens. The next tab check is {@link #TAB_CHECK_TICKS} ticks later.
+     * when the menu opens. The next tab check is {@link #TAB_CHECK_TICKS} ticks later. At the
+     * first call, the open, it tells the machine that one more player has its screen open
+     * ({@link MachineBlockEntity#screenOpen}); the game calls it again later to send everything
+     * once more (a click while the state does not match), which counts nothing. A menu that is
+     * made and never opened, as some tests make one, is never counted.
      */
     @Override
     public void sendAllDataToRemote() {
@@ -303,11 +316,32 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         if (!(this.player instanceof ServerPlayer serverPlayer) || level == null) {
             return;
         }
+        if (!this.countedOpen) {
+            this.countedOpen = true;
+            this.machine.screenOpened();
+        }
         this.nextTabCheckAt = level.getGameTime() + TAB_CHECK_TICKS;
         this.tabs = findTabs(serverPlayer);
         // A new client menu starts with no tabs, so an empty list needs no packet.
         if (!this.tabs.isEmpty()) {
             sendTabs(serverPlayer);
+        }
+    }
+
+    /**
+     * Closes the menu as vanilla does, and on the server tells the machine that one player fewer
+     * has its screen open, once for a counted menu. Every path that takes the menu from a player
+     * ends here: a close (the close packet and a switch to a linked machine's tab both call
+     * {@code ServerPlayer.doCloseContainer}), a walk out of reach or a broken machine (the
+     * player's tick closes a menu that is no longer valid), a logout and a respawn after a death
+     * (each removes the player, which closes its menu).
+     */
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (this.countedOpen) {
+            this.countedOpen = false;
+            this.machine.screenClosed();
         }
     }
 

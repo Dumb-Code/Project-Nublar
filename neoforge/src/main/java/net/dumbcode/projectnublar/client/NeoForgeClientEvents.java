@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client;
 
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
@@ -11,7 +12,9 @@ import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
+import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
 import net.dumbcode.projectnublar.client.sequencer.SequencerRenderer;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
@@ -42,6 +45,7 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
  * test tube, and the client handlers of the clientbound payloads. FML loads this class on the
  * physical client only ({@code value = Dist.CLIENT}), so it is the one place on NeoForge that
  * names client classes.
+ * It also registers the Sequencer's dye tint.
  *
  * <p>Only mod-bus events go here; client game-bus events need a class of their own.
  */
@@ -58,6 +62,18 @@ public final class NeoForgeClientEvents {
     public static void registerBlockTints(RegisterColorHandlersEvent.BlockTintSources event) {
         List<BlockTintSource> tints = List.of(new FossilTintSource());
         FossilBlocks.fossilOres().forEach(block -> event.register(tints, block));
+    }
+
+    /**
+     * Registers the Sequencer master block's tint: the dye colour of its idle block models' dye
+     * faces, read from the client's dye cache.
+     *
+     * @param event the block tint registration event
+     */
+    @SubscribeEvent
+    public static void registerSequencerDyeTint(RegisterColorHandlersEvent.BlockTintSources event) {
+        event.register(List.of(new SequencerDyeTint(SequencerDyeCache.client())),
+                BlockInit.SEQUENCER.block().get());
     }
 
     /**
@@ -133,7 +149,9 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the screen of the GameTest-only test machine's menu.
+     * Registers the screens of the Processor, of the GameTest-only test machine's menu and of the
+     * Sequencer. The Sequencer screen's package is one that no common class names (no package
+     * cycle), so the common menu screen list leaves it out.
      *
      * @param event the menu screen registration event
      */
@@ -141,6 +159,7 @@ public final class NeoForgeClientEvents {
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
         event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+        event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }
 
     /**

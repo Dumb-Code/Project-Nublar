@@ -5,6 +5,7 @@ import dev.architectury.registry.registries.DeferredSupplier;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -42,6 +43,24 @@ public class SoundInit {
     /** Signals that the Processor has lost power. */
     public static final DeferredSupplier<SoundEvent> PROCESSOR_POWER_DOWN =
             registerSoundEvents("block.processor.power_down");
+    /** The Sequencer starts to work; the server plays it ({@link SequencerSounds}). */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_START =
+            registerSoundEvents(SequencerSounds.START_ID.getPath());
+    /** The Sequencer's loop while it works; the client plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_WORKING =
+            registerSoundEvents(SequencerSounds.WORKING_ID.getPath());
+    /** A Sequencer run ends with a result; the server plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_FINISHED =
+            registerSoundEvents(SequencerSounds.FINISHED_ID.getPath());
+    /** The Sequencer loses its power; the server plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_POWER_DOWN =
+            registerSoundEvents(SequencerSounds.POWER_DOWN_ID.getPath());
+    /** The Sequencer's door swings open; the server plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_DOOR_OPEN =
+            registerSoundEvents(SequencerSounds.DOOR_OPEN_ID.getPath());
+    /** The Sequencer's door swings shut; the server plays it. */
+    public static final DeferredSupplier<SoundEvent> SEQUENCER_DOOR_CLOSE =
+            registerSoundEvents(SequencerSounds.DOOR_CLOSE_ID.getPath());
 
 
     public static void loadClass() {

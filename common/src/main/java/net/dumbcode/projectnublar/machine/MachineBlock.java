@@ -51,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  * A use on the master cell, or on any part cell, goes to the master: a part item of this machine
  * places its part; on an unfinished machine any other use shows "Add the &lt;part&gt; first" above
  * the hotbar and opens nothing; on a finished machine an upgrade item that an upgrade slot takes
- * goes in ({@code MachineBlockEntity.installUpgrade}), and any other use opens the machine's menu
+ * goes in ({@code MachineBlockEntity.installUpgrade}), a stack that the machine's own hook takes
+ * is used ({@code MachineBlockEntity.useHeldItem}), and any other use opens the machine's menu
  * ({@link MachineMenu}).
  * <p>
  * Removing any cell removes the whole machine once: the master's slots drop in its block entity's
@@ -228,8 +229,9 @@ public class MachineBlock extends BaseEntityBlock {
      * that can go on now ({@link MachineAssembly#canPlace}), so the off hand gets its turn; any
      * other use shows the first missing part above the hotbar and ends the use (D461). On a
      * finished machine an upgrade that an upgrade slot takes goes in, the slot's old upgrade goes
-     * back to the player, and the use ends; any other stack asks for the empty-hand use, which
-     * opens the menu.
+     * back to the player, and the use ends; else a stack that the machine's own hook takes
+     * ({@code MachineBlockEntity.useHeldItem}) ends the use; any other stack asks for the
+     * empty-hand use, which opens the menu.
      *
      * @param hand        the hand that uses its stack
      * @param masterState the master's block state
@@ -238,8 +240,8 @@ public class MachineBlock extends BaseEntityBlock {
      * @param player      the player
      * @return {@code PASS} for a part item of this machine that is the base or not placed yet, or
      *         for the main hand with a part that can go on now in the off hand; {@code SUCCESS} on
-     *         an unfinished machine and for an upgrade that goes in; else
-     *         {@code TRY_WITH_EMPTY_HAND}
+     *         an unfinished machine, for an upgrade that goes in and for a stack that the machine's
+     *         hook takes; else {@code TRY_WITH_EMPTY_HAND}
      */
     InteractionResult useOnMaster(InteractionHand hand, BlockState masterState, Level level,
             BlockPos masterPos, Player player) {
@@ -251,7 +253,7 @@ public class MachineBlock extends BaseEntityBlock {
         }
         if (isAssembled(masterState)) {
             return level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine
-                    && machine.installUpgrade(player, hand)
+                    && (machine.installUpgrade(player, hand) || machine.useHeldItem(player, hand))
                     ? InteractionResult.SUCCESS
                     : InteractionResult.TRY_WITH_EMPTY_HAND;
         }

@@ -348,15 +348,18 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             ItemStack stack = getItem(SLOT_INPUT);
             ProcessorInput input = ProcessorInput.matching(stack);
             if (input == null || !canRun(input) || level == null) {
+                endWithoutResult();
                 return;
             }
             DNAData sample = input.extract(stack, level.getRandom());
             if (sample == null) {
+                endWithoutResult();
                 return;
             }
             ItemStack tube = filteredTube(sample);
             int slot = outputSlot(tube, -1);
             if (slot < 0) {
+                endWithoutResult();
                 return;
             }
             int[] weights = new int[ByproductTable.COUNT];
@@ -366,6 +369,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             int pick = ByproductTable.pick(weights, level.getRandom().nextDouble());
             int byproductSlot = pick < 0 ? -1 : outputSlot(byproducts.get(pick), slot);
             if (pick >= 0 && byproductSlot < 0) {
+                endWithoutResult();
                 return;
             }
             removeItem(SLOT_INPUT, 1);

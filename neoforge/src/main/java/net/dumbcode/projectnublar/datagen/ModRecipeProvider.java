@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.datagen;
 
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.recipe.UnincubatedEggRecipeBuilder;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -40,6 +42,7 @@ public class ModRecipeProvider extends RecipeProvider {
         this.addMachineUpgrades();
         this.addPowerBlocks();
         this.addProcessorItems();
+        this.addSequencerRows();
     }
 
     private void addMachineUpgrades() {
@@ -206,6 +209,67 @@ public class ModRecipeProvider extends RecipeProvider {
                 .pattern("L")
                 .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
                 .unlockedBy("has_glass", this.has(Tags.Items.GLASS_BLOCKS_COLORLESS))
+                .save(this.output);
+    }
+
+    private void addSequencerRows() {
+        MachineRegistration<?> sequencer = BlockInit.SEQUENCER;
+        this.shaped(RecipeCategory.MISC, sequencer.partItems().get(SequencerMachine.BASE).get())
+                .pattern("IRI")
+                .pattern("CCC")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, sequencer.partItems().get(SequencerMachine.DOOR).get())
+                .pattern("ITI")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('T', Items.IRON_TRAPDOOR)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, sequencer.partItems().get(SequencerMachine.COMPUTER).get())
+                .pattern(" O ")
+                .pattern("RER")
+                .pattern("III")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('E', Items.REPEATER)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, sequencer.partItems().get(SequencerMachine.MONITOR).get())
+                .pattern("CCC")
+                .pattern("CQC")
+                .pattern("IRI")
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('Q', Tags.Items.GLASS_PANES_COLORLESS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.HARD_DRIVE.get())
+                .pattern("III")
+                .pattern("RCR")
+                .pattern("III")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.SSD.get())
+                .pattern("ORO")
+                .pattern("RAR")
+                .pattern("ORO")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .define('A', Tags.Items.GEMS_QUARTZ)
+                .unlockedBy("has_quartz", this.has(Tags.Items.GEMS_QUARTZ))
                 .save(this.output);
     }
 

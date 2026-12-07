@@ -1,0 +1,107 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.List;
+import net.dumbcode.projectnublar.gui.motion.Easing;
+import net.dumbcode.projectnublar.gui.widget.EmptySlotIcon;
+import net.dumbcode.projectnublar.gui.widget.EventMessage;
+import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
+import net.dumbcode.projectnublar.gui.widget.SlotPopup;
+import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+/**
+ * What the Sequencer passes to the shared screen widgets (D513): its sprites, its navy palette and
+ * its times, from the approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}.
+ */
+final class SequencerWidgetLooks {
+    private static final int TEXT_COLOUR = 0xFFFFFFFF;
+
+    /** The amber of the input needed next ({@code P.warn}). */
+    private static final int NEXT_COLOUR = 0xFFF0B43C;
+
+    /** The dark plate of a chip ({@code P.dark}, rgba(11, 26, 40, 0.88)). */
+    private static final int CHIP_PLATE = 0xE00B1A28;
+
+    /** How many run icons a second the chip shows ({@code morph}). */
+    private static final int RUN_ICONS_PER_SECOND = 7;
+
+    /** The chip of an input needed next or a fault: amber at 20 %, with the "!". */
+    static final StatusChip.Look CHIP_NEXT =
+            new StatusChip.Look(
+                    chipFrame(0x33F0B43C),
+                    StatusChip.IconSteps.still(SequencerSprites.CHIP_ALERT),
+                    TEXT_COLOUR,
+                    false);
+
+    /** The chip of a run: cyan ({@code P.hi}) at 20 %, with the three run shapes in turn. */
+    static final StatusChip.Look CHIP_RUN =
+            new StatusChip.Look(
+                    chipFrame(0x335FD3F3),
+                    new StatusChip.IconSteps(
+                            List.of(
+                                    SequencerSprites.RUN_CIRCLE,
+                                    SequencerSprites.RUN_DIAMOND,
+                                    SequencerSprites.RUN_CIRCLE,
+                                    SequencerSprites.RUN_SQUARE),
+                            RUN_ICONS_PER_SECOND),
+                    TEXT_COLOUR,
+                    false);
+
+    /** The chip of a finished run: green ({@code P.ok}) at 20 %, with the tick and a bold text. */
+    static final StatusChip.Look CHIP_DONE =
+            new StatusChip.Look(
+                    chipFrame(0x336EE36E),
+                    StatusChip.IconSteps.still(SequencerSprites.CHIP_TICK),
+                    TEXT_COLOUR,
+                    true);
+
+    /** The glow of a 21 px slot box: the sprite is the peak frame with 12 px of halo room. */
+    static final NextInputGlow.Look SLOT_GLOW =
+            new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 12, NextInputGlow.PEAK_OPACITY);
+
+    /**
+     * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message is
+     * uncovered in its place in 0.25 s, and shows for 2.4 s in all.
+     */
+    static final EventMessage.Look MESSAGE =
+            new EventMessage.Look(
+                    new EventMessage.FrameInsets(8, 8, 8, 12),
+                    TEXT_COLOUR,
+                    new EventMessage.Uncover(0.25, Easing.MESSAGE_STAY_SECONDS, 0.25));
+
+    /** The slot pop-up; the dim is rgba(4, 10, 16, 0.55). */
+    static final SlotPopup.Look POPUP =
+            new SlotPopup.Look(
+                    SequencerSprites.SLOT_DIALOG,
+                    SequencerSprites.POPUP_OUTLINE,
+                    SequencerSprites.SLOT_WELL,
+                    TEXT_COLOUR,
+                    0x8C040A10);
+
+    /** The place of a slot's label: centred, 21 px below the top of the item ("Disc"). */
+    private static final int LABEL_MIDDLE = EmptySlotIcon.SIZE / 2;
+
+    private static final int LABEL_TOP = 21;
+
+    private SequencerWidgetLooks() {
+        throw new AssertionError("no instances");
+    }
+
+    private static StatusChip.Frame chipFrame(int stateColour) {
+        return new StatusChip.MaskFrame(SequencerSprites.CHIP_FRAME, CHIP_PLATE, stateColour);
+    }
+
+    /**
+     * Makes the faint icon of an empty slot, with an amber label under it.
+     *
+     * @param sprite the icon sprite, at full alpha
+     * @param label the label that shows while the slot is needed next, such as "Drive"
+     */
+    static EmptySlotIcon slotIcon(Identifier sprite, Component label) {
+        return new EmptySlotIcon(
+                sprite,
+                EmptySlotIcon.Shade.BY_CONTRAST,
+                new EmptySlotIcon.Label(label, NEXT_COLOUR, LABEL_MIDDLE, LABEL_TOP, true));
+    }
+}

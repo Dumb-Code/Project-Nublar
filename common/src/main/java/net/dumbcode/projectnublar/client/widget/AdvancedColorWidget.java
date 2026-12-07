@@ -8,11 +8,11 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.gui.widget.DinoColorPickerWidget;
 import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ParentWidget;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.network.chat.Component;
 
@@ -20,7 +20,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class AdvancedColorWidget extends ParentWidget<SequencerScreen> implements GeneHolder{
+public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implements GeneHolder{
+
+    /** The Edit page that this editor changes. */
+    private final GeneEditHost host;
 
     FilteredSelectionWidget<String, FilteredSelectionWidget.SelectionEntry<String>> colorWidget;
     private int currentLayer = 0;
@@ -28,8 +31,20 @@ public class AdvancedColorWidget extends ParentWidget<SequencerScreen> implement
     private DinoColorPickerWidget<AdvancedColorWidget> colorWheelWidget;
 
 
-    public AdvancedColorWidget(SequencerScreen parent, int pX, int pY, int pWidth, int pHeight, Component pMessage, List<String> entries) {
-        super(parent, pX, pY, pWidth, pHeight, pMessage);
+    /**
+     * Makes the colour editor of the Advanced view.
+     *
+     * @param host the Edit page whose data the editor changes
+     * @param pX the left edge
+     * @param pY the top edge
+     * @param pWidth the width
+     * @param pHeight the height
+     * @param pMessage the narration message
+     * @param entries the colour layers after "base"
+     */
+    public AdvancedColorWidget(GeneEditHost host,int pX, int pY, int pWidth, int pHeight, Component pMessage, List<String> entries) {
+        super(null, pX, pY, pWidth, pHeight, pMessage);
+        this.host = host;
         List<String> blah = new ArrayList<>(List.of("base"));
         blah.addAll(entries);
         this.entries = blah;
@@ -43,12 +58,12 @@ public class AdvancedColorWidget extends ParentWidget<SequencerScreen> implement
     public void init(boolean rebuild) {
         this.colorWidget = new FilteredSelectionWidget<>(this.getX(), this.getY(), this.getWidth(), Component.empty(), (selection) -> {
             currentLayer = entries.indexOf(selection);
-            colorWheelWidget.setFromRBG(parent.dinoData.getLayerColors().get(currentLayer));
-            this.parent.sendUpdate(parent.dinoData);
+            colorWheelWidget.setFromRBG(host.dinoData().getLayerColors().get(currentLayer));
+            this.host.sendUpdate(host.dinoData());
         });
         colorWheelWidget = new DinoColorPickerWidget<>(this,this.getX(), this.getY() + 20, 80, 80, Component.empty(), (color) -> {
-            parent.dinoData.getLayerColors().set(currentLayer, color);
-            this.parent.sendUpdate(parent.dinoData);
+            host.dinoData().getLayerColors().set(currentLayer, color);
+            this.host.sendUpdate(host.dinoData());
 
         });
         this.addRenderableWidget(colorWidget);

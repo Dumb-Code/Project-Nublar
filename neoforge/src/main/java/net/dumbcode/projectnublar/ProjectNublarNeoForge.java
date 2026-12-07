@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
@@ -94,6 +95,7 @@ public class ProjectNublarNeoForge {
         event.createProvider(ModFossilOverlayProvider::new);
         event.createProvider(ModLangProvider::new);
         event.createProvider(GeneDataProvider::new);
+        event.createProvider(AnimalCardProvider::new);
         event.createProvider(ModGameTestProvider::new);
     }
 }

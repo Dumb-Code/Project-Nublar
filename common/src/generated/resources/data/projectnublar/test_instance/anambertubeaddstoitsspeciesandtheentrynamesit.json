@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:anambertubeaddstoitsspeciesandtheentrynamesit",
+  "max_ticks": 160,
+  "structure": "projectnublar:herd_arena"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#c:gems/quartz",
+    "O": "#c:ingots/gold",
+    "R": "#c:dusts/redstone"
+  },
+  "pattern": [
+    "ORO",
+    "RAR",
+    "ORO"
+  ],
+  "result": {
+    "id": "projectnublar:ssd"
+  }
+}

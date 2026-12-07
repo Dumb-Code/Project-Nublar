@@ -40,6 +40,7 @@ class SequencerSpriteFilesTest {
                     "slot_drive",
                     "slot_sample",
                     "slot_leftover",
+                    "slot_well",
                     "glow_slot",
                     "chip_alert",
                     "chip_tick",
@@ -53,6 +54,7 @@ class SequencerSpriteFilesTest {
                     "run_circle",
                     "run_diamond",
                     "tab_selected",
+                    "tab_hover",
                     "marker_line",
                     "row_hover",
                     "row_bar_fill",
@@ -116,6 +118,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("slot_drive", 16, 16),
                     new SpriteSize("slot_sample", 16, 16),
                     new SpriteSize("slot_leftover", 16, 16),
+                    new SpriteSize("slot_well", 18, 18),
                     new SpriteSize("glow_slot", 45, 45),
                     new SpriteSize("glow_button", 112, 40),
                     new SpriteSize("glow_panel", 133, 124),
@@ -140,6 +143,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("message_accent_isolated", 2, 8),
                     new SpriteSize("helix_read_head", 15, 33),
                     new SpriteSize("tab_selected", 79, 10),
+                    new SpriteSize("tab_hover", 79, 10),
                     new SpriteSize("marker_line", ANY, 2),
                     new SpriteSize("row_hover", ANY, 15),
                     new SpriteSize("row_selected", ANY, 15),
@@ -162,7 +166,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(58, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

@@ -42,8 +42,11 @@ public enum Easing {
     /** The narrow-window card slides 12 px in from the right. */
     public static final double NARROW_CARD_SECONDS = 0.22;
 
-    /** How long an event message stays on the screen. */
-    public static final double MESSAGE_STAY_SECONDS = 2.0;
+    /**
+     * How long an event message stays between its motion in and its motion out. The approved
+     * mock-ups show a message for 2.4 s in all.
+     */
+    public static final double MESSAGE_STAY_SECONDS = 1.9;
 
     /** One pulse of the glow on the input needed next (L3). */
     public static final double GLOW_PULSE_SECONDS = 2.0;

@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
@@ -130,9 +131,28 @@ public class ModLangProvider extends LanguageProvider {
         add("task.projectnublar.processor.extract", "Extract DNA");
         add("gui.projectnublar.processor.water", "%smB / %smB");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
+        add("diet.projectnublar.carnivore", "Carnivore");
+        add("diet.projectnublar.herbivore", "Herbivore");
+        add("diet.projectnublar.omnivore", "Omnivore");
+        add("period.projectnublar.modern", "Modern");
+        add("period.projectnublar.cretaceous", "Cretaceous");
+        add("period.projectnublar.jurassic", "Jurassic");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");
         add("gui_tab." + Constants.MODID + ".edit", "Edit");
         add("gui_tab." + Constants.MODID + ".synthesis", "Synthesis");
+        String sequencerGui = "gui." + Constants.MODID + ".sequencer.";
+        add(sequencerGui + "popup.drive", "Insert Hard Drive");
+        add(sequencerGui + "popup.sample", "Insert Genetic Material");
+        add(sequencerGui + "popup.leftover", "Collect Leftover Item");
+        add(sequencerGui + "slot.drive", "Drive");
+        add(sequencerGui + "slot.sample", "DNA in");
+        add(sequencerGui + "slot.leftover", "Leftover");
+        add(sequencerGui + "chip.drive", "Insert a drive");
+        add(sequencerGui + "chip.sample", "Insert a sample");
+        add(sequencerGui + "chip.leftover", "Collect the leftover item");
+        add(sequencerGui + "chip.sequencing", "Sequencing %s%%");
+        add(sequencerGui + "chip.done", "Done");
+        add(sequencerGui + "message.dna", "+%s%% %s DNA");
         add("item."+Constants.MODID+".test_tube2","%s Test Tube");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");
@@ -328,5 +348,11 @@ public class ModLangProvider extends LanguageProvider {
         add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
         add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");
         add("subtitles.projectnublar.block.processor.power_down", "Fossil Processor powers down");
+        add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
+        add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
+        add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");
+        add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
+        add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
+        add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");
     }
 }

@@ -3,8 +3,8 @@ package net.dumbcode.projectnublar.client;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
+import net.dumbcode.projectnublar.client.widget.GeneEditHost;
 import net.dumbcode.projectnublar.client.widget.GeneHolder;
 import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -27,7 +27,7 @@ import java.util.function.BiFunction;
  */
 public class CommonClientClass {
 
-    private static final Map<Genes.Gene,  BiFunction<SequencerScreen, DinoData, GeneHolder>> GENE_WIDGET = new HashMap<>();
+    private static final Map<Genes.Gene,  BiFunction<GeneEditHost, DinoData, GeneHolder>> GENE_WIDGET = new HashMap<>();
     private static final Map<EntityType<?>, List<DinoLayer>> LAYER_REGISTRY = new HashMap<>();
     /**
      * Layer lists for male animals of species whose male art is a different set of layers from the female art.
@@ -35,7 +35,7 @@ public class CommonClientClass {
      */
     private static final Map<EntityType<?>, List<DinoLayer>> MALE_LAYER_REGISTRY = new HashMap<>();
 
-    public static  BiFunction<SequencerScreen, DinoData,GeneHolder> getGeneWidget(Genes.Gene gene) {
+    public static  BiFunction<GeneEditHost, DinoData,GeneHolder> getGeneWidget(Genes.Gene gene) {
         for(Genes.Gene g : GENE_WIDGET.keySet()) {
             if(g.equals(gene)) {
                 return GENE_WIDGET.get(g);
@@ -251,7 +251,7 @@ public class CommonClientClass {
                 (slider, value) -> dinoData.setGeneValue(gene, value)));
     }
 
-    private static void registerGeneWidget(Genes.Gene gene, BiFunction<SequencerScreen, DinoData,GeneHolder> widget) {
+    private static void registerGeneWidget(Genes.Gene gene, BiFunction<GeneEditHost, DinoData,GeneHolder> widget) {
         GENE_WIDGET.put(gene, widget);
     }
 

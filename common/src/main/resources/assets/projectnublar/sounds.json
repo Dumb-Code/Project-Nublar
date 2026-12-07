@@ -140,5 +140,51 @@
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.processor.power_down",
     "sounds": ["projectnublar:block/processor/power_down"]
+  },
+
+  "block.sequencer.start":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.start",
+    "sounds": []
+  },
+
+  "block.sequencer.working":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.working",
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/working" }
+    ]
+  },
+
+  "block.sequencer.finished":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.finished",
+    "sounds": []
+  },
+
+  "block.sequencer.power_down":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.power_down",
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/power_down" }
+    ]
+  },
+
+  "block.sequencer.door_open":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.door_open",
+    "sounds": []
+  },
+
+  "block.sequencer.door_close":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.door_close",
+    "sounds": []
   }
 }

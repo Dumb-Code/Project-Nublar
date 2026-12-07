@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.block.entity;
 
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -12,15 +13,19 @@ import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.MachineSounds;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.registry.TagInit;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -167,6 +172,37 @@ public final class SequencerMachine {
     public static final UpgradeSlot TANK_SLOT =
             new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
 
+    // The six sounds (lead decision L7). Each is its own supplier, so the Sequencer counts them
+    // apart by identity (SequencerBlockEntity.soundsPlayed). A supplier reads its event only when
+    // it plays, after registration, so this class loads no registry.
+
+    /** The sound of the start of work. */
+    public static final Supplier<SoundEvent> START_SOUND = () -> SoundInit.SEQUENCER_START.get();
+
+    /** The loop that plays on the client while the Sequencer works. */
+    public static final Supplier<SoundEvent> WORKING_SOUND =
+            () -> SoundInit.SEQUENCER_WORKING.get();
+
+    /** The sound of a run that ends with a result. */
+    public static final Supplier<SoundEvent> FINISHED_SOUND =
+            () -> SoundInit.SEQUENCER_FINISHED.get();
+
+    /** The sound of the loss of power. */
+    public static final Supplier<SoundEvent> POWER_DOWN_SOUND =
+            () -> SoundInit.SEQUENCER_POWER_DOWN.get();
+
+    /** The sound of the door that swings open, when the first player opens the screen. */
+    public static final Supplier<SoundEvent> DOOR_OPEN_SOUND =
+            () -> SoundInit.SEQUENCER_DOOR_OPEN.get();
+
+    /** The sound of the door that swings shut, when the last player closes the screen. */
+    public static final Supplier<SoundEvent> DOOR_CLOSE_SOUND =
+            () -> SoundInit.SEQUENCER_DOOR_CLOSE.get();
+
+    /** The work sounds that the framework plays: start, the working loop, finished, power-down. */
+    public static final MachineSounds SOUNDS =
+            new MachineSounds(START_SOUND, WORKING_SOUND, FINISHED_SOUND, POWER_DOWN_SOUND);
+
     /**
      * The slot layout. The upgrade entries repeat their upgrade slot's kind test, so a slot takes
      * only its own kind of upgrade. The ingredient slots take what the intake uses: water buckets
@@ -229,6 +265,7 @@ public final class SequencerMachine {
                             (1 << MachineIssue.NO_POWER.bit())
                                     | (1 << MachineIssue.NO_INPUT.bit())
                                     | (1 << MachineIssue.OUTPUT_FULL.bit()))
+                    .sounds(SOUNDS)
                     .tasks(2)
                     .rig(SequencerMachine::rig)
                     .bestUpgrades(
@@ -243,14 +280,14 @@ public final class SequencerMachine {
 
     /**
      * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
-     * with sample data.
+     * with DNA data. A synthesized tube or an embryo syringe has no DNA data and is not one.
      *
      * @param stack the stack to test
      * @return true for a sample
      */
     public static boolean isSample(ItemStack stack) {
         return (stack.getItem() instanceof TestTubeItem || stack.getItem() instanceof SyringeItem)
-                && DNADataItem.hasSampleData(stack);
+                && stack.has(DataComponentInit.DNA_DATA.get());
     }
 
     /**

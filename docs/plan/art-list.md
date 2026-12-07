@@ -115,24 +115,24 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 8 | 5 | 0 | 0 | 7 | 3 | 0 |
-| Sequencer | 8 | 4 | 1 | 0 | 23 | 1 | 0 |
+| Sequencer | 8 | 8 | 0 | 0 | 20 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
-| Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
+| Lab power | 0 | 4 | 0 | 0 | 8 | 0 | 0 |
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **253** | **43** | **170** | **73** | **465** | **42** | **1** |
+| **Total (without guns)** | **252** | **51** | **167** | **72** | **462** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1046 (guns not included).
-- **Work left:** 751 rows (465 to make, 73 to export or convert, 170 to import, 43 to check in game), plus 42 shared files for the artist to confirm.
-- **Done:** 253.
+- **Work left:** 752 rows (462 to make, 72 to export or convert, 167 to import, 51 to check in game), plus 42 shared files for the artist to confirm.
+- **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -1768,7 +1768,7 @@ Chip look per chip tier:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
-| Dye mask (black parts take the dye colour) | Dye changes the colour | Missing | F1.4 | None. Every black section takes the dye. The mask follows the black sections of the current texture |
+| Dye mask (black parts take the dye colour) | Dye changes the colour | To check in game | F1.4 | Agent makes it (L5 default): every black section takes the dye; the mask follows the black sections of the current texture. In the mod (F1.4 Task 9, 2026-12-04): sequencer_dye_mask.png from tools/machine-looks/sequencer_looks.py |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
 | Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary` |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
@@ -1787,8 +1787,8 @@ Chip look per chip tier:
 | Start | Sequencing or synthesis begins | Missing | F1.4 | None |
 | Done | Sample or synthesis finished | Missing | F1.4 | None |
 | Door open and close | Door swings with the screen | Missing | F1.4 | None |
-| Working loop | Sequencing and synthesis run | Ready to import | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound) |
-| Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
+| Working loop | Sequencing and synthesis run | To check in game | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/working.ogg |
+| Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/power_down.ogg |
 
 ### Sprites
 

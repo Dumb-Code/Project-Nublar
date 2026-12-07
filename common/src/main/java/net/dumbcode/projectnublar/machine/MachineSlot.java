@@ -72,6 +72,17 @@ public final class MachineSlot extends Slot {
     }
 
     /**
+     * Returns the vanilla limit for the item, cut to the container's limit for that item
+     * ({@code Container.getMaxStackSize(ItemStack)}), so a click or a shift-click keeps a machine's
+     * own per-item limit, such as the Sequencer's one drive. A machine that keeps the container's
+     * default gets the vanilla limit.
+     */
+    @Override
+    public int getMaxStackSize(ItemStack stack) {
+        return Math.min(super.getMaxStackSize(stack), this.container.getMaxStackSize(stack));
+    }
+
+    /**
      * Returns the entry's insert rule ({@link SlotEntry#canInsert}): false for an extract-only
      * role (output, result); else the entry's item test. It reads only the entry, not the
      * definition's upgrade slots, so the entry of an upgrade slot must repeat the upgrade kind

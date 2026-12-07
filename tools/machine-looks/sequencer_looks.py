@@ -1,4 +1,4 @@
-"""Make the Sequencer's glow mask and dark texture from one pixel map (D474, D483).
+"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, F1.4 lead decision L5).
 
 Usage, from the repository root:
     python tools/machine-looks/sequencer_looks.py
@@ -8,8 +8,11 @@ Inputs:
     tools/machine-looks/sequencer_lit_map.png                                     (the one map)
 
 Outputs, next to the texture:
-    sequencer_glow.png  the powered look: the map's pixels in their real colour, all else transparent
-    sequencer_dark.png  the no-power look: the texture darker, the map's pixels off
+    sequencer_glow.png      the powered look: the map's pixels in their real colour, all else
+                            transparent
+    sequencer_dark.png      the no-power look: the texture darker, the map's pixels off
+    sequencer_dye_mask.png  the parts that take a dye: each black pixel of the texture as a light
+                            grey that keeps its shading, all else transparent
 
 The map is 128 x 128. An opaque pixel is a light: the monitor face, the control marks on the
 computer, the rack indicators, the four indicator cubes, the cyan strip lamp and the tube liquid
@@ -19,6 +22,13 @@ the yellow labels are not in the map (style guide 12).
 
 Every colour of the dark texture is a colour of the texture itself, so no new colour family comes
 in, and nothing is redrawn. The two factors below are guesses until the lead checks them in game.
+
+The dye mask takes every opaque pixel that is black: its brightest channel is at most BLACK_LIMIT
+(a guess until the lead's check in game), and it is not a light of the map, because a lamp or a
+screen is not paint. The game multiplies the mask by the dye colour, as a sheep's white wool, so
+the mask is light: the brightest black pixel becomes white, and each other black pixel is as much
+darker as it is in the texture. So the dyed part keeps the shading steps of the artist's black
+parts, and its range (about 190 to 255) is the range of vanilla's sheep wool (212 to 255).
 """
 
 from pathlib import Path
@@ -32,6 +42,7 @@ MAP = Path(__file__).resolve().parent / "sequencer_lit_map.png"
 
 BODY = 0.78     # guess: the housing with no power, times its source colour
 LAMP_OFF = 0.28  # guess: an unlit lamp, times the brightest channel of its lit colour
+BLACK_LIMIT = 100  # guess: a pixel is black when its brightest channel is at most this
 SCREEN = (0, 255, 255)
 
 # The two darkest casing blues snap to one swatch at BODY. The darker one takes the dark slate
@@ -122,6 +133,26 @@ def make(texture, lit_map):
     return glow, dark
 
 
+def dye_mask(texture, lit_map):
+    """The dye mask: each black pixel that is not a light as a grey, all else transparent.
+
+    The grey is 255 less the pixel's brightness gap to the brightest black pixel, so the steps
+    between the black shades stay as the artist drew them.
+    """
+    rgb = texture[:, :, :3].astype(int)
+    black = (texture[:, :, 3] > 0) & (rgb.max(axis=2) <= BLACK_LIMIT) & (lit_map[:, :, 3] == 0)
+    if not black.any():
+        raise SystemExit("the texture has no black pixel")
+    brightness = luma(rgb)
+    grey = np.rint(255 - (brightness[black].max() - brightness[black])).astype(np.uint8)
+    mask = np.zeros_like(texture)
+    mask[black, 0] = grey
+    mask[black, 1] = grey
+    mask[black, 2] = grey
+    mask[black, 3] = 255
+    return mask
+
+
 def main():
     with Image.open(BLOCK / "sequencer.png") as png:
         texture = np.array(png.convert("RGBA"))
@@ -131,10 +162,13 @@ def main():
         raise SystemExit(f"map {lit_map.shape} does not match texture {texture.shape}")
 
     glow, dark = make(texture, lit_map)
+    dye = dye_mask(texture, lit_map)
     Image.fromarray(glow).save(BLOCK / "sequencer_glow.png")
     Image.fromarray(dark).save(BLOCK / "sequencer_dark.png")
-    print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels; "
-          f"BODY {BODY} and LAMP_OFF {LAMP_OFF} are guesses")
+    Image.fromarray(dye).save(BLOCK / "sequencer_dye_mask.png")
+    print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels, "
+          f"{int((dye[:, :, 3] > 0).sum())} dye pixels; "
+          f"BODY {BODY}, LAMP_OFF {LAMP_OFF} and BLACK_LIMIT {BLACK_LIMIT} are guesses")
 
 
 if __name__ == "__main__":

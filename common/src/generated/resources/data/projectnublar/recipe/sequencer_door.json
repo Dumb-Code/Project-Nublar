@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "#c:ingots/iron",
+    "T": "minecraft:iron_trapdoor"
+  },
+  "pattern": [
+    "ITI"
+  ],
+  "result": {
+    "id": "projectnublar:sequencer_door"
+  }
+}

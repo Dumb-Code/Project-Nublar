@@ -1,0 +1,66 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+/**
+ * One page of the Sequencer screen: the Sequence, Edit or Synthesis tab. The frame ({@link
+ * SequencerScreen}) makes each page once, lays all of them out on open and on resize, shows one at
+ * a time and passes it the frame's draw and input calls. Client thread only.
+ */
+interface SequencerPage {
+    /**
+     * Places the page's parts and adds its widgets to the screen. The frame calls it when the
+     * screen opens and after each resize, after it removed every widget.
+     *
+     * @param left the left edge of the page: the 351 px screen's left edge
+     * @param top the top edge of the page
+     * @param narrow true when the window is narrower than 351 px and the frame is 320 px wide
+     */
+    void init(int left, int top, boolean narrow);
+
+    /**
+     * Draws the page over the frame art and under the slots.
+     *
+     * @param graphics the draw target
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param partialTick the part of the tick since the last game tick
+     */
+    void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick);
+
+    /**
+     * Takes a click on the shown page before the screen passes it to the widgets.
+     *
+     * @param event the click
+     * @return true when the page used the click and nothing else may take it
+     */
+    default boolean mouseClicked(MouseButtonEvent event) {
+        return false;
+    }
+
+    /**
+     * Takes the release of a mouse button on the shown page.
+     *
+     * @param event the release
+     */
+    default void mouseReleased(MouseButtonEvent event) {}
+
+    /**
+     * Returns what the screen reader says about the page's state, such as the status chip's text;
+     * empty for none.
+     */
+    default Component narration() {
+        return Component.empty();
+    }
+
+    /** Updates the page once per client tick, shown or hidden. */
+    default void containerTick() {}
+
+    /** Shows the page's widgets and switches its display slots on. */
+    void onShown();
+
+    /** Hides the page's widgets and switches its display slots off. */
+    void onHidden();
+}

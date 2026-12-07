@@ -99,6 +99,13 @@ import org.jetbrains.annotations.Nullable;
  * its glow pulse. It fades the mask over the texture ({@link #glowColour}); at 0 nothing more
  * draws. A look with no mask draws nothing more.
  * <p>
+ * <b>Tint.</b> A renderer made with a tint mask (the parts that take a colour, as light greys;
+ * every other pixel transparent), such as the Sequencer's dye mask, draws the model once more with
+ * the mask, after the model and before the glow, in the model's own cutout render type and through
+ * the same face lighting, with the vertex colour of {@link #tintColour}; the base gives none, and
+ * {@link #NO_TINT} draws nothing more. The idle block model shows the same colour through its
+ * block tint.
+ * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
  * display is on. On NeoForge, {@link #getRenderBoundingBox} overrides
@@ -109,10 +116,11 @@ import org.jetbrains.annotations.Nullable;
  * asks the same with the box.
  * <p>
  * <b>Hooks.</b> At each frame that draws the model, the game calls {@link #addRenderData}, which
- * also takes the frame's face lights and, for a machine that glows, calls
- * {@link #glowBrightness}, and then {@link #adjustModelBonesForRender}, which hides the bones;
- * {@link #submitRenderTasks} draws the model through the face lighting, and
- * {@link #applyRenderLayers} draws the glow. Within the view distance the renderer also calls
+ * also takes the frame's face lights, calls {@link #tintColour} for a renderer with a tint mask
+ * and {@link #glowBrightness} for a machine that glows, and then
+ * {@link #adjustModelBonesForRender}, which hides the bones; {@link #submitRenderTasks} draws the
+ * model through the face lighting, and {@link #applyRenderLayers} draws the tint and the glow.
+ * Within the view distance the renderer also calls
  * {@link #addPoseData} after {@code addRenderData}, and {@code adjustModelBonesForRender} calls
  * {@link #poseBones} after it hides the bones. A rebuild of the hidden set calls
  * {@link #addHiddenBones}.
@@ -147,17 +155,27 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /** The machine's glow colour, set for this frame, in a frame that draws the glow. */
     private static final DataTicket<Glow> GLOW =
             DataTicket.create("projectnublar_machine_glow", Glow.class);
+    /** The machine's tint colour, set for this frame, in a frame that draws the tint. */
+    private static final DataTicket<Tint> TINT =
+            DataTicket.create("projectnublar_machine_tint", Tint.class);
     /** The brightness of a steady glow, the default of {@link #glowBrightness}: the full mask. */
     protected static final float STEADY_GLOW = 1.0F;
     /** The glow colour that draws no glow pass ({@link #glowColour}). */
     static final int NO_GLOW = 0;
+    /** The tint colour that draws no tint pass, the default of {@link #tintColour}. */
+    protected static final int NO_TINT = 0;
     /** The vertex colour that the glow pass multiplies the mask by: white, with no alpha. */
     private static final int GLOW_RGB = 0xFFFFFF;
     /**
-     * The draw order of the glow pass: after the model (order 0), so the mask lies over the
+     * The draw order of the tint pass: after the model (order 0), so the mask lies over the
+     * texture that it colours.
+     */
+    private static final int TINT_ORDER = 1;
+    /**
+     * The draw order of the glow pass: after the model and the tint, so the mask lies over the
      * texture that it lights.
      */
-    private static final int GLOW_ORDER = 1;
+    private static final int GLOW_ORDER = 2;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**
@@ -178,6 +196,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     private final MachineLook look;
     /** The glow pass's render type, made once from the look's mask; null for a look with none. */
     private final @Nullable RenderType glowRenderType;
+    /** The tint pass's render type, made once from the tint mask; null for a renderer with none. */
+    private final @Nullable RenderType tintRenderType;
     /** The font of the status panels' text. */
     private final Font font;
     /**
@@ -195,10 +215,28 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * @param look    the machine's model and textures
      */
     protected MachineRenderer(BlockEntityRendererProvider.Context context, MachineLook look) {
+        this(context, look, null);
+    }
+
+    /**
+     * Makes the renderer of one machine type whose model takes a colour on some parts: a tint
+     * mask, drawn over the model with the colour of {@link #tintColour} in each frame.
+     *
+     * @param context  the renderer context that the game gives
+     * @param look     the machine's model and textures
+     * @param tintMask the tint mask file, such as
+     *                 {@code projectnublar:textures/block/sequencer_dye_mask.png}: the parts that
+     *                 take the colour as greys, every other pixel transparent, the size of the
+     *                 texture; null for none
+     */
+    protected MachineRenderer(BlockEntityRendererProvider.Context context, MachineLook look,
+            @Nullable Identifier tintMask) {
         super(context, new LookModel<>(look));
         this.look = look;
         Identifier mask = look.glowMask();
         this.glowRenderType = mask == null ? null : RenderTypes.entityTranslucentEmissive(mask);
+        // The model's own render type (GeckoLib's default), so the mask lies on the same faces.
+        this.tintRenderType = tintMask == null ? null : RenderTypes.entityCutout(tintMask);
         this.font = context.font();
     }
 
@@ -275,6 +313,21 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
+     * Returns the vertex colour of the tint pass in this frame, ARGB: the tint mask is drawn over
+     * the model with it, so its RGB colours the mask's greys. {@link #NO_TINT} draws no pass. The
+     * renderer calls it for each frame that draws the model, when it was made with a tint mask;
+     * it runs on each frame, so it makes no objects. The base returns {@link #NO_TINT}.
+     *
+     * @param machine     the machine
+     * @param darkTexture whether the model shows the look's dark texture in this frame
+     *                    ({@link #showsDarkTexture})
+     * @return the colour, or {@link #NO_TINT}
+     */
+    protected int tintColour(T machine, boolean darkTexture) {
+        return NO_TINT;
+    }
+
+    /**
      * Returns true when a machine's model shows its glow mask: its look has one, and the machine
      * has all its parts, has power and is not dark. It is the lit look of the idle block model;
      * without power the machine shows neither.
@@ -321,9 +374,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Stores the machine's hidden bones, texture and face lights for this frame, and its glow
-     * colour when it glows. While {@code ANIMATED} is true it also moves the end of the handover
-     * to {@link #HANDOVER_TICKS} ticks from now.
+     * Stores the machine's hidden bones, texture and face lights for this frame, its tint colour
+     * when it has one, and its glow colour when it glows. While {@code ANIMATED} is true it also
+     * moves the end of the handover to {@link #HANDOVER_TICKS} ticks from now.
      */
     @Override
     public final void addRenderData(T machine, @Nullable Void relatedObject,
@@ -333,7 +386,15 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         boolean dark = machine.isDark();
         boolean assembled = machine.isAssembled();
         boolean powered = machine.isPowered();
-        renderState.addGeckolibData(TEXTURE, texture(showsDarkTexture(assembled, powered, dark)));
+        boolean darkTexture = showsDarkTexture(assembled, powered, dark);
+        renderState.addGeckolibData(TEXTURE, texture(darkTexture));
+        if (this.tintRenderType != null) {
+            int tint = tintColour(machine, darkTexture);
+            if (tint != NO_TINT) {
+                view.tint.colour = tint;
+                renderState.addGeckolibData(TINT, view.tint);
+            }
+        }
         if (glows(this.glowRenderType != null, assembled, powered, dark)) {
             int colour = glowColour(glowBrightness(machine, partialTick));
             if (colour != NO_GLOW) {
@@ -374,21 +435,29 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Draws GeckoLib's render layers (a machine renderer adds none), then, in a frame that took a
-     * glow colour ({@link #addRenderData}), the model again with the look's glow mask, through
-     * the same face lighting, in the vanilla emissive render type and after the model.
+     * tint colour ({@link #addRenderData}), the model again with the tint mask in the model's
+     * cutout render type, and in a frame that took a glow colour, the model again with the look's
+     * glow mask in the vanilla emissive render type; each through the same face lighting, the
+     * tint after the model and the glow after the tint.
      */
     @Override
     public final void applyRenderLayers(RenderPassInfo<BlockEntityRenderState> pass,
             SubmitNodeCollector tasks) {
         super.applyRenderLayers(pass, tasks);
-        Glow glow = pass.getGeckolibData(GLOW);
         BlockFaceLighting lighting = pass.getGeckolibData(FACE_LIGHTING);
-        RenderType glowType = this.glowRenderType;
-        if (glow == null || lighting == null || glowType == null || !pass.willRender()
-                || pass.model().isMissingno()) {
+        if (lighting == null || !pass.willRender() || pass.model().isMissingno()) {
             return;
         }
-        submitLit(pass, tasks.order(GLOW_ORDER), glowType, lighting, glow.colour);
+        Tint tint = pass.getGeckolibData(TINT);
+        RenderType tintType = this.tintRenderType;
+        if (tint != null && tintType != null) {
+            submitLit(pass, tasks.order(TINT_ORDER), tintType, lighting, tint.colour);
+        }
+        Glow glow = pass.getGeckolibData(GLOW);
+        RenderType glowType = this.glowRenderType;
+        if (glow != null && glowType != null) {
+            submitLit(pass, tasks.order(GLOW_ORDER), glowType, lighting, glow.colour);
+        }
     }
 
     /**
@@ -617,12 +686,14 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /**
      * What a renderer keeps for one machine between frames: the last block state and synced
      * tiers, the hidden bones and render box built from them, the machine's status panel, its
-     * face lighting, its glow colour and the end of its handover.
+     * face lighting, its tint and glow colours and the end of its handover.
      */
     private static final class MachineView {
         private final int[] tiers;
         private final StatusDisplay status;
         private final BlockFaceLighting lighting = new BlockFaceLighting();
+        /** Set again in each frame that draws the tint, so a frame makes no object for it. */
+        private final Tint tint = new Tint();
         /** Set again in each frame that draws the glow, so a frame makes no object for it. */
         private final Glow glow = new Glow();
         /** The last game tick at which the model draws after {@code ANIMATED} turned false. */
@@ -661,6 +732,11 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /** One machine's glow colour in the frame being drawn ({@link #glowColour}). */
     private static final class Glow {
         private int colour = NO_GLOW;
+    }
+
+    /** One machine's tint colour in the frame being drawn ({@link #tintColour}). */
+    private static final class Tint {
+        private int colour = NO_TINT;
     }
 
     /**
