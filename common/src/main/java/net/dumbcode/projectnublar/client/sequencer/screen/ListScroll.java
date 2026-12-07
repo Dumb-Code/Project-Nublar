@@ -6,16 +6,14 @@ import net.dumbcode.projectnublar.gui.motion.ExactSpring;
  * The scroll state of a list of the Sequence tab: how far its rows are scrolled, the thumb of its
  * bar, and which row is at a place. The numbers are those of {@code slist} in the approved mock-up
  * {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}: rows of 16 px with 2 px of room at
- * both ends, and a thumb of 12 px or more. Scrolling eases to its new place on a spring that never
- * passes it; with reduced motion it moves at once.
+ * both ends for a species or gene list, and a thumb of 12 px or more. Scrolling eases to its new
+ * place on a spring that never passes it; with reduced motion it moves at once.
  *
  * <p>Every y is in GUI pixels from the top of the list's view. Client thread only.
  */
 final class ListScroll {
-    /** The distance from one row to the next. */
-    static final int ROW_PITCH = 16;
-
-    private static final int ROOM = 2;
+    private static final int LIST_PITCH = 16;
+    private static final int LIST_ROOM = 2;
     private static final int MIN_THUMB_HEIGHT = 12;
     private static final int TRACK_INSET = 1;
 
@@ -23,17 +21,43 @@ final class ListScroll {
     private static final ExactSpring.Tuning EASE = new ExactSpring.Tuning(260, 1);
 
     private final int viewHeight;
+
+    /** The distance from one row to the next. */
+    private final int pitch;
+
+    /** The room above the first row and below the last. */
+    private final int room;
+
     private final ExactSpring position = new ExactSpring(EASE, 0);
     private int rowCount;
     private double target;
 
     /**
-     * Makes the scroll state of a list with no rows.
+     * Makes the scroll state of a species or gene list with no rows.
      *
      * @param viewHeight the height of the list's view in GUI pixels
      */
     ListScroll(int viewHeight) {
+        this(viewHeight, LIST_PITCH, LIST_ROOM);
+    }
+
+    /**
+     * Makes the scroll state of a list with no rows.
+     *
+     * @param viewHeight the height of the list's view in GUI pixels
+     * @param pitch the distance from one row to the next
+     * @param room the room above the first row and below the last
+     */
+    ListScroll(int viewHeight, int pitch, int room) {
         this.viewHeight = viewHeight;
+        this.pitch = pitch;
+        this.room = room;
+    }
+
+    /** Goes to the first row at once, for a list that now shows other things. */
+    void reset() {
+        this.target = 0;
+        this.position.snap(0);
     }
 
     /** Sets how many rows the list has, and moves back when it is now scrolled past its end. */
@@ -43,7 +67,7 @@ final class ListScroll {
     }
 
     private int contentHeight() {
-        return this.rowCount * ROW_PITCH + 2 * ROOM;
+        return this.rowCount * this.pitch + 2 * this.room;
     }
 
     /** Returns how far the list can scroll in GUI pixels; 0 when every row fits. */
@@ -67,7 +91,7 @@ final class ListScroll {
      * @param steps the wheel steps, above 0 for a scroll up
      */
     void wheel(double steps) {
-        scrollTo(this.target - steps * ROW_PITCH);
+        scrollTo(this.target - steps * this.pitch);
     }
 
     /**
@@ -86,8 +110,8 @@ final class ListScroll {
      * @param row the row's index
      */
     void reveal(int row) {
-        int highest = row * ROW_PITCH;
-        int lowest = (row + 1) * ROW_PITCH + 2 * ROOM - this.viewHeight;
+        int highest = row * this.pitch;
+        int lowest = (row + 1) * this.pitch + 2 * this.room - this.viewHeight;
         scrollTo(Math.clamp(this.target, Math.min(lowest, highest), highest));
     }
 
@@ -108,18 +132,18 @@ final class ListScroll {
 
     /** Returns the top of a row at this frame, in steps of half a GUI pixel. */
     float rowTop(int row) {
-        return Math.round((ROOM + row * ROW_PITCH - offset()) * 2) / 2F;
+        return Math.round((this.room + row * this.pitch - offset()) * 2) / 2F;
     }
 
     /** Returns the first row that shows at least in part; the row count when there is none. */
     int firstVisibleRow() {
-        int first = (int) Math.floor((offset() - ROOM) / ROW_PITCH);
+        int first = (int) Math.floor((offset() - this.room) / this.pitch);
         return Math.clamp(first, 0, this.rowCount);
     }
 
     /** Returns the row after the last one that shows at least in part. */
     int endOfVisibleRows() {
-        int end = (int) Math.floor((offset() + this.viewHeight - ROOM) / ROW_PITCH) + 1;
+        int end = (int) Math.floor((offset() + this.viewHeight - this.room) / this.pitch) + 1;
         return Math.clamp(end, 0, this.rowCount);
     }
 
@@ -128,7 +152,7 @@ final class ListScroll {
         if (y < 0 || y >= this.viewHeight) {
             return -1;
         }
-        int row = (int) Math.floor((y + offset() - ROOM) / ROW_PITCH);
+        int row = (int) Math.floor((y + offset() - this.room) / this.pitch);
         return row >= 0 && row < this.rowCount ? row : -1;
     }
 

@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -93,9 +95,17 @@ import org.lwjgl.glfw.GLFW;
  * and the "Collect leftover" chip right of "Isolated". {@code f14_t17_chip_cut} shows a longer text
  * on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
- * {@code f14_t17_isolated} shows the Isolated view with the line under its label.
  * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
  * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
+ * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
+ * {@code f14_t18_locked} shows a drive with "3 of 19 isolated" and the card of a locked gene with
+ * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
+ * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
+ * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
+ * that a click on the line opens. {@code f14_t18_dark_animals} shows the bars of two dark animals,
+ * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
+ * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
+ * that no animal gives.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -114,6 +124,15 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final String CHIP_KEY = "gui.projectnublar.sequencer.chip.";
     private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
     private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
+    private static final Identifier GENE_MARK = Constants.modLoc("sequencer/gene_mark");
+    /** The places of some genes in the list, which is sorted by name. */
+    private static final int COLOUR_ROW = 1;
+    private static final int GENDER_ROW = 5;
+    private static final int IMMUNITY_ROW = 10;
+    private static final int NOCTURNAL_ROW = 13;
+    private static final int SIZE_ROW = 15;
+    /** The most wheel steps that the gene list can scroll: 21 rows, of which 6 show. */
+    private static final int GENE_SCROLL_STEPS = 15;
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
@@ -610,6 +629,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         checkFullLeftover(fixture);
         checkLongList(fixture);
         checkViewChange(fixture);
+        checkIsolatedView(fixture);
         checkEditList(fixture);
     }
 
@@ -690,6 +710,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         texts.add(Component.translatable(CHIP_KEY + "done").withStyle(ChatFormatting.BOLD));
         texts.add(Component.translatable(CHIP_KEY + "sequencing", 100));
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 4, 19)
+                .withStyle(ChatFormatting.BOLD));
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 19, 19));
         for (MachineIssue issue : List.of(
                 MachineIssue.NO_POWER, MachineIssue.NO_INPUT, MachineIssue.OUTPUT_FULL)) {
             texts.add(Component.translatable(issue.translationKey()));
@@ -860,13 +883,174 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint isolated = atPanel(fixture, 195, 25);
         fixture.pointAtGui(isolated.x(), isolated.y());
         context.getInput().pressMouse(0);
-        context.runOnClient(client -> require(!shows(client, ROW_BAR_FILL),
-                "The species list still shows in the Isolated view"));
+        context.runOnClient(client -> require(
+                !showsRow(client, "Goat") && showsRow(client, "Aggression"),
+                "The Isolated view does not show its genes in the frame of the click"));
         fixture.sync();
-        capture(fixture, "f14_t17_isolated", AWAY, List.of());
         click(fixture, atPanel(fixture, 155, 25));
-        context.runOnClient(client -> require(shows(client, ROW_BAR_FILL),
+        context.runOnClient(client -> require(
+                showsRow(client, "Goat") && !showsRow(client, "Aggression"),
                 "The Regular label does not bring the species list back"));
+    }
+
+    /** The Isolated view: a locked gene, the run that isolates it, and the other kinds of gene. */
+    private static void checkIsolatedView(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            machine.setItem(SequencerMachine.SLOT_STORAGE, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, ItemStack.EMPTY);
+        });
+        click(fixture, atPanel(fixture, 195, 25));
+        clickGene(fixture, IMMUNITY_ROW);
+        context.waitFor(client -> showsText(client, "Insert a drive"));
+        capture(fixture, "f14_t18_no_drive", AWAY, List.of(GLOW_SLOT));
+        context.runOnClient(client -> require(
+                showsText(client, "0/2") && showsText(client, "Next: Pig to 100%"),
+                "The view does not show what a gene needs with no drive"));
+
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
+        context.waitFor(client -> showsText(client, "3 of 19 isolated"));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> {
+            requireChipRightOfLabels(client);
+            require(showsText(client, "Locked") && showsText(client, "70%")
+                            && showsText(client, "Next: Turtle to 100%")
+                            && !showsText(client, "Edit it in the Edit tab \u2192"),
+                    "The card of Immunity does not show its state and its next step");
+        });
+        capture(fixture, "f14_t18_locked", AWAY, List.of(GENE_MARK,
+                Constants.modLoc("sequencer/row_selected_gene"),
+                Constants.modLoc("sequencer/gene_square"),
+                Constants.modLoc("sequencer/gene_square_filled"),
+                Constants.modLoc("sequencer/gene_square_isolated"),
+                Constants.modLoc("sequencer/badge_locked"),
+                Constants.modLoc("sequencer/animal_tick")));
+        checkIsolatingRun(fixture);
+        checkEditLink(fixture);
+        checkOtherGenes(fixture);
+        click(fixture, atPanel(fixture, 155, 25));
+    }
+
+    /** A turtle sample of 30 %: its bar waves while it fills, and its end isolates Immunity. */
+    private static void checkIsolatingRun(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+            sample(EntityTypes.TURTLE, null, 0.3).saveTo(tube);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+        });
+        freezeRunAt(fixture, RUN_TICKS_AT_42_PERCENT);
+        context.waitFor(client -> showsText(client, "Sequencing 42%")
+                && showsText(client, "82%"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t18_run_42", AWAY, List.of(ROW_BAR_WAVE, HELIX_READ_HEAD));
+        context.runOnClient(client -> require(showsText(client, "Locked"),
+                "The gene is isolated before the run ends"));
+
+        fixture.command("tick unfreeze");
+        context.waitFor(client -> showsText(client, "Immunity isolated")
+                && isolatedMessageClipHeight(client) == MESSAGE_CLIP_HEIGHT, RUN_TICKS);
+        context.waitTicks(2);
+        fixture.capture("f14_t18_message");
+        context.runOnClient(client -> require(showsText(client, "4 of 19 isolated")
+                        && showsText(client, "Edit it in the Edit tab \u2192")
+                        && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
+                "The end of the run does not show the isolated gene with a flat bar"));
+        context.waitFor(client -> isolatedMessageClipHeight(client) == 0);
+        capture(fixture, "f14_t18_isolated", AWAY, List.of(GENE_MARK,
+                Constants.modLoc("sequencer/row_selected_isolated"),
+                Constants.modLoc("sequencer/badge_isolated"),
+                Constants.modLoc("sequencer/chip_dot")));
+        context.runOnClient(WidgetSpritesClientGameTest::requireChipRightOfLabels);
+    }
+
+    private static int isolatedMessageClipHeight(Minecraft client) {
+        return clipHeight(client, Constants.modLoc("sequencer/message_accent_isolated"));
+    }
+
+    /** A click on the purple line opens the Edit tab with its gene buttons in the same frame. */
+    private static void checkEditLink(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        GuiPoint link = atPanel(fixture, 250, 114);
+        fixture.pointAtGui(link.x(), link.y());
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> require(!showsText(client, "4 of 19 isolated")
+                        && screen(client).children().stream().anyMatch(child ->
+                                child instanceof GeneButton gene && gene.active
+                                        && gene.type == GeneInit.IMMUNITY.get()),
+                "A click on the purple line does not open the Edit tab with the isolated gene"));
+        fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t18_edit_tab", AWAY, List.of());
+        // Back to the Basic view, which the next checks expect, then to the Isolated view.
+        click(fixture, atPanel(fixture, 49, 13));
+        click(fixture, atPanel(fixture, 131, 10));
+        click(fixture, atPanel(fixture, 195, 25));
+    }
+
+    private static void checkOtherGenes(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        clickGene(fixture, NOCTURNAL_ROW);
+        capture(fixture, "f14_t18_dark_animals", AWAY, List.of());
+        clickGene(fixture, SIZE_ROW);
+        context.runOnClient(client -> require(showsText(client, "1/13") && showsText(client, "Bat"),
+                "The card of Size does not start at its first animal"));
+        GuiPoint animals = atPanel(fixture, 260, 85);
+        fixture.pointAtGui(animals.x(), animals.y());
+        context.getInput().scroll(-2);
+        context.waitFor(client -> !showsText(client, "Bat"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t18_size", AWAY, List.of(
+                ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
+
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, drive(threeFishColours())));
+        clickGene(fixture, COLOUR_ROW);
+        context.waitFor(client -> showsText(client, "3/15"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t18_colour", AWAY, List.of());
+        context.runOnClient(client -> require(showsText(client, "Every color but black")
+                        && showsText(client, "Next: Orange fish"),
+                "The card of the colour gene does not name the next colour"));
+        clickGene(fixture, GENDER_ROW);
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f14_t18_gender", AWAY, List.of());
+        context.runOnClient(client -> require(showsText(client, "No animal gives this gene")
+                        && showsText(client, "Locked"),
+                "The card of Gender does not say that no animal gives it"));
+    }
+
+    /** Scrolls the gene list to a row and clicks the row. */
+    private static void clickGene(Fixture fixture, int index) {
+        GuiPoint list = row(fixture, 0);
+        fixture.pointAtGui(list.x(), list.y());
+        fixture.context.getInput().scroll(GENE_SCROLL_STEPS);
+        int steps = Math.clamp(index - 2, 0, GENE_SCROLL_STEPS);
+        if (steps > 0) {
+            fixture.context.getInput().scroll(-steps);
+        }
+        // The scrolling eases to its place in less than half a second.
+        fixture.context.waitTicks(2 * SETTLE_TICKS);
+        click(fixture, row(fixture, index - steps));
+    }
+
+    /** The animals of the mock-up: Immunity needs 30 % of a turtle, and three genes are isolated. */
+    private static DriveData donors() {
+        return DriveData.EMPTY
+                .withSample(sample(EntityTypes.PIG, null, 1.0))
+                .withSample(sample(EntityTypes.TURTLE, null, 0.7))
+                .withSample(sample(EntityTypes.HORSE, "black", 1.0))
+                .withSample(sample(EntityTypes.HOGLIN, null, 1.0))
+                .withSample(sample(EntityTypes.COW, null, 1.0))
+                .withSample(sample(EntityTypes.BAT, null, 0.6))
+                .withSample(sample(EntityTypes.PANDA, null, 0.45));
+    }
+
+    private static DriveData threeFishColours() {
+        return DriveData.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"fish_colours\": [\"white\", \"red\", \"light_blue\"]}")).getOrThrow();
     }
 
     private static DNAData sample(EntityType<?> type, String variant, double fraction) {
@@ -949,8 +1133,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** Returns the height of the event message's clip, or 0 when no message shows. */
     private static int messageClipHeight(Minecraft client) {
+        return clipHeight(client, MESSAGE_ACCENT);
+    }
+
+    private static int clipHeight(Minecraft client, Identifier accent) {
         var blits = GuiProbe.blits(client,
-                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), MESSAGE_ACCENT);
+                GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), accent);
         if (blits.isEmpty()) {
             return 0;
         }

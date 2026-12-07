@@ -41,6 +41,9 @@ final class SequencerSprites {
     /** The green tick of the chip: a finished run. */
     static final Identifier CHIP_TICK = sprite("chip_tick");
 
+    /** The purple dot of the chip that counts the isolated genes. */
+    static final Identifier CHIP_DOT = sprite("chip_dot");
+
     /** The cyan run icons that a running chip steps through. */
     static final Identifier RUN_SQUARE = sprite("run_square");
 
@@ -55,6 +58,9 @@ final class SequencerSprites {
 
     /** The cyan accent of a DNA event message. */
     static final Identifier MESSAGE_ACCENT = sprite("message_accent");
+
+    /** The purple accent of the message of an isolated gene. */
+    static final Identifier MESSAGE_ACCENT_ISOLATED = sprite("message_accent_isolated");
 
     /** The cyan outline that grows from a clicked slot to its pop-up. */
     static final Identifier POPUP_OUTLINE = sprite("popup_outline");
@@ -80,7 +86,37 @@ final class SequencerSprites {
     /** The light over a row under the mouse: white 9 %. */
     static final Identifier ROW_HOVER = sprite("row_hover");
 
-    /** The cyan fill of a row's bar. */
+    /** The fill of the selected gene's row. */
+    static final Identifier ROW_SELECTED_GENE = sprite("row_selected_gene");
+
+    /** The purple fill of the selected gene's row when the gene is isolated. */
+    static final Identifier ROW_SELECTED_ISOLATED = sprite("row_selected_isolated");
+
+    /** The square of an animal that is not at 100 %, of the standard contrast level. */
+    static final Identifier GENE_SQUARE = sprite("gene_square");
+
+    /** The cyan square of an animal at 100 %. */
+    static final Identifier GENE_SQUARE_FILLED = sprite("gene_square_filled");
+
+    /** The purple square of an isolated gene. */
+    static final Identifier GENE_SQUARE_ISOLATED = sprite("gene_square_isolated");
+
+    /** The mark in the row of an isolated gene (D354). */
+    static final Identifier GENE_MARK = sprite("gene_mark");
+
+    /** The badge of a locked gene, of the standard contrast level. */
+    static final Identifier BADGE_LOCKED = sprite("badge_locked");
+
+    /** The purple badge of an isolated gene. */
+    static final Identifier BADGE_ISOLATED = sprite("badge_isolated");
+
+    /** The white mask of the lock in the badge of a locked gene. */
+    static final Identifier ICON_LOCK = sprite("icon_lock");
+
+    /** The green tick of an animal at 100 %. */
+    static final Identifier ANIMAL_TICK = sprite("animal_tick");
+
+    /** The white fill of a row's bar, which the bar tints. */
     static final Identifier ROW_BAR_FILL = sprite("row_bar_fill");
 
     /** The green bar of an entry at 100 %. */
@@ -92,7 +128,7 @@ final class SequencerSprites {
     /** The empty part of the selected row's bar. */
     static final Identifier ROW_BAR_TRACK_SELECTED = sprite("row_bar_track_selected");
 
-    /** Two periods of the waving bar of a row whose sample runs. */
+    /** Two periods of the waving bar of a row whose sample runs, in white. */
     static final Identifier ROW_BAR_WAVE = sprite("row_bar_wave");
 
     /** The helix of {@code gui/dna_spiral.png} in white: its light and its glow. */

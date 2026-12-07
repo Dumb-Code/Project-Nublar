@@ -326,6 +326,11 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         sendUpdate(dinoData);
     }
 
+    /** Chooses the Advanced view, which shows when the page shows next. */
+    void chooseAdvanced() {
+        isAdvanced = true;
+    }
+
     private void enableAdvanced() {
         geneButtons.forEach(button -> {
             button.active = button.type != null;
@@ -386,8 +391,9 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         LegacySequencerHelpers.drawBorder(
                 guiGraphics, left + 105, top + 24, 222 - 106 + 2, 101, Constants.BORDER_COLOR, 1);
         guiGraphics.fill(left + 106, top + 25, left + 222, top + 123, 0xCF193B59);
-        if (sequencingDino != null) {
-            ((Dinosaur) sequencingDino).setDinoData(dinoData);
+        // With no DNA of the base dinosaur on the drive the old sample read gives a pig.
+        if (sequencingDino instanceof Dinosaur dinosaur) {
+            dinosaur.setDinoData(dinoData);
             // The dinosaur and the player share one texture and depth buffer, so they hide each
             // other
             // by depth as on 1.20.1 (P75). The box is the 1.20.1 scissor window; the player is 10

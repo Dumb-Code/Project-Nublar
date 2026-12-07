@@ -67,6 +67,17 @@ final class SequenceTabRules {
     }
 
     /**
+     * Returns what the status chip of the Isolated view shows: the count of the isolated genes in
+     * the place of "Done" and of "Insert a sample". The glow and the label of the input slot still
+     * ask for the sample.
+     *
+     * @param chip the result of {@link #chip}
+     */
+    static Chip isolatedViewChip(Chip chip) {
+        return chip == Chip.DONE || chip == Chip.INSERT_SAMPLE ? Chip.ISOLATED : chip;
+    }
+
+    /**
      * Returns the one entry that grew between two values of the same drive, or null. A run adds one
      * sample, so exactly one entry grows and none shrinks or goes. Any other difference (no change,
      * a second entry that grew, an entry that went: another drive) gives null.
@@ -126,6 +137,8 @@ final class SequenceTabRules {
         SEQUENCING,
         /** "Done". */
         DONE,
+        /** "4 of 19 isolated", only in the Isolated view. */
+        ISOLATED,
         /** The fault text of the warning tab. */
         FAULT
     }

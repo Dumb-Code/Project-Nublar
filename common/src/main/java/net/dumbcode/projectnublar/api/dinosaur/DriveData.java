@@ -52,8 +52,9 @@ public final class DriveData {
 
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
 
-    /** Every dye colour but black: the colours a complete colour gene needs. */
-    private static final int FISH_COLOUR_COUNT = 15;
+    /** Every dye colour but black, in dye order: the 15 colours that the colour gene needs. */
+    public static final List<DyeColor> GENE_COLOURS =
+            DyeColor.VALUES.stream().filter(colour -> colour != DyeColor.BLACK).toList();
 
     /** The name of the colour gene ({@code GeneInit.COLOR}), a frozen contract. */
     private static final String COLOUR_GENE = "color";
@@ -276,6 +277,30 @@ public final class DriveData {
     }
 
     /**
+     * Returns the DNA of {@code species} in hundredths of a percent: the sum of its variants, at
+     * most {@link #FULL_HUNDREDTHS}; 0 when the drive has no entry of it.
+     */
+    public int speciesHundredths(EntityType<?> species) {
+        long total = 0;
+        for (Entry entry : entries.values()) {
+            if (entry.entityType() == species) {
+                total += entry.percentHundredths();
+            }
+        }
+        return (int) Math.min(FULL_HUNDREDTHS, total);
+    }
+
+    /** Returns the tropical-fish colours sampled, read only; black is never one of them. */
+    public Set<DyeColor> fishColours() {
+        return fishColours;
+    }
+
+    /** Returns true for the gene that fish colours complete, not animals. */
+    public static boolean isColourGene(Genes.Gene gene) {
+        return COLOUR_GENE.equals(gene.name());
+    }
+
+    /**
      * Returns the share of each biome group in the DNA of {@code species} that came with a biome
      * group, by the DNA it added. The shares sum to 1. Empty when no sample of the species had a
      * biome group. Read only.
@@ -299,26 +324,24 @@ public final class DriveData {
     /**
      * Returns how complete {@code gene} is, as a fraction: 1 is complete. For the colour gene: the
      * fish colours sampled ÷ 15 (black never counts). For any other gene: the sum of the DNA of the
-     * entries whose species is one of {@code donors} ÷ the donor count; 0 when the gene has no
-     * donor. Every entry of a donor counts, so two variants of one donor add up, as on the old
-     * drive.
+     * {@code donors} ÷ the donor count; 0 when the gene has no donor. The variants of a donor add
+     * up, to 100 % at most ({@link #speciesHundredths}), so a gene is complete only when each of
+     * its donors is.
      *
      * @param gene the gene
      * @param donors the species that give the gene
      */
     public double geneCompletion(Genes.Gene gene, Collection<EntityType<?>> donors) {
         Objects.requireNonNull(donors, "donors");
-        if (COLOUR_GENE.equals(gene.name())) {
-            return fishColours.size() / (double) FISH_COLOUR_COUNT;
+        if (isColourGene(gene)) {
+            return fishColours.size() / (double) GENE_COLOURS.size();
         }
         if (donors.isEmpty()) {
             return 0;
         }
         long total = 0;
-        for (Entry entry : entries.values()) {
-            if (donors.contains(entry.entityType())) {
-                total += entry.percentHundredths();
-            }
+        for (EntityType<?> donor : donors) {
+            total += speciesHundredths(donor);
         }
         return total / (double) FULL_HUNDREDTHS / donors.size();
     }

@@ -211,6 +211,24 @@ class DriveDataTest {
         assertEquals(0.5, completion, TOLERANCE);
     }
 
+    /** Two full variants of one donor are one full donor: the other donor still counts. */
+    @Test
+    void aDonorCountsForAtMostOneHundredPercentOfAGene() {
+        DriveData drive =
+                DriveData.EMPTY
+                        .withSample(sample(EntityTypes.PARROT, "blue", 1.0))
+                        .withSample(sample(EntityTypes.PARROT, "green", 1.0));
+
+        double completion =
+                drive.geneCompletion(
+                        new Genes.Gene("intelligence"),
+                        List.of(EntityTypes.PARROT, EntityTypes.WOLF));
+
+        assertEquals(0.5, completion, TOLERANCE);
+        assertEquals(DriveData.FULL_HUNDREDTHS, drive.speciesHundredths(EntityTypes.PARROT));
+        assertEquals(0, drive.speciesHundredths(EntityTypes.WOLF));
+    }
+
     @Test
     void hatchAndFailedCountsRisePerSpecies() {
         DriveData drive =

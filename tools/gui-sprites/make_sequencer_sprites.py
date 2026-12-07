@@ -24,6 +24,8 @@ Made here by code:
   - chip_frame and card_bracket: white masks that the screen tints with its fixed colours, because
     the mock-up draws one shape in several state colours (the chip: P.dark, then the state colour
     at 0.2; the brackets: cyan, or purple for an isolated gene);
+  - row_bar_fill and row_bar_wave: white masks too (a species bar is cyan, the bar of an animal on
+    the gene card has the animal's colour);
   - helix_light: a white recolour of gui/dna_spiral.png (whiteHelix());
   - tab_selected: the tab trapezoid of gui/sequencer.png with a brighter fill;
   - tab_hover: the same trapezoid's shape in white at 0.09, the mock-up's hov() light (Task 15);
@@ -289,7 +291,7 @@ def row_bar_wave():
     for x in range(20):
         offset = int(round(math.sin(2 * math.pi * (x + 0.25) / 10)))
         for y in range(3):
-            image.putpixel((x, 1 + offset + y), HI)
+            image.putpixel((x, 1 + offset + y), WHITE)
     return image
 
 
@@ -337,7 +339,8 @@ def build_sprites():
         "row_selected_isolated": solid(16, 15, ISO_ROW),
         "row_selected_gene": solid(16, 15, GENE_ROW),
         "row_bar_track_selected": row_bar_track(TRACK_SELECTED),
-        "row_bar_fill": solid(16, 3, HI),
+        # White masks: a species bar is cyan, and the bar of an animal has the animal's colour.
+        "row_bar_fill": solid(16, 3, WHITE),
         "row_bar_fill_done": solid(16, 3, OK),
         "row_bar_wave": row_bar_wave(),
         "card_bracket": card_bracket(),
@@ -508,12 +511,13 @@ def species_rows(canvas, x0, width, bar_x, bar_w, selected, running, done_rows, 
             put(canvas, load("row_bar_fill_done").resize((bar_w, 3), Image.NEAREST), bar_x, y + 6)
             continue
         if i == running:
-            wave = load("row_bar_wave")
+            wave = tinted(load("row_bar_wave"), HI)
             for sx in range(0, filled, 10):
                 w = min(10, filled - sx)
                 put(canvas, wave.crop((sx % 10, 0, sx % 10 + w, 5)), bar_x + sx, y + 5)
         else:
-            put(canvas, load("row_bar_fill").resize((filled, 3), Image.NEAREST), bar_x, y + 6)
+            fill = tinted(load("row_bar_fill"), HI)
+            put(canvas, fill.resize((filled, 3), Image.NEAREST), bar_x, y + 6)
         track = "row_bar_track_selected" if i == selected else "row_bar_track" + level
         put(canvas, nine_slice(track, bar_w - filled - 1, 3), bar_x + filled + 1, y + 6)
 

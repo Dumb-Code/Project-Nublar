@@ -95,6 +95,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final float HOVER_VISIBLE = 0.01F;
 
     private final List<SequencerPage> pages;
+    private final LegacyEditPage editPage;
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
 
@@ -151,10 +152,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     public SequencerScreen(SequencerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         LegacyEntityPreview previews = new LegacyEntityPreview();
+        this.editPage = new LegacyEditPage(this, previews);
         this.pages =
                 List.of(
                         new SequencePage(this, previews),
-                        new LegacyEditPage(this, previews),
+                        this.editPage,
                         new LegacySynthesisPage(this));
         // The menu starts with every machine and inventory slot off; only the Sequence tab's
         // display slots show at first.
@@ -296,6 +298,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 markerX(tab), SequencerFrameLayout.markerWidth(this.boldNameWidths[tab]));
         // The motion plays on top of the new state, from this frame on.
         stepPageChange();
+    }
+
+    /** Opens the Edit tab in its Advanced view, where the player edits an isolated gene. */
+    void openGeneEditor() {
+        this.editPage.chooseAdvanced();
+        selectTab(TAB_EDIT);
     }
 
     private static SequencerMenu.MenuButton buttonOf(int tab) {

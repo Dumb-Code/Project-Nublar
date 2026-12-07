@@ -1,0 +1,261 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import com.mojang.datafixers.util.Pair;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The Isolated view of the Sequence tab: the gene list at the left ({@link GeneList}) and the card
+ * of the selected gene at the right ({@link GeneCard}), as {@code drawIso} of the approved mock-up
+ * {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html} draws them. With no drive every gene
+ * shows what it needs, at 0.
+ *
+ * <p>The animals of each gene come from the loaded gene data. {@link #show} reads them when the
+ * drive or the sample changes. Client thread only.
+ */
+final class IsolatedView {
+    private static final String BASE_COLOURS = "base";
+
+    /**
+     * The least brightness of a swatch and a bar, 0 to 1: the one of the darkest animal of the
+     * mock-up, the cow (#5E3B24). A darker colour (a bat, a horse) does not show on the dark card.
+     */
+    private static final float LEAST_BRIGHTNESS = 0x5E / 255F;
+
+    private final GeneList list = new GeneList();
+    private final GeneCard card;
+    private List<GeneProgress> genes = List.of();
+    private GeneProgress.Count count = new GeneProgress.Count(0, 0);
+    private boolean visible;
+
+    /**
+     * Makes the view with no genes.
+     *
+     * @param openEditTab opens the Edit tab
+     */
+    IsolatedView(Runnable openEditTab) {
+        this.card = new GeneCard(openEditTab);
+    }
+
+    /** Returns the widgets of the view, for the screen. */
+    List<AbstractWidget> widgets() {
+        return List.of(this.list, this.card.animals(), this.card.editLink());
+    }
+
+    /**
+     * Places the list. Call it when the screen places its parts, on open and on resize.
+     *
+     * @param x the left edge of the inside of the list's panel
+     * @param y the top edge of the inside of the list's panel
+     * @param contrast the player's contrast level
+     * @param font the screen's font
+     */
+    void placeList(int x, int y, ContrastLevel contrast, Font font) {
+        this.list.place(x, y, contrast, font::width);
+    }
+
+    /**
+     * Places the card. Call it when the screen places its parts, on open and on resize.
+     *
+     * @param x the left edge of the card's panel
+     * @param y the top edge of the card's panel
+     * @param contrast the player's contrast level
+     * @param font the screen's font
+     */
+    void placeCard(int x, int y, ContrastLevel contrast, Font font) {
+        this.card.place(x, y, contrast, font);
+    }
+
+    /** Shows or hides the widgets of the view. */
+    void setVisible(boolean visible) {
+        this.visible = visible;
+        this.list.visible = visible;
+        this.list.active = visible;
+        this.card.animals().visible = visible;
+        this.card.animals().active = visible;
+        this.card.editLink().active = visible;
+        this.card.editLink().visible = visible && this.card.showsEditLink();
+        endDrag();
+    }
+
+    /** Lets the scroll bars go. */
+    void endDrag() {
+        this.list.endDrag();
+        this.card.animals().endDrag();
+    }
+
+    /**
+     * Reads the genes of a drive.
+     *
+     * @param drive the drive's data; {@link DriveData#EMPTY} for no drive
+     * @param afterRun the drive's data after the run of the sample in the machine; the same as
+     *     {@code drive} for no sample
+     * @param font the screen's font
+     */
+    void show(DriveData drive, DriveData afterRun, Font font) {
+        this.genes = GeneProgress.of(drive, afterRun, loadedDonors());
+        this.count = GeneProgress.count(this.genes);
+        this.list.show(this.genes, font::width);
+    }
+
+    /** Returns what the drive has of each gene, as {@link #show} last read it. */
+    List<GeneProgress> genes() {
+        return this.genes;
+    }
+
+    /** Returns the isolated genes for the status chip. */
+    GeneProgress.Count count() {
+        return this.count;
+    }
+
+    /** Returns every gene with the animals that give it, sorted by name. */
+    private static Map<Genes.Gene, List<GeneProgress.Donor>> loadedDonors() {
+        Map<Genes.Gene, List<GeneProgress.Donor>> donors = new LinkedHashMap<>();
+        for (Genes.Gene gene : GeneInit.getList()) {
+            // An animal is there two times when a reload changed its value.
+            Set<EntityType<?>> species = new LinkedHashSet<>();
+            for (Pair<EntityType<?>, Double> donor : Genes.GENE_STORAGE.get(gene)) {
+                species.add(donor.getFirst());
+            }
+            List<EntityType<?>> sorted = new ArrayList<>(species);
+            sorted.sort(
+                    Comparator.comparing(
+                            type -> type.getDescription().getString(),
+                            String.CASE_INSENSITIVE_ORDER));
+            donors.put(
+                    gene,
+                    sorted.stream()
+                            .map(type ->
+                                    new GeneProgress.Donor(type, swatch(GeneData.getData(type))))
+                            .toList());
+        }
+        return donors;
+    }
+
+    /**
+     * Returns the ARGB colour of an animal's swatch and bar: the first base colour of its gene
+     * data, lighter when it is too dark to show. An animal with coats and no base colour (a horse)
+     * has the first colour of its first coat, and an animal with no colour (a cow) the cyan of
+     * progress.
+     *
+     * @param data the gene data of the animal, or null for none
+     */
+    static int swatch(@Nullable GeneData data) {
+        if (data == null) {
+            return SequencerWidgetLooks.HIGHLIGHT;
+        }
+        List<Integer> base = data.colors().get(BASE_COLOURS);
+        if (base != null && !base.isEmpty()) {
+            return visible(base.getFirst());
+        }
+        for (List<Integer> coat : data.colors().values()) {
+            if (!coat.isEmpty()) {
+                return visible(coat.getFirst());
+            }
+        }
+        return SequencerWidgetLooks.HIGHLIGHT;
+    }
+
+    private static int visible(int rgb) {
+        int colour = ARGB.opaque(rgb);
+        int brightest = Math.max(ARGB.red(colour), Math.max(ARGB.green(colour), ARGB.blue(colour)));
+        return brightest / 255F < LEAST_BRIGHTNESS
+                ? ARGB.setBrightness(colour, LEAST_BRIGHTNESS)
+                : colour;
+    }
+
+    /**
+     * Sets the run that the bars of the card show.
+     *
+     * @param sampleRuns true while the sample in the machine makes progress
+     * @param runProgress the progress of the run, 0 to 1; 0 for no run
+     */
+    void setRun(boolean sampleRuns, double runProgress) {
+        this.card.animals().setRun(sampleRuns, runProgress);
+    }
+
+    /**
+     * Moves the view on by one frame. Call it once before {@link #extract}.
+     *
+     * @param font the screen's font
+     * @param nowSeconds the frame time in seconds
+     * @param stepSeconds the time since the last frame in seconds
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param keyboard true after a key press
+     * @param artAlpha the alpha of the art, 0 to 1; the text keeps its full alpha
+     */
+    void prepareFrame(
+            Font font,
+            double nowSeconds,
+            double stepSeconds,
+            int mouseX,
+            int mouseY,
+            boolean keyboard,
+            float artAlpha) {
+        GeneRow selected = this.list.selected();
+        this.card.show(selected == null ? null : selected.progress(), font);
+        this.card.editLink().visible = this.visible && this.card.showsEditLink();
+        this.list.prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, artAlpha);
+        this.card.animals().prepareFrame(nowSeconds, stepSeconds, mouseX, mouseY, artAlpha);
+        this.card.editLink().step(stepSeconds, mouseX, mouseY, keyboard);
+    }
+
+    /**
+     * Draws the rows and the card; the page draws the panel of the list.
+     *
+     * @param graphics the graphics of the frame
+     * @param font the screen's font
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param stepSeconds the time since the last frame in seconds
+     * @param panelAlpha the alpha of the card's panel, 0 to 1
+     * @param artAlpha the alpha of the other art, 0 to 1; the text keeps its full alpha
+     */
+    void extract(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            int mouseX,
+            int mouseY,
+            double stepSeconds,
+            float panelAlpha,
+            float artAlpha) {
+        this.list.extractRenderState(graphics, mouseX, mouseY, 0);
+        this.card.extract(graphics, font, stepSeconds, panelAlpha, artAlpha);
+        this.card.animals().extractRenderState(graphics, mouseX, mouseY, 0);
+    }
+
+    /**
+     * Returns the whole text of the cut one under the pointer, else null.
+     *
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     */
+    @Nullable
+    Component tooltip(int mouseX, int mouseY) {
+        Component name = this.list.tooltip();
+        return name != null ? name : this.card.tooltip(mouseX, mouseY);
+    }
+
+    /** Returns what the screen reader says about the selected gene; empty for none. */
+    Component narration() {
+        return this.card.narration();
+    }
+}

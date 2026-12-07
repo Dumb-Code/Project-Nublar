@@ -222,10 +222,16 @@ final class InfoCard {
      * @param graphics the graphics of the frame
      * @param font the screen's font
      * @param nowSeconds the frame time in seconds
-     * @param artAlpha the alpha of the panels, 0 to 1; the text keeps its full alpha
+     * @param panelAlpha the alpha of the panel and its corner brackets, 0 to 1
+     * @param artAlpha the alpha of the other art, 0 to 1; the text keeps its full alpha
      */
-    void extract(GuiGraphicsExtractor graphics, Font font, double nowSeconds, float artAlpha) {
-        extractPanel(graphics, artAlpha);
+    void extract(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            double nowSeconds,
+            float panelAlpha,
+            float artAlpha) {
+        extractPanel(graphics, panelAlpha);
         if (this.row == null) {
             graphics.centeredText(
                     font, NONE_SELECTED, this.x + WIDTH / 2, this.y + HINT_Y, this.dimColour);
@@ -273,15 +279,9 @@ final class InfoCard {
         return isOverCutFacts(mouseX, mouseY) ? this.facts : null;
     }
 
-    /**
-     * Draws the panel and its corner brackets alone, for the fade to another view.
-     *
-     * @param graphics the graphics of the frame
-     * @param artAlpha the alpha, 0 to 1
-     */
-    void extractPanel(GuiGraphicsExtractor graphics, float artAlpha) {
+    private void extractPanel(GuiGraphicsExtractor graphics, float alpha) {
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, this.panel, this.x, this.y, WIDTH, HEIGHT, artAlpha);
+                RenderPipelines.GUI_TEXTURED, this.panel, this.x, this.y, WIDTH, HEIGHT, alpha);
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
                 SequencerSprites.CARD_BRACKET,
@@ -289,7 +289,7 @@ final class InfoCard {
                 this.y - 1,
                 WIDTH + 2,
                 HEIGHT + 2,
-                ARGB.multiplyAlpha(SequencerWidgetLooks.HIGHLIGHT, artAlpha));
+                ARGB.multiplyAlpha(SequencerWidgetLooks.HIGHLIGHT, alpha));
     }
 
     /** Returns how far below its place the animal and its texts are, in steps of half a pixel. */

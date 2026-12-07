@@ -1,6 +1,6 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import java.util.function.Consumer;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
@@ -8,10 +8,8 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
-import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
-import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.EmptySlotIcon;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
@@ -24,16 +22,13 @@ import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
@@ -44,16 +39,17 @@ import org.jetbrains.annotations.Nullable;
  * docs/mockups/2026-10-30-sequencer-m3e-mockup.html} draws it: the "Regular" and "Isolated" labels
  * with a line under the chosen view, the species list ({@link SpeciesList}) with the info card of
  * the animal under the pointer or selected ({@link InfoCard}), and the helix ({@link HelixTrack})
- * between the input slot and the leftover slot.
+ * between the input slot and the leftover slot. {@code drawIso} of the mock-up is the other view
+ * ({@link IsolatedView}): the gene list with the card of the selected gene.
  *
  * <p>Over them are the parts that let a player use the machine with no guide: one pulsing glow on
  * the input needed next, a faint icon in each empty slot with a label under the one needed next,
  * the status chip at the top right, and an event message such as "+4% Velociraptor DNA" when a run
  * puts DNA on the drive ({@link SequenceTabRules}).
  *
- * <p>A click on a view label shows the view in the same frame; the panels cross-fade on top of it,
- * and text does not fade. The Isolated view is still the one of the screen before the framework
- * ({@link LegacyIsolatedView}) until Task 18. The page ignores the narrow window until Task 19.
+ * <p>A click on a view label shows the view in the same frame. Its art fades in on the two panels,
+ * which both views have in the same place, and text does not fade. The page ignores the narrow
+ * window until Task 19.
  */
 final class SequencePage implements SequencerPage {
     private static final Identifier PAGE = Constants.modLoc("textures/gui/sequencer_page.png");
@@ -96,8 +92,8 @@ final class SequencePage implements SequencerPage {
     private static final int LIST_PANEL_X = 36;
 
     private static final int LIST_PANEL_Y = 42;
-    private static final int LIST_PANEL_WIDTH = SpeciesList.WIDTH + 2;
-    private static final int LIST_PANEL_HEIGHT = SpeciesList.HEIGHT + 2;
+    private static final int LIST_PANEL_WIDTH = SelectableRows.WIDTH + 2;
+    private static final int LIST_PANEL_HEIGHT = SelectableRows.HEIGHT + 2;
     private static final int HINT_ICON_X = 103;
     private static final int HINT_ICON_Y = 68;
     private static final int HINT_TEXT_X = 111;
@@ -111,29 +107,21 @@ final class SequencePage implements SequencerPage {
     private static final int REGULAR_RIGHT = 174;
 
     private static final int ISOLATED_LEFT = 180;
-    private static final int VIEW_TEXT_Y = 22;
     private static final int VIEW_BOX_Y = 19;
-    private static final int VIEW_BOX_HEIGHT = 13;
     private static final int VIEW_BOX_ROOM = 4;
     private static final int VIEW_LINE_Y = 30;
     private static final int VIEW_LINE_HEIGHT = 2;
-
-    /** The hover light of a view label: white at 9 % in the cut-corner shape. */
-    private static final int HOVER_COLOUR = 0x17FFFFFF;
-
-    private static final ExactSpring.Tuning HOVER_FADE = new ExactSpring.Tuning(900, 1);
-    private static final float HOVER_VISIBLE = 0.01F;
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
     private final SpeciesList list = new SpeciesList();
     private final InfoCard card;
     private final HelixTrack helix = new HelixTrack();
-    private final LegacyIsolatedView isolatedView;
+    private final IsolatedView isolatedView;
     private final ViewLabel regularLabel =
-            new ViewLabel(View.REGULAR, "button." + Constants.MODID + ".regular", this::showView);
+            new ViewLabel("button." + Constants.MODID + ".regular", () -> showView(View.REGULAR));
     private final ViewLabel isolatedLabel =
-            new ViewLabel(View.ISOLATED, "button." + Constants.MODID + ".isolated", this::showView);
+            new ViewLabel("button." + Constants.MODID + ".isolated", () -> showView(View.ISOLATED));
     private final MarkerLine viewLine =
             new MarkerLine(SequencerSprites.MARKER_LINE, VIEW_LINE_HEIGHT);
     private final NextInputGlow glow = new NextInputGlow();
@@ -188,6 +176,12 @@ final class SequencePage implements SequencerPage {
 
     private @Nullable String sampleId;
 
+    /** The drive data after the run of the sample in the input slot; no run adds nothing. */
+    private DriveData driveAfterRun = DriveData.EMPTY;
+
+    /** The run's progress at the last tick, 0 to 1, which belongs to {@link #lastDrive}. */
+    private double tickProgress;
+
     /**
      * Makes the page of a screen.
      *
@@ -198,7 +192,7 @@ final class SequencePage implements SequencerPage {
         this.screen = screen;
         this.menu = screen.getMenu();
         this.card = new InfoCard(previews);
-        this.isolatedView = new LegacyIsolatedView(screen);
+        this.isolatedView = new IsolatedView(screen::openGeneEditor);
     }
 
     @Override
@@ -220,10 +214,14 @@ final class SequencePage implements SequencerPage {
         this.card.place(left + CARD_X, top + CARD_Y, this.contrast);
         this.list.place(
                 left + LIST_PANEL_X + 1, top + LIST_PANEL_Y + 1, this.contrast, font::width);
+        this.isolatedView.placeList(
+                left + LIST_PANEL_X + 1, top + LIST_PANEL_Y + 1, this.contrast, font);
+        this.isolatedView.placeCard(left + CARD_X, top + CARD_Y, this.contrast, font);
+        this.isolatedView.show(this.lastDrive, this.driveAfterRun, font);
         int regularWidth = font.width(this.regularLabel.getMessage());
-        this.regularLabel.place(left + REGULAR_RIGHT - regularWidth, top, regularWidth);
+        this.regularLabel.place(left + REGULAR_RIGHT - regularWidth, top, regularWidth, font);
         this.isolatedLabel.place(
-                left + ISOLATED_LEFT, top, font.width(this.isolatedLabel.getMessage()));
+                left + ISOLATED_LEFT, top, font.width(this.isolatedLabel.getMessage()), font);
         this.chipLeft = this.isolatedLabel.getRight();
         // The font can be another one: the next frame cuts the chip's text again.
         this.shownChip = null;
@@ -232,7 +230,9 @@ final class SequencePage implements SequencerPage {
         this.screen.addPageWidget(this.regularLabel);
         this.screen.addPageWidget(this.isolatedLabel);
         this.screen.addPageWidget(this.list);
-        this.isolatedView.init(left, top);
+        for (AbstractWidget widget : this.isolatedView.widgets()) {
+            this.screen.addPageWidget(widget);
+        }
     }
 
     private ViewLabel chosenLabel() {
@@ -244,7 +244,7 @@ final class SequencePage implements SequencerPage {
         this.viewLine.place(chosen.lineX(), this.top + VIEW_LINE_Y, chosen.lineWidth());
     }
 
-    /** Shows a view in this frame; the line slides to its label and the panels cross-fade. */
+    /** Shows a view in this frame; the line slides to its label and the art fades in. */
     private void showView(View chosen) {
         if (chosen == this.view) {
             return;
@@ -294,6 +294,7 @@ final class SequencePage implements SequencerPage {
     @Override
     public void mouseReleased(MouseButtonEvent event) {
         this.list.endDrag();
+        this.isolatedView.endDrag();
     }
 
     @Override
@@ -324,22 +325,25 @@ final class SequencePage implements SequencerPage {
     }
 
     /**
-     * Returns the whole text of a cut chip under the pointer, or of a cut name or cut facts in the
-     * Regular view, or on the helix the time left and the percent of the run.
+     * Returns the whole text of a cut chip under the pointer, or of a cut text of the list or the
+     * card, or on the helix the time left and the percent of the run.
      */
     @Override
     public @Nullable Component tooltip(int mouseX, int mouseY) {
         if (this.chipCut && isOverChip(mouseX, mouseY)) {
             return this.chipText;
         }
-        if (this.view == View.REGULAR) {
-            Component cut = this.list.tooltip();
+        Component cut;
+        if (this.view == View.ISOLATED) {
+            cut = this.isolatedView.tooltip(mouseX, mouseY);
+        } else {
+            cut = this.list.tooltip();
             if (cut == null) {
                 cut = this.card.tooltip(mouseX, mouseY);
             }
-            if (cut != null) {
-                return cut;
-            }
+        }
+        if (cut != null) {
+            return cut;
         }
         return this.helix.tooltip(
                 mouseX,
@@ -368,10 +372,7 @@ final class SequencePage implements SequencerPage {
         this.helix.extract(graphics, this.screen.pageArtColour());
     }
 
-    /**
-     * Draws the chosen view. In a view change the panels of the Regular view fade in, or fade out
-     * under the Isolated view.
-     */
+    /** Draws the chosen view. In a view change its art fades in on the two panels. */
     private void extractView(
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         float changed = 1;
@@ -383,15 +384,24 @@ final class SequencePage implements SequencerPage {
             }
         }
         float pageAlpha = ARGB.alphaFloat(this.screen.pageArtColour());
+        float artAlpha = pageAlpha * changed;
+        extractListPanel(graphics, pageAlpha);
         if (this.view == View.REGULAR) {
-            extractRegularView(graphics, mouseX, mouseY, partialTick, pageAlpha * changed);
+            extractRegularView(graphics, mouseX, mouseY, partialTick, pageAlpha, artAlpha);
             return;
         }
-        if (changed < 1) {
-            extractListPanel(graphics, pageAlpha * (1 - changed));
-            this.card.extractPanel(graphics, pageAlpha * (1 - changed));
-        }
-        this.isolatedView.extract(graphics, mouseX, mouseY, partialTick);
+        Font font = this.screen.getFont();
+        this.isolatedView.setRun(this.sampleRuns, this.tickProgress);
+        this.isolatedView.prepareFrame(
+                font,
+                this.nowSeconds,
+                this.stepSeconds,
+                mouseX,
+                mouseY,
+                this.screen.isLastInputKeyboard(),
+                artAlpha);
+        this.isolatedView.extract(
+                graphics, font, mouseX, mouseY, this.stepSeconds, pageAlpha, artAlpha);
     }
 
     private void extractRegularView(
@@ -399,12 +409,12 @@ final class SequencePage implements SequencerPage {
             int mouseX,
             int mouseY,
             float partialTick,
+            float panelAlpha,
             float artAlpha) {
         Font font = this.screen.getFont();
         this.list.setRunning(this.sampleRuns ? this.sampleId : null);
         this.list.prepareFrame(this.nowSeconds, this.stepSeconds, mouseX, mouseY, artAlpha);
         this.card.show(this.list.cardRow(), this.lastDrive, font, this.nowSeconds);
-        extractListPanel(graphics, artAlpha);
         if (this.menu.storageSlot.getItem().isEmpty()) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
@@ -422,7 +432,7 @@ final class SequencePage implements SequencerPage {
                     this.contrast.dimText());
         }
         this.list.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.card.extract(graphics, font, this.nowSeconds, artAlpha);
+        this.card.extract(graphics, font, this.nowSeconds, panelAlpha, artAlpha);
     }
 
     private void extractListPanel(GuiGraphicsExtractor graphics, float alpha) {
@@ -504,6 +514,9 @@ final class SequencePage implements SequencerPage {
                         this.nextInput,
                         !this.menu.emptyVialOutputSlot.getItem().isEmpty(),
                         issues != 0);
+        if (this.view == View.ISOLATED && this.isolatedView.count().total() > 0) {
+            state = SequenceTabRules.isolatedViewChip(state);
+        }
         this.sampleRuns = state == SequenceTabRules.Chip.SEQUENCING && isMachineActive();
         int percent = state == SequenceTabRules.Chip.SEQUENCING ? progressPercent() : 0;
         if (state != this.shownChip || percent != this.shownPercent || issues != this.shownIssues) {
@@ -533,6 +546,7 @@ final class SequencePage implements SequencerPage {
                             Component.translatable(KEY + "chip.sequencing", percent),
                             SequencerWidgetLooks.CHIP_RUN);
             case DONE -> showChip("chip.done", SequencerWidgetLooks.CHIP_DONE);
+            case ISOLATED -> showIsolatedCount();
             case FAULT -> showChip(faultText(issues), SequencerWidgetLooks.CHIP_NEXT);
         }
     }
@@ -541,19 +555,29 @@ final class SequencePage implements SequencerPage {
         showChip(Component.translatable(KEY + key), look);
     }
 
-    /** Shows a text on the chip, cut so that the chip starts right of the view labels (D353). */
+    /** Shows "4 of 19 isolated": in bold as in the mock-up, or plain when bold is too wide. */
+    private void showIsolatedCount() {
+        GeneProgress.Count count = this.isolatedView.count();
+        Component text =
+                Component.translatable(KEY + "chip.isolated", count.isolated(), count.total());
+        showChip(
+                text,
+                fitChip(text, SequencerWidgetLooks.CHIP_ISOLATED).cut()
+                        ? SequencerWidgetLooks.CHIP_ISOLATED_PLAIN
+                        : SequencerWidgetLooks.CHIP_ISOLATED);
+    }
+
+    /** Cuts a text so that the chip starts right of the view labels (D353). */
+    private FittedText fitChip(Component text, StatusChip.Look look) {
+        int room = this.left + CHIP_RIGHT - this.chipLeft - CHIP_ROOM;
+        return FittedText.of(text, room, this.screen.getFont(), look.bold());
+    }
+
     private void showChip(Component text, StatusChip.Look look) {
-        Font font = this.screen.getFont();
-        Style style = Style.EMPTY.withBold(look.bold());
-        String full = text.getString();
-        String fitted =
-                TextFit.fit(
-                        full,
-                        this.left + CHIP_RIGHT - this.chipLeft - CHIP_ROOM,
-                        part -> font.width(Component.literal(part).setStyle(style)));
+        FittedText fitted = fitChip(text, look);
         this.chipText = text;
-        this.chipCut = !fitted.equals(full);
-        this.chip.show(this.chipCut ? Component.literal(fitted) : text, look);
+        this.chipCut = fitted.cut();
+        this.chip.show(fitted.cut() ? fitted.shown() : text, look);
     }
 
     private static Component faultText(int issues) {
@@ -581,8 +605,8 @@ final class SequencePage implements SequencerPage {
     }
 
     /**
-     * Returns the status chip's text, the event message while one shows, and in the Regular view
-     * the animal of the info card.
+     * Returns the status chip's text, the event message while one shows, and the animal or the gene
+     * of the card.
      */
     @Override
     public Component narration() {
@@ -591,16 +615,15 @@ final class SequencePage implements SequencerPage {
                 event != null && this.message.isShowing(this.nowSeconds)
                         ? CommonComponents.joinForNarration(this.chipText, event)
                         : this.chipText;
-        Component animal = this.view == View.REGULAR ? this.card.narration() : Component.empty();
-        return animal.getString().isEmpty()
-                ? state
-                : CommonComponents.joinForNarration(state, animal);
+        Component card =
+                this.view == View.REGULAR ? this.card.narration() : this.isolatedView.narration();
+        return card.getString().isEmpty() ? state : CommonComponents.joinForNarration(state, card);
     }
 
     /**
-     * Takes the slots of this tick: the rows of a drive whose data changed, and the sample. When a
-     * run put DNA on the drive since the last tick (the slot held a drive at both ticks and one
-     * entry grew, decision 14), the event message shows and the helix sweeps.
+     * Takes the slots of this tick: the rows of a drive whose data changed, the sample, and the
+     * progress of its run. When a run put DNA on the drive since the last tick (the slot held a
+     * drive at both ticks and one entry grew, decision 14), the event message shows.
      */
     @Override
     public void containerTick() {
@@ -608,23 +631,55 @@ final class SequencePage implements SequencerPage {
         boolean hasDrive = !stack.isEmpty();
         // read only: component values are shared between stack copies
         DriveData drive = DriveData.fromStack(stack);
-        if (drive != this.lastDrive) {
-            if (hasDrive && this.hadDrive) {
-                showGain(SequenceTabRules.gain(this.lastDrive, drive));
-            }
+        boolean newSample = updateSample();
+        boolean newDrive = drive != this.lastDrive;
+        if (newDrive) {
             this.list.show(drive, this.screen.getFont()::width);
+        }
+        if (newDrive || newSample) {
+            List<GeneProgress> before = this.isolatedView.genes();
+            this.driveAfterRun = afterRun(drive);
+            this.isolatedView.show(drive, this.driveAfterRun, this.screen.getFont());
+            // The count of the isolated genes can be another one.
+            this.shownChip = null;
+            if (newDrive && hasDrive && this.hadDrive) {
+                showGain(SequenceTabRules.gain(this.lastDrive, drive), before);
+            }
         }
         this.lastDrive = drive;
         this.hadDrive = hasDrive;
-        updateSample();
+        // With the drive, so that a bar does not fall back for a frame when a run ends.
+        this.tickProgress = progress();
     }
 
-    private void showGain(SequenceTabRules.@Nullable DriveGain gain) {
+    /** Returns the drive's data after the run of the sample, which must name its species. */
+    private DriveData afterRun(DriveData drive) {
+        DNAData sample = this.lastSample;
+        return sample == null || this.sampleId == null ? drive : drive.withSample(sample);
+    }
+
+    /**
+     * Shows the end of a run, as each view of the mock-up does: in the Regular view the DNA that
+     * the run gave and a sweep over the helix; in the Isolated view the gene that it isolated, or
+     * the DNA.
+     */
+    private void showGain(
+            SequenceTabRules.@Nullable DriveGain gain, List<GeneProgress> genesBefore) {
         if (gain == null) {
             return;
         }
         double now = this.screen.frameSeconds();
-        this.helix.finish(now);
+        if (this.view == View.ISOLATED) {
+            List<GeneProgress> isolated =
+                    GeneProgress.newlyIsolated(genesBefore, this.isolatedView.genes());
+            if (!isolated.isEmpty()) {
+                this.message.show(
+                        isolatedText(isolated), SequencerSprites.MESSAGE_ACCENT_ISOLATED, now);
+                return;
+            }
+        } else {
+            this.helix.finish(now);
+        }
         this.message.show(
                 Component.translatable(
                         KEY + "message.dna",
@@ -634,20 +689,30 @@ final class SequencePage implements SequencerPage {
                 now);
     }
 
+    private static Component isolatedText(List<GeneProgress> isolated) {
+        return isolated.size() == 1
+                ? Component.translatable(KEY + "message.isolated", isolated.getFirst().name())
+                : Component.translatable(KEY + "message.isolated_genes", isolated.size());
+    }
+
     /**
      * Keeps the drive entry id of the sample in the input slot, whose row waves while it runs. An
      * unidentified sample has none: only the end of its run may name its species.
+     *
+     * @return true when the sample is another one than at the last tick
      */
-    private void updateSample() {
+    private boolean updateSample() {
         // read only: component values are shared between stack copies
         DNAData sample = this.menu.dnaInputSlot.getItem().get(DataComponentInit.DNA_DATA.get());
-        if (sample != this.lastSample) {
-            this.lastSample = sample;
-            this.sampleId =
-                    sample == null || sample.getState() == DnaState.UNIDENTIFIED
-                            ? null
-                            : sample.getStorageName();
+        if (sample == this.lastSample) {
+            return false;
         }
+        this.lastSample = sample;
+        this.sampleId =
+                sample == null || sample.getState() == DnaState.UNIDENTIFIED
+                        ? null
+                        : sample.getStorageName();
+        return true;
     }
 
     /** The two views of the page. */
@@ -658,28 +723,20 @@ final class SequencePage implements SequencerPage {
         ISOLATED
     }
 
-    /**
-     * The label of a view: a click or Enter on it shows the view. The page draws it, because it
-     * moves with the page's slide.
-     */
-    private static final class ViewLabel extends AbstractButton {
-        private final View view;
-        private final Consumer<View> onChoose;
-        private final ExactSpring hoverLight = new ExactSpring(HOVER_FADE, 0);
-
-        ViewLabel(View view, String key, Consumer<View> onChoose) {
-            super(0, 0, 0, VIEW_BOX_HEIGHT, Component.translatable(key));
-            this.view = view;
-            this.onChoose = onChoose;
+    /** The label of a view: a click or Enter on it shows the view. */
+    private static final class ViewLabel extends TextButton {
+        ViewLabel(String key, Runnable onChoose) {
+            super(Component.translatable(key), VIEW_BOX_ROOM, onChoose);
         }
 
         /** Puts the click box around a label that starts at a place. */
-        void place(int textX, int pageTop, int textWidth) {
+        void place(int textX, int pageTop, int textWidth, Font font) {
             setRectangle(
                     textWidth + 2 * VIEW_BOX_ROOM,
-                    VIEW_BOX_HEIGHT,
+                    HEIGHT,
                     textX - VIEW_BOX_ROOM,
                     pageTop + VIEW_BOX_Y);
+            fit(textWidth, font);
         }
 
         /** Returns the left edge of the line under the label: 1 px left of the text. */
@@ -690,51 +747,6 @@ final class SequencePage implements SequencerPage {
         /** Returns the width of the line under the label: 1 px wider than the text at each end. */
         int lineWidth() {
             return getWidth() - 2 * VIEW_BOX_ROOM + 2;
-        }
-
-        void step(double stepSeconds, int mouseX, int mouseY, boolean keyboard) {
-            boolean lit = isMouseOver(mouseX, mouseY) || (keyboard && isActive() && isFocused());
-            this.hoverLight.set(lit ? 1 : 0);
-            this.hoverLight.step(stepSeconds);
-        }
-
-        void extractLabel(GuiGraphicsExtractor graphics, Font font, int colour) {
-            float light = (float) this.hoverLight.value();
-            if (light > HOVER_VISIBLE) {
-                graphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
-                        SequencerSprites.CHIP_FRAME,
-                        getX(),
-                        getY(),
-                        getWidth(),
-                        getHeight(),
-                        ARGB.multiplyAlpha(HOVER_COLOUR, light));
-            }
-            graphics.text(
-                    font,
-                    getMessage(),
-                    getX() + VIEW_BOX_ROOM,
-                    getY() + VIEW_TEXT_Y - VIEW_BOX_Y,
-                    colour,
-                    true);
-        }
-
-        @Override
-        public void onPress(InputWithModifiers input) {
-            this.onChoose.accept(this.view);
-        }
-
-        /** Draws nothing: {@link #extractLabel} draws the label with the page. */
-        @Override
-        protected void extractContents(
-                GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            // The page draws the label.
-        }
-
-        /** Plays no sound, as the tabs of the frame. */
-        @Override
-        public void playDownSound(SoundManager soundManager) {
-            // No click sound on a view label.
         }
 
         @Override
