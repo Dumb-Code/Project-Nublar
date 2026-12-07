@@ -40,8 +40,10 @@ public class TextScrollBox extends AbstractWidget {
         this.isBordered = isBordered;
     }
 
+    /** Shows new lines from the first one on. */
     public void setText(List<Component> text) {
         this.text = text;
+        this.scroll = 0;
     }
 
     @Override

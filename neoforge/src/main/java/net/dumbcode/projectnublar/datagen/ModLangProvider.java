@@ -140,7 +140,7 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "slot.leftover", "Leftover");
         add(sequencerGui + "chip.drive", "Insert a drive");
         add(sequencerGui + "chip.sample", "Insert a sample");
-        add(sequencerGui + "chip.leftover", "Collect the leftover item");
+        add(sequencerGui + "chip.leftover", "Collect leftover");
         add(sequencerGui + "chip.sequencing", "Sequencing %s%%");
         add(sequencerGui + "chip.done", "Done");
         add(sequencerGui + "message.dna", "+%s%% %s DNA");

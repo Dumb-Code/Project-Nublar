@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -92,7 +91,7 @@ final class SequenceTabRules {
             if (found != null) {
                 return null;
             }
-            found = new DriveGain(Objects.requireNonNull(after.entry(id)).entityType(), grown);
+            found = new DriveGain(Objects.requireNonNull(after.entry(id)), grown);
         }
         return found;
     }
@@ -121,7 +120,7 @@ final class SequenceTabRules {
         INSERT_DRIVE,
         /** "Insert a sample". */
         INSERT_SAMPLE,
-        /** "Collect the leftover item". */
+        /** "Collect leftover". */
         COLLECT_LEFTOVER,
         /** "Sequencing 42%". */
         SEQUENCING,
@@ -132,10 +131,10 @@ final class SequenceTabRules {
     }
 
     /**
-     * The DNA that one species gained on the drive.
+     * The DNA that one entry gained on the drive.
      *
-     * @param species the species of the entry that grew
+     * @param entry the entry that grew, after the gain
      * @param gainedHundredths the gain in hundredths of a percent, 1 or more
      */
-    record DriveGain(EntityType<?> species, int gainedHundredths) {}
+    record DriveGain(DriveData.Entry entry, int gainedHundredths) {}
 }

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.client.widget.AdvancedColorWidget;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.client.widget.DNASlider;
+import net.dumbcode.projectnublar.client.widget.EntityWidget;
 import net.dumbcode.projectnublar.client.widget.GeneButton;
 import net.dumbcode.projectnublar.client.widget.GeneSlider;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -26,17 +28,25 @@ import net.dumbcode.projectnublar.gui.widget.FilteredSelectionWidget;
 import net.dumbcode.projectnublar.gui.widget.ScrollingButtonListWidget;
 import net.dumbcode.projectnublar.gui.widget.SliderSprites;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.core.Direction;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
@@ -79,8 +89,13 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_run_42} a run at 42 % with the light on the helix and the waving bar.
  * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
  * {@code f14_t17_done} the full helix with the leftover tube.
+ * {@code f14_t17_leftover_full} shows a run that waits for room: the glow on the full leftover slot
+ * and the "Collect leftover" chip right of "Isolated". {@code f14_t17_chip_cut} shows a longer text
+ * on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
  * {@code f14_t17_isolated} shows the Isolated view with the line under its label.
+ * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
+ * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
  */
 public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final GuiPoint AWAY = new GuiPoint(2, 2);
@@ -95,6 +110,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final int HALF_MESSAGE_CLIP_HEIGHT = 14;
     /** The ticks that a window resize takes to reach the screen. */
     private static final int SETTLE_TICKS = 5;
+    private static final Identifier CHIP_FRAME = Constants.modLoc("sequencer/chip_frame");
+    private static final String CHIP_KEY = "gui.projectnublar.sequencer.chip.";
     private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
     private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
@@ -590,8 +607,175 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f14_t17_variant_card", AWAY, List.of());
         click(fixture, tyrannosaurus);
         checkRun(fixture);
+        checkFullLeftover(fixture);
         checkLongList(fixture);
         checkViewChange(fixture);
+        checkEditList(fixture);
+    }
+
+    /** A run that waits for room in the leftover slot, and the place of each text of the chip. */
+    private static void checkFullLeftover(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> {
+            ItemStack leftovers = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+            leftovers.setCount(leftovers.getMaxStackSize());
+            machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, leftovers);
+            ItemStack tube = new ItemStack(ItemInit.TEST_TUBE_ITEM.get());
+            sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04).saveTo(tube);
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, tube);
+        });
+        context.waitFor(client -> showsText(client, "Collect leftover"), 2 * RUN_TICKS);
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(WidgetSpritesClientGameTest::requireChipRightOfLabels);
+        context.runOnClient(WidgetSpritesClientGameTest::requireChipTextsFit);
+        capture(fixture, "f14_t17_leftover_full", AWAY, List.of(GLOW_SLOT));
+        checkCutChip(fixture);
+        changeSequencer(fixture, machine -> {
+            machine.setItem(SequencerMachine.SLOT_DNA_INPUT, ItemStack.EMPTY);
+            machine.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT,
+                    new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+        });
+    }
+
+    /** A translation that is too long for the chip: it is cut, and the pointer shows it whole. */
+    private static void checkCutChip(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        String whole = "Collect the leftover item";
+        Language english = context.computeOnClient(client -> Language.getInstance());
+        try {
+            context.runOnClient(client -> {
+                Language.inject(new OneOtherText(english, CHIP_KEY + "leftover", whole));
+                client.resizeGui();
+            });
+            context.waitTicks(SETTLE_TICKS);
+            GuiPoint chip = atPanel(fixture, 300, 26);
+            fixture.pointAtGui(chip.x(), chip.y());
+            context.waitTicks(SETTLE_TICKS);
+            context.runOnClient(client -> {
+                requireChipRightOfLabels(client);
+                require(!showsText(client, whole) && text(client).stream()
+                                .anyMatch(line -> line.value().matches("Collect the .*…")),
+                        "The chip does not cut a text that is too long");
+                // The hover frame wraps the text at 170 px, which this one does not reach.
+                require(GuiProbe.text(GuiProbe.screen(client, screen(client), chip.x(), chip.y()))
+                                .stream().anyMatch(line -> line.value().equals(whole)),
+                        "The pointer on a cut chip does not show its whole text");
+            });
+            fixture.capture("f14_t17_chip_cut");
+        } finally {
+            context.runOnClient(client -> {
+                Language.inject(english);
+                client.resizeGui();
+            });
+            context.waitTicks(SETTLE_TICKS);
+        }
+    }
+
+    /** Requires that the drawn frame of the status chip starts right of the "Isolated" label. */
+    private static void requireChipRightOfLabels(Minecraft client) {
+        int top = screen(client).topPos() + 21;
+        int left = GuiProbe.blits(client,
+                        GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y()), CHIP_FRAME)
+                .stream().filter(blit -> blit.y0() >= top && blit.y0() < top + StatusChip.HEIGHT)
+                .mapToInt(BlitRenderState::x0).min().orElseThrow();
+        int labels = isolatedLabel(client).getRight();
+        require(left >= labels, "The chip starts at " + left + ", left of " + labels);
+    }
+
+    /** Measures every other text of the chip in the game's font. */
+    private static void requireChipTextsFit(Minecraft client) {
+        List<Component> texts = new ArrayList<>();
+        for (String state : List.of("drive", "sample", "leftover")) {
+            texts.add(Component.translatable(CHIP_KEY + state));
+        }
+        texts.add(Component.translatable(CHIP_KEY + "done").withStyle(ChatFormatting.BOLD));
+        texts.add(Component.translatable(CHIP_KEY + "sequencing", 100));
+        for (MachineIssue issue : List.of(
+                MachineIssue.NO_POWER, MachineIssue.NO_INPUT, MachineIssue.OUTPUT_FULL)) {
+            texts.add(Component.translatable(issue.translationKey()));
+        }
+        int room = screen(client).leftPos() + 340 - isolatedLabel(client).getRight() - 18;
+        for (Component text : texts) {
+            int width = client.font.width(text);
+            Constants.LOG.info("Chip text '{}': {} of {} px", text.getString(), width, room);
+            require(width <= room, "The chip cuts '" + text.getString() + "'");
+        }
+    }
+
+    private static AbstractWidget isolatedLabel(Minecraft client) {
+        for (var child : screen(client).children()) {
+            if (child instanceof AbstractWidget widget
+                    && widget.getMessage().getString().equals("Isolated")) {
+                return widget;
+            }
+        }
+        throw new IllegalStateException("The Sequence tab has no Isolated label");
+    }
+
+    /**
+     * The animal list of the Edit tab: the wheel scrolls it, and a rebuild with fewer rows starts
+     * at the top, so the player can pick the base dinosaur.
+     */
+    private static void checkEditList(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        changeSequencer(fixture, machine -> machine.setItem(SequencerMachine.SLOT_STORAGE,
+                drive(thirtySpecies()
+                        .withSample(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 1.0))
+                        .withSample(sample(EntityInit.TRICERATOPS.get(), null, 0.6))
+                        .withSample(sample(EntityInit.VELOCIRAPTOR.get(), null, 0.7)))));
+        click(fixture, atPanel(fixture, 210, 10));
+        if (context.computeOnClient(client -> screen(client).children().stream()
+                .anyMatch(child -> child instanceof GeneButton gene && gene.active))) {
+            click(fixture, atPanel(fixture, 49, 13));
+        }
+        click(fixture, sliderBox(fixture, 1));
+        GuiPoint middle = context.computeOnClient(client -> {
+            require(animalList(client).size() == 30, "The list does not have the 30 animals");
+            return center(animalList(client));
+        });
+        fixture.pointAtGui(middle.x(), middle.y());
+        context.getInput().scroll(-3);
+        context.waitFor(client -> animalList(client).getButtons().getFirst().getY()
+                == animalList(client).getY() - 30);
+        capture(fixture, "f14_t17_edit_scrolled", middle, List.of());
+
+        click(fixture, sliderBox(fixture, 0));
+        GuiPoint first = context.computeOnClient(client -> {
+            var list = animalList(client);
+            require(list.size() == 3, "The list does not have the three dinosaurs");
+            require(list.getButtons().getFirst().getY() == list.getY(),
+                    "The rebuilt list does not start at its first row");
+            return center(list.getButtons().getFirst());
+        });
+        capture(fixture, "f14_t17_edit_rebuilt", first, List.of());
+        boolean before = context.computeOnClient(WidgetSpritesClientGameTest::firstAnimalIsChosen);
+        click(fixture, first);
+        context.runOnClient(client -> require(firstAnimalIsChosen(client) != before,
+                "A click on the first dinosaur does not reach it"));
+    }
+
+    private static boolean firstAnimalIsChosen(Minecraft client) {
+        return ((EntityWidget) animalList(client).getButtons().getFirst()).isSelected();
+    }
+
+    /** Returns a point on the select box of a DNA slider of the Edit tab. */
+    private static GuiPoint sliderBox(Fixture fixture, int index) {
+        return fixture.context.computeOnClient(client -> {
+            List<DNASlider> sliders = screen(client).children().stream()
+                    .filter(DNASlider.class::isInstance).map(DNASlider.class::cast).toList();
+            DNASlider slider = sliders.get(index);
+            require(slider.visible && slider.active, "The Edit tab shows no slider " + index);
+            return new GuiPoint(slider.getX() + 4, slider.getY() + 4);
+        });
+    }
+
+    private static ScrollingButtonListWidget<?> animalList(Minecraft client) {
+        for (var child : screen(client).children()) {
+            if (child instanceof ScrollingButtonListWidget<?> list && list.active && list.visible) {
+                return list;
+            }
+        }
+        throw new IllegalStateException("The Edit tab shows no animal list");
     }
 
     /** A run on a Hard Drive, frozen at 13 % and at 42 %, then its end. */
@@ -837,6 +1021,39 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static SequencerScreen screen(Minecraft client) {
         require(client.gui.screen() instanceof SequencerScreen, "Expected the Sequencer screen");
         return (SequencerScreen) client.gui.screen();
+    }
+
+    /** A language with another text for one key. */
+    private static final class OneOtherText extends Language {
+        private final Language base;
+        private final String key;
+        private final String text;
+
+        OneOtherText(Language base, String key, String text) {
+            this.base = base;
+            this.key = key;
+            this.text = text;
+        }
+
+        @Override
+        public String getOrDefault(String id, String fallback) {
+            return id.equals(this.key) ? this.text : this.base.getOrDefault(id, fallback);
+        }
+
+        @Override
+        public boolean has(String id) {
+            return this.base.has(id);
+        }
+
+        @Override
+        public boolean isDefaultRightToLeft() {
+            return this.base.isDefaultRightToLeft();
+        }
+
+        @Override
+        public FormattedCharSequence getVisualOrder(FormattedText logicalOrder) {
+            return this.base.getVisualOrder(logicalOrder);
+        }
     }
 
     private record GuiPoint(int x, int y) {

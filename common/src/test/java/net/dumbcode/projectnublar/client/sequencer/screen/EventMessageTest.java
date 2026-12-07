@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -53,7 +54,9 @@ class EventMessageTest {
 
         SequenceTabRules.DriveGain gain = SequenceTabRules.gain(before, after);
 
-        assertEquals(new SequenceTabRules.DriveGain(EntityTypes.COW, 400), gain);
+        assertNotNull(gain);
+        assertEquals(new DriveData.Entry(EntityTypes.COW, null, 2_900), gain.entry());
+        assertEquals(400, gain.gainedHundredths());
         assertEquals("4", SequenceTabRules.percentText(gain.gainedHundredths()));
     }
 
@@ -63,10 +66,25 @@ class EventMessageTest {
         DriveData after = before.withSample(sample(EntityTypes.PIG, 0.125));
 
         assertEquals(
-                new SequenceTabRules.DriveGain(EntityTypes.PIG, 1_250),
+                new SequenceTabRules.DriveGain(
+                        new DriveData.Entry(EntityTypes.PIG, null, 1_250), 1_250),
                 SequenceTabRules.gain(before, after));
         assertEquals("12.5", SequenceTabRules.percentText(1_250));
         assertEquals("0.05", SequenceTabRules.percentText(5));
+    }
+
+    @Test
+    void theMessageNamesTheVariantAsItsRowDoes() {
+        DNAData parrot = sample(EntityTypes.PARROT, 0.04);
+        parrot.setVariant("red_blue");
+        DriveData before =
+                DriveData.EMPTY.withSample(sample(EntityTypes.PARROT, 0.5)).withSample(parrot);
+
+        SequenceTabRules.DriveGain gain = SequenceTabRules.gain(before, before.withSample(parrot));
+
+        assertNotNull(gain);
+        assertEquals("Red Blue Parrot", SpeciesRow.nameOf(gain.entry()).getString());
+        assertEquals(400, gain.gainedHundredths());
     }
 
     @Test

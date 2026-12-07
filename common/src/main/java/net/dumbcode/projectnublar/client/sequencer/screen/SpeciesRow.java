@@ -26,8 +26,8 @@ import org.jetbrains.annotations.Nullable;
  *       wave goes flat when the run ends.
  *   <li>A row under the pointer is lighter. The fill of the selected row grows to its full width
  *       and then has cut corners.
- *   <li>The percent and the bar move to a new value in about 0.15 s. The percent is rounded down,
- *       so only a full entry reads 100 %.
+ *   <li>The percent and the bar move to a new value in about 0.15 s. The percent of an entry is
+ *       rounded down, so only a full entry reads 100 %.
  * </ul>
  *
  * The row keeps its texts, and makes a new percent text only when the number changes. With reduced
@@ -47,6 +47,11 @@ final class SpeciesRow {
     private static final int BAR_Y = 6;
     private static final int BAR_WIDTH = 26;
     private static final int BAR_HEIGHT = 3;
+
+    /** The 1 px mark in the empty end of the bar, which shows until the bar is full. */
+    private static final int DOT_X = BAR_X + BAR_WIDTH - 2;
+
+    private static final int DOT_Y = BAR_Y + 1;
     private static final int PERCENT_RIGHT = 139;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
@@ -95,6 +100,9 @@ final class SpeciesRow {
     /** False until the first frame, which shows every value with no motion. */
     private boolean stepped;
 
+    /** The percent of the entry, which the bar and the number move to. */
+    private double entryPercent;
+
     private int wholePercent = -1;
     private Component percent = Component.empty();
 
@@ -119,7 +127,7 @@ final class SpeciesRow {
     }
 
     /** Returns the name of an entry: the species, with its variant in front ("Tabby Cat"). */
-    private static Component nameOf(DriveData.Entry entry) {
+    static Component nameOf(DriveData.Entry entry) {
         Component species = entry.entityType().getDescription();
         String variant = entry.variant();
         if (variant == null || variant.isBlank()) {
@@ -136,7 +144,8 @@ final class SpeciesRow {
     /** Takes a new percent of the same entry; the bar and the number move to it. */
     void update(DriveData.Entry entry) {
         this.done = entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
-        this.value.set(percentOf(entry));
+        this.entryPercent = percentOf(entry);
+        this.value.set(this.entryPercent);
     }
 
     /**
@@ -224,8 +233,17 @@ final class SpeciesRow {
         updatePercentText();
     }
 
+    /**
+     * Makes the percent text of the moving value. The spring takes long for its last part, so a
+     * rising value is rounded, up to the percent of the entry.
+     */
     private void updatePercentText() {
-        int whole = (int) Math.floor(this.value.value());
+        double shown = this.value.value();
+        int entryWhole = (int) Math.floor(this.entryPercent);
+        int whole =
+                shown < this.entryPercent
+                        ? Math.min((int) Math.round(shown), entryWhole)
+                        : (int) Math.floor(shown);
         if (whole != this.wholePercent) {
             this.wholePercent = whole;
             this.percent = Component.literal(whole + "%");
@@ -341,6 +359,15 @@ final class SpeciesRow {
                     BAR_HEIGHT,
                     artColour);
         }
+        // The track sprite has this pixel too, but a track of 1 or 2 px cuts it off.
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED,
+                SequencerSprites.ROW_BAR_FILL,
+                DOT_X,
+                DOT_Y,
+                1,
+                1,
+                artColour);
     }
 
     /**

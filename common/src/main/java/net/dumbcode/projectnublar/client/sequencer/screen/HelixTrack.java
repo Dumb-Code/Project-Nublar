@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.Objects;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
@@ -96,6 +97,15 @@ final class HelixTrack {
     private static final double SPREAD_PER_BLUR = 0.25;
 
     private final ExactSpring progress = new ExactSpring(VALUE, 0);
+
+    /**
+     * Draws a slice of light on {@link #lightTarget}; a field, so that no frame makes a new one.
+     */
+    private final LightSink drawLight = this::extractLight;
+
+    /** The graphics of the frame while {@link #extract} draws the light, else null. */
+    private @Nullable GuiGraphicsExtractor lightTarget;
+
     private int x;
     private int y;
     private Run run = Run.NONE;
@@ -273,8 +283,9 @@ final class HelixTrack {
                 WIDTH,
                 HEIGHT,
                 artColour);
-        forEachLight((left, width, alpha) ->
-                lightStrip(graphics, left, width, this.x, this.y, ARGB.white(alpha)));
+        this.lightTarget = graphics;
+        forEachLight(this.drawLight);
+        this.lightTarget = null;
         if (showsReadHead()) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
@@ -284,6 +295,11 @@ final class HelixTrack {
                     HEAD_WIDTH,
                     HEAD_HEIGHT);
         }
+    }
+
+    private void extractLight(int left, int width, float alpha) {
+        GuiGraphicsExtractor graphics = Objects.requireNonNull(this.lightTarget, "lightTarget");
+        lightStrip(graphics, left, width, this.x, this.y, ARGB.white(alpha));
     }
 
     /** Draws a part of the white light strip, with the helix's left top corner at a place. */

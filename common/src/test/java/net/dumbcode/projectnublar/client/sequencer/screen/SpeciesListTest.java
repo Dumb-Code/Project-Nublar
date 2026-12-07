@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -199,6 +200,44 @@ class SpeciesListTest {
         assertEquals("62%", row.percent().getString(), "the value starts at the old percent");
         row.step(1, false, false, false);
         assertEquals("66%", row.percent().getString());
+    }
+
+    @Test
+    void aRisingPercentIsRoundedAndNeverPassesTheEntry() {
+        DriveData before = add(DriveData.EMPTY, EntityTypes.COW, null, 0.96);
+        SpeciesList list = list(before);
+        SpeciesRow row = list.rows().getFirst();
+        row.step(1, false, false, false);
+
+        list.show(add(before, EntityTypes.COW, null, 0.04), String::length);
+        // The value is a little below 100 here: the spring comes from below.
+        row.step(0.25, false, false, false);
+        assertEquals("100%", row.percent().getString());
+
+        before = add(DriveData.EMPTY, EntityTypes.PIG, null, 0.959);
+        list = list(before);
+        row = list.rows().getFirst();
+        row.step(1, false, false, false);
+        list.show(add(before, EntityTypes.PIG, null, 0.04), String::length);
+        for (int frame = 0; frame < 120; frame++) {
+            row.step(1 / 60.0, false, false, false);
+            assertNotEquals("100%", row.percent().getString(), "99.9 % never reads as 100 %");
+        }
+        assertEquals("99%", row.percent().getString());
+    }
+
+    @Test
+    void aFallingPercentGoesDownToTheNewOne() {
+        SpeciesList list = list(add(DriveData.EMPTY, EntityTypes.COW, null, 0.9));
+        SpeciesRow row = list.rows().getFirst();
+        row.step(1, false, false, false);
+
+        list.show(add(DriveData.EMPTY, EntityTypes.COW, null, 0.505), String::length);
+        assertSame(row, list.rows().getFirst());
+        row.step(1 / 60.0, false, false, false);
+        assertNotEquals("50%", row.percent().getString(), "it moves there");
+        row.step(1, false, false, false);
+        assertEquals("50%", row.percent().getString());
     }
 
     @Test

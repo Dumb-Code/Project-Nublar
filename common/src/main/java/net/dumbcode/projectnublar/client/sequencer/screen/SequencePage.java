@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.Easing;
 import net.dumbcode.projectnublar.gui.motion.ExactSpring;
@@ -32,6 +33,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemStack;
@@ -83,6 +85,10 @@ final class SequencePage implements SequencerPage {
     private static final int CHIP_RIGHT = 340;
 
     private static final int CHIP_TOP = 21;
+
+    /** What the chip adds to the width of its text: the icon and the room around both. */
+    private static final int CHIP_ROOM = 18;
+
     private static final int MESSAGE_CENTRE_X = 176;
     private static final int MESSAGE_TOP = 178;
 
@@ -158,9 +164,19 @@ final class SequencePage implements SequencerPage {
     /** True while the sample in the input slot makes progress. */
     private boolean sampleRuns;
 
+    /** The state that the chip shows; null makes the next frame show it again. */
     private SequenceTabRules.@Nullable Chip shownChip;
+
     private int shownPercent = -1;
     private int shownIssues = -1;
+
+    /** The whole text of the chip, also when the chip shows only its start. */
+    private Component chipText = Component.empty();
+
+    private boolean chipCut;
+
+    /** The leftmost place of the chip: the right edge of the "Isolated" label's click box. */
+    private int chipLeft;
 
     /** The drive data at the last tick, and whether the drive slot held a drive then. */
     private DriveData lastDrive = DriveData.EMPTY;
@@ -208,6 +224,9 @@ final class SequencePage implements SequencerPage {
         this.regularLabel.place(left + REGULAR_RIGHT - regularWidth, top, regularWidth);
         this.isolatedLabel.place(
                 left + ISOLATED_LEFT, top, font.width(this.isolatedLabel.getMessage()));
+        this.chipLeft = this.isolatedLabel.getRight();
+        // The font can be another one: the next frame cuts the chip's text again.
+        this.shownChip = null;
         placeViewLine();
 
         this.screen.addPageWidget(this.regularLabel);
@@ -305,11 +324,14 @@ final class SequencePage implements SequencerPage {
     }
 
     /**
-     * Returns the full text of a cut name or cut facts under the pointer in the Regular view, or on
-     * the helix the time left and the percent of the run.
+     * Returns the whole text of a cut chip under the pointer, or of a cut name or cut facts in the
+     * Regular view, or on the helix the time left and the percent of the run.
      */
     @Override
     public @Nullable Component tooltip(int mouseX, int mouseY) {
+        if (this.chipCut && isOverChip(mouseX, mouseY)) {
+            return this.chipText;
+        }
         if (this.view == View.REGULAR) {
             Component cut = this.list.tooltip();
             if (cut == null) {
@@ -324,6 +346,14 @@ final class SequencePage implements SequencerPage {
                 mouseY,
                 this.menu.getDataSlot(SequencerBlockEntity.DATA_SEQUENCING_TIME),
                 this.menu.getDataSlot(SequencerBlockEntity.DATA_TOTAL_SEQUENCING_TIME));
+    }
+
+    /** Returns true on the room of the chip, which a cut text fills. */
+    private boolean isOverChip(int mouseX, int mouseY) {
+        return mouseX >= this.chipLeft
+                && mouseX < this.left + CHIP_RIGHT
+                && mouseY >= this.top + CHIP_TOP
+                && mouseY < this.top + CHIP_TOP + StatusChip.HEIGHT;
     }
 
     private void extractHelix(GuiGraphicsExtractor graphics) {
@@ -499,16 +529,31 @@ final class SequencePage implements SequencerPage {
             case INSERT_SAMPLE -> showChip("chip.sample", SequencerWidgetLooks.CHIP_NEXT);
             case COLLECT_LEFTOVER -> showChip("chip.leftover", SequencerWidgetLooks.CHIP_NEXT);
             case SEQUENCING ->
-                    this.chip.show(
+                    showChip(
                             Component.translatable(KEY + "chip.sequencing", percent),
                             SequencerWidgetLooks.CHIP_RUN);
             case DONE -> showChip("chip.done", SequencerWidgetLooks.CHIP_DONE);
-            case FAULT -> this.chip.show(faultText(issues), SequencerWidgetLooks.CHIP_NEXT);
+            case FAULT -> showChip(faultText(issues), SequencerWidgetLooks.CHIP_NEXT);
         }
     }
 
     private void showChip(String key, StatusChip.Look look) {
-        this.chip.show(Component.translatable(KEY + key), look);
+        showChip(Component.translatable(KEY + key), look);
+    }
+
+    /** Shows a text on the chip, cut so that the chip starts right of the view labels (D353). */
+    private void showChip(Component text, StatusChip.Look look) {
+        Font font = this.screen.getFont();
+        Style style = Style.EMPTY.withBold(look.bold());
+        String full = text.getString();
+        String fitted =
+                TextFit.fit(
+                        full,
+                        this.left + CHIP_RIGHT - this.chipLeft - CHIP_ROOM,
+                        part -> font.width(Component.literal(part).setStyle(style)));
+        this.chipText = text;
+        this.chipCut = !fitted.equals(full);
+        this.chip.show(this.chipCut ? Component.literal(fitted) : text, look);
     }
 
     private static Component faultText(int issues) {
@@ -544,8 +589,8 @@ final class SequencePage implements SequencerPage {
         Component event = this.message.text();
         Component state =
                 event != null && this.message.isShowing(this.nowSeconds)
-                        ? CommonComponents.joinForNarration(this.chip.text(), event)
-                        : this.chip.text();
+                        ? CommonComponents.joinForNarration(this.chipText, event)
+                        : this.chipText;
         Component animal = this.view == View.REGULAR ? this.card.narration() : Component.empty();
         return animal.getString().isEmpty()
                 ? state
@@ -584,7 +629,7 @@ final class SequencePage implements SequencerPage {
                 Component.translatable(
                         KEY + "message.dna",
                         SequenceTabRules.percentText(gain.gainedHundredths()),
-                        gain.species().getDescription()),
+                        SpeciesRow.nameOf(gain.entry())),
                 SequencerSprites.MESSAGE_ACCENT,
                 now);
     }

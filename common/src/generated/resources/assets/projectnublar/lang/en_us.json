@@ -113,7 +113,7 @@
   "gui.projectnublar.sequencer.card.none": "No dinosaur selected",
   "gui.projectnublar.sequencer.chip.done": "Done",
   "gui.projectnublar.sequencer.chip.drive": "Insert a drive",
-  "gui.projectnublar.sequencer.chip.leftover": "Collect the leftover item",
+  "gui.projectnublar.sequencer.chip.leftover": "Collect leftover",
   "gui.projectnublar.sequencer.chip.sample": "Insert a sample",
   "gui.projectnublar.sequencer.chip.sequencing": "Sequencing %s%%",
   "gui.projectnublar.sequencer.helix.minutes": "%sm %ss (%s%%)",
