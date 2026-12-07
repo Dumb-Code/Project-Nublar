@@ -33,8 +33,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * The Sequencer on the shared machine framework (F1.4): 2 rows, 2 columns and 2 deep, with four
- * parts in placing order ({@code base}, then {@code door} and {@code computer} in either order,
- * then {@code monitor}), 11 slots, a 1,000 FE buffer and two tasks (sequencing, then synthesis).
+ * parts, 11 slots, a 1,000 FE buffer and two tasks (sequencing, then synthesis). The player places
+ * the base first. The door and the computer need the base. The monitor needs the computer.
  *
  * <p>The slots keep the indexes of the Sequencer before the framework (0 to 8); 9 and 10 are the
  * chip and the tank upgrade slots. Every slot sits at {@link #POPUP_SLOT_X}, {@link #POPUP_SLOT_Y}:

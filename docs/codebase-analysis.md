@@ -281,10 +281,10 @@ The legacy branch `1.20.1` used these tools:
 - **Registration.** On 26.2, the `J/registry/*Init.java` classes use the Architectury `DeferredRegister`, for registration only (lead, 2026-10-25). Each block and item sets its id on its properties (`setId`).
 - **Platform layer.** On 26.2, `J/platform/Services.java` loads `IPlatformHelper` and `PlatformNetwork` through `ServiceLoader`. `IPlatformHelper` covers the platform checks, the two menu types, `openMenu`, `insertEnergy`, the reload-listener registration and the entity data serializers.
 - **SmartBrainLib sensors.** On 26.2, `J/registry/SensorTypesInit.java:29` registers the three sensor types through SmartBrainLib's platform service (`SBLConstants.PLATFORM`). SmartBrainLib 2 has no `SBLLoader`. The sensor ids stay in the `smartbrainlib` namespace, as on 1.20.1.
-- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists 4 payloads. Three go from client to server. One goes from server to client: `SpeciesSyncPayload`. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types in one class. The client handler of `SpeciesSyncPayload` is in the client class of each loader.
-- **Packet names.** The client-to-server packets are `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket` and `UpdateIncubatorPacket`.
-- **Config.** On 26.2, `J/config/NublarConfig.java` defines two loader configs. `config/projectnublar-common.toml` has the type COMMON. `config/projectnublar-server.toml` has the type SERVER, and the server sends it to clients. [config-reference.md](config-reference.md) lists their keys. `J/config/NublarFeatures.java` holds the breeding switch. Datapack JSON is in `R/data/projectnublar/species/` and `R/data/projectnublar/diet/`. Datagen writes the gene data JSON to `G/data/minecraft/gene_data/`.
-- **Reload listeners.** On 26.2, three reload listeners in `J/data` read that JSON: gene data, diet and species. `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service.
+- **Networking.** On 26.2, the packets are vanilla custom payloads (D263). `J/network/NublarPayloads.java` lists eight payloads, four in each direction. Common code sends through the `PlatformNetwork` service. Each loader registers the payload types.
+- **Packet names.** The client sends `UpdateEditInfoPacket`, `UpdateIncubatorSlotPacket`, `UpdateIncubatorPacket` and `SwitchMachineTabPayload`. The server sends `SpeciesSyncPayload`, `MachineTabsPayload`, `AnimalCardSyncPayload` and `GeneDataSyncPayload`.
+- **Config.** On 26.2, `J/config/NublarConfig.java` defines three loader configs. `config/projectnublar-common.toml` has the type COMMON. `config/projectnublar-server.toml` has the type SERVER, and the server sends it to clients. `config/projectnublar-client.toml` has the type CLIENT. Each client reads its own copy. [config-reference.md](config-reference.md) lists their keys. `J/config/NublarFeatures.java` holds the breeding switch. Datapack JSON is in `R/data/projectnublar/species/` and `R/data/projectnublar/diet/`. Datagen writes the gene data JSON to `G/data/minecraft/gene_data/`.
+- **Reload listeners.** On 26.2, five listeners in `J/data` read gene data, diets, fossil sets, species records and animal cards. `J/data/NublarReloadListeners.java` registers them on both loaders through the platform service. It also registers a listener that clears the machine lookup caches.
 - **Mixins.** On 26.2, the mod has no mixins. M0.P2 removed every mixin and every mixin config.
 - **Datagen.** On 26.2, datagen runs on NeoForge only (`:neoforge:runData`). `neoforge/src/main/java/net/dumbcode/projectnublar/datagen` has 11 providers, and the output goes to `G/`. M0.P2 compared the output with the 1.20.1 output, file by file.
 - **Datagen gaps.** On 26.2, `neoforge/src/main/java/net/dumbcode/projectnublar/datagen/ModWorldGenProvider.java` writes the Cretaceous fossil veins: one configured feature, one placed feature and one biome modifier for each host stone. A comment disables the body of `ModSoundProvider`, so the mod ships the hand-written `sounds.json`.
@@ -294,7 +294,7 @@ The legacy branch `1.20.1` used these tools:
 
 | Package in `J/` | Contents |
 | --- | --- |
-| `api` | `DNAData`, `DinoData`, `DriveData`, `AnimalCard`, `GeneData`, `GeneTable`, `Genes`, `FossilPiece(s)`, `FossilCollection`, `Quality`, `DinoBehaviourData`, `DinoDietData` |
+| `api` | `DNAData`, `DinoData`, `GeneData`, `Genes`, `FossilPiece(s)`, `FossilCollection`, `Quality`, `DinoBehaviourData`, `DinoDietData` |
 | `api/fossil`, `api/loot/functions` | Fossil config records. `FossilItemFunction` and `AmberItemFunction` |
 | `block`, `block/entity` | Machines, fences, generator, feeder, fossil blocks and amber blocks |
 | `block/api` | Fence connections and geometry, multiblock helpers, block entities that sync |
@@ -306,7 +306,7 @@ The legacy branch `1.20.1` used these tools:
 | `init` | 16 registry classes |
 | `item`, `menutypes`, `recipe`, `network/c2s`, `util` | As the names say |
 
-On 26.2, `data` holds `GeneDataReloadListener`, `DietReloadListener`, `SpeciesReloadListener`, `SpeciesRegistry` and `NublarReloadListeners`. M0.B00 removed `FossilConfigReloadListener` and `BehaviourDataReloadListener`. `SpeciesData` replaced `DinoBehaviourData`.
+On 26.2, `api/dinosaur` holds `DriveData` and `AnimalCard`, and `api/gene` holds `GeneTable`. The `data` package holds `GeneDataReloadListener`, `DietReloadListener`, `FossilSetReloadListener`, `SpeciesReloadListener`, `AnimalCardReloadListener`, `SpeciesRegistry` and `NublarReloadListeners`.
 
 ### 3.4 Loader parity
 
@@ -378,7 +378,7 @@ Source: `J/block/entity/ProcessorBlockEntity.java:84-116`.
 
 ### 4.3 Sequencer (26.2)
 
-**Machine.** `J/block/entity/SequencerMachine.java` defines the Sequencer for the shared machine framework. The player places the base first, then the door and computer in either order, then the monitor. `SequencerBlockEntity` extends `MachineBlockEntity`, and `SequencerMenu` extends `MachineMenu`. The layout has 11 slots, including the chip and tank slots. The master has a 1,000 FE buffer. Sequencing and synthesis can run at the same time. The Sequencer adds their draw and the framework pays it from the buffer.
+**Machine.** `J/block/entity/SequencerMachine.java` defines the Sequencer for the shared machine framework. The player places the base first. The door and the computer need the base. The monitor needs the computer. `SequencerBlockEntity` extends `MachineBlockEntity`, and `SequencerMenu` extends `MachineMenu`. The layout has 11 slots, including the chip and tank slots. The master has a 1,000 FE buffer. Sequencing and synthesis can run at the same time. The Sequencer adds their draw and the framework pays it from the buffer.
 
 **Drive and sequencing.** `DriveData` is the immutable value of the drive's `projectnublar:disk_storage` item component. It stores DNA by species and variant in hundredths of a percent. Each entry caps at 100%. The drive also stores biome shares, tropical fish colours and each species' hatched and failed egg counts.
 
@@ -392,8 +392,8 @@ Source: `J/block/entity/ProcessorBlockEntity.java:84-116`.
 - Isolated shows genes and their completion. Select a gene to see its donors and the DNA each still needs. A narrow Sequence frame shows the list or the card. Back returns to the list.
 - `nublar-gui` supplies the shared `NextInputGlow`, `EmptySlotIcon`, `StatusChip`, `EventMessage` and `SlotPopup` widgets. Its motion package supplies springs, easing and the client settings for reduced motion and contrast. The Sequencer supplies its own sprites.
 - The animal card shows a model, period, diet and egg counts from the drive. A species record supplies the period. An animal with no species record shows Modern. `AnimalCardReloadListener` loads diets from `data/<namespace>/animal_card/<entity path>.json`. The server sends `AnimalCardSyncPayload` when a player joins and after a data pack reload. An animal without a card has no diet label.
-- `GeneDataReloadListener` builds an immutable `GeneTable` with each animal's gene data and the donors for each gene. `GeneDataSyncPayload` sends the server's data at join and after reload. A remote client uses the synced table. Single-player uses the loaded table. Isolated and Edit read the same donor data. `DriveData` averages the donors' DNA, or returns zero for a gene with no donors. The colour gene uses the sampled share of 15 tropical fish colours.
-- Edit sends `DinoData` on mouse release. `UpdateEditInfoPacket` checks the menu and block position and validates the values before it stores the edit.
+- `GeneDataReloadListener` builds an immutable `GeneTable` with each animal's gene data and the donors for each gene. `GeneDataSyncPayload` sends the server's data at join and after reload. A remote client uses the synced table. Single-player uses the loaded table. Isolated and Edit read the same donor data. `DriveData` averages the donors' DNA, or returns zero for a gene with no donors. The colour gene uses the sampled share of 15 tropical fish colours. No sample keeps its fish colours yet, so the colour gene stays at 0 of 15.
+- Edit sends `DinoData` on mouse release. `UpdateEditInfoPacket` checks the menu and block position and validates the values before it stores the edit. When a player selects a gene with no override, `GeneButton` writes 0 into `advancedGenes`. That 0 replaces the donor mix for the gene.
 
 **World model.** The server counts open menus on the master. It syncs the screen-open flag, the game time of its last flip and the angle at that flip. `DoorSwing` gives clients the same angle at the same game time. A full swing takes 10 ticks. The screen-open state is not saved.
 
@@ -1610,9 +1610,11 @@ In play on the branch, each chunk has fossils and processing time is the only li
 ### 11.5 Sequencer and storage
 
 - The drive item stores `DriveData`. A sample adds its DNA percent to a species or variant entry, to a maximum of 100%. The drive tracks biome shares and egg counts by species. Parrot colours and cat breeds have their own DNA entries.
+- A drive has no capacity or entry limit (D32).
 - A run consumes one sample and returns its empty tube or syringe. The run waits at completion until the leftover slot has room.
 - The common config sets the time per sample. The defaults are 10 s on a hard drive and 5 s on an SSD. The hard drive draws 20 FE per working tick by default. The SSD draw scales with the ratio of drive times and the tier 1 run-cost factor. The default SSD draw is 42 FE per working tick.
 - The assembled Sequencer's monitor glows while the machine has power. The animal card shows Modern for animals with no species record and shows diet when an animal card entry supplies one. Section 4.3 describes the machine and screen.
+- The rings on the Sequencer screen turn once every 20 seconds. With reduced motion, they stand still.
 
 ### 11.6 Gene editing
 
@@ -1879,7 +1881,7 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 
 **Machine screen options (D313).** Each player sets these keys in `config/projectnublar-client.toml`. The server does not sync them.
 
-- `screen.reduced_motion` defaults to `false`. Set it to `true` to stop slides, fades, shape changes, waves, ripples and pulses. The screen still shows each change at once.
+- `screen.reduced_motion` defaults to `false`. Set it to `true` to stop slides, fades, shape changes, waves and pulses. The rings and the animal on its card stand still. The screen still shows each change at once.
 - `screen.contrast` defaults to `standard`. The `medium` and `high` palettes make dim text, borders, tracks and lines brighter. Each palette uses fixed colours.
 
 - The player builds each of the four machines from crafted parts in a set sequence.

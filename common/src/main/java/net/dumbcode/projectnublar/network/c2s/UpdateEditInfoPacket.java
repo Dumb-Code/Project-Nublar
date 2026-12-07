@@ -38,7 +38,11 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
     /** DNA percentages: the main DNA slider in {@code LegacyEditPage} goes from 0 to 100. */
     static final double MIN_PERCENTAGE = 0;
     static final double MAX_PERCENTAGE = 100;
-    /** Gene values: the gene slider in {@code LegacyEditPage} uses these limits. */
+    /**
+     * The initial slider in {@code LegacyEditPage} and the gene slider that
+     * {@code CommonClientClass} builds on selection use these limits
+     * ({@code GENE_SLIDER_MIN} and {@code GENE_SLIDER_MAX}).
+     */
     static final double MIN_GENE_VALUE = -100;
     static final double MAX_GENE_VALUE = 100;
 

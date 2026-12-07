@@ -640,8 +640,8 @@ public final class NublarConfig {
                     .defineInRange("machine_base_draw_fe_per_tick", 20, 0, 10_000);
             sequencerSequenceDrawFePerTick = builder
                     .comment("The energy in FE that the Sequencer draws per working tick while",
-                            "it sequences a sample on a Hard Drive. An SSD draws this x (HDD s / SSD s)",
-                            "x the tier 1 run-cost factor.")
+                            "it sequences a sample on a Hard Drive.",
+                            "An SSD draws this x (HDD s / SSD s) x the tier 1 run-cost factor.")
                     .defineInRange("machine_draw.sequencer.sequence", 20, 0, 10_000);
             basicOutputFePerTick = builder
                     .comment("The energy in FE that a Basic Generator makes per tick while it",
