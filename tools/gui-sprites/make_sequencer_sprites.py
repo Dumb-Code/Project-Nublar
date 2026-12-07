@@ -33,7 +33,7 @@ Made here by code:
     game's 18 px slot pitch (Task 16);
   - the list pieces: row, bars, wave strip, gene squares, tick and back arrow.
 
-Copied unchanged from the trial with --trial (the glow with canvas blur, the event frame with its
+Copied unchanged from the trial with --trial (glows with canvas blur, the event frame with its
 soft shadow, the outline and the read head): see TRIAL_COPIES. The script always
 writes the .png.mcmeta of each nine-slice (NINE_SLICES).
 
@@ -119,6 +119,8 @@ BACK_GLYPH = "..|..|.#|#.|.#"
 # of repeating a tile smaller than 16 px (D309 "Otherwise the panel stretches").
 TRACK_BORDER = {"left": 1, "top": 1, "right": 2, "bottom": 1}
 NINE_SLICES = {
+    "glow_button": {"left": 24, "top": 19, "right": 24, "bottom": 19},
+    "glow_panel": 24,
     "chip_frame": 2,
     "badge_isolated": 2,
     "badge_locked": 2,
@@ -142,6 +144,8 @@ NINE_SLICES = {
 # Sprite name: the trial file in <trial>/out/sequencer/ that it is a copy of.
 TRIAL_COPIES = {
     "glow_slot": "glow_slot.png",
+    "glow_button": "glow_button.png",
+    "glow_panel": "glow_panel.png",
     "message_frame": "event_frame.png",
     "message_accent": "event_accent_run.png",
     "popup_outline": "popup_outline.png",
