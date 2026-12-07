@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
@@ -382,5 +383,27 @@ class IsolatedViewTest {
                 List.of("Panda"),
                 animals.rows().stream().map(row -> row.name().getString()).toList());
         assertEquals(0, animals.scrollTarget(), TOLERANCE);
+    }
+
+    /** The names are the same after the reload, so the card keeps its rows and its place. */
+    @Test
+    void aReloadWithAnotherColourShowsItOnTheOpenCard() {
+        DonorList animals = new DonorList();
+        animals.show(gene(read(DriveData.EMPTY), STRENGTH), String::length);
+        assertTrue(animals.mouseScrolled(0, 0, 0, -1));
+        DonorRow panda = animals.rows().get(2);
+        assertEquals(GREY, panda.colour());
+
+        Map<Genes.Gene, List<GeneProgress.Donor>> reloaded = genes();
+        List<GeneProgress.Donor> donors = new ArrayList<>(reloaded.get(STRENGTH));
+        donors.set(2, new GeneProgress.Donor(EntityTypes.PANDA, 0xFFE4E4E4));
+        reloaded.put(STRENGTH, donors);
+        animals.show(
+                gene(GeneProgress.of(DriveData.EMPTY, DriveData.EMPTY, reloaded), STRENGTH),
+                String::length);
+
+        assertSame(panda, animals.rows().get(2));
+        assertEquals(0xFFE4E4E4, panda.colour());
+        assertEquals(15, animals.scrollTarget(), TOLERANCE);
     }
 }

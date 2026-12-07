@@ -120,6 +120,19 @@ class GeneTableTest {
         assertEquals(List.of(EntityTypes.COW), GeneTable.current().donors(SPEED));
     }
 
+    /** A payload can run after the client left its server; the next world must not read it. */
+    @Test
+    void aLoadRemovesASyncThatCameTooLate() {
+        GeneTable.clearSynced();
+        GeneTable.acceptSynced(Map.of(EntityTypes.HORSE, genes(JUMP, 1.3)));
+
+        GeneTable.publishLoaded(Map.of(EntityTypes.COW, genes(SPEED, 0.5)));
+
+        assertSame(GeneTable.loaded(), GeneTable.current());
+        assertEquals(List.of(EntityTypes.COW), GeneTable.current().donors(SPEED));
+        assertEquals(List.of(), GeneTable.current().donors(JUMP));
+    }
+
     /** The table keeps no link to the maps and lists that it was made from. */
     @Test
     void aTableDoesNotChange() {

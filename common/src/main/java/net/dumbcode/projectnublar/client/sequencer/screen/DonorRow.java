@@ -43,7 +43,6 @@ final class DonorRow implements ScrollingRows.Row {
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
     private final Component name;
-    private final int colour;
     private final PercentBar bar;
     private GeneProgress.Need need;
     private int barX = BAR_X;
@@ -65,7 +64,6 @@ final class DonorRow implements ScrollingRows.Row {
     DonorRow(GeneProgress.Need need, double runProgress) {
         this.need = need;
         this.name = need.name();
-        this.colour = need.colour();
         this.shownName = this.name;
         this.bar = new PercentBar(need.percentAt(runProgress), need.isFull());
     }
@@ -79,7 +77,10 @@ final class DonorRow implements ScrollingRows.Row {
         return Math.clamp(NAME_X + longestName + NAME_GAP, BAR_X, MAX_BAR_X);
     }
 
-    /** Takes what the drive now has of the same animal; the bar and the number move to it. */
+    /**
+     * Takes what the drive now has of the same animal; the bar and the number move to it. After a
+     * data pack reload the animal can have another colour, which shows at once.
+     */
     void update(GeneProgress.Need changed) {
         this.need = changed;
     }
@@ -107,6 +108,11 @@ final class DonorRow implements ScrollingRows.Row {
     @Override
     public boolean isNameCut() {
         return this.nameCut;
+    }
+
+    /** Returns the ARGB colour of the swatch and the bar. */
+    int colour() {
+        return this.need.colour();
     }
 
     /** Returns what the drive has of it, such as "94%", for the screen reader. */
@@ -149,13 +155,13 @@ final class DonorRow implements ScrollingRows.Row {
                 SWATCH_Y,
                 SWATCH_SIZE,
                 SWATCH_Y + SWATCH_SIZE,
-                ARGB.multiplyAlpha(this.colour, artAlpha));
+                ARGB.multiplyAlpha(colour(), artAlpha));
         graphics.text(font, this.shownName, NAME_X, TEXT_Y, TEXT_COLOUR, true);
         int artColour = ARGB.white(artAlpha);
         if (this.running) {
             this.bar.extractLight(graphics, artColour);
         }
-        this.bar.extract(graphics, track, this.colour, artColour, nowSeconds);
+        this.bar.extract(graphics, track, colour(), artColour, nowSeconds);
         if (this.bar.isFull()) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,

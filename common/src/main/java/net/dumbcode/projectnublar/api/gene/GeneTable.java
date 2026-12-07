@@ -68,13 +68,16 @@ public final class GeneTable {
     }
 
     /**
-     * Replaces the loaded table. For the reload listener and tests.
+     * Replaces the loaded table and removes a synced one. A game that loads data packs runs the
+     * server itself, so a synced table can then only come from a payload that ran after the client
+     * left its last server. For the reload listener and tests.
      *
      * @param animals the gene data of one load, by animal; the table keeps its own copy
      * @throws NullPointerException if {@code animals}, one of its keys or one of its values is null
      */
     public static void publishLoaded(Map<EntityType<?>, GeneData> animals) {
         loaded = new GeneTable(animals);
+        synced = null;
     }
 
     /**
