@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 
 /**
  * Generates the vanilla GameTest data of the mod: one test instance per test function of
- * {@link GameTestInit} and {@link PowerTestInit}
+ * {@link GameTestInit}, {@link GeneTestInit} and {@link PowerTestInit}
  * ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test environments
  * ({@code data/projectnublar/test_environment/<name>.json}).
  *
@@ -175,6 +176,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("serverpublishessixfossilspecies", 20),
             // The animal card data (F1.4 Task 11): reads the loaded cards, so the default batch.
             new TestEntry("theserverholdsacardforashippedfile", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
+            // The gene data sync (F1.4 Task 18b), registered by GeneTestInit.
+            new TestEntry("thesyncnameseverygeneoftheserver", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
+            new TestEntry("asyncneverreplacesthegenesofitsownserver", HerdGameTests.ARENA, 20,
                     GameTestEnvironments.DEFAULT_KEY, true),
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
@@ -547,9 +553,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /**
      * Registers one function test instance per entry.
      *
-     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit} and
-     *                               {@link PowerTestInit} differ, so a test added in one place
-     *                               only stops the data run
+     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit},
+     *                               {@link GeneTestInit} and {@link PowerTestInit} differ, so a
+     *                               test added in one place only stops the data run
      */
     private static void instances(BootstrapContext<GameTestInstance> context) {
         checkEveryFunctionHasAnEntry();
@@ -572,6 +578,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         for (RegistrySupplier<Consumer<GameTestHelper>> function : GameTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
+        for (RegistrySupplier<Consumer<GameTestHelper>> function : GeneTestInit.TEST_FUNCTIONS) {
+            functions.add(function.getId().getPath());
+        }
         for (RegistrySupplier<Consumer<GameTestHelper>> function : PowerTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
@@ -579,8 +588,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                 .map(TestEntry::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!functions.equals(entries)) {
-            throw new IllegalStateException("GameTestInit and PowerTestInit register " + functions
-                    + " but ModGameTestProvider lists " + entries);
+            throw new IllegalStateException("GameTestInit, GeneTestInit and PowerTestInit register "
+                    + functions + " but ModGameTestProvider lists " + entries);
         }
     }
 

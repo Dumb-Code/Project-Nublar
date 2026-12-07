@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
@@ -330,6 +331,56 @@ class IsolatedViewTest {
         animals.show(gene(read(drive), STRENGTH), String::length);
         assertEquals(15, animals.scrollTarget(), TOLERANCE, "new DNA keeps the place");
         animals.show(gene(read, COLOUR), String::length);
+        assertEquals(0, animals.scrollTarget(), TOLERANCE);
+    }
+
+    /** The view reads each gene's animals and their colours from one gene table. */
+    @Test
+    void theAnimalsOfAGeneAreThoseOfTheGeneTable() {
+        GeneTable before = GeneTable.loaded();
+        try {
+            GeneTable.publishLoaded(
+                    Map.of(
+                            EntityTypes.TURTLE,
+                            new GeneData(Map.of(IMMUNITY, 1.2), Map.of("base", List.of(0xBFB37F))),
+                            EntityTypes.PIG,
+                            new GeneData(Map.of(IMMUNITY, 1.25, JUMP, 2.0), Map.of())));
+
+            Map<Genes.Gene, List<GeneProgress.Donor>> donors =
+                    IsolatedView.donors(GeneTable.loaded(), List.of(IMMUNITY, JUMP, GENDER));
+
+            GeneProgress.Donor pig =
+                    new GeneProgress.Donor(EntityTypes.PIG, SequencerWidgetLooks.HIGHLIGHT);
+            GeneProgress.Donor turtle = new GeneProgress.Donor(EntityTypes.TURTLE, 0xFFBFB37F);
+            assertEquals(
+                    Map.of(IMMUNITY, List.of(pig, turtle), JUMP, List.of(pig), GENDER, List.of()),
+                    donors);
+        } finally {
+            GeneTable.publishLoaded(before.animals());
+        }
+    }
+
+    /** A reload takes three of the four animals away while the card shows the last ones. */
+    @Test
+    void aReloadWithFewerAnimalsShowsTheOnesThatStay() {
+        GeneList genes = new GeneList();
+        genes.show(read(DriveData.EMPTY), String::length);
+        genes.select(genes.rows().getLast());
+        assertSelected("Strength", "0/4", genes);
+        DonorList animals = new DonorList();
+        animals.show(gene(read(DriveData.EMPTY), STRENGTH), String::length);
+        assertTrue(animals.mouseScrolled(0, 0, 0, -9));
+
+        Map<Genes.Gene, List<GeneProgress.Donor>> reloaded = genes();
+        reloaded.put(STRENGTH, donors(EntityTypes.PANDA));
+        List<GeneProgress> read = GeneProgress.of(DriveData.EMPTY, DriveData.EMPTY, reloaded);
+        genes.show(read, String::length);
+        animals.show(gene(read, STRENGTH), String::length);
+
+        assertSelected("Strength", "0/1", genes);
+        assertEquals(
+                List.of("Panda"),
+                animals.rows().stream().map(row -> row.name().getString()).toList());
         assertEquals(0, animals.scrollTarget(), TOLERANCE);
     }
 }

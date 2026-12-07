@@ -1,15 +1,13 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.registry.GeneInit;
@@ -27,8 +25,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html} draws them. With no drive every gene
  * shows what it needs, at 0.
  *
- * <p>The animals of each gene come from the loaded gene data. {@link #show} reads them when the
- * drive or the sample changes. Client thread only.
+ * <p>The animals of each gene come from the gene data of the server. {@link #show} reads them when
+ * the drive, the sample or the gene data changes. Client thread only.
  */
 final class IsolatedView {
     private static final String BASE_COLOURS = "base";
@@ -44,6 +42,9 @@ final class IsolatedView {
     private List<GeneProgress> genes = List.of();
     private GeneProgress.Count count = new GeneProgress.Count(0, 0);
     private boolean visible;
+
+    /** The gene data that {@link #show} last read; a data pack reload gives another one. */
+    private @Nullable GeneTable shownTable;
 
     /**
      * Makes the view with no genes.
@@ -110,9 +111,16 @@ final class IsolatedView {
      * @param font the screen's font
      */
     void show(DriveData drive, DriveData afterRun, Font font) {
-        this.genes = GeneProgress.of(drive, afterRun, loadedDonors());
+        GeneTable table = GeneTable.current();
+        this.shownTable = table;
+        this.genes = GeneProgress.of(drive, afterRun, donors(table, GeneInit.getList()));
         this.count = GeneProgress.count(this.genes);
         this.list.show(this.genes, font::width);
+    }
+
+    /** Returns true when the gene data is another one than {@link #show} last read. */
+    boolean hasNewGeneData() {
+        return this.shownTable != GeneTable.current();
     }
 
     /** Returns what the drive has of each gene, as {@link #show} last read it. */
@@ -125,16 +133,12 @@ final class IsolatedView {
         return this.count;
     }
 
-    /** Returns every gene with the animals that give it, sorted by name. */
-    private static Map<Genes.Gene, List<GeneProgress.Donor>> loadedDonors() {
+    /** Returns every gene of {@code genes} with the animals that give it, sorted by name. */
+    static Map<Genes.Gene, List<GeneProgress.Donor>> donors(
+            GeneTable table, List<Genes.Gene> genes) {
         Map<Genes.Gene, List<GeneProgress.Donor>> donors = new LinkedHashMap<>();
-        for (Genes.Gene gene : GeneInit.getList()) {
-            // An animal is there two times when a reload changed its value.
-            Set<EntityType<?>> species = new LinkedHashSet<>();
-            for (Pair<EntityType<?>, Double> donor : Genes.GENE_STORAGE.get(gene)) {
-                species.add(donor.getFirst());
-            }
-            List<EntityType<?>> sorted = new ArrayList<>(species);
+        for (Genes.Gene gene : genes) {
+            List<EntityType<?>> sorted = new ArrayList<>(table.donors(gene));
             sorted.sort(
                     Comparator.comparing(
                             type -> type.getDescription().getString(),
@@ -142,8 +146,7 @@ final class IsolatedView {
             donors.put(
                     gene,
                     sorted.stream()
-                            .map(type ->
-                                    new GeneProgress.Donor(type, swatch(GeneData.getData(type))))
+                            .map(type -> new GeneProgress.Donor(type, swatch(table.of(type))))
                             .toList());
         }
         return donors;

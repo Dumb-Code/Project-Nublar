@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -329,13 +330,14 @@ public class DinoData {
 
     /** Sums each source entity's gene contribution weighted by its DNA percentage doubled. */
     private double computeInheritedGeneValue(Genes.Gene gene) {
+        // One table for the whole sum: a reload can publish another one at any time.
+        GeneTable table = GeneTable.current();
         double value = 0;
         for (Map.Entry<EntityInfo, Double> entry : entityPercentages.entrySet()) {
-            if (GeneData.getData(entry.getKey().type) != null) {
-                if (GeneData.getData(entry.getKey().type).genes().containsKey(gene)) {
-                    value += GeneData.getData(entry.getKey().type).genes().get(gene)
-                            * (entry.getValue() * GENE_INHERITANCE_MULTIPLIER);
-                }
+            GeneData data = table.of(entry.getKey().type);
+            Double geneValue = data == null ? null : data.genes().get(gene);
+            if (geneValue != null) {
+                value += geneValue * (entry.getValue() * GENE_INHERITANCE_MULTIPLIER);
             }
         }
         return value;

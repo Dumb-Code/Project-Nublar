@@ -6,8 +6,10 @@ import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
+import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.energy.TeamRebornEnergySwitch;
+import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
@@ -44,8 +46,8 @@ import net.neoforged.fml.config.ModConfig;
  * The Fabric main entry point (the {@code main} entrypoint in {@code fabric.mod.json}). It runs on
  * both sides and registers what NeoForge registers through its events: the config files, the
  * data-load condition type, entity attributes, the fossil veins, the payloads, the recipe,
- * species and animal card sync, the wire-spool repair and the power network tick, plus the
- * Fabric-only Team Reborn Energy switch. The client entry point is
+ * species, animal card and gene data sync, the wire-spool repair and the power network tick, plus
+ * the Fabric-only Team Reborn Energy switch. The client entry point is
  * {@code ProjectNublarClientFabric}.
  */
 public class ProjectNublarFabric implements ModInitializer {
@@ -67,6 +69,8 @@ public class ProjectNublarFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         ProjectNublar.init();
+        // The GameTests of the gene data sync; only the loader entry points name them.
+        GeneTestInit.loadClass();
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.
@@ -95,6 +99,7 @@ public class ProjectNublarFabric implements ModInitializer {
         ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, joined) -> {
             Services.NETWORK.sendToPlayer(player, SpeciesRegistry.syncPayload());
             Services.NETWORK.sendToPlayer(player, AnimalCardReloadListener.syncPayload());
+            Services.NETWORK.sendToPlayer(player, GeneDataReloadListener.syncPayload());
         });
         UseBlockCallback.EVENT.register((player, level, hand, hit) ->
                 WireSpoolRepair.tryRepair(level, player, hand, hit.getBlockPos(), hit.getDirection(), player.getItemInHand(hand))

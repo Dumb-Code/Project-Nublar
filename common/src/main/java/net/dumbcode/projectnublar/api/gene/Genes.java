@@ -1,22 +1,13 @@
 package net.dumbcode.projectnublar.api.gene;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
-import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityType;
 
 public class Genes {
     public static Codec<Gene> CODEC = Codec.STRING.xmap(Genes::byName, Gene::name);
-    public static Multimap<Gene, Pair<EntityType<?>, Double>> GENE_STORAGE = HashMultimap.create();
-
-    public static void addToGene(Gene gene, EntityType<?> type, double value) {
-        GENE_STORAGE.put(gene, Pair.of(type, value));
-    }
 
     public static Gene byName(String name) {
         for (Gene gene : GeneInit.getList()) {

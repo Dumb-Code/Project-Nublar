@@ -1,16 +1,22 @@
 package net.dumbcode.projectnublar.api.gene;
 
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.Maps;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.registry.GeneInit;
-import net.minecraft.world.entity.EntityType;
 
+/**
+ * The gene data of one animal, as its {@code gene_data} file gives it. {@link GeneTable} holds the
+ * gene data of every animal. Immutable; both maps keep the order of the file, because the first
+ * coat gives an animal with no base colour its colour on the Sequencer screen.
+ *
+ * @param genes  the value of each gene that the animal gives
+ * @param colors the colours of each coat, by the coat's name; {@code base} for the only coat
+ */
 public record GeneData(Map<Genes.Gene, Double> genes, Map<String, List<Integer>> colors) {
-    private static final Map<EntityType<?>, GeneData> GENE_DATA = new HashMap<>();
-
     public static Codec<GeneData> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
                     Codec.unboundedMap(GeneInit.byNameCodec(), Codec.DOUBLE)
@@ -22,11 +28,13 @@ public record GeneData(Map<Genes.Gene, Double> genes, Map<String, List<Integer>>
             ).apply(instance, GeneData::new)
     );
 
-    public static void register(EntityType<?> entityType, GeneData geneData) {
-        GENE_DATA.put(entityType, geneData);
-    }
-
-    public static GeneData getData(EntityType<?> entityType) {
-        return GENE_DATA.get(entityType);
+    /**
+     * Keeps immutable copies of the maps and the lists, in their order.
+     *
+     * @throws NullPointerException if a map, or a key or value in one, is null
+     */
+    public GeneData {
+        genes = ImmutableMap.copyOf(genes);
+        colors = ImmutableMap.copyOf(Maps.transformValues(colors, List::copyOf));
     }
 }

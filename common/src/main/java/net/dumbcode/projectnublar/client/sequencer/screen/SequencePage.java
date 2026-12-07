@@ -623,7 +623,8 @@ final class SequencePage implements SequencerPage {
     /**
      * Takes the slots of this tick: the rows of a drive whose data changed, the sample, and the
      * progress of its run. When a run put DNA on the drive since the last tick (the slot held a
-     * drive at both ticks and one entry grew, decision 14), the event message shows.
+     * drive at both ticks and one entry grew, decision 14), the event message shows. After a data
+     * pack reload the Isolated view reads the new gene data.
      */
     @Override
     public void containerTick() {
@@ -636,7 +637,7 @@ final class SequencePage implements SequencerPage {
         if (newDrive) {
             this.list.show(drive, this.screen.getFont()::width);
         }
-        if (newDrive || newSample) {
+        if (newDrive || newSample || this.isolatedView.hasNewGeneData()) {
             List<GeneProgress> before = this.isolatedView.genes();
             this.driveAfterRun = afterRun(drive);
             this.isolatedView.show(drive, this.driveAfterRun, this.screen.getFont());

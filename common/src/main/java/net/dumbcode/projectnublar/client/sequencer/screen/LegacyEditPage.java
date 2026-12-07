@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -68,6 +68,10 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
     private ScrollingButtonListWidget<SequencerScreen> entityList;
     private boolean isAdvanced;
     private Genes.@Nullable Gene selectedGene = null;
+
+    /** The gene data that unlocked the gene buttons; null while the Advanced view does not show. */
+    private @Nullable GeneTable unlockedBy;
+
     private GeneHolder slider;
     private @Nullable LivingEntity sequencingDino;
 
@@ -332,11 +336,12 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
     }
 
     private void enableAdvanced() {
+        GeneTable table = GeneTable.current();
+        unlockedBy = table;
         geneButtons.forEach(button -> {
             button.active = button.type != null;
             if (button.type != null) {
-                List<EntityType<?>> donors =
-                        Genes.GENE_STORAGE.get(button.type).stream().map(Pair::getFirst).toList();
+                List<EntityType<?>> donors = table.donors(button.type);
                 double completion =
                         DriveData.fromStack(menu.storageSlot.getItem())
                                 .geneCompletion(button.type, donors);
@@ -351,6 +356,7 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
     }
 
     private void disableAdvanced() {
+        unlockedBy = null;
         geneButtons.forEach(button -> {
             button.active = false;
             button.setSelected(false);
@@ -358,6 +364,14 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         ((AbstractWidget) slider).active = false;
         ((AbstractWidget) slider).visible = false;
         selectedGene = null;
+    }
+
+    /** Unlocks the genes of the Advanced view again after a data pack reload. */
+    @Override
+    public void containerTick() {
+        if (unlockedBy != null && unlockedBy != GeneTable.current()) {
+            enableAdvanced();
+        }
     }
 
     @Override
