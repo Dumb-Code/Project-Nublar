@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import java.util.Objects;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
-import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -25,46 +24,62 @@ final class SequenceTabRules {
 
     /**
      * Returns the machine slot that the player must fill or empty next: the drive slot with no
-     * drive; else the input slot with no sample; else the leftover slot while the run waits for
-     * room; else {@link #NONE}. Only that slot glows.
+     * drive; else the input slot with no sample, or with one that gives the drive nothing; else the
+     * leftover slot while the run waits for room; else {@link #NONE}. Only that slot glows.
      *
      * @param hasDrive true when the drive slot holds a drive
-     * @param hasSample true when the input slot holds a DNA sample
+     * @param sample what the input slot holds
      * @param waitsForRoom true while the run waits for room in the leftover slot ({@code
      *     OUTPUT_FULL})
      * @return a {@code SLOT_} index of {@link SequencerMachine}, or {@link #NONE}
      */
-    static int nextInput(boolean hasDrive, boolean hasSample, boolean waitsForRoom) {
+    static int nextInput(boolean hasDrive, Sample sample, boolean waitsForRoom) {
         if (!hasDrive) {
             return SequencerMachine.SLOT_STORAGE;
         }
-        if (!hasSample) {
+        if (sample != Sample.USABLE) {
             return SequencerMachine.SLOT_DNA_INPUT;
         }
         return waitsForRoom ? SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT : NONE;
     }
 
     /**
-     * Returns what the status chip shows. The next input comes first. With no sample, a leftover
-     * item from a finished run shows "Done" (the input slot still glows). With both inputs in, an
-     * issue shows its fault text, else the run shows its progress.
+     * Returns what the status chip shows. The next input comes first. A sample that gives the drive
+     * nothing shows "Already at 100%". With no sample, a leftover item from a finished run shows
+     * "Done" (the input slot still glows). With both inputs in, an issue shows its fault text, else
+     * the run shows its progress.
      *
      * @param nextInput the result of {@link #nextInput}
+     * @param sample what the input slot holds
      * @param leftoverHasItem true when the leftover slot holds an item
      * @param hasIssue true when the machine has an issue set
      * @return the chip's state
      */
-    static Chip chip(int nextInput, boolean leftoverHasItem, boolean hasIssue) {
+    static Chip chip(int nextInput, Sample sample, boolean leftoverHasItem, boolean hasIssue) {
         if (nextInput == SequencerMachine.SLOT_STORAGE) {
             return Chip.INSERT_DRIVE;
         }
         if (nextInput == SequencerMachine.SLOT_DNA_INPUT) {
+            if (sample == Sample.FULL) {
+                return Chip.SAMPLE_FULL;
+            }
             return leftoverHasItem ? Chip.DONE : Chip.INSERT_SAMPLE;
         }
         if (nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT) {
             return Chip.COLLECT_LEFTOVER;
         }
         return hasIssue ? Chip.FAULT : Chip.SEQUENCING;
+    }
+
+    /**
+     * Returns what the status chip of the Isolated view shows: the count of the isolated genes in
+     * the place of "Done" and of "Insert a sample". The glow and the label of the input slot still
+     * ask for the sample.
+     *
+     * @param chip the result of {@link #chip}
+     */
+    static Chip isolatedViewChip(Chip chip) {
+        return chip == Chip.DONE || chip == Chip.INSERT_SAMPLE ? Chip.ISOLATED : chip;
     }
 
     /**
@@ -92,7 +107,7 @@ final class SequenceTabRules {
             if (found != null) {
                 return null;
             }
-            found = new DriveGain(Objects.requireNonNull(after.entry(id)).entityType(), grown);
+            found = new DriveGain(Objects.requireNonNull(after.entry(id)), grown);
         }
         return found;
     }
@@ -115,27 +130,41 @@ final class SequenceTabRules {
         return whole + (fraction < TENTHS_STEP ? ".0" : ".") + fraction;
     }
 
+    /** What the input slot holds, as far as the drive in the machine can use it. */
+    enum Sample {
+        /** No DNA sample. */
+        MISSING,
+        /** A sample whose entry on the drive is at 100 % already: no run starts. */
+        FULL,
+        /** A sample that gives the drive DNA, or one with no drive to compare it with. */
+        USABLE
+    }
+
     /** What the status chip of the Sequence tab shows. */
     enum Chip {
         /** "Insert a drive". */
         INSERT_DRIVE,
         /** "Insert a sample". */
         INSERT_SAMPLE,
-        /** "Collect the leftover item". */
+        /** "Already at 100%": the drive has all the DNA of the sample. */
+        SAMPLE_FULL,
+        /** "Collect leftover". */
         COLLECT_LEFTOVER,
         /** "Sequencing 42%". */
         SEQUENCING,
         /** "Done". */
         DONE,
+        /** "4 of 19 isolated", only in the Isolated view. */
+        ISOLATED,
         /** The fault text of the warning tab. */
         FAULT
     }
 
     /**
-     * The DNA that one species gained on the drive.
+     * The DNA that one entry gained on the drive.
      *
-     * @param species the species of the entry that grew
+     * @param entry the entry that grew, after the gain
      * @param gainedHundredths the gain in hundredths of a percent, 1 or more
      */
-    record DriveGain(EntityType<?> species, int gainedHundredths) {}
+    record DriveGain(DriveData.Entry entry, int gainedHundredths) {}
 }

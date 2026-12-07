@@ -3,12 +3,14 @@ package net.dumbcode.projectnublar.event;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
+import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchPickup;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.dumbcode.projectnublar.platform.NeoForgePlatformHelper;
 import net.dumbcode.projectnublar.platform.Services;
@@ -32,10 +34,10 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /**
  * NeoForge events of the <b>game bus</b> ({@code NeoForge.EVENT_BUS}), on both sides: the server
- * data reload listeners, the recipe, species and animal card sync to clients, wire-spool fence
- * repair, fossil pouch pickup, pouch use on the Processor, the registration of the machine tester
- * commands ({@link MachineCommand}), the machine turbo reset at each server start and the power
- * network tick of each server level.
+ * data reload listeners, the recipe, species, animal card and gene data sync to clients, wire-spool
+ * fence repair, fossil pouch pickup, pouch use on the Processor, the registration of the machine
+ * tester commands ({@link MachineCommand}), the machine turbo reset at each server start and the
+ * power network tick of each server level.
  *
  * <p>The recipe sync has an accepted cost: NeoForge 26.2.0 sends whole recipe types only, so every
  * crafting recipe of the pack, not only Nublar's, travels to each client once per login and once
@@ -92,6 +94,20 @@ public final class NeoForgeGameEvents {
     @SubscribeEvent
     public static void syncAnimalCards(OnDatapackSyncEvent event) {
         AnimalCardSyncPayload payload = AnimalCardReloadListener.syncPayload();
+        event.getRelevantPlayers()
+                .forEach(player -> Services.NETWORK.sendToPlayer(player, payload));
+    }
+
+    /**
+     * Sends the gene data of the current load ({@link GeneDataReloadListener#syncPayload()}) to the
+     * joining player, or to all players after {@code /reload}. NeoForge posts the event on the
+     * server thread, after the data pack load.
+     *
+     * @param event the data pack sync event of the join or the reload
+     */
+    @SubscribeEvent
+    public static void syncGeneData(OnDatapackSyncEvent event) {
+        GeneDataSyncPayload payload = GeneDataReloadListener.syncPayload();
         event.getRelevantPlayers()
                 .forEach(player -> Services.NETWORK.sendToPlayer(player, payload));
     }

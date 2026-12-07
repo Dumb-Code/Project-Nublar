@@ -33,15 +33,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * The Sequencer on the shared machine framework (F1.4): 2 rows, 2 columns and 2 deep, with four
- * parts in placing order ({@code base}, then {@code door} and {@code computer} in either order,
- * then {@code monitor}), 11 slots, a 1,000 FE buffer and two tasks (sequencing, then synthesis).
+ * parts, 11 slots, a 1,000 FE buffer and two tasks (sequencing, then synthesis). The player places
+ * the base first. The door and the computer need the base. The monitor needs the computer.
  *
  * <p>The slots keep the indexes of the Sequencer before the framework (0 to 8); 9 and 10 are the
  * chip and the tank upgrade slots. Every slot sits at {@link #POPUP_SLOT_X}, {@link #POPUP_SLOT_Y}:
- * the old screen shows one slot at a time there, in its pop-up, above the player inventory at
- * {@link #INVENTORY_X}, {@link #INVENTORY_Y}. The drive, the DNA input and the four ingredient
- * slots let a hopper put items in; the leftover slot and the synthesis output let a hopper take
- * items out.
+ * the screen shows one slot at a time there, in its pop-up, above the player inventory at {@link
+ * #INVENTORY_X}, {@link #INVENTORY_Y}. The drive, the DNA input and the four ingredient slots let a
+ * hopper put items in; the leftover slot and the synthesis output let a hopper take items out.
  *
  * <p>The part shapes, in master-local space for a machine that faces north, are the boxes of the
  * Sequencer shape of before the framework, split by part, and this class is their one home: the
@@ -131,22 +130,22 @@ public final class SequencerMachine {
     /** The energy buffer in FE (decision 9: the Sequencer keeps its 1,000 FE). */
     public static final int ENERGY_CAPACITY_FE = 1_000;
 
-    /** The left edge of the old screen's pop-up slot, where every machine slot sits. */
+    /** The left edge of the screen's pop-up slot, where every machine slot sits. */
     public static final int POPUP_SLOT_X = 167;
 
-    /** The top edge of the old screen's pop-up slot. */
+    /** The top edge of the screen's pop-up slot. */
     public static final int POPUP_SLOT_Y = 61;
 
-    /** The left edge of the player inventory in the old screen's pop-up. */
+    /** The left edge of the player inventory in the screen's pop-up. */
     public static final int INVENTORY_X = 95;
 
-    /** The top edge of the player inventory in the old screen's pop-up. */
+    /** The top edge of the player inventory in the screen's pop-up. */
     public static final int INVENTORY_Y = 85;
 
-    /** The old screen's width in GUI pixels. */
+    /** The width of the wide screen frame in GUI pixels. */
     public static final int SCREEN_WIDTH = 351;
 
-    /** The old screen's height in GUI pixels. */
+    /** The height of the screen frame in GUI pixels. */
     public static final int SCREEN_HEIGHT = 199;
 
     /**

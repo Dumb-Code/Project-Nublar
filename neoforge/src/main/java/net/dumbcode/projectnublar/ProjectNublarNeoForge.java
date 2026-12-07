@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
+import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
+import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -37,12 +39,13 @@ public class ProjectNublarNeoForge {
 
     /**
      * Runs the common initialisation (Architectury's deferred registers attach to the mod bus by
-     * themselves), registers lab power's GameTest blocks and test functions
-     * ({@link PowerTestInit}), installs the power network hooks
-     * ({@link PowerNetworkManager#installHooks}), sets the power networks as the machines' tab
-     * lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's sensor
-     * types, the data-load condition type and the common and server config files, and adds the data
-     * generation listener. The power network classes are named only in the loader entry points,
+     * themselves), registers the GameTests of the gene data sync ({@link GeneTestInit}),
+     * the Sequencer's pipe GameTest with this loader's item transfer API and lab
+     * power's GameTest blocks and test functions ({@link PowerTestInit}), installs the power
+     * network hooks ({@link PowerNetworkManager#installHooks}), sets the power networks as the
+     * machines' tab lookup ({@link PowerNetworkManager#machinesLinkedTo}), registers SmartBrainLib's
+     * sensor types, the data-load condition type and the common and server config files, and adds
+     * the data generation listener. The power network classes are named only in the loader entry points,
      * so no common block or machine class depends on them.
      *
      * <p>It also registers the client config file ({@code NublarConfig.CLIENT_SPEC}), which only
@@ -55,6 +58,10 @@ public class ProjectNublarNeoForge {
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
+        GeneTestInit.loadClass();
+        GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
+                SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
+                        helper, NeoForgeItemPipe::move));
         GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
                 () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         PowerTestInit.loadClass();

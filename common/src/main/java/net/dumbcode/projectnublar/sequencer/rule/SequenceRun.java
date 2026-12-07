@@ -33,6 +33,17 @@ public final class SequenceRun {
     }
 
     /**
+     * Returns the time left of a run in whole seconds, rounded up.
+     *
+     * @param doneTicks the ticks that the run has done
+     * @param totalTicks the ticks of the whole run
+     * @return the seconds; 0 when the run has done all its ticks
+     */
+    public static int secondsLeft(int doneTicks, int totalTicks) {
+        return Math.ceilDiv(Math.max(0, totalTicks - doneTicks), TICKS_PER_SECOND);
+    }
+
+    /**
      * Returns the energy that a run draws per working tick: the base draw times the drive's speed
      * against a Hard Drive times the run-cost factor, as {@link RunCost#drawFePerTick}.
      *

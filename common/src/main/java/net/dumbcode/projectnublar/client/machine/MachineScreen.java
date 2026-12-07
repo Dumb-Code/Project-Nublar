@@ -123,7 +123,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * with no room beside the frame, the status bar and the warning tab stay inside the window and
      * lie over the frame's edge.
      * <p>
-     * It calls {@link #frameLeft()} and {@link #frameWidth()} to place the three parts.
+     * It calls {@link #frameLeft()}, {@link #frameWidth()} and {@link #warningTabTopOverFrame()}
+     * to place the three parts.
      */
     @Override
     protected void init() {
@@ -133,17 +134,49 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
         this.tooltip = new MachineTooltip(this.font);
         int frameLeft = frameLeft();
         this.statusBar = addRenderableWidget(new StatusBarWidget(
-                Math.max(0, frameLeft - StatusBarWidget.WIDTH), this.topPos, this.imageHeight,
+                statusBarLeft(frameLeft), this.topPos, this.imageHeight,
                 MachineSprites.STATUS_BAR, MachineSprites.STATUS_BAR_FILL,
                 MachineSprites.STATUS_BAR_TICK, this::energyPerMille, this::machineRuns));
-        int tabLeft = Math.min(frameLeft + frameWidth(),
-                this.width - WarningTab.smallestWidth(this.font));
-        this.warningTab = addRenderableWidget(new WarningTab(tabLeft, this.topPos + WARNING_TAB_TOP,
+        int frameRight = frameLeft + frameWidth();
+        int tabLeft = warningTabLeft(frameRight, this.width, WarningTab.smallestWidth(this.font));
+        int tabTop = tabLeft < frameRight ? warningTabTopOverFrame() : WARNING_TAB_TOP;
+        this.warningTab = addRenderableWidget(new WarningTab(tabLeft, this.topPos + tabTop,
                 this.width - tabLeft, this.font));
         this.warningTab.show(this.menu.data(MachineMenu.DATA_ISSUES));
         // A resize clears the widgets, so the old row is gone already.
         this.tabBar = null;
         showTabs(this.menu.tabs());
+    }
+
+    /**
+     * Returns the left edge of the status bar: beside the frame, or at the window's edge when there
+     * is no room, where the bar lies over the frame.
+     *
+     * @param frameLeft the left edge of the frame in GUI pixels
+     */
+    public static int statusBarLeft(int frameLeft) {
+        return Math.max(0, frameLeft - StatusBarWidget.WIDTH);
+    }
+
+    /**
+     * Returns the left edge of the warning tab: beside the frame, or as far left as the smallest
+     * tab needs to stay in the window, where the tab lies over the frame.
+     *
+     * @param frameRight    the right edge of the frame in GUI pixels
+     * @param windowWidth   the scaled window width in GUI pixels
+     * @param smallestWidth the width of the tab with no room for words
+     */
+    public static int warningTabLeft(int frameRight, int windowWidth, int smallestWidth) {
+        return Math.min(frameRight, windowWidth - smallestWidth);
+    }
+
+    /**
+     * Returns the top edge of the warning tab, from the screen's top edge, in a window where the
+     * tab lies over the frame's right edge: the same height as beside the frame. A screen with
+     * something at that place returns a free one.
+     */
+    protected int warningTabTopOverFrame() {
+        return WARNING_TAB_TOP;
     }
 
     /**
@@ -247,8 +280,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      * mouse.
      * <p>
      * A "\n" in the text starts a new line, and a long line wraps. Return the same
-     * {@code Component} object in each frame while the text stays the same: the text is split
-     * only when the object changes, so a kept object costs no allocation here.
+     * {@code Component} object in each frame while the text stays the same. The tooltip reuses
+     * the split lines until the object changes.
      * <p>
      * The order, so that two texts never show at once:
      * <ol>
@@ -257,7 +290,8 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
      *       does not show. Return null for a slot with an item to keep the item's tooltip.</li>
      * </ol>
      * The game asks with a carried stack too, when vanilla shows no item tooltip for most items.
-     * The text then lies over the carried stack. A screen that wants no text at that time checks
+     * The text sits beside the carried stack. It can overlap the stack if the window's left edge
+     * pushes the tooltip inward. A screen that wants no text at that time checks
      * {@code menu.getCarried()} and returns null. Do not also call
      * {@code graphics.setTooltipForNextFrame} for the same place, and do not return a text on a
      * cut {@link #label}: the game would draw its own tooltip as well.
@@ -427,11 +461,12 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
 
         /**
          * Returns the width of the tab with no room for words: its frame, the "!" and the "…" of a
-         * cut reason. A window with less room right of the machine moves the tab left by the rest,
-         * over the machine's edge.
+         * cut reason, whose last pixel column is free and lies in the frame. A window with less
+         * room right of the machine moves the tab left by the rest, over the machine's edge.
          */
         static int smallestWidth(Font font) {
-            return PADDING + font.width(MARK) + MARK_GAP + font.width(TextFit.ELLIPSIS) + PADDING;
+            return PADDING + font.width(MARK) + MARK_GAP + font.width(TextFit.ELLIPSIS) - 1
+                    + PADDING;
         }
 
         WarningTab(int x, int y, int room, Font font) {
@@ -460,7 +495,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
             Component reason = Component.translatable(top.translationKey());
             int frame = PADDING + this.markWidth + MARK_GAP + PADDING;
             this.reasonText = TextFit.fit(reason.getString(), this.room - frame, this.font::width);
-            setWidth(frame + this.font.width(this.reasonText));
+            setWidth(Math.min(this.room, frame + this.font.width(this.reasonText)));
             setMessage(reason);
             List<MachineIssue> issues = MachineIssue.inOrder(issueMask);
             List<Component> reasons = new ArrayList<>(issues.size());

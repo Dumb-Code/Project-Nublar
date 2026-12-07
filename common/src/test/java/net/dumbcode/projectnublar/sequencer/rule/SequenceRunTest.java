@@ -35,6 +35,20 @@ class SequenceRunTest {
                         BASE_DRAW_FE, hardDriveTicks, ssdTicks, SSD_RUN_COST_FACTOR));
     }
 
+    /** The menu sends each value as a signed short; a run of 3,600 s is 72,000 ticks. */
+    @Test
+    void theTimeLeftOfTheLongestRunFitsAShort() {
+        int longest = SequenceRun.runTicks(3_600);
+
+        assertEquals(72_000, longest);
+        assertEquals(3_600, SequenceRun.secondsLeft(1, longest), "rounded up");
+        assertEquals(1_800, SequenceRun.secondsLeft(36_000, longest));
+        assertEquals(1, SequenceRun.secondsLeft(longest - 1, longest));
+        assertEquals(0, SequenceRun.secondsLeft(longest, longest));
+        assertEquals(0, SequenceRun.secondsLeft(150, 20), "turbo in the middle of a run");
+        assertEquals(9, SequenceRun.secondsLeft(26, 200), "8.7 s reads as 9 s");
+    }
+
     @Test
     void aDriveTimeBelowOneSecondThrows() {
         assertThrows(IllegalArgumentException.class, () -> SequenceRun.runTicks(0));

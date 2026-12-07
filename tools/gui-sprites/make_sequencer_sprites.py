@@ -20,10 +20,12 @@ Made here by code:
   - icon_lock: IC.lock in white, tinted by the screen with P.dim of its contrast level;
   - the isolated look of the m3e mock-up: the purple gene square, the chosen row, the badge and
     the message accent; the "Locked" badge and the chosen row of a gene that is not isolated; the chosen species row's track; the list and card panels;
-  - chip icons and run icons: the mock-up's IC, SPIN and MS bitmaps;
+  - chip icons and run icons: the mock-up's IC and MS bitmaps;
   - chip_frame and card_bracket: white masks that the screen tints with its fixed colours, because
     the mock-up draws one shape in several state colours (the chip: P.dark, then the state colour
     at 0.2; the brackets: cyan, or purple for an isolated gene);
+  - row_bar_fill and row_bar_wave: white masks too (a species bar is cyan, the bar of an animal on
+    the gene card has the animal's colour);
   - helix_light: a white recolour of gui/dna_spiral.png (whiteHelix());
   - tab_selected: the tab trapezoid of gui/sequencer.png with a brighter fill;
   - tab_hover: the same trapezoid's shape in white at 0.09, the mock-up's hov() light (Task 15);
@@ -32,7 +34,7 @@ Made here by code:
   - the list pieces: row, bars, wave strip, gene squares, tick and back arrow.
 
 Copied unchanged from the trial with --trial (glows with canvas blur, the event frame with its
-soft shadow, the outline, the read head and the rung slices): see TRIAL_COPIES. The script always
+soft shadow, the outline and the read head): see TRIAL_COPIES. The script always
 writes the .png.mcmeta of each nine-slice (NINE_SLICES).
 
 With --context it writes a check sheet for style guide 11.7: the sprites placed on the real screen
@@ -81,7 +83,6 @@ WHITE = (255, 255, 255, 255)
 FAINT = 0.28                          # faint(): FA at standard contrast; the screen applies it
 HOVER = alpha_of(0.09)                # hov(): white at 0.09
 BRACKET = alpha_of(0.7)               # corners(): A(.7)
-RING_OFF = (255, 255, 255, alpha_of(0.15))
 TRACK_SELECTED = (15, 34, 52, alpha_of(0.9))   # prog() track of the chosen species row (L112)
 ISO_ROW = hex_colour("#4A3270")       # the chosen Isolated-list row when isolated (L129)
 ISO_EDGE = hex_colour("#7E4FE0")      # the edge of the "Isolated" badge (L132)
@@ -99,15 +100,13 @@ CONTRAST = {
               "panel": (8, 20, 32, alpha_of(0.96))},
 }
 
-# IC, SPIN and MS of the m3e mock-up (lines 24 to 33), and two glyphs of its font FG.
+# IC and MS of the m3e mock-up (lines 24 to 33), and two glyphs of its font FG.
 ICONS = {
     "warn": "..###..|.#...#.|#..#..#|#..#..#|#.....#|.#.#.#.|..###..",
     "ok": ".......|......#|.....#.|#...#..|.#.#...|..#....|.......",
     "iso": ".......|..###..|.#####.|.#####.|.#####.|..###..|.......",
     "lock": ".###.|#...#|#####|##.##|#####",
 }
-SPIN = [(2, 0), (3, 0), (4, 0), (5, 1), (6, 2), (6, 3), (6, 4), (5, 5), (4, 6), (3, 6), (2, 6),
-        (1, 5), (0, 4), (0, 3), (0, 2), (1, 1)]
 RUN_SHAPES = {
     "run_square": ".......|.#####.|.#####.|.#####.|.#####.|.#####.|.......",
     "run_circle": "..###..|.#####.|#######|#######|#######|.#####.|..###..",
@@ -151,7 +150,6 @@ TRIAL_COPIES = {
     "message_accent": "event_accent_run.png",
     "popup_outline": "popup_outline.png",
     "helix_read_head": "helix_read_head.png",
-    "helix_rung_flash": "helix_rung_flash.png",
 }
 
 
@@ -243,14 +241,6 @@ def message_frame_variants():
             for level in ("_medium", "_high")}
 
 
-def chip_ring():
-    """SPIN at the first step: six lit dots in cyan, the rest of the ring white at 0.15."""
-    image = Image.new("RGBA", (7, 7), CLEAR)
-    for index, pixel in enumerate(SPIN):
-        image.putpixel(pixel, HI if index < 6 else RING_OFF)
-    return image
-
-
 def helix_light():
     """whiteHelix(): the alpha of dna_spiral.png in white."""
     spiral = Image.open(TEXTURES / "gui/dna_spiral.png").convert("RGBA")
@@ -289,7 +279,7 @@ def row_bar_wave():
     for x in range(20):
         offset = int(round(math.sin(2 * math.pi * (x + 0.25) / 10)))
         for y in range(3):
-            image.putpixel((x, 1 + offset + y), HI)
+            image.putpixel((x, 1 + offset + y), WHITE)
     return image
 
 
@@ -323,7 +313,6 @@ def build_sprites():
         "chip_frame": paint(16, 11, [(cut_mask(16, 11, 1, 1, 1, 1), WHITE)]),
         "chip_alert": bitmap(ICONS["warn"], WARN),
         "chip_tick": bitmap(ICONS["ok"], OK),
-        "chip_ring": chip_ring(),
         "chip_dot": bitmap(ICONS["iso"], ISO),
         "helix_light": helix_light(),
         "run_square": bitmap(RUN_SHAPES["run_square"], HI),
@@ -337,7 +326,8 @@ def build_sprites():
         "row_selected_isolated": solid(16, 15, ISO_ROW),
         "row_selected_gene": solid(16, 15, GENE_ROW),
         "row_bar_track_selected": row_bar_track(TRACK_SELECTED),
-        "row_bar_fill": solid(16, 3, HI),
+        # White masks: a species bar is cyan, and the bar of an animal has the animal's colour.
+        "row_bar_fill": solid(16, 3, WHITE),
         "row_bar_fill_done": solid(16, 3, OK),
         "row_bar_wave": row_bar_wave(),
         "card_bracket": card_bracket(),
@@ -508,12 +498,13 @@ def species_rows(canvas, x0, width, bar_x, bar_w, selected, running, done_rows, 
             put(canvas, load("row_bar_fill_done").resize((bar_w, 3), Image.NEAREST), bar_x, y + 6)
             continue
         if i == running:
-            wave = load("row_bar_wave")
+            wave = tinted(load("row_bar_wave"), HI)
             for sx in range(0, filled, 10):
                 w = min(10, filled - sx)
                 put(canvas, wave.crop((sx % 10, 0, sx % 10 + w, 5)), bar_x + sx, y + 5)
         else:
-            put(canvas, load("row_bar_fill").resize((filled, 3), Image.NEAREST), bar_x, y + 6)
+            fill = tinted(load("row_bar_fill"), HI)
+            put(canvas, fill.resize((filled, 3), Image.NEAREST), bar_x, y + 6)
         track = "row_bar_track_selected" if i == selected else "row_bar_track" + level
         put(canvas, nine_slice(track, bar_w - filled - 1, 3), bar_x + filled + 1, y + 6)
 

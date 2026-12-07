@@ -33,6 +33,8 @@ public class ScrollingButtonListWidget<T extends GuiEventListener> extends Paren
     public static final int SCROLL_BAR_WIDTH = 4;
     /** Shortest thumb in GUI pixels: its two slanted ends take 3 px each. */
     static final int MIN_THUMB_HEIGHT = 8;
+    /** How far one wheel step scrolls, in GUI pixels. */
+    private static final int WHEEL_STEP = 10;
     public int currentY = 0;
     public int scroll = 0;
     private List<AbstractButton> buttons = new ArrayList<>();
@@ -41,10 +43,12 @@ public class ScrollingButtonListWidget<T extends GuiEventListener> extends Paren
         super(parent, pX, pY, pWidth, pHeight, pMessage);
     }
 
+    /** Removes every button and scrolls back to the top. */
     public void clearButtons() {
         buttons.forEach(this::removeWidget);
         buttons.clear();
         currentY = 0;
+        scroll = 0;
     }
 
     public List<AbstractButton> getButtons(){
@@ -86,15 +90,14 @@ public class ScrollingButtonListWidget<T extends GuiEventListener> extends Paren
 
     }
 
+    /** Scrolls by 10 px for each wheel step, from the first button to the last one. */
     @Override
     public boolean mouseScrolled(double pMouseX, double pMouseY, double pScrollX, double pDelta) {
-        int change = (int) (pDelta * 10);
-        // TODO(BUG): the scroll clamp hardcodes -(count - 10) * 21, assuming ten visible
-        // 21-pixel rows regardless of the widget's actual height; current UX depends on it.
-        if (scroll + change <= 0 && scroll + change >= -((buttons.stream().count() - 10) * 21)) {
-            buttons.forEach(button -> button.setY(button.getY() + (int) (pDelta * 10)));
-            scroll += (int) (pDelta * 10);
-        }
+        int lowest = Math.min(0, getHeight() - currentY);
+        int target = Mth.clamp(scroll + (int) (pDelta * WHEEL_STEP), lowest, 0);
+        int change = target - scroll;
+        buttons.forEach(button -> button.setY(button.getY() + change));
+        scroll = target;
         return super.mouseScrolled(pMouseX, pMouseY, pScrollX, pDelta);
     }
 

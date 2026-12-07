@@ -14,8 +14,8 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * The Sequencer's menu on the machine framework, for the Sequencer screen of before the framework.
- * Its slots are, in this order:
+ * The Sequencer's menu on the machine framework, for the Sequence, Edit and Synthesis tabs of the
+ * Sequencer screen. Its slots are, in this order:
  *
  * <ol>
  *   <li>the 11 machine slots of {@link SequencerMachine} (menu index = layout index), all at the
@@ -27,7 +27,7 @@ import net.minecraft.world.inventory.Slot;
  *
  * A machine slot or a player inventory slot is on only while the screen opens it ({@link
  * #setActive}); all start off, so the chip and the tank slot, which the screen never opens, stay
- * hidden. The data slots are the framework's, then the 10 values of the screen ({@link
+ * hidden. The data slots are the framework's, then the 11 values of the screen ({@link
  * #getDataSlot}, at the {@code DATA_} indices of {@link SequencerBlockEntity}).
  *
  * <p>The screen's buttons reach the server through {@code clickMenuButton} with the ids of {@link
@@ -145,7 +145,7 @@ public final class SequencerMenu extends MachineMenu {
                         this.slots.subList(
                                 SequencerMachine.SLOT_COUNT,
                                 SequencerMachine.SLOT_COUNT + PLAYER_SLOT_COUNT));
-        // The display places of the screen before the framework.
+        // The places in the wide frame; the Sequence tab moves its three slots in the narrow one.
         this.storageDisplaySlot = display(this.storageSlot, 11, 45);
         this.dnaInputDisplaySlot = display(this.dnaInputSlot, 27, 153);
         this.emptyVialOutputDisplaySlot = display(this.emptyVialOutputSlot, 308, 153);

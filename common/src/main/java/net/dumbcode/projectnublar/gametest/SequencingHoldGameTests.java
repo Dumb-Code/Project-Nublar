@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.FULL_PER_MILLE;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MASTER;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.MID_RUN_TICKS;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.RULES_TICKS;
@@ -13,12 +14,13 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertPlain
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.configRunTicks;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.fullTubes;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.leftover;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.loadedFrom;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeHopper;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeWithSsd;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.progress;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.rexTube;
-import static net.dumbcode.projectnublar.gametest.SequencingFixtures.runTime;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.samples;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.saved;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName;
 
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -28,10 +30,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 
 /**
@@ -121,7 +120,7 @@ public final class SequencingHoldGameTests {
                 "the leftover slot holds " + leftover + ", not " + blocking);
         assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);
         helper.assertValueEqual(
-                progress(sequencer), runTime(sequencer), "shown progress of a held run");
+                progress(sequencer), FULL_PER_MILLE, "shown progress of a held run");
         helper.assertValueEqual(sequencer.powerDraw(), 0, "draw of a held run");
     }
 
@@ -227,13 +226,13 @@ public final class SequencingHoldGameTests {
                 .thenExecuteAfter(
                         MID_RUN_TICKS,
                         () -> {
-                            loaded[0] = savedAndLoaded(helper, running);
+                            loaded[0] = loadedFrom(helper, running, saved(helper, running));
                             assertSameProgress(helper, running, loaded[0], "in the middle");
                         })
                 .thenExecuteAfter(
                         ssdTicks - MID_RUN_TICKS + HOLD_TICKS,
                         () -> {
-                            loaded[1] = savedAndLoaded(helper, held);
+                            loaded[1] = loadedFrom(helper, held, saved(helper, held));
                             assertForty(helper, loaded[0], id, "loaded");
                             assertHeld(helper, held, id, fullSlot);
                             assertSameProgress(helper, held, loaded[1], "at a held end");
@@ -250,26 +249,6 @@ public final class SequencingHoldGameTests {
                         HELD_END_TICKS,
                         () -> assertForty(helper, loaded[1], id, "after the loaded hold got room"))
                 .thenSucceed();
-    }
-
-    /**
-     * Saves the Sequencer, loads the save into a fresh block entity, as a chunk does, and puts the
-     * fresh one in the old one's place.
-     */
-    private static SequencerBlockEntity savedAndLoaded(
-            GameTestHelper helper, SequencerBlockEntity sequencer) {
-        ServerLevel level = helper.getLevel();
-        BlockEntity loaded =
-                BlockEntity.loadStatic(
-                        sequencer.getBlockPos(),
-                        sequencer.getBlockState(),
-                        sequencer.saveWithFullMetadata(level.registryAccess()),
-                        level.registryAccess());
-        if (!(loaded instanceof SequencerBlockEntity fresh)) {
-            throw helper.assertionException(Component.literal("the save loaded as " + loaded));
-        }
-        level.setBlockEntity(fresh);
-        return fresh;
     }
 
     /** Checks that a loaded Sequencer shows the progress of the one that was saved, above 0. */

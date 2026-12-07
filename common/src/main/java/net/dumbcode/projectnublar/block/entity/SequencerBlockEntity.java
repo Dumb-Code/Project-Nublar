@@ -73,18 +73,22 @@ import org.slf4j.LoggerFactory;
  * plays ({@link #soundsPlayed}).
  * <p>
  * The client reads the Edit data, the synthesis switch and the dye colour from the update tag
- * ({@link #writeSync}); an open menu reads the levels and the progress of the old screen from
+ * ({@link #writeSync}); an open menu reads the levels and the progress of both jobs from
  * {@link #sequencerData}. A Sequencer of before the framework, from a world saved before F1.4,
  * removes itself with no drop at its first tick ({@link #beforePartCellCheck}). Game-thread only.
  */
 public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
-     * The menu data index of the sequencing progress in ticks; a whole run while the run holds at
-     * its end for room in the leftover slot.
+     * The menu data index of the sequencing progress in per-mille; 1,000 while the run holds at its
+     * end for room in the leftover slot. Not ticks: a run can take 72,000
+     * ({@code sequencer.drive_seconds}), and the menu sends each value as a signed short.
      */
-    public static final int DATA_SEQUENCING_TIME = 0;
-    /** The menu data index of the drive's sequencing time in ticks; 0 with no drive. */
-    public static final int DATA_TOTAL_SEQUENCING_TIME = 1;
+    public static final int DATA_SEQUENCING_PER_MILLE = 0;
+    /**
+     * The menu data index of the sequencing time left in seconds; 0 with no progress and while the
+     * run holds at its end.
+     */
+    public static final int DATA_SEQUENCING_SECONDS_LEFT = 1;
     /** The menu data index of the water level in mB. */
     public static final int DATA_WATER_LEVEL = 2;
     /** The menu data index of the bone matter level. */
@@ -99,10 +103,18 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     public static final int DATA_MAX_PLANT_MATTER_LEVEL = 7;
     /** The menu data index of the water limit in mB. */
     public static final int DATA_MAX_WATER_LEVEL = 8;
-    /** The menu data index of the synthesis run time in ticks. */
+    /**
+     * The menu data index of the synthesis run time in ticks: the chip's (at most 12,000), or the
+     * turbo time.
+     */
     public static final int DATA_MAX_SYNTH_TIME = 9;
-    /** The number of menu data values of the old screen. */
-    public static final int DATA_COUNT = 10;
+    /**
+     * The menu data index of 1 while the drive already has all the DNA of the sample in the input
+     * slot, so that no run starts; else 0. It names no species, also for an unidentified sample.
+     */
+    public static final int DATA_SAMPLE_FULL = 10;
+    /** The number of menu data values of {@link #sequencerData}. */
+    public static final int DATA_COUNT = 11;
 
     /**
      * The mod's logger, the one that {@code Constants.LOG} holds: SLF4J keeps one logger per name.
@@ -350,8 +362,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * Returns the values that the old screen reads, at the {@code DATA_} indices of this class:
-     * the server reads them now at each read. The menu sends them to its client.
+     * Returns the values that the Sequence tab and the Synthesis tab read, at the {@code DATA_}
+     * indices of this class: the server reads them now at each read. The menu sends them to its
+     * client, each as a signed short.
      *
      * @return the data; game-thread only
      */
@@ -485,7 +498,9 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * Takes the ingredients in and lets the sequencing run check its drive and sample
      * ({@link SequenceTask#slotsChanged}), then marks the block entity changed as the framework
      * does. Every slot change ends here, so the levels take what their slots hold at once, and a
-     * swapped drive or sample starts the run again at once.
+     * swapped drive or sample starts the run again at once. A pipe that only tests a transfer
+     * changes nothing: the item wrappers of both loaders call this method when a transaction is
+     * committed, never for a proposed slot content ({@code SequencerPipeGameTests}).
      */
     @Override
     public void setChanged() {
@@ -649,25 +664,33 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     }
 
     /**
-     * The server's data of the old screen: it reads the values at each read, so an open menu
-     * sends a value only when it changes. It ignores a write; the client menu keeps its own copy.
+     * The server's data of {@link #sequencerData}: it reads the values at each read, so an open
+     * menu sends a value only when it changes. It ignores a write; the client menu keeps its own
+     * copy.
      */
     private final class SequencerData implements ContainerData {
         @Override
         public int get(int index) {
             return switch (index) {
-                case DATA_SEQUENCING_TIME ->
-                        SequencerBlockEntity.this.sequence.shownProgressTicks();
-                case DATA_TOTAL_SEQUENCING_TIME ->
-                        SequenceTask.driveRunTicks(getItem(SequencerMachine.SLOT_STORAGE));
+                case DATA_SEQUENCING_PER_MILLE ->
+                        SequencerBlockEntity.this.sequence.shownPerMille();
+                case DATA_SEQUENCING_SECONDS_LEFT ->
+                        SequencerBlockEntity.this.sequence.shownSecondsLeft();
                 case DATA_WATER_LEVEL -> SequencerBlockEntity.this.waterLevel;
                 case DATA_BONE_MATTER_LEVEL -> SequencerBlockEntity.this.boneMatterLevel;
                 case DATA_SUGAR_LEVEL -> SequencerBlockEntity.this.sugarLevel;
                 case DATA_PLANT_MATTER_LEVEL -> SequencerBlockEntity.this.plantMatterLevel;
-                case DATA_SYNTH_TIME -> tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks();
+                // A stopped run keeps its ticks, and a faster chip or turbo can make the run shorter.
+                case DATA_SYNTH_TIME ->
+                        Math.min(
+                                tasks().get(SequencerMachine.SYNTHESIS_TASK).progressTicks(),
+                                tasks().get(SequencerMachine.SYNTHESIS_TASK).currentRunTimeTicks());
                 case DATA_MAX_PLANT_MATTER_LEVEL -> maxPlantMatterLevel();
                 case DATA_MAX_WATER_LEVEL -> maxWaterLevel();
-                case DATA_MAX_SYNTH_TIME -> synthesisRunTicks();
+                case DATA_MAX_SYNTH_TIME ->
+                        tasks().get(SequencerMachine.SYNTHESIS_TASK).currentRunTimeTicks();
+                case DATA_SAMPLE_FULL ->
+                        SequencerBlockEntity.this.sequence.sampleIsFull() ? 1 : 0;
                 default -> 0;
             };
         }

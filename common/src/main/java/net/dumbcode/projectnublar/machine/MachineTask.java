@@ -131,8 +131,12 @@ public abstract class MachineTask {
         return this.running;
     }
 
-    /** Returns the run time that the work loop uses now: the tier time, or the turbo time. */
-    int currentRunTimeTicks() {
+    /**
+     * Returns the run time that the work loop uses now: the tier time, or the turbo time.
+     *
+     * @return the ticks, at least 1
+     */
+    public int currentRunTimeTicks() {
         return MachineTurbo.isOn() ? MachineTurbo.RUN_TIME_TICKS : runTimeTicks();
     }
 

@@ -149,8 +149,9 @@ import org.jetbrains.annotations.Nullable;
  * ({@link MachineMenu} reports each open and each removal). The screen flag ({@link #screenOpen})
  * is true while the count is above 0. At each flip the machine keeps the game time and the door
  * angle then ({@link DoorSwing}) and sends one sync at its next tick, not
- * {@link #SYNC_DELAY_TICKS} later; nothing goes out while the flag stays the same. Every client gets the door angle from these three values and its game time, so all show
- * the same angle at the same tick. The values are not saved: a loaded machine has a closed screen.
+ * {@link #SYNC_DELAY_TICKS} later; nothing goes out while the flag stays the same. Every client
+ * gets the door angle from these three values and its game time, so all show the same angle at the
+ * same tick. The values are not saved: a loaded machine has a closed screen.
  * A machine with no door shows nothing of the flag but its {@code ANIMATED} look.
  * <p>
  * <b>Hover box.</b> On the client, the machine gives its hover box lines

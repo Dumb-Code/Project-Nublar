@@ -166,10 +166,37 @@ public class ModLangProvider extends LanguageProvider {
         add(sequencerGui + "slot.leftover", "Leftover");
         add(sequencerGui + "chip.drive", "Insert a drive");
         add(sequencerGui + "chip.sample", "Insert a sample");
-        add(sequencerGui + "chip.leftover", "Collect the leftover item");
+        add(sequencerGui + "chip.full", "Already at 100%%");
+        add(sequencerGui + "chip.leftover", "Collect leftover");
         add(sequencerGui + "chip.sequencing", "Sequencing %s%%");
         add(sequencerGui + "chip.done", "Done");
+        add(sequencerGui + "chip.isolated", "%s of %s isolated");
         add(sequencerGui + "message.dna", "+%s%% %s DNA");
+        add(sequencerGui + "message.isolated", "%s isolated");
+        add(sequencerGui + "message.isolated_genes", "%s genes isolated");
+        add(sequencerGui + "list", "Species on the drive");
+        add(sequencerGui + "list.no_drive", "Insert a storage drive");
+        add(sequencerGui + "list.genes", "Genes");
+        add(sequencerGui + "list.animals", "Animals that the gene needs");
+        add(sequencerGui + "gene.locked", "Locked");
+        add(sequencerGui + "gene.isolated", "Isolated");
+        add(sequencerGui + "gene.animals", "Every animal at 100%%");
+        add(sequencerGui + "gene.colours", "Every color but black");
+        add(sequencerGui + "gene.no_animal", "No animal gives this gene");
+        add(sequencerGui + "gene.next", "Next: %s to 100%%");
+        add(sequencerGui + "gene.next_colour", "Next: %s fish");
+        add(sequencerGui + "gene.edit", "Edit it in the Edit tab \u2192");
+        addGenes();
+        add(sequencerGui + "card.none", "No dinosaur selected");
+        add(sequencerGui + "card.facts", "%s · %s");
+        add(sequencerGui + "card.hatched", "Hatched");
+        add(sequencerGui + "card.failed", "Failed");
+        add(sequencerGui + "helix.seconds", "%ss (%s%%)");
+        add(sequencerGui + "helix.minutes", "%sm %ss (%s%%)");
+        add(sequencerGui + "back.species", "Species");
+        add(sequencerGui + "back.species.narration", "Back to the species list");
+        add(sequencerGui + "back.genes", "Genes");
+        add(sequencerGui + "back.genes.narration", "Back to the gene list");
         add("item."+Constants.MODID+".test_tube2","%s Test Tube");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");
@@ -283,6 +310,32 @@ public class ModLangProvider extends LanguageProvider {
 
     protected String checkReplace(String string) {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
+    }
+
+    /** The names of the genes, which the Isolated view of the Sequencer shows. */
+    private void addGenes() {
+        String gene = "gene." + Constants.MODID + ".";
+        add(gene + "aggression", "Aggression");
+        add(gene + "defense", "Defense");
+        add(gene + "eat_rate", "Eat rate");
+        add(gene + "health", "Health");
+        add(gene + "health_regen", "Health regen");
+        add(gene + "heat_resistance", "Heat resistance");
+        add(gene + "herd_size", "Herd size");
+        add(gene + "pack_size", "Pack size");
+        add(gene + "immunity", "Immunity");
+        add(gene + "intelligence", "Intelligence");
+        add(gene + "jump", "Jump");
+        add(gene + "nocturnal", "Nocturnal");
+        add(gene + "fertility", "Fertility");
+        add(gene + "size", "Size");
+        add(gene + "speed", "Speed");
+        add(gene + "stomach_capacity", "Stomach capacity");
+        add(gene + "strength", "Strength");
+        add(gene + "tamability", "Tamability");
+        add(gene + "underwater_capacity", "Underwater capacity");
+        add(gene + "color", "Color");
+        add(gene + "gender", "Gender");
     }
 
     /**

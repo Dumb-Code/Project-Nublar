@@ -36,6 +36,7 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
     private static final String FOLDER = "animal_card";
 
     private static final String DIET_KEY = "diet";
+    private static final String DIET_NAMES = dietNames();
     private static final Consumer<String> ERROR_LOG = message -> Constants.LOG.error("{}", message);
     private static final Consumer<String> WARN_LOG = message -> Constants.LOG.warn("{}", message);
 
@@ -96,10 +97,21 @@ public final class AnimalCardReloadListener extends SimpleJsonResourceReloadList
                             + fileId
                             + " left out: its \"diet\" "
                             + dietJson
-                            + " is not carnivore, herbivore or omnivore");
+                            + " is not "
+                            + DIET_NAMES);
             return null;
         }
         return new AnimalCard(diet);
+    }
+
+    private static String dietNames() {
+        AnimalCard.Diet[] diets = AnimalCard.Diet.values();
+        StringBuilder names = new StringBuilder(diets[0].getSerializedName());
+        for (int i = 1; i < diets.length; i++) {
+            names.append(i == diets.length - 1 ? " or " : ", ");
+            names.append(diets[i].getSerializedName());
+        }
+        return names.toString();
     }
 
     /**

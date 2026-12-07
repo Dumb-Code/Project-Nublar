@@ -44,12 +44,10 @@ class SequencerSpriteFilesTest {
                     "glow_slot",
                     "chip_alert",
                     "chip_tick",
-                    "chip_ring",
                     "chip_dot",
                     "message_accent",
                     "helix_light",
                     "helix_read_head",
-                    "helix_rung_flash",
                     "run_square",
                     "run_circle",
                     "run_diamond",
@@ -109,9 +107,9 @@ class SequencerSpriteFilesTest {
     /**
      * The sizes that the approved mock-ups set (m3e mock-up, line numbers in brackets): the item
      * cell of the empty-slot icons, a 12 px glow room around the slot (21 px), the add-donor button
-     * (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC, MS and SPIN, the 11 px
-     * chip, the 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene
-     * square, the tab trapezoid and the font glyphs with their shadow.
+     * (88 x 16) and the picker panel (109 x 100), the 7 px icons of IC and MS, the 11 px chip, the
+     * 14 px message with its shadow room, the 15 px list row, the 3 px bar, the 4 px gene square,
+     * the tab trapezoid and the font glyphs with their shadow.
      */
     private static final List<SpriteSize> SIZES =
             List.of(
@@ -124,7 +122,6 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("glow_panel", 133, 124),
                     new SpriteSize("chip_alert", 7, 7),
                     new SpriteSize("chip_tick", 7, 7),
-                    new SpriteSize("chip_ring", 7, 7),
                     new SpriteSize("chip_dot", 7, 7),
                     new SpriteSize("gene_mark", 7, 7),
                     new SpriteSize("icon_lock", 5, 5),
@@ -166,7 +163,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(58, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);

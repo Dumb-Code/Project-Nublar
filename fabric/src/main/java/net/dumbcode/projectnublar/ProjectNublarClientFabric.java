@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
@@ -133,7 +134,8 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
 
     /**
      * Forgets what the server sent when the client leaves it: the recipes, the breeding switch, the
-     * species projection and the animal cards, so the next world loads with its own values.
+     * species projection, the animal cards and the gene data, so the next world loads with its own
+     * values.
      * It also clears the Sequencers' dye colours ({@link SequencerDyeCache#clear}).
      */
     private static void forgetServerData() {
@@ -141,6 +143,7 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         NublarFeatures.clearServerValue();
         SpeciesRegistry.clearProjections();
         AnimalCard.clearSynced();
+        GeneTable.clearSynced();
         SequencerDyeCache.client().clear();
     }
 

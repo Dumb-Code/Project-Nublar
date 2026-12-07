@@ -49,9 +49,9 @@ import org.jetbrains.annotations.Nullable;
  * the new page in the same frame and tells the server through {@code clickMenuButton} with the ids
  * of {@link SequencerMenu.MenuButton}; the page slides about 10 px and its art fades in on top of
  * it. Text does not fade. In a window narrower than 351 px the frame is 320 px wide ({@link
- * SequencerFrameLayout}); the pages keep their 351 px place. Every part is placed in {@link
- * #init()}, on open and on resize. With reduced motion the rings stand still and every motion ends
- * at once.
+ * SequencerFrameLayout}), and the Sequence tab has its own layout for it; the two other pages keep
+ * their 351 px place until F1.5 and F1.6. Every part is placed in {@link #init()}, on open and on
+ * resize. With reduced motion the rings stand still and every motion ends at once.
  *
  * <p>The slot rule of the screen before the framework stays here: a click on a display slot opens
  * its machine slot with the player inventory in a {@link SlotPopup} over the dimmed page, and a
@@ -95,6 +95,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     private static final float HOVER_VISIBLE = 0.01F;
 
     private final List<SequencerPage> pages;
+    private final LegacyEditPage editPage;
     private final MarkerLine marker =
             new MarkerLine(SequencerSprites.MARKER_LINE, SequencerFrameLayout.MARKER_HEIGHT);
 
@@ -150,11 +151,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      */
     public SequencerScreen(SequencerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        LegacyEntityPreview previews = new LegacyEntityPreview(this);
+        LegacyEntityPreview previews = new LegacyEntityPreview();
+        this.editPage = new LegacyEditPage(this, previews);
         this.pages =
                 List.of(
-                        new LegacySequencePage(this, previews),
-                        new LegacyEditPage(this, previews),
+                        new SequencePage(this, previews),
+                        this.editPage,
                         new LegacySynthesisPage(this));
         // The menu starts with every machine and inventory slot off; only the Sequence tab's
         // display slots show at first.
@@ -298,6 +300,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         stepPageChange();
     }
 
+    /** Opens the Edit tab in its Advanced view, where the player edits an isolated gene. */
+    void openGeneEditor() {
+        this.editPage.chooseAdvanced();
+        selectTab(TAB_EDIT);
+    }
+
     private static SequencerMenu.MenuButton buttonOf(int tab) {
         return switch (tab) {
             case TAB_SEQUENCE -> SequencerMenu.MenuButton.SEQUENCE_TAB;
@@ -327,7 +335,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
      * is on it, and towards off otherwise.
      */
     private void stepTabHover(int mouseX, int mouseY, double stepSeconds) {
-        boolean keyboard = this.minecraft.getLastInputType().isKeyboard();
+        boolean keyboard = isLastInputKeyboard();
         for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
             TabButton button = this.tabButtons[tab];
             boolean lit =
@@ -376,7 +384,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 SequencerFrameLayout.TAB_SHAPE_WIDTH,
                 SequencerFrameLayout.TAB_SHAPE_HEIGHT);
         extractTabHover(graphics);
-        extractTabNames(graphics, mouseX, mouseY);
+        extractTabNames(graphics);
         graphics.pose().pushMatrix();
         graphics.pose().translate(this.pageOffset, 0);
         this.pages.get(this.currentTab).extract(graphics, mouseX, mouseY, partialTick);
@@ -402,7 +410,7 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /** Draws the tab names and the line under the chosen one. */
-    private void extractTabNames(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    private void extractTabNames(GuiGraphicsExtractor graphics) {
         for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
             boolean chosen = tab == this.currentTab;
             int nameWidth = chosen ? this.boldNameWidths[tab] : this.nameWidths[tab];
@@ -413,11 +421,25 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                     this.topPos + SequencerFrameLayout.TAB_TOP,
                     chosen ? NAME_COLOUR : this.dimNameColour,
                     true);
-            if (this.nameCut[tab] && this.tabButtons[tab].isMouseOver(mouseX, mouseY)) {
-                graphics.setTooltipForNextFrame(this.font, this.fullNames[tab], mouseX, mouseY);
-            }
         }
         this.marker.extract(graphics);
+    }
+
+    /**
+     * Returns the full name of a tab whose name is cut, else the shown page's text. An open slot
+     * pop-up covers both, so there is no text then.
+     */
+    @Override
+    protected @Nullable Component contentTooltip(int mouseX, int mouseY) {
+        if (showInventory()) {
+            return null;
+        }
+        for (int tab = 0; tab < SequencerFrameLayout.TAB_COUNT; tab++) {
+            if (this.nameCut[tab] && this.tabButtons[tab].isMouseOver(mouseX, mouseY)) {
+                return this.fullNames[tab];
+            }
+        }
+        return this.pages.get(this.currentTab).tooltip(mouseX, mouseY);
     }
 
     /**
@@ -433,6 +455,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     @Override
     protected int frameWidth() {
         return SequencerFrameLayout.frameWidth(this.width);
+    }
+
+    /** Returns a height at which the tab covers no part of the Sequence tab. */
+    @Override
+    protected int warningTabTopOverFrame() {
+        return SequencerFrameLayout.warningTabTop(SequencerFrameLayout.isNarrow(this.width));
     }
 
     private void extractWideFrame(GuiGraphicsExtractor graphics) {
@@ -624,6 +652,18 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
+     * Gives the wheel to the widget under the pointer, such as the species list. The vanilla
+     * container screen gives it only to the item in a slot.
+     */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        Optional<GuiEventListener> child = getChildAt(mouseX, mouseY);
+        return child.isPresent()
+                ? child.get().mouseScrolled(mouseX, mouseY, scrollX, scrollY)
+                : super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /**
      * Returns no child while a slot is under the pointer, so the slot takes the click, as on
      * 1.20.1. 26.2 {@code ContainerEventHandler.mouseClicked} ends the click at the first child
      * under the pointer even when that child ignores it, and the slot is then never clicked: the
@@ -782,6 +822,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
         }
         this.popup.extract(
                 graphics, this.font, this.menu.slots, this.slotOrigin, this.frameSeconds);
+    }
+
+    /** Returns true after a key press: the focused control then shows its hover light. */
+    boolean isLastInputKeyboard() {
+        return this.minecraft.getLastInputType().isKeyboard();
     }
 
     /** Returns the frame time in seconds: the clock of the screen's motion. */

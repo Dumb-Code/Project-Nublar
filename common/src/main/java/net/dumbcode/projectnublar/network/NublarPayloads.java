@@ -5,6 +5,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
+import net.dumbcode.projectnublar.data.GeneDataReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.c2s.SwitchMachineTabPayload;
@@ -12,6 +13,7 @@ import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorPacket;
 import net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
+import net.dumbcode.projectnublar.network.s2c.GeneDataSyncPayload;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -71,7 +73,9 @@ public final class NublarPayloads {
             new ClientboundEntry<>(MachineTabsPayload.TYPE, MachineTabsPayload.STREAM_CODEC,
                     MachineMenu::acceptClientTabs),
             new ClientboundEntry<>(AnimalCardSyncPayload.TYPE, AnimalCardSyncPayload.STREAM_CODEC,
-                    AnimalCardReloadListener::acceptSyncPayload));
+                    AnimalCardReloadListener::acceptSyncPayload),
+            new ClientboundEntry<>(GeneDataSyncPayload.TYPE, GeneDataSyncPayload.STREAM_CODEC,
+                    GeneDataReloadListener::acceptSyncPayload));
 
     private NublarPayloads() {
     }

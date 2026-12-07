@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:common_config",
+  "path": "sequencer.drive_seconds.hard_drive",
+  "value": 3600
+}

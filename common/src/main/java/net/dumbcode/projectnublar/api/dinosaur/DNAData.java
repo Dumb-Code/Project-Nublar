@@ -44,7 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * (ruling P122). The syringe's embryo flag is a separate flag on the stack, not {@link #isEmbryo()}.
  */
 public class DNAData {
-    private static final String ENTITY_TYPE_KEY = "entityType";
+    /** The key of the entity type id, which {@link DriveData} reads from an old drive too. */
+    static final String ENTITY_TYPE_KEY = "entityType";
     private static final String DNA_PERCENTAGE_KEY = "dnaPercentage";
     private static final String VARIANT_KEY = "variant";
     private static final String FOSSIL_PIECE_KEY = "fossilPiece";

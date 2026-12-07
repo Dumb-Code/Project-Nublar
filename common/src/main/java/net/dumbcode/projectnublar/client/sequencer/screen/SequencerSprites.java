@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 
-/** The textures and GUI sprites of the Sequencer screen frame and its slot guidance. */
+/** The textures and GUI sprites of the Sequencer screen frame and its Sequence tab. */
 final class SequencerSprites {
     /** The frame art: the frame at the top half, the tabs, lines and corner piece below it. */
     static final Identifier FRAME = Constants.modLoc("textures/gui/sequencer.png");
@@ -41,6 +41,9 @@ final class SequencerSprites {
     /** The green tick of the chip: a finished run. */
     static final Identifier CHIP_TICK = sprite("chip_tick");
 
+    /** The purple dot of the chip that counts the isolated genes. */
+    static final Identifier CHIP_DOT = sprite("chip_dot");
+
     /** The cyan run icons that a running chip steps through. */
     static final Identifier RUN_SQUARE = sprite("run_square");
 
@@ -56,6 +59,9 @@ final class SequencerSprites {
     /** The cyan accent of a DNA event message. */
     static final Identifier MESSAGE_ACCENT = sprite("message_accent");
 
+    /** The purple accent of the message of an isolated gene. */
+    static final Identifier MESSAGE_ACCENT_ISOLATED = sprite("message_accent_isolated");
+
     /** The cyan outline that grows from a clicked slot to its pop-up. */
     static final Identifier POPUP_OUTLINE = sprite("popup_outline");
 
@@ -64,6 +70,75 @@ final class SequencerSprites {
 
     /** The dark 18 px well with a blue border of the pop-up's slots. */
     static final Identifier SLOT_WELL = sprite("slot_well");
+
+    /** The panel of the species list with its thin border, of the standard contrast level. */
+    static final Identifier LIST_PANEL = sprite("list_panel");
+
+    /** The panel of the info card, of the standard contrast level. */
+    static final Identifier CARD_PANEL = sprite("card_panel");
+
+    /** The white corner brackets of the info card. */
+    static final Identifier CARD_BRACKET = sprite("card_bracket");
+
+    /** The fill of the selected row, with cut corners. */
+    static final Identifier ROW_SELECTED = sprite("row_selected");
+
+    /** The light over a row under the mouse: white 9 %. */
+    static final Identifier ROW_HOVER = sprite("row_hover");
+
+    /** The fill of the selected gene's row. */
+    static final Identifier ROW_SELECTED_GENE = sprite("row_selected_gene");
+
+    /** The purple fill of the selected gene's row when the gene is isolated. */
+    static final Identifier ROW_SELECTED_ISOLATED = sprite("row_selected_isolated");
+
+    /** The square of an animal that is not at 100 %, of the standard contrast level. */
+    static final Identifier GENE_SQUARE = sprite("gene_square");
+
+    /** The cyan square of an animal at 100 %. */
+    static final Identifier GENE_SQUARE_FILLED = sprite("gene_square_filled");
+
+    /** The purple square of an isolated gene. */
+    static final Identifier GENE_SQUARE_ISOLATED = sprite("gene_square_isolated");
+
+    /** The mark in the row of an isolated gene (D354). */
+    static final Identifier GENE_MARK = sprite("gene_mark");
+
+    /** The badge of a locked gene, of the standard contrast level. */
+    static final Identifier BADGE_LOCKED = sprite("badge_locked");
+
+    /** The purple badge of an isolated gene. */
+    static final Identifier BADGE_ISOLATED = sprite("badge_isolated");
+
+    /** The white mask of the lock in the badge of a locked gene. */
+    static final Identifier ICON_LOCK = sprite("icon_lock");
+
+    /** The green tick of an animal at 100 %. */
+    static final Identifier ANIMAL_TICK = sprite("animal_tick");
+
+    /** The cyan "‹" of the link from a card back to its list, in the narrow frame. */
+    static final Identifier BACK_ARROW = sprite("back_arrow");
+
+    /** The white fill of a row's bar, which the bar tints. */
+    static final Identifier ROW_BAR_FILL = sprite("row_bar_fill");
+
+    /** The green bar of an entry at 100 %. */
+    static final Identifier ROW_BAR_DONE = sprite("row_bar_fill_done");
+
+    /** The empty part of a row's bar, of the standard contrast level. */
+    static final Identifier ROW_BAR_TRACK = sprite("row_bar_track");
+
+    /** The empty part of the selected row's bar. */
+    static final Identifier ROW_BAR_TRACK_SELECTED = sprite("row_bar_track_selected");
+
+    /** Two periods of the waving bar of a row whose sample runs, in white. */
+    static final Identifier ROW_BAR_WAVE = sprite("row_bar_wave");
+
+    /** The helix of {@code gui/dna_spiral.png} in white: its light and its glow. */
+    static final Identifier HELIX_LIGHT = sprite("helix_light");
+
+    /** The read head at the fill edge of the helix, with its glow. */
+    static final Identifier HELIX_READ_HEAD = sprite("helix_read_head");
 
     /** The size of {@link #FRAME} in pixels. */
     static final int FRAME_TEXTURE_WIDTH = 351;

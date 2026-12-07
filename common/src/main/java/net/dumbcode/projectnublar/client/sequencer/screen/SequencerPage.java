@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One page of the Sequencer screen: the Sequence, Edit or Synthesis tab. The frame ({@link
@@ -16,7 +17,8 @@ interface SequencerPage {
      *
      * @param left the left edge of the page: the 351 px screen's left edge
      * @param top the top edge of the page
-     * @param narrow true when the window is narrower than 351 px and the frame is 320 px wide
+     * @param narrow true when the window is narrower than 351 px and the frame is 320 px wide, in
+     *     the middle of the 351 px screen
      */
     void init(int left, int top, boolean narrow);
 
@@ -29,6 +31,18 @@ interface SequencerPage {
      * @param partialTick the part of the tick since the last game tick
      */
     void extract(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick);
+
+    /**
+     * Returns the text of the shown page for the hover frame beside the mouse, or null for none.
+     * The frame asks after {@link #extract}, and not while a slot pop-up is open. A page returns
+     * the same object until its text changes, as {@code MachineScreen.contentTooltip} asks for.
+     *
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     */
+    default @Nullable Component tooltip(int mouseX, int mouseY) {
+        return null;
+    }
 
     /**
      * Takes a click on the shown page before the screen passes it to the widgets.

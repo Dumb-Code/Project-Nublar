@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.List;
 import net.dumbcode.projectnublar.gui.motion.Easing;
+import net.dumbcode.projectnublar.gui.motion.ExactSpring;
 import net.dumbcode.projectnublar.gui.widget.EmptySlotIcon;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
@@ -9,6 +10,7 @@ import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 
 /**
  * What the Sequencer passes to the shared screen widgets (D513): its sprites, its navy palette and
@@ -17,11 +19,20 @@ import net.minecraft.resources.Identifier;
 final class SequencerWidgetLooks {
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
 
+    /** The cyan of progress and of the chosen item ({@code P.hi}). */
+    static final int HIGHLIGHT = 0xFF5FD3F3;
+
     /** The amber of the input needed next ({@code P.warn}). */
-    private static final int NEXT_COLOUR = 0xFFF0B43C;
+    static final int NEXT_COLOUR = 0xFFF0B43C;
+
+    /** The purple of an isolated gene ({@code P.iso}). */
+    static final int ISOLATED = 0xFFB07CFF;
+
+    /** The spring of a colour that changes with the state of a gene ({@code ctw}). */
+    static final ExactSpring.Tuning COLOUR_CHANGE = new ExactSpring.Tuning(500, 1);
 
     /** The dark plate of a chip ({@code P.dark}, rgba(11, 26, 40, 0.88)). */
-    private static final int CHIP_PLATE = 0xE00B1A28;
+    static final int CHIP_PLATE = 0xE00B1A28;
 
     /** How many run icons a second the chip shows ({@code morph}). */
     private static final int RUN_ICONS_PER_SECOND = 7;
@@ -56,6 +67,12 @@ final class SequencerWidgetLooks {
                     TEXT_COLOUR,
                     true);
 
+    /** The chip that counts the isolated genes: purple at 20 %, with the dot and a bold text. */
+    static final StatusChip.Look CHIP_ISOLATED = isolatedChip(true);
+
+    /** The same chip with a plain text, for a count that does not fit in bold. */
+    static final StatusChip.Look CHIP_ISOLATED_PLAIN = isolatedChip(false);
+
     /** The glow of a 21 px slot box: the sprite is the peak frame with 12 px of halo room. */
     static final NextInputGlow.Look SLOT_GLOW =
             new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 12, NextInputGlow.PEAK_OPACITY);
@@ -79,9 +96,7 @@ final class SequencerWidgetLooks {
                     TEXT_COLOUR,
                     0x8C040A10);
 
-    /** The place of a slot's label: centred, 21 px below the top of the item ("Disc"). */
-    private static final int LABEL_MIDDLE = EmptySlotIcon.SIZE / 2;
-
+    /** The place of a slot's label: 21 px below the top of the item ("Disc"). */
     private static final int LABEL_TOP = 21;
 
     private SequencerWidgetLooks() {
@@ -92,16 +107,40 @@ final class SequencerWidgetLooks {
         return new StatusChip.MaskFrame(SequencerSprites.CHIP_FRAME, CHIP_PLATE, stateColour);
     }
 
+    private static StatusChip.Look isolatedChip(boolean bold) {
+        return new StatusChip.Look(
+                chipFrame(0x33B07CFF),
+                StatusChip.IconSteps.still(SequencerSprites.CHIP_DOT),
+                TEXT_COLOUR,
+                bold);
+    }
+
+    /**
+     * Returns a colour between two others. At an end it is that colour, so a still screen computes
+     * none.
+     *
+     * @param part how far the colour is from the first to the second, 0 to 1
+     * @param from the first ARGB colour
+     * @param to the second ARGB colour
+     */
+    static int mix(float part, int from, int to) {
+        if (part <= 0) {
+            return from;
+        }
+        return part >= 1 ? to : ARGB.srgbLerp(part, from, to);
+    }
+
     /**
      * Makes the faint icon of an empty slot, with an amber label under it.
      *
      * @param sprite the icon sprite, at full alpha
      * @param label the label that shows while the slot is needed next, such as "Drive"
+     * @param labelMiddle the middle of the label from the left edge of the slot's item
      */
-    static EmptySlotIcon slotIcon(Identifier sprite, Component label) {
+    static EmptySlotIcon slotIcon(Identifier sprite, Component label, int labelMiddle) {
         return new EmptySlotIcon(
                 sprite,
                 EmptySlotIcon.Shade.BY_CONTRAST,
-                new EmptySlotIcon.Label(label, NEXT_COLOUR, LABEL_MIDDLE, LABEL_TOP, true));
+                new EmptySlotIcon.Label(label, NEXT_COLOUR, labelMiddle, LABEL_TOP, true));
     }
 }

@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
-import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -68,6 +68,10 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
     private ScrollingButtonListWidget<SequencerScreen> entityList;
     private boolean isAdvanced;
     private Genes.@Nullable Gene selectedGene = null;
+
+    /** The gene data that unlocked the gene buttons; null while the Advanced view does not show. */
+    private @Nullable GeneTable unlockedBy;
+
     private GeneHolder slider;
     private @Nullable LivingEntity sequencingDino;
 
@@ -326,12 +330,18 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         sendUpdate(dinoData);
     }
 
+    /** Chooses the Advanced view, which shows when the page shows next. */
+    void chooseAdvanced() {
+        isAdvanced = true;
+    }
+
     private void enableAdvanced() {
+        GeneTable table = GeneTable.current();
+        unlockedBy = table;
         geneButtons.forEach(button -> {
             button.active = button.type != null;
             if (button.type != null) {
-                List<EntityType<?>> donors =
-                        Genes.GENE_STORAGE.get(button.type).stream().map(Pair::getFirst).toList();
+                List<EntityType<?>> donors = table.donors(button.type);
                 double completion =
                         DriveData.fromStack(menu.storageSlot.getItem())
                                 .geneCompletion(button.type, donors);
@@ -346,6 +356,7 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
     }
 
     private void disableAdvanced() {
+        unlockedBy = null;
         geneButtons.forEach(button -> {
             button.active = false;
             button.setSelected(false);
@@ -353,6 +364,14 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         ((AbstractWidget) slider).active = false;
         ((AbstractWidget) slider).visible = false;
         selectedGene = null;
+    }
+
+    /** Unlocks the genes of the Advanced view again after a data pack reload. */
+    @Override
+    public void containerTick() {
+        if (unlockedBy != null && unlockedBy != GeneTable.current()) {
+            enableAdvanced();
+        }
     }
 
     @Override
@@ -386,8 +405,9 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         LegacySequencerHelpers.drawBorder(
                 guiGraphics, left + 105, top + 24, 222 - 106 + 2, 101, Constants.BORDER_COLOR, 1);
         guiGraphics.fill(left + 106, top + 25, left + 222, top + 123, 0xCF193B59);
-        if (sequencingDino != null) {
-            ((Dinosaur) sequencingDino).setDinoData(dinoData);
+        // With no DNA of the base dinosaur on the drive the old sample read gives a pig.
+        if (sequencingDino instanceof Dinosaur dinosaur) {
+            dinosaur.setDinoData(dinoData);
             // The dinosaur and the player share one texture and depth buffer, so they hide each
             // other
             // by depth as on 1.20.1 (P75). The box is the 1.20.1 scissor window; the player is 10
@@ -491,6 +511,16 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         return (int) dNASliders.stream().mapToDouble(DNASlider::getValue).sum();
     }
 
+    /**
+     * Returns how many sliders the Basic view shows for the DNA of the base dinosaur: 3 at 50 %, 9
+     * at 100 %, and fewer below 50 %. The first slider picks the base dinosaur and always shows.
+     *
+     * @param dnaFraction the DNA of the base dinosaur on the drive, 0 to 1; 0 for none
+     */
+    static int sliderCount(double dnaFraction) {
+        return Math.max(1, Mth.floor((dnaFraction - 0.5d) / (0.5 / 6)) + 3);
+    }
+
     private void calculateSliders() {
         activeSliders = 3;
         if (dinoData.getBaseDino() != EntityTypes.PIG) {
@@ -510,7 +540,7 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
                 slider.setEntityType(dinoData.getBaseDino());
                 slider.active = true;
                 sequencingDino = (LivingEntity) previews.createPreview(data.getEntityType());
-                activeSliders = Mth.floor((data.getDnaPercentage() - 0.5d) / (0.5 / 6)) + 3;
+                activeSliders = sliderCount(data.getDnaPercentage());
             }
         }
         int yOffset = (int) ((activeSliders / 2f) * 18f) - 3;

@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.HerdGameTests;
+import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.CommonConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 
 /**
  * Generates the vanilla GameTest data of the mod: one test instance per test function of
- * {@link GameTestInit} and {@link PowerTestInit}
+ * {@link GameTestInit}, {@link GeneTestInit} and {@link PowerTestInit}
  * ({@code data/projectnublar/test_instance/<id>.json}) and the mod's test environments
  * ({@code data/projectnublar/test_environment/<name>.json}).
  *
@@ -84,6 +85,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> TURBO_ENVIRONMENTS =
             Set.of(environment("machinechainsmoke"),
+                    environment("withturbothescreenshowsbothrunsuptotheirend"),
                     environment("ahopperchainrunstenrunswithnoplayer"),
                     environment("arunmakesonetube"),
                     environment("eachprocessorstateplaysitsownsoundevent"),
@@ -118,9 +120,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("alockedmachinetabkeepstheopenmenu"));
 
     /**
-     * The environments of the tests that set a power value of the common config (the five-second
-     * tests and the zero generator buffer): the value is set when their batch starts and put back
-     * at its end, also when a test fails, times out or is stopped ({@link
+     * The environments of the tests that set a value of the common config (the five-second tests,
+     * the zero generator buffer and the longest drive time): the value is set when their batch
+     * starts and put back at its end, also when a test fails, times out or is stopped ({@link
      * CommonConfigTestEnvironment}).
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
@@ -130,7 +132,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("amachinethatdrawsnothingneverstops"),
                     new CommonConfigTestEnvironment("power.machine_base_draw_fe_per_tick", 0),
                     environment("azerogeneratorbufferstoresandoffersnothing"),
-                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0));
+                    new CommonConfigTestEnvironment("power.basic_buffer_fe", 0),
+                    environment("adrivetimeofonehourreachestheclient"),
+                    new CommonConfigTestEnvironment("sequencer.drive_seconds.hard_drive", 3600));
 
     /**
      * The environments of the overload tests that set a switch of the common config: the switch
@@ -197,6 +201,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("serverpublishessixfossilspecies", 20),
             // The animal card data (F1.4 Task 11): reads the loaded cards, so the default batch.
             new TestEntry("theserverholdsacardforashippedfile", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
+            // The gene data sync (F1.4 Task 18b), registered by GeneTestInit.
+            new TestEntry("thesyncnameseverygeneoftheserver", HerdGameTests.ARENA, 20,
+                    GameTestEnvironments.DEFAULT_KEY, true),
+            new TestEntry("asyncneverreplacesthegenesofitsownserver", HerdGameTests.ARENA, 20,
                     GameTestEnvironments.DEFAULT_KEY, true),
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
@@ -271,6 +280,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("nodriveornosampleraisesnoinput", 40),
             machineTest("thedriveslotholdsonedrive", 80),
             machineTest("onlyatubeorsyringewithdnaisasample", 20),
+            // The final fixes of F1.4; each loader's entry point registers the first one.
+            machineTest("apipethatonlytestschangesnothing", 40),
+            machineTest("aswapinthelastticknevergetstheotherdna", 260),
+            new TestEntry("adrivetimeofonehourreachestheclient", HerdGameTests.ARENA, 40,
+                    environment("adrivetimeofonehourreachestheclient"), true),
+            machineTest("asamplewhoseentryisfullsaysso", 40),
+            machineTest("therunthatfillsanentrysayssoforthenexttube", 160),
+            new TestEntry("withturbothescreenshowsbothrunsuptotheirend", HerdGameTests.ARENA, 40,
+                    environment("withturbothescreenshowsbothrunsuptotheirend"), true),
             // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
             machineTest("anopenmenusetstheflagandasecondplayerkeepsit", 20),
             machineTest("theflagclearswhenthelastplayerleaves", 20),
@@ -435,6 +453,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("alockedmachinetabkeepstheopenmenu", HerdGameTests.ARENA, 20,
                     environment("alockedmachinetabkeepstheopenmenu"), true),
             machineTest("creativeitemsplaceafullmachine", 20),
+            // Pick block on a placed machine (F1.4 Task 18c).
+            machineTest("everycellofamachinepicksitsassembleditem", 20),
+            machineTest("apartcellwithnomasterpicksnothing", 20),
+            machineTest("apickwithdataplacesanemptymachine", 20),
             machineTest("rigfillsthemachine", 20),
             // An environment of its own: the test turns the static turbo on.
             new TestEntry("turbofinisheseachjobintwentyticks", HerdGameTests.ARENA, 40,
@@ -650,9 +672,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     /**
      * Registers one function test instance per entry.
      *
-     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit} and
-     *                               {@link PowerTestInit} differ, so a test added in one place
-     *                               only stops the data run
+     * @throws IllegalStateException if the entries and the functions of {@link GameTestInit},
+     *                               {@link GeneTestInit} and {@link PowerTestInit} differ, so a
+     *                               test added in one place only stops the data run
      */
     private static void instances(BootstrapContext<GameTestInstance> context) {
         checkEveryFunctionHasAnEntry();
@@ -675,6 +697,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
         for (RegistrySupplier<Consumer<GameTestHelper>> function : GameTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
+        for (RegistrySupplier<Consumer<GameTestHelper>> function : GeneTestInit.TEST_FUNCTIONS) {
+            functions.add(function.getId().getPath());
+        }
         for (RegistrySupplier<Consumer<GameTestHelper>> function : PowerTestInit.TEST_FUNCTIONS) {
             functions.add(function.getId().getPath());
         }
@@ -682,8 +707,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                 .map(TestEntry::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (!functions.equals(entries)) {
-            throw new IllegalStateException("GameTestInit and PowerTestInit register " + functions
-                    + " but ModGameTestProvider lists " + entries);
+            throw new IllegalStateException("GameTestInit, GeneTestInit and PowerTestInit register "
+                    + functions + " but ModGameTestProvider lists " + entries);
         }
     }
 

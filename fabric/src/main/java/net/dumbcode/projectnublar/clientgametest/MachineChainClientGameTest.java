@@ -78,8 +78,11 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * and pale flecks. No slot has an amber glow or label. The ring, the glow and the flecks stand
  * still (reduced motion).</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
- * the T. rex sample at 100% in the list on the left. The frame shows the brighter Sequence tab
- * with its bold name and the cyan line under it, and the still rings (reduced motion).</li>
+ * the selected Tyrannosaurus row at 100% and its green bar in the list on the left, its card with
+ * the still animal on the right, and the full helix under them. The frame shows the brighter
+ * Sequence tab with its bold name and the cyan line under it, and the still rings (reduced
+ * motion). The "Done" chip, the first row of the list, and the row of the input slot with its glow,
+ * the helix and the leftover slot are also compared on their own.</li>
  * <li>{@code m0_lab_sequencer_synthesis.png} shows the Sequencer's Synthesis tab with the
  * finished DNA tube in the output square right of the arrow at the bottom of the panel, and the
  * brighter Synthesis tab with its bold name and the cyan line under it.</li>
@@ -108,7 +111,16 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             new Part("arrow", new Region(408, 92, 34, 50)),
             new Part("input", new Region(407, 53, 37, 36)),
             new Part("water", new Region(294, 144, 32, 84)));
-    private static final Part TITLE_ROW = new Part("title_row", new Region(150, 128, 296, 22));
+    /**
+     * The whole panel hides a part that is missing: the Sequence tab of before Task 16 has no chip
+     * and no glow. Against it the chip, the list and the bottom row differ by 0.06 or more.
+     */
+    private static final float SEQUENCE_PART_TOLERANCE = 0.002F;
+    private static final List<Part> SEQUENCE_PARTS = List.of(
+            new Part("title_row", new Region(150, 128, 296, 22)),
+            new Part("chip", new Region(660, 80, 100, 26), SEQUENCE_PART_TOLERANCE),
+            new Part("list", new Region(148, 124, 300, 40), SEQUENCE_PART_TOLERANCE),
+            new Part("bottom_row", new Region(122, 338, 612, 70), SEQUENCE_PART_TOLERANCE));
     private static final Part SYNTHESIS_OUTPUT = new Part("output", new Region(484, 376, 36, 36));
     private static final Part PRINTER_TUBE = new Part("tube", new Region(278, 40, 36, 116));
     private static final List<Part> PRINTING_PARTS = List.of(PRINTER_TUBE,
@@ -328,7 +340,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         sequenceVials(world, machines, storageName);
         openMachine(context, world, SEQUENCER);
         captureReadout(context, new MachineView("m0_lab_sequencer", SEQUENCER_PANEL,
-                List.of(TITLE_ROW),
+                SEQUENCE_PARTS,
                 screen -> screen instanceof SequencerScreen sequencerScreen
                         && hasFullGenome(sequencerScreen.getMenu().storageSlot.getItem(),
                                 storageName)));

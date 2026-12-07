@@ -328,6 +328,17 @@ public final class SpeciesRegistry {
         return projections.get(type);
     }
 
+    /**
+     * Returns every projection that the server sent, by entity type: an immutable map. Each sync
+     * makes another map, so a screen sees a data pack reload as another one ({@code !=}). Client
+     * side; safe to call every frame.
+     *
+     * @return the projections; empty before the first sync
+     */
+    public static Map<EntityType<?>, SpeciesProjection> projections() {
+        return projections;
+    }
+
     /** Removes the projections that the server sent; a client calls it when it leaves a server. */
     public static void clearProjections() {
         projections = Map.of();

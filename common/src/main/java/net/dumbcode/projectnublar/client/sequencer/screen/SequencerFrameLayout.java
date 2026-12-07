@@ -62,6 +62,15 @@ final class SequencerFrameLayout {
     /** The size of the "PN" logo of {@code gui/center_pieces.png}. */
     static final int LOGO_SIZE = 63;
 
+    /**
+     * The top edge of a warning tab that lies over the frame's right edge. In the wide frame it is
+     * right of the leftover slot, and in the narrow frame right of the list: the tab covers no part
+     * of the Sequence tab there. The mock-up has no warning tab.
+     */
+    private static final int WIDE_WARNING_TAB_TOP = 150;
+
+    private static final int NARROW_WARNING_TAB_TOP = 42;
+
     /** The rings make one turn in this time (spec: one turn per 20 s). */
     private static final double RING_TURN_SECONDS = 20;
 
@@ -99,6 +108,15 @@ final class SequencerFrameLayout {
      */
     static int frameLeft(int screenLeft, int windowWidth) {
         return screenLeft + (WIDE_WIDTH - frameWidth(windowWidth)) / 2;
+    }
+
+    /**
+     * Returns the top edge of the warning tab in a window with no room for it beside the frame.
+     *
+     * @param narrow true for the narrow frame
+     */
+    static int warningTabTop(boolean narrow) {
+        return narrow ? NARROW_WARNING_TAB_TOP : WIDE_WARNING_TAB_TOP;
     }
 
     /**

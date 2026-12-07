@@ -21,10 +21,17 @@
  *       water bucket when the tank can take the full bucket.</li>
  *   <li>Extend {@link MachineMenu} and return the subclass from the master's {@code createMenu}.
  *       Extend {@code MachineScreen} and {@code MachineRenderer}; see
- *       {@link net.dumbcode.projectnublar.client.machine}.</li>
+ *       {@link net.dumbcode.projectnublar.client.machine}. The menu reports when it opens and
+ *       closes. The master counts viewers on the server and syncs the screen-open flag, its flip
+ *       time and the door angle at the flip. A renderer can use those values to draw a door
+ *       swing.</li>
+ *   <li>Supply the machine's model and textures through {@code MachineLook}. An optional glow
+ *       mask draws the lit parts of an assembled, powered machine. Give the idle block model its
+ *       own lit and unlit looks if it has lights.</li>
  *   <li>Supply {@code bestUpgrades} in upgrade-slot order for the registered creative pair.
  *       Both items place all parts with full energy. The max-upgraded item also installs the
- *       supplied upgrades. Use {@code onCreativePlace} for any extra setup, and provide a
+ *       supplied upgrades. Pick block returns the plain assembled item from any cell, even for
+ *       an unfinished machine. Use {@code onCreativePlace} for any extra setup, and provide a
  *       {@code rig} hook that prepares a placed machine to run a job for
  *       {@code /projectnublar machine rig <machine>}.</li>
  *   <li>Add a GameTest for the machine's update-tag round trip. Use

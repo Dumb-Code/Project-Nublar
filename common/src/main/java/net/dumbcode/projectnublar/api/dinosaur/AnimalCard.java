@@ -70,6 +70,17 @@ public record AnimalCard(Diet diet) {
     }
 
     /**
+     * Returns every card that the server sent, by file id: an immutable map. Each sync makes
+     * another map, so a screen sees a data pack reload as another one ({@code !=}). Client side;
+     * safe to call every frame.
+     *
+     * @return the synced cards; empty before the first sync
+     */
+    public static Map<Identifier, AnimalCard> synced() {
+        return synced;
+    }
+
+    /**
      * Returns the cards of the last data pack load in this game, by file id: an immutable map.
      * Server side; a client of a dedicated server loads no server data.
      *
