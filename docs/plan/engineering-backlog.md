@@ -1002,7 +1002,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 - **Size:** S
 - **Depends on:** F1.1, F1.4
 - **Spec:** feature specs F1.2
-- **Touches:** `J/item/SyringeItem`, the Sequencer input filter.
+- **Touches:** `J/item/SyringeItem`, the Sequencer input filter, the Sequencer's glow and `sounds.json` (D517).
 
 **In game:** each draw deals 1 HP, and many draws can kill the animal. The filled syringe goes straight into the Sequencer, and the empty syringe comes back.
 
@@ -1035,13 +1035,16 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
   - Its sprite is the 1.12 texture `embryo_filled_syringe.png` (`Dumb-Code/ProjectNublar`, branch `master`).
   - An embryo draw has no effect on the animal: it stays in love mode and takes no damage.
 - A syringe draw has no sound of its own. It plays an existing vanilla sound.
+- **Sequencer readout and pulse** (from F1.4, D517): an agent makes the readout frames of the monitor from the Sequencer's glow map, as in D483, and builds the pulse. While the Sequencer works, the monitor scrolls the readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still.
+- **Sequencer start sound** (from F1.4, D517): an agent imports the shared `obj_light_circuit_on.ogg` for `block.sequencer.start` and levels it to the D350 rules.
+- **Sequencer finished sound** (from F1.4, D517): an agent makes a chirp for `block.sequencer.finished` from the Sequencer's own `computersound_06.ogg` at a higher pitch, and levels it to the D350 rules.
 
 #### Config, produces, recipes, art
 
 - **Config (defaults):** `sequencer.syringe_damage` 1.0.
 - **Produces:** filled syringes with `DNAData.source = SYRINGE`, the Embryo Syringe (bird or turtle).
 - **Recipe rows:** syringe. This package adds the row from the approved recipe table. Beta has no Identification Tag and no Identified tube recipe.
-- **Art:** see Art list → Lab items (syringe states). Not done until those rows are Done (no Placeholder, no To check).
+- **Art:** see Art list → Lab items (syringe states), Sequencer (lit monitor, start and done sounds). Not done until those rows are Done (no Placeholder, no To check).
 
 #### Acceptance
 
@@ -1052,6 +1055,12 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 - A syringe on a chicken or a turtle in love mode gives an embryo syringe. A chicken not in love mode gives DNA.
 - 10 draws on a 10 HP cow kill it.
 - A turtle embryo gives an Embryo Syringe whose tooltip says "Embryo Syringe (Turtle)".
+- While a sample runs, the Sequencer's monitor scrolls a readout and the whole glow pulses about every 2 s. At idle the glow is lit and still. With no power it is dark.
+- The Sequencer plays its start sound when a run begins and its chirp when a run ends.
+
+#### Known bug in 0.0.31
+
+- The creative tab with the syringes shows the raw text `itemGroup.projectnublar.syringe` as its name. `ModLangProvider` (lines 81 to 86) names the other six tabs and not this one. The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
 
 **Changed since last review:** Turtle added as an embryo donor. One Embryo Syringe names its donor. Embryo draws do no harm. Draws can kill. Vanilla draw sound. No Identification Tag. New non-donor mobs listed. The Embryo Syringe uses the 1.12 texture.
 
@@ -1389,14 +1398,16 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - Open and close each take 10 ticks, linear. A flip in the middle of a move starts from the current angle.
 - The renderer reads the synced flag and game time. It counts no frames.
 - Screen: the helix grows with progress. The frame rings turn slowly, one turn per 20 s.
-- Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. The glow is steady. Its animation while the Sequencer works waits for the lead or the artist's frames.
+- Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still (D517). F1.4 builds the still glow. F1.2 adds the readout and the pulse.
 - The fault effect and the idle static model use the F1.10 code.
   - This package supplies the Sequencer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### Sounds
 
 - Sound events per state: start, working loop (computer sound), finished, power-down, door open, door close. Each event has its own file.
-- Sound assets: each event uses the Sequencer's own asset where one exists (the working loop), and a generic lab sound for the rest.
+- Sound assets: each event uses the Sequencer's own asset where one exists, and a generic lab sound for the rest.
+  - Start: the shared `obj_light_circuit_on`. Finished: the Sequencer's own `computersound_06` at a higher pitch. F1.2 adds both (D517).
+  - Door open and close: silent until the artist's sound exists.
   - The artist also makes sounds of its own for each machine.
 
 #### Faults
@@ -1443,10 +1454,10 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
   - A sequenced tube adds its DNA, and the empty tube comes back in the leftover slot.
   - The player can fill that tube again in the Processor.
 - The door opens in 10 ticks when a player opens the screen, and two clients see the same angle at the same tick.
-- The monitor shows its lit texture whenever the Sequencer has power. The animation while a sample runs stays open until its art exists. With no power it shows its plain texture. The rings make one turn per 20 s.
+- The monitor shows its lit texture whenever the Sequencer has power. The readout and the pulse while a sample runs are in F1.2 (D517). With no power it shows its plain texture. The rings make one turn per 20 s.
 - Dye turns every black section to the dye colour. The colour stays after a reload.
 - The energy meter falls only while a sample runs. With no power, the warning tab says "No power".
-- Each state plays its own sound event.
+- Each state plays its own sound event. The start and finished sounds are in F1.2, and the door is silent until the artist's sound exists (D517).
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 - The fps with the Sequencer screen open stays at 95 % or more of the fps with a chest screen open. Playtests tune this start value (D311).
@@ -1860,6 +1871,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 
 - The diamond chip has a synthesis time of −1 in `ItemInit`, so `SequencerBlock` refuses it. The plan sets 2 minutes ("function and numbers").
 - The 1.20.1 build has no netherite tank upgrade. "Function and numbers" and F1.10 list it.
+- Known bug in 0.0.31: the Sequencer takes a Netherite Tank Upgrade, but its limits stay at 1 bucket and 16. `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
 - On Fabric, a pipe counts fluid in droplets (81 droplets = 1 mB). F1.3 converts this for the Fossil Processor in `ProcessorFluidStorage` (Fabric). The Sequencer's water tank needs the same conversion, or a pipe pays too little.
 
 **Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the new dinosaur-embryo syringe sprite. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
@@ -5841,7 +5853,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - Keep rft's connection dedupe, cascade breaks and renderer.
 - F3.2's `PowerNetwork` replaces rft's `FencePowerService`.
 - A powered post top glows. Set light through `lightLevel` from the state.
-  - Today the post overrides `getLightBlock` and casts a shadow (`ElectricFencePostBlock.java:275-276`).
+  - Known bug in 0.0.31: a powered post gives no light. The post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
 - Emissive lamp parts on the powered variant: `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high), `PoleLight` (low).
 - The wire draws full-bright only while powered.
 - A fence line that grows block by block causes one power rebuild per tick per network, not one per block. JC3 floods its whole power net for every placed block, the negative precedent.
@@ -8042,6 +8054,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D513 | F1.10 | Do the shared widgets (sliders, dropdown arrows, buttons, text boxes, scroll bars) on machines other than the Sequencer use the Sequencer's slanted cyan bars, or the look of their own machine? | Answered 2026-12-03 (lead): "Own texture". Each machine screen has its own widget set in the colours and shapes of its own screen texture and approved mock-up. Only the Sequencer set uses slanted cyan and dark-blue bars and tab trapezoid buttons. The hover box and the status panel float in the world and keep the Sequencer-style frame (D459, D460) | Answered |
 | D514 | F2.3 | Where do the yawn and sneeze effects start: inside the mouth (D500) or at the nostrils? | Answered 2026-12-03 (lead): "Yawns from the mouth, sneezes from the nostrils". The yawn is a mouth effect (D500). The sneeze starts at the nostrils, as the snort does | Answered |
 | D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
+| D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
 
 ---
 
@@ -8171,3 +8184,4 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 - **2026-12-03 (lead: widget look per machine):** D513. F1.10: each machine screen gets its own widget set in the colours and shapes of its own texture; only the Sequencer uses the slanted cyan bars.
 - **2026-12-03 (F2.3 spec tidy-up):** the "Effects start at the body part" rule follows D500: mouth effects start inside the mouth, between the jaws; other effects start at the bone nearest the place.
 - **2026-12-03 (lead: yawn and sneeze):** D514. F2.3: the yawn effect leaves the mouth, the sneeze effect the nostrils.
+- **2026-12-07 (lead: Sequencer glow and sounds):** D517. The working Sequencer scrolls a readout and its glow pulses; start and finished get their sounds; the door stays silent until the artist's sound. F1.2 builds them.

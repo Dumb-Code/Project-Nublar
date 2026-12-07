@@ -40,7 +40,7 @@ Status words:
 - These rows say "Agent makes it (D330)" in the last column. They keep their status word and count as work for the effect task.
 
 **Rows the lead gives to an agent**
-- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures and the glow masks of the four machines (D474, D483).
+- The lead gives single rows outside D310 and D330 to an agent, case by case. In F1.1 these are the Poor quality overlays (D450), the amber ore layer (D452) and the fossil pouch sprite (D451). The Poor overlays, the pouch sprite and the pouch screen are placeholders: the rows stay Placeholder until the artist's files replace them. In F1.3, F1.4, F1.7 and F1.8 these are the dark textures and the glow masks of the four machines (D474, D483). In F1.2 these are the readout frames, the start sound and the done sound of the Sequencer (D517).
 - These rows say "Agent makes it" in the last column. They keep their status word and count as work for their package. The lead checks each one in game.
 
 **No stand-ins**
@@ -115,7 +115,7 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 8 | 5 | 0 | 0 | 7 | 3 | 0 |
-| Sequencer | 8 | 8 | 0 | 0 | 20 | 1 | 0 |
+| Sequencer | 8 | 8 | 1 | 0 | 19 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
@@ -1733,15 +1733,15 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (20)**
+**To make (19)**
 
 - Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
-- Sounds (3): Start; Done; Door open and close.
+- Sounds (2): Done; Door open and close.
 - GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
-**To import (0)**
+**To import (1)**
 
-- Nothing.
+- Sounds (1): Start.
 
 **To fix (9)**
 
@@ -1771,8 +1771,8 @@ Chip look per chip tier:
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
 | Dye mask (black parts take the dye colour) | Dye changes the colour | To check in game | F1.4 | Agent makes it (L5 default): every black section takes the dye; the mask follows the black sections of the current texture. In the mod (F1.4 Task 9, 2026-12-04): sequencer_dye_mask.png from tools/machine-looks/sequencer_looks.py |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
-| Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None for the animation: it waits for the lead or the artist's frames. The steady glow is in the mod (the glow mask row). It lights bone `monitor_primary` |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
+| Lit monitor while powered | While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still. The original had no glow | Missing | F1.2 | None. Agent makes the readout frames from the glow map, as in D483, and code makes the pulse (D517). The still glow is in the mod (the glow mask row). It lights bone `monitor_primary`. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and pulse while it works (D517) | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
 | Dark texture (no power) | The Sequencer goes dark when it loses power | To check in game | F1.4 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_dark.png; darkening factors are guesses. |
 
 ### Animations
@@ -1785,9 +1785,9 @@ Chip look per chip tier:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Start | Sequencing or synthesis begins | Missing | F1.4 | None |
-| Done | Sample or synthesis finished | Missing | F1.4 | None |
-| Door open and close | Door swings with the screen | Missing | F1.4 | None |
+| Done | Sample or synthesis finished | Missing | F1.2 | None. Agent makes it from REPO machines/sequencer/sounds/computersound_06.ogg at a higher pitch, levelled to the D350 rules (D517) |
+| Door open and close | Door swings with the screen | Missing | F1.4 | None. Silent until the artist's sound exists (D517) |
+| Start | Sequencing or synthesis begins | Ready to import | F1.2 | REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic, the lead's choice). Agent imports it and levels it to the D350 rules (D517) |
 | Working loop | Sequencing and synthesis run | To check in game | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/working.ogg |
 | Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/power_down.ogg |
 

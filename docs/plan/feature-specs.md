@@ -538,12 +538,17 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
   - It opens while any player has the screen open, and closes when the last player leaves.
   - Each swing takes half a second. The open door shows the racks and chips inside.
 - **Screen:** the arc rings turn slowly, one turn per 20 s. The helix grows with progress.
-- **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power. The glow is steady. Its animation while the Sequencer works waits for the lead or the artist's frames.
+- **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power.
+  - While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s.
+  - While it is idle, the glow is lit and still (D517).
 
 #### Sounds
 
-- Door open and close, run loop, sample done (proposal, lead decides).
-- Each sound uses the Sequencer's own asset where one exists (the run loop), and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
+- **Start:** a circuit switches on (a shared lab sound).
+- **Run loop:** the Sequencer's own computer sound.
+- **Sample done:** a chirp, the same computer sound at a higher pitch.
+- **Door open and close:** silent until the artist's sound exists (D517).
+- Each sound uses the Sequencer's own asset where one exists, and a generic lab sound for the rest. The artist also makes sounds of its own for each machine.
 
 #### Faults
 
