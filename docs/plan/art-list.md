@@ -1730,19 +1730,20 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (23)**
+**To make (20)**
 
-- Skins (5): Tank texture swap per tank tier; Dye mask (black parts take the dye colour); Lit monitor while powered; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
+- Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
 - Sounds (3): Start; Done; Door open and close.
 - GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
-**To import (1)**
+**To import (0)**
 
-- Sounds (1): Working loop.
+- Nothing.
 
-**To fix (5)**
+**To fix (9)**
 
-- Sounds (1): Fault: no power (confirm shared).
+- Skins (3): Dye mask (check in game); Glow mask (check in game); Dark texture (check in game).
+- Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
 - GUI (3): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
 
@@ -1767,7 +1768,7 @@ Chip look per chip tier:
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
 | Dye mask (black parts take the dye colour) | Dye changes the colour | To check in game | F1.4 | Agent makes it (L5 default): every black section takes the dye; the mask follows the black sections of the current texture. In the mod (F1.4 Task 9, 2026-12-04): sequencer_dye_mask.png from tools/machine-looks/sequencer_looks.py |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
-| Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None. It lights bone `monitor_primary` |
+| Lit monitor while powered | The monitor glows whenever the Sequencer has power and animates while it works. The original had no glow | Missing | F1.4 | None for the animation: it waits for the lead or the artist's frames. The steady glow is in the mod (the glow mask row). It lights bone `monitor_primary` |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and animate while it works | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
 | Dark texture (no power) | The Sequencer goes dark when it loses power | To check in game | F1.4 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_dark.png; darkening factors are guesses. |
 
@@ -1821,7 +1822,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Sequence tab | See the list below | To check in game | F1.4 | MOD/textures/gui/sequencer.png, sequencer_page.png. Check in game that each item from the video is there |
 | Synthesis tab | Four ingredient bars, embryo picture that fills, Begin and Cancel button, arrow | To check in game | F1.6 | MOD/textures/gui/synth_page.png, center_pieces.png. Check in game that each item from the video is there |
 | DNA helix that grows while sequencing | Progress | Done | F1.4 | MOD/textures/gui/dna_spiral.png |
-| Info card beside the 3D model | Name, time period, diet, clone stats, corner brackets | No art needed | F1.4 | Code draws the text and the brackets on the current frame (MOD/textures/gui/sequencer.png) |
+| Info card beside the 3D model | Name, time period, diet, clone stats, corner brackets | No art needed | F1.4 | Code draws the text. Agent makes the panel and the corner bracket (card_panel, card_bracket; in the mod, F1.4 Task 14, 2026-12-04) |
 
 Sequence tab parts: drive slot, Regular and Isolated toggle, species list, Isolated gene and animal lists, input and leftover slots, DNA track.
 

@@ -392,7 +392,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 - Every black section takes dye. The video tints only two parts.
 - The door opens with the screen. The video never shows the model with the screen open.
 - The run uses up a sample's DNA, and the empty tube or syringe comes back for reuse.
-- The monitor glows whenever the Sequencer has power, and it animates while the Sequencer works.
+- The monitor glows whenever the Sequencer has power.
 
 #### Building
 
@@ -494,10 +494,10 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
   - Each row has the name, a thin progress bar and the % ("Tyrannosaurus 88%"). A bar at 100% is green.
   - The hovered row is lighter. A click selects a row, and the selected row is filled blue.
 - **Info card** on the right: a turning 3D model of the selected animal fills about two thirds of the card's height. A chip on the model area gives the name. Below the model: the time period and diet ("Cretaceous · Carnivore").
-- **Clone stats** in one short row at the bottom of the card: Hatched, Failed and Skins, for example "12", "3" and "2/5". Failed is red.
+- **Clone stats** in one short row at the bottom of the card: Hatched and Failed, for example "12" and "3". Failed is red.
   - Hatched and Failed count the eggs of the species made from this drive.
-  - A failed egg counts on its drive the same way as a hatch (proposal, lead decides).
-  - Skins: the skin variants that the player unlocked, out of the species total. What unlocks a variant: value open, lead decides.
+  - A failed egg counts on its drive the same way as a hatch.
+  - Later, with the variants of F2.2: Skins, the skin variants that the player unlocked, out of the species total ("2/5"). What unlocks a variant: value open, lead decides.
 - **Bottom row:** input slot left (with count), a double-helix track, leftover slot right (with count).
 - The helix fills from left to right with progress. Tooltip "9s (13%)".
   - Its strands stay fixed. While a sample runs, light flows along the lit part toward a bright read head at the fill edge, and new rungs flash.
@@ -538,7 +538,7 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
   - It opens while any player has the screen open, and closes when the last player leaves.
   - Each swing takes half a second. The open door shows the racks and chips inside.
 - **Screen:** the arc rings turn slowly, one turn per 20 s. The helix grows with progress.
-- **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power. It animates while the Sequencer works.
+- **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power. The glow is steady. Its animation while the Sequencer works waits for the lead or the artist's frames.
 
 #### Sounds
 
