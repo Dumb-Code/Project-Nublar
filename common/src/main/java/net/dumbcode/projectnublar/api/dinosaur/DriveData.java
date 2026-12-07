@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
@@ -13,18 +14,23 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntityType;
@@ -103,33 +109,45 @@ public final class DriveData {
                                             .forGetter(VariantDna::hundredths))
                             .apply(instance, VariantDna::new));
 
-    private static final Codec<SpeciesRecord> SPECIES_CODEC =
+    private static final Codec<SavedSpecies> SPECIES_CODEC =
             RecordCodecBuilder.create(instance ->
                     instance.group(
-                                    DinoData.entityTypeId(IdRedirects.SPECIES)
-                                            .fieldOf(ID_KEY)
-                                            .forGetter(SpeciesRecord::species),
+                                    Identifier.CODEC.fieldOf(ID_KEY).forGetter(SavedSpecies::id),
                                     VARIANT_DNA_CODEC
                                             .listOf()
                                             .optionalFieldOf(DNA_KEY, List.of())
-                                            .forGetter(SpeciesRecord::dna),
+                                            .forGetter(SavedSpecies::dna),
                                     Codec.unboundedMap(
                                                     BIOME_GROUP_CODEC, ExtraCodecs.NON_NEGATIVE_INT)
                                             .optionalFieldOf(BIOMES_KEY, Map.of())
-                                            .forGetter(SpeciesRecord::biomeHundredths),
+                                            .forGetter(SavedSpecies::biomeHundredths),
                                     ExtraCodecs.NON_NEGATIVE_INT
                                             .optionalFieldOf(HATCHED_KEY, 0)
-                                            .forGetter(SpeciesRecord::hatched),
+                                            .forGetter(SavedSpecies::hatched),
                                     ExtraCodecs.NON_NEGATIVE_INT
                                             .optionalFieldOf(FAILED_KEY, 0)
-                                            .forGetter(SpeciesRecord::failed))
-                            .apply(instance, SpeciesRecord::new));
+                                            .forGetter(SavedSpecies::failed))
+                            .apply(instance, SavedSpecies::new));
+
+    /** A sample of the old form with its saved id: {@link DNAData} reads an unknown id as a pig. */
+    private static final Codec<OldSample> OLD_SAMPLE_CODEC =
+            RecordCodecBuilder.create(instance ->
+                    instance.group(
+                                    Identifier.CODEC
+                                            .optionalFieldOf(DNAData.ENTITY_TYPE_KEY)
+                                            .forGetter(OldSample::id),
+                                    MapCodec.assumeMapUnsafe(DNAData.CODEC)
+                                            .forGetter(OldSample::sample))
+                            .apply(instance, OldSample::new));
 
     /**
      * The saved form: the root {@code version}, then {@code species}, a list of each species with
      * its entries by variant, its biome-group DNA and its egg counts, and {@code fish_colours}.
      * Empty parts are left out. The read also takes the {@code entries} map of whole DNA samples
-     * that the M0.P2 port wrote, and adds each sample as {@link #withSample} does.
+     * that the M0.P2 port wrote, and adds each sample as {@link #withSample} does. In both forms
+     * the read passes a saved id through {@link IdRedirects#species(Identifier)}, and leaves out a
+     * species that the game does not have (its mod is gone) with one warning, so that the drive
+     * keeps the rest.
      */
     public static final Codec<DriveData> CODEC =
             RecordCodecBuilder.create(instance ->
@@ -140,12 +158,12 @@ public final class DriveData {
                                     SPECIES_CODEC
                                             .listOf()
                                             .optionalFieldOf(SPECIES_KEY, List.of())
-                                            .forGetter(DriveData::toSpeciesRecords),
+                                            .forGetter(DriveData::toSavedSpecies),
                                     DyeColor.CODEC
                                             .listOf()
                                             .optionalFieldOf(FISH_COLOURS_KEY, List.of())
                                             .forGetter(drive -> List.copyOf(drive.fishColours)),
-                                    Codec.unboundedMap(Codec.STRING, DNAData.CODEC)
+                                    Codec.unboundedMap(Codec.STRING, OLD_SAMPLE_CODEC)
                                             .optionalFieldOf(OLD_ENTRIES_KEY, Map.of())
                                             .forGetter(drive -> Map.of()))
                             .apply(instance, DriveData::decoded));
@@ -178,7 +196,7 @@ public final class DriveData {
             StreamCodec.composite(
                     EntityType.STREAM_CODEC,
                     SpeciesRecord::species,
-                    VARIANT_DNA_STREAM.apply(ByteBufCodecs.list()),
+                    boundedList(VARIANT_DNA_STREAM),
                     SpeciesRecord::dna,
                     BIOMES_STREAM,
                     SpeciesRecord::biomeHundredths,
@@ -195,7 +213,7 @@ public final class DriveData {
      */
     public static final StreamCodec<RegistryFriendlyByteBuf, DriveData> STREAM_CODEC =
             StreamCodec.composite(
-                    SPECIES_STREAM.apply(ByteBufCodecs.list()),
+                    boundedList(SPECIES_STREAM),
                     DriveData::toSpeciesRecords,
                     DyeColor.STREAM_CODEC.apply(ByteBufCodecs.list(DyeColor.values().length)),
                     drive -> List.copyOf(drive.fishColours),
@@ -450,14 +468,37 @@ public final class DriveData {
      */
     private static DriveData decoded(
             int savedVersion,
-            List<SpeciesRecord> species,
+            List<SavedSpecies> species,
             List<DyeColor> colours,
-            Map<String, DNAData> oldEntries) {
-        DriveData drive = fromRecords(species, colours);
-        for (DNAData sample : oldEntries.values()) {
-            drive = drive.withSample(sample);
+            Map<String, OldSample> oldEntries) {
+        Set<Identifier> unknown = new LinkedHashSet<>();
+        List<SpeciesRecord> records = new ArrayList<>(species.size());
+        for (SavedSpecies saved : species) {
+            speciesOf(saved.id())
+                    .ifPresentOrElse(
+                            type -> records.add(saved.of(type)), () -> unknown.add(saved.id()));
+        }
+        DriveData drive = fromRecords(records, colours);
+        for (OldSample old : oldEntries.values()) {
+            Identifier id = old.id().orElse(null);
+            if (id != null && speciesOf(id).isEmpty()) {
+                unknown.add(id);
+            } else {
+                drive = drive.withSample(old.sample());
+            }
+        }
+        if (!unknown.isEmpty()) {
+            Constants.LOG.warn(
+                    "A storage drive has DNA of animals that this game does not have; it loses"
+                            + " them and keeps the rest: {}",
+                    unknown);
         }
         return drive;
+    }
+
+    /** Returns the species of a saved id, also of a renamed one; empty when the game has none. */
+    private static Optional<EntityType<?>> speciesOf(Identifier saved) {
+        return BuiltInRegistries.ENTITY_TYPE.getOptional(IdRedirects.species(saved));
     }
 
     /** Builds a drive from the codec form. A repeated id or species keeps the last one read. */
@@ -510,6 +551,34 @@ public final class DriveData {
                             tally.failed()));
         }
         return records;
+    }
+
+    private List<SavedSpecies> toSavedSpecies() {
+        return toSpeciesRecords().stream().map(SavedSpecies::from).toList();
+    }
+
+    /**
+     * Returns the codec of a list whose length is checked before the list is read: each element
+     * takes one byte or more, so a longer list than the bytes that are left is broken data. A drive
+     * has no other limit (D32).
+     */
+    private static <B extends ByteBuf, V> StreamCodec<B, List<V>> boundedList(
+            StreamCodec<? super B, V> element) {
+        return StreamCodec.of(
+                (buffer, values) -> {
+                    VarInt.write(buffer, values.size());
+                    for (V value : values) {
+                        element.encode(buffer, value);
+                    }
+                },
+                buffer -> {
+                    int count = checkedOnRead(VarInt.read(buffer), buffer.readableBytes());
+                    List<V> values = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        values.add(element.decode(buffer));
+                    }
+                    return values;
+                });
     }
 
     private static BiomeGroup biomeGroupOfSyncId(int id) {
@@ -648,4 +717,28 @@ public final class DriveData {
             Map<BiomeGroup, Integer> biomeHundredths,
             int hatched,
             int failed) {}
+
+    /** The saved form of a {@link SpeciesRecord}: the id can name a species that is gone. */
+    private record SavedSpecies(
+            Identifier id,
+            List<VariantDna> dna,
+            Map<BiomeGroup, Integer> biomeHundredths,
+            int hatched,
+            int failed) {
+        static SavedSpecies from(SpeciesRecord species) {
+            return new SavedSpecies(
+                    EntityType.getKey(species.species()),
+                    species.dna(),
+                    species.biomeHundredths(),
+                    species.hatched(),
+                    species.failed());
+        }
+
+        SpeciesRecord of(EntityType<?> species) {
+            return new SpeciesRecord(species, dna, biomeHundredths, hatched, failed);
+        }
+    }
+
+    /** A sample of the old form and the id that it was saved with; a sample with no id is a pig. */
+    private record OldSample(Optional<Identifier> id, DNAData sample) {}
 }

@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.util.Locale;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -12,6 +14,7 @@ import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -35,6 +38,9 @@ class DriveDataCodecTest {
 
     /** The backlog's size target of a drive with 100 species: "about 2.4 KB". */
     private static final int ONE_HUNDRED_SPECIES_LIMIT_BYTES = 2_400;
+
+    /** An animal of a mod that is not in the game any more. */
+    private static final String GONE_ID = "gone_mod:beast";
 
     private static final int THOUSAND = 1_000;
     private static final int COUNTER_DIGITS = 4;
@@ -140,6 +146,51 @@ class DriveDataCodecTest {
                 Set.of(SaveVersion.KEY, "species"),
                 save(drive).keySet(),
                 "the save writes the new keys only");
+    }
+
+    @Test
+    void anUnknownSpeciesIsLeftOutAndTheRestStays() {
+        CompoundTag tag = save(everyKindOfValue());
+        ListTag species = tag.getListOrEmpty("species");
+        CompoundTag gone = species.getCompoundOrEmpty(0).copy();
+        gone.putString("id", GONE_ID);
+        species.add(1, gone);
+
+        assertEquals(everyKindOfValue(), load(tag));
+    }
+
+    /**
+     * {@link DNAData#CODEC} alone reads an unknown id as a pig: the drive must not gain pig DNA.
+     */
+    @Test
+    void anUnknownSpeciesInAnOldSaveIsLeftOutAndTheRestStays() {
+        DNAData cow = sample(EntityTypes.COW, null, 0.25, null);
+        CompoundTag entries = new CompoundTag();
+        entries.put(
+                cow.getStorageName(), DNAData.CODEC.encodeStart(NbtOps.INSTANCE, cow).getOrThrow());
+        CompoundTag gone =
+                (CompoundTag) DNAData.CODEC.encodeStart(NbtOps.INSTANCE, cow).getOrThrow();
+        gone.putString("entityType", GONE_ID);
+        entries.put(GONE_ID, gone);
+        CompoundTag old = new CompoundTag();
+        old.put("entries", entries);
+
+        assertEquals(DriveData.EMPTY.withSample(cow), load(old));
+    }
+
+    @Test
+    void aSyncedListLongerThanItsDataIsRefusedBeforeItIsRead() {
+        RegistryFriendlyByteBuf tooManySpecies = buffer();
+        tooManySpecies.writeVarInt(Integer.MAX_VALUE);
+        tooManySpecies.writeVarInt(0);
+        assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManySpecies));
+
+        RegistryFriendlyByteBuf tooManyVariants = buffer();
+        tooManyVariants.writeVarInt(1);
+        EntityType.STREAM_CODEC.encode(tooManyVariants, EntityTypes.COW);
+        tooManyVariants.writeVarInt(Integer.MAX_VALUE);
+        tooManyVariants.writeVarInt(0);
+        assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManyVariants));
     }
 
     @Test
