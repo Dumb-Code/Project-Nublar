@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
@@ -370,6 +371,13 @@ public final class GameTestInit {
                 () -> MachineUpgradeTabsAndToolsGameTests::aLockedMachineTabKeepsTheOpenMenu);
         TEST_FUNCTIONS.register("creativeitemsplaceafullmachine",
                 () -> MachineUpgradeTabsAndToolsGameTests::creativeItemsPlaceAFullMachine);
+        // Pick block on a placed machine (F1.4 Task 18c).
+        TEST_FUNCTIONS.register("everycellofamachinepicksitsassembleditem",
+                () -> MachinePickBlockGameTests::everyCellOfAMachinePicksItsAssembledItem);
+        TEST_FUNCTIONS.register("apartcellwithnomasterpicksnothing",
+                () -> MachinePickBlockGameTests::aPartCellWithNoMasterPicksNothing);
+        TEST_FUNCTIONS.register("apickwithdataplacesanemptymachine",
+                () -> MachinePickBlockGameTests::aPickWithDataPlacesAnEmptyMachine);
         TEST_FUNCTIONS.register("turbofinisheseachjobintwentyticks",
                 () -> MachineUpgradeTabsAndToolsGameTests::turboFinishesEachJobInTwentyTicks);
         TEST_FUNCTIONS.register("rigfillsthemachine",

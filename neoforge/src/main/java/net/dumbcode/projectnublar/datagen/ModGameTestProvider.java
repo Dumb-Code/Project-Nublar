@@ -339,6 +339,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("alockedmachinetabkeepstheopenmenu", HerdGameTests.ARENA, 20,
                     environment("alockedmachinetabkeepstheopenmenu"), true),
             machineTest("creativeitemsplaceafullmachine", 20),
+            // Pick block on a placed machine (F1.4 Task 18c).
+            machineTest("everycellofamachinepicksitsassembleditem", 20),
+            machineTest("apartcellwithnomasterpicksnothing", 20),
+            machineTest("apickwithdataplacesanemptymachine", 20),
             machineTest("rigfillsthemachine", 20),
             // An environment of its own: the test turns the static turbo on.
             new TestEntry("turbofinisheseachjobintwentyticks", HerdGameTests.ARENA, 40,

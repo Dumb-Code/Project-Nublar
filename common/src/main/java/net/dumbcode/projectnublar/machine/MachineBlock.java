@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -360,6 +361,19 @@ public class MachineBlock extends BaseEntityBlock {
         MachinePartItem item = registration().partItems().get(part).get();
         return Component.translatable(PART_FIRST_KEY,
                 Component.translatable(item.getDescriptionId()));
+    }
+
+    /**
+     * Returns the creative item that places this machine finished
+     * ({@link MachineRegistration#assembledItem}), for pick block; an unfinished machine gives the
+     * same item. No block item maps to this block, so vanilla's own answer is empty. A pick with
+     * data (Ctrl) gets its data from the game's pick handler, and the item ignores it.
+     */
+    @Override
+    @SuppressWarnings("deprecation") // Only for NeoForge, whose own hook calls this one.
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
+            boolean includeData) {
+        return new ItemStack(registration().assembledItem().get());
     }
 
     /**

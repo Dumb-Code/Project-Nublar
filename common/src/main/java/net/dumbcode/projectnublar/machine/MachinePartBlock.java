@@ -258,6 +258,17 @@ public class MachinePartBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /** Returns the master's pick block item; nothing when no master is found. */
+    @Override
+    @SuppressWarnings("deprecation") // Only for NeoForge, whose own hook calls this one.
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
+            boolean includeData) {
+        BlockState master = findMasterState(level, pos, state);
+        return master == null
+                ? ItemStack.EMPTY
+                : master.getCloneItemStack(level, masterPos(state, pos), includeData);
+    }
+
     /**
      * Drops the machine's placed parts through the master's {@code getDrops} when a player who
      * gets drops breaks this cell. It must happen here: by the time vanilla asks this cell for its
