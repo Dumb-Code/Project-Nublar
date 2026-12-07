@@ -511,6 +511,16 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         return (int) dNASliders.stream().mapToDouble(DNASlider::getValue).sum();
     }
 
+    /**
+     * Returns how many sliders the Basic view shows for the DNA of the base dinosaur: 3 at 50 %, 9
+     * at 100 %, and fewer below 50 %. The first slider picks the base dinosaur and always shows.
+     *
+     * @param dnaFraction the DNA of the base dinosaur on the drive, 0 to 1; 0 for none
+     */
+    static int sliderCount(double dnaFraction) {
+        return Math.max(1, Mth.floor((dnaFraction - 0.5d) / (0.5 / 6)) + 3);
+    }
+
     private void calculateSliders() {
         activeSliders = 3;
         if (dinoData.getBaseDino() != EntityTypes.PIG) {
@@ -530,7 +540,7 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
                 slider.setEntityType(dinoData.getBaseDino());
                 slider.active = true;
                 sequencingDino = (LivingEntity) previews.createPreview(data.getEntityType());
-                activeSliders = Mth.floor((data.getDnaPercentage() - 0.5d) / (0.5 / 6)) + 3;
+                activeSliders = sliderCount(data.getDnaPercentage());
             }
         }
         int yOffset = (int) ((activeSliders / 2f) * 18f) - 3;
