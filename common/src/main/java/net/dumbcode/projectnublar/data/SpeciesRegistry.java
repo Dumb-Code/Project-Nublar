@@ -266,9 +266,9 @@ public final class SpeciesRegistry {
     /**
      * Returns the payload that tells a client the breeding switch,
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
-     * current load. Server side: the loaders call it when a player joins and after
-     * {@code /reload}. A load with more than {@link SpeciesSyncPayload#MAX_SPECIES} records sends
-     * that many and logs one warning.
+     * current load, with its base height and its fossil period. Server side: the loaders call it
+     * when a player joins and after {@code /reload}. A load with more than
+     * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning.
      *
      * @return a new payload
      * @throws IllegalStateException if the switch needs the common file before the loader loads it
@@ -277,8 +277,10 @@ public final class SpeciesRegistry {
         Map<EntityType<?>, SpeciesData> records = current.records;
         List<SpeciesProjection> species = new ArrayList<>(records.size());
         for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
-            float height = (float) entry.getValue().growth().baseHeightBlocks();
-            species.add(new SpeciesProjection(EntityType.getKey(entry.getKey()), height));
+            SpeciesData data = entry.getValue();
+            float height = (float) data.growth().baseHeightBlocks();
+            species.add(new SpeciesProjection(EntityType.getKey(entry.getKey()), height,
+                    data.fossil().period()));
         }
         if (species.size() > SpeciesSyncPayload.MAX_SPECIES) {
             Constants.LOG.warn("The species sync sends {} of {} species records; clients get no "

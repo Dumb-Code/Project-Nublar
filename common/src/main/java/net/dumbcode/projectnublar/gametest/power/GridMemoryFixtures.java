@@ -202,6 +202,17 @@ final class GridMemoryFixtures {
             }
         }
 
+        /** Fails while a chunk is unloaded or either endpoint cannot tick block entities. */
+        void assertReadyForPlacement() {
+            assertAllLoaded();
+            this.helper.assertTrue(
+                    this.level.isPositionTickingWithEntitiesLoaded(this.home.pack()),
+                    "the home chunk is not ready to tick block entities");
+            this.helper.assertTrue(
+                    this.level.isPositionTickingWithEntitiesLoaded(this.away.pack()),
+                    "the generator chunk is not ready to tick block entities");
+        }
+
         /** Fails while the away chunk is loaded. */
         void assertAwayNotLoaded() {
             this.helper.assertTrue(
@@ -438,29 +449,6 @@ final class GridMemoryFixtures {
                     energySum(generator, this.consumers),
                     this.energySum + (presentTickBurned ? NublarConfig.basicOutputFePerTick() : 0),
                     "the energy sum after the catch-up burn: one tick's energy at most");
-        }
-    }
-
-    /**
-     * Notes, once per tick, the last tick at which a Test Machine worked: its finished runs times
-     * the run time plus its progress rose.
-     */
-    static final class WorkWatch {
-        private final TestMachineBlockEntity machine;
-        private long lastWork;
-        long lastAdvanceAt = -1L;
-
-        WorkWatch(TestMachineBlockEntity machine) {
-            this.machine = machine;
-            this.lastWork = PowerFlowFixtures.work(machine);
-        }
-
-        void note(long tick) {
-            long work = PowerFlowFixtures.work(this.machine);
-            if (work != this.lastWork) {
-                this.lastWork = work;
-                this.lastAdvanceAt = tick;
-            }
         }
     }
 }

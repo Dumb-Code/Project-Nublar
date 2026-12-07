@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "animated=false,facing=north,powered=true": {
+      "model": "projectnublar:block/sequencer_idle"
+    },
+    "animated=false,facing=east,powered=true": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 90
+    },
+    "animated=false,facing=south,powered=true": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 180
+    },
+    "animated=false,facing=west,powered=true": {
+      "model": "projectnublar:block/sequencer_idle",
+      "y": 270
+    },
+    "animated=false,facing=north,powered=false": {
+      "model": "projectnublar:block/sequencer_idle_unlit"
+    },
+    "animated=false,facing=east,powered=false": {
+      "model": "projectnublar:block/sequencer_idle_unlit",
+      "y": 90
+    },
+    "animated=false,facing=south,powered=false": {
+      "model": "projectnublar:block/sequencer_idle_unlit",
+      "y": 180
+    },
+    "animated=false,facing=west,powered=false": {
+      "model": "projectnublar:block/sequencer_idle_unlit",
+      "y": 270
+    },
+    "animated=true,facing=north": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true,facing=east": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true,facing=south": {
+      "model": "projectnublar:block/sequencer_empty"
+    },
+    "animated=true,facing=west": {
+      "model": "projectnublar:block/sequencer_empty"
+    }
+  }
+}

@@ -20,13 +20,14 @@ import net.minecraft.world.level.Level;
  * stays hidden until the top part is placed, and while a run goes on the {@code top} bone lifts
  * and settles once in code, from the run's synced clock ({@code progressFraction}); no clip
  * exists. It uses the hand-written two-cube geo model and the vanilla iron block texture, and has
- * no dark texture. The lift is a fixture value, not a tuned look.
+ * no dark texture and no glow mask. The lift is a fixture value, not a tuned look.
  */
 public final class TestMachineRenderer extends MachineRenderer<TestMachineBlockEntity> {
     /** The test machine's looks: its geo model and the vanilla iron block texture. */
     public static final MachineLook LOOK = new MachineLook(
             Constants.modLoc("block/" + TestMachine.NAME),
             Identifier.withDefaultNamespace("textures/block/iron_block.png"),
+            null,
             null);
 
     /** The index of the machine's one task, which makes stone. */

@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "O": "#c:ingots/gold",
+    "X": "minecraft:iron_bars"
+  },
+  "pattern": [
+    " O ",
+    "OXO",
+    " O "
+  ],
+  "result": {
+    "id": "projectnublar:gold_filter"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachprocessorstateplaysitsownsoundevent",
+  "function": "projectnublar:eachprocessorstateplaysitsownsoundevent",
+  "max_ticks": 80,
+  "structure": "projectnublar:herd_arena"
+}

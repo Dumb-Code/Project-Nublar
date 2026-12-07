@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.client.widget;
 
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -38,7 +37,7 @@ public class IsolatedDataDisplayWidget extends AbstractButton {
 
     @Override
     protected void extractContents(GuiGraphicsExtractor guiGraphics, int i, int i1, float v) {
-        SequencerScreen.drawBorder(guiGraphics, getX(), getY(), getWidth(), getHeight(), Constants.BORDER_COLOR, 1);
+        LegacySequencerHelpers.drawBorder(guiGraphics, getX(), getY(), getWidth(), getHeight(), Constants.BORDER_COLOR, 1);
         int color = 0xFF193B59;
         if (selected) {
             color = 0xFF063B6B;

@@ -25,6 +25,8 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.processor.rule.ByproductTable;
+import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.dumbcode.projectnublar.worldgen.placement.FossilColumnPlacement;
 import net.dumbcode.projectnublar.worldgen.placement.FossilCountPlacement;
 import net.minecraft.core.BlockPos;
@@ -251,6 +253,125 @@ class NublarConfigTest {
         assertRange(NublarConfig.SERVER_SPEC, key, 1, 32_767);
     }
 
+    @Test
+    void processorKeysHaveTheirServerDefaultsAndRanges() {
+        var rounding = valueSpec(NublarConfig.SERVER_SPEC, "processor.rounding");
+        assertEquals(DnaRounding.NONE, rounding.getDefault());
+        for (String mode : List.of("NONE", "HALF", "WHOLE")) {
+            assertTrue(rounding.test(mode), mode);
+        }
+        assertFalse(rounding.test("UNKNOWN"));
+
+        assertProcessorInt("run_time_ticks.iron", 3600, 1, 32_767);
+        assertProcessorInt("run_time_ticks.gold", 2400, 1, 32_767);
+        assertProcessorInt("run_time_ticks.diamond", 1200, 1, 32_767);
+        assertProcessorInt("tank_buckets.base", 2, 1, 32);
+        assertProcessorInt("tank_buckets.iron", 3, 1, 32);
+        assertProcessorInt("tank_buckets.gold", 4, 1, 32);
+        assertProcessorInt("tank_buckets.diamond", 8, 1, 32);
+        assertServerYield("processor.filter_boost.iron", 0.15, 10.0);
+        assertServerYield("processor.filter_boost.gold", 0.20, 10.0);
+        assertServerYield("processor.filter_boost.diamond", 0.25, 10.0);
+        assertProcessorInt("filter_durability.iron", 150, 1, 100_000);
+        assertProcessorInt("filter_durability.gold", 250, 1, 100_000);
+        assertProcessorInt("filter_durability.diamond", 500, 1, 100_000);
+        assertProcessorInt("water_per_run_mb", 250, 0, 32_000);
+        assertProcessorInt("byproduct_weight.sand", 35, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.gravel", 35, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.iron_nugget", 13, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.gold_nugget", 12, 0, 1_000_000);
+        assertProcessorInt("byproduct_weight.diamond", 1, 0, 1_000_000);
+    }
+
+    private static void assertProcessorInt(String key, int expected, int min, int max) {
+        String path = "processor." + key;
+        assertEquals(expected, valueSpec(NublarConfig.SERVER_SPEC, path).getDefault());
+        assertRange(NublarConfig.SERVER_SPEC, path, min, max);
+    }
+
+    @Test
+    void processorGettersUseDefaultsBeforeTheServerFileLoads() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        int[] ticks = {4800, 3600, 2400, 1200};
+        int[] capacities = {2000, 3000, 4000, 8000};
+        for (int tier = 0; tier < ticks.length; tier++) {
+            assertEquals(ticks[tier], NublarConfig.processorRunTimeTicks(tier));
+            assertEquals(capacities[tier], NublarConfig.processorTankMb(tier));
+        }
+        double[] boosts = {0.15, 0.20, 0.25};
+        int[] runs = {150, 250, 500};
+        for (int tier = 1; tier <= runs.length; tier++) {
+            assertEquals(boosts[tier - 1], NublarConfig.processorFilterBoost(tier), TOLERANCE);
+            assertEquals(runs[tier - 1], NublarConfig.processorFilterDurability(tier));
+        }
+        assertEquals(DnaRounding.NONE, NublarConfig.processorRounding());
+        assertEquals(250, NublarConfig.processorWaterPerRunMb());
+    }
+
+    @Test
+    void theDefaultWeightsAddUpTo96() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
+        int[] expected = {35, 35, 13, 12, 1};
+        int total = 0;
+        for (int index = 0; index < ByproductTable.COUNT; index++) {
+            int weight = NublarConfig.processorByproductWeight(index);
+            assertEquals(expected[index], weight);
+            total += weight;
+        }
+        assertEquals(96, total);
+    }
+
+    @Test
+    void rejectsByproductIndexesOutsideTheTable() {
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> NublarConfig.processorByproductWeight(-1));
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> NublarConfig.processorByproductWeight(ByproductTable.COUNT));
+    }
+
+    @Test
+    void processorGettersReadTheLoadedServerValues() {
+        var config = defaults(NublarConfig.SERVER_SPEC);
+        config.set("processor.rounding", "HALF");
+        config.set("processor.base_run_time_ticks", 1200);
+        config.set("processor.run_time_ticks.gold", 3600);
+        config.set("processor.tank_buckets.iron", 32);
+        config.set("processor.filter_boost.diamond", 0.20);
+        config.set("processor.filter_durability.gold", 150);
+        config.set("processor.water_per_run_mb", 0);
+        config.set("processor.byproduct_weight.sand", 0);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(config));
+        try {
+            assertEquals(DnaRounding.HALF, NublarConfig.processorRounding());
+            assertEquals(1200, NublarConfig.processorRunTimeTicks(0));
+            assertEquals(3600, NublarConfig.processorRunTimeTicks(2));
+            assertEquals(32_000, NublarConfig.processorTankMb(1));
+            assertEquals(0.20, NublarConfig.processorFilterBoost(3), TOLERANCE);
+            assertEquals(150, NublarConfig.processorFilterDurability(2));
+            assertEquals(0, NublarConfig.processorWaterPerRunMb());
+            assertEquals(0, NublarConfig.processorByproductWeight(ByproductTable.SAND));
+            assertEquals(35, NublarConfig.processorByproductWeight(ByproductTable.GRAVEL));
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void processorGettersRejectTiersOutsideTheirRange() {
+        for (int tier : new int[]{-1, 4}) {
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorRunTimeTicks(tier));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorTankMb(tier));
+        }
+        for (int tier : new int[]{0, 4}) {
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorFilterBoost(tier));
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> NublarConfig.processorFilterDurability(tier));
+        }
+    }
+
     /** A client ticks a Processor too, also before it has the server file. */
     @Test
     void theRunTimeIsTheDefaultWhileTheServerFileIsNotLoaded() {
@@ -428,10 +549,64 @@ class NublarConfigTest {
     }
 
     @Test
+    void theSequencerKeysHaveTheirDefaultsAndRanges() {
+        assertEquals(10, commonDefault("sequencer.drive_seconds.hard_drive"));
+        assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.hard_drive", 1, 3600);
+        assertEquals(5, commonDefault("sequencer.drive_seconds.ssd"));
+        assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.ssd", 1, 3600);
+        assertEquals(20, commonDefault("power.machine_draw.sequencer.sequence"));
+        assertRange(NublarConfig.COMMON_SPEC, "power.machine_draw.sequencer.sequence", 0, 10_000);
+    }
+
+    @Test
+    void theSequencerValuesReachTheirGetters() {
+        CommentedConfig common = defaults(NublarConfig.COMMON_SPEC);
+        common.set("sequencer.drive_seconds.hard_drive", 12);
+        common.set("sequencer.drive_seconds.ssd", 3);
+        common.set("power.machine_draw.sequencer.sequence", 35);
+        NublarConfig.COMMON_SPEC.acceptConfig(new InMemoryConfig(common));
+        try {
+            assertEquals(12, NublarConfig.sequencerDriveSeconds("hard_drive"));
+            assertEquals(3, NublarConfig.sequencerDriveSeconds("ssd"));
+            assertEquals(35, NublarConfig.sequencerSequenceDrawFePerTick());
+            assertThrows(IllegalArgumentException.class,
+                    () -> NublarConfig.sequencerDriveSeconds("floppy"));
+        } finally {
+            NublarConfig.COMMON_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
+    void theScreenKeysHaveTheirDefaultsAndValues() {
+        assertEquals(false,
+                valueSpec(NublarConfig.CLIENT_SPEC, "screen.reduced_motion").getDefault());
+        assertEquals("standard",
+                valueSpec(NublarConfig.CLIENT_SPEC, "screen.contrast").getDefault());
+        assertEquals("standard", correctedClient("screen.contrast", "loud"));
+        assertEquals("medium", correctedClient("screen.contrast", "medium"));
+        assertEquals("high", correctedClient("screen.contrast", "high"));
+    }
+
+    @Test
+    void theScreenValuesReachTheirGetters() {
+        CommentedConfig client = defaults(NublarConfig.CLIENT_SPEC);
+        client.set("screen.reduced_motion", true);
+        client.set("screen.contrast", "high");
+        NublarConfig.CLIENT_SPEC.acceptConfig(new InMemoryConfig(client));
+        try {
+            assertTrue(NublarConfig.screenReducedMotion());
+            assertEquals("high", NublarConfig.screenContrast());
+        } finally {
+            NublarConfig.CLIENT_SPEC.acceptConfig(null);
+        }
+    }
+
+    @Test
     void clientSpecHoldsEveryKeyWithItsDefault() {
         String key = "machines.renderer_view_distance";
         assertEquals(Set.of(key, "hover_box.enabled", "hover_box.offset_x", "hover_box.offset_y",
-                "status_display.enabled", "status_display.range", "names.full_species_names"),
+                "status_display.enabled", "status_display.range", "names.full_species_names",
+                "screen.reduced_motion", "screen.contrast"),
                 keysOf(NublarConfig.CLIENT_SPEC));
         assertEquals(48, valueSpec(NublarConfig.CLIENT_SPEC, key).getDefault());
         assertRange(NublarConfig.CLIENT_SPEC, key, 16, 128);
@@ -533,6 +708,14 @@ class NublarConfigTest {
         CommentedConfig config = defaults(NublarConfig.COMMON_SPEC);
         config.set(path, value);
         NublarConfig.COMMON_SPEC.correct(config);
+        return config.get(path);
+    }
+
+    /** Runs the load-time correction on a client file whose {@code path} is {@code value}. */
+    private static Object correctedClient(String path, Object value) {
+        CommentedConfig config = defaults(NublarConfig.CLIENT_SPEC);
+        config.set(path, value);
+        NublarConfig.CLIENT_SPEC.correct(config);
         return config.get(path);
     }
 

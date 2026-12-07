@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.platform.services;
 
 import com.google.gson.JsonElement;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataSerializer;
@@ -52,15 +51,12 @@ public interface IPlatformHelper {
     }
 
 
-    /** Creates the sequencer menu type; its client factory reads the machine's {@link BlockPos}. */
-    MenuType<SequencerMenu> registerSequenceMenu();
-
     /** Creates the incubator menu type; its client factory reads the machine's {@link BlockPos}. */
     MenuType<IncubatorMenu> registerIncubatorMenu();
 
     /**
      * Opens a menu for the player and sends {@code pos} to the client, where the client factory
-     * of the menu type reads it: the sequencer, the incubator and every menu type made by
+     * of the menu type reads it: the incubator and every menu type made by
      * {@link #createPositionedMenuType}.
      */
     void openMenu(ServerPlayer player, MenuProvider provider, BlockPos pos);

@@ -5,6 +5,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
@@ -38,13 +41,15 @@ public final class MachineClientHooks {
 
     /**
      * Sets the client sync listener of every machine, the client tab listener of every machine
-     * menu and the Basic Generator's loop starter ({@link GeneratorLoopSound}). Call it once, on
-     * the client thread.
+     * menu, the Basic Generator's loop starter ({@link GeneratorLoopSound}) and the source of the
+     * machine screens' motion and contrast settings ({@link ConfigScreenSettings}). Call it once,
+     * on the client thread.
      */
     public static void register() {
         MachineBlockEntity.setClientSyncListener(MachineClientHooks::afterSync);
         MachineMenu.setClientTabsListener(MachineClientHooks::acceptTabs);
         GeneratorSounds.setClientLoopStarter(GeneratorLoopSound::startUnlessPlaying);
+        MotionSettings.setSource(new ConfigScreenSettings());
     }
 
     /**
@@ -78,5 +83,24 @@ public final class MachineClientHooks {
         MachineLoopSound sound = new MachineLoopSound(machine, loop.get());
         playingLoops.put(machine, new WeakReference<>(sound));
         sounds.play(sound);
+    }
+
+    /**
+     * The screen settings of the client file ({@code screen.reduced_motion} and
+     * {@code screen.contrast}). Each call reads the file's cached value, so a reload of the file
+     * reaches the next frame. While the file is not loaded, the key defaults apply.
+     */
+    private static final class ConfigScreenSettings implements MotionSettings.Source {
+        @Override
+        public boolean reducedMotion() {
+            return NublarConfig.CLIENT_SPEC.isLoaded() && NublarConfig.screenReducedMotion();
+        }
+
+        @Override
+        public ContrastLevel contrast() {
+            return NublarConfig.CLIENT_SPEC.isLoaded()
+                    ? ContrastLevel.fromConfigName(NublarConfig.screenContrast())
+                    : ContrastLevel.STANDARD;
+        }
     }
 }

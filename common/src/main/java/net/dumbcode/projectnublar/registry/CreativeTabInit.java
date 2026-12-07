@@ -67,13 +67,20 @@ public class CreativeTabInit {
             CREATIVE_MODE_TABS.register(Constants.MODID + "_machines",
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".machines"))
-                            .icon(() -> new ItemStack(BlockInit.PROCESSOR.get()))
+                            .icon(() -> new ItemStack(
+                                    BlockInit.PROCESSOR_MACHINE.assembledItem().get()))
                             .displayItems((itemDisplayParameters, output) -> {
-                                output.accept(BlockInit.PROCESSOR.get());
-                                output.accept(BlockInit.SEQUENCER.get());
-                                output.accept(ItemInit.SEQUENCER_COMPUTER.get());
-                                output.accept(ItemInit.SEQUENCER_DOOR.get());
-                                output.accept(ItemInit.SEQUENCER_SCREEN.get());
+                                output.accept(BlockInit.PROCESSOR_MACHINE.assembledItem().get());
+                                output.accept(BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get());
+                                for (var part : BlockInit.PROCESSOR_MACHINE.partItems()) {
+                                    output.accept(part.get());
+                                }
+                                // The Sequencer's four parts, in build order, then its
+                                // creative pair.
+                                BlockInit.SEQUENCER.partItems()
+                                        .forEach(part -> output.accept(part.get()));
+                                output.accept(BlockInit.SEQUENCER.assembledItem().get());
+                                output.accept(BlockInit.SEQUENCER.maxUpgradedItem().get());
                                 output.accept(BlockInit.EGG_PRINTER.get());
                                 output.accept(BlockInit.INCUBATOR.get());
                                 output.accept(ItemInit.INCUBATOR_ARM.get());

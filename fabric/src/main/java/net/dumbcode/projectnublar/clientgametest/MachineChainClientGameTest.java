@@ -6,7 +6,7 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.DiskStorage;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
@@ -14,17 +14,21 @@ import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.EggPrinterScreen;
 import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
-import net.dumbcode.projectnublar.client.screen.ProcessorScreen;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
-import net.dumbcode.projectnublar.menutypes.ProcessorMenu;
-import net.dumbcode.projectnublar.menutypes.SequencerMenu;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -38,19 +42,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * A creative flat-world lab that turns three pristine T. rex skull fossils into a living T. rex.
@@ -62,12 +70,19 @@ import net.minecraft.world.phys.Vec3;
  * those steps on the server thread.
  *
  * <ul>
- * <li>{@code m0_lab_processor.png} shows the Processor panel centred on screen, with blue water
- * in the gauge on the left, a fossil in the input and a partly filled central progress arrow.</li>
+ * <li>{@code m0_lab_processor.png} shows the slate Processor panel centred on screen, with no
+ * title. The filter, the empty bucket, three fossils, three test tubes and the diamond chip are
+ * in their slots. At the top right, the dark cyan status chip shows a cyan ring and the white
+ * text "Processing · 0m 55s". The central arrow has a soft cyan glow and its first light rows.
+ * The blue water gauge on the left has a light surface row, a light grey notch near the bottom
+ * and pale flecks. No slot has an amber glow or label. The ring, the glow and the flecks stand
+ * still (reduced motion).</li>
  * <li>{@code m0_lab_sequencer.png} shows the Sequencer's Sequence tab centred on screen, with
- * the T. rex sample at 100% in the list on the left.</li>
+ * the T. rex sample at 100% in the list on the left. The frame shows the brighter Sequence tab
+ * with its bold name and the cyan line under it, and the still rings (reduced motion).</li>
  * <li>{@code m0_lab_sequencer_synthesis.png} shows the Sequencer's Synthesis tab with the
- * finished DNA tube in the output square right of the arrow at the bottom of the panel.</li>
+ * finished DNA tube in the output square right of the arrow at the bottom of the panel, and the
+ * brighter Synthesis tab with its bold name and the cyan line under it.</li>
  * <li>{@code m0_lab_egg_printer.png} shows the Egg Printer panel centred on screen, with bone
  * meal in the left gauge and a partially drawn egg silhouette in the middle.</li>
  * <li>{@code m0_lab_egg_printer_done.png} shows the finished artificial egg in the upper
@@ -80,16 +95,17 @@ import net.minecraft.world.phys.Vec3;
  * produces an adult-sized animal. Baby hatching is part of F1.9.</li>
  * </ul>
  *
- * <p>The Processor preview shows the diamond chip. The development chip then finishes the
- * fossils and speeds up synthesis and printing. The ordinary SSD sequences each vial in 100
- * ticks. The development bulb advances incubation every two ticks.
+ * <p>The Processor preview shows the diamond chip. Turbo finishes the
+ * fossils, then switches off. The dev chip handles synthesis and printing. The ordinary SSD
+ * sequences each vial in 100 ticks. The development bulb advances incubation every two ticks.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final Region STANDARD_PANEL = new Region(252, 20, 346, 436);
     private static final Region SEQUENCER_PANEL = new Region(78, 42, 698, 394);
     private static final Region PRINTER_PANEL = new Region(252, 12, 346, 454);
     private static final List<Part> PROCESSOR_PARTS = List.of(
-            new Part("arrow", new Region(420, 96, 12, 26)),
+            new Part("chip", new Region(356, 24, 236, 22)),
+            new Part("arrow", new Region(408, 92, 34, 50)),
             new Part("input", new Region(407, 53, 37, 36)),
             new Part("water", new Region(294, 144, 32, 84)));
     private static final Part TITLE_ROW = new Part("title_row", new Region(150, 128, 296, 22));
@@ -108,7 +124,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final BlockPos PRINTER = new BlockPos(20, -60, 0);
     private static final BlockPos INCUBATOR = new BlockPos(28, -60, 0);
     private static final BlockPos HATCH_PAD = new BlockPos(36, -61, 0);
-    // A pristine skull is a special piece: 30% × 1.5 = 45% per vial. Three vials fill the genome.
+    // The diamond filter boosts two pristine skulls past a full genome. The third vial is spare.
     private static final int FOSSIL_COUNT = 3;
     private static final int MATTER_COUNT = 16;
     private static final int EGG_SLOT = 0;
@@ -117,13 +133,15 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final int PROCESSOR_PREVIEW_PROGRESS = 100;
     private static final int PRINTER_PREVIEW_PROGRESS = 2;
     private static final int M0_HATCH_GROWTH_STAGE = 4;
-    // The Synthesis tab hitbox in SequencerScreen, relative to the 351 x 199 panel.
+    // A point on the Synthesis tab of SequencerScreen, relative to the 351 x 199 panel.
     private static final int SEQUENCER_PANEL_WIDTH = 351;
     private static final int SEQUENCER_PANEL_HEIGHT = 199;
     private static final int SYNTHESIS_TAB_X = 305;
     private static final int SYNTHESIS_TAB_Y = 10;
     private static final int LEFT_MOUSE_BUTTON = 0;
     private static final double FULL_GENOME_PERCENT = 100D;
+    /** The yaw of a player who looks south; a machine that it places faces north. */
+    private static final float SOUTH_YAW = 0.0F;
     private static final Identifier UNINCUBATED_EGG_RECIPE = Constants.modLoc("unincubated_egg");
 
     /** Runs the lab machine chain and checks its in-game readouts. */
@@ -145,7 +163,18 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
 
             DNAData fossil = pristineFossil();
             processFossils(context, world, machines.processor(), fossil);
-            sequenceAndSynthesize(context, world, machines, fossil.getStorageName());
+            // The Sequencer's rings turn by frame time; with reduced motion they stand still and
+            // the tab motion ends at once, so its golden pictures do not depend on the frame rate.
+            ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                    client -> MachineHoverBoxClientGameTest.configValue("screen",
+                            "reduced_motion"));
+            boolean before = context.computeOnClient(client -> reducedMotion.get());
+            try {
+                context.runOnClient(client -> reducedMotion.set(true));
+                sequenceAndSynthesize(context, world, machines, fossil.getStorageName());
+            } finally {
+                context.runOnClient(client -> reducedMotion.set(before));
+            }
             printEgg(context, world, machines.printer());
             incubateEgg(context, world, machines);
             hatchEgg(context, world, machines.incubator());
@@ -153,17 +182,14 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static Machines buildLab(ServerLevel level) {
-        ProcessorBlockEntity processor = placeMachine(
-                level, BlockInit.PROCESSOR.get(), PROCESSOR, ProcessorBlockEntity.class);
-        SequencerBlockEntity sequencer = placeMachine(
-                level, BlockInit.SEQUENCER.get(), SEQUENCER, SequencerBlockEntity.class);
+        ProcessorBlockEntity processor = ProcessorFixtures.place(level, PROCESSOR);
+        level.setBlockAndUpdate(PROCESSOR.east(),
+                BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+        SequencerBlockEntity sequencer = placeSequencer(level, SEQUENCER);
         EggPrinterBlockEntity printer = placeMachine(
                 level, BlockInit.EGG_PRINTER.get(), PRINTER, EggPrinterBlockEntity.class);
         IncubatorBlockEntity incubator = placeMachine(
                 level, BlockInit.INCUBATOR.get(), INCUBATOR, IncubatorBlockEntity.class);
-        sequencer.setHasComputer(true);
-        sequencer.setHasDoor(true);
-        sequencer.setHasScreen(true);
         incubator.setNestStack(new ItemStack(ItemInit.INCUBATOR_NEST.get()));
         incubator.setLidStack(new ItemStack(ItemInit.INCUBATOR_LID.get()));
         incubator.setBaseStack(new ItemStack(ItemInit.INCUBATOR_ARM_BASE.get()));
@@ -196,6 +222,35 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         return type.cast(placed);
     }
 
+    /**
+     * Places a finished Sequencer with its master at {@code master}, facing north, as a creative
+     * player places its assembled item on the block below: every part and a full buffer. The
+     * world's player looks south for the use, so the cells reach west, south and up, as the
+     * Sequencer of before the framework did. A Creative Generator goes east of the master.
+     * Server thread only.
+     *
+     * @param level  the server level
+     * @param master the master cell
+     * @return the Sequencer's master block entity
+     */
+    static SequencerBlockEntity placeSequencer(ServerLevel level, BlockPos master) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().getFirst();
+        float yaw = player.getYRot();
+        ItemStack held = player.getMainHandItem();
+        player.setYRot(SOUTH_YAW);
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(BlockInit.SEQUENCER.assembledItem().get()));
+        BlockHitResult top = new BlockHitResult(Vec3.atCenterOf(master), Direction.UP,
+                master.below(), false);
+        player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, top));
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        player.setYRot(yaw);
+        require(level.getBlockEntity(master) instanceof SequencerBlockEntity,
+                "Missing the Sequencer at " + master);
+        level.setBlockAndUpdate(master.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
+        return (SequencerBlockEntity) level.getBlockEntity(master);
+    }
+
     private static DNAData pristineFossil() {
         DNAData fossil = new DNAData();
         fossil.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
@@ -208,17 +263,30 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                                        ProcessorBlockEntity processor, DNAData fossil) {
         openMachine(context, world, PROCESSOR);
         world.getServer().runOnServer(server -> loadProcessor(processor, fossil));
-        captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
-                new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
-                        screen -> screen instanceof ProcessorScreen processorScreen
-                                && isProcessorPreview(processorScreen.getMenu())));
+        // The chip's ring, the arrow glow and the water flecks move by frame time, also while the
+        // server ticks are frozen; with reduced motion they stand still.
+        ModConfigSpec.BooleanValue reducedMotion = context.computeOnClient(
+                client -> MachineHoverBoxClientGameTest.configValue("screen", "reduced_motion"));
+        boolean before = context.computeOnClient(client -> reducedMotion.get());
+        try {
+            context.runOnClient(client -> reducedMotion.set(true));
+            captureFrozenReadout(context, world, MachineChainClientGameTest::isProcessorPreview,
+                    new MachineView("m0_lab_processor", STANDARD_PANEL, PROCESSOR_PARTS,
+                            screen -> screen instanceof ProcessorScreen processorScreen
+                                    && isProcessorPreview(processorScreen.getMenu())));
+        } finally {
+            context.runOnClient(client -> reducedMotion.set(before));
+        }
         closeMachine(context, world);
-        world.getServer().runOnServer(server -> processor.setItem(
-                ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
-                new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get())));
-        world.getServer().waitFor(server -> processor.getItem(
-                ProcessorBlockEntity.SLOT_INPUT).isEmpty(), 55);
-        world.getServer().runOnServer(server -> checkVials(processor));
+        world.getServer().runOnServer(server -> ProcessorFixtures.turbo(true));
+        try {
+            world.getServer().waitFor(
+                    server -> processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty(),
+                    (FOSSIL_COUNT + 1) * MachineTurbo.RUN_TIME_TICKS);
+        } finally {
+            world.getServer().runOnServer(server -> ProcessorFixtures.turbo(false));
+        }
+        world.getServer().runOnServer(server -> checkVials(processor, FOSSIL_COUNT));
     }
 
     private static void loadProcessor(ProcessorBlockEntity processor, DNAData fossil) {
@@ -226,8 +294,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 new ItemStack(ItemInit.DIAMOND_FILTER.get()));
         processor.setItem(ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
                 new ItemStack(ItemInit.DIAMOND_COMPUTER_CHIP.get()));
-        // One bucket fills immediately. The second keeps water available through the last check.
-        processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        // Prime the tank with one bucket. The next server tick takes the second from its slot.
+        processor.getFluidTank().fill(0, Fluids.WATER, 1000, false);
         processor.setItem(ProcessorBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
         processor.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), FOSSIL_COUNT));
@@ -236,21 +304,20 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         processor.setItem(ProcessorBlockEntity.SLOT_INPUT, skulls);
     }
 
-    private static void checkVials(ProcessorBlockEntity processor) {
+    private static void checkVials(ProcessorBlockEntity processor, int expected) {
         int count = 0;
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
             ItemStack stack = processor.getItem(slot);
-            if (!stack.isEmpty()) {
-                DNAData data = DNAData.fromStack(stack);
-                require(stack.is(ItemInit.TEST_TUBE_ITEM.get()) && data != null
-                                && data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())) {
+                DNAData data = stack.get(DataComponentInit.DNA_DATA.get());
+                require(data != null && data.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
                                 && data.getDnaPercentage() > 0D,
                         "Processor output slot " + slot + " lacked a T. rex DNA sample");
                 count += stack.getCount();
             }
         }
-        require(count == FOSSIL_COUNT, "Expected " + FOSSIL_COUNT + " fossil DNA vials, found "
+        require(count == expected, "Expected " + expected + " fossil DNA vials, found "
                 + count);
     }
 
@@ -268,9 +335,9 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         beginSynthesis(context, world, sequencer, storageName);
         closeMachine(context, world);
         world.getServer().waitFor(server -> !sequencer.getItem(
-                SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(), 25);
+                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).isEmpty(), 25);
         world.getServer().runOnServer(server -> requireRexData(
-                sequencer.getItem(SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT),
+                sequencer.getItem(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT),
                 "Sequencer synthesis output"));
         captureSynthesizedTube(context, world);
     }
@@ -312,76 +379,79 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         SequencerBlockEntity sequencer = machines.sequencer();
         world.getServer().runOnServer(server -> loadSequencer(sequencer));
         int sequencedVials = 0;
-        while (sequencedVials < FOSSIL_COUNT) {
-            int count = world.getServer().computeOnServer(server -> transferVials(machines));
-            for (int vial = 0; vial < count; vial++) {
-                int expected = ++sequencedVials;
-                world.getServer().waitFor(server -> sequencer.getItem(
-                        SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
-            }
-            int expectedVials = sequencedVials;
+        do {
+            world.getServer().runOnServer(server -> transferVial(machines));
+            int expected = ++sequencedVials;
+            world.getServer().waitFor(server -> sequencer.getItem(
+                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
             world.getServer().runOnServer(
-                    server -> checkSequencedVials(sequencer, expectedVials, storageName));
-        }
+                    server -> checkSequencedVials(sequencer, expected, storageName));
+        } while (!world.getServer().computeOnServer(server -> hasFullGenome(
+                sequencer.getItem(SequencerMachine.SLOT_STORAGE), storageName)));
+        int spare = FOSSIL_COUNT - sequencedVials;
+        require(spare == 1, "Expected one spare vial after filling the drive");
+        world.getServer().runOnServer(server -> checkVials(machines.processor(), spare));
     }
 
     private static void checkSequencedVials(SequencerBlockEntity sequencer, int expectedVials,
                                             String storageName) {
-        int output = sequencer.getItem(SequencerBlockEntity.SLOT_EMPTY_VIAL_OUTPUT).getCount();
-        if (output != expectedVials || !sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT)
+        int output = sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount();
+        if (output != expectedVials || !sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT)
                 .isEmpty()) {
-            var drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
-            var sample = DiskStorage.fromStack(drive).get(storageName);
-            double percent = sample == null ? 0D : sample.getDnaPercentage() * FULL_GENOME_PERCENT;
+            var drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
+            double percent = DriveData.fromStack(drive).percent(storageName);
             throw new IllegalStateException("Sequencer did not finish " + expectedVials
                     + " DNA vials. Empty vials: " + output + ". Stored DNA: " + percent + "%");
         }
     }
 
     private static void loadSequencer(SequencerBlockEntity sequencer) {
-        sequencer.setItem(SequencerBlockEntity.SLOT_STORAGE, new ItemStack(ItemInit.SSD.get()));
-        sequencer.setChip(new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
-        sequencer.setItem(SequencerBlockEntity.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
-        sequencer.setItem(SequencerBlockEntity.SLOT_BONE_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, new ItemStack(ItemInit.SSD.get()));
+        sequencer.setItem(SequencerMachine.SLOT_CHIP,
+                new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
+        sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.WATER_BUCKET));
+        sequencer.setItem(SequencerMachine.SLOT_BONE_MATTER,
                 new ItemStack(Items.BONE_MEAL, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_SUGAR,
+        sequencer.setItem(SequencerMachine.SLOT_SUGAR,
                 new ItemStack(Items.SUGAR, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_PLANT_MATTER,
+        sequencer.setItem(SequencerMachine.SLOT_PLANT_MATTER,
                 new ItemStack(Items.OAK_LEAVES, MATTER_COUNT));
-        sequencer.setItem(SequencerBlockEntity.SLOT_EMPTY_TUBE_INPUT,
+        sequencer.setItem(SequencerMachine.SLOT_EMPTY_TUBE_INPUT,
                 new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
     }
 
-    private static int transferVials(Machines machines) {
+    private static void transferVial(Machines machines) {
         SequencerBlockEntity sequencer = machines.sequencer();
-        require(sequencer.getItem(SequencerBlockEntity.SLOT_DNA_INPUT).isEmpty(),
+        require(sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT).isEmpty(),
                 "The Sequencer still has the previous vial in its DNA input");
         ProcessorBlockEntity processor = machines.processor();
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
-            int count = processor.getItem(slot).getCount();
-            if (count > 0) {
-                ItemStack vials = processor.removeItem(slot, count);
-                sequencer.setItem(SequencerBlockEntity.SLOT_DNA_INPUT, vials);
-                return count;
+            ItemStack stack = processor.getItem(slot);
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())
+                    && stack.has(DataComponentInit.DNA_DATA.get())) {
+                ItemStack vial = processor.removeItem(slot, 1);
+                sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, vial);
+                return;
             }
         }
         throw new IllegalStateException("No fossil DNA vial left to transfer from the Processor");
     }
 
     private static boolean hasFullGenome(ItemStack drive, String storageName) {
-        DNAData sample = DiskStorage.fromStack(drive).get(storageName);
-        return sample != null && sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
-                && sample.getDnaPercentage() >= 1D;
+        DriveData.Entry entry = DriveData.fromStack(drive).entry(storageName);
+        return entry != null && entry.entityType() == EntityInit.TYRANNOSAURUS_REX.get()
+                && entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
     }
 
     private static DinoData chooseSpecies(SequencerBlockEntity sequencer, String storageName) {
-        ItemStack drive = sequencer.getItem(SequencerBlockEntity.SLOT_STORAGE);
+        ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
         require(hasFullGenome(drive, storageName), "Sequencer drive never reached 100% T. rex DNA");
-        DNAData genome = DiskStorage.fromStack(drive).get(storageName);
+        DriveData.Entry genome = DriveData.fromStack(drive).entry(storageName);
         DinoData selection = new DinoData();
-        selection.setBaseDino(genome.getEntityType());
-        selection.addEntity(genome.getEntityInfo(), FULL_GENOME_PERCENT);
+        selection.setBaseDino(genome.entityType());
+        selection.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
+                FULL_GENOME_PERCENT);
         return selection;
     }
 
@@ -390,7 +460,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         DinoData selection = world.getServer().computeOnServer(
                 server -> chooseSpecies(sequencer, storageName));
         context.runOnClient(client -> ((SequencerScreen) client.gui.screen())
-                .getMenu().sendUpdate(selection));
+                .sendUpdate(selection));
         world.getConnection().waitForServerboundPackets();
         world.getServer().runOnServer(server -> require(
                 sequencer.getDinoData().getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get()
@@ -468,7 +538,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static void loadIncubator(ServerLevel level, Machines machines) {
         ItemStack egg = machines.printer().removeItem(EggPrinterBlockEntity.SLOT_EGG_OUTPUT, 1);
         ItemStack tube = machines.sequencer().removeItem(
-                SequencerBlockEntity.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
+                SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT, 1);
         CraftingInput grid = CraftingInput.of(2, 1, List.of(egg, tube));
         ItemStack unincubated = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, level)
                 .filter(holder -> holder.id().identifier().equals(UNINCUBATED_EGG_RECIPE))
@@ -601,8 +671,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean isProcessorPreview(AbstractContainerMenu menu) {
-        return menu instanceof ProcessorMenu processor && processor.getDataSlot(
-                ProcessorBlockEntity.DATA_COOKING_PROGRESS) == PROCESSOR_PREVIEW_PROGRESS;
+        return menu instanceof ProcessorMenu processor && processor.ticksLeft()
+                == NublarConfig.processorRunTimeTicks(3) - PROCESSOR_PREVIEW_PROGRESS;
     }
 
     private static boolean isPrinterPreview(AbstractContainerMenu menu) {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "projectnublar:therunsurvivesasaveandload",
+  "max_ticks": 180,
+  "structure": "projectnublar:herd_arena"
+}

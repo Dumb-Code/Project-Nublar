@@ -95,10 +95,11 @@ public class GeneratorScreen extends AbstractContainerScreen<GeneratorMenu> {
     // screen's top-left corner.
     private static final int WIDTH = 176;
     private static final int HEIGHT = 166;
-    private static final int TITLE_X = 9;
+    private static final int TITLE_X = 6;
     private static final int TITLE_Y = 6;
-    /** The title's room: up to the right edge of its bevelled box. */
-    private static final int TITLE_ROOM = 94;
+    /** The x-coordinate of the title box's right bevel. */
+    private static final int TITLE_BOX_RIGHT = 104;
+    private static final int TITLE_ROOM = TITLE_BOX_RIGHT - TITLE_X;
     private static final int CHIP_X = 110;
     private static final int CHIP_Y = 3;
     private static final int CHIP_WIDTH = 60;

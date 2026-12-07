@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.machine.rule.DoorSwing;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
  * The {@code ANIMATED} rule: the block entity renderer draws an unfinished machine, a working
- * machine and a machine in the 60 ticks after its work stops; else the block model draws it.
+ * machine, a machine in the 60 ticks after its work stops, and a machine whose screen is open or
+ * whose door still swings shut; else the block model draws it.
  */
 class MachineFlagsTest {
     /** The game time of the last tick of work in these tests. */
@@ -45,5 +47,34 @@ class MachineFlagsTest {
                 STOPPED_AT + MachineBlockEntity.ACTIVE_LOOK_TICKS, STOPPED_AT));
         assertFalse(MachineBlockEntity.animated(true, false, 0L, Long.MIN_VALUE),
                 "a machine that never worked is still");
+    }
+
+    @Test
+    void anOpenScreenIsAnimated() {
+        assertTrue(MachineBlockEntity.screenAnimated(true, STOPPED_AT, DoorSwing.OPEN_ANGLE,
+                STOPPED_AT + 500L), "an open screen with its door at rest");
+        assertTrue(MachineBlockEntity.screenAnimated(true, STOPPED_AT, DoorSwing.CLOSED_ANGLE,
+                STOPPED_AT), "a screen that has just opened");
+    }
+
+    @Test
+    void aClosingDoorIsAnimatedUntilItIsShut() {
+        assertTrue(MachineBlockEntity.screenAnimated(false, STOPPED_AT, DoorSwing.OPEN_ANGLE,
+                STOPPED_AT + 9L), "a door 9 ticks into its 10-tick swing shut");
+        assertFalse(MachineBlockEntity.screenAnimated(false, STOPPED_AT, DoorSwing.OPEN_ANGLE,
+                STOPPED_AT + 10L), "a door at the end of its swing shut");
+        // A close 4 ticks into the opening swing starts from 36 degrees: shut 4 ticks later.
+        float halfOpen = DoorSwing.angle(true, STOPPED_AT - 4L, DoorSwing.CLOSED_ANGLE,
+                STOPPED_AT, 0.0F);
+        assertTrue(MachineBlockEntity.screenAnimated(false, STOPPED_AT, halfOpen,
+                STOPPED_AT + 3L), "a door that closes from 36 degrees, 3 ticks later");
+        assertFalse(MachineBlockEntity.screenAnimated(false, STOPPED_AT, halfOpen,
+                STOPPED_AT + 4L), "a door that closes from 36 degrees, 4 ticks later");
+    }
+
+    @Test
+    void aShutDoorWithAClosedScreenIsStill() {
+        assertFalse(MachineBlockEntity.screenAnimated(false, 0L, DoorSwing.CLOSED_ANGLE,
+                STOPPED_AT), "a machine whose screen never opened");
     }
 }

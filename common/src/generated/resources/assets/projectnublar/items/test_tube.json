@@ -22,6 +22,20 @@
           "model": "projectnublar:item/test_tube/triceratops"
         },
         "when": "triceratops"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/test_tube/dilophosaurus"
+        },
+        "when": "dilophosaurus"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/test_tube/brachiosaurus"
+        },
+        "when": "brachiosaurus"
       }
     ],
     "fallback": {

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:takinganitemoutstartstherunagain",
+  "function": "projectnublar:takinganitemoutstartstherunagain",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

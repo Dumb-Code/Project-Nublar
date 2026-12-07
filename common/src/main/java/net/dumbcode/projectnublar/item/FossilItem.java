@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -47,6 +48,12 @@ public final class FossilItem extends DNADataItem {
         var stack = new ItemStack(ItemInit.FOSSIL_ITEM.get());
         data.saveTo(stack);
         return stack;
+    }
+
+    /** Creates a pristine T. rex skull stack. */
+    public static ItemStack pristineRexSkull() {
+        return create(EntityInit.TYRANNOSAURUS_REX.getId(), FossilPiece.TYRANNOSAURUS_SKULL,
+                Quality.PRISTINE, null);
     }
 
     private static @Nullable DNAData sample(ItemStack stack) {

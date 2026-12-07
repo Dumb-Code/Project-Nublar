@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import net.dumbcode.projectnublar.machine.layout.MachineLayout;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.network.s2c.MachineTabsPayload;
@@ -38,7 +39,12 @@ import org.jetbrains.annotations.Nullable;
  * eyes are at most {@link #TAB_REACH_BLOCKS} blocks from the centre of its master cell (D434: the
  * screen closes when the player is more than 8 blocks away), the same test as a tab's reach
  * ({@link #isInTabReach}). Shift-click moves a machine slot's stack into the player inventory,
- * and a player stack into the machine slots that take it.
+ * and a player stack into the machine slots that take it. A subclass may add slots after the
+ * player inventory; shift-click never moves a stack onto them.
+ * <p>
+ * <b>Slots that are off.</b> A machine slot or a player inventory slot is on while
+ * {@link #isSlotActive} says so (default: always). A screen neither draws a slot that is off nor
+ * lets the player click it; a screen with pop-up slots overrides the hook.
  * <p>
  * <b>Linked-machine tabs.</b> The server menu shows one tab per machine of the machine's network
  * ({@link MachineBlockEntity#linkedMachines()}) that stands assembled in a loaded chunk
@@ -49,6 +55,10 @@ import org.jetbrains.annotations.Nullable;
  * from the centre of the machine's master cell (D475); beyond that the tab says "Too far". The
  * open machine's own tab is always in reach while its menu is valid, because both use that test.
  * The client menu keeps the tabs that the server sent ({@link #tabs}).
+ * <p>
+ * <b>Screen open.</b> On the server the menu tells its machine when it opens
+ * ({@link #sendAllDataToRemote}) and when it is removed ({@link #removed}), once each, so the
+ * machine counts the players that have its screen open ({@link MachineBlockEntity#screenOpen}).
  * <p>
  * A machine package subclasses it with its menu type. Its client constructor finds the machine
  * with {@link #machineAt}, from the position that {@code IPlatformHelper.openMenu} sends.
@@ -75,6 +85,16 @@ public abstract class MachineMenu extends AbstractContainerMenu {
      */
     public static final int TAB_REACH_BLOCKS = 8;
     private static final double TAB_REACH_SQUARED = (double) TAB_REACH_BLOCKS * TAB_REACH_BLOCKS;
+    /** The player inventory slots of the menu: the 27 main inventory slots, then the hotbar. */
+    public static final int PLAYER_SLOT_COUNT = 36;
+    /** The rows of the player's main inventory. */
+    private static final int INVENTORY_ROWS = 3;
+    /** The slots of one inventory row and of the hotbar. */
+    private static final int INVENTORY_COLUMNS = 9;
+    /** The distance between two slots, in GUI pixels. */
+    private static final int SLOT_SPACING = 18;
+    /** The distance from the top of the main inventory to the hotbar, as in vanilla. */
+    private static final int HOTBAR_OFFSET_Y = 58;
 
     /**
      * What the client does with each tab list that the server sends ({@link #acceptClientTabs});
@@ -93,6 +113,11 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     private List<MachineTabsPayload.Tab> tabs = List.of();
     /** The game time of the next tab check on the server. */
     private long nextTabCheckAt;
+    /**
+     * True from the server menu's open until its {@link #removed}: the machine counts this menu
+     * among its open screens ({@link MachineBlockEntity#screenOpen}). False on the client.
+     */
+    private boolean countedOpen;
 
     /**
      * Adds the machine slots, the player inventory and the data slots.
@@ -111,11 +136,13 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         this.player = inventory.player;
         MachineLayout layout = machine.definition().layout();
         checkContainerSize(machine, layout.slots().size());
-        for (Slot slot : machineSlots(machine.definition(), machine)) {
+        // The slots read the hook only when a screen asks them, after the subclass is built.
+        IntPredicate active = this::isSlotActive;
+        for (Slot slot : machineSlots(machine.definition(), machine, active)) {
             addSlot(slot);
         }
         this.machineSlotCount = layout.slots().size();
-        addStandardInventorySlots(inventory, layout.inventoryX(), layout.inventoryY());
+        addPlayerSlots(inventory, layout.inventoryX(), layout.inventoryY(), active);
         // The client keeps what the server sends; only the server reads the machine itself.
         this.data = inventory.player.level().isClientSide()
                 ? new SimpleContainerData(dataSlotCount(machine.definition()))
@@ -148,24 +175,57 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     }
 
     /**
+     * Returns true while the slot at a menu index is on: the screen draws it and lets the player
+     * click it. The machine slots and the player inventory slots ask it; a slot that a subclass
+     * adds after them has its own {@code isActive}. Vanilla reads it on the client only, so the
+     * server's answer changes nothing. The default is true for every slot.
+     *
+     * @param menuIndex the slot's index in this menu: a layout index, or a player inventory slot
+     *                  from {@code layout().slots().size()} on
+     * @return true while the slot is on
+     */
+    protected boolean isSlotActive(int menuIndex) {
+        return true;
+    }
+
+    /**
      * Makes one {@link MachineSlot} per entry of the definition's layout, in index order. The slot
      * of an upgrade ({@code definition.upgrades()}) holds at most
      * {@link MachineSlot#UPGRADE_STACK_LIMIT} item; the other slots have the container's limit.
      *
      * @param definition the machine's definition
      * @param container  the machine's container, with at least one slot per layout entry
+     * @param active     gets a slot's layout index and returns true while the slot is on
      * @return the slots; slot i reads container index i
      */
-    static List<Slot> machineSlots(MachineDefinition definition, Container container) {
+    static List<Slot> machineSlots(MachineDefinition definition, Container container,
+            IntPredicate active) {
         List<SlotEntry> entries = definition.layout().slots();
         List<Slot> slots = new ArrayList<>(entries.size());
         for (SlotEntry entry : entries) {
             int stackLimit = isUpgradeSlot(definition, entry.index())
                     ? MachineSlot.UPGRADE_STACK_LIMIT
                     : Item.ABSOLUTE_MAX_STACK_SIZE;
-            slots.add(new MachineSlot(container, entry, stackLimit));
+            slots.add(new MachineSlot(container, entry, stackLimit, active));
         }
         return slots;
+    }
+
+    /**
+     * Adds the 27 main inventory slots, then the 9 hotbar slots, at the places of vanilla's
+     * {@code addStandardInventorySlots}; each one is on while {@code active} says so.
+     */
+    private void addPlayerSlots(Inventory inventory, int left, int top, IntPredicate active) {
+        for (int row = 0; row < INVENTORY_ROWS; row++) {
+            for (int column = 0; column < INVENTORY_COLUMNS; column++) {
+                addSlot(new PlayerSlot(inventory, column + (row + 1) * INVENTORY_COLUMNS,
+                        left + column * SLOT_SPACING, top + row * SLOT_SPACING, active));
+            }
+        }
+        for (int column = 0; column < INVENTORY_COLUMNS; column++) {
+            addSlot(new PlayerSlot(inventory, column, left + column * SLOT_SPACING,
+                    top + HOTBAR_OFFSET_Y, active));
+        }
     }
 
     /** Returns true when an upgrade slot of the definition uses the layout slot. */
@@ -243,7 +303,11 @@ public abstract class MachineMenu extends AbstractContainerMenu {
 
     /**
      * Sends everything to the client, the tabs included when there are any; the server calls it
-     * when the menu opens. The next tab check is {@link #TAB_CHECK_TICKS} ticks later.
+     * when the menu opens. The next tab check is {@link #TAB_CHECK_TICKS} ticks later. At the
+     * first call, the open, it tells the machine that one more player has its screen open
+     * ({@link MachineBlockEntity#screenOpen}); the game calls it again later to send everything
+     * once more (a click while the state does not match), which counts nothing. A menu that is
+     * made and never opened, as some tests make one, is never counted.
      */
     @Override
     public void sendAllDataToRemote() {
@@ -252,11 +316,32 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         if (!(this.player instanceof ServerPlayer serverPlayer) || level == null) {
             return;
         }
+        if (!this.countedOpen) {
+            this.countedOpen = true;
+            this.machine.screenOpened();
+        }
         this.nextTabCheckAt = level.getGameTime() + TAB_CHECK_TICKS;
         this.tabs = findTabs(serverPlayer);
         // A new client menu starts with no tabs, so an empty list needs no packet.
         if (!this.tabs.isEmpty()) {
             sendTabs(serverPlayer);
+        }
+    }
+
+    /**
+     * Closes the menu as vanilla does, and on the server tells the machine that one player fewer
+     * has its screen open, once for a counted menu. Every path that takes the menu from a player
+     * ends here: a close (the close packet and a switch to a linked machine's tab both call
+     * {@code ServerPlayer.doCloseContainer}), a walk out of reach or a broken machine (the
+     * player's tick closes a menu that is no longer valid), a logout and a respawn after a death
+     * (each removes the player, which closes its menu).
+     */
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (this.countedOpen) {
+            this.countedOpen = false;
+            this.machine.screenClosed();
         }
     }
 
@@ -357,7 +442,8 @@ public abstract class MachineMenu extends AbstractContainerMenu {
     /**
      * Moves the stack of a machine slot into the player inventory, or a player stack into the
      * machine slots that take it, in layout order: the first one that takes it gets as much as
-     * fits, the next ones the rest. A stack that no slot takes stays where it is.
+     * fits, the next ones the rest. A stack that no slot takes stays where it is. A slot that a
+     * subclass adds after the player inventory never gets a stack.
      *
      * @return a copy of the stack as it was before the move, or an empty stack when nothing moved,
      *         so the caller's repeat loop ends
@@ -371,7 +457,8 @@ public abstract class MachineMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack before = stack.copy();
         boolean moved = slotIndex < this.machineSlotCount
-                ? moveItemStackTo(stack, this.machineSlotCount, this.slots.size(), true)
+                ? moveItemStackTo(stack, this.machineSlotCount,
+                        this.machineSlotCount + PLAYER_SLOT_COUNT, true)
                 : moveIntoMachine(stack);
         if (!moved) {
             return ItemStack.EMPTY;
@@ -394,5 +481,20 @@ public abstract class MachineMenu extends AbstractContainerMenu {
             }
         }
         return moved;
+    }
+
+    /** A player inventory slot that is on while the menu's hook says so for its menu index. */
+    private static final class PlayerSlot extends Slot {
+        private final IntPredicate active;
+
+        PlayerSlot(Container inventory, int slot, int x, int y, IntPredicate active) {
+            super(inventory, slot, x, y);
+            this.active = active;
+        }
+
+        @Override
+        public boolean isActive() {
+            return this.active.test(this.index);
+        }
     }
 }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amberwithnooriginstillgivesatube",
+  "function": "projectnublar:amberwithnooriginstillgivesatube",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

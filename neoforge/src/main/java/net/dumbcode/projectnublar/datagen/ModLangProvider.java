@@ -9,6 +9,8 @@ import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
@@ -31,6 +33,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
+import net.dumbcode.projectnublar.sequencer.SequencerSounds;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.BlockItem;
@@ -50,8 +53,7 @@ public class ModLangProvider extends LanguageProvider {
     protected static final Map<String, String> REPLACE_LIST = ImmutableMap.of(
             "tnt", "TNT",
             "sus", "",
-            "incubator", "Incubator Base",
-            "sequencer", "Sequencer Base"
+            "incubator", "Incubator Base"
     );
 
     /**
@@ -119,11 +121,55 @@ public class ModLangProvider extends LanguageProvider {
         add("dna_state.projectnublar.identified", "Identified");
         add("dna_state.projectnublar.full", "Full");
         add("item.projectnublar.test_tube_unidentified", "Unidentified Test Tube");
-        add("container." + Constants.MODID + ".processor", "Fossil Processor");
+        var processor = BlockInit.PROCESSOR_MACHINE;
+        addItem(processor.partItems().get(ProcessorMachine.BASE), "Fossil Processor Base");
+        addItem(processor.partItems().get(ProcessorMachine.BODY), "Fossil Processor Body");
+        addItem(processor.partItems().get(ProcessorMachine.LID), "Fossil Processor Lid");
+        addItem(processor.partItems().get(ProcessorMachine.TANKS), "Fossil Processor Tanks");
+        addItem(processor.assembledItem(), "Fossil Processor (Assembled)");
+        addItem(processor.maxUpgradedItem(), "Fossil Processor (Max Upgraded)");
+        add("task.projectnublar.processor.extract", "Extract DNA");
+        add("gui.projectnublar.processor.water", "%smB / %smB");
+        add("gui.projectnublar.processor.chip.filter", "Insert a filter");
+        add("gui.projectnublar.processor.chip.water", "Add water");
+        add("gui.projectnublar.processor.chip.test_tube", "Insert a test tube");
+        add("gui.projectnublar.processor.chip.fossil", "Insert a fossil");
+        add("gui.projectnublar.processor.chip.processing", "Processing · %sm %ss");
+        add("gui.projectnublar.processor.chip.done", "Done");
+        add("gui.projectnublar.processor.label.filter", "Filter");
+        add("gui.projectnublar.processor.label.water", "Water");
+        add("gui.projectnublar.processor.label.test_tube", "Test tube");
+        add("gui.projectnublar.processor.label.fossil", "Fossil");
+        add("gui.projectnublar.processor.message.water", "+%s mB water");
+        add("gui.projectnublar.processor.message.tube", "Tube ready: %s %s%%");
+        add("gui.projectnublar.processor.message.tube_short", "Ready: %s %s%%");
+        add("gui.projectnublar.processor.tooltip.tank.empty", "Tank slot\nMore water");
+        add("gui.projectnublar.processor.tooltip.chip.empty", "Chip slot\nFaster runs");
+        add("gui.projectnublar.processor.tooltip.tank.installed", "%1$s\n%2$s buckets of water");
+        add("gui.projectnublar.processor.tooltip.chip.installed", "%1$s\n%2$s min per run");
         add("container." + Constants.MODID + ".sequencer", "Sequencer");
+        add("diet.projectnublar.carnivore", "Carnivore");
+        add("diet.projectnublar.herbivore", "Herbivore");
+        add("diet.projectnublar.omnivore", "Omnivore");
+        add("period.projectnublar.modern", "Modern");
+        add("period.projectnublar.cretaceous", "Cretaceous");
+        add("period.projectnublar.jurassic", "Jurassic");
         add("gui_tab." + Constants.MODID + ".sequence", "Sequence");
         add("gui_tab." + Constants.MODID + ".edit", "Edit");
         add("gui_tab." + Constants.MODID + ".synthesis", "Synthesis");
+        String sequencerGui = "gui." + Constants.MODID + ".sequencer.";
+        add(sequencerGui + "popup.drive", "Insert Hard Drive");
+        add(sequencerGui + "popup.sample", "Insert Genetic Material");
+        add(sequencerGui + "popup.leftover", "Collect Leftover Item");
+        add(sequencerGui + "slot.drive", "Drive");
+        add(sequencerGui + "slot.sample", "DNA in");
+        add(sequencerGui + "slot.leftover", "Leftover");
+        add(sequencerGui + "chip.drive", "Insert a drive");
+        add(sequencerGui + "chip.sample", "Insert a sample");
+        add(sequencerGui + "chip.leftover", "Collect the leftover item");
+        add(sequencerGui + "chip.sequencing", "Sequencing %s%%");
+        add(sequencerGui + "chip.done", "Done");
+        add(sequencerGui + "message.dna", "+%s%% %s DNA");
         add("item."+Constants.MODID+".test_tube2","%s Test Tube");
         add("button."+Constants.MODID+".regular","Regular");
         add("button."+Constants.MODID+".isolated","Isolated");
@@ -155,12 +201,10 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.INCUBATOR_ARM,
                 ItemInit.INCUBATOR_LID,
                 ItemInit.INCUBATOR_NEST,
-                ItemInit.SEQUENCER_COMPUTER,
-                ItemInit.SEQUENCER_DOOR,
-                ItemInit.SEQUENCER_SCREEN,
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addMachineFramework();
+        addSequencer();
         addBlock(PowerTestInit.CONSUMER, "Test Consumer");
     }
 
@@ -175,6 +219,11 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     protected void blockLang(DeferredSupplier<Block> entry) {
+        if (entry.get() == BlockInit.PROCESSOR_MACHINE.block().get()
+                || entry.get() == BlockInit.PROCESSOR_MACHINE.partBlock().get()) {
+            addBlock(entry, "Fossil Processor");
+            return;
+        }
         if (entry.get() == FossilBlocks.amber(FossilBase.STONE)) {
             addBlock(entry, "Amber Ore");
             return;
@@ -237,6 +286,23 @@ public class ModLangProvider extends LanguageProvider {
     }
 
     /**
+     * The Sequencer's framework texts: its four part items, its creative pair and its two task
+     * names. Its master and part blocks are named with the other blocks
+     * ({@code Sequencer}, {@code Sequencer Part}).
+     */
+    private void addSequencer() {
+        MachineRegistration<?> sequencer = BlockInit.SEQUENCER;
+        addItem(sequencer.partItems().get(SequencerMachine.BASE), "Sequencer Base");
+        addItem(sequencer.partItems().get(SequencerMachine.DOOR), "Sequencer Door");
+        addItem(sequencer.partItems().get(SequencerMachine.COMPUTER), "Sequencer Computer");
+        addItem(sequencer.partItems().get(SequencerMachine.MONITOR), "Sequencer Monitor");
+        addItem(sequencer.assembledItem(), "Sequencer (Assembled)");
+        addItem(sequencer.maxUpgradedItem(), "Sequencer (Max Upgraded)");
+        add(SequencerMachine.SEQUENCE_TASK_KEY, "Sequence");
+        add(SequencerMachine.SYNTHESIS_TASK_KEY, "Synthesis");
+    }
+
+    /**
      * The shared machine framework's texts: the "add the part first" message, the names of the
      * GameTest-only test machine's blocks and part items, the netherite tank upgrade's name, the
      * seven machine issues, the machine screen texts (status bar, progress label), the hover box
@@ -295,5 +361,15 @@ public class ModLangProvider extends LanguageProvider {
         add(GeneratorSounds.subtitleKey(GeneratorSounds.IGNITE_ID), "Generator ignites");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.RUN_ID), "Generator runs");
         add(GeneratorSounds.subtitleKey(GeneratorSounds.FUEL_OUT_ID), "Generator runs out of fuel");
+        add("subtitles.projectnublar.block.processor.start", "Fossil Processor starts");
+        add("subtitles.projectnublar.block.processor.run", "Fossil Processor runs");
+        add("subtitles.projectnublar.block.processor.finished", "Fossil Processor finishes");
+        add("subtitles.projectnublar.block.processor.power_down", "Fossil Processor powers down");
+        add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
+        add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
+        add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");
+        add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
+        add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
+        add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");
     }
 }

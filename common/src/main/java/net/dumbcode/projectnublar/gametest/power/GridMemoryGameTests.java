@@ -11,6 +11,7 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.regio
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.work;
 
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -18,7 +19,6 @@ import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.HeldState;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
-import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.WorkWatch;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -45,13 +45,11 @@ import net.minecraft.world.level.block.Blocks;
  * them go, each test in a region of its own. They read an away chunk only through {@code
  * getChunkNow} and the block entity objects they kept, so no read loads it again.
  *
- * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 400 for {@code
- * memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded} (the chunks load, then about 10 + 200
- * + 50 ticks); 360 for {@code anoffgeneratorburnsnothingwhileitschunkisaway} (the chunk loads,
- * unloads and loads again, and 200 ticks away); 260 for {@code
- * amachinestopsfivesecondsafteritsgeneratorchunkunloads} (about 10 + 104 ticks), {@code
- * aloadedchunkjoinsitsnetworkinonebatch} (about 20 ticks, then up to one heartbeat of 60) and
- * {@code ageneratorwhosechunkdoesnottickcountsasaway} (about 10 + 100 ticks); 140 for {@code
+ * <p>The members, machine, batch-join and non-ticking tests allow 1200 ticks overall. In a full
+ * suite the server can spend hundreds of ticks scheduling the initial chunks and processing later
+ * ticket changes. Each test starts its gameplay checks when the relevant transition occurs. The
+ * limit is 360 for {@code anoffgeneratorburnsnothingwhileitschunkisaway} (the chunk loads, unloads
+ * and loads again, and 200 ticks away); 140 for {@code
  * aswitchonorarestartburnsnofuelforthetimebefore} (3 + 1 + 100 + 2 ticks); 100 for {@code
  * anetworkwithnogeneratorandnoopenendgoesdark}; 80 for {@code
  * aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 + 40 + 2 ticks).
@@ -133,7 +131,7 @@ public final class GridMemoryGameTests {
         HeldState[] held = new HeldState[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(run::assertReadyForPlacement)
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -182,48 +180,46 @@ public final class GridMemoryGameTests {
 
     /**
      * A working Test Machine with a full buffer on the run of a generator whose chunk the test lets
-     * go works for {@code power.unpowered_run_ticks} (100) more ticks, within 2, after the chunk is
-     * not loaded; then it shows "No power" and still holds charge.
+     * go works for {@code power.unpowered_run_ticks} (100) more ticks, within 2, after the
+     * generator stops ticking; then it shows "No power" and still holds charge.
      */
     public static void aMachineStopsFiveSecondsAfterItsGeneratorChunkUnloads(
             GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, MACHINE_REGION, UNLOADED_CHUNKS_APART);
+        GeneratorBlockEntity[] generator = new GeneratorBlockEntity[1];
         TestMachineBlockEntity[] machine = new TestMachineBlockEntity[1];
-        WorkWatch[] watch = new WorkWatch[1];
-        long[] awayAt = new long[1];
+        long[] workAtLastGeneratorTick = new long[1];
         int limit = NublarConfig.unpoweredRunTicks();
         helper.onEachTick(() -> {
-            if (watch[0] != null) {
-                watch[0].note(helper.getTick());
+            // The generator can stop ticking before getChunkNow reports an unloaded chunk.
+            if (machine[0] != null && generator[0].lastTickGameTime() == run.level.getGameTime()) {
+                workAtLastGeneratorTick[0] = work(machine[0]);
             }
         });
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(run::assertReadyForPlacement)
                 .thenExecute(() -> {
                     run.placeRun();
-                    fillBuffer(run.placeGenerator());
+                    generator[0] = run.placeGenerator();
+                    fillBuffer(generator[0]);
                     machine[0] = run.placeMachine();
                     machine[0].setItem(
                             TestMachine.SLOT_INPUT,
                             new ItemStack(Items.COBBLESTONE, MACHINE_COBBLESTONE));
-                    watch[0] = new WorkWatch(machine[0]);
                 })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                watch[0].lastAdvanceAt >= 0L && machine[0].isPowered(),
+                                workAtLastGeneratorTick[0] > 0 && machine[0].isPowered(),
                                 "the machine on the run does not work yet"))
                 .thenExecute(() -> run.setAwayForced(false))
                 .thenWaitUntil(run::assertAwayNotLoaded)
-                .thenExecute(() -> {
-                    awayAt[0] = helper.getTick();
-                })
                 .thenExecuteAfter(
                         limit + 2 * FIVE_SECONDS_TOLERANCE_TICKS,
                         () -> {
                             helper.assertValueInBetween(
                                     (long) limit - FIVE_SECONDS_TOLERANCE_TICKS,
-                                    watch[0].lastAdvanceAt - awayAt[0],
+                                    work(machine[0]) - workAtLastGeneratorTick[0],
                                     (long) limit + FIVE_SECONDS_TOLERANCE_TICKS,
                                     "ticks that the machine worked after its generator's chunk"
                                             + " went away");
@@ -283,9 +279,9 @@ public final class GridMemoryGameTests {
      * generator's chunk the test lets go. Then a fourth consumer is placed on the loaded side, so
      * the network is built again: it is open, has no generator, holds its last state and is still
      * powered; the old consumers stay powered, and the new one is not told. When the generator's
-     * chunk loads again, the run's open end finds it (at the latest at the network's heartbeat),
-     * and in the tick the generator joins, every conduit of its chunk is on the run's network too;
-     * no later pass changes it, and all four consumers are powered.
+     * chunk loads again, the run's open end finds it within one heartbeat of its first tick, and in
+     * the tick the generator joins, every conduit of its chunk is on the run's network too; no
+     * later pass changes it, and all four consumers are powered.
      */
     public static void aLoadedChunkJoinsItsNetworkInOneBatch(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, JOIN_REGION, UNLOADED_CHUNKS_APART);
@@ -297,7 +293,7 @@ public final class GridMemoryGameTests {
         int[] joinedVersion = new int[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(run::assertReadyForPlacement)
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();
@@ -317,6 +313,19 @@ public final class GridMemoryGameTests {
                             assertBuiltAgainWhileAway(helper, run, first[0], consumers[CONSUMERS]);
                             run.setAwayForced(true);
                         })
+                .thenWaitUntil(() -> {
+                    // A chunk can join before its generator starts ticking again.
+                    if (manager.networkOf(run.generatorPos) == null) {
+                        assertTickedNow(helper, run);
+                        helper.runAfterDelay(
+                                PowerNetworkManager.HEARTBEAT_TICKS,
+                                () ->
+                                        helper.assertTrue(
+                                                manager.networkOf(run.generatorPos) != null,
+                                                "the generator did not join within one heartbeat"
+                                                        + " of its first tick after reload"));
+                    }
+                })
                 .thenWaitUntil(() -> {
                     joined[0] = assertGeneratorOnANetwork(helper, manager, run);
                 })
@@ -414,7 +423,7 @@ public final class GridMemoryGameTests {
         HeldState[] held = new HeldState[1];
 
         helper.startSequence()
-                .thenWaitUntil(run::assertAllLoaded)
+                .thenWaitUntil(run::assertReadyForPlacement)
                 .thenExecute(() -> {
                     run.placeRun();
                     generator[0] = run.placeGenerator();

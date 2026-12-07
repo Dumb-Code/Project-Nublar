@@ -4,8 +4,13 @@ import dev.architectury.registry.registries.DeferredRegister;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.gametest.machine.GeneratorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
+import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -86,10 +91,195 @@ public final class GameTestInit {
                 () -> DinosaurSaveGameTests::starvedDinosaurStaysDeadAfterSaveAndLoad);
         TEST_FUNCTIONS.register("needtimesandcountssurvivesaveandload",
                 () -> DinosaurSaveGameTests::needTimesAndCountsSurviveSaveAndLoad);
+        // The Sequencer on the machine framework (F1.4); the first two moved from MachineGameTests.
         TEST_FUNCTIONS.register("sequencersynthstartswithgeneratoroncore",
-                () -> MachineGameTests::sequencerSynthStartsWithGeneratorOnCore);
+                () -> SequencerGameTests::sequencerSynthStartsWithGeneratorOnCore);
         TEST_FUNCTIONS.register("sequencercorereceivesenergy",
-                () -> MachineGameTests::sequencerCoreReceivesEnergy);
+                () -> SequencerGameTests::sequencerCoreReceivesEnergy);
+        TEST_FUNCTIONS.register("asurvivalplayerbuildsitinthevideoorder",
+                () -> SequencerGameTests::aSurvivalPlayerBuildsItInTheVideoOrder);
+        TEST_FUNCTIONS.register("themonitorisrefusedbeforethecomputer",
+                () -> SequencerGameTests::theMonitorIsRefusedBeforeTheComputer);
+        TEST_FUNCTIONS.register("abrokensequencerdropseveryitemanditsparts",
+                () -> SequencerGameTests::aBrokenSequencerDropsEveryItemAndItsParts);
+        TEST_FUNCTIONS.register("ahalfbuiltsequencerrefusesitemsandenergy",
+                () -> SequencerGameTests::aHalfBuiltSequencerRefusesItemsAndEnergy);
+        TEST_FUNCTIONS.register("theupdatetagroundtrips",
+                () -> SequencerGameTests::theUpdateTagRoundTrips);
+        TEST_FUNCTIONS.register("thecreativeitemplacesafullsequencer",
+                () -> SequencerGameTests::theCreativeItemPlacesAFullSequencer);
+        TEST_FUNCTIONS.register("ageneratoronanycellfillsthesequencer",
+                () -> SequencerGameTests::aGeneratorOnAnyCellFillsTheSequencer);
+        TEST_FUNCTIONS.register("synthesisdrawsitsenergyforreal",
+                () -> SequencerGameTests::synthesisDrawsItsEnergyForReal);
+        TEST_FUNCTIONS.register("sequencingandsynthesistogetherdrawthesum",
+                () -> SequencerGameTests::sequencingAndSynthesisTogetherDrawTheSum);
+        TEST_FUNCTIONS.register("amenuslotaftertheinventorytakesnoshiftclick",
+                () -> SequencerGameTests::aMenuSlotAfterTheInventoryTakesNoShiftClick);
+        TEST_FUNCTIONS.register("adnatubeneverreachestheemptytubeslot",
+                () -> SequencerGameTests::aDnaTubeNeverReachesTheEmptyTubeSlot);
+        TEST_FUNCTIONS.register("synthesisneverusesadnatube",
+                () -> SequencerGameTests::synthesisNeverUsesADnaTube);
+        TEST_FUNCTIONS.register("thechipsetsthesynthesistime",
+                () -> SequencerGameTests::theChipSetsTheSynthesisTime);
+        TEST_FUNCTIONS.register("beginwithaninputmissingrestartssynthesis",
+                () -> SequencerGameTests::beginWithAnInputMissingRestartsSynthesis);
+        TEST_FUNCTIONS.register("anoldsequencerremovesitselfwithnodrop",
+                () -> SequencerGameTests::anOldSequencerRemovesItselfWithNoDrop);
+        TEST_FUNCTIONS.register("thebasehookbeforethecellcheckchangesnothing",
+                () -> SequencerGameTests::theBaseHookBeforeTheCellCheckChangesNothing);
+        // The Sequencer's looks (F1.4 Task 7).
+        TEST_FUNCTIONS.register("apoweredsequencerisnotdarkandanunpoweredoneis",
+                () -> SequencerLookGameTests::aPoweredSequencerIsNotDarkAndAnUnpoweredOneIs);
+        TEST_FUNCTIONS.register("thepartsgooninorder",
+                () -> ProcessorGameTests::thePartsGoOnInOrder);
+        TEST_FUNCTIONS.register("apartoutoforderisrefused",
+                () -> ProcessorGameTests::aPartOutOfOrderIsRefused);
+        TEST_FUNCTIONS.register("arunmakesonetube",
+                () -> ProcessorGameTests::aRunMakesOneTube);
+        TEST_FUNCTIONS.register("eachprocessorstateplaysitsownsoundevent",
+                () -> ProcessorGameTests::eachProcessorStatePlaysItsOwnSoundEvent);
+        TEST_FUNCTIONS.register("theprocessorprocessesamber",
+                () -> ProcessorGameTests::theProcessorProcessesAmber);
+        TEST_FUNCTIONS.register("processorambertubehidesitsspecies",
+                () -> ProcessorGameTests::anAmberTubeHidesItsSpecies);
+        TEST_FUNCTIONS.register("amberwithnooriginstillgivesatube",
+                () -> ProcessorGameTests::amberWithNoOriginStillGivesATube);
+        TEST_FUNCTIONS.register("originlessamberrollsbothspeciesandyield",
+                () -> ProcessorGameTests::originlessAmberRollsBothSpeciesAndYield);
+        TEST_FUNCTIONS.register("theinputslottakesamber",
+                () -> ProcessorGameTests::theInputSlotTakesAmber);
+        TEST_FUNCTIONS.register("thetubekeepsthefossilsbiomegroupandsource",
+                () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
+        TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",
+                () -> ProcessorGameTests::theTubeSlotTakesOnlyAPlainTestTube);
+        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives34point5percent",
+                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
+        TEST_FUNCTIONS.register("apristineskullgives51point75percent",
+                () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("thefiltertakesitsdurabilityfromtheconfig",
+                () -> ProcessorGameTests::theFilterTakesItsDurabilityFromTheConfig);
+        TEST_FUNCTIONS.register("afilteroveritsconfigdurabilitybreaksafteronerun",
+                () -> ProcessorGameTests::aFilterOverItsConfigDurabilityBreaksAfterOneRun);
+        TEST_FUNCTIONS.register("thelastrunofafilterbreaksit",
+                () -> ProcessorGameTests::theLastRunOfAFilterBreaksIt);
+        TEST_FUNCTIONS.register("thedevfilterneverwears",
+                () -> ProcessorGameTests::theDevFilterNeverWears);
+        TEST_FUNCTIONS.register("eachchiptiersetstheruntime",
+                () -> ProcessorGameTests::eachChipTierSetsTheRunTime);
+        TEST_FUNCTIONS.register("eachtanktiersetsthecapacity",
+                () -> ProcessorGameTests::eachTankTierSetsTheCapacity);
+        TEST_FUNCTIONS.register("thetankslotrefusesanetheritetank",
+                () -> ProcessorGameTests::theTankSlotRefusesANetheriteTank);
+        TEST_FUNCTIONS.register("anupgradeinitsslotequalsarightclick",
+                () -> ProcessorGameTests::anUpgradeInItsSlotEqualsARightClick);
+        TEST_FUNCTIONS.register("waternevergoesbelowzero",
+                () -> ProcessorGameTests::waterNeverGoesBelowZero);
+        TEST_FUNCTIONS.register("apoweredprocessorisnotdarkandanunpoweredoneis",
+                () -> ProcessorGameTests::aPoweredProcessorIsNotDarkAndAnUnpoweredOneIs);
+        TEST_FUNCTIONS.register("theprocessordrawspoweronlywhileitruns",
+                () -> ProcessorGameTests::theProcessorDrawsPowerOnlyWhileItRuns);
+        TEST_FUNCTIONS.register("nopowerpausestherunandkeepsitsprogress",
+                () -> ProcessorGameTests::noPowerPausesTheRunAndKeepsItsProgress);
+        TEST_FUNCTIONS.register("nofilterraiseswrongfilter",
+                () -> ProcessorGameTests::noFilterRaisesWrongFilter);
+        TEST_FUNCTIONS.register("amissingfossilwaterortuberaisesnoinput",
+                () -> ProcessorGameTests::aMissingFossilWaterOrTubeRaisesNoInput);
+        TEST_FUNCTIONS.register("awaterbucketfillsthetankandcomesbackempty",
+                () -> ProcessorGameTests::aWaterBucketFillsTheTankAndComesBackEmpty);
+        TEST_FUNCTIONS.register("abucketthatdoesnotfitwaits",
+                () -> ProcessorGameTests::aBucketThatDoesNotFitWaits);
+        TEST_FUNCTIONS.register("themenusyncswaterandtime",
+                () -> ProcessorGameTests::theMenuSyncsWaterAndTime);
+        TEST_FUNCTIONS.register("thetankandtheprogresssurvivesaveandload",
+                () -> ProcessorGameTests::theTankAndTheProgressSurviveSaveAndLoad);
+        TEST_FUNCTIONS.register("theprocessorupdatetagroundtrips",
+                () -> ProcessorGameTests::theProcessorUpdateTagRoundTrips);
+        TEST_FUNCTIONS.register("anidleprocessorstaysonitsrendererandsendsnothing",
+                () -> ProcessorGameTests::anIdleProcessorStaysOnItsRendererAndSendsNothing);
+        TEST_FUNCTIONS.register("ageneratoronanycellfillstheprocessor",
+                () -> ProcessorGameTests::aGeneratorOnAnyCellFillsTheProcessor);
+        TEST_FUNCTIONS.register("ahopperchainrunstenrunswithnoplayer",
+                () -> ProcessorAutomationGameTests::aHopperChainRunsTenRunsWithNoPlayer);
+        TEST_FUNCTIONS.register("ahopperfeedsafilterandawaterbucket",
+                () -> ProcessorAutomationGameTests::aHopperFeedsAFilterAndAWaterBucket);
+        TEST_FUNCTIONS.register("bucketwatertransfersonlyonthenexttick",
+                () -> ProcessorAutomationGameTests::bucketWaterTransfersOnlyOnTheNextTick);
+        TEST_FUNCTIONS.register("awaitingwaterbucketdoesnotleave",
+                () -> ProcessorAutomationGameTests::aWaitingWaterBucketDoesNotLeave);
+        TEST_FUNCTIONS.register("ahoppercannottakethefossilortheemptytube",
+                () -> ProcessorAutomationGameTests::aHopperCannotTakeTheFossilOrTheEmptyTube);
+        TEST_FUNCTIONS.register("ahoppercannotfeedanupgradeslot",
+                () -> ProcessorAutomationGameTests::aHopperCannotFeedAnUpgradeSlot);
+        TEST_FUNCTIONS.register("waterentersthroughanycell",
+                () -> ProcessorAutomationGameTests::waterEntersThroughAnyCell);
+        TEST_FUNCTIONS.register("onlywaterenters",
+                () -> ProcessorAutomationGameTests::onlyWaterEnters);
+        TEST_FUNCTIONS.register("anunfinishedprocessortakesnothing",
+                () -> ProcessorAutomationGameTests::anUnfinishedProcessorTakesNothing);
+        TEST_FUNCTIONS.register("thecreativeitemplacesafullprocessor",
+                () -> ProcessorAutomationGameTests::theCreativeItemPlacesAFullProcessor);
+        TEST_FUNCTIONS.register("themaxupgradeditemhasadiamondtankachipandfullwater",
+                () -> ProcessorAutomationGameTests::theMaxUpgradedItemHasADiamondTankAChipAndFullWater);
+        TEST_FUNCTIONS.register("rigfillstheprocessor",
+                () -> ProcessorAutomationGameTests::rigFillsTheProcessor);
+        TEST_FUNCTIONS.register("arunaddsonebyproduct",
+                () -> ProcessorOutputGameTests::aRunAddsOneByproduct);
+        TEST_FUNCTIONS.register("byproductsstackinthegrid",
+                () -> ProcessorOutputGameTests::byproductsStackInTheGrid);
+        TEST_FUNCTIONS.register("afullgridstopstherun",
+                () -> ProcessorOutputGameTests::aFullGridStopsTheRun);
+        TEST_FUNCTIONS.register("noroomforabyproductstopstherun",
+                () -> ProcessorOutputGameTests::noRoomForAByproductStopsTheRun);
+        TEST_FUNCTIONS.register("astackabletubestillneedsroomforeverybyproduct",
+                () -> ProcessorOutputGameTests::aStackableTubeStillNeedsRoomForEveryByproduct);
+        TEST_FUNCTIONS.register("azeroweightbyproductneedsnoroom",
+                () -> ProcessorOutputGameTests::aZeroWeightByproductNeedsNoRoom);
+        TEST_FUNCTIONS.register("eachbyproductindexproducesitsitem",
+                () -> ProcessorOutputGameTests::eachByproductIndexProducesItsItem);
+        TEST_FUNCTIONS.register("takinganitemoutstartstherunagain",
+                () -> ProcessorOutputGameTests::takingAnItemOutStartsTheRunAgain);
+        TEST_FUNCTIONS.register("breakinganypartdropseveryslotonceandtheparts",
+                () -> ProcessorOutputGameTests::breakingAnyPartDropsEverySlotOnceAndTheParts);
+        // The Sequencer's sequencing run (F1.4 Task 4).
+        TEST_FUNCTIONS.register("atubeaddsitspercentandtheemptytubecomesback",
+                () -> SequencingGameTests::aTubeAddsItsPercentAndTheEmptyTubeComesBack);
+        TEST_FUNCTIONS.register("asyringeaddsitspercentandtheemptysyringecomesback",
+                () -> SequencingGameTests::aSyringeAddsItsPercentAndTheEmptySyringeComesBack);
+        TEST_FUNCTIONS.register("asecondtubeaddsandneverresets",
+                () -> SequencingGameTests::aSecondTubeAddsAndNeverResets);
+        TEST_FUNCTIONS.register("twoparrotcoloursgivetwoentries",
+                () -> SequencingGameTests::twoParrotColoursGiveTwoEntries);
+        TEST_FUNCTIONS.register("adesertfossiltubechangesthebiomeshare",
+                () -> SequencingGameTests::aDesertFossilTubeChangesTheBiomeShare);
+        TEST_FUNCTIONS.register("anambertubeaddstoitsspeciesandtheentrynamesit",
+                () -> SequencingGameTests::anAmberTubeAddsToItsSpeciesAndTheEntryNamesIt);
+        TEST_FUNCTIONS.register("aharddrivetakestensecondsandanssdfive",
+                () -> SequencingGameTests::aHardDriveTakesTenSecondsAndAnSsdFive);
+        TEST_FUNCTIONS.register("themeterfallsonlywhileasampleruns",
+                () -> SequencingGameTests::theMeterFallsOnlyWhileASampleRuns);
+        TEST_FUNCTIONS.register("thedevssddrawslikeanssdandtakestenticks",
+                () -> SequencingGameTests::theDevSsdDrawsLikeAnSsdAndTakesTenTicks);
+        TEST_FUNCTIONS.register("withnopowerthesamplepausesandkeepsitsprogress",
+                () -> SequencingGameTests::withNoPowerTheSamplePausesAndKeepsItsProgress);
+        TEST_FUNCTIONS.register("afullleftoverslotholdstherunatitsend",
+                () -> SequencingHoldGameTests::aFullLeftoverSlotHoldsTheRunAtItsEnd);
+        TEST_FUNCTIONS.register("anotheritemintheleftoverslotholdstherun",
+                () -> SequencingHoldGameTests::anotherItemInTheLeftoverSlotHoldsTheRun);
+        TEST_FUNCTIONS.register("ahopperthattakestheleftoverletstherunend",
+                () -> SequencingHoldGameTests::aHopperThatTakesTheLeftoverLetsTheRunEnd);
+        TEST_FUNCTIONS.register("ahopperthatrefillstheleftoverslotneverlosesanitem",
+                () -> SequencingHoldGameTests::aHopperThatRefillsTheLeftoverSlotNeverLosesAnItem);
+        TEST_FUNCTIONS.register("therunsurvivesasaveandload",
+                () -> SequencingHoldGameTests::theRunSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("aswappeddrivestartstherunagain",
+                () -> SequencingGameTests::aSwappedDriveStartsTheRunAgain);
+        TEST_FUNCTIONS.register("nodriveornosampleraisesnoinput",
+                () -> SequencingGameTests::noDriveOrNoSampleRaisesNoInput);
+        TEST_FUNCTIONS.register("thedriveslotholdsonedrive",
+                () -> SequencingGameTests::theDriveSlotHoldsOneDrive);
+        TEST_FUNCTIONS.register("onlyatubeorsyringewithdnaisasample",
+                () -> SequencingGameTests::onlyATubeOrSyringeWithDnaIsASample);
         TEST_FUNCTIONS.register("machinechainsmoke",
                 () -> MachineGameTests::machineChainSmoke);
         TEST_FUNCTIONS.register("generatoronpartfillseachmachine",
@@ -136,6 +326,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aFossilNamesQualitySpeciesAndPiece);
         TEST_FUNCTIONS.register("serverpublishessixfossilspecies",
                 () -> FossilGameTests::serverPublishesSixFossilSpecies);
+        TEST_FUNCTIONS.register("theserverholdsacardforashippedfile",
+                () -> AnimalCardGameTests::theServerHoldsACardForAShippedFile);
         TEST_FUNCTIONS.register("fossiloreamountmatchesthetarget",
                 () -> FossilGameTests::fossilOreAmountMatchesTheTarget);
         TEST_FUNCTIONS.register("nofossiloreinanunlistedbiome",
@@ -372,6 +564,49 @@ public final class GameTestInit {
                 () -> GeneratorGameTests::anEmptyGeneratorPuffsNoSmoke);
         TEST_FUNCTIONS.register("eachgeneratorstateplaysitsownsoundevent",
                 () -> GeneratorGameTests::eachGeneratorStatePlaysItsOwnSoundEvent);
+        // The "screen open" flag and the Sequencer's door (F1.4 Task 5).
+        TEST_FUNCTIONS.register("anopenmenusetstheflagandasecondplayerkeepsit",
+                () -> MachineScreenFlagGameTests::anOpenMenuSetsTheFlagAndASecondPlayerKeepsIt);
+        TEST_FUNCTIONS.register("theflagclearswhenthelastplayerleaves",
+                () -> MachineScreenFlagGameTests::theFlagClearsWhenTheLastPlayerLeaves);
+        TEST_FUNCTIONS.register("aremovedplayerclosestheflag",
+                () -> MachineScreenFlagGameTests::aRemovedPlayerClosesTheFlag);
+        TEST_FUNCTIONS.register("theflagsendsonesyncperchange",
+                () -> MachineScreenFlagGameTests::theFlagSendsOneSyncPerChange);
+        TEST_FUNCTIONS.register("areloadedmachinehasaclosedscreen",
+                () -> MachineScreenFlagGameTests::aReloadedMachineHasAClosedScreen);
+        TEST_FUNCTIONS.register("thedoorisopententicksafteraplayeropensthescreen",
+                () -> SequencerDoorGameTests::theDoorIsOpenTenTicksAfterAPlayerOpensTheScreen);
+        TEST_FUNCTIONS.register("acloseinthemiddlestartsfromthecurrentangle",
+                () -> SequencerDoorGameTests::aCloseInTheMiddleStartsFromTheCurrentAngle);
+        TEST_FUNCTIONS.register("anopensequencerisanimatedandanidleclosedoneisnot",
+                () -> SequencerDoorGameTests::anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot);
+        TEST_FUNCTIONS.register("aflipsendsitssyncatonce",
+                () -> MachineScreenFlagGameTests::aFlipSendsItsSyncAtOnce);
+        // The Sequencer's dye colour (F1.4 Task 8).
+        TEST_FUNCTIONS.register("adyesetsthecolourandusesonedye",
+                () -> SequencerDyeGameTests::aDyeSetsTheColourAndUsesOneDye);
+        TEST_FUNCTIONS.register("thesamecolourusesnothing",
+                () -> SequencerDyeGameTests::theSameColourUsesNothing);
+        TEST_FUNCTIONS.register("acreativeplayerkeepsthedye",
+                () -> SequencerDyeGameTests::aCreativePlayerKeepsTheDye);
+        TEST_FUNCTIONS.register("thecoloursurvivesasaveandload",
+                () -> SequencerDyeGameTests::theColourSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("thecolourisintheupdatetag",
+                () -> SequencerDyeGameTests::theColourIsInTheUpdateTag);
+        TEST_FUNCTIONS.register("ahalfbuiltsequencertakesnodye",
+                () -> SequencerDyeGameTests::aHalfBuiltSequencerTakesNoDye);
+        TEST_FUNCTIONS.register("alockedsequencertakesnodye",
+                () -> SequencerDyeGameTests::aLockedSequencerTakesNoDye);
+        TEST_FUNCTIONS.register("anadventureplayertakesnodye",
+                () -> SequencerDyeGameTests::anAdventurePlayerTakesNoDye);
+        // The Sequencer's sound events (F1.4 Task 10).
+        TEST_FUNCTIONS.register("eachsequencerstateplaysitsownevent",
+                () -> SequencerSoundGameTests::eachSequencerStatePlaysItsOwnEvent);
+        TEST_FUNCTIONS.register("aheldrunplaysthefinishedsoundonlywhenitends",
+                () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
+        TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
+                () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
     }
 
     private GameTestInit() {

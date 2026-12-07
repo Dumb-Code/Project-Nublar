@@ -14,8 +14,11 @@
  * {@code WorldNineSlice}), which the status display key ({@code MachineKeys}) switches.
  * <p>For a machine moving onto the framework, extend {@link MachineScreen} for its menu and
  * supply the machine-specific layout and content. Extend {@link MachineRenderer} and give it a
- * {@link MachineLook} with the GeckoLib model, normal texture and optional dark texture.
- * Supply the block model for the non-{@code ANIMATED} state, with
+ * {@link MachineLook} with the GeckoLib model, normal texture, optional dark texture and
+ * optional glow mask. The renderer draws the mask as a full-bright layer on an assembled,
+ * powered machine outside the dark state. Override {@code glowBrightness()} to vary its
+ * brightness, as the Processor does during work.
+ * For a machine with a static look, supply the block model for the non-{@code ANIMATED} state, with
  * {@code "ambientocclusion": false} and the default face shade, so the game lights it as the
  * renderer lights the GeckoLib model ({@code BlockFaceLighting}), and use the model's visible
  * bounds for the render box. Register

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar;
 
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
 import net.dumbcode.projectnublar.datagen.GeneDataProvider;
 import net.dumbcode.projectnublar.datagen.ModFossilOverlayProvider;
 import net.dumbcode.projectnublar.datagen.ModGameTestProvider;
@@ -12,6 +13,7 @@ import net.dumbcode.projectnublar.datagen.ModRecipeProvider;
 import net.dumbcode.projectnublar.datagen.ModSoundProvider;
 import net.dumbcode.projectnublar.datagen.ModTagProvider;
 import net.dumbcode.projectnublar.datagen.ModWorldGenProvider;
+import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
@@ -53,6 +55,8 @@ public class ProjectNublarNeoForge {
      */
     public ProjectNublarNeoForge(IEventBus modBus, ModContainer container) {
         ProjectNublar.init();
+        GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
+                () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
@@ -94,6 +98,7 @@ public class ProjectNublarNeoForge {
         event.createProvider(ModFossilOverlayProvider::new);
         event.createProvider(ModLangProvider::new);
         event.createProvider(GeneDataProvider::new);
+        event.createProvider(AnimalCardProvider::new);
         event.createProvider(ModGameTestProvider::new);
     }
 }

@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.client.widget;
 
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.CommonClientClass;
-import net.dumbcode.projectnublar.client.screen.SequencerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -15,7 +14,7 @@ public class GeneButton extends AbstractWidget {
     int baseColor;
     public Genes.Gene type;
     boolean selected = false;
-    SequencerScreen parent;
+    GeneEditHost parent;
     private static final int CHROMOSOME_COLOUR_MIN_R = 0x27;
     private static final int CHROMOSOME_COLOUR_R_RANGE = 0x4D - 0x27;
     private static final int CHROMOSOME_COLOUR_MIN_G = 0x55;
@@ -24,7 +23,7 @@ public class GeneButton extends AbstractWidget {
     private static final int CHROMOSOME_COLOUR_B_RANGE = 0xB1 - 0x7A;
     float randomDist = Minecraft.getInstance().level.getRandom().nextFloat();
 
-    public GeneButton(SequencerScreen parent, int pX, int pY, Genes.Gene type) {
+    public GeneButton(GeneEditHost parent, int pX, int pY, Genes.Gene type) {
         super(pX, pY, 16, 5, Component.empty());
         this.type = type;
         this.parent = parent;
@@ -41,17 +40,16 @@ public class GeneButton extends AbstractWidget {
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
         selected = !selected;
-        parent.geneButtons.stream().filter(button->button!=this).forEach(button-> button.setSelected(false));
-        parent.selectedGene = selected ? type : null;
+        parent.geneButtons().stream().filter(button->button!=this).forEach(button-> button.setSelected(false));
+        parent.selectGene(selected ? type : null);
         if(selected) {
-            parent.dinoData.addGeneValue(type, 0);
-            parent.removeWidget((AbstractWidget)parent.slider);
-            parent.slider = CommonClientClass.getGeneWidget(type).apply(parent,parent.dinoData);
-            parent.slider.setGene(type,parent.dinoData);
-            parent.addRenderableWidget((AbstractWidget)parent.slider);
+            parent.dinoData().addGeneValue(type, 0);
+            GeneHolder control = CommonClientClass.getGeneWidget(type).apply(parent, parent.dinoData());
+            control.setGene(type, parent.dinoData());
+            parent.replaceGeneControl(control);
         }
-        ((AbstractWidget)parent.slider).active = selected;
-        ((AbstractWidget)parent.slider).visible = selected;
+        ((AbstractWidget)parent.geneControl()).active = selected;
+        ((AbstractWidget)parent.geneControl()).visible = selected;
     }
 
     @Override

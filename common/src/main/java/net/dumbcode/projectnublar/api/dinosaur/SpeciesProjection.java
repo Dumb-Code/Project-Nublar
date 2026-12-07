@@ -17,22 +17,26 @@ import net.minecraft.resources.Identifier;
  * @param entityType       the id of the species' entity type
  * @param baseHeightBlocks {@code growth.base_height_blocks} of the species record: the adult body
  *                         height, in blocks
+ * @param period           {@code fossil.period} of the species record: the geological period
+ *                         word, such as {@code cretaceous}, that the Sequencer's info card shows
  */
-public record SpeciesProjection(Identifier entityType, float baseHeightBlocks) {
+public record SpeciesProjection(Identifier entityType, float baseHeightBlocks, String period) {
 
-    /** The entity type id, then the height as a 4-byte float. */
+    /** The entity type id, the height as a 4-byte float, then the period as a UTF-8 string. */
     public static final StreamCodec<ByteBuf, SpeciesProjection> STREAM_CODEC =
             StreamCodec.composite(
                     Identifier.STREAM_CODEC, SpeciesProjection::entityType,
                     ByteBufCodecs.FLOAT, SpeciesProjection::baseHeightBlocks,
+                    ByteBufCodecs.STRING_UTF8, SpeciesProjection::period,
                     SpeciesProjection::new);
 
     /**
-     * Checks the entity type id.
+     * Checks the entity type id and the period.
      *
-     * @throws NullPointerException if {@code entityType} is null
+     * @throws NullPointerException if {@code entityType} or {@code period} is null
      */
     public SpeciesProjection {
         Objects.requireNonNull(entityType, "entityType");
+        Objects.requireNonNull(period, "period");
     }
 }
