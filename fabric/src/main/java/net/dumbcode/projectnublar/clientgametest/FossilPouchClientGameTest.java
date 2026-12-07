@@ -8,15 +8,13 @@ import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.screen.FossilPouchScreen;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.item.pouch.FossilPouchItem;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
-import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -404,20 +402,7 @@ public final class FossilPouchClientGameTest implements FabricClientGameTest {
     }
 
     private static ProcessorBlockEntity placeProcessor(ServerLevel level) {
-        MultiEntityBlock machine = (MultiEntityBlock) BlockInit.PROCESSOR.get();
-        BlockState state = machine.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        AABB footprint = machine.getFootprint(PROCESSOR, state);
-        for (int row = 0; row < footprint.getYsize(); row++) {
-            for (int column = 0; column < footprint.getXsize(); column++) {
-                for (int depth = 0; depth < footprint.getZsize(); depth++) {
-                    BlockPos pos = PROCESSOR.above(row).relative(Direction.WEST, column)
-                            .relative(Direction.SOUTH, depth);
-                    level.setBlockAndUpdate(pos, state.setValue(MultiBlock.ROWS, row)
-                            .setValue(MultiBlock.COLUMNS, column)
-                            .setValue(MultiBlock.DEPTH, depth));
-                }
-            }
-        }
+        ProcessorFixtures.place(level, PROCESSOR);
         require(level.getBlockEntity(PROCESSOR) instanceof ProcessorBlockEntity,
                 "No Processor at " + PROCESSOR);
         ProcessorBlockEntity processor = (ProcessorBlockEntity) level.getBlockEntity(PROCESSOR);

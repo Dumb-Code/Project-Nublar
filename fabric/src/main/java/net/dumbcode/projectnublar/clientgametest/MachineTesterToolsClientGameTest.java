@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -46,16 +47,30 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
         }
     }
 
+    /**
+     * Selects the kit's one {@code part} in the hotbar. The kit gives the parts of every framework
+     * machine in registration order, and the test machine registers last, so its parts can land
+     * past the hotbar; such a part is swapped into the selected hotbar slot, as a player's
+     * number-key swap in the inventory screen does.
+     */
     private static void selectKitPart(Fixture fixture, Item part) {
         int slot = fixture.world.getServer().computeOnServer(server -> {
             var inventory = fixture.world.getConnection().getServerPlayer().getInventory();
             require(inventory.countItem(part) == 1, "The kit did not give exactly one " + part);
-            for (int index = 0; index < 9; index++) {
-                if (inventory.getItem(index).is(part)) {
+            for (int index = 0; index < Inventory.INVENTORY_SIZE; index++) {
+                ItemStack stack = inventory.getItem(index);
+                if (!stack.is(part)) {
+                    continue;
+                }
+                if (Inventory.isHotbarSlot(index)) {
                     return index;
                 }
+                int hotbar = inventory.getSelectedSlot();
+                inventory.setItem(index, inventory.getItem(hotbar));
+                inventory.setItem(hotbar, stack);
+                return hotbar;
             }
-            throw new IllegalStateException("The kit part was not in the empty hotbar: " + part);
+            throw new IllegalStateException("The kit part was not in the inventory: " + part);
         });
         fixture.context.runOnClient(client -> client.player.getInventory().setSelectedSlot(slot));
         fixture.context.waitFor(client -> client.player.getMainHandItem().is(part));

@@ -3,12 +3,13 @@ package net.dumbcode.projectnublar.client;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
-import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
@@ -19,6 +20,7 @@ import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockTintSource;
@@ -83,6 +85,8 @@ public final class NeoForgeClientEvents {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         ClientRegistrationHolder.registerEntityRenderers();
         ClientRegistrationHolder.registerBlockEntityRenderers();
+        event.registerBlockEntityRenderer(BlockInit.PROCESSOR_MACHINE.masterType().get(),
+                ProcessorRenderer::new);
         event.registerBlockEntityRenderer(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         event.registerBlockEntityRenderer(BlockInit.SEQUENCER.masterType().get(),
@@ -145,14 +149,15 @@ public final class NeoForgeClientEvents {
     }
 
     /**
-     * Registers the screens of the GameTest-only test machine's menu and of the Sequencer. The
-     * Sequencer screen's package is one that no common class names (no package cycle), so the
-     * common menu screen list leaves it out.
+     * Registers the screens of the Processor, of the GameTest-only test machine's menu and of the
+     * Sequencer. The Sequencer screen's package is one that no common class names (no package
+     * cycle), so the common menu screen list leaves it out.
      *
      * @param event the menu screen registration event
      */
     @SubscribeEvent
     public static void registerMachineScreens(RegisterMenuScreensEvent event) {
+        event.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
         event.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
         event.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new);
     }

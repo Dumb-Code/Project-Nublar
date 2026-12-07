@@ -1,8 +1,7 @@
 package net.dumbcode.projectnublar.item.pouch;
 
 import java.util.List;
-import net.dumbcode.projectnublar.block.ProcessorBlock;
-import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.menutypes.FossilPouchMenu;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -50,12 +49,13 @@ public final class FossilPouchItem extends Item {
         if (player.isSpectator() || !pouch.is(ItemInit.FOSSIL_POUCH.get())) {
             return false;
         }
-        var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof ProcessorBlock)) {
+        var cell = level.getBlockEntity(pos);
+        Container container = cell instanceof ProcessorBlockEntity master ? master
+                : cell instanceof BalmContainerProvider part ? part.getContainer() : null;
+        if (!(container instanceof ProcessorBlockEntity processor)) {
             return false;
         }
-        if (!level.isClientSide() && level.getBlockEntity(MultiBlock.getCorePos(state, pos))
-                instanceof ProcessorBlockEntity processor) {
+        if (!level.isClientSide()) {
             if (player.containerMenu instanceof FossilPouchMenu
                     && player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.closeContainer();
@@ -71,7 +71,6 @@ public final class FossilPouchItem extends Item {
         int count = input.getCount();
         var slots = contents(pouch);
         for (var stack : slots) {
-            // The Processor menu filters fossils; its Container also permits amber.
             if (!stack.is(ItemInit.FOSSIL_ITEM.get()) || !processor.canPlaceItem(slot, stack)
                     || (!input.isEmpty() && !ItemStack.isSameItemSameComponents(input, stack))) {
                 continue;

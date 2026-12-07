@@ -335,12 +335,15 @@ No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` 
 
 ## 4. Gameplay loop (`1.20.1-ai`, Forge)
 
+The Fossil Processor row and section 4.2 describe the machine on 26.2. The rest of this section
+records the old Forge branch `1.20.1-ai`.
+
 | Step | Status | Detail |
 | --- | --- | --- |
 | Fossil and amber worldgen | Stub | `J/init/FeatureInit.java` is empty. `F/datagen/ModWorldGenProvider.java:34-49` is empty |
 | Fossil blocks and drops | Broken | See 4.1 |
 | DNA from mobs | Working | `J/item/SyringeItem.java:36-38` gives a random 0 to 100% |
-| Processor | Partial | See 4.2 |
+| Fossil Processor | Working | Builds from four parts and extracts DNA from fossils and amber. See 4.2 and 11.4 |
 | Sequencer: sequence | Working | See 4.3 for the 26.2 implementation |
 | Sequencer: edit | Partial | See 4.3 |
 | Colour edit | Preview only | The NBT data does not contain `layerColors` `[v]` |
@@ -367,14 +370,50 @@ No file in `common` or `nublar-gui` imports `net.minecraftforge.api.distmarker` 
 
 ### 4.2 Processor
 
-Source: `J/block/entity/ProcessorBlockEntity.java:84-116`.
+Place the base, body, lid and tanks in that order. Only the placed parts show. The footprint is
+2 blocks wide, 2 deep and 3 high. Finish assembling it to open the screen and connect automation.
+Breaking a cell drops the contents once and returns the placed parts.
 
-- The inputs are a fossil or amber, water, a filter and a blank tube.
-- The tank holds 2000 mB. Each run uses 250 mB.
-- A run takes 4 minutes by default (`:249-251`).
-- The output tube contains the DNA percent x the filter efficiency (`:240-245`).
-- The processor rejects amber `[v]`. `J/menutypes/ProcessorMenu.java:42,105` looks for the tag `dna_percentage`, but amber stores `DNAData`.
-- `getFilterEfficiency` is NaN for `dev_filter`, which has no durability (`:242`) `[inf]`.
+The machine starts as soon as it has supplies, output room and power. Put a fossil or amber in
+the input slot and a plain test tube in the tube slot. A plain tube has no DNA, dinosaur data or
+embryo. Add a filter and water. A completed run puts one DNA tube and any by-product in the
+3×3 output grid. See [Fossil processor](#114-fossil-processor) for the extraction rules.
+
+**Slots and connections**
+
+- The bucket slot takes full water buckets. The tank takes a whole bucket when there is room and
+  leaves the empty bucket in the slot. Water pipes can fill the tank with water through any cell.
+- Any face can take a water bucket, fossil or amber, plain tube or filter from item automation.
+  Hoppers and item pipes can take empty buckets and grid contents. A full bucket stays until the
+  tank has room. Tank and chip upgrades go in by right-click or through their screen slots.
+- Both creative placement items place all parts with a charged buffer. The Max Upgraded item also
+  installs the diamond tank and chip and fills the tank. The Assembled item's tank starts empty.
+
+**Screen and look**
+
+- The screen has a filter, bucket and water gauge on the left. The fossil or amber goes above
+  the progress arrow and grid. The tube and two upgrade slots are on the right. The empty input
+  shows a fossil icon. The screen has no title or inventory label.
+- The top-right status chip shows the time left when all four supplies are present. The warning
+  tab names faults, including no power, no input, a missing filter or a full output grid.
+  If a supply is missing and a DNA tube is in the grid, the chip shows Done and the first tube
+  glows green. If a supply is missing and the grid has no DNA tube, the screen marks and labels
+  the first missing input in the order filter, water, test tube, fossil.
+- The arrow fills with progress and glows while the machine works. It has no tooltip. The gauge
+  shows the water falling with progress, marks one run's worth with a notch and colours the notch
+  amber below that level. Its tooltip gives the actual amount and capacity. Messages report water
+  added and a tube ready. A worn filter shows its wear bar.
+- GeckoLib draws the placed parts even at rest. The tank tiers show 2, 3, 4 and 8 tanks. Chip
+  tiers change the run time and power draw. They do not change the look yet. The model stays
+  still. A powered machine lights its readouts, lamps and tanks at idle and during work.
+  During work the glow pulses from 60% to 100% once every 2 seconds. When unpowered the machine
+  has a dark texture and no glow. A power fault also makes smoke.
+- The start, working loop, finished and power-down events are separate. The start event is
+  silent. The other events use lab sounds. The working loop stops when work stops.
+
+`J/block/entity/ProcessorMachine.java` defines the parts, slots and upgrades.
+`ProcessorBlockEntity` runs the extraction and owns the tank. `ProcessorMenu` sends tank readings
+and time left. `J/client/processor/` draws the screen and the model.
 
 ### 4.3 Sequencer (26.2)
 
@@ -678,9 +717,9 @@ Source: `_Cloning Process.docx` in the feature document folder. The code values 
 
 | Value | Spec | Code | Match |
 | --- | --- | --- | --- |
-| Filter efficiency | Iron 25%, gold 50%, diamond 100%. A worn filter decreases to 25% of its base | `FilterItem` 0.25, 0.5, 1.0. `ProcessorBlockEntity.java:240-245` multiplies by `0.75 x remaining + 0.25` | Yes |
-| Processor tank | 2, 3, 4 and 8 buckets. Netherite is "possible" | 2000 mB by default (`:247`). Then 3000, 4000 and 8000 mB | Yes |
-| Processor time | 4, 3, 2 and 1 minutes | Same | Yes |
+| Filter efficiency | Iron 25%, gold 50%, diamond 100%. A worn filter decreases to 25% of its base | On 26.2, fresh filters add 15%, 20% or 25% to the input yield (lead, D257). Wear reduces the bonus. See 11.4 | No |
+| Processor tank | 2, 3, 4 and 8 buckets. Netherite is "possible" | 2, 3, 4 and 8 buckets by default | Yes |
+| Processor time | 4, 3, 2 and 1 minutes | 4, 3, 2 and 1 minutes by default | Yes |
 | Storage device | Hard drive 10 s, SSD 5 s. The item stores the data. An "Ender SSD" may follow | Hard drive 10 s, SSD 5 s by default. The item stores `DriveData` in its `disk_storage` component | Yes |
 | Synthesis time | 10, 7 and 4 minutes. No diamond tier | 10 minutes with no chip. Iron, gold and diamond give 7, 4 and 2 minutes | Partial |
 | Sequencer tank, matter | 16, 24, 32, 40, 48 | 16, 24, 32, 40. No netherite tank | Yes, without netherite |
@@ -1388,7 +1427,7 @@ In a second pass on the same date, the project lead answered eight interpretatio
 - Tyrannosaurus has a neck piece. A Tyrannosaurus skeleton cluster can hold a neck.
 - The fossil pouch collects fossils from any inventory slot. It merges equal fossils: same species, piece and quality.
 - The player can put fossils into the pouch by hand. The pouch refuses all other items.
-- Hoppers and the fossil processor can pull fossils out of the pouch.
+- Use the pouch on a Fossil Processor to move compatible fossils to its input slot.
 
 **M1 follow-ups, decided by the project lead on 2026-10-12:**
 
@@ -1462,16 +1501,18 @@ In play on the branch, each chunk has fossils and processing time is the only li
 ### 11.2 Amber, live animals and remains
 
 - Amber does not show its species when it drops.
-- Each amber has a random DNA yield of 80% or less. Amber has no quality tiers.
-- In Beta, the fossil processor processes amber. The drill extractor of the design document is not in Beta.
-- An amber keeps the depth and biome where it generated. It has no species until the processor runs.
-- The fossil processor selects the species at the end of the run.
-- The selection uses the amber weights. Only species that can occur at that depth and biome are candidates.
-- Each amber gets its own selection. The project lead did not select one species for each amber deposit.
+- Amber has no quality tiers. The Fossil Processor rolls the species and base yield for each amber
+  at run end. See [Fossil processor](#114-fossil-processor).
+- The tube keeps the species hidden. The Sequencer uses the stored species when it adds the DNA
+  to a drive. The drive entry shows the species.
+- Beta has no Identification Tag. An amber tube stays Unidentified. Its DNA becomes Identified
+  only on the Sequencer drive.
+- Only an amber tube hides its species. A tube from a fossil and a DNA syringe show their species
+  at once.
 - A syringe draw from a vanilla animal gives a random 0 to 100% of its genome.
 - Vanilla animal DNA is easy to get. This is the intended design.
 - A syringe draw gives a small quantity of damage to the animal.
-- The dinosaurs of the player supply DNA in three ways:
+- The design uses three sources of DNA from the player's dinosaurs:
   - a syringe draw from a live dinosaur
   - remains (fresh bones and tissue) in the fossil processor
   - a sample from an egg
@@ -1480,15 +1521,8 @@ In play on the branch, each chunk has fossils and processing time is the only li
 
 **M1 open items, decided by the project lead on 2026-10-12:**
 
-- A DNA tube from amber starts Unidentified. The tube hides the species.
-- The player joins an Identification Tag and an Unidentified tube in a crafting grid. The result is the Identified tube, which shows the species. The crafting uses up the tag.
-- The tag identifies amber tubes only. A tube from a fossil and a DNA syringe show their species at once.
 - A turtle in love mode gives an embryo, as a chicken and a parrot do.
 - A syringe draw does 1 HP of damage, with no cooldown. Draws can kill the animal.
-
-**Superseded on 2026-10-12 by the M1 open-items pass:**
-
-- The fossil processor shows the species on the DNA tube. (Now an Identification Tag reveals the species of an amber tube.)
 
 **M2 open items, decided by the project lead on 2026-10-12:**
 
@@ -1507,17 +1541,7 @@ In play on the branch, each chunk has fossils and processing time is the only li
 
 **Last open items, decided by the project lead on 2026-10-13 (Z-8):**
 
-- Beta has no Identification Tag. The project lead: "the amber tube does not receive a species ID, the contained DNA only gets identified once it gets sequenced."
-  - An amber tube stays Unidentified, and it hides the species.
-  - The sequencer adds the DNA to the drive entry of the species. The drive entry shows the species.
-  - The DNA state "Identified" now happens only on the sequencer drive.
 - The syringe draw plays an existing vanilla sound. The project lead accepts the reading of the asker.
-
-**Superseded on 2026-10-13 by the last open items (Z-8):**
-
-- The player joins an Identification Tag and an Unidentified tube in a crafting grid. The result is the Identified tube, which shows the species. The crafting uses up the tag. (Now Beta has no tag. Only sequencing identifies amber DNA.)
-- The tag identifies amber tubes only. (Now no tag exists.)
-- An Identification Tag reveals the species of an amber tube (M1 pass). (Now the sequencer drive shows the species after sequencing.)
 
 ### 11.3 Digsites, maps and traders
 
@@ -1580,32 +1604,55 @@ In play on the branch, each chunk has fossils and processing time is the only li
 
 ### 11.4 Fossil processor
 
+**Rules of the project lead:**
+
 - One run always gives one DNA tube. Extraction does not fail.
-- A run also gives by-products: sand, gravel, nuggets and, at a low rate, a diamond.
 - At the start of the game, the player feeds one fossil at a time. This is the intended feel.
-- The processor accepts items from hoppers and pipes.
 - The design has no mixed input queue and no upgrade for parallel runs.
 - The result keeps its decimals. A result of 1.25% stays 1.25%, and a run has no minimum.
-- The rounding rule is a config value. Playtests set it.
+- The rounding rule and the water per run are config values. Playtests set them.
+- By-products: about 70 % sand or gravel, 25 % nuggets and 1 % diamond. These are config values.
+- Beta has no netherite tank for the Processor and no extra tiers (D143).
 
-**M1 open items, decided by the project lead on 2026-10-12:**
+**Fossil Processor in F1.3:**
 
-- Filter durability is the same as in the original: iron 150 runs, gold 250 runs, diamond 500 runs. These are config values.
-- Water per run is a config value. Playtests set it.
-- The processor takes the three shared chips (section 11.8).
-- The project lead did not decide whether a netherite tank is in Beta for the processor.
+- A run needs a whole run's worth of water in the tank. It uses one fossil or amber, one plain
+  test tube, 250 mB of water by default and one use of the filter, all at completion.
+- The grid needs room for the tube and for every possible by-product after reserving the tube's
+  place. Matching stacks with room can take more output. Amber needs an empty slot for its tube
+  because its sample is rolled at completion. A full grid stops the run, and the run keeps its
+  progress. The Processor checks room again before it takes the supplies.
+- A completed run rolls one extra item from sand, gravel, iron nugget, gold nugget and diamond.
+  Each weight is relative to the total. With all weights at zero the Processor gives only the tube.
+- A fossil tube shows the species and DNA percentage. It carries the fossil's species, variant
+  and biome group and the source `FOSSIL`. Amber gives an Unidentified tube with source `AMBER`
+  and the hidden species. It carries the amber's biome group when the amber has an origin.
+- Amber with an origin rolls by species weights for the deposit's depth band and biome. With no
+  positive candidate it uses the nearest species by depth, with ties settled by ID. Amber
+  without an origin gives every species in the fossil table an equal chance. With an empty table,
+  amber does not run. The default base amber yield is a random value from 0% up to 80% before
+  the filter.
+- A fresh iron, gold or diamond filter multiplies the sample's base yield by 1.15, 1.20 or 1.25
+  by default. The bonus falls towards a quarter of its fresh value as the filter wears.
+  The filters last 150, 250 or 500 runs by default and break at the limit. The dev filter
+  gives the full diamond bonus on every run.
+- The tube holds up to 100%. The HALF and WHOLE modes round to the nearest half or whole
+  percentage point, with ties up.
+- The base tank holds 2 buckets. The iron, gold and diamond upgrades hold 3, 4 and 8 by default.
+  A downgrade keeps the stored water and stops new fills until there is room.
+- With no chip a run takes 4 minutes. Iron, gold and diamond chips give 3, 2 and 1 minute by
+  default. The same tiers draw 20, 28, 44 and 92 FE per working tick, from a 1,000 FE buffer.
+  The draw uses the shared base draw, the chip speed and the tier's run-cost factor. At idle
+  the draw is zero. When power runs out, progress holds until power returns.
+- Survival recipes make the base, body, lid, tanks and the three filters. The base uses iron,
+  a bucket and quartz slabs. The body uses iron, gold, a grindstone and redstone. The lid uses
+  iron. The tanks use glass and iron. The filters use iron bars with iron, gold or gold and
+  diamonds. Three glass blocks in a column make three test tubes. The iron, gold and diamond
+  tank upgrades and chips also have recipes.
 
-**M4 and follow-up open items, decided by the project lead on 2026-10-12:**
-
-- Beta has no netherite tank for the processor (D143). Beta has no extra tiers.
-
-**Superseded on 2026-10-12 by the M4 and follow-up pass:**
-
-- The project lead did not decide whether a netherite tank is in Beta for the processor. (Now Beta has no netherite processor tank.)
-
-**Final open items and draft reviews, decided by the project lead on 2026-10-13:**
-
-- By-products: about 70 % sand or gravel, 25 % nuggets and 1 % diamond. So about 1 run in 100 gives a diamond. These are config values.
+See the [config reference](config-reference.md#configprojectnublar-servertoml) for the server
+settings and the [Processor overview](#42-processor) for assembly, automation and the screen.
+The extraction uses one `ProcessorInput` for fossils and one for amber.
 
 ### 11.5 Sequencer and storage
 
@@ -1898,7 +1945,8 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 
 - A machine takes at most 3 upgrades, as the design document says. No machine has more than 3 upgrade slots today, so the limit has no effect now.
 - No upgrade blocks a different upgrade. Some upgrades cost more power as their drawback. The project lead did not name these upgrades.
-- No upgrade gets a new model part. The processor tanks and the sequencer chip cubes use parts that exist. Every other upgrade changes the texture of a bone that exists.
+- No upgrade gets a new model part. The processor tanks and the sequencer chip cubes use parts
+  that exist. Every other upgrade changes the texture of a bone that exists.
 - When the player replaces an upgrade, the old upgrade comes back.
 - The tabs show every machine on one conduit or generator network.
 - Three shared chips (iron, gold, diamond) fit the processor, the sequencer and the egg printer.
@@ -1972,7 +2020,9 @@ The immunity gene stays in Beta. The design document says that immunity is resis
 - A machine pays for each working tick from its buffer. Without a new fill, it can work on its own charge for 100 ticks (5 s) by default. It then shows "No power" and keeps its progress. Section 11.11 gives the exceptions and the split order.
 - The machine screen shows tabs for assembled, loaded framework machines on the same conduit or generator network. A machine that touches two networks shows the joined set.
 - Tabs follow the order of `MachineDefinitions.all()`, then the master position by x, y and z. The menu checks every 20 ticks (1 s) and sends changes. Select a tab within 8 blocks to switch machines with the screen still open. A distant tab says "Too far".
-- F1.11 connects the Test Machine to this system. The four old lab machines receive energy as endpoints. They join the framework in F1.3 to F1.8.
+- The Test Machine, the Fossil Processor and the Sequencer use the framework's power and tab
+  rules. The Egg Printer and the Incubator receive energy as endpoints. They join the framework
+  in F1.7 and F1.8.
 
 ### 11.9 Dinosaurs
 
@@ -2663,11 +2713,10 @@ The Decisions register in the plan holds every answered item.
 ### 11.15 Systems in Beta that have no code
 
 - digsites, the paleontologist profession, Paleo-Illager sites and maps
-- amber worldgen, remains, carcasses and drops
-- processor by-products and hopper support
-- assembly from parts for the processor, the sequencer and the egg printer
+- remains, carcasses and drops
+- assembly from parts for the egg printer
+- recipes for the egg printer, the incubator, their parts and their upgrades
 - pylons and the large generator
-- recipes for machines, parts and upgrades
 - gene effects, variation for each animal, edit risk, skin variants and special genes
 - packs, pack hunting, block grazing, breeding and taming. Herds and herd grazing have 1.20.1 code on `kash's-slop`, committed on 2026-10-11 in 582fbb0 (herd work)
 - detection levels and stress. Scent trails left Beta on 2026-10-12 (section 11.10)

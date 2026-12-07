@@ -30,6 +30,8 @@ import org.lwjgl.glfw.GLFW;
  * readout and the On switch. {@code f111_p04_generator_off}: the screen remains open; the bolt is
  * grey with a slash, and its state chip and switch say "Off".
  *
+ * <p>The title reads "Basic Generator" in both pictures.
+ *
  * <p>Golden templates: each picture compares the screen from the switch and load row down, the
  * title, the bolt and the state chip. The stored-energy number, the fuel time and the energy bar
  * change with the run's timing and are left out.

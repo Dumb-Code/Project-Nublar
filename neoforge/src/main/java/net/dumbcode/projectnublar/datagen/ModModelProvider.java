@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.datagen;
 
-import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.dumbcode.projectnublar.Constants;
@@ -109,7 +108,7 @@ public class ModModelProvider extends ModelProvider {
     @Override
     protected void registerModels(BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
         particleOnlyBlock(blockModels, BlockInit.CARNIVORE_FEEDER_ONE.get(), "block/feeder/meat/feeder_one/empty");
-        particleOnlyBlock(blockModels, BlockInit.PROCESSOR.get(), "block/processor");
+        processor(blockModels, itemModels);
         particleOnlyBlock(blockModels, BlockInit.EGG_PRINTER.get(), "block/egg_printer");
         particleOnlyBlock(blockModels, BlockInit.INCUBATOR.get(), "block/incubator");
         creativeGenerator(blockModels);
@@ -155,12 +154,6 @@ public class ModModelProvider extends ModelProvider {
                 .map(block -> block.get().asItem())
                 .forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
         parentItem(itemModels, ItemInit.DEV_STICK.get(), Identifier.withDefaultNamespace("item/stick"));
-
-        // The Processor's item is drawn by GeckoLib's special item renderer; its base model
-        // (display transforms) is the hand-written models/item/processor.json.
-        Item processor = BlockInit.PROCESSOR.get().asItem();
-        itemModels.itemModelOutput.accept(processor, ItemModelUtils.specialModel(
-                ModelLocationUtils.getModelLocation(processor), new GeckolibItemSpecialRenderer.Unbaked<>()));
 
         // One item each, whose look comes from the data of the stack.
         fossilItem(itemModels);
@@ -314,7 +307,11 @@ public class ModModelProvider extends ModelProvider {
         Identifier full = flatModel(itemModels, ModelLocationUtils.getModelLocation(testTube, "/full"), "item/test_tube_full");
         List<SelectItemModel.SwitchCase<String>> cases = new ArrayList<>();
         cases.add(ItemModelUtils.when(TestTubeOverlayProperty.NONE, ItemModelUtils.plainModel(empty)));
-        for (EntityType<?> species : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityInit.TRICERATOPS.get())) {
+        for (EntityType<?> species : List.of(
+                EntityInit.TYRANNOSAURUS_REX.get(),
+                EntityInit.TRICERATOPS.get(),
+                EntityInit.DILOPHOSAURUS.get(),
+                EntityInit.BRACHIOSAURUS.get())) {
             String value = EntityType.getKey(species).getPath();
             Identifier model = ModelTemplates.TWO_LAYERED_ITEM.create(
                     ModelLocationUtils.getModelLocation(testTube, "/" + value),
@@ -594,6 +591,25 @@ public class ModModelProvider extends ModelProvider {
                         "block/fossil_overlay/amber/amber_ore_layer")));
         blockModels.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(block,
                 BlockModelGenerators.plainVariant(FOSSIL_BASE.create(block, textures, blockModels.modelOutput))));
+    }
+
+    private static void processor(BlockModelGenerators blocks, ItemModelGenerators items) {
+        var machine = BlockInit.PROCESSOR_MACHINE;
+        Block master = machine.block().get();
+        particleOnlyBlock(blocks, master, "block/processor");
+        blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
+                machine.partBlock().get(),
+                BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
+        for (var part : machine.partItems()) {
+            existingItemModel(items, part.get());
+        }
+        existingItemModel(items, machine.assembledItem().get());
+        existingItemModel(items, machine.maxUpgradedItem().get());
+    }
+
+    private static void existingItemModel(ItemModelGenerators items, Item item) {
+        items.itemModelOutput.accept(item, ItemModelUtils.plainModel(
+                ModelLocationUtils.getModelLocation(item)));
     }
 
     /** One block state for every state, pointing at a model with only a particle texture. */

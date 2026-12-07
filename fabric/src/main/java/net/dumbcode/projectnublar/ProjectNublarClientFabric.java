@@ -2,18 +2,19 @@ package net.dumbcode.projectnublar;
 
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
-import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerDyeCache;
-import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.ClientRegistrationHolder;
 import net.dumbcode.projectnublar.client.CommonClientClass;
+import net.dumbcode.projectnublar.client.FossilTintSource;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineClientHooks;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
 import net.dumbcode.projectnublar.client.model.TestTubeOverlayProperty;
+import net.dumbcode.projectnublar.client.processor.ProcessorRenderer;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.client.recipe.ClientRecipeStore;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderer;
 import net.dumbcode.projectnublar.client.sequencer.SequencerDyeTint;
@@ -27,6 +28,7 @@ import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.network.NublarPayloads;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.MenuTypeInit;
 import net.dumbcode.projectnublar.registry.RecipeInit;
 import net.fabricmc.api.ClientModInitializer;
@@ -96,12 +98,17 @@ public class ProjectNublarClientFabric implements ClientModInitializer {
         MachineClientHooks.register();
         ConfigRegistry.INSTANCE.register(Constants.MODID, ModConfig.Type.CLIENT,
                 NublarConfig.CLIENT_SPEC, NublarConfig.CLIENT_FILE);
+        BlockEntityRenderers.register(BlockInit.PROCESSOR_MACHINE.masterType().get(),
+                ProcessorRenderer::new);
         BlockEntityRenderers.register(TestMachineInit.MACHINE.masterType().get(),
                 TestMachineRenderer::new);
         BlockEntityRenderers.register(BlockInit.SEQUENCER.masterType().get(),
                 SequencerRenderer::new);
         ClientLifecycleEvents.CLIENT_STARTED.register(
-                client -> MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new));
+                client -> {
+                    MenuScreens.register(TestMachineInit.MENU.get(), TestMachineScreen::new);
+                    MenuScreens.register(MenuTypeInit.PROCESSOR.get(), ProcessorScreen::new);
+                });
         // The Sequencer screen's package is one that no common class names (no package cycle).
         ClientLifecycleEvents.CLIENT_STARTED.register(
                 client -> MenuScreens.register(MenuTypeInit.SEQUENCER.get(), SequencerScreen::new));

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apristineskullgives51point75percent",
+  "function": "projectnublar:apristineskullgives51point75percent",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

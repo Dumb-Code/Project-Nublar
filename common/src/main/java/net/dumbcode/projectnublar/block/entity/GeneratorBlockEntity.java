@@ -16,7 +16,6 @@ import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.FuelBurn;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -144,18 +143,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private static final String SYNCED_LOAD_DEMAND_TAG = "synced_load_demand";
     /** The update tag key of the network's supply in FE per tick; a save never has it. */
     private static final String SYNCED_LOAD_SUPPLY_TAG = "synced_load_supply";
-    /** The update tag key of the game time at which the burning fuel ends; a save never has it. */
-    private static final String SYNCED_FUEL_END_TAG = "synced_fuel_end_game_time";
-    /** The update tag key of the burn time held while nothing burns; a save never has it. */
-    private static final String SYNCED_FUEL_TICKS_LEFT_TAG = "synced_fuel_ticks_left";
-    private static final int SECONDS_PER_MINUTE = 60;
-    /** Seconds below this get a leading 0 in the fuel line's "m:ss" text. */
-    private static final int TWO_DIGIT_SECONDS = 10;
-    /**
-     * The bit that marks the hover lines key of a burning Basic Generator, its fuel seconds left,
-     * so it never equals the key of another state, the count of syncs read.
-     */
-    private static final long COUNTDOWN_KEY_BIT = Long.MIN_VALUE;
     private static final int CONTAINER_SIZE = 1;
     private static final int CREATIVE_ENERGY_INSERT_AMOUNT = 999999;
     /** The most energy that the Creative Generator gives per tick, its rated output, in FE. */
@@ -209,16 +196,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int loadDemandFePerTick;
     /** The network's supply in FE per tick, as for {@link #loadDemandFePerTick}. */
     private int loadSupplyFePerTick;
-    /**
-     * While the Basic Generator burns: the game time at which its fuel ends, as the last sync sent
-     * it; 0 while it does not burn. On the client, the synced one.
-     */
-    private long syncedFuelEndGameTime;
-    /**
-     * While the Basic Generator does not burn: the burn time it holds, as the last sync sent it; 0
-     * while it burns. On the client, the synced one.
-     */
-    private long syncedFuelTicksLeft;
+    private final GeneratorFuelDisplay fuelDisplay = new GeneratorFuelDisplay();
     /** The saves and update tags read; on the client it changes with each sync. */
     private int syncsRead;
     /** On the server, true while the Basic Generator burns: fuel burned at its last tick. */
@@ -328,8 +306,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         this.syncedBurning = input.getBooleanOr(SYNCED_BURNING_TAG, false);
         this.loadDemandFePerTick = input.getIntOr(SYNCED_LOAD_DEMAND_TAG, 0);
         this.loadSupplyFePerTick = input.getIntOr(SYNCED_LOAD_SUPPLY_TAG, 0);
-        this.syncedFuelEndGameTime = input.getLongOr(SYNCED_FUEL_END_TAG, 0L);
-        this.syncedFuelTicksLeft = input.getLongOr(SYNCED_FUEL_TICKS_LEFT_TAG, 0L);
+        this.fuelDisplay.read(input);
         this.syncsRead++;
         GeneratorSounds.afterRead(this);
     }
@@ -349,8 +326,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         tag.putBoolean(SWITCHED_OFF_TAG, this.switchedOff);
         tag.putInt(SYNCED_LOAD_DEMAND_TAG, this.loadDemandFePerTick);
         tag.putInt(SYNCED_LOAD_SUPPLY_TAG, this.loadSupplyFePerTick);
-        tag.putLong(SYNCED_FUEL_END_TAG, this.syncedFuelEndGameTime);
-        tag.putLong(SYNCED_FUEL_TICKS_LEFT_TAG, this.syncedFuelTicksLeft);
+        this.fuelDisplay.write(tag);
         return tag;
     }
 
@@ -574,8 +550,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         lines.accept(Component.translatable(LOAD_KEY, this.loadDemandFePerTick,
                 this.loadSupplyFePerTick).withColor(DETAIL_COLOUR));
         if (!isCreative()) {
+            long ticksLeft = isBurning()
+                    ? this.fuelDisplay.burningTicksLeft(gameTime)
+                    : this.fuelDisplay.heldTicksLeft();
             lines.accept(Component.translatable(FUEL_KEY,
-                    fuelTimeText(shownFuelTicksLeft(gameTime))).withColor(DETAIL_COLOUR));
+                    fuelTimeText(ticksLeft)).withColor(DETAIL_COLOUR));
         }
         lines.accept(Component.translatable(ENERGY_KEY, this.syncedEnergy)
                 .withColor(DETAIL_COLOUR));
@@ -598,8 +577,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (isCreative() || !this.syncedBurning) {
             return this.syncsRead;
         }
-        return COUNTDOWN_KEY_BIT
-                | (shownFuelTicksLeft(gameTime) / SharedConstants.TICKS_PER_SECOND);
+        return this.fuelDisplay.countdownKey(gameTime);
     }
 
     /**
@@ -630,19 +608,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * @return the text
      */
     public static String fuelTimeText(long ticks) {
-        long seconds = Math.max(0L, ticks) / SharedConstants.TICKS_PER_SECOND;
-        long rest = seconds % SECONDS_PER_MINUTE;
-        return (seconds / SECONDS_PER_MINUTE) + (rest < TWO_DIGIT_SECONDS ? ":0" : ":") + rest;
-    }
-
-    /**
-     * Returns the synced burn time left at {@code gameTime}: counted down from the synced end
-     * while the generator burns, else the burn time held.
-     */
-    private long shownFuelTicksLeft(long gameTime) {
-        return isBurning()
-                ? Math.max(0L, this.syncedFuelEndGameTime - gameTime)
-                : this.syncedFuelTicksLeft;
+        return GeneratorFuelDisplay.fuelTimeText(ticks);
     }
 
     /** Returns true for the creative generator, or while the Basic Generator burns (synced). */
@@ -666,7 +632,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         long gameTime = level.getGameTime();
         boolean energyDue = storage.getCapacity() > 0 && EnergySync.isDue(this.syncedEnergy,
                 stored, storage.getCapacity(), gameTime >= this.nextEnergySyncTick);
-        boolean fuelDue = !isCreative() && refreshShownFuel(level.fuelValues(), gameTime);
+        boolean fuelDue = !isCreative() && this.fuelDisplay.refresh(level.fuelValues(),
+                this.fuelStack, this.burnTicksLeft, this.burning, gameTime);
         if (!energyDue && !fuelDue && this.burning == this.syncedBurning
                 && !this.shownValuesChanged) {
             return;
@@ -678,30 +645,6 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         BlockState state = getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         this.blockUpdatesSent++;
-    }
-
-    /**
-     * Sets the synced fuel time from the Basic Generator's state after its tick: while it burns,
-     * the game time at which its fuel ends; else the burn time it holds. Both count the lit item
-     * and the fuel in the slot. A steady burn keeps the end time, so it syncs nothing; fuel that
-     * comes or goes, or a pause, changes a value. The sync follows at once when this returns true.
-     *
-     * @return true when a value changed
-     */
-    // NeoForge deprecates burnDuration in favour of its stack-aware extension, which common code
-    // cannot call; for vanilla fuels both give the furnace's value.
-    @SuppressWarnings("deprecation")
-    private boolean refreshShownFuel(FuelValues fuelValues, long gameTime) {
-        long ticks = this.burnTicksLeft
-                + (long) fuelValues.burnDuration(this.fuelStack) * this.fuelStack.getCount();
-        long endGameTime = this.burning ? gameTime + ticks : 0L;
-        long ticksLeft = this.burning ? 0L : ticks;
-        if (endGameTime == this.syncedFuelEndGameTime && ticksLeft == this.syncedFuelTicksLeft) {
-            return false;
-        }
-        this.syncedFuelEndGameTime = endGameTime;
-        this.syncedFuelTicksLeft = ticksLeft;
-        return true;
     }
 
     /** Marks the chunk for saving, with no comparator update: the generator gives no signal. */
@@ -733,7 +676,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     @Override
     protected Component getDefaultName() {
-        return Component.literal("Generator");
+        return getBlockState().getBlock().getName();
     }
 
     @Override

@@ -166,6 +166,7 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         private static final Field GLYPHS = field(GuiTextRenderState.class, "text");
         private static final Field TEXT_X = field(GuiTextRenderState.class, "x");
         private static final Field TEXT_Y = field(GuiTextRenderState.class, "y");
+        private static final Field TEXT_COLOUR = field(GuiTextRenderState.class, "color");
 
         private GuiProbe() {
             throw new AssertionError("No instances");
@@ -187,7 +188,8 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         private static DrawnText drawnText(GuiTextRenderState state) {
             try {
                 var glyphs = (FormattedCharSequence) GLYPHS.get(state);
-                return new DrawnText(string(glyphs), TEXT_X.getInt(state), TEXT_Y.getInt(state));
+                return new DrawnText(string(glyphs), TEXT_X.getInt(state), TEXT_Y.getInt(state),
+                        TEXT_COLOUR.getInt(state));
             } catch (IllegalAccessException exception) {
                 throw new IllegalStateException("Cannot read the GUI text draw command", exception);
             }
@@ -244,8 +246,9 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
          * @param value the characters in draw order
          * @param x the horizontal origin
          * @param y the vertical origin
+         * @param colour the ARGB colour, with the alpha that a fade would change
          */
-        record DrawnText(String value, int x, int y) {
+        record DrawnText(String value, int x, int y, int colour) {
         }
     }
 }

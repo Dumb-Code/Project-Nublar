@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -23,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
  *       Team Reborn Energy bridge, the Sequencer drive times, the size mode and the worldgen
  *       switches. Both sides load it at game start; the server does not send it to clients.</li>
  *   <li>{@link #SERVER_SPEC}, type SERVER: fossil DNA yields, the fence sensor scan interval and
- *       the Processor run time. The loader loads it before the server levels load and unloads it
+ *       the Processor settings. The loader loads it before the server levels load and unloads it
  *       when the server stops. The server sends it to each client that joins.</li>
  *   <li>{@link #CLIENT_SPEC}, type CLIENT: the machine renderer, hover box and status display
  *       settings, the species name form, and the motion and contrast of machine screens. Only
@@ -33,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every getter reads the loaded value through {@code ModConfigSpec}'s own per-value cache, so a
  * reload of the file reaches the next call. A getter of the common file throws
  * {@link IllegalStateException} before the loader loads that file; a getter of the server file
- * throws it while no server runs, except the Processor run time and fossil yield getters, which
+ * throws it while no server runs, except the Processor and fossil yield getters, which
  * return their defaults. Worldgen workers also read the fossil generation settings.
  *
  * <p>A value outside its range is clamped to the nearest end of the range when the loader loads
@@ -74,6 +75,11 @@ public final class NublarConfig {
      * getter's fallback in the tick path does not box.
      */
     private static final int PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT = 4800;
+    private static final int IRON_RUN_TIME_TICKS_DEFAULT = 3600;
+    private static final int GOLD_RUN_TIME_TICKS_DEFAULT = 2400;
+    private static final int DIAMOND_RUN_TIME_TICKS_DEFAULT = 1200;
+    private static final int WATER_PER_RUN_MB_DEFAULT = 250;
+    private static final int MB_PER_BUCKET = 1000;
 
     /** The spec of the common file ({@link #COMMON_FILE}), registered as type COMMON. */
     public static final ModConfigSpec COMMON_SPEC;
@@ -433,9 +439,9 @@ public final class NublarConfig {
      * instead.
      *
      * <p>The server sends its server file to each client that joins, so a client's progress arrow
-     * and time left use the server's value. The Processor ticks on both sides: while the server
-     * file is not loaded ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's
-     * default, 4800, and does not throw.
+     * and time left use the server's value. While the server file is not loaded
+     * ({@code SERVER_SPEC.isLoaded()} is {@code false}), this returns the key's default, 4800,
+     * and does not throw.
      *
      * <p>The top of the range is 32767 because the Processor screen gets the run time and the
      * progress through {@code ContainerData}, which 26.2 sends as a signed 16-bit short
@@ -450,6 +456,75 @@ public final class NublarConfig {
             return PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT;
         }
         return server.processorBaseRunTimeTicks.getAsInt();
+    }
+
+    /** Returns the rounding mode for extracted DNA fractions. */
+    public static DnaRounding processorRounding() {
+        return SERVER_SPEC.isLoaded() ? server.rounding.get() : server.rounding.getDefault();
+    }
+
+    /**
+     * Returns the run time in ticks for the installed chip, with tier zero for the base machine.
+     *
+     * @throws IndexOutOfBoundsException if the chip tier is outside 0 to 3
+     */
+    public static int processorRunTimeTicks(int chipTier) {
+        return chipTier == 0 ? processorBaseRunTimeTicks()
+                : server.chipRunTimes.get(chipTier - 1).read();
+    }
+
+    /**
+     * Returns the tank capacity in millibuckets, with tier zero for the base tank.
+     *
+     * @throws IndexOutOfBoundsException if the tank tier is outside 0 to 3
+     */
+    public static int processorTankMb(int tankTier) {
+        return server.tankBuckets.get(tankTier).read() * MB_PER_BUCKET;
+    }
+
+    /**
+     * Returns the yield boost of a fresh filter of the given tier.
+     *
+     * @throws IndexOutOfBoundsException if the filter tier is outside 1 to 3
+     */
+    public static double processorFilterBoost(int filterTier) {
+        return serverYield(server.filterBoosts.get(filterTier - 1));
+    }
+
+    /**
+     * Returns the number of runs a filter of the given tier lasts.
+     *
+     * @throws IndexOutOfBoundsException if the filter tier is outside 1 to 3
+     */
+    public static int processorFilterDurability(int filterTier) {
+        return server.filterDurabilities.get(filterTier - 1).read();
+    }
+
+    /** Returns the millibuckets of water consumed per completed run. */
+    public static int processorWaterPerRunMb() {
+        return server.waterPerRunMb.read();
+    }
+
+    /**
+     * Returns the weight at a {@link net.dumbcode.projectnublar.processor.rule.ByproductTable}
+     * index.
+     *
+     * @throws IndexOutOfBoundsException if the index is outside 0 to 4
+     */
+    public static int processorByproductWeight(int index) {
+        return server.byproductWeights.get(index).read();
+    }
+
+    /** An integer server setting with a primitive fallback for reads before the file loads. */
+    private record ServerInt(ModConfigSpec.IntValue setting, int defaultValue) {
+        private static ServerInt define(ModConfigSpec.Builder builder, String key, int defaultValue,
+                int min, int max) {
+            return new ServerInt(builder.defineInRange(key, defaultValue, min, max), defaultValue);
+        }
+
+        private int read() {
+            return SERVER_SPEC.isLoaded() ? setting.getAsInt() : defaultValue;
+        }
     }
 
     /**
@@ -764,6 +839,13 @@ public final class NublarConfig {
         private final ModConfigSpec.DoubleValue specialPieceYieldMultiplier;
         private final ModConfigSpec.IntValue fenceSensorScanIntervalTicks;
         private final ModConfigSpec.IntValue processorBaseRunTimeTicks;
+        private final ModConfigSpec.EnumValue<DnaRounding> rounding;
+        private final List<ServerInt> chipRunTimes;
+        private final List<ServerInt> tankBuckets;
+        private final List<ModConfigSpec.DoubleValue> filterBoosts;
+        private final List<ServerInt> filterDurabilities;
+        private final ServerInt waterPerRunMb;
+        private final List<ServerInt> byproductWeights;
 
         // Common must be built first: each server yield shares its quality's common weight.
         private Server(ModConfigSpec.Builder builder) {
@@ -794,7 +876,70 @@ public final class NublarConfig {
                             "At most 32767: the screen gets the value as a 16-bit number.")
                     .defineInRange("base_run_time_ticks", PROCESSOR_BASE_RUN_TIME_TICKS_DEFAULT, 1,
                             Short.MAX_VALUE);
+            rounding = builder
+                    .comment("Round extracted DNA to the nearest half or whole percent.",
+                            "NONE keeps the exact yield.")
+                    .defineEnum("rounding", DnaRounding.NONE);
+            chipRunTimes = List.of(
+                    defineChipTime(builder, "iron", IRON_RUN_TIME_TICKS_DEFAULT),
+                    defineChipTime(builder, "gold", GOLD_RUN_TIME_TICKS_DEFAULT),
+                    defineChipTime(builder, "diamond", DIAMOND_RUN_TIME_TICKS_DEFAULT));
+            tankBuckets = List.of(
+                    defineTankBuckets(builder, "base", 2),
+                    defineTankBuckets(builder, "iron", 3),
+                    defineTankBuckets(builder, "gold", 4),
+                    defineTankBuckets(builder, "diamond", 8));
+            filterBoosts = List.of(
+                    defineFilterBoost(builder, "iron", 0.15),
+                    defineFilterBoost(builder, "gold", 0.20),
+                    defineFilterBoost(builder, "diamond", 0.25));
+            filterDurabilities = List.of(
+                    defineFilterDurability(builder, "iron", 150),
+                    defineFilterDurability(builder, "gold", 250),
+                    defineFilterDurability(builder, "diamond", 500));
+            builder.comment("Water consumed at the end of one Processor run, in millibuckets.");
+            waterPerRunMb = ServerInt.define(builder, "water_per_run_mb", WATER_PER_RUN_MB_DEFAULT,
+                    0, 32_000);
+            byproductWeights = List.of(
+                    defineByproductWeight(builder, "sand", 35),
+                    defineByproductWeight(builder, "gravel", 35),
+                    defineByproductWeight(builder, "iron_nugget", 13),
+                    defineByproductWeight(builder, "gold_nugget", 12),
+                    defineByproductWeight(builder, "diamond", 1));
             builder.pop();
+        }
+
+        private static ServerInt defineChipTime(ModConfigSpec.Builder builder, String tier,
+                int ticks) {
+            builder.comment("Ticks per Processor run with the " + tier + " computer chip.",
+                    "At most 32767: the screen receives the run time as a signed 16-bit number.");
+            return ServerInt.define(builder, "run_time_ticks." + tier, ticks, 1, Short.MAX_VALUE);
+        }
+
+        private static ServerInt defineTankBuckets(ModConfigSpec.Builder builder, String tier,
+                int buckets) {
+            builder.comment("Water capacity of the " + tier + " Processor tank, in buckets.");
+            return ServerInt.define(builder, "tank_buckets." + tier, buckets, 1, 32);
+        }
+
+        private static ModConfigSpec.DoubleValue defineFilterBoost(ModConfigSpec.Builder builder,
+                String tier, double boost) {
+            return builder.comment("Fraction of the base DNA yield added by a fresh "
+                            + tier + " filter.")
+                    .defineInRange("filter_boost." + tier, boost, 0.0, 10.0);
+        }
+
+        private static ServerInt defineFilterDurability(ModConfigSpec.Builder builder, String tier,
+                int runs) {
+            builder.comment("Number of Processor runs a new " + tier + " filter lasts.");
+            return ServerInt.define(builder, "filter_durability." + tier, runs, 1, 100_000);
+        }
+
+        private static ServerInt defineByproductWeight(ModConfigSpec.Builder builder, String item,
+                int weight) {
+            builder.comment("Relative weight of " + item.replace('_', ' ')
+                    + " in the by-product roll. Zero disables this result.");
+            return ServerInt.define(builder, "byproduct_weight." + item, weight, 0, 1_000_000);
         }
 
         private static Map.Entry<String, QualityWeights> defineYield(ModConfigSpec.Builder builder,

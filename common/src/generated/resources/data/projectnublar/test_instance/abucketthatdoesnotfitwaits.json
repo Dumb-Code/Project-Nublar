@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abucketthatdoesnotfitwaits",
+  "function": "projectnublar:abucketthatdoesnotfitwaits",
+  "max_ticks": 40,
+  "structure": "projectnublar:herd_arena"
+}

@@ -77,6 +77,9 @@ public class ProjectNublarFabric implements ModInitializer {
         GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
                 SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
                         helper, FabricItemPipe::move));
+        ProcessorFluidStorage.register();
+        GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
+                () -> FabricProcessorPipeGameTest::checkPipeWater);
         // Lab power's GameTest blocks and functions, the power network hooks and the machines' tab
         // lookup; only the loader entry points name these, so no common block or machine class
         // depends on them.

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.datagen;
 
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.recipe.UnincubatedEggRecipeBuilder;
@@ -40,6 +41,7 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(this.output);
         this.addMachineUpgrades();
         this.addPowerBlocks();
+        this.addProcessorItems();
         this.addSequencerRows();
     }
 
@@ -132,6 +134,81 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('C', Tags.Items.INGOTS_COPPER)
                 .define('R', Tags.Items.DUSTS_REDSTONE)
                 .unlockedBy("has_copper_ingot", this.has(Tags.Items.INGOTS_COPPER))
+                .save(this.output);
+    }
+
+    private void addProcessorItems() {
+        var parts = BlockInit.PROCESSOR_MACHINE.partItems();
+        this.shaped(RecipeCategory.MISC, parts.get(ProcessorMachine.BASE).get())
+                .pattern("IBI")
+                .pattern("UUU")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('B', Items.BUCKET)
+                .define('U', Items.QUARTZ_SLAB)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(ProcessorMachine.BODY).get())
+                .pattern(" O ")
+                .pattern("IGI")
+                .pattern("IRI")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('G', Items.GRINDSTONE)
+                .define('R', Tags.Items.DUSTS_REDSTONE)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(ProcessorMachine.LID).get())
+                .pattern(" I ")
+                .pattern("III")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, parts.get(ProcessorMachine.TANKS).get())
+                .pattern("LIL")
+                .pattern("L L")
+                .pattern("LIL")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('I', Tags.Items.INGOTS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.IRON_FILTER.get())
+                .pattern(" I ")
+                .pattern("IXI")
+                .pattern(" I ")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('X', Items.IRON_BARS)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.GOLD_FILTER.get())
+                .pattern(" O ")
+                .pattern("OXO")
+                .pattern(" O ")
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('X', Items.IRON_BARS)
+                .unlockedBy("has_gold_ingot", this.has(Tags.Items.INGOTS_GOLD))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.DIAMOND_FILTER.get())
+                .pattern(" D ")
+                .pattern("OXO")
+                .pattern(" D ")
+                .define('D', Tags.Items.GEMS_DIAMOND)
+                .define('O', Tags.Items.INGOTS_GOLD)
+                .define('X', Items.IRON_BARS)
+                .unlockedBy("has_diamond", this.has(Tags.Items.GEMS_DIAMOND))
+                .save(this.output);
+
+        this.shaped(RecipeCategory.MISC, ItemInit.TEST_TUBE_ITEM.get(), 3)
+                .pattern("L")
+                .pattern("L")
+                .pattern("L")
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .unlockedBy("has_glass", this.has(Tags.Items.GLASS_BLOCKS_COLORLESS))
                 .save(this.output);
     }
 

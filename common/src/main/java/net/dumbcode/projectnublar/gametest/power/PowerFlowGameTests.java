@@ -12,8 +12,8 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
 import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
-import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -719,7 +719,7 @@ public final class PowerFlowGameTests {
 
     /**
      * An old machine is fed through a cell that its network touched before the machine's core stood
-     * (carried review item d): a burning generator touches the far corner of a Processor whose
+     * (carried review item d): a burning generator touches the far corner of an Egg Printer whose
      * other blocks stand, and the network forms with no endpoint there. Then the core is placed.
      * The generator does not touch the core, so only the core's own note of its cells (when its
      * block entity enters the level, as at a chunk load) makes the network look at the corner
@@ -727,10 +727,10 @@ public final class PowerFlowGameTests {
      */
     public static void anOldMachineCoreThatComesLaterIsFed(GameTestHelper helper) {
         BlockPos core = new BlockPos(6, FLOOR_Y, 6);
-        MultiEntityBlock processor = (MultiEntityBlock) BlockInit.PROCESSOR.get();
+        MultiEntityBlock printer = (MultiEntityBlock) BlockInit.EGG_PRINTER.get();
         BlockState coreState =
-                processor.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
-        AABB footprint = processor.getFootprint(core, coreState);
+                printer.defaultBlockState().setValue(MultiBlock.FACING, Direction.NORTH);
+        AABB footprint = printer.getFootprint(core, coreState);
         int rows = (int) footprint.getYsize();
         int columns = (int) footprint.getXsize();
         int depth = (int) footprint.getZsize();
@@ -764,11 +764,11 @@ public final class PowerFlowGameTests {
                         })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                helper.getBlockEntity(core, ProcessorBlockEntity.class)
+                                helper.getBlockEntity(core, EggPrinterBlockEntity.class)
                                                 .getEnergyStorage()
                                                 .getEnergy()
                                         > 0,
-                                "the Processor's core holds no energy"))
+                                "the Egg Printer's core holds no energy"))
                 .thenExecute(() -> assertEndpointOf(helper, generatorPos, core, "by its corner"))
                 .thenSucceed();
     }

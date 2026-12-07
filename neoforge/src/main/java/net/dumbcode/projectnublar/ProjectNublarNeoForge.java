@@ -62,6 +62,8 @@ public class ProjectNublarNeoForge {
         GameTestInit.TEST_FUNCTIONS.register(SequencerPipeGameTests.TEST_ID, () -> helper ->
                 SequencerPipeGameTests.aPipeThatOnlyTestsChangesNothing(
                         helper, NeoForgeItemPipe::move));
+        GameTestInit.TEST_FUNCTIONS.register("processorpipewater",
+                () -> NeoForgeProcessorPipeGameTest::checkPipeWater);
         PowerTestInit.loadClass();
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(

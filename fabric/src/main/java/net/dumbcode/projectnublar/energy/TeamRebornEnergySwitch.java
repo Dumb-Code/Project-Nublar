@@ -26,18 +26,16 @@ import team.reborn.energy.api.EnergyStorage;
  * at game start.
  *
  * <p>When the key is {@code true}, Balm's Team Reborn Energy fallback offers the energy of every
- * Nublar storage block to other mods. Balm finds the storage through the block entity, and of a
- * machine (Processor, Egg Printer, Incubator) only the core block has one, so this class
- * gives the three machine blocks a provider of their own: at a non-core block it answers with the
- * lookup at the machine's core, so a cable that touches any face of a machine reaches the core's
- * storage through Balm's fallback, the single source of that storage. At the core it returns null
- * and Balm's fallback answers, as before.
+ * Nublar storage block to other mods. The Egg Printer and Incubator each store energy
+ * in the core block entity. Their providers forward lookups from other blocks to the core,
+ * so a cable on any face reaches its storage. At the core the provider returns null and Balm's
+ * fallback supplies the storage.
  *
  * <p>A framework machine ({@code net.dumbcode.projectnublar.machine}) needs no provider of its own
  * while the key is {@code true}: each of its cells has a block entity that hands out the master's
  * storage, so Balm's fallback answers at every cell.
  *
- * <p>When the key is {@code false}, every block of the three machines, the other three Nublar
+ * <p>When the key is {@code false}, every block of those machines, the other three Nublar
  * storage block entities, and the master and part block entities of every framework machine
  * ({@code MachineDefinitions.all()}) get an explicit {@code EnergyStorage.SIDED} provider that
  * returns {@link EnergyStorage#EMPTY}. Fabric API's {@code BlockApiLookupImpl.find} asks the
@@ -81,7 +79,6 @@ public final class TeamRebornEnergySwitch {
         loaded = true;
         bridgeEnabled = NublarConfig.teamRebornEnergyBridge();
         Block[] machines = {
-                BlockInit.PROCESSOR.get(),
                 BlockInit.EGG_PRINTER.get(),
                 BlockInit.INCUBATOR.get()
         };

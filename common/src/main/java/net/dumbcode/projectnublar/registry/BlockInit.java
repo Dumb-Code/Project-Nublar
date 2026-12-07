@@ -15,7 +15,7 @@ import net.dumbcode.projectnublar.block.HighSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.IncubatorBlock;
 import net.dumbcode.projectnublar.block.LowSecurityElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
-import net.dumbcode.projectnublar.block.ProcessorBlock;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.api.fence.EnumConnectionType;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
@@ -56,12 +56,10 @@ public class BlockInit {
         FossilBlocks.init();
     }
 
-    // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
-    // and are mirrored in each block's GeoMultiBlockItem.
-    public static DeferredSupplier<Block> PROCESSOR = registerBlock("processor",
-            properties -> new ProcessorBlock(properties.noOcclusion(), 3, 2, 2),
-            block -> () -> new GeoMultiBlockItem(block.get(),
-                    ItemInit.getItemProperties("processor").useBlockDescriptionPrefix(), 3, 2, 2));
+    /** The Fossil Processor master, parts and assembled items. */
+    public static final MachineRegistration<ProcessorBlockEntity> PROCESSOR_MACHINE =
+            MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
+                    ProcessorMachine.DEFINITION, ProcessorBlockEntity::new);
     /**
      * The Sequencer, a machine of the F1.10 framework (F1.4): its master and part blocks, block
      * entity types, the four part items and the creative pair.
@@ -69,6 +67,9 @@ public class BlockInit {
     public static final MachineRegistration<SequencerBlockEntity> SEQUENCER =
             MachineRegistration.register(BLOCKS, ItemInit.ITEMS, BLOCK_ENTITIES,
                     SequencerMachine.DEFINITION, SequencerBlockEntity::new);
+
+    // Machines are multiblocks: the trailing ints are (rows, columns, depth) of the structure
+    // and are mirrored in each block's GeoMultiBlockItem.
     public static DeferredSupplier<Block> EGG_PRINTER = registerBlock("egg_printer",
             properties -> new EggPrinterBlock(properties.noOcclusion(), 1, 2, 1),
             block -> () -> new GeoMultiBlockItem(block.get(),
@@ -95,9 +96,6 @@ public class BlockInit {
     public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
             properties -> new GeneratorBlock(properties, GeneratorBlock.Kind.CREATIVE));
 
-    public static DeferredSupplier<BlockEntityType<ProcessorBlockEntity>> PROCESSOR_BLOCK_ENTITY =
-            BLOCK_ENTITIES.register("processor",
-                    () -> new BlockEntityType<>(ProcessorBlockEntity::new, Set.of(PROCESSOR.get())));
     public static DeferredSupplier<BlockEntityType<EggPrinterBlockEntity>> EGG_PRINTER_BLOCK_ENTITY =
             BLOCK_ENTITIES.register("egg_printer",
                     () -> new BlockEntityType<>(EggPrinterBlockEntity::new, Set.of(EGG_PRINTER.get())));

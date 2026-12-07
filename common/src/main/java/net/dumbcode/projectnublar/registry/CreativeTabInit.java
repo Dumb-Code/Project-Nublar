@@ -67,9 +67,14 @@ public class CreativeTabInit {
             CREATIVE_MODE_TABS.register(Constants.MODID + "_machines",
                     () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                             .title(Component.translatable("itemGroup." + Constants.MODID + ".machines"))
-                            .icon(() -> new ItemStack(BlockInit.PROCESSOR.get()))
+                            .icon(() -> new ItemStack(
+                                    BlockInit.PROCESSOR_MACHINE.assembledItem().get()))
                             .displayItems((itemDisplayParameters, output) -> {
-                                output.accept(BlockInit.PROCESSOR.get());
+                                output.accept(BlockInit.PROCESSOR_MACHINE.assembledItem().get());
+                                output.accept(BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get());
+                                for (var part : BlockInit.PROCESSOR_MACHINE.partItems()) {
+                                    output.accept(part.get());
+                                }
                                 // The Sequencer's four parts, in build order, then its
                                 // creative pair.
                                 BlockInit.SEQUENCER.partItems()

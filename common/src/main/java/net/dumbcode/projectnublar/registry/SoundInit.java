@@ -31,6 +31,18 @@ public class SoundInit {
     /** The Basic Generator stops burning; the server plays it ({@link GeneratorSounds}). */
     public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_FUEL_OUT =
             registerSoundEvents(GeneratorSounds.FUEL_OUT_ID.getPath());
+    /** Silent start event on the Processor's work edge. */
+    public static final DeferredSupplier<SoundEvent> PROCESSOR_START =
+            registerSoundEvents("block.processor.start");
+    /** Client loop while the Processor works. */
+    public static final DeferredSupplier<SoundEvent> PROCESSOR_RUN =
+            registerSoundEvents("block.processor.run");
+    /** Signals the end of a Processor run. */
+    public static final DeferredSupplier<SoundEvent> PROCESSOR_FINISHED =
+            registerSoundEvents("block.processor.finished");
+    /** Signals that the Processor has lost power. */
+    public static final DeferredSupplier<SoundEvent> PROCESSOR_POWER_DOWN =
+            registerSoundEvents("block.processor.power_down");
     /** The Sequencer starts to work; the server plays it ({@link SequencerSounds}). */
     public static final DeferredSupplier<SoundEvent> SEQUENCER_START =
             registerSoundEvents(SequencerSounds.START_ID.getPath());

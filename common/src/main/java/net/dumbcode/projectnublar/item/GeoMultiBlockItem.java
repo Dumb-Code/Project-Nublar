@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.Block;
 import java.util.function.Consumer;
 
 /**
- * Item of a multiblock machine that draws the machine's GeckoLib block model when its item definition uses the
- * {@code geckolib:geckolib} special model (today only the Processor; see {@code assets/projectnublar/items}).
+ * Draws the machine's GeckoLib block model when the item definition uses the
+ * {@code geckolib:geckolib} special model.
  */
 public class GeoMultiBlockItem extends MultiBlockItem implements GeoItem {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);

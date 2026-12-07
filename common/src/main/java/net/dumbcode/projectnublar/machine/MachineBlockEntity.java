@@ -1334,6 +1334,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         long now = level.getGameTime();
         List<MachineTask> all = tasks();
         if (this.rulesDirty) {
+            prepareInputs();
             this.rulesDirty = false;
             checkRules(all);
         }
@@ -1354,6 +1355,16 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
             this.lastWorkGameTime = now;
         }
         updateEdges(level, now);
+    }
+
+    /**
+     * Processes pending inventory inputs on the server tick before dirty task rules are checked.
+     *
+     * <p>{@link #work} calls this once per server tick, only while the task rules are dirty and
+     * just before they are checked again. The default does nothing.
+     */
+    protected void prepareInputs() {
+        // Most machines use their inputs directly.
     }
 
     /**
@@ -1600,7 +1611,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         BlockState state = getBlockState();
         boolean assembled = isAssembled();
-        boolean animated = animated(assembled, working || isDark(), now, this.lastWorkGameTime)
+        boolean staticModel = hasStaticModel();
+        boolean animated = !staticModel
+                || animated(assembled, working || isDark(), now, this.lastWorkGameTime)
                 || screenAnimated(this.screenOpen, this.screenFlipGameTime, this.doorAngleAtFlip,
                         now);
         BlockState look = lookState(state, animated, isPowered());
@@ -1614,8 +1627,14 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         sendDuePuffs(level, now);
         // The next tick must run for a sync that is not due yet, for the end of the look (the
         // active look or the door swing) or for a puff still to come.
-        this.edgesPending = this.syncDueAt != NO_SYNC_DUE || (animated && assembled && !working)
+        this.edgesPending = this.syncDueAt != NO_SYNC_DUE
+                || (staticModel && animated && assembled && !working)
                 || this.faultSmoke.pending();
+    }
+
+    /** Returns false for a machine whose model does not fit one block model. */
+    protected boolean hasStaticModel() {
+        return true;
     }
 
     /** Sends the fault smoke puffs that are due now ({@link #puffSmoke}). */

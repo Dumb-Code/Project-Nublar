@@ -107,32 +107,32 @@ Status words:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tyrannosaurus | 38 | 3 | 3 | 9 | 35 | 2 | 0 |
 | Velociraptor | 31 | 2 | 31 | 24 | 34 | 1 | 1 |
-| Dilophosaurus | 34 | 0 | 22 | 5 | 74 | 3 | 0 |
+| Dilophosaurus | 34 | 1 | 21 | 5 | 74 | 3 | 0 |
 | Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
-| Brachiosaurus | 25 | 2 | 27 | 2 | 38 | 15 | 0 |
+| Brachiosaurus | 25 | 3 | 26 | 2 | 38 | 15 | 0 |
 | Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 34 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
-| Fossil Processor | 9 | 1 | 0 | 0 | 10 | 3 | 0 |
-| Sequencer | 8 | 4 | 1 | 0 | 23 | 1 | 0 |
+| Fossil Processor | 8 | 5 | 0 | 0 | 7 | 3 | 0 |
+| Sequencer | 8 | 8 | 0 | 0 | 20 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
-| Lab power | 1 | 0 | 2 | 1 | 8 | 0 | 0 |
+| Lab power | 0 | 4 | 0 | 0 | 8 | 0 | 0 |
 | Park power | 0 | 0 | 3 | 2 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **254** | **37** | **172** | **73** | **468** | **42** | **1** |
+| **Total (without guns)** | **252** | **51** | **167** | **72** | **462** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1046 (guns not included).
-- **Work left:** 750 rows (468 to make, 73 to export or convert, 172 to import, 37 to check in game), plus 42 shared files for the artist to confirm.
-- **Done:** 254.
+- **Work left:** 752 rows (462 to make, 72 to export or convert, 167 to import, 51 to check in game), plus 42 shared files for the artist to confirm.
+- **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -607,17 +607,18 @@ Milestone: Dinosaurs.
 - Sounds (11): Bite; Spit launch and spit hit; Drink; Sleep breath; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Effects (2): Spit projectile blob; Spit splash on hit.
 
-**To import (22)**
+**To import (21)**
 
 - Skins, JPTG set (JP3/Sorna group) (11): JPTG: base, back, belly, pattern, white outline, frill, frill pattern, mouth, teeth, eyes, claws.
 - Sounds (7): Call (13 files); Hoot (10 files); Roar (3 files); Grunt; Hurt (2 files); Death (2 files); Eat (flesh rip, crunch).
 - Effects (1): Spit particle.
-- Sprites (3): Raw meat; Cooked meat; Species icon (egg and DNA).
+- Sprites (2): Raw meat; Cooked meat.
 
-**To fix (8)**
+**To fix (9)**
 
 - Skins, JP set (3): Male: mouth (confirm shared), teeth (confirm shared), nostrils (confirm shared).
 - Animations (5): Threat display (intimidate, open frill) (convert); Fold frill (convert); Roar (older) (convert); Roar (young) (convert); Sit (rest) (convert).
+- Sprites (1): Species icon (egg and DNA) (check in game).
 
 **Elsewhere for this species:**
 
@@ -826,7 +827,7 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/dilophosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.3 | REPO dna_icons (Dilophosaurus). Not in the mod |
+| Species icon (egg and DNA) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/dilophosaurus.png, from REPO sprites/dna_icons/dilophosaurus_dna_icon.png. The tube shows it |
 
 ---
 
@@ -1040,19 +1041,20 @@ Milestone: Dinosaurs.
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
-**To import (27)**
+**To import (26)**
 
 - Skins, JP and JP3 sets (11): JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes; JP3 male: base, red, stripes.
 - Skins, JW set (6): JW male: base, belly, back, blue, eyes, nostrils.
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
-- Sprites (3): Raw meat; Cooked meat; Species icon (egg and DNA).
+- Sprites (2): Raw meat; Cooked meat.
 
-**To fix (19)**
+**To fix (20)**
 
 - Models (1): Adult model, JP3 look (export).
 - Skins, JP and JP3 sets (9): JP male: eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared); JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
 - Skins, JW set (6): JW male: mouth (confirm shared), toes (confirm shared); JW female: eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
 - Animations (3): Swim (check in game); Eat (second clip) (check in game); JP3 model clip set (export).
+- Sprites (1): Species icon (egg and DNA) (check in game).
 
 **Elsewhere for this species:**
 
@@ -1209,7 +1211,7 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 | --- | --- | --- | --- | --- |
 | Raw meat | Drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
 | Cooked meat | Cooked drop | Ready to import | F2.1 | REPO sprites/meat/brachiosaurus/ |
-| Species icon (egg and DNA) | Egg and tube show the species | Ready to import | F1.3 | REPO dna_icons (Brachiosaurus JP and Sorna) |
+| Species icon (egg and DNA) | Egg and tube show the species | To check in game | F1.3 | MOD/textures/item/dino_overlay/brachiosaurus.png, the Nublar icon of REPO sprites/dna_icons (the lead's pick). The tube shows it |
 
 ---
 
@@ -1626,33 +1628,34 @@ Milestone: Fossil to egg.
 ### Art target
 
 - **Target:** the current model and texture in the mod, not the 2022 video look.
-- **Model:** MOD/geo/block/processor.geo.json.
-- **Bones:** `FossilProcessor` (root, 21 cubes), `water_port`, `power_port`, `base_tanks`, `iron_tanks`, `gold_tanks`, `diamond_tanks`.
+- **Model:** MOD/geckolib/models/block/processor.geo.json.
+- **Bones:** `FossilProcessor` (root, no cubes), `base`, `body`, `lid`, `tanks`, `water_port`, `power_port`, `base_tanks`, `iron_tanks`, `gold_tanks`, `diamond_tanks`.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (10)**
+**To make (7)**
 
-- Skins (3): Chip texture swap per chip tier; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
+- Skins (1): Chip texture swap per chip tier.
 - Sounds (2): Start; Fault: no water or worn filter.
 - Sprites (4): Processor base; Processor body; Processor lid; Processor tanks.
-- GUI (1): Empty-slot icon: fossil.
 
 **To import (0)**
 
 - Nothing.
 
-**To fix (4)**
+**To fix (8)**
 
+- Skins (2): Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game).
 - Sounds (3): Working loop (confirm shared); Done (confirm shared); Fault: no power (confirm shared).
-- GUI (1): Processor screen (check in game).
+- Sprites (1): Processor (whole machine) (check in game).
+- GUI (2): Processor screen (check in game); Empty-slot icon: fossil (check in game).
 
 ### Models
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Machine model with water and power ports | The machine | Done | F1.3 | MOD/geo/block/processor.geo.json, bones `water_port`, `power_port` |
-| Base, drum and lid cap as separate bones | Each placed part shows while the player builds | Done | F1.3 | Developer splits each into its own bone (no art change). See the notes below |
+| Machine model with water and power ports | The machine | Done | F1.3 | MOD/geckolib/models/block/processor.geo.json, bones `water_port`, `power_port` |
+| Base, drum and lid cap as separate bones | Each placed part shows while the player builds | Done | F1.3 | Bones `base`, `body` and `lid` of MOD/geckolib/models/block/processor.geo.json (no art change). See the notes below |
 | Tanks: default | Default tank look | Done | F1.3 | Bone `base_tanks` |
 | Tanks: iron tier | Tank upgrade changes the look | Done | F1.3 | Bone `iron_tanks` |
 | Tanks: gold tier | Tank upgrade changes the look | Done | F1.3 | Bone `gold_tanks` |
@@ -1660,16 +1663,16 @@ Milestone: Fossil to egg.
 
 Base, drum and lid cap:
 
-- Each build step shows its placed part. Today these three parts share one bone.
-- The cubes exist inside the root bone `FossilProcessor`: base y 0-12, drum y 12-41, lid cap y 41-44 (REPO bbmodel).
+- Each build step shows its placed part.
+- Bone `base` is the base, `body` is the drum and `lid` is the lid cap. Bone `tanks` holds the four tank bones.
 
 ### Skins and textures
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | Missing | F1.3 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
-| Dark texture (no power) | The Processor goes dark when it loses power | Missing | F1.3 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
+| Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations
@@ -1682,9 +1685,9 @@ None. The video (0:36-2:15) and the original show no Processor animation.
 | --- | --- | --- | --- | --- |
 | Start | Run begins | Missing | F1.3 | None |
 | Fault: no water or worn filter | Machine cannot run | Missing | F1.3 | None |
-| Working loop | Machine runs (DNA Extractor Active) | Shared, artist to confirm | F1.3 | REPO machines/_common/sounds/labmachine/obj_labmachine_run_b1.ogg, b2 (generic lab sound: does it suit a crusher?) |
-| Done | Run finished | Shared, artist to confirm | F1.3 | REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic) |
-| Fault: no power | Machine stops with no power | Shared, artist to confirm | F1.3 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
+| Working loop | Machine runs (DNA Extractor Active) | Shared, artist to confirm | F1.3 | MOD/sounds/block/processor/run_1.ogg, run_2.ogg, from REPO machines/_common/sounds/labmachine/obj_labmachine_run_b1.ogg, b2 (generic lab sound: does it suit a crusher?) |
+| Done | Run finished | Shared, artist to confirm | F1.3 | MOD/sounds/block/processor/finished.ogg, from REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic) |
+| Fault: no power | Machine stops with no power | Shared, artist to confirm | F1.3 | MOD/sounds/block/processor/power_down.ogg, from REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic) |
 
 ### Sprites
 
@@ -1694,7 +1697,7 @@ None. The video (0:36-2:15) and the original show no Processor animation.
 | Processor body | Same | Missing | F1.3 | None |
 | Processor lid | Same | Missing | F1.3 | None |
 | Processor tanks | Same | Missing | F1.3 | None |
-| Processor (whole machine) | Creative item | Done | F1.3 | MOD/textures/item/processor.png |
+| Processor (whole machine) | Creative item | To check in game | F1.3 | MOD/models/item/processor_assembled.json and processor_max_upgraded.json, converted from the machine model with MOD/textures/block/processor.png |
 
 ### GUI
 
@@ -1703,8 +1706,8 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Processor screen | See the list below | To check in game | F1.3 | MOD/textures/gui/processor.png holds every slot, the gauge and the arrow. Check in game that each one works as in the video |
+| Empty-slot icon: fossil | A faint fossil icon in the empty fossil slot | To check in game | F1.3 | MOD/textures/gui/sprites/processor/slot_fossil.png. processor.png already draws the outlines of the other empty slots (filter, bucket, test tube, tank, chip). Style reference: the Sequencer's empty-slot icons. Agent makes it from the ribcage fossil overlay (D310). |
 | Water gauge fill | Animated water that rises and falls | Done | F1.3 | MOD/textures/gui/fluid_overlay.png |
-| Empty-slot icon: fossil | A faint fossil icon in the empty fossil slot | Missing | F1.3 | None. processor.png already draws the outlines of the other empty slots (filter, bucket, test tube, tank, chip). Style reference: the Sequencer's empty-slot icons. Agent makes it from the fossil item texture (D310). |
 
 Processor screen parts: filter slot, bucket slot, water gauge, fossil slot, progress arrow, 3x3 output, test tube slot, tank slot, chip slot.
 
@@ -1814,8 +1817,8 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | Missing | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |
 | Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | Missing | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
 | Empty-slot icons | A faint icon in each empty slot: drive, sample, leftover, water, sugar, bone matter, plant matter, bird-embryo syringe, dinosaur-embryo syringe | Missing | F1.4, F1.6 | None. Vanilla draws its empty armour slots the same way (style reference). Agent makes each icon from its item texture. The dinosaur-embryo syringe icon waits for that item sprite (D310). F1.4's drive, sample and leftover icons are in the mod (F1.4 Task 14, 2026-12-04), to check in game; the other six stay Missing for F1.5 and F1.6. The dark slot well of the Sequencer's pop-ups (slot_well) is in the mod (F1.4 Task 16, 2026-12-06), to check in game. |
-| Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). The Sequencer set (glow_slot, glow_button, glow_panel) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
-| Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | Missing | F1.3, F1.4, F1.6 | None. Agent makes it (D310). The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
+| Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). The Processor set (glow_slot_warn, glow_slot_ok, glow_arrow in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (glow_slot, glow_button, glow_panel) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
+| Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | Missing | F1.3, F1.4, F1.6 | None. Agent makes it (D310). The Processor set (chip_warn, chip_run, chip_ok, icon_warn, icon_ok, icon_run_ring, message, message_bar_ok, message_bar_water in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
 | Upgrade slots: chip and tank | Slot frames with empty-slot icons for the chip and the tank, on the Synthesis tab | Missing | F1.6 | None. synth_page.png has no upgrade slots. A Synthesis-tab mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
 | Motion sprites | The light strip, read head and rung flash of the DNA helix. The run icon frames: square, circle and diamond. The pop-up outline frame. The shadow under the animal picker and the gene control | Missing | F1.4, F1.5 | None. Agent makes it. The helix light is a white recolour of dna_spiral.png (D310, D312, D316). F1.4's part (helix light, read head, rung flash, run icons, pop-up outline) is in the mod (F1.4 Task 14, 2026-12-04), to check in game; the F1.5 shadows stay Missing. |
 | Screen frame with turning ring logo | All tabs: frame, three tab shapes, "PN" logo with ring arcs that turn | To check in game | F1.4 | MOD/textures/gui/sequencer.png (frame, tabs) and center_pieces.png (5 ring arcs, PN logo). REPO guis/sequencer is another set. Check in game that the rings turn |

@@ -18,9 +18,11 @@ import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.BlockInit;
+import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -59,9 +61,10 @@ import java.util.function.Supplier;
  * stores energy only at its core block (rows, columns and depth all 0);
  * {@code generatoronpartfillseachmachine} checks that a generator and the loader energy lookup
  * reach it from one non-core block of each machine (its far corner); on Fabric it checks the
- * lookup only while {@code power.team_reborn_energy_bridge} is on. The Sequencer is a machine of
- * the framework: its own tests are in {@code SequencerGameTests}, and the chain places it through
- * {@code SequencerGameTests.placeAssembled}. Every test uses the herd arena template
+ * lookup only while {@code power.team_reborn_energy_bridge} is on. The Processor and the Sequencer
+ * are machines of the framework: their own tests are in {@code ProcessorGameTests} and
+ * {@code SequencerGameTests}, and the chain places them through {@code ProcessorFixtures.place}
+ * and {@code SequencerGameTests.placeAssembled}. Every test uses the herd arena template
  * ({@code HerdGameTests.ARENA}) and {@code minecraft:default}, except {@code machinechainsmoke},
  * which runs in its own {@code projectnublar:machinechainsmoke} environment.
  * {@code GameTestInit} registers the bodies, and {@code ModGameTestProvider} writes their test
@@ -71,7 +74,7 @@ import java.util.function.Supplier;
  * <li>{@code machinechainsmoke}: a first stage runs the framework's test machine with turbo on;
  * then fossils go through the Processor, Sequencer and Incubator to an incubated egg.</li>
  * <li>{@code generatoronpartfillseachmachine}: a generator against a non-core block of each of the
- * three machines; each machine must fill up.</li>
+ * two legacy machines; each machine must fill up.</li>
  * <li>{@code loadconditionfollowsfeatureswitch}: a probe file whose feature switch does not exist
  * does not load, and one that names the breeding switch loads exactly when that switch is on.</li>
  * </ul>
@@ -113,11 +116,12 @@ public final class MachineGameTests {
     private static final Identifier FEATURE_ON_PROBE_LOOT_TABLE =
             Constants.modLoc("gametest/feature_on_probe");
     /**
-     * The three machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
-     * Sequencer's case is {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
+     * The legacy machines of {@link #generatorOnPartFillsEachMachine}, placed west to east. The
+     * Processor's case is {@code ProcessorGameTests.aGeneratorOnAnyCellFillsTheProcessor}, the
+     * Sequencer's {@code SequencerGameTests.aGeneratorOnAnyCellFillsTheSequencer}.
      */
-    private static final List<Supplier<Block>> MACHINES = List.of(BlockInit.PROCESSOR,
-            BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
+    private static final List<Supplier<Block>> MACHINES =
+            List.of(BlockInit.EGG_PRINTER, BlockInit.INCUBATOR);
     /** Core of the first machine of {@link #generatorOnPartFillsEachMachine}. */
     private static final BlockPos FIRST_MACHINE_CORE = new BlockPos(4, FLOOR_Y, 4);
     /** East step between two cores: 2 machine columns and a gap, so no generator touches two. */
@@ -249,22 +253,19 @@ public final class MachineGameTests {
      * <p>
      * <b>First stage</b> (F1.10):
      * {@code MachineUpgradeTabsAndToolsGameTests.frameworkChainStage} runs the framework's test
-     * machine with turbo on; when it has passed, turbo is off and the chain below starts
-     * ({@link #fossilToEggChain}). Turbo is one static switch, so this test has an
-     * environment of its own in {@code ModGameTestProvider}.
+     * machine with turbo on. The Processor also uses turbo until its last fossil is processed
+     * ({@link #fossilToEggChain}). The test's own environment in {@code ModGameTestProvider}
+     * turns the shared turbo switch off at teardown, including on failure or timeout.
      * <ol>
      * <li>Processor: {@link #FOSSIL_COUNT} PRISTINE T. rex fossils (built as a mined fossil is), as many
      * empty test tubes, a diamond filter, the dev computer chip, and water filled through
-     * {@code getFluidTank()} to the 2000 mB capacity. One bucket (1000 mB) is not enough: each run
-     * uses 250 mB, so the 4th run reaches exactly 0 mB on its last progress tick and its finish tick
-     * needs more than 0.</li>
+     * {@code getFluidTank()} to the 2000 mB capacity. Each completed run takes 250 mB.</li>
      * <li>Sequencer: the dev SSD and the dev chip; each DNA tube the Processor makes moves into its DNA
      * input when that slot is empty, as a hopper would move it, until the drive holds 100 %. The
      * synthesis inputs are the ones the other Sequencer tests use.</li>
      * <li>Incubator: plant matter, the dev bulb, and the unincubated egg in egg slot 0.</li>
      * </ol>
-     * Each machine has a creative generator against its core block, as a player would power it; only
-     * the Sequencer reads its energy today.
+     * Creative generators at the machine cores power the Processor and Sequencer.
      * <p>
      * <b>Lead-approved shortcuts</b> (P185), where a player clicks in a screen or a crafting grid:
      * <ul>
@@ -276,23 +277,21 @@ public final class MachineGameTests {
      * matches an artificial egg and the DinoData tube, checks that it is
      * {@code projectnublar:unincubated_egg}, and calls its {@code assemble}.</li>
      * </ul>
-     * <b>Items</b> (P185, P186): the dev chip, dev SSD and dev bulb, the fastest of each. The
-     * Processor gets a diamond filter instead of the dev filter: the dev filter has no durability, so
-     * {@code ProcessorBlockEntity.getFilterEfficiency} divides 0 by 0, and the NaN makes the finish
-     * step throw. That bug goes to the lead separately.
+     * <b>Items</b> (P185, P186): the dev SSD sets the Sequencer's sequencing time and the
+     * dev chip sets its synthesis time. The Incubator uses the dev bulb and the Processor
+     * uses a diamond filter.
      * <p>
      * <b>Time limit</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 1.5 x the sum of the
-     * fastest stage times, from the item and block entity constants:
+     * fossil-to-egg stage times, plus the framework stage:
      * <ul>
-     * <li>Processor: 4 runs x (10 progress ticks of the dev chip + 1 finish tick) = 44;</li>
-     * <li>sequencing: 4 tubes x 10 ticks (dev SSD) = 40;</li>
-     * <li>synthesis: the dev chip's 10 ticks, done when the count passes 10: 11;</li>
+     * <li>Processor: 4 turbo runs x 20 paid ticks = 80;</li>
+     * <li>sequencing: at most 4 runs x 10 ticks (dev SSD) = 40;</li>
+     * <li>synthesis: 1 run x 10 ticks (dev chip) = 10;</li>
      * <li>incubation: 0.01 per step, one step every 2 ticks (dev bulb); 100 steps reach 1 (the double
      * sum is 1.0000000000000007) and 1 more step makes the incubated egg: 101 x 2 = 202.</li>
      * </ul>
-     * Sum 297; x 1.5 = 445.5, rounded up to 450. The first stage adds 100: about 56 ticks
-     * (2 turbo jobs of 20 ticks and a hopper wait of 8 ticks for each stone) x 1.5 = 84, rounded
-     * up to 100. Limit 550.
+     * The fossil-to-egg stages take up to 332 work ticks. With the timing margin and about
+     * 56 ticks for the framework stage, the budget is 1.5 x 332 + 56 = 554 ticks, within 600.
      */
     public static void machineChainSmoke(GameTestHelper helper) {
         MachineUpgradeTabsAndToolsGameTests.frameworkChainStage(helper,
@@ -305,12 +304,13 @@ public final class MachineGameTests {
      * incubated.
      */
     private static void fossilToEggChain(GameTestHelper helper) {
-        ProcessorBlockEntity processor = placeMachine(helper, BlockInit.PROCESSOR.get(), PROCESSOR_CORE,
-                ProcessorBlockEntity.class);
+        ProcessorFixtures.turbo(true);
+        ProcessorBlockEntity processor = ProcessorFixtures.place(helper, PROCESSOR_CORE);
+        ProcessorFixtures.power(helper, PROCESSOR_CORE);
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, CORE);
         IncubatorBlockEntity incubator = placeMachine(helper, BlockInit.INCUBATOR.get(), INCUBATOR_CORE,
                 IncubatorBlockEntity.class);
-        for (BlockPos core : List.of(PROCESSOR_CORE, CORE, INCUBATOR_CORE)) {
+        for (BlockPos core : List.of(CORE, INCUBATOR_CORE)) {
             helper.setBlock(core.east(), BlockInit.CREATIVE_GENERATOR.get().defaultBlockState());
         }
         DNAData fossilDna = pristineFossilDna();
@@ -323,8 +323,17 @@ public final class MachineGameTests {
                 new ItemStack(Items.OAK_LEAVES, MATTER_STACK));
         incubator.setBulbStack(new ItemStack(ItemInit.DEV_BULB.get()));
 
+        boolean[] processorFinished = {false};
         boolean[] synthesisStarted = {false};
         helper.onEachTick(() -> {
+            if (!processorFinished[0]) {
+                // The Processor consumes the last fossil in the same tick it makes the last tube.
+                if (!processor.getItem(ProcessorBlockEntity.SLOT_INPUT).isEmpty()) {
+                    return;
+                }
+                ProcessorFixtures.turbo(false);
+                processorFinished[0] = true;
+            }
             moveDnaTube(processor, sequencer);
             DriveData.Entry genome = fullGenome(sequencer, fossilDna.getStorageName());
             if (!synthesisStarted[0] && genome != null && sequencer.canSynth()) {
@@ -348,7 +357,8 @@ public final class MachineGameTests {
     }
 
     private static void loadProcessor(ProcessorBlockEntity processor, DNAData fossilDna) {
-        processor.setItem(ProcessorBlockEntity.SLOT_FILTER, new ItemStack(ItemInit.DIAMOND_FILTER.get()));
+        processor.setItem(ProcessorBlockEntity.SLOT_FILTER,
+                new ItemStack(ItemInit.DIAMOND_FILTER.get()));
         processor.setItem(ProcessorBlockEntity.SLOT_CHIP_UPGRADE,
                 new ItemStack(ItemInit.DEV_COMPUTER_CHIP.get()));
         FluidTank tank = processor.getFluidTank();
@@ -367,8 +377,10 @@ public final class MachineGameTests {
         }
         int end = ProcessorBlockEntity.OUTPUT_SLOT_START + ProcessorBlockEntity.OUTPUT_SLOT_COUNT;
         for (int slot = ProcessorBlockEntity.OUTPUT_SLOT_START; slot < end; slot++) {
-            if (!processor.getItem(slot).isEmpty()) {
-                ItemStack tubes = processor.removeItem(slot, processor.getItem(slot).getCount());
+            ItemStack stack = processor.getItem(slot);
+            if (stack.is(ItemInit.TEST_TUBE_ITEM.get())
+                    && stack.has(DataComponentInit.DNA_DATA.get())) {
+                ItemStack tubes = processor.removeItem(slot, stack.getCount());
                 Constants.LOG.info("[machinetest] chain: {} moved to the sequencer, {}", tubes,
                         DNAData.fromStack(tubes).getFormattedDNA().getString());
                 sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, tubes);
