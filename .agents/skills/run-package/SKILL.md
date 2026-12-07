@@ -119,6 +119,18 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 - In the ledger, write for each task: its effort tag, the result of its first agent gate (pass or fail), its fix rounds, its count of accepted findings and which review found each (task review, `codex review`, final review, agent playtest), and the commit of the rules it ran under. These numbers show whether a lower effort costs more fix rounds and which review layer finds what.
 - Run `python tools/agent-usage/session_usage.py` and put its output at the end of the decisions list. It shows where the session's tokens went and how much of the Codex allowance is used.
 
+## Discord updates
+The lead's standing order (2026-12-07): the team follows the work in a Discord channel. The controller posts there with `python tools/discord/post.py <kind>`, without asking. Run the script from the main checkout, because a package branch can lack it. `--help` shows the calls.
+- `start`: when the build begins, after the lead's go. The package's goals as in-game effects, 3 to 6 bullets.
+- `pictures`: agent playtest screenshots that both judges passed, and mock-ups or renders (animation, VFX, GUI) when they go to the lead. One caption line for each picture. Pick the 10 or fewer that show the most. For an HTML page, attach the file or give its link with `--url`. A claude.ai page is private until the lead shares it, so attach the file or a picture of the page as well.
+- `done`: at hand back. What a player can now do, the tasks in short groups, the test results, and what still waits for the lead's check in game. Say "built, waits for the in-game check" until the lead accepts the package.
+- `checklist`: the playtest checklist in the post, one line for each check. Attach the full file if it is longer.
+- `build`: the jars, with the version, what is new, and which loader testers may use. If Discord refuses a jar for its size, tell the lead. Never upload it to another host.
+- `progress`: after each plan status update that reaches the main checkout. The script counts the numbers and stays silent when they did not change.
+- Write for testers: short, in-game effect first, no session ids, local paths, model names or token counts. Post each event once. Only the controller posts, never a subagent or Codex, so that nothing arrives twice.
+- Exit code 1 means that the post or a file did not arrive. Name it in the decisions list and go on: a failed post never stops a package.
+- The webhook URL is a secret in `~/.project-nublar/discord-webhook.txt`. Never print it, commit it or put it in a brief.
+
 ## When a call fails or a model hits its limit
 - Fable: use Opus on max. Opus: use `codex exec`. Astra: use Opus. Sol: use Opus. Terra: Fable judges alone, and every picture line also goes to the lead.
 - If both subscriptions are out, stop and say so in the decisions list. Never switch to an API key or paid credits.
