@@ -1,0 +1,1562 @@
+[
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None in any file"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Roar 3",
+  "clip_type": "roar",
+  "used_for": "Threat variety",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards the nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Sneeze",
+  "clip_type": "sneeze",
+  "used_for": "Sneeze effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Startled (extra)",
+  "clip_type": "startled",
+  "used_for": "Stand-or-flee reaction. T. rex card extra, wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None in the mod or the rex file"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. Replaces the walk below 30 % health, a config value",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: the Injured clip. Each species needs a new limp clip"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Swim",
+  "clip_type": "swim",
+  "used_for": "Water",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`swim`: 14 of 35 bones not in the model"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Eat 2",
+  "clip_type": "eat",
+  "used_for": "Hunger, variety",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`eat2`: 13 bones only. Check that the body moves"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Attack 1 (bite)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`attack1`: 16 bones, 8 not in the model"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Call",
+  "clip_type": "call",
+  "used_for": "Warn or gather the pair",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Rex file `dramaticcall` (bones match). Old: tyrannosaurus_adult_calling.dca"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Roar 2",
+  "clip_type": "roar",
+  "used_for": "Threat variety",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Rex file `roar2` (bones match)"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Rex file `sleeping` (bones match). Old: tyrannosaurus_adult_sleeping.dca"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Sit (tame stay)",
+  "clip_type": "sit",
+  "used_for": "Taming: stay",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Rex file `resting/sit` (bones match)"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Stalk (extra)",
+  "clip_type": "stalk",
+  "used_for": "Slow hunting approach",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO dinosaurs/tyrannosaurus/animations/tyrannosaurus.animation.json `stalk`"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Snarl (extra)",
+  "clip_type": "threat_display",
+  "used_for": "Short warning",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Rex file `snarl` (3 bones)"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Attack 2",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "Rex file `attack2`: 17 of 34 bones match the model"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Injured",
+  "clip_type": "injured_flinch",
+  "used_for": "Low health",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "Rex file `injured`: 36 of 75 bones match. Old: tyrannosaurus_adult_injured.dca"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Turn in place",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`turn_left`, `turn_right` hold one body pose with no leg steps. 9 of their 23 bones are not in the model"
+ },
+ {
+  "species": "Tyrannosaurus",
+  "table": "Animations",
+  "asset": "Tranquilised",
+  "clip_type": "tranquilised",
+  "used_for": "Guns are blocked",
+  "status": "Blocked (D08)",
+  "feature": "F4.3",
+  "where": "Rex file `tranqed`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Call 3",
+  "clip_type": "call",
+  "used_for": "Third call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Idle 2",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. Replaces the walk below 30 % health, a config value",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. Each species needs a new limp clip"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Injured or flinch",
+  "clip_type": "injured_flinch",
+  "used_for": "Hit reaction",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "No flinch or injured clip in any raptor file"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Shake body (extra)",
+  "clip_type": "shake_body",
+  "used_for": "Idle variety. T. rex card extra, wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. The mod `shakebody` is the head shake (see Head shake)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Idle 1",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `misc.idle` is a copy of the `startled` clip"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Threat display (screech)",
+  "clip_type": "threat_display",
+  "used_for": "Warning before attack. Needs its own clip, apart from the pack call",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `roar`, the pack call clip"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Attack 2 (claw strikes)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`left_claw_down`, `right_claw_down` (1 bone each)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Scratch, speak (extra)",
+  "clip_type": "scratch",
+  "used_for": "Idle variety",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`scratch` (11 of 41 bones not in the model), `speak`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Swim",
+  "clip_type": "swim",
+  "used_for": "Water",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Mod `swim`: 16 of 36 bones not in the model. Use jptlw file `swim`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Attack (bite)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Mod `attack1`: 14 of 28 bones not in the model. Use jptlw file `attack1`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Death",
+  "clip_type": "death",
+  "used_for": "Death",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Mod `dead`: 17 of 48 bones not in the model. Use jptlw file `death`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Sniff ground",
+  "clip_type": "sniff_ground",
+  "used_for": "Detection and idle. Scent trails are not in Beta",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO JP3 file `sniffground` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Turn in place",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "Mod clips: 10 of 23 bones not in the model. Use jptlw file `turn_left`, `turn_right`"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Sit (tame stay)",
+  "clip_type": "sit",
+  "used_for": "Taming: stay",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/nublar/velociraptor_adult_nublar_sitting.dca"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Get up (wake up)",
+  "clip_type": "get_up",
+  "used_for": "Stand after sleep",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/nublar/velociraptor_adult_nublar_wakingUp.dca"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations",
+  "asset": "Crouch-then-leap",
+  "clip_type": "crouch_leap",
+  "used_for": "A crouch before the leap. In Beta, raptors leap with the `pounce` clip",
+  "status": "Missing, only if the lead schedules it",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None in the JP3 file"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Call 3",
+  "clip_type": "call",
+  "used_for": "Third call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Idle 1",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. The JP3 clip `animation` has a length of 0"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Idle 2",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. Replaces the walk below 30 % health, a config value",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Walk",
+  "clip_type": "walk",
+  "used_for": "Moving",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `walk` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Run",
+  "clip_type": "run",
+  "used_for": "Chase, pack hunt, flee",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `run` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Jump",
+  "clip_type": "jump",
+  "used_for": "Jump gene",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `jump/fall` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Drink",
+  "clip_type": "drink",
+  "used_for": "Thirst",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `drink`, `drink2` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Eat",
+  "clip_type": "eat",
+  "used_for": "Hunger",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `eat` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Attack 2 (claw strikes)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `left_claw_down`, `right_claw_down` (1 bone each)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Call",
+  "clip_type": "call",
+  "used_for": "Pack call",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `call` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `sleep`, `sleep2` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Sniff air",
+  "clip_type": "sniff_air",
+  "used_for": "Detection",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `sniffair` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Sniff ground",
+  "clip_type": "sniff_ground",
+  "used_for": "Detection and idle. Scent trails are not in Beta",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `sniffground` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Look left and right",
+  "clip_type": "look",
+  "used_for": "Detection",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `lookleft`, `lookright`, `lookaround` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Head shake",
+  "clip_type": "shake_head",
+  "used_for": "Idle. Only the Sorna list has it",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "JP3 file `shakehead` (bones match)"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Swim",
+  "clip_type": "swim",
+  "used_for": "Water",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "JP3 file `swim`: 16 of 36 bones not in the JP3 model"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Attack (bite)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "JP3 file `attack1`: 14 of 28 bones not in the JP3 model"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Death",
+  "clip_type": "death",
+  "used_for": "Death",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "JP3 file `death`: 17 of 48 bones not in the JP3 model"
+ },
+ {
+  "species": "Velociraptor",
+  "table": "Animations: Sorna model (JP3)",
+  "asset": "Sit (tame stay)",
+  "clip_type": "sit",
+  "used_for": "Taming: stay",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/sorna/velociraptor_adult_sorna_sitting.dca. The JP3 file `rest`, `rest2` can possibly serve: artist to check"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Get up",
+  "clip_type": "get_up",
+  "used_for": "Stand after rest",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Jump",
+  "clip_type": "jump",
+  "used_for": "Jump gene",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Idle 2",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. It replaces the walk below 30 % health, a config value",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. Each species needs a new limp clip"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Curious",
+  "clip_type": "curious",
+  "used_for": "Head tilt toward something new",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Turn in place",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Sneeze",
+  "clip_type": "sneeze",
+  "used_for": "Sneeze effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Startled (extra)",
+  "clip_type": "startled",
+  "used_for": "Stand-or-flee reaction. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Shake body (extra)",
+  "clip_type": "shake_body",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `sleep` is an empty clip (0 bones)"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Rest idle",
+  "clip_type": "rest_idle",
+  "used_for": "Lying idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `restidle` is an empty clip"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Idle 1",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `misc.idle` is an empty clip"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Threat display (intimidate, open frill)",
+  "clip_type": "threat_display",
+  "used_for": "Warning before attack: the intimidate clip. If the player stays, the Dilophosaurus spits",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO dinosaurs/dilophosaurus/animations/intimidate.dca"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Fold frill",
+  "clip_type": "frill",
+  "used_for": "Close the frill after the display",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/fold_frills.dca"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Roar (older)",
+  "clip_type": "roar",
+  "used_for": "Roar clip of its own",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/roar_older.dca"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Roar (young)",
+  "clip_type": "roar",
+  "used_for": "Roar clip of its own",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "REPO animations/roar_young.dca"
+ },
+ {
+  "species": "Dilophosaurus",
+  "table": "Animations",
+  "asset": "Sit (rest)",
+  "clip_type": "sit",
+  "used_for": "Rest need",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "Mod `rest` is empty. REPO animations/old/dilophosaurus_adult_resting.dca (older rig: check fit)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Jump",
+  "clip_type": "jump",
+  "used_for": "Jump gene",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Idle 2",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Turn in place",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Sneeze",
+  "clip_type": "sneeze",
+  "used_for": "Sneeze effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Startled (extra)",
+  "clip_type": "startled",
+  "used_for": "Stand-or-flee reaction. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Shake body (extra)",
+  "clip_type": "shake_body",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Scratch (extra)",
+  "clip_type": "scratch",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Rest idle",
+  "clip_type": "rest_idle",
+  "used_for": "Lying idle. It holds the rest pose, the last pose of `rest`, for the whole rest",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `restidle` is an empty clip, so the animal stands again after it lies down. It needs a `restidle` that holds the last pose of `rest`"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Get up",
+  "clip_type": "get_up",
+  "used_for": "Stand after rest, from the rest pose",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `getup` is an empty clip. It needs its own `getup` clip"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: the rest clip. No own sleep pose"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Sit",
+  "clip_type": "sit",
+  "used_for": "Sit and tame stay. The rest clip cannot serve it",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `rest`"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. It replaces the walk below 30 % health, a config value",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `injured`. Each species needs a new limp clip"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Attack 1 (horn)",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`attack1` (2 bones)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Attack 2",
+  "clip_type": "attack",
+  "used_for": "Attack",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`attack2` (3 bones)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Sniff air",
+  "clip_type": "sniff_air",
+  "used_for": "Detection",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`sniffair` (3 bones)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Look left and right",
+  "clip_type": "look",
+  "used_for": "Detection",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`lookleft`, `lookright` (2 bones)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Eat 2 (extra)",
+  "clip_type": "eat",
+  "used_for": "Hunger variety",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO model `eat2` (bones match)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Drink 2 (extra)",
+  "clip_type": "drink",
+  "used_for": "Thirst variety",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO model `drink2` (bones match)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO model `call2` (5 bones: check after export)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Swim",
+  "clip_type": "swim",
+  "used_for": "Water",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`swim`: 18 of 34 bones not in the model (REPO model is the same)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Call",
+  "clip_type": "call",
+  "used_for": "Herd call",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`call`: 21 of 27 bones not in the model (REPO model is the same)"
+ },
+ {
+  "species": "Triceratops",
+  "table": "Animations",
+  "asset": "Idle 1",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "Mod `misc.idle` is empty. REPO models/triceratops_blockbench.bbmodel `weirdidlething`: 8 of 17 bones match"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Stand on hind legs to eat",
+  "clip_type": "rear_feed",
+  "used_for": "Reach the highest leaves",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "No clip has this name. Artist to check if `eatingtall2` rears up"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Jump",
+  "clip_type": "jump",
+  "used_for": "Jump gene",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. It replaces the walk below 30 % health, a config value",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. Each species needs a new limp clip"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Large animal turns in place",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Sneeze",
+  "clip_type": "sneeze",
+  "used_for": "Sneeze effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Startled (extra)",
+  "clip_type": "startled",
+  "used_for": "Stand-or-flee reaction. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Shake body (extra)",
+  "clip_type": "shake_body",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Scratch (extra)",
+  "clip_type": "scratch",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Rest idle",
+  "clip_type": "rest_idle",
+  "used_for": "Lying idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `restidle` is a copy of the sleep clip"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Death",
+  "clip_type": "death",
+  "used_for": "Death",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `dead` is a copy of the sleep clip. No death clip anywhere"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Rest (lie down)",
+  "clip_type": "rest_down",
+  "used_for": "Rest need. One lying pose cannot serve rest, sit and sleep",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `rest2` (REPO `rest`)"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Sit",
+  "clip_type": "sit",
+  "used_for": "Sit and tame stay. It needs its own clip",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `rest2` (REPO `rest`)"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need. It needs its own clip",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `rest` (8.25 s, REPO `sleep`). It ends in almost the same lying pose as `rest2`"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Swim",
+  "clip_type": "swim",
+  "used_for": "Water",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`swim` has no length set: check that it loops"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "Eat (second clip)",
+  "clip_type": "eat",
+  "used_for": "Hunger variety",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`eat1` (REPO `eatingtall`, 12 bones)"
+ },
+ {
+  "species": "Brachiosaurus",
+  "table": "Animations",
+  "asset": "JP3 model clip set",
+  "clip_type": "clip_set",
+  "used_for": "All clips for the JP3 model",
+  "status": "Needs export",
+  "feature": "F2.3",
+  "where": "REPO models/brachiosaurus_adult_JP3.bbmodel (24 clips). Check the bone names match"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Eat",
+  "clip_type": "eat",
+  "used_for": "Hunger. First in the art queue",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Ground peck (graze low)",
+  "clip_type": "ground_peck",
+  "used_for": "Omnivore feeding (GroundPeck)",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Call 2",
+  "clip_type": "call",
+  "used_for": "Second call",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Sleep",
+  "clip_type": "sleep",
+  "used_for": "Sleep need",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Get up",
+  "clip_type": "get_up",
+  "used_for": "Stand after rest",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Jump",
+  "clip_type": "jump",
+  "used_for": "Jump gene",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Idle 2",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Limp",
+  "clip_type": "limp",
+  "used_for": "Low-health walk. It replaces the walk below 30 % health (config value)",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None. Each species needs a new limp clip"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Death",
+  "clip_type": "death",
+  "used_for": "Death",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Sniff ground",
+  "clip_type": "sniff_ground",
+  "used_for": "Detection and idle. No scent trails in Beta",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Head shake",
+  "clip_type": "shake_head",
+  "used_for": "Idle",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Turn left and right",
+  "clip_type": "turn",
+  "used_for": "Turn in place",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Guard nest",
+  "clip_type": "guard_nest",
+  "used_for": "Adult guards nest and young",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Hatch",
+  "clip_type": "hatch",
+  "used_for": "Young comes out of the egg",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Yawn",
+  "clip_type": "yawn",
+  "used_for": "Yawn effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Sneeze",
+  "clip_type": "sneeze",
+  "used_for": "Sneeze effect needs the motion",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Shake body (extra)",
+  "clip_type": "shake_body",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Scratch (extra)",
+  "clip_type": "scratch",
+  "used_for": "Idle variety. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Speak (extra)",
+  "clip_type": "speak",
+  "used_for": "Short vocal. Wanted for every species",
+  "status": "Missing",
+  "feature": "F2.3",
+  "where": "None"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Sit (rest)",
+  "clip_type": "sit",
+  "used_for": "Rest need",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `rest` is a copy of the static idle pose, not a lying pose"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Rest idle",
+  "clip_type": "rest_idle",
+  "used_for": "Lying idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `restidle` is the same static pose"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Idle 1",
+  "clip_type": "idle",
+  "used_for": "Standing idle",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `misc.idle` is one static pose (8 bones)"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Startled",
+  "clip_type": "startled",
+  "used_for": "Reaction before running",
+  "status": "Placeholder",
+  "feature": "F2.3",
+  "where": "Stand-in: `startled` is a copy of the Velociraptor startled clip"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Drink",
+  "clip_type": "drink",
+  "used_for": "Thirst. A 5 s loop: the body tips forward, the neck arches down to the water, two sips with a swallow lift, then back to the idle pose",
+  "status": "To check in game",
+  "feature": "F2.3",
+  "where": "`drink`. Agent-made with mcblend (D331: the lead gave this row to an agent). Head and neck shape after the Prehistoric Kingdom Update 15 cinematic"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Flinch",
+  "clip_type": "injured_flinch",
+  "used_for": "Hit reaction",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`flinch`: 16 of 30 bones not in the model"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Walk",
+  "clip_type": "walk",
+  "used_for": "Moving",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`move.walk`. Agent fix (D345): each foot slides 5 to 7.5 px forward when it lands, and a foot sinks about 1 px into the ground. The clip check finds both"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Run (flee)",
+  "clip_type": "run",
+  "used_for": "Gallimimus runs from threats",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`run`. Agent fix (D345): a foot sinks about 1 px into the ground"
+ },
+ {
+  "species": "Gallimimus",
+  "table": "Animations",
+  "asset": "Sentry (upright watch)",
+  "clip_type": "sentry",
+  "used_for": "Alert before fleeing",
+  "status": "Needs conversion",
+  "feature": "F2.3",
+  "where": "`sentry`. Agent fix (D345): 11 bones have a key at 4.75 s in the 4.74 s clip. No new motion"
+ }
+]
