@@ -1645,7 +1645,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A calm animal (stress below 20) lets a sneaking player who holds its food into its personal space, with no warning. Any other act, or more stress, brings back the warning.
 - A standing animal retreats from an attacker with more than 2 × its threat. A carnivore adds its group's threat to its own. The Brachiosaurus defends and does not flee.
 - A fight is weighed again while it runs. Threat counts the health that an animal has left. An animal that now faces more than 2 × its threat, or that falls below 30 % health while its opponent is above it, breaks off and retreats. The Brachiosaurus, a parent that guards young and an animal with no way out fight on (D523).
-- A Triceratops or a Tyrannosaurus may bluff first. After its warning it runs at the target, stops short and warns again. It attacks only if the target still stays. A calm animal bluffs more often than an aggressive one. A hurt animal, a parent that guards young and a hunter never bluff (D528).
+- A Triceratops, a Tyrannosaurus, a Velociraptor or a Dilophosaurus may bluff first. After its warning it runs at the target, stops short and warns again. It attacks only if the target still stays. A calm animal bluffs more often than an aggressive one. A hurt animal, a parent that guards young and a hunter never bluff (D528).
 - Between its strikes a fighter circles its opponent. It walks an arc just outside reach with its head turned to the opponent, then closes in and strikes again. The Brachiosaurus stands its ground and does not circle (D529).
 
 ##### Social life and breeding
@@ -3108,7 +3108,7 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
   - Fleeing species still flee.
 - **Roar.** A roar scares passive mobs and villagers near it for a few seconds. Villagers flee loose carnivores as they flee zombies.
 - **Spit.** A Dilophosaurus spit blinds. With the poison gene it also poisons.
-- **Bluff charge.** A Triceratops or a Tyrannosaurus may run at the target after its warning, stop short and warn again. It uses the run clip, and it hits nothing. If the target still stays, the real attack follows (D528).
+- **Bluff charge.** A Triceratops, a Tyrannosaurus, a Velociraptor or a Dilophosaurus may run at the target after its warning, stop short and warn again. It uses the run clip, and it hits nothing. If the target still stays, the real attack follows (D528). In a Velociraptor pack only the leader bluffs.
 - **Circling.** Between two strikes a fighter walks an arc around its opponent with its walk clip, head turned to the opponent. The Brachiosaurus does not circle (D529).
 
 Rules that F2.0 holds in full:
