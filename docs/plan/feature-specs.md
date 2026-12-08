@@ -284,7 +284,8 @@ The Fossil Processor is the first machine. It turns a fossil or an amber into on
 - **Status chip** at the top right. It shows one of these:
   - the next input: "Insert a filter", "Add water", "Insert a test tube" or "Insert a fossil"
   - the run with its time left: "Processing · 3m 53s"
-  - "Done".
+  - "Done"
+  - the fault that holds the run when all inputs are in: "No power" or "Output full".
   - The chip shows the time left, and the arrow fill shows the progress. So the screen shows the time only once.
   - The time changes in place.
 - **Next input.** The inputs come in this order: filter, water, test tube, fossil. Only the first missing input glows.
@@ -368,7 +369,7 @@ See Art list → Fossil Processor (models, tank looks, chip texture swap, sounds
 
 **Engineering:** backlog F1.3.
 
-**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots.
+**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, and no warning tab (D531).
 
 ---
 
@@ -1289,9 +1290,11 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Faults and effects
 
-- A stopped machine shows a warning tab with the reason: no power, no input, output full, wrong filter, no plant matter, no egg, species missing.
+- A stopped machine shows the reason in the status chip of its screen, in the chip's amber warning look: no power, output full, no filter, no plant matter, no egg, species missing.
+  - A missing input shows as the next input ("Insert a filter"), not as a second message.
+  - No machine screen has a warning tab or another message outside its frame (D531).
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
-- **Several faults.** The hover box and the status panel show the first in this order: no power, then setup (species missing, wrong filter), then input (no input, no plant matter, no egg), then output full.
+- **Several faults.** The hover box, the status panel and the status chip show the first in this order: no power, then setup (species missing, no filter), then input (no input, no plant matter, no egg), then output full.
 - **Power loss.** 3 puffs of vanilla large smoke over 1 s and a dark model. One puff when it starts again.
 - The working look stops 3 s after work stops.
 - **Powered glow.** On the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions glow: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
@@ -1316,17 +1319,17 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Art needed
 
-See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, warning tab, status bar, power symbol, status panel, hover box frame, the Nublar widget kit), Lab items (machine part sprites), and the glow mask of each machine.
+See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, status bar, power symbol, status panel, hover box frame, the Nublar widget kit), Lab items (machine part sprites), and the glow mask of each machine.
 
 #### Today in the code
 
 - Only the Incubator assembles part by part.
-- No tabs, no warning tab, no fault smoke. Break drops are incomplete.
+- No tabs, no fault smoke. Break drops are incomplete.
 - The machines cause visible lag in the lead's playtest of 2026-10-24.
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
+**Changed since last review:** No warning tab: the status chip names the fault (D531). A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
 
 ---
 

@@ -1143,7 +1143,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - A status bar runs down the left outside edge, as on every machine screen.
 - Screen art: the current `textures/gui/processor.png`. The screen draws no title.
 - The screen style, screen motion and screen cost of the F1.4 spec, in the slate colours of the texture:
-  - A status chip at the top right: the next input, "Processing · 3m 53s" with the time left, or "Done". The time changes in place.
+  - A status chip at the top right: the next input, "Processing · 3m 53s" with the time left, "Done", or the fault that holds the run when all inputs are in ("No power", "Output full"). The time changes in place.
   - One soft glow on the first missing input, in the order filter, water, test tube, fossil. A label only on that slot. The upgrade slots never glow.
   - A faint fossil icon in the empty fossil slot. The texture already draws the other empty-slot outlines.
   - A one-run notch on the left edge of the gauge, amber while the tank holds less than one run.
@@ -1214,10 +1214,10 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 #### Faults
 
-- The Processor raises these in the F1.10 fault mask. Each shows its reason in the warning tab.
+- The Processor raises these in the F1.10 fault mask. The status chip names NO_POWER and OUTPUT_FULL. A missing input or filter shows as the next input (D531).
   - NO_POWER
   - NO_INPUT (no fossil, water or tube)
-  - WRONG_FILTER (no filter or a spent filter)
+  - NO_FILTER (no filter or a spent filter). Its text is "No filter".
   - OUTPUT_FULL
 
 #### Config (defaults)
@@ -1260,7 +1260,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - A worn filter keeps a quarter of its boost. A worn iron filter gives ×1.0375.
   - An iron filter lasts 150 runs, gold 250, diamond 500.
 - The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip.
-- With no power, the run pauses, the warning tab says "No power", and the machine smokes and goes dark. With no filter, the warning tab names the filter.
+- With no power, the run pauses, the status chip says "No power", and the machine smokes and goes dark. With a full grid, the chip says "Output full". With no filter, the chip says "Insert a filter", and nothing shows outside the frame.
 - The glow regions of F1.10 light whenever the Processor has power, also while idle, and animate while it works. With no power they do not light.
 - No part of the model moves while it runs.
 - After the bone split, each build step shows only its placed part, and the full machine looks the same as before. The texture is unchanged.
@@ -1473,7 +1473,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - The door opens in 10 ticks when a player opens the screen, and two clients see the same angle at the same tick.
 - The monitor shows its lit texture whenever the Sequencer has power. The readout and the pulse while a sample runs are in F1.2 (D517). With no power it shows its plain texture. The rings make one turn per 20 s.
 - Dye turns every black section to the dye colour. The colour stays after a reload.
-- The energy meter falls only while a sample runs. With no power, the warning tab says "No power".
+- The energy meter falls only while a sample runs. With no power, the status chip says "No power".
 - Each state plays its own sound event. The start and finished sounds are in F1.2, and the door is silent until the artist's sound exists (D517).
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
@@ -1881,7 +1881,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - After the bone split, each of the 4 chips shows and hides on its own. The texture is unchanged.
 - A genome below the clone threshold cannot start, on both loaders.
 - The output syringe carries the edited genome and shows "Full".
-- The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip. With no power, the warning tab says "No power".
+- The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip. With no power, the status chip says "No power".
 - Each state plays its own sound event.
 
 #### Today in the code
@@ -2063,7 +2063,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps.
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
 - After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
-- The energy meter falls only while a print makes progress. With no power, the needle stops, the warning tab says "No power", and the machine smokes and goes dark.
+- The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power", and the machine smokes and goes dark.
 - The body lamps and the panel glow whenever the printer has power, also while idle, and animate while it prints. With no power they do not light.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
@@ -2344,7 +2344,7 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - While it has power, also with no egg, each bulb tier shows its own lamp colour. Plant matter that goes in fills the bed in the bed pane with plants, and the fill drops as plant matter drains.
 - Two clients see the claw open and close at the same tick.
 - An incubation longer than 32,767 ticks shows a bar that rises with no wrap.
-- The energy meter falls only while an egg incubates. With no plant matter, the warning tab shows NO_PLANT_MATTER. With no power, the machine smokes and goes dark.
+- The energy meter falls only while an egg incubates. With no plant matter, the status chip says "No plant matter". With no power, the machine smokes and goes dark.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
@@ -2611,8 +2611,8 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 
 #### Fault mask and feedback
 
-- [ ] Machine issues: the screen shows a warning tab with the reason, for example "No power" or "No plant matter".
-  - One `int` issue mask with NO_POWER, NO_INPUT, OUTPUT_FULL, WRONG_FILTER, NO_PLANT_MATTER, NO_EGG and SPECIES_MISSING.
+- [ ] Machine issues: the status chip of the screen shows the reason, for example "No power" or "No plant matter". No message sits outside the frame, and `MachineScreen` has no warning tab (D531).
+  - One `int` issue mask with NO_POWER, NO_INPUT, OUTPUT_FULL, NO_FILTER, NO_PLANT_MATTER, NO_EGG and SPECIES_MISSING.
   - No NO_BULB: the Incubator lamp is the base bulb.
   - Compute it only on a slot change, a power event or a tier change.
   - Send it in one `ContainerData` slot while a menu is open.
@@ -2642,7 +2642,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - No sound packet per tick.
   - Each machine package lists its events.
 - [ ] Fault order (D414): each issue bit has a class and a priority. The hover box and the status panel show the top one when several are set.
-  - The order: power (No power), then setup (Species missing, Wrong filter), then input (No input, No plant matter, No egg), then output (Output full).
+  - The order: power (No power), then setup (Species missing, No filter), then input (No input, No plant matter, No egg), then output (Output full).
 
 #### Sync rules
 
@@ -2720,7 +2720,7 @@ Iron, gold and diamond computer chips. Iron, gold, diamond and netherite tank up
 
 #### Art
 
-See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts → GUI (linked-machine tabs, warning tab, widget sprites). Not done until those rows are Done (no Placeholder, no To check). Each machine's own art (part sprites, dark model, idle-pose model, upgrade looks) belongs to its machine package.
+See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts → GUI (linked-machine tabs, widget sprites). Not done until those rows are Done (no Placeholder, no To check). Each machine's own art (part sprites, dark model, idle-pose model, upgrade looks) belongs to its machine package.
 
 - Art list → Machine shared parts → GUI: Power symbol, powered and unpowered; status bar; status panel frame, bar track and bar fill; hover box frame. Agents make these sprites (D310).
 - Art list → the glow mask row of each machine (Processor, Sequencer, Egg Printer, Incubator).
@@ -2740,7 +2740,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts
 - Tabs switch between two test machines that share a network id from a test network provider, and keep the screen open. A machine with another id shows no tab. The real conduit network test is in F1.11.
 - A gold chip over an iron chip gives the iron chip back.
 - On the test machine, an upgrade in its screen slot gives the same tier and look as the same upgrade right-clicked onto the machine. Its slot refuses any other item.
-- A fault bit set on the test machine shows its reason in the warning tab. A power loss puffs smoke and shows the dark model.
+- A fault bit set on the test machine shows its reason on its screen, inside the frame. A power loss puffs smoke and shows the dark model.
 - The test machine draws power only while it works.
 - An idle machine sends no block-entity packets and draws through the static model.
 - A machine with empty input slots runs no recipe lookup (a GameTest counts them).
@@ -2759,7 +2759,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts
 - Every machine uses `ENTITYBLOCK_ANIMATED`.
 - In the lead's playtest of 2026-10-24 the machines caused visible lag.
 
-**Changed since last review:** A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
+**Changed since last review:** No warning tab: the status chip names the fault (D531). A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
 
 ### F1.11: Lab power
 
@@ -8189,6 +8189,14 @@ This row comes from the lead's review of the generator mock-ups. The approved cl
 | --- | --- | --- | --- | --- |
 | D530 | F3.2, Art list | What is on the Large Generator, and how does it behave from power on to power off? | Answered 2026-12-08 (lead). Parts, after the breaker cabinet of the film: "the high voltage/danger panels : pull these from the electric fences", "vent grate(ensure that the smoke and other emission vfx comes from these)", "the sector selectors", "wire harness", "circuit breaker with ratcheting pump, have the pump interactable so the player can toggle it to turn on the generator" and "status displays(rework the existing screen to match these)". The vents keep their old look: "revert the grate vent design, the old one was cleaner". Behaviour, from the full-run clip: "build the design and behavior, I approve the new model+texture". The clip shows the drawers follow the load, an overload that drains the stored energy before the breaker trips, and a tripped generator that stays off until the pump is used. For the Large Generator this changes D242 (it trips at once and starts again by itself) and adds the pump to the switches of D509. The lead approved the plan text the same day ("Yes, approve"), with two proposals: one click gives all three strokes, and a new Large Generator is off | Answered |
 
+### D531: no warning tab, of 2026-12-08
+
+This row comes from the lead's playtest of 0.0.31.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D531 | F1.10, F1.3 to F1.8, Art list | An empty Processor asks for the filter three times: the glowing slot, the chip "Insert a filter" and a warning tab "! Wrong filter" outside the frame. Does the warning tab stay? | Answered 2026-12-08 (lead): "Yes, remove everywhere". No machine screen has a warning tab. The status chip names the fault. The lead rejected the tab on 2026-11-30 too, on the Egg Printer and Incubator mock-ups. The text "Wrong filter" becomes "No filter", because every filter fits (lead: "any filter is valid"). The Synthesis tab gets its status chip in F1.6. Until then, the status panel and the hover box name its faults | Answered |
+
 ---
 
 ## Change log
@@ -8325,3 +8333,4 @@ This row comes from the lead's review of the generator mock-ups. The approved cl
 - **2026-12-08 (lead: bluff charges and circling):** D528, D529. F2.6: a Triceratops or a Tyrannosaurus may bluff charge after its warning, and a fighter circles its opponent between two strikes. Both use the run and walk clips that exist. They leave the candidates list of D527.
 - **2026-12-08 (lead: raptor and dilo bluff):** D528 widened. The Velociraptor and the Dilophosaurus bluff charge too. In a pack only the leader bluffs, and a Dilophosaurus that bluffed spits if the target stays.
 - **2026-12-08 (lead: Large Generator cabinet):** D530. F3.2: the model gets number displays, seven load drawers, a breaker with a pump, a wire rack and a fence sign, in the style of the film's breaker cabinet. The pump switches the generator. On overload it runs on its buffer and then trips, and it starts again only with the pump. Smoke leaves the vents.
+- **2026-12-08 (lead: no warning tab):** D531. F1.10 and every machine screen: the warning tab goes, and the status chip names the fault. "Wrong filter" becomes "No filter". One Art list row goes.

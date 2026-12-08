@@ -118,7 +118,7 @@ Status words:
 | Sequencer | 8 | 8 | 1 | 0 | 19 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
-| Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
+| Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
 | Lab power | 0 | 4 | 0 | 0 | 8 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **51** | **169** | **71** | **461** | **42** | **1** |
+| **Total (without guns)** | **252** | **50** | **169** | **71** | **461** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1046 (guns not included).
-- **Work left:** 752 rows (461 to make, 71 to export or convert, 169 to import, 51 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1045 (guns not included).
+- **Work left:** 751 rows (461 to make, 71 to export or convert, 169 to import, 50 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -2102,16 +2102,15 @@ Milestone: Fossil to egg.
 
 - Nothing.
 
-**To fix (12)**
+**To fix (11)**
 
-- GUI (12): Pop-up slot dialog (check in game); Warning tab (check in game); Power symbol: powered and unpowered (check in game); Status bar on the left of each machine screen (check in game); Status panel: frame, bar track and bar fill (check in game); Hover box frame (check in game); Linked-machine tabs (4 machines, active and inactive) (check in game); Slider: track and handle, normal and highlighted (check in game); Dropdown arrows: up and down (check in game); Button frame: normal, highlighted and inactive (check in game); Scroll bar: track and thumb, normal and highlighted (check in game); Text box frame: normal and focused (check in game).
+- GUI (11): Pop-up slot dialog (check in game); Power symbol: powered and unpowered (check in game); Status bar on the left of each machine screen (check in game); Status panel: frame, bar track and bar fill (check in game); Hover box frame (check in game); Linked-machine tabs (4 machines, active and inactive) (check in game); Slider: track and handle, normal and highlighted (check in game); Dropdown arrows: up and down (check in game); Button frame: normal, highlighted and inactive (check in game); Scroll bar: track and thumb, normal and highlighted (check in game); Text box frame: normal and focused (check in game).
 
 ### GUI
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pop-up slot dialog | "Insert Hard Drive", "Insert Genetic Material", "Collect Leftover Item" | To check in game | F1.10 | MOD/textures/gui/sprites/machine/slot_dialog.png. Agent makes it (D310). |
-| Warning tab | A stopped machine shows why: no power, no input, output full and more | To check in game | F1.10 | MOD/textures/gui/sprites/machine/warning_tab.png. Agent makes it (D310). |
 | Power symbol: powered and unpowered | Shows whether a machine has power, as the dot at the left of the status panel above it (not on the machine body, D476) | To check in game | F1.10 | MOD/textures/gui/sprites/machine/power_on.png and power_off.png. 2 icons, 8 × 8. The unpowered icon has another shape, not only another colour. Agent makes it (D310). |
 | Status bar on the left of each machine screen | The green height is the stored energy. A red tick at the top shows that the machine runs | To check in game | F1.10 | MOD/textures/gui/sprites/machine/status_bar.png, status_bar_fill.png and status_bar_tick.png. No screen texture holds it. Frame 8 px wide, nine-sliced to the screen height (8 × 222 on the Processor screen); green fill 3 px wide; red tick 3 × 2. Start values from the 2022 video. Agent makes it (D310). |
 | Status panel: frame, bar track and bar fill | The panel that floats above each machine | To check in game | F1.10 | MOD/textures/gui/sprites/machine/status_panel.png, panel_bar_track.png and panel_bar_fill.png. Frame 16 × 16 nine-slice (border 4); track 8 × 3 nine-slice; fill 4 × 3 tile; bars 40 × 3 in the panel (start value). Sequencer style. Agent makes it (D310). |

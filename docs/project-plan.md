@@ -5,7 +5,7 @@ Mirror of the shared page tab "Beta and Release 1 project plan" (the master copy
 The Beta is a survival Jurassic Park mod for Minecraft 26.2 on Fabric and NeoForge. The player finds fossils, clones and edits six dinosaur species, and keeps them in a powered, fenced, fed park.
 
 - **Status:** M0 is done; the 12 follow-up fixes of M0.B00 are complete on the M1 branch. M1 is in work.
-- **Largest gap:** art. 462 of the 1046 Beta art assets are missing or are placeholders. 290 more need importing, exporting, converting or checking in game.
+- **Largest gap:** art. 461 of the 1045 Beta art assets are missing or are placeholders. 290 more need importing, exporting, converting or checking in game.
 
 ## Roadmap
 
@@ -31,7 +31,7 @@ flowchart LR
 | Release 1 | Plant a park, and clone five new species | Plants and wood sets, five species (with the Pteranodon), their fossils | Not counted yet | Not started |
 
 - **To check:** the asset is in the mod, but nobody has checked it in game.
-- **Shared:** the 1046 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
+- **Shared:** the 1045 include 42 shared assets (skin layers both genders may share, generic machine sounds). The artist confirms them.
 - **Not counted:** 1 asset that waits on a lead decision, and the guns, which are blocked.
 
 ## Waiting on you
