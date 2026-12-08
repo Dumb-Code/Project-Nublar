@@ -1514,6 +1514,7 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
   - Change `dye_mask` in `tools/machine-looks/sequencer_looks.py` and make `sequencer_dye_mask.png` again.
   - In the mask: the blue roof, stripes and trim. Not in the mask: the "PN" logo, the lights of `sequencer_lit_map.png` and the faces of the two screens.
   - Change the tests that expect the black rule (`SequencerLookFilesTest`) and the golden pictures of the dye look.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-sequencer.png`.
 
 #### Acceptance
 
@@ -2031,8 +2032,11 @@ The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12
 - [ ] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
   - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
   - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-egg-printer.png` (shell) and `docs/mockups/2026-12-08-dyes-egg-printer-glass.png` (glass).
 - [ ] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-fossil-processor.png`.
 - [ ] Basic Generator: the black frame takes the body dye. The control panel, the side vents and the handle do not. The generator is no F1.10 machine, so it uses the shared dye rules from its own block.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-basic-generator.png`.
 
 #### In scope: power draw
 
@@ -2181,6 +2185,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - [ ] Dye and glass, with the shared code of F1.7 (D539): the pedestal, the arm base and the lid cap take the body dye. The glass dome takes the glass dye.
   - The arm, the nest, the two lid tabs, the screen, the vents and the red button take none. The underside of the lid cap is the lamp and keeps its bulb colour.
   - The screen turns royal blue on a light blue body (F1.10).
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-incubator.png` (body) and `docs/mockups/2026-12-08-dyes-incubator-glass.png` (dome).
 - [ ] The hitbox matches the model. Breaking one block does not chain-break neighbours. No z-fighting on top.
 - [ ] A creative-only item places a full Incubator (F1.10 rule).
 
@@ -2638,7 +2643,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 
 #### Dye and glass (rules, built by F1.7)
 
-These rules hold for every machine (D539). F1.7 builds the shared code, because the Egg Printer is the first machine with glass. Feature specs F1.10 has the look.
+These rules hold for every machine (D539). F1.7 builds the shared code, because the Egg Printer is the first machine with glass. Feature specs F1.10 has the look. Each package names the picture of its machine on all 16 dyes.
 
 - Each machine has two colours, each a vanilla `DyeColor` or none: body and glass. A machine with no glass has only the body colour. Both are saved and synced.
 - A dye on the glass sets the glass colour. A dye on any other part sets the body colour. The glass counts in its closed pose, also while the lid is open.
@@ -6204,6 +6209,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses `UNLIT_SHADE` 0.78.
   - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
   - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
+  - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
 - [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
   - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
   - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
@@ -7208,7 +7214,7 @@ R02 adds the five Release 1 species.
   - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
   - Live birth (D538): the Mosasaurus bears live young and has no egg. The lab grows it in the gestation tank, in place of the Egg Printer and the Incubator. The models are in the asset repo, in `machines/gestation_tank`: an empty tank and one with a Mosasaurus embryo.
   - Open for the R02d task plan: the inputs of the tank, the run time, the power use, the screen and the recipe, how the young gets from the tank to water, and birth in the wild. Four nutrient bars are an idea, not decided.
-  - Dye of the tank (D539, rules in F1.10): the cap, the base and the tank floor take the body dye. The glass cylinder takes the glass dye. Its lights change their shade: green to bright green on green and to deep green on lime, blue to royal blue on light blue and cyan. The hazard stripes stay as they are.
+  - Dye of the tank (D539, rules in F1.10): the cap, the base and the tank floor take the body dye. The glass cylinder takes the glass dye. Its lights change their shade: green to bright green on green and to deep green on lime, blue to royal blue on light blue and cyan. The hazard stripes stay as they are. The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-gestation-tank.png` (body) and `docs/mockups/2026-12-08-dyes-gestation-tank-glass.png` (glass).
 - The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
   - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
   - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).

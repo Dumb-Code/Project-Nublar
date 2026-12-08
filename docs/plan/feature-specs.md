@@ -1258,7 +1258,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Dye and glass
 
-The approved look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
+The approved look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`. Each machine on all 16 dyes: `docs/mockups/2026-12-08-dyes-<machine>.png`, and `docs/mockups/2026-12-08-dyes-<machine>-glass.png` for the glass.
 
 - **Machines.** Fossil Processor, Sequencer, Egg Printer, Incubator, Basic Generator and Large Generator. The Creative Generator and the feeders take no dye.
 - **Dye.** Right-click with any of the 16 vanilla dyes. It uses one dye, and none in creative. The same colour again uses nothing. A dye never opens the screen.
