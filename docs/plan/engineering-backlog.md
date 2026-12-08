@@ -2141,7 +2141,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - Light that warms an egg outside an Incubator. The Incubator stays the only lab hatch path (D486).
 - A failed run that spawns a hostile mob.
 - A temperature slider for the male chance.
-- Live-bearers. No Beta species bears live young. R02d decides it for the Mosasaurus (D484).
+- Live-bearers. No Beta species bears live young. The Mosasaurus does, with the gestation tank in R02d (D537).
 
 #### Parts and building
 
@@ -7151,7 +7151,8 @@ R02 adds the five Release 1 species.
   - Fences do not apply underwater.
   - Depth and steering (D532, a reference for the R02d task plan): Prehistoric Kingdom Update 18 lets its swimmers dive, steer round an obstacle in their path and pass over it when there is room above. They do not dive under a platform, an arch or a tunnel in the water. The Mosasaurus needs the same: free movement in depth, a path round or over an obstacle, and open water above it.
   - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
-  - Live birth or eggs: decide when R02d is planned. The Mosasaurus bore live young (D484). The Candidates list has the gestation tank, a machine for live-bearers.
+  - Live birth (D537): the Mosasaurus bears live young and has no egg. The lab grows it in the gestation tank, in place of the Egg Printer and the Incubator. The models are in the asset repo, in `machines/gestation_tank`: an empty tank and one with a Mosasaurus embryo.
+  - Open for the R02d task plan: the inputs of the tank, the run time, the power use, the screen and the recipe, how the young gets from the tank to water, and birth in the wild. Four nutrient bars are an idea, not decided.
 - The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
   - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
   - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
@@ -7251,7 +7252,6 @@ World and lab:
 - Rare ruins with ready-made DNA.
 - Paleo-Illagers in raids and patrols.
 - Park decoration sets: concrete, reinforced stone, glass, signs, murals.
-- The gestation tank: a machine for live-bearers, with four nutrient bars. Its models are in the asset repo, in `machines/gestation_tank`: one empty tank and four with an embryo.
 - Rail speed tiers by block.
 
 Hybrids, aircraft, the tablet, skeleton exhibits and JEI are already in the list above.
@@ -8315,6 +8315,14 @@ This row comes from the lead's playtest of 0.0.31.
 | --- | --- | --- | --- | --- |
 | D537 | F1.4b | Where do the playtest findings and bug fixes go? | Answered 2026-12-08 (lead): "create a separate package that can go parallel with f1.2 and f1.5", "name the package f1.4b, this is where all playtest feedback and bugfixes should sit". F1.4b holds them. It depends on F1.3 and F1.4 and stays open until the M1 exit gate | Answered |
 
+### D537: the gestation tank for the Mosasaurus, of 2026-12-08
+
+This row comes from the lead's instruction of 2026-12-08, after the tank models were finished in the asset repo. It answers the live birth question that D484 left open.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D537 | R02d, F1.8, Art list | Does the Mosasaurus hatch from an egg or bear live young, and does the gestation tank come into the plan? | Answered 2026-12-08 (lead): "mark it confirmed for mosasaurus". The Mosasaurus bears live young. The lab grows it in the gestation tank, in place of the Egg Printer and the Incubator. The tank leaves the Candidates list and ships with R02d | Answered |
+
 ---
 
 ## Change log
@@ -8457,3 +8465,4 @@ This row comes from the lead's playtest of 0.0.31.
 - **2026-12-08 (Prehistoric Kingdom Update 18 review):** D532, D535. F2.4: a hunter swallows a small kill whole, with the eat clip (lead: "Also swallow-whole"). The Unassigned candidates get prey handling (grab, shake, throw, carry), a water ambush, diving for land species, live fish at the Fish Feeder, a temperature need, hired staff and damage by animals. R02d gets a depth and steering note for the Mosasaurus.
 - **2026-12-08 (lead: more fence breakers):** D536. F3.1: the Triceratops and the Brachiosaurus break unpowered fences like the Tyrannosaurus, the Velociraptor and the Dilophosaurus break unpowered Low Security fences, and the Gallimimus breaks none. A species data field holds the value.
 - **2026-12-08 (lead: a package for playtest fixes):** D537. New package F1.4b, beside F1.2 and F1.5. It takes the four findings of the 0.0.31 playtest from F1.3 and F1.4 and the three known bugs from F1.2, F1.6 and F3.1.
+- **2026-12-08 (lead: gestation tank for the Mosasaurus):** D537. R02d: the Mosasaurus bears live young, and the lab grows it in the gestation tank. The tank leaves the candidates list. The Art list has a row for it.
