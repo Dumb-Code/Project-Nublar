@@ -3563,7 +3563,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
 
 ##### Species page
 
-- A species page template with a stat box: health, attack, hitbox, speed, groups, the fence height that body and jump need, and whether it breaks unpowered fences (Tyrannosaurus only).
+- A species page template with a stat box: health, attack, hitbox, speed, groups, the fence height that body and jump need, and which unpowered fences it breaks: none, Low Security only, or both (D536).
 
 #### Scope, part B: section hitboxes and IK, in this order
 
@@ -5754,7 +5754,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
   - damage type `projectnublar:electric_fence`, a new switch block, fence sound events
   - `J/entity/dinosaur/ai/behavior/BreakFenceBehaviour`
 
-**In game:** strings of 6 or 8 wires follow any slope between posts, and a live wire shocks players and animals through armor for ½ ♥ (1 HP). A Tyrannosaurus tears through an unpowered fence, and any mob can climb an unpowered wire.
+**In game:** strings of 6 or 8 wires follow any slope between posts, and a live wire shocks players and animals through armor for ½ ♥ (1 HP). A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence, a Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence, and any mob can climb an unpowered wire.
 
 #### At a glance
 
@@ -5762,8 +5762,8 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - **Cutting.** A player breaks one wire at a time. Its cut ends hang bent and spark.
 - **Shock.** A live wire shocks players and animals through armor for ½ ♥ (1 HP).
 - **Power.** Lamps light post by post as power spreads. A switch or a redstone signal cuts a section.
-- **Escapes.** A Tyrannosaurus tears through an unpowered fence. Any mob can climb an unpowered wire.
-- **Sounds.** A live fence hums, a shock zaps, and a wire snaps when a Tyrannosaurus breaks it.
+- **Escapes.** A Tyrannosaurus, a Triceratops or a Brachiosaurus tears through an unpowered fence. A Velociraptor or a Dilophosaurus tears through an unpowered Low Security fence only. A Gallimimus breaks no fence (D536). Any mob can climb an unpowered wire.
+- **Sounds.** A live fence hums, a shock zaps, and a wire snaps when an animal breaks it.
 - **Performance.** A paddock of hundreds of posts draws like ordinary blocks.
 
 #### Not in Beta
@@ -5813,7 +5813,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 | F26 | An unpowered wire is a ladder for every living entity. A powered wire is not | Code commented out (ai), absent (rft) | Restore for every living entity |
 | F27 | Mobs path around wires and posts (always blocked nodes) | A dinosaur with every need at zero gets open nodes | Always blocked. Remove the open-node exception |
 | F28 | `/projectnublar regenfence` (operator level 2) rebuilds the wire caches | Missing | Add if client wire caches stay |
-| F29 | Only a Tyrannosaurus breaks fences, and only unpowered wires | ai: starving carnivore trigger. rft: broken segments, then cascade | Restore the original rule and numbers |
+| F29 | Only a Tyrannosaurus breaks fences, and only unpowered wires | ai: starving carnivore trigger. rft: broken segments, then cascade | Restore the original rule and numbers. D536 adds more species |
 | F30 | A post holds 350 FE and loses 10 FE per tick | Same numbers on both lines | Keep these numbers |
 | F31 | Power spreads post by post, so lamps light over several seconds | Same sharing code, no light | Keep. See below |
 | F32 | Breaking a wire or a post is instant (no hardness) | Not checked | Keep instant breaking |
@@ -5853,7 +5853,7 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 - **F26:** players, mobs and dinosaurs all climb an unpowered wire.
 - **F27:**
   - Wire blocks and posts are always blocked nodes.
-  - Only the F29 Tyrannosaurus walks to a fence.
+  - Only an F29 fence breaker walks to a fence, and only to a fence that it can break (D536).
   - Approved exception: a hyper-intelligent animal walks to a dead section and climbs out.
 - **F28:** if the rewrite keeps no client wire caches, say so in the PR.
 - **F29:**
@@ -5862,6 +5862,14 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
   - The middle block column of each run goes up to 6 blocks high, and the cells on each side up to 4 high, with drops.
   - It ignores live wires.
   - Today ai runs `BreakFenceBehaviour` for a starving carnivore that wants prey outside the enclosure. Remove the starvation trigger.
+  - **Who breaks (D536):** the species data field `fence_break` is `all`, `low` or `none`. The original rule had the Tyrannosaurus only.
+    - `all`: Tyrannosaurus, Triceratops, Brachiosaurus. They break the wires of both posts.
+    - `low`: Velociraptor, Dilophosaurus. They break only the wires of Low Security posts. They never walk to a High Security fence to break it.
+    - `none`: Gallimimus.
+    - A later species gets `all` when it is about the size of a Triceratops or larger, and `low` when it is smaller. Its species data sets the value.
+  - The 50 % roll, the 10-block range, the single break and the live-wire rule are the same for every breaker. A herbivore breaks a fence by the same rule as a carnivore, with no need as a trigger.
+  - Only an animal past the young band (growth above 0.5) breaks a fence. A proposal, lead decides.
+  - Hole size: an `all` breaker makes the hole above. A `low` breaker breaks one block column of the run, up to 3 blocks high, with drops. Start values, a proposal for playtest.
 - **F30:**
   - A post accepts 350 FE per transfer.
   - A post with more than 300 FE shares up to 300 FE per tick with the posts at the far end of its runs, emptiest first.
@@ -5872,8 +5880,8 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
 ##### Rules the parity baseline sets
 
 - Both posts do the same shock damage: ½ ♥ (1 HP) (F25).
-- Wires have no health. A player breaks a wire at once, and only a Tyrannosaurus breaks a fence (F10, F29).
-- Animals other than the Tyrannosaurus never break a fence, and no animal breaks a live fence. Other animals can climb an unpowered wire (F26, F29).
+- Wires have no health. A player breaks a wire at once, and only the fence breakers of D536 break a fence (F10, F29).
+- A Gallimimus never breaks a fence, a Velociraptor and a Dilophosaurus never break a High Security fence, and no animal breaks a live fence. Every animal can climb an unpowered wire (F26, F29, D536).
 - No post falls.
 - A shock does damage and knockback only. It does not deter an escape.
 - Starvation does damage only. A starving animal does not attack fences.
@@ -5887,6 +5895,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - **The switch and the redstone cut.**
 - **Fence sounds:** a hum loop, a shock zap, a wire snap, a power-up hum and a power-down click.
 - **The hyper-intelligent climb-out** at a dead section, an exception to F27.
+- **More fence breakers (D536).** The original let only the Tyrannosaurus break a fence. The Triceratops and the Brachiosaurus break both fences, the Velociraptor and the Dilophosaurus break the Low Security fence, and the Gallimimus breaks none. The lead approved it. Only unpowered wires break, as before.
 - **10 spool stages, not 12,** a deviation from F22 for art reasons.
 - **Sneak-click removes a voltage sign.** The original removed it with a second click.
 
@@ -5904,11 +5913,11 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - Shock damage is `fences.damage`, 1 HP for both posts (F25). Shocks draw no energy.
 - Posts of 3 and 8 blocks exist. Jump checks use the live height.
 - A live wire hurts players and animals (F25).
-- A Tyrannosaurus breaks unpowered fences by F29, built as an SBL behaviour on the library's base classes.
+- A fence breaker breaks unpowered fences by F29 and its `fence_break` value (D536), built as an SBL behaviour on the library's base classes.
 - Any living entity climbs an unpowered wire (F26).
 - Delete `allNeedsAtZero` from `FenceAwareNodeEvaluator` and the starving-carnivore trigger from `BreakFenceBehaviour`.
 - Hyper-intelligent animals read the `FENCE_IS_LIVE` memory (F2.7). When it is false, they walk to the dead section and climb out over the wire (F26). This is the one approved exception to F27.
-- The Tyrannosaurus fence scan runs only on its F29 check. Today it reads 9,261 blocks per scan, always.
+- The fence scan runs only on a breaker's F29 check, for every breaker species (D536). Today it reads 9,261 blocks per scan, always.
 - Vanilla fences and walls hold dinosaurs with normal collision. Dinosaurs cannot break them.
 - A live fence stops a vehicle like a wall and shocks the driver once. F4.2 builds the vehicle side.
 - Feeders can be filled from outside the paddock. A feeder in a post line keeps the wire run intact (with F3.3).
@@ -5940,7 +5949,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 ##### Sounds
 
 - A hum loop plays near a live fence. A zap plays on each shock.
-- A wire snap plays when a Tyrannosaurus breaks a wire (F29).
+- A wire snap plays when an animal breaks a wire (F29).
 - A power-up hum plays when a fence network gets power. A power-down click plays when it loses power.
 - The task plan limits how many hum sources play at once.
 - Each event has its own file.
@@ -6009,7 +6018,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 
 #### Acceptance (both loaders)
 
-- GameTest: a Tyrannosaurus breaks an unpowered fence within 10 blocks and ignores a live one. A Gallimimus never breaks a fence (F29).
+- GameTest: a Tyrannosaurus breaks an unpowered fence within 10 blocks and ignores a live one. A Gallimimus never breaks a fence (F29). A Triceratops and a Brachiosaurus break an unpowered High Security fence. A Velociraptor and a Dilophosaurus break an unpowered Low Security fence, and never a High Security one. A young Tyrannosaurus breaks none (D536).
 - A redstone signal cuts a section, and a Tyrannosaurus near it breaks it.
 - A dedicated server runs the paddock with no client class errors.
 - A wire stays visible while its span is on screen and both posts are off screen.
@@ -6032,7 +6041,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
   - The next clicks show the second and third looks, then the first look again.
   - A sneak-click removes the sign. An empty-hand click on a post flips the post.
   - The sign stays after a reload.
-- A player who walks up to a live fence hears its hum. A shock plays the zap. A Tyrannosaurus that breaks a wire plays the snap. Power on plays the power-up hum, and power off the power-down click.
+- A player who walks up to a live fence hears its hum. A shock plays the zap. An animal that breaks a wire plays the snap. Power on plays the power-up hum, and power off the power-down click.
 - After the first end post breaks, its wires hang unpowered. After the second, they are gone (F19).
 - The Fence Remover removes one wire line and keeps the posts. The Creative Fence Remover removes the whole network (F20, F21).
 - The spool sprite steps through its 10 stages as the pending span grows (F22).
@@ -6044,7 +6053,7 @@ See Art list → Fences (posts, lamp states, spool stages, removers, voltage sig
 - Low and high security wires each do ½ ♥ (F25).
 - `/projectnublar regenfence` runs at operator level 2, or the PR says why it is not needed (F28).
 
-**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Only a Tyrannosaurus breaks fences, with no starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post.
+**Changed since last review:** Wire geometry uses double maths (D434). The 1.12.2 fence is the baseline and wins over earlier Beta designs. Same damage for both posts. No wire health. Every Beta species but the Gallimimus breaks unpowered fences, and the Velociraptor and the Dilophosaurus break only Low Security ones (D536). No starvation trigger. Every entity climbs dead wires. Three voltage-sign looks, sneak-click removes. Spool has 10 stages. Power-up and power-down sounds. The outline and the collision box of a post turn with the post.
 ### F3.2: Power grid
 
 F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 power network.
@@ -7182,7 +7191,7 @@ Prey handling, water and climate (D532, from Prehistoric Kingdom Update 18). Swa
 - Live fish at the Fish Feeder (R03): the fish stay inside the feeder's area, keep together in shallow water and spread out in deep water. The R03 feeder drops fish items.
 - A temperature need: each species has a comfort range, the biome and the season set the temperature, and a roof or a heater helps. It is a sixth need with its own blocks and screen rows.
 - Hired staff: security guards, engineers and a watchtower. The player does these jobs. Security cameras are on the list above (D28).
-- Damage by animals to buildings other than fences. Only a Tyrannosaurus breaks a fence (F3.1, F29).
+- Damage by animals to buildings other than fences. Animals break only unpowered fences (F3.1, F29, D536).
 
 Security and power:
 
@@ -8251,6 +8260,14 @@ These rows come from a review of the Prehistoric Kingdom Update 18 highlights of
 | D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D516). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
 | D535 | F2.4 | D532 kept swallowing whole out of Beta. How does a hunter swallow a small kill with the clips that exist? | Answered 2026-12-08 (lead): "Also swallow-whole". In Beta for every carnivore, with the eat clip and no new clip. A killing hit on a target whose box width and height are each at most 25 % of the hunter's box height swallows it: no carcass, no remains, no drops. The hunter gets the food of the loot roll, or the carcass meat pool of a dinosaur, and plays its eat clip once. Never a player or a villager. The rule is a draft with a start value for playtest | Answered |
 
+
+### D536: more fence breakers, of 2026-12-08
+
+This row comes from the lead's instruction of 2026-12-08, after the Prehistoric Kingdom Update 18 review.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D536 | F3.1, F2.1 | Fence parity F29 lets only a Tyrannosaurus break a fence. Which animals break which fence? | Answered 2026-12-08 (lead): "let's open up the fence breaking to the other dinos: trike, brach, and any other sufficiently sized dinos", "the basic fence should be breakable by velo and dilo as well" and "only galli shouldn't be able to break". The Tyrannosaurus, the Triceratops and the Brachiosaurus break both fences. The Velociraptor and the Dilophosaurus break the Low Security fence only. The Gallimimus breaks none. A species data field holds the value, and a later species gets it by size. This draft takes "the basic fence" as the Low Security fence and keeps the rest of F29: unpowered wires only, a 50 % roll, 10 blocks, no need as a trigger. Two proposals of this draft wait for the lead: only an animal past the young band breaks a fence, and a Velociraptor or a Dilophosaurus breaks a hole of one column, 3 blocks high | Answered |
 ---
 
 ## Change log
@@ -8391,3 +8408,4 @@ These rows come from a review of the Prehistoric Kingdom Update 18 highlights of
 - **2026-12-08 (lead: red chip for a stopped machine):** D533. F1.10 and every machine screen: "No power" and "Output full" show in a red status chip. Amber stays for a missing item.
 - **2026-12-08 (lead: Large Generator colour):** D534. F3.2: the hull is pine green, and the player can dye it as on the Sequencer. The asset repo has the new textures and the dye mask.
 - **2026-12-08 (Prehistoric Kingdom Update 18 review):** D532, D535. F2.4: a hunter swallows a small kill whole, with the eat clip (lead: "Also swallow-whole"). The Unassigned candidates get prey handling (grab, shake, throw, carry), a water ambush, diving for land species, live fish at the Fish Feeder, a temperature need, hired staff and damage by animals. R02d gets a depth and steering note for the Mosasaurus.
+- **2026-12-08 (lead: more fence breakers):** D536. F3.1: the Triceratops and the Brachiosaurus break unpowered fences like the Tyrannosaurus, the Velociraptor and the Dilophosaurus break unpowered Low Security fences, and the Gallimimus breaks none. A species data field holds the value.

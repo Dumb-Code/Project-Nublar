@@ -1539,7 +1539,7 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 - **Shared food.** A herd gathers around one feeder or one tree. Each animal takes its own place, and the others wait their turn. A content herbivore grazes in its spare time and leaves the grass in place.
 - **Read at a glance.** Content animals sit, sniff, look around, graze and call softly. Hungry, thirsty, lonely or stressed animals pace to food and water, call more, sit less and turn aggressive.
 - **Hover box.** Any player who looks at a dinosaur sees a mood face and the icon of the need it lacks most.
-- **Neglect kills.** If the park keeps failing them, animals lose health and die. They never attack a fence. Only a T. rex breaks a fence, and only an unpowered one.
+- **Neglect kills.** If the park keeps failing them, animals lose health and die. They never attack a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536).
 - **Escape.** A hyper-intelligent animal that notices a dead fence section walks there and climbs out.
 
 #### Not in Beta
@@ -1974,7 +1974,7 @@ Engineering: feeding spots and the wait queue live on the feeder registry (F2.4,
 
 Each need has four bands: satisfied, wants, urgent, harmful. A need that the park does not supply makes the animal aggressive. Then it loses health and dies.
 
-- It never attacks a fence. Only a T. rex breaks a fence, and only an unpowered one, at any need level, 50 % per check (fence parity F29).
+- It never attacks a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536), at any need level, 50 % per check (fence parity F29).
 - A hyper-intelligent animal climbs out at a dead fence section.
 - One stress step is 1 minute, 1,200 ticks. Each active cause adds 2 stress per step. Playtests tune both.
 - "Not set" values are open questions.
@@ -3293,7 +3293,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - **Build.** The player places posts and strings wires between them with a Wire Spool.
 - **Power.** Power spreads post by post, and the lamps light one after another.
 - **Shock.** A live wire shocks anything that touches it and throws it back.
-- **Dead fence.** Without power, any animal can climb the wire, and a T. rex tears through it.
+- **Dead fence.** Without power, any animal can climb the wire, and every species but the Gallimimus can tear through it. A Velociraptor or a Dilophosaurus tears only through a Low Security fence (D536).
 - **Cut and repair.** A player cuts one wire at a time and repairs it with a spool.
 - **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when a T. rex tears it.
 - **Voltage sign.** An empty-hand click on a wire hangs a voltage sign, and more clicks change its look. A sneak-click removes it.
@@ -3360,7 +3360,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 
 - An unpowered wire is a ladder for every living entity.
 - Mobs always path around wires and posts.
-- Only a T. rex breaks a fence, and only an unpowered one. It rolls 50 % per check, within 10 blocks, once. It ignores live wires.
+- Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops and the Brachiosaurus also break a High Security fence (D536). A breaker rolls 50 % per check, within 10 blocks, once. It ignores live wires.
 - A hyper-intelligent animal climbs out at a dead section (addition).
 
 #### Additions to the original
@@ -3423,7 +3423,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 **Engineering:** backlog F3.1.
 
-**Changed since last review:** Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post.
+**Changed since last review:** More species break an unpowered fence: all but the Gallimimus, and the Velociraptor and the Dilophosaurus only the Low Security fence (D536). Voltage sign comes from an empty-hand click, with no item. Clicks cycle its three looks, and a sneak-click removes it. Spool shows 10 stages. Five fence sounds added. No decorative fences. Switch is a lever on a post plate. The outline and the collision box of a post turn with the post.
 
 ### F3.2 Power grid: Large Generator, pylons, fence power
 
