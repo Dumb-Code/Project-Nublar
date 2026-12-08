@@ -545,7 +545,7 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
   - On the small screen, the left bar is sequencing and the right bar is synthesis. The bar on the monitor shows the job that runs.
   - A job that stops partway keeps its progress on its bar. With no progress the bars are empty.
 - **Small screen:** a ring turns while the Sequencer works.
-- **Power fails:** both screens close to a line, then to a dot, then go black. The housing and the lamps fade to dark.
+- **Power fails:** both screens close to a line, then to a dot, then go black. The housing and the lamps fade to dark. An idle Sequencer does the same.
 - **Power comes back:** both screens open again, and the bars load from empty up to the progress that each job had.
 - All of this moves smoothly, not in steps. F1.2 builds it. The speeds and times are set in playtest.
 
