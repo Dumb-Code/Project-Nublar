@@ -1553,6 +1553,7 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 - The Lysine Pills item.
 - The cocoa allergy quirk of the parrot.
 - A knockdown from a heavy hit and a stumble while fleeing. Both need fall clips, and no species has one (D527).
+- A predator that grabs, shakes, throws or carries its prey, an ambush from water, and a temperature need (D532).
 
 #### The six species
 
@@ -2883,6 +2884,7 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 
 - **Prey.** Carnivores rank prey by clade, as on the T. rex card. Players and villagers are prey. Only meat-eaters hunt. A herbivore defends itself but never hunts (D390).
 - **Easy prey.** Among the prey that it can take, a hunter prefers a young animal, a hurt animal (below 30 % health) and a stray (alone, or outside its herd area) (D520).
+- **Small prey.** A hunter swallows a kill that is much smaller than itself. It eats once, and nothing is left: no carcass and no drops. A player or a villager is never swallowed (D535).
 - **Lost hunts.** A predator that cannot close in or hurt its prey for 10 s gives up and tries elsewhere. A sprint chase still lasts until the predator tires (D389).
 - **Scavenging.** Carnivores eat carcasses and dropped meat. A kill of a player lowers hunger.
 - **Plants.** Herbivores eat grass, leaves and plants as blocks. Brachiosaurus eats high leaves, Triceratops low plants.
@@ -2968,7 +2970,7 @@ See Art list → each species (eat, drink, rest and sleep clips and sounds), Din
 
 **Engineering:** backlog F2.4.
 
-**Changed since last review:** Hunters prefer young, hurt and stray prey (D520). Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
+**Changed since last review:** A hunter swallows a small kill whole (D535). Hunters prefer young, hurt and stray prey (D520). Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
 
 ### F2.5 Groups: herds, packs, leaders, breeding, nests
 

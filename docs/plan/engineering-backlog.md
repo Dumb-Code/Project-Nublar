@@ -4624,6 +4624,13 @@ Stress start values for playtest (proposal, lead decides):
   - **Easy prey (D520):** the score stays food value ÷ target threat. Multiply it by `needs.prey_young_factor` for a target in the young band (growth ≤ 0.5), by `needs.prey_hurt_factor` for a target below the limp line (30 % health), and by `needs.prey_stray_factor` for a target with no group or outside its herd area. The factors multiply. `getThreatScore` reads current health, so a hurt target also has a lower threat.
 - **Pack threat:** the sum of adult members within the leader's follow range, capped at 4× the leader's threat. Fill the group to-do in `DinoNeedsUtils.getThreatScore` and call `CarnivoreDinosaur.canHuntWithPack`.
 - **Own species:** a starving carnivore can take its own species at the card weight (T. rex 5 %), never its own group or family. A same-species carcass is food only while it starves.
+- **Swallow whole (D535):** a killing hit on a small target swallows it. It uses the eat clip, with no new clip.
+  - Small: the target's box width and box height are each at most `needs.swallow_size_share` of the hunter's box height, at the hunter's growth. A player or a villager is never swallowed.
+  - The target goes with the killing hit. It plays no death clip and leaves no carcass, no remains and no experience.
+  - A vanilla animal: the server rolls its loot, the hunter eats the food items at their tier values at once, and the other drops are lost. A dinosaur: the hunter gets the meat pool that its carcass would have (species hunger × growth fraction).
+  - The hunter then plays its eat clip once and stands still for the clip. The bloody mouth is set as after a feed (F2.3).
+  - It counts as a kill: the hunt cooldown, the stress relief and the live-bait relief apply. In a pack only the killer feeds.
+  - The share is a start value, a proposal for playtest. At 0.25 an adult T. rex swallows a chicken, a rabbit, a pig and a hatchling, and not a sheep, a cow or an adult Velociraptor.
 
 ##### Herbivores and grazing
 
@@ -4787,6 +4794,7 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `needs.prey_young_factor` | 1.5 (D520, proposal for playtest) |
 | `needs.prey_hurt_factor` | 1.5 (D520, proposal for playtest) |
 | `needs.prey_stray_factor` | 1.25 (D520, proposal for playtest) |
+| `needs.swallow_size_share` | 0.25 (D535, proposal for playtest) |
 | `needs.sensor_budget_blocks` | set in the task plan |
 | `ai.path_budget_per_tick` | 4 (estimate) |
 | `needs.search_base_ticks.food` | 20 (start value) |
@@ -4842,6 +4850,7 @@ GameTests on both loaders.
 - A hungry T. rex chases a pig that circles on the far side of a 1-wide fence gap. The hunt ends within 200 ticks of the last progress, and the T. rex does not pick that spot again for 600 ticks.
 - A hungry Triceratops with a +50 % aggression gene never starts a hunt. It still fights back when hit.
 - A hungry T. rex with two Gallimimus at the same distance, one of them below 30 % health, picks the hurt one. With an adult and a young one, it picks the young one (D520).
+- A hungry adult T. rex kills a chicken: the chicken is gone with the hit, no feather drops, the T. rex plays its eat clip once and its hunger rises by the value of the raw chicken. The same T. rex kills a sheep: the sheep drops its loot as before. A Velociraptor that kills a chicken does not swallow it (D535).
 
 **Search and cost**
 
@@ -4870,7 +4879,7 @@ GameTests on both loaders.
   - The SmartBrainLib `Panic` behaviour was switched off on 1.20.1 too (a `TODO(DEAD)` note in the idle behaviours).
   - Vanilla path costs keep paths away from water and fire, but an animal that stands still never moves when fire spreads under it.
 
-**Changed since last review:** The Drink task turns the animal to face the water, and neck reach is an F2.3 code layer (D333). Loneliness is part of stress, with no bar. Need cooldown is 5 minutes. Lost sleep halves stamina regeneration and adds no stress. Danger memory lasts one in-game day. Five food tiers replace clade chunks. Herds graze together and idle-graze. Feeders are shared. Two path-cost proposals wait for the lead (D297, D298). A dinosaur moves away from fire within a radius (D322). The fire check keeps to the block-scan budget. Animals remember food and water spots and trek back to them; herd members hand the spot to the leader (D385). Clever animals keep more spots, spots expire, and a hungry animal drifts away from stripped ground (D386). A hunt with no progress for 200 ticks ends, but a sprint chase still runs on stamina (D389).
+**Changed since last review:** A hunter swallows a small kill whole (D535). The Drink task turns the animal to face the water, and neck reach is an F2.3 code layer (D333). Loneliness is part of stress, with no bar. Need cooldown is 5 minutes. Lost sleep halves stamina regeneration and adds no stress. Danger memory lasts one in-game day. Five food tiers replace clade chunks. Herds graze together and idle-graze. Feeders are shared. Two path-cost proposals wait for the lead (D297, D298). A dinosaur moves away from fire within a radius (D322). The fire check keeps to the block-scan budget. Animals remember food and water spots and trek back to them; herd members hand the spot to the leader (D385). Clever animals keep more spots, spots expire, and a hungry animal drifts away from stripped ground (D386). A hunt with no progress for 200 ticks ends, but a sprint chase still runs on stamina (D389).
 
 ### F2.5: Groups: herds, packs, leaders, breeding, nests
 
@@ -7093,6 +7102,7 @@ R02 adds the five Release 1 species.
 - The Mosasaurus is its own XL package, R02d. Schedule it after the three land species (proposal, lead decides).
   - It needs aquatic movement. The aquatic enclosure rule and the Fish Feeder come from R03 (D264).
   - Fences do not apply underwater.
+  - Depth and steering (D532, a reference for the R02d task plan): Prehistoric Kingdom Update 18 lets its swimmers dive, steer round an obstacle in their path and pass over it when there is room above. They do not dive under a platform, an arch or a tunnel in the water. The Mosasaurus needs the same: free movement in depth, a path round or over an obstacle, and open water above it.
   - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
   - Live birth or eggs: decide when R02d is planned. The Mosasaurus bore live young (D484). The Candidates list has a live-bearer machine.
 - The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
@@ -7163,6 +7173,16 @@ Combat and movement (D527, from Prehistoric Kingdom Update 17):
 
 - A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D516). No species has one.
 - A carcass that spreads disease to scavengers. It waits for diseases.
+
+Prey handling, water and climate (D532, from Prehistoric Kingdom Update 18). Swallowing a small kill whole is in Beta (D535):
+
+- A predator that grabs, shakes or throws its prey, or carries a carcass or a player in its jaws. Each is contact with another body, so each needs a clip that only the artist makes (D516). No species has one.
+- An ambush from water: a predator waits under the surface and takes prey that drinks. No Beta or Release 1 species lives half in water. The nearest case is a Mosasaurus that takes an animal at its shore, and that needs a lunge clip.
+- Diving for land species that hunt in water. It waits for a species of that kind, such as a Spinosaurus or a Baryonyx.
+- Live fish at the Fish Feeder (R03): the fish stay inside the feeder's area, keep together in shallow water and spread out in deep water. The R03 feeder drops fish items.
+- A temperature need: each species has a comfort range, the biome and the season set the temperature, and a roof or a heater helps. It is a sixth need with its own blocks and screen rows.
+- Hired staff: security guards, engineers and a watchtower. The player does these jobs. Security cameras are on the list above (D28).
+- Damage by animals to buildings other than fences. Only a Tyrannosaurus breaks a fence (F3.1, F29).
 
 Security and power:
 
@@ -8222,6 +8242,15 @@ This row comes from the lead's request in the asset repo.
 | --- | --- | --- | --- | --- |
 | D534 | F3.2, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
 
+### D532 and D535: Prehistoric Kingdom Update 18 review of 2026-12-08
+
+These rows come from a review of the Prehistoric Kingdom Update 18 highlights of 2026-12-08 (https://www.prehistorickingdom.com/news/u18highlights). The post gives no numbers: the full patch notes come with the release on 2026-12-17. The plan already held the parts that fit Beta: the player works in first person and fills the feeders, a Tyrannosaurus breaks an unpowered fence and the wire spool repairs it, the player drives the Jeep and the Explorer, snow and rain reach an animal only under open sky (D408), players are prey, and a stressed carnivore snaps at a player (D497). A tranquilliser stays blocked with the guns (D08).
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D532 | Unassigned backlog, R02d | Update 18 adds prey handling (grab, shake, throw, swallow, carry), a water ambush, diving with steering round obstacles, live fish at a feeder, a temperature need, hired security and engineers, and damage by animals. Does any of it come into Beta? | Answered 2026-12-08 (this draft): no, all wait as candidates. Grab, shake, throw and carry need contact clips, which only the artist makes (D516). The water ambush, diving and live fish need a water species, and the first one is the Mosasaurus of Release 1: its package gets the depth and steering note. A temperature need and hired staff are new systems with no Beta design. Swallowing a small kill whole needs no new clip, so the lead can pull it into Beta. Changed 2026-12-08 (lead): swallowing whole comes into Beta (D535) | Answered |
+| D535 | F2.4 | D532 kept swallowing whole out of Beta. How does a hunter swallow a small kill with the clips that exist? | Answered 2026-12-08 (lead): "Also swallow-whole". In Beta for every carnivore, with the eat clip and no new clip. A killing hit on a target whose box width and height are each at most 25 % of the hunter's box height swallows it: no carcass, no remains, no drops. The hunter gets the food of the loot roll, or the carcass meat pool of a dinosaur, and plays its eat clip once. Never a player or a villager. The rule is a draft with a start value for playtest | Answered |
+
 ---
 
 ## Change log
@@ -8361,3 +8390,4 @@ This row comes from the lead's request in the asset repo.
 - **2026-12-08 (lead: no warning tab):** D531. F1.10 and every machine screen: the warning tab goes, and the status chip names the fault. "Wrong filter" becomes "No filter". One Art list row goes.
 - **2026-12-08 (lead: red chip for a stopped machine):** D533. F1.10 and every machine screen: "No power" and "Output full" show in a red status chip. Amber stays for a missing item.
 - **2026-12-08 (lead: Large Generator colour):** D534. F3.2: the hull is pine green, and the player can dye it as on the Sequencer. The asset repo has the new textures and the dye mask.
+- **2026-12-08 (Prehistoric Kingdom Update 18 review):** D532, D535. F2.4: a hunter swallows a small kill whole, with the eat clip (lead: "Also swallow-whole"). The Unassigned candidates get prey handling (grab, shake, throw, carry), a water ambush, diving for land species, live fish at the Fish Feeder, a temperature need, hired staff and damage by animals. R02d gets a depth and steering note for the Mosasaurus.
