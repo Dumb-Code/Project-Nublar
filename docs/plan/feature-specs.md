@@ -369,7 +369,7 @@ See Art list → Fossil Processor (models, tank looks, chip texture swap, sounds
 
 **Engineering:** backlog F1.3.
 
-**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, and no warning tab (D531).
+**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, in red for "No power" and "Output full" (D533), and no warning tab (D531).
 
 ---
 
@@ -1290,7 +1290,12 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 #### Faults and effects
 
-- A stopped machine shows the reason in the status chip of its screen, in the chip's amber warning look: no power, output full, no filter, no plant matter, no egg, species missing.
+- A stopped machine shows the reason in the status chip of its screen: no power, output full, no filter, no plant matter, no egg, species missing.
+- **Chip colours** on every machine screen (D533):
+  - Red: the machine stopped and no item is missing ("No power", "Output full").
+  - Amber: the player must add something ("Insert a filter", "No plant matter").
+  - Blue: the machine works. Green: the run is done.
+  - Each chip also has an icon and a text, so colour is never the only cue (D354).
   - A missing input shows as the next input ("Insert a filter"), not as a second message.
   - No machine screen has a warning tab or another message outside its frame (D531).
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
@@ -1329,7 +1334,7 @@ See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, 
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** No warning tab: the status chip names the fault (D531). A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
+**Changed since last review:** No warning tab: the status chip names the fault (D531), in red when the machine stopped and no item is missing (D533). A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
 
 ---
 

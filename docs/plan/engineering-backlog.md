@@ -1214,7 +1214,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 #### Faults
 
-- The Processor raises these in the F1.10 fault mask. The status chip names NO_POWER and OUTPUT_FULL. A missing input or filter shows as the next input (D531).
+- The Processor raises these in the F1.10 fault mask. The status chip names NO_POWER and OUTPUT_FULL, in red (D533). A missing input or filter shows as the next input (D531).
   - NO_POWER
   - NO_INPUT (no fossil, water or tube)
   - NO_FILTER (no filter or a spent filter). Its text is "No filter".
@@ -2612,6 +2612,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 #### Fault mask and feedback
 
 - [ ] Machine issues: the status chip of the screen shows the reason, for example "No power" or "No plant matter". No message sits outside the frame, and `MachineScreen` has no warning tab (D531).
+  - Chip colours on every machine screen (D533): red for NO_POWER and OUTPUT_FULL, amber for a missing input or setup, blue for a run, green for done. The red is `#DC2828`, the red of `machine/power_off.png`. Today no screen has a red chip look: the Sequencer shows its faults in amber, and the Processor keeps "Processing".
   - One `int` issue mask with NO_POWER, NO_INPUT, OUTPUT_FULL, NO_FILTER, NO_PLANT_MATTER, NO_EGG and SPECIES_MISSING.
   - No NO_BULB: the Incubator lamp is the base bulb.
   - Compute it only on a slot change, a power event or a tier change.
@@ -2759,7 +2760,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts
 - Every machine uses `ENTITYBLOCK_ANIMATED`.
 - In the lead's playtest of 2026-10-24 the machines caused visible lag.
 
-**Changed since last review:** No warning tab: the status chip names the fault (D531). A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
+**Changed since last review:** No warning tab: the status chip names the fault (D531), in red for "No power" and "Output full" (D533). A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
 
 ### F1.11: Lab power
 
@@ -8197,6 +8198,14 @@ This row comes from the lead's playtest of 0.0.31.
 | --- | --- | --- | --- | --- |
 | D531 | F1.10, F1.3 to F1.8, Art list | An empty Processor asks for the filter three times: the glowing slot, the chip "Insert a filter" and a warning tab "! Wrong filter" outside the frame. Does the warning tab stay? | Answered 2026-12-08 (lead): "Yes, remove everywhere". No machine screen has a warning tab. The status chip names the fault. The lead rejected the tab on 2026-11-30 too, on the Egg Printer and Incubator mock-ups. The text "Wrong filter" becomes "No filter", because every filter fits (lead: "any filter is valid"). The Synthesis tab gets its status chip in F1.6. Until then, the status panel and the hover box name its faults | Answered |
 
+### D533: status chip colours, of 2026-12-08
+
+This row comes from the lead's playtest of 0.0.31. The approved picture is `docs/mockups/2026-12-08-status-chip-colours-approved.png`.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D533 | F1.10, F1.3 to F1.8, Art list | "adjust the colors of the tabs to actually coordinate with the message". The warning tab goes (D531) and the status chip takes its messages. Which colour does a stopped machine get? | Answered 2026-12-08 (lead, from a picture with red and amber): "Red". "No power" and "Output full" are red. A missing item stays amber, a run stays blue and "Done" stays green | Answered |
+
 ---
 
 ## Change log
@@ -8334,3 +8343,4 @@ This row comes from the lead's playtest of 0.0.31.
 - **2026-12-08 (lead: raptor and dilo bluff):** D528 widened. The Velociraptor and the Dilophosaurus bluff charge too. In a pack only the leader bluffs, and a Dilophosaurus that bluffed spits if the target stays.
 - **2026-12-08 (lead: Large Generator cabinet):** D530. F3.2: the model gets number displays, seven load drawers, a breaker with a pump, a wire rack and a fence sign, in the style of the film's breaker cabinet. The pump switches the generator. On overload it runs on its buffer and then trips, and it starts again only with the pump. Smoke leaves the vents.
 - **2026-12-08 (lead: no warning tab):** D531. F1.10 and every machine screen: the warning tab goes, and the status chip names the fault. "Wrong filter" becomes "No filter". One Art list row goes.
+- **2026-12-08 (lead: red chip for a stopped machine):** D533. F1.10 and every machine screen: "No power" and "Output full" show in a red status chip. Amber stays for a missing item.
