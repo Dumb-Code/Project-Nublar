@@ -1260,13 +1260,21 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - A worn filter keeps a quarter of its boost. A worn iron filter gives ×1.0375.
   - An iron filter lasts 150 runs, gold 250, diamond 500.
 - The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip.
-- With no power, the run pauses, the status chip says "No power", and the machine smokes and goes dark. With a full grid, the chip says "Output full". With no filter, the chip says "Insert a filter", and nothing shows outside the frame.
+- With no power, the run pauses, the status chip says "No power" in red, and the machine smokes and goes dark. With a full grid, the chip says "Output full" in red. With no filter, the chip says "Insert a filter", and nothing shows outside the frame.
 - The glow regions of F1.10 light whenever the Processor has power, also while idle, and animate while it works. With no power they do not light.
 - No part of the model moves while it runs.
 - After the bone split, each build step shows only its placed part, and the full machine looks the same as before. The texture is unchanged.
 - Each state plays its own sound event. The loop stops when work stops.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
+
+#### Playtest fixes from 0.0.31
+
+The 0.0.31 fix wave builds these steps. If no fix wave runs, this package does.
+
+- [ ] Remove the warning tab from every machine screen, with its sprite and the tests that expect it (D531).
+- [ ] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
+- [ ] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
 
 #### Carried from F1.11
 
@@ -1473,11 +1481,17 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - The door opens in 10 ticks when a player opens the screen, and two clients see the same angle at the same tick.
 - The monitor shows its lit texture whenever the Sequencer has power. The readout and the pulse while a sample runs are in F1.2 (D517). With no power it shows its plain texture. The rings make one turn per 20 s.
 - Dye turns every black section to the dye colour. The colour stays after a reload.
-- The energy meter falls only while a sample runs. With no power, the status chip says "No power".
+- The energy meter falls only while a sample runs. With no power, the status chip says "No power" in red.
 - Each state plays its own sound event. The start and finished sounds are in F1.2, and the door is silent until the artist's sound exists (D517).
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 - The fps with the Sequencer screen open stays at 95 % or more of the fps with a chest screen open. Playtests tune this start value (D311).
+
+#### Playtest fix from 0.0.31
+
+The 0.0.31 fix wave builds this step. If no fix wave runs, this package does.
+
+- [ ] The Sequencer's status chip says "No power" and "Output full" in red. Today both are amber (D533).
 
 **Changed since last review:** Sequencing is the only step that identifies amber DNA. Empty tubes and syringes come back. Vanilla cards show "Modern" and real diet. Power draw 20 (HDD) and 42 (SSD) FE per tick. Door animation and monitor glow added. The monitor glows whenever powered. No Ender SSD. Screen style and motion for all three tabs (D300 to D303). Clone stats on the info card, with a failed-egg count on the drive (D304). The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen, with an fps check (D309, D311). The screen task makes its GUI sprites (D310). Model fills most of the info card, light flows along the helix, narrow-window layout for every tab (D315 to D317). Material 3 Expressive motion, reduced-motion and contrast options, bold type roles (D312, D313, D318). Fps check at 95 % of a chest screen (D311). Screen springs use the exact spring formula (D327).
 ### F1.5: Sequencer: gene editing
@@ -1881,7 +1895,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 - After the bone split, each of the 4 chips shows and hides on its own. The texture is unchanged.
 - A genome below the clone threshold cannot start, on both loaders.
 - The output syringe carries the edited genome and shows "Full".
-- The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip. With no power, the status chip says "No power".
+- The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip. With no power, the status chip says "No power" in red.
 - Each state plays its own sound event.
 
 #### Today in the code
@@ -2063,7 +2077,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - Two clients see the same platform height, needle position and egg height at the same game tick, at 30 fps and at 144 fps.
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
 - After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
-- The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power", and the machine smokes and goes dark.
+- The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power" in red, and the machine smokes and goes dark.
 - The body lamps and the panel glow whenever the printer has power, also while idle, and animate while it prints. With no power they do not light.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
@@ -2344,7 +2358,7 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - While it has power, also with no egg, each bulb tier shows its own lamp colour. Plant matter that goes in fills the bed in the bed pane with plants, and the fill drops as plant matter drains.
 - Two clients see the claw open and close at the same tick.
 - An incubation longer than 32,767 ticks shows a bar that rises with no wrap.
-- The energy meter falls only while an egg incubates. With no plant matter, the status chip says "No plant matter". With no power, the machine smokes and goes dark.
+- The energy meter falls only while an egg incubates. With no plant matter, the status chip says "No plant matter" in amber. With no power, the chip says "No power" in red, and the machine smokes and goes dark.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
