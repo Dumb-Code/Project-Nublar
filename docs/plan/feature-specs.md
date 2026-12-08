@@ -3295,7 +3295,7 @@ F3.1 is an electric fence that plays exactly like the original 1.12.2 fence, plu
 - **Shock.** A live wire shocks anything that touches it and throws it back.
 - **Dead fence.** Without power, any animal can climb the wire, and every species but the Gallimimus can tear through it. A Velociraptor or a Dilophosaurus tears only through a Low Security fence (D536).
 - **Cut and repair.** A player cuts one wire at a time and repairs it with a spool.
-- **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when a T. rex tears it.
+- **Sounds.** A live fence hums when the player comes near. A shock zaps. A wire snaps when an animal tears it.
 - **Voltage sign.** An empty-hand click on a wire hangs a voltage sign, and more clicks change its look. A sneak-click removes it.
 
 #### Not in Beta
