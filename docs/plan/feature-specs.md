@@ -3404,7 +3404,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 
 - **Start small.** One basic generator runs the four lab machines and a first paddock of about 10 fence posts.
 - **Grow.** The fences of a larger park need more power than the machines, so the player builds a Large Generator.
-- **Screen and lights.** Its screen shows the fuel, the flame, the energy and the line status. Its green and red lights blink while it runs.
+- **Screen.** Its GUI screen shows the fuel, the flame, the energy and the line status. A small screen on the machine itself shows the stored energy, the output, the fuel and the state (D519).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the height of that pylon pole. Pylons hum.
 - **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable follows any slope, like a fence wire.
 - **Fuel ends.** The generator runs on its buffer for about 5 s. Then the lamps go dark post by post over about 2 s.
@@ -3477,7 +3477,14 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 
 #### Animations
 
-- The green and red lights blink while the Large Generator runs. No other motion.
+- **Screen on the machine (D519):** it is on the rear door. Its meters show real values.
+  - The green meter is the stored energy, the blue meter is the output, and the amber meter is the fuel.
+  - Running: the lightning bolt is green and pulses, and marks move along the bottom line.
+  - Off: the bolt is grey with a yellow slash, and the output meter is empty.
+  - Overload: the bolt blinks red, and the output meter is red.
+  - No power: the picture closes to a line and goes black. When the power comes back, it opens and the meters load to their values.
+- **Port lamps:** the lamp above each cable port is lit while the generator gives power.
+- The speeds and times of the clips are start values (guesses), set in playtest.
 - The original generator had no model and no animation.
 
 #### Sounds
@@ -3487,7 +3494,9 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 
 #### Models and items
 
-- Models: Large Generator (base, green lights, red lights, details, high-voltage sign), pylon head on a fence pole, power line between pylons.
+- Models: Large Generator (D519), pylon head on a fence pole, power line between pylons.
+- The Large Generator stands flat on the ground. It is 2 blocks wide, 4 blocks long and a little more than 2 blocks high.
+- It has one cable port on the left side and one on the right side. Each port is at the centre of a block face of the bottom row, so a conduit and other mods' cables line up with it. The ports are a look only: power leaves through any block of the machine, as in D276.
 - Items: Large Generator, pylon head.
 
 #### Art needed

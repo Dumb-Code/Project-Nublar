@@ -6000,7 +6000,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 #### At a glance
 
-- **Large Generator.** Its own screen shows the fuel slots, the flame, the energy bar and the line status. Its green and red lights blink while it runs.
+- **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the line status. A live screen on its rear door shows the stored energy, the output, the fuel and the state (D519).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the pole height. The Wire Spool links pylons to each other and to fence posts, up to 32 blocks apart.
 - **Cables.** A pylon cable follows any slope, like a fence wire. A pylon also feeds the nearest post within 4 blocks, and it hums.
 - **Draw.** Lines carry power with no loss. Fences draw power post by post. An overload trips the generator.
@@ -6021,7 +6021,14 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - Buffer 80,000 FE (5 s).
   - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values.
 - [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the line status. The task plan defines the line status.
-- [ ] Lights: the green and red light textures are emissive and blink while it runs.
+- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask and the dark texture.
+  - The model is 31 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
+  - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
+- [ ] Live screen on the rear door (D519): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives the bone and the pose of each state.
+  - `meter_stored`: stored energy ÷ buffer. `meter_output`: load ÷ supply, at most 1. `meter_fuel`: burn time left ÷ burn time of the lit item. Each is the Y scale of its bone.
+  - States: running, switched off, overload and no power. The clips of the model show the same poses.
+  - The lamps `light_port_left` and `light_port_right` are lit while the generator gives power.
+  - The speeds and times of the clips are start values (guesses), set in playtest.
 - [ ] Sounds: running loop and out of fuel.
 
 #### Scope: Pylons
@@ -6089,7 +6096,9 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - The generator chunk of a lit paddock unloads for 10 in-game minutes with 5 minutes of fuel left. The lamps stay lit. After the chunk loads, the fuel is gone, and the lamps go dark post by post.
 - Two pylons 32 blocks apart link with a spool and carry full power. At 33 blocks the link fails.
 - A pylon within 4 blocks of a post feeds the nearest post with no link.
-- The Large Generator screen shows the fuel slots, the flame, the energy bar and the line status. Its lights blink only while it runs.
+- The Large Generator GUI screen shows the fuel slots, the flame, the energy bar and the line status.
+- The meters on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the screen is black (D519).
+- A conduit that touches the port block of the Large Generator meets the middle of the port.
 - No generator gives a comparator signal.
 - A line draws between two connected pylons on both clients and stays visible while its span is on screen.
 - Each generator state plays its own sound event.
@@ -7584,7 +7593,7 @@ These rows come from the lead's answers to the M3 open items on 2026-10-12. Most
 | D184 | F3.1 | Spool icon (F22): does the artist draw 12 fill stages? | Answered 2026-10-12 (lead). Follow-up pass, reversed: the code shows the 10 stage sprites of the asset repo, not 12. A deviation from parity F22 for art reasons. This replaces "the artist draws 12 fill-stage sprites" | Answered |
 | D185 | F3.1 | Do the design doc's four film fence kinds (Perimeter, Large Carnivore, Small Carnivore, Light Herbivore) ship? | Answered 2026-10-12 (lead): no. They stay out of Beta. Beta has the two parity posts only | Answered |
 | D186 | F3.1 | What does the fence switch block look like? No art and no reference exist. | Answered 2026-10-12 (lead, follow-up pass): a lever like the vanilla lever on a metal post plate. A small new model (Art list) | Answered |
-| D187 | F3.2 | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values | Answered |
+| D187 | F3.2 | Large Generator screen and motion. | Answered 2026-10-12 (lead): a screen of its own with fuel slots, a burning flame, an energy bar and the line status. The green and red lights blink while it runs. Playtests tune its values. Changed by D519 on 2026-12-07: a new model with a live screen on it replaces the blinking lights. The GUI screen stays | Answered |
 | D188 | F3.2 | Large Generator start values. | Answered 2026-10-13 (lead, final pass): accepted. Large Generator 800 FE per tick (4 × the Basic Generator), fuel lasts 2 × longer, buffer 80,000 FE. It runs 80 posts alone, or about 48 beside a fully upgraded lab. Other mods' cables may take the full output (no export cap) | Answered |
 | D189 | F3.2 | Pylon range, how a pylon meets a fence, pylon sound. | Answered 2026-10-12 (lead): link range 32 blocks. The player links pylon to pylon and pylon to post with the Wire Spool. A pylon also feeds the nearest post within 4 blocks. A pylon hums | Answered |
 | D190 | F3.3 | What are the feeder models, and how big are they? | Answered 2026-10-12 (lead), after clip playback: every feeder model is an in-ground hatch. y = 0 is the ground. A shut hatch shows only its lid. The first reading (heights 2.9 to 8.7 blocks) was mostly shaft below the ground. Feeder 1 is the small carnivore hatch (3 × 3). Feeder 2 is the large one (5.25 × 4.88), with more feeding spots | Answered |
@@ -8079,6 +8088,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
 | D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. It stays although the Processor plays the same file when it finishes ("keep the start sound as I chose"). Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
 | D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". An idle Sequencer that loses power: "play it when idle too". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
+| D519 | F3.2, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187) | Answered |
 
 ---
 
@@ -8211,3 +8221,4 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 - **2026-12-07 (lead: agent clip scope):** D516. F2.3: an agent makes placeholder clips only where the body stays upright and the feet stay planted, and slow changes of posture with an early lead check; rolls, falls, jumps, gaits, free limbs and contact with another animal are the artist's.
 - **2026-12-07 (lead: Sequencer glow and sounds):** D517. The working Sequencer scrolls a readout and its glow pulses; start and finished get their sounds; the door stays silent until the artist's sound. F1.2 builds them.
 - **2026-12-07 (lead: Sequencer screens):** D518. The green bars are progress meters, the small screen moves at work, both screens turn off to black with no power, and the meters load back to the kept progress when the power returns. F1.2 builds it.
+- **2026-12-07 (lead: Large Generator model):** D519. F3.2: a new model replaces the old Tabula one. It has a cable port on each side and a live screen on the rear door with meters for stored energy, output and fuel. The screen replaces the blinking green and red lights of D187.
