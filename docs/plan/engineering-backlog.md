@@ -5868,8 +5868,8 @@ F3.1 makes the electric fence play like the original 1.12.2 fence on both loader
     - `none`: Gallimimus.
     - A later species gets `all` when it is about the size of a Triceratops or larger, and `low` when it is smaller. Its species data sets the value.
   - The 50 % roll, the 10-block range, the single break and the live-wire rule are the same for every breaker. A herbivore breaks a fence by the same rule as a carnivore, with no need as a trigger.
-  - Only an animal past the young band (growth above 0.5) breaks a fence. A proposal, lead decides.
-  - Hole size: an `all` breaker makes the hole above. A `low` breaker breaks one block column of the run, up to 3 blocks high, with drops. Start values, a proposal for playtest.
+  - Only an animal past the young band (growth above 0.5) breaks a fence (lead, D536).
+  - Hole size: an `all` breaker makes the hole above. A `low` breaker breaks one block column of the run, up to 3 blocks high, with drops (lead, D536).
 - **F30:**
   - A post accepts 350 FE per transfer.
   - A post with more than 300 FE shares up to 300 FE per tick with the posts at the far end of its runs, emptiest first.
@@ -8267,7 +8267,7 @@ This row comes from the lead's instruction of 2026-12-08, after the Prehistoric 
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
-| D536 | F3.1, F2.1 | Fence parity F29 lets only a Tyrannosaurus break a fence. Which animals break which fence? | Answered 2026-12-08 (lead): "let's open up the fence breaking to the other dinos: trike, brach, and any other sufficiently sized dinos", "the basic fence should be breakable by velo and dilo as well" and "only galli shouldn't be able to break". The Tyrannosaurus, the Triceratops and the Brachiosaurus break both fences. The Velociraptor and the Dilophosaurus break the Low Security fence only. The Gallimimus breaks none. A species data field holds the value, and a later species gets it by size. This draft takes "the basic fence" as the Low Security fence and keeps the rest of F29: unpowered wires only, a 50 % roll, 10 blocks, no need as a trigger. Two proposals of this draft wait for the lead: only an animal past the young band breaks a fence, and a Velociraptor or a Dilophosaurus breaks a hole of one column, 3 blocks high | Answered |
+| D536 | F3.1, F2.1 | Fence parity F29 lets only a Tyrannosaurus break a fence. Which animals break which fence? | Answered 2026-12-08 (lead): "let's open up the fence breaking to the other dinos: trike, brach, and any other sufficiently sized dinos", "the basic fence should be breakable by velo and dilo as well" and "only galli shouldn't be able to break". The Tyrannosaurus, the Triceratops and the Brachiosaurus break both fences. The Velociraptor and the Dilophosaurus break the Low Security fence only. The Gallimimus breaks none. A species data field holds the value, and a later species gets it by size. This draft takes "the basic fence" as the Low Security fence and keeps the rest of F29: unpowered wires only, a 50 % roll, 10 blocks, no need as a trigger. Two proposals of this draft, approved by the lead the same day ("approve both proposals"): only an animal past the young band breaks a fence, and a Velociraptor or a Dilophosaurus breaks a hole of one column, 3 blocks high | Answered |
 ---
 
 ## Change log
