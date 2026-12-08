@@ -1100,6 +1100,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - **Tank upgrades** change its model.
 - **Power** only while it runs.
 - **Automation.** Hoppers and pipes run it with no player.
+- **Dye.** The player can dye it. F1.7 builds the dye (D539).
 - **Sounds.** It makes its own sounds when it starts, runs, finishes and loses power.
 
 #### Not in Beta
@@ -1277,7 +1278,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - The Processor uses its water in steps. At a very short run time the tank can go below zero, or a paid run can stall. This package corrects it.
 - `1.20.1-ai` applies the filter as a cut, not a boost: tube DNA = yield × filter factor (iron 0.25, gold 0.5, diamond 1.0) × wear (1.0 new to 0.25 worn), floored to a whole percent. The lead's playtest of 2026-10-24 found the low tubes that this gives. The boost in "Numbers" (D257) replaces it.
 
-**Changed since last review:** Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots. This package tests the powered glow.
+**Changed since last review:** The player can dye it, and F1.7 builds the dye (D539). Filter durability 150, 250, 500 runs. About 1 diamond in 100 runs. Power draw 20, 28, 44, 92 FE per tick. No netherite tank. No animation. Water per run is a config value. Own sound per event with generic fallback. Screen style of F1.4 (D306 to D308). The chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run gauge notch, tank and chip slots. This package tests the powered glow.
 
 ### F1.4: Sequencer: sequencing and drives
 
@@ -1392,7 +1393,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 
 #### Upgrades and their looks
 
-- Dye: right-click with a dye recolours every section of the current texture that is black today, as the spec says.
+- Dye: right-click with a dye recolours the blue paint of the current texture, as the spec says (D539).
   - The colour saves and syncs.
   - One dye per use in survival, none in creative.
 - Drives are inputs, not upgrades. The Sequencer's chips and tanks act on synthesis, so F1.6 owns them.
@@ -1470,14 +1471,14 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
   - The player can fill that tube again in the Processor.
 - The door opens in 10 ticks when a player opens the screen, and two clients see the same angle at the same tick.
 - The monitor shows its lit texture whenever the Sequencer has power. The readout and the pulse while a sample runs are in F1.2 (D517). With no power it shows its plain texture. The rings make one turn per 20 s.
-- Dye turns every black section to the dye colour. The colour stays after a reload.
+- Dye turns the roof, the stripes and the trim to the dye colour. The screens, their frames, the vents, the hazard stripes and the "PN" logo keep their colours. The colour stays after a reload.
 - The energy meter falls only while a sample runs. With no power, the status chip says "No power". Its red colour is in F1.4b.
 - Each state plays its own sound event. The start and finished sounds are in F1.2, and the door is silent until the artist's sound exists (D517).
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 - The fps with the Sequencer screen open stays at 95 % or more of the fps with a chest screen open. Playtests tune this start value (D311).
 
-**Changed since last review:** Sequencing is the only step that identifies amber DNA. Empty tubes and syringes come back. Vanilla cards show "Modern" and real diet. Power draw 20 (HDD) and 42 (SSD) FE per tick. Door animation and monitor glow added. The monitor glows whenever powered. No Ender SSD. Screen style and motion for all three tabs (D300 to D303). Clone stats on the info card, with a failed-egg count on the drive (D304). The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen, with an fps check (D309, D311). The screen task makes its GUI sprites (D310). Model fills most of the info card, light flows along the helix, narrow-window layout for every tab (D315 to D317). Material 3 Expressive motion, reduced-motion and contrast options, bold type roles (D312, D313, D318). Fps check at 95 % of a chest screen (D311). Screen springs use the exact spring formula (D327).
+**Changed since last review:** The dye colours the blue paint, not the black parts (D539). Sequencing is the only step that identifies amber DNA. Empty tubes and syringes come back. Vanilla cards show "Modern" and real diet. Power draw 20 (HDD) and 42 (SSD) FE per tick. Door animation and monitor glow added. The monitor glows whenever powered. No Ender SSD. Screen style and motion for all three tabs (D300 to D303). Clone stats on the info card, with a failed-egg count on the drive (D304). The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen, with an fps check (D309, D311). The screen task makes its GUI sprites (D310). Model fills most of the info card, light flows along the helix, narrow-window layout for every tab (D315 to D317). Material 3 Expressive motion, reduced-motion and contrast options, bold type roles (D312, D313, D318). Fps check at 95 % of a chest screen (D311). Screen springs use the exact spring formula (D327).
 
 ### F1.4b: Playtest feedback and bug fixes
 
@@ -1509,6 +1510,10 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 - [ ] The creative tab with the syringes has a name. Today it shows the raw text `itemGroup.projectnublar.syringe`, because `ModLangProvider` (lines 81 to 86) names only the other six tabs.
 - [ ] A Netherite Tank Upgrade gives the Sequencer more room than a Diamond one. Today the limits stay at 1 bucket and 16, because `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. F1.6 sets the final tank table.
 - [ ] A powered electric fence post gives light. Today the post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The glowing lamp parts stay in F3.1.
+- [ ] The Sequencer's dye mask follows the blue paint (D539). Today it takes every black pixel, so the dye colours the screen frames, the glass of the small screen, the vents and the black of the hazard stripes.
+  - Change `dye_mask` in `tools/machine-looks/sequencer_looks.py` and make `sequencer_dye_mask.png` again.
+  - In the mask: the blue roof, stripes and trim. Not in the mask: the "PN" logo, the lights of `sequencer_lit_map.png` and the faces of the two screens.
+  - Change the tests that expect the black rule (`SequencerLookFilesTest`) and the golden pictures of the dye look.
 
 #### Acceptance
 
@@ -1947,13 +1952,13 @@ F1.7 is the Egg Printer: a multi-part machine that prints an unincubated egg fro
 - **Build.** The player builds the Egg Printer from a base and three parts.
 - **Print.** The needle sweeps in a raster over the platform, the platform lowers as the egg grows, and the egg grows from the bottom up.
 - **Lid.** The lid opens while a player has the screen open or an egg waits.
+- **Dye.** The player dyes the shell and the glass. This package also builds the dye of the Processor and the Basic Generator.
 - **Output.** The unincubated egg. An idle printer shows a ghost egg outline.
 - **Failure.** A failed print breaks the egg with an effect and gives a cracked artificial egg, the bone meal and the empty syringe.
 - **Power.** It draws power only while it prints.
 
 #### Not in Beta
 
-- Dyeing the printer (original only, not in section 11 or the spec).
 - The video's artificial egg output and crafting step. The artificial egg stays only as the failed-print result.
 
 #### In scope: parts and building
@@ -2013,6 +2018,21 @@ Matches video 11:38-12:33.
 - [ ] Chips (shared F1.10 items) set the print time. The Leveling Sensor removes the break chance.
 - [ ] Every upgrade changes the look. The chips and the sensor each get a texture swap on an existing bone. No new part.
   - The artist proposes the bones, and the lead approves them.
+
+#### In scope: dye and glass
+
+The rules are in F1.10 "Dye and glass" (D539). The look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
+
+- [ ] Shared dye code: move the dye of the Sequencer into the F1.10 framework, with a body colour and a glass colour.
+  - `SequencerBlockEntity.useHeldItem`, `SequencerDyeCache` and `SequencerDyeTint` hold it today. An old Sequencer keeps its saved colour.
+  - `MachineBlock` passes no click position to the machine today. The machine needs it to tell the glass from the body.
+- [ ] Wet sponge: clears the body colour or the glass colour, also on the Sequencer.
+- [ ] Glass pass: the renderer draws the glass mask see-through, after the body. The idle block model shows the same glass colour.
+- [ ] Egg Printer: the shell with the chamber walls takes the body dye. The lid frame (`Door`), the handles, the vents and the lights do not.
+  - The window of `Door` is three empty areas of the texture today: its front, its slope and its top. The glass mask fills them. With no dye nothing draws there.
+  - The lights change their shade on red, yellow, green, light blue and cyan (F1.10).
+- [ ] Fossil Processor: the cap, the band under it, the foot and the trim take the body dye. The screen frames, the meters and the hazard stripes do not.
+- [ ] Basic Generator: the black frame takes the body dye. The control panel, the side vents and the handle do not. The generator is no F1.10 machine, so it uses the shared dye rules from its own block.
 
 #### In scope: power draw
 
@@ -2102,6 +2122,10 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - Unit tests: the triangle waves, the 10-tick blend and the platform travel against progress.
 - After the bone split, the needle and the rail move independently: the needle along X, the rail along Z. The base shows alone at the base build step. The texture is unchanged.
 - The energy meter falls only while a print makes progress. With no power, the needle stops, the status chip says "No power" in red, and the machine smokes and goes dark.
+- GameTest: a dye on the lid window colours only the glass, and a dye on the shell colours only the body. Each uses one dye, and the same colour uses none. Both colours survive a reload (D539).
+- GameTest: a wet sponge clears the glass colour and leaves the body colour, and the other way round. The sponge stays wet (D539).
+- GameTest: a dye colours a Fossil Processor and a Basic Generator, and no screen opens. A Sequencer that was dyed before the change keeps its colour (D539).
+- On each of the 16 dyes, the lights of the Egg Printer are easy to see, with power and without it. The egg is easy to see through each of the 16 glass colours (D539).
 - The body lamps and the panel glow whenever the printer has power, also while idle, and animate while it prints. With no power they do not light.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
@@ -2114,7 +2138,7 @@ See Art list → Egg Printer, Eggs and hatching (printed textures), Lab items (L
 - The base, the body, the cross-rail and the needle are cubes inside bone `Body`.
 - No part of the printer moves. The lead's playtest of 2026-10-24 saw no animation. "In scope: animation (new)" holds the motion.
 
-**Changed since last review:** Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
+**Changed since last review:** The player can dye the shell and the glass, and this package builds the shared dye code (D539). Egg printed in code on the current model. Failed print gives a cracked artificial egg and returns inputs. Uncracked artificial egg sprite deleted. Bone meal per egg is 16. Ghost egg outline when idle. Body lamps glow whenever powered and animate while printing. Sensor costs no power. This package tests the powered glow.
 ### F1.8: Incubator
 
 F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eggs, turns them with a robotic arm and incubates them with power and plant matter.
@@ -2134,6 +2158,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - **The arm.** The lid opens, the arm reaches the egg wherever it lies, turns it and folds back.
 - **Light.** The built-in lamp is the base bulb. It glows at light level 9, and each bulb upgrade raises it: 11, 13, 15.
 - **Wobble.** Eggs wobble now and then while they incubate (F1.9).
+- **Dye.** The player dyes the body and the glass dome.
 
 #### Not in Beta
 
@@ -2153,6 +2178,9 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
   - The claw has two fingers.
   - The lid (`cover`) is a glass dome with a lamp cap and two small tabs on one edge.
   - The glass stays translucent with shaders.
+- [ ] Dye and glass, with the shared code of F1.7 (D539): the pedestal, the arm base and the lid cap take the body dye. The glass dome takes the glass dye.
+  - The arm, the nest, the two lid tabs, the screen, the vents and the red button take none. The underside of the lid cap is the lamp and keeps its bulb colour.
+  - The screen turns royal blue on a light blue body (F1.10).
 - [ ] The hitbox matches the model. Breaking one block does not chain-break neighbours. No z-fighting on top.
 - [ ] A creative-only item places a full Incubator (F1.10 rule).
 
@@ -2381,13 +2409,14 @@ See Art list → Incubator, Eggs and hatching, Lab items (bulbs, container upgra
 - While it has power, also with no egg, the light level is 9 with the base lamp, 11 warm, 13 warmer and 15 hot. Each bulb, container and plant tank tier shows its approved look.
 - While it has power, also with no egg, each bulb tier shows its own lamp colour. Plant matter that goes in fills the bed in the bed pane with plants, and the fill drops as plant matter drains.
 - Two clients see the claw open and close at the same tick.
+- A dye on the dome colours only the glass, and a dye on the pedestal colours only the body. The eggs are easy to see through each of the 16 glass colours (D539).
 - An incubation longer than 32,767 ticks shows a bar that rises with no wrap.
 - The energy meter falls only while an egg incubates. With no plant matter, the status chip says "No plant matter" in amber. With no power, the chip says "No power" in red, and the machine smokes and goes dark.
 - Each state plays its own sound event.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 
-**Changed since last review:** Built-in lamp is the base bulb, so no bulb item is needed and there is no NO_BULB fault. Stalled eggs die after 5 minutes. Every species takes 30 minutes. Each egg turns every 5 minutes. Claw fingers move. Lid lifts straight up. Power draw values set. No water input. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set.
+**Changed since last review:** The player can dye the body and the glass dome (D539). Built-in lamp is the base bulb, so no bulb item is needed and there is no NO_BULB fault. Stalled eggs die after 5 minutes. Every species takes 30 minutes. Each egg turns every 5 minutes. Claw fingers move. Lid lifts straight up. Power draw values set. No water input. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set.
 
 ### F1.9: Eggs and hatching
 
@@ -2541,6 +2570,7 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
 #### At a glance
 
 - **Build from parts.** Right-click places each part in order. Only placed parts show.
+- **Dye.** A dye colours the body or the glass of a machine, and a wet sponge clears it. F1.7 builds it.
 - **One screen.** Use on any part opens the machine's screen. Tabs switch between linked machines, and the screen stays open.
 - **Faults.** A machine with a problem says why, puffs smoke and goes dark.
 - **Breaking.** A broken machine drops every item.
@@ -2605,6 +2635,27 @@ F1.10 is the code that every lab machine shares: parts, the master block, upgrad
   - The factor is 1.05 (iron chip, warm bulb, SSD), 1.10 (gold, warmer) or 1.15 (diamond, hot). So each run costs 5, 10 or 15 % more energy.
   - Filters, the Leveling Sensor, containers and tanks cost no extra power.
   - The chip times of the spec stay the defaults.
+
+#### Dye and glass (rules, built by F1.7)
+
+These rules hold for every machine (D539). F1.7 builds the shared code, because the Egg Printer is the first machine with glass. Feature specs F1.10 has the look.
+
+- Each machine has two colours, each a vanilla `DyeColor` or none: body and glass. A machine with no glass has only the body colour. Both are saved and synced.
+- A dye on the glass sets the glass colour. A dye on any other part sets the body colour. The glass counts in its closed pose, also while the lid is open.
+- The rules of the Sequencer dye hold (F1.4): one dye per use in survival and none in creative, nothing for the same colour, and nothing for an adventure player or a refused player. A dye never opens the screen.
+- A wet sponge clears the colour that the player clicks. It is not used up and stays wet. It never opens the screen of a machine that takes a dye.
+- Body: a dye mask for each machine, light greys times the dye colour. Without power the body colour goes dark with the housing, as on the Sequencer.
+- Glass: a mask for each machine with glass, drawn see-through. Its opacity is 30 % (start value). Painted glints stay lighter.
+- The masks leave out screens, screen frames, control panels, vents, lights, hazard stripes, signs and logos.
+- Lights on a body of their own colour take the shade of the table below. The shade goes into the block texture, the dark texture and the glow mask, because the glow mask draws the lights on top while the machine has power.
+
+| Shade | Mean colour |
+| --- | --- |
+| Light orange | `#FF9357` |
+| Dark amber | `#B34B09` |
+| Bright green | `#40FF6A` |
+| Royal blue | `#10449E` |
+| Deep green (gestation tank only) | `#0A661E` |
 
 #### Power hook
 
@@ -2798,7 +2849,7 @@ See Art list → Lab items (chip and tank upgrade sprites), Machine shared parts
 - Every machine uses `ENTITYBLOCK_ANIMATED`.
 - In the lead's playtest of 2026-10-24 the machines caused visible lag.
 
-**Changed since last review:** No warning tab: the status chip names the fault (D531), in red for "No power" and "Output full" (D533). A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
+**Changed since last review:** Every machine takes a dye on its body and on its glass (D539). F1.7 builds it. No warning tab: the status chip names the fault (D531), in red for "No power" and "Output full" (D533). A machine screen closes when the machine is broken or the player walks away, and a sync round-trip test covers each machine (D434). Labels fit a font 25 % wider or end in "…" with a tooltip (D353). No colour is the only cue (D354). At most 3 upgrades per machine. A replaced upgrade returns to the player. Only chips and bulbs cost extra power, by the run-cost factor. Part names follow the video. Upgrade looks use existing bones only. No NO_BULB fault. No comparator output. Two creative items per machine, with full energy. Status panel: 8 blocks, per-player key and switch. Glow regions and one glow mask per machine. Machine gate set. Nublar widget look for sliders, dropdown arrows, buttons and text boxes. Upgrade slots on every machine screen, as well as right-click (D308). Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge from the 8 existing sprites; a far tab is inactive. Agent-made power icons, status panel frame and hover box frame. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound. The glow test moves to the machine packages.
 
 ### F1.11: Lab power
 
@@ -2819,6 +2870,7 @@ F1.11 delivers the Basic Generator, the Power Conduit and the power network that
 - **Overload.** Too much load trips every generator on the network. The player builds another generator.
 - **Fuel ends.** The generator gives what its buffer holds, about 5 s. Then each machine runs at most 5 s on its own charge and stops with "No power". Fence lamps fade.
 - **On and off.** The player switches a generator off and on at its screen or with sneak + right-click.
+- **Dye.** The player can dye the Basic Generator. F1.7 builds the dye (D539).
 - **Other mods.** Other mods' cables connect.
 
 #### Not in Beta
@@ -2954,7 +3006,7 @@ See Art list → Power (Basic Generator model and texture, Creative Generator te
 - The generator sends a block update every tick, also when idle.
 - A placed Creative Generator shows the missing-texture cube. It has no blockstate, model or texture, as on 1.20.1.
 
-**Changed since last review:** Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers before the generator's own buffer. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time. The conduit has an agent-made placeholder look.
+**Changed since last review:** The player can dye the Basic Generator, and F1.7 builds the dye (D539). Basic Generator gives 200 FE per tick with a 20,000 FE buffer. Overload trips every generator on the network. No network capacity limit and no export cap. Fuel end gives 5 s of buffer. Generator has its own look and sounds. Grid memory for unloaded chunks. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers before the generator's own buffer. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time. The conduit has an agent-made placeholder look.
 
 ### F1.12: Lab recipes and advancements
 
@@ -6150,6 +6202,8 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - A dye in the hand never opens the GUI screen and never moves the pump.
   - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
   - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses `UNLIT_SHADE` 0.78.
+  - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
+  - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
 - [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
   - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
   - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
@@ -6271,6 +6325,7 @@ F3.3 adds seven in-ground feeders that hoppers can stock and that open on a time
 
 #### Not in Beta
 
+- Dye on a feeder. Its hatch is bare metal in the ground (D539).
 - The Fish Feeder. A "Dino Feed" item.
 - Comparator output.
 - An "any item" filter slot. A POI type for feeders. An experience-orb magnet: a query every tick costs too much.
@@ -7153,6 +7208,7 @@ R02 adds the five Release 1 species.
   - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
   - Live birth (D538): the Mosasaurus bears live young and has no egg. The lab grows it in the gestation tank, in place of the Egg Printer and the Incubator. The models are in the asset repo, in `machines/gestation_tank`: an empty tank and one with a Mosasaurus embryo.
   - Open for the R02d task plan: the inputs of the tank, the run time, the power use, the screen and the recipe, how the young gets from the tank to water, and birth in the wild. Four nutrient bars are an idea, not decided.
+  - Dye of the tank (D539, rules in F1.10): the cap, the base and the tank floor take the body dye. The glass cylinder takes the glass dye. Its lights change their shade: green to bright green on green and to deep green on lime, blue to royal blue on light blue and cyan. The hazard stripes stay as they are.
 - The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
   - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
   - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
@@ -8323,6 +8379,14 @@ This row comes from the lead's instruction of 2026-12-08, after the tank models 
 | --- | --- | --- | --- | --- |
 | D538 | R02d, F1.8, Art list | Does the Mosasaurus hatch from an egg or bear live young, and does the gestation tank come into the plan? | Answered 2026-12-08 (lead): "mark it confirmed for mosasaurus". The Mosasaurus bears live young. The lab grows it in the gestation tank, in place of the Egg Printer and the Incubator. The tank leaves the Candidates list and ships with R02d | Answered |
 
+### D539: dye and glass of every machine, of 2026-12-08
+
+These rows come from the lead's request to dye the other machines and to tint their glass. The approved picture is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D539 | F1.10, F1.3, F1.4, F1.4b, F1.7, F1.8, F1.11, F3.2, F3.3, R02d, Art list | Which machines take a dye, which parts take it, and does the glass take one? | Answered 2026-12-08 (lead): "let's look into dyeing the rest of the machines and tinting the glass elements as well", "include the gestation tank in this" and "the glass should be dyeable separately". Egg Printer: "change it to the shell but omit the lid frame". Lights of the same colour as the dye change their shade ("some of the red elements clash with the red dye so adjust the tint on that", and "same with the green, yellow, and blue elements"). Screens and vents take no dye, and on the Sequencer the dye colours the blue paint ("Yes, blue paint"). This replaces the rule that every black section of the Sequencer takes the dye, and it brings the Egg Printer dye into Beta. Proposed to the lead with the pictures and not changed: the click picks body or glass, a wet sponge clears a colour, and the feeders take no dye. Technical choices: F1.7 builds the shared code, F1.4b corrects the Sequencer mask, and dyed glass starts at 30 % opacity | Answered |
+
 ---
 
 ## Change log
@@ -8466,3 +8530,4 @@ This row comes from the lead's instruction of 2026-12-08, after the tank models 
 - **2026-12-08 (lead: more fence breakers):** D536. F3.1: the Triceratops and the Brachiosaurus break unpowered fences like the Tyrannosaurus, the Velociraptor and the Dilophosaurus break unpowered Low Security fences, and the Gallimimus breaks none. A species data field holds the value.
 - **2026-12-08 (lead: a package for playtest fixes):** D537. New package F1.4b, beside F1.2 and F1.5. It takes the four findings of the 0.0.31 playtest from F1.3 and F1.4 and the three known bugs from F1.2, F1.6 and F3.1.
 - **2026-12-08 (lead: gestation tank for the Mosasaurus):** D538. R02d: the Mosasaurus bears live young, and the lab grows it in the gestation tank. The tank leaves the candidates list. The Art list has a row for it.
+- **2026-12-08 (lead: dye and glass of every machine):** D539. Every lab machine, the Basic Generator and the gestation tank (R02d) take a dye, and their glass takes one of its own. A wet sponge clears a colour. No screen and no vent takes a dye, so the Sequencer dye moves from the black parts to the blue paint. Lights change their shade on a body of their own colour. F1.4b corrects the Sequencer mask, and F1.7 builds the shared code. The Art list gets 8 rows.

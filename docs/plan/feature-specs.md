@@ -263,6 +263,7 @@ The Fossil Processor is the first machine. It turns a fossil or an amber into on
 #### Building
 
 - Build order: base, body, lid, tanks. The lid and the tanks can face either way.
+- **Dye:** the cap, the band under it, the foot and the trim take the colour. The screens and their frames, the meters, the hazard stripes, the tanks and the "PN" logo do not (F1.10).
 - Look: the current model (`processor.geo.json`, texture `processor.png`).
 - Each build step shows its placed part, so the base, drum and lid cap need bones of their own. Today their cubes sit in one root bone `FossilProcessor`. A developer moves them into their own bones, with no art change.
 
@@ -369,7 +370,7 @@ See Art list → Fossil Processor (models, tank looks, chip texture swap, sounds
 
 **Engineering:** backlog F1.3.
 
-**Changed since last review:** No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, in red for "No power" and "Output full" (D533), and no warning tab (D531).
+**Changed since last review:** The player can dye it (D539). No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, in red for "No power" and "Output full" (D533), and no warning tab (D531).
 
 ---
 
@@ -390,7 +391,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 
 - The info card shows the real time period and diet. The video shows a placeholder ("Diet: Apple"), and the narrator says it is wrong.
 - Variants and the biome share are new.
-- Every black section takes dye. The video tints only two parts.
+- The blue paint takes dye. The video tints two other parts.
 - The door opens with the screen. The video never shows the model with the screen open.
 - The run uses up a sample's DNA, and the empty tube or syringe comes back for reuse.
 - The monitor glows whenever the Sequencer has power.
@@ -401,7 +402,7 @@ The player reads DNA samples onto a hard drive and watches each species fill tow
 - Look: the current model (`sequencer.geo.json`, texture `sequencer.png`).
 - Bones: `Sequencer` (base), `Door`, `computer`, `monitor_primary`, `mainBody`.
 - Behind the door the model has a tube tray, 3 system racks and 4 chip cubes.
-- **Dye:** right-click with any of the 16 vanilla dyes. Every black section takes the colour.
+- **Dye:** right-click with any of the 16 vanilla dyes. The blue paint takes the colour: the roof, the stripes and the trim. The screens and their frames, the vents, the hazard stripes and the "PN" logo do not (F1.10, D539).
 
 #### Screen
 
@@ -574,7 +575,7 @@ See Art list → Sequencer (models, dye mask, lit monitor, door animation, sound
 
 **Engineering:** backlog F1.4.
 
-**Changed since last review:** Labels fit a font a quarter wider or end in "…" (D353). No colour is the only cue (D354). The monitor stays as a fourth build part. Amber is identified only by sequencing. Vanilla animals show "Modern" and their real diet. Power per drive set. The monitor glows whenever powered and animates while working. Screen style and motion for all three tabs: tab-shaped buttons, one soft glow on the next input, status chip, empty-slot icons, event messages, scroll bars, M3 motion that never delays content. Clone stats on the info card. The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen (D309, D311). The model fills most of the info card. Light flows along the helix. Every tab has a narrow-window layout. Pop-ups grow an outline out of their slot. The run icon changes shape, and the running bar waves. Rows and markers move on springs. Reduced-motion and contrast options. Bold type roles. The fps check is 95 % of a chest screen. A spring step rule for long frames is a proposal.
+**Changed since last review:** The dye colours the blue paint, not the black parts (D539). Labels fit a font a quarter wider or end in "…" (D353). No colour is the only cue (D354). The monitor stays as a fourth build part. Amber is identified only by sequencing. Vanilla animals show "Modern" and their real diet. Power per drive set. The monitor glows whenever powered and animates while working. Screen style and motion for all three tabs: tab-shaped buttons, one soft glow on the next input, status chip, empty-slot icons, event messages, scroll bars, M3 motion that never delays content. Clone stats on the info card. The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen (D309, D311). The model fills most of the info card. Light flows along the helix. Every tab has a narrow-window layout. Pop-ups grow an outline out of their slot. The run icon changes shape, and the running bar waves. Rows and markers move on springs. Reduced-motion and contrast options. Bold type roles. The fps check is 95 % of a chest screen. A spring step rule for long frames is a proposal.
 
 ---
 
@@ -877,6 +878,8 @@ F1.7 is a 3D printer that builds an egg around the embryo, layer by layer, in fr
 Match the build order of video 11:12-11:33.
 
 - **Order.** Base first. Then needle, platform and body in any order.
+- **Dye.** The shell takes the colour, with the walls of the print chamber. The lid frame, the handles, the vents and the lights do not (F1.10).
+- **Glass.** The window of the lid takes a dye of its own. With no dye it is clear, as today (F1.10).
 - **Model.** The current model `egg_printer.geo.json`, texture `egg_printer.png`. Bones: `Printer` (root), `Panel` (platform), `Body`, `Egg`, `Door` (glass lid).
 - **Parts in the model.** Platform = bone `Panel`. The base, the body, the cross-rail and the needle are cubes inside bone `Body` today. A developer moves them into bones of their own, with no art change.
 
@@ -954,7 +957,7 @@ See Art list → Egg Printer (models, texture swaps, ghost egg, animations, soun
 
 **Engineering:** backlog F1.7.
 
-**Changed since last review:** Output is the unincubated egg. A failed print gives a cracked artificial egg. Platform lowers 0.5 px. Chips and sensor get texture swaps, no new part. 16 bone meal per egg. Power draw per tier set. Lamps glow whenever powered and animate while printing. Chip and Leveling Sensor slots on the screen.
+**Changed since last review:** The player can dye the shell and, apart from it, the glass of the lid (D539). Output is the unincubated egg. A failed print gives a cracked artificial egg. Platform lowers 0.5 px. Chips and sensor get texture swaps, no new part. 16 bone meal per egg. Power draw per tier set. Lamps glow whenever powered and animate while printing. Chip and Leveling Sensor slots on the screen.
 
 ---
 
@@ -988,7 +991,8 @@ Match the build of video 12:34-12:54, without the lift.
   - `body`, `nest`, `arm_base`.
   - `cover`: glass dome, lamp cap, two small tabs on one edge.
   - The arm chain `RoboticHand1` to `RoboticHand6` with a two-finger claw.
-- **Glass.** It stays see-through with shaders.
+- **Glass.** It stays see-through with shaders. The dome takes a dye of its own (F1.10).
+- **Dye.** The pedestal, the arm base and the lid cap take the colour. The arm, the nest, the screen, the vents and the red button do not (F1.10).
 - **Nest.** An empty bed: an iron tray with no wool and no hay. The bed stays empty until the player fills it with plant matter.
 
 #### Screen
@@ -1095,7 +1099,7 @@ See Art list → Incubator (models, texture swaps, animations, sounds, screen), 
 
 **Engineering:** backlog F1.8.
 
-**Changed since last review:** 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set. Bulb, container and plant tank slots on the screen.
+**Changed since last review:** The player can dye the body and, apart from it, the glass dome (D539). 5 parts, no lift. Empty nest bed. Built-in lamp is the base bulb. Each egg turns every 5 minutes. Claw fingers move. Power and light per bulb tier set. Stalled eggs die. Lamp glows and gives light whenever powered, also with no egg. Lamp colour per bulb tier set. Bulb, container and plant tank slots on the screen.
 
 ---
 
@@ -1212,6 +1216,7 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 
 - **Build.** The player crafts each part and right-clicks it onto the base in order. The model grows piece by piece.
 - **Upgrade.** The player right-clicks upgrades onto a machine, or puts them in its upgrade slots, and the machine looks different.
+- **Dye.** The player dyes each machine, and the glass of a machine takes a colour of its own.
 - **Tabs.** With machines linked, the player moves between their screens with tabs and never closes the window.
 - **Faults.** A stopped machine puffs smoke, goes dark and names the problem.
 - **Screens.** A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434).
@@ -1250,6 +1255,27 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 - **Look.** Every upgrade changes the look, with no new part. The Processor tanks and the Sequencer chips use parts of the current models. Every other upgrade gets a texture swap on an existing bone.
 - **Chips.** 3 shared chip items (iron, gold, diamond). Each fits the Processor, the Sequencer and the Egg Printer.
 - **Cap.** At most 3 upgrades per machine. No machine has more than 3 upgrade slots today, so the cap limits nothing. No upgrade blocks another.
+
+#### Dye and glass
+
+The approved look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`.
+
+- **Machines.** Fossil Processor, Sequencer, Egg Printer, Incubator, Basic Generator and Large Generator. The Creative Generator and the feeders take no dye.
+- **Dye.** Right-click with any of the 16 vanilla dyes. It uses one dye, and none in creative. The same colour again uses nothing. A dye never opens the screen.
+- **Where the player clicks.** A dye on the glass colours the glass. A dye on any other part colours the body. The two colours are apart, and each machine keeps both.
+- **Glass.** The Egg Printer and the Incubator have glass. Dyed glass is about 30 % solid, so the eggs stay easy to see (start value, tuned in game).
+- **Clear it.** Right-click with a wet sponge removes the colour of the part that the player clicks. The sponge stays wet and is not used up.
+- **Paint only.** The dye never colours a screen, a screen frame, a control panel, a vent, a light, a hazard stripe, a sign or a logo.
+- **Lights stay easy to see.** A light on a body of its own colour changes its shade:
+
+| Lights | On this dye | New shade | Machines |
+| --- | --- | --- | --- |
+| Red | Red | Light orange | Egg Printer |
+| Yellow and amber | Yellow | Dark amber | Egg Printer |
+| Green | Green | Bright green | Egg Printer |
+| Green | Lime | Bright green | Large Generator (the two port lamps) |
+| Blue | Light blue | Royal blue | Egg Printer, Incubator |
+| Blue | Cyan | Royal blue | Egg Printer |
 
 #### Power
 
@@ -1334,7 +1360,7 @@ See Art list → Machine shared parts (linked-machine tabs, pop-up slot dialog, 
 
 **Engineering:** backlog F1.10.
 
-**Changed since last review:** No warning tab: the status chip names the fault (D531), in red when the machine stopped and no item is missing (D533). A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
+**Changed since last review:** Every machine takes a dye, its glass takes a dye of its own, and a wet sponge clears both (D539). No warning tab: the status chip names the fault (D531), in red when the machine stopped and no item is missing (D533). A machine screen closes when the machine is broken or the player is more than 8 blocks away (D434). Part names follow the video. 3 shared chips. Upgrades change the look with no new part. Extra power only for chips and bulbs. No "No bulb" fault. Two creative items per machine: assembled and max-upgraded, both with full energy. Status panel above each machine, 8 blocks, per-player toggle. Glow regions set for all four machines. Machine performance gate set. Nublar widget look for sliders, dropdown arrows, buttons, text boxes and scroll bars, one set for each machine screen in its own colours and shapes; only the Sequencer uses its cyan bars and tab-shaped buttons. No widget has round ends. Upgrades also go in through upgrade slots on every machine screen. Status bar: green = stored energy, red tick = running. Tabs in a row at the top-left edge; a far tab is inactive. Nublar frames for the hover box and the status panel. Fault order set. An unfinished machine opens no screen. Fault smoke is vanilla large smoke. The status display key is unbound. No shared machine sound.
 
 ---
 
@@ -1358,7 +1384,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 #### Building and fuel
 
-- **Basic Generator.** One block.
+- **Basic Generator.** One block. **Dye:** the black frame takes the colour. The control panel, the side vents and the yellow handle do not (F1.10).
 - **Power conduit.** The mod's own thin cable block. Other mods' energy cables also work. Until an artist makes its look, an agent-made plain cable on the vanilla copper texture stands in.
 - **Fuel.** Any furnace fuel, burned at the furnace rate. One coal lasts 80 s. It burns while it has fuel, also with no load.
 - **On and off.** A button on the generator screen, or sneak + right-click on the block, switches the generator. An off generator burns no fuel and shows no flame, light or smoke. Its stored energy still goes to the network until it is empty.
@@ -1439,7 +1465,7 @@ See Art list → Lab power (Basic Generator, Creative Generator, flame glow and 
 
 **Engineering:** backlog F1.11 (machine power).
 
-**Changed since last review:** Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers first. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time.
+**Changed since last review:** The player can dye the Basic Generator (D539). Basic Generator makes 200 FE per tick with a 20,000 FE buffer. Overload trips the generator. Conduits have no capacity limit. Catch-up burn on chunk load. Machine draw per tier set. The Creative Generator is the 1.12.2 cube with the five 1.12.2 coal generator textures. Leftover power charges the machine buffers first. A machine runs at most 5 s on its own charge. The player can switch a generator off and on. The hover box shows load and fuel time.
 
 ---
 
@@ -3558,7 +3584,7 @@ The approved look is `docs/mockups/2026-12-08-large-generator-full-run.mp4` (D53
 
 - Models: Large Generator (D519), pylon head on a fence pole, power line between pylons.
 - The Large Generator stands flat on the ground. It is 2 blocks wide, 4 blocks long and a little more than 2 blocks high.
-- Its hull is pine green. **Dye:** right-click with any of the 16 vanilla dyes, as on the Sequencer. The whole painted hull takes the colour. The vent slots, the signs, the logo, the displays, the lamps and the metal of the ports do not (D534).
+- Its hull is pine green. **Dye:** right-click with any of the 16 vanilla dyes, as on the Sequencer. The whole painted hull takes the colour. The vent slots, the signs, the logo, the displays, the lamps and the metal of the ports do not (D534). A wet sponge brings back the pine green (F1.10, D539).
 - The displays are on the rear door. The breaker, the pump and the drawers are on the right side. The wire rack and a fence warning sign are on the left side. The logo is on the roof.
 - It has one cable port on the left side and one on the right side. Each port is at the centre of a block face of the bottom row, so a conduit and other mods' cables line up with it. The ports are a look only: power leaves through any block of the machine, as in D276.
 - Items: Large Generator, pylon head.
@@ -3575,7 +3601,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 **Engineering:** backlog F3.2 (pylons, Large Generator and fence power).
 
-**Changed since last review:** A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
+**Changed since last review:** A wet sponge clears the dye of the Large Generator (D539). A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
 
 ### F3.3 Feeders: carnivore, herbivore, live bait
 
@@ -3596,6 +3622,7 @@ F3.3 is seven in-ground feeder hatches that keep a paddock fed from outside the 
 - The Fish Feeder (a cage, for sea reptiles).
 - "Dino Feed". With an empty feeder, herbivores eat vanilla plants.
 - Comparator output.
+- Dye on a feeder. Its hatch is bare metal in the ground (D539).
 
 #### The seven feeders
 

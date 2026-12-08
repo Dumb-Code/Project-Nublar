@@ -114,20 +114,20 @@ Status words:
 | Dinosaur effects | 0 | 1 | 0 | 0 | 34 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
-| Fossil Processor | 8 | 5 | 0 | 0 | 7 | 3 | 0 |
-| Sequencer | 8 | 8 | 1 | 0 | 19 | 1 | 0 |
-| Egg Printer | 8 | 1 | 0 | 0 | 15 | 2 | 0 |
-| Incubator | 8 | 6 | 1 | 0 | 15 | 2 | 0 |
+| Fossil Processor | 8 | 5 | 0 | 0 | 8 | 3 | 0 |
+| Sequencer | 8 | 7 | 1 | 0 | 20 | 1 | 0 |
+| Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
+| Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 11 | 0 | 3 | 0 | 7 | 0 | 0 |
 | Fossils and amber | 8 | 0 | 8 | 0 | 18 | 0 | 0 |
-| Lab power | 0 | 4 | 0 | 0 | 8 | 0 | 0 |
+| Lab power | 0 | 4 | 0 | 0 | 9 | 0 | 0 |
 | Park power | 0 | 0 | 4 | 1 | 7 | 0 | 0 |
 | Fences | 6 | 0 | 8 | 0 | 8 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **50** | **169** | **71** | **461** | **42** | **1** |
+| **Total (without guns)** | **252** | **49** | **169** | **71** | **470** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1045 (guns not included).
@@ -1633,9 +1633,9 @@ Milestone: Fossil to egg.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (7)**
+**To make (8)**
 
-- Skins (1): Chip texture swap per chip tier.
+- Skins (2): Chip texture swap per chip tier; Dye mask.
 - Sounds (2): Start; Fault: no water or worn filter.
 - Sprites (4): Processor base; Processor body; Processor lid; Processor tanks.
 
@@ -1671,6 +1671,7 @@ Base, drum and lid cap:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
+| Dye mask | The cap, the band under it, the foot and the trim take the dye colour. No screen frame, meter or hazard stripe | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539) |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
 | Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
@@ -1711,7 +1712,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 Processor screen parts: filter slot, bucket slot, water gauge, fossil slot, progress arrow, 3x3 output, test tube slot, tank slot, chip slot.
 
-**Changed since last review:** The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation. Glow mask regions set. Empty fossil-slot icon row added. The tank and chip slots of the screen texture are real upgrade slots.
+**Changed since last review:** Dye mask row added (D539). The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation. Glow mask regions set. Empty fossil-slot icon row added. The tank and chip slots of the screen texture are real upgrade slots.
 
 ---
 
@@ -1733,9 +1734,9 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (19)**
+**To make (20)**
 
-- Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
+- Skins (3): Tank texture swap per tank tier; Dye mask; Lit monitor while powered.
 - Sounds (2): Done; Door open and close.
 - GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
@@ -1743,9 +1744,9 @@ Milestone: Fossil to egg.
 
 - Sounds (1): Start.
 
-**To fix (9)**
+**To fix (8)**
 
-- Skins (3): Dye mask (check in game); Glow mask (check in game); Dark texture (check in game).
+- Skins (2): Glow mask (check in game); Dark texture (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
 - GUI (3): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
@@ -1769,7 +1770,7 @@ Chip look per chip tier:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
-| Dye mask (black parts take the dye colour) | Dye changes the colour | To check in game | F1.4 | Agent makes it (L5 default): every black section takes the dye; the mask follows the black sections of the current texture. In the mod (F1.4 Task 9, 2026-12-04): sequencer_dye_mask.png from tools/machine-looks/sequencer_looks.py |
+| Dye mask (the blue paint takes the dye colour) | Dye changes the colour of the roof, the stripes and the trim. No screen, screen frame, vent, hazard stripe or logo | Placeholder | F1.4 | Stand-in: MOD/textures/block/sequencer_dye_mask.png follows the black parts. F1.4b makes it right. Agent makes it again from the blue paint, with tools/machine-looks/sequencer_looks.py. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539) |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
 | Lit monitor while powered | While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still. Both screens have progress meters, a turn-off and a power-up (D518). The original had no glow | Missing | F1.2 | None. Agent makes it (D517): the readout frames from the glow map, as in D483, and the pulse in code. The still glow is in the mod (the glow mask row). It lights bone `monitor_primary`. The small screen on bone `computer` gets a ring and two meters, in the texture's own colours (D518, mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`). The lead checks it in game |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and pulse while it works (D517) | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
@@ -1829,7 +1830,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 Sequence tab parts: drive slot, Regular and Isolated toggle, species list, Isolated gene and animal lists, input and leftover slots, DNA track.
 
-**Changed since last review:** The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
+**Changed since last review:** The dye mask follows the blue paint and has to be made again (D539). The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
 
 ---
 
@@ -1866,9 +1867,9 @@ Milestone: Fossil to egg.
 - **Bone split:** a developer moves the needle and the cross-rail into bones of their own, with no art change.
 - **Platform room:** `Panel` has only 0.5 px of room below it, so it can lower 0.5 px at most.
 
-**To make (15)**
+**To make (18)**
 
-- Skins (6): Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
+- Skins (9): Dye mask; Glass mask; Light shades on a matching dye; Chip texture swap per chip tier; Leveling Sensor texture swap; Ghost egg outline (idle printer); Emissive texture for the red and green lamps and the 2 by 3 panel; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (4): Start; Done; Fault: broken egg; Lid open and close.
 - Sprites (4): Egg Printer base; Egg Printer needle; Egg Printer platform; Egg Printer body.
 - GUI (1): Upgrade slots: chip and Leveling Sensor.
@@ -1902,6 +1903,9 @@ Milestone: Fossil to egg.
 | Dark texture (no power) | The Egg Printer goes dark when it loses power | Missing | F1.7 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone. The original shows no change | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
 | Leveling Sensor texture swap | Same | Missing | F1.7 | None. The artist proposes the bone. Question 12 |
+| Dye mask | The shell and the chamber walls take the dye colour. No lid frame, handle, vent or light | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539) |
+| Glass mask | The window of the lid takes a dye of its own. With no dye it is clear | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539). It fills the three empty window areas of bone `Door` |
+| Light shades on a matching dye | Red lights on red, yellow on yellow, green on green, blue on light blue and cyan stay easy to see | Missing | F1.7 | Agent makes it: a recolour by code of the light pixels, for the block texture, the dark texture and the glow mask (D539) |
 | Ghost egg outline (idle printer) | An idle printer shows a ghost egg outline on the platform | Missing | F1.7 | None. Code can also draw the egg model see-through: artist to say |
 | Block texture | Machine look | Done | F1.7 | MOD/textures/block/egg_printer.png |
 
@@ -1952,7 +1956,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Egg Printer screen | Bone meal gauge and slot, syringe slot, egg picture with progress lines, two output slots | Done | F1.7 | MOD/textures/gui/egg_printer.png, bonemeal_bar.png, egg.png |
 | Upgrade slots: chip and Leveling Sensor | Slot frames with empty-slot icons for the chip and the Leveling Sensor | Missing | F1.7 | None. egg_printer.png has no upgrade slots. The Egg Printer screen mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
 
-**Changed since last review:** The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor.
+**Changed since last review:** Rows added for the dye mask, the glass mask and the light shades (D539). The printer lamps glow whenever it has power and animate while it prints. An idle printer shows a ghost egg. The printed egg is the species' egg model with the printed texture. Glow mask row added. Upgrade slot row added for the chip and the Leveling Sensor.
 
 ---
 
@@ -1983,9 +1987,9 @@ Milestone: Fossil to egg.
 - **REPO models:** incubator_02.bbmodel has the same arm groups, with the nest and the arm base still inside `body`. incubator_01.bbmodel and incubator_01.png are an older variant.
 - **No lift post:** the current model has no lift post and no separate lamp part. Code moves `cover` straight up.
 
-**To make (15)**
+**To make (18)**
 
-- Skins (8): Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
+- Skins (11): Dye mask; Glass mask; Light shade on a matching dye; Container upgrade texture swap (6 and 9 eggs); Plant tank upgrade texture swap; Emissive lamp texture: base lamp, warm bulb, warmer bulb, hot bulb; Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid; Dark texture (no power).
 - Sounds (5): Start; Lid up and down; Egg placed; Done; Fault: egg dies.
 - GUI (2): Bed tint: green and red; Upgrade slots: bulb, container and plant tank.
 
@@ -2025,6 +2029,9 @@ Arm link pivots:
 | --- | --- | --- | --- | --- |
 | Container upgrade texture swap (6 and 9 eggs) | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
 | Plant tank upgrade texture swap | Same | Missing | F1.8 | None. The artist proposes the bone. Question 12 |
+| Dye mask | The pedestal, the arm base and the lid cap take the dye colour. No arm, nest, screen, vent or button | Missing | F1.8 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539) |
+| Glass mask | The glass dome takes a dye of its own | Missing | F1.8 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539). The painted glints stay lighter |
+| Light shade on a matching dye | The blue screen stays easy to see on a light blue body | Missing | F1.8 | Agent makes it: a recolour by code of the light pixels, for the block texture, the dark texture and the glow mask (D539) |
 | Emissive lamp texture: base lamp | Lamp glow on the lamp cap of `cover` whenever the Incubator has power, also with no egg. The built-in lamp is the base bulb. Light 9. Colour: warm white (placeholder, the artist sets the final colour) | Missing | F1.8 | None. The lamp changes with the bulb |
 | Emissive lamp texture: warm bulb | Same. Light 11. Colour: yellow (placeholder) | Missing | F1.8 | None |
 | Emissive lamp texture: warmer bulb | Same. Light 13. Colour: orange (placeholder) | Missing | F1.8 | None |
@@ -2086,7 +2093,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Empty plant slot sprout icon | Plant slot when empty | To check in game | F1.8 | In MOD/textures/gui/incubator.png, bottom left of the bed pane beside the plant bar |
 | Incubator screen | Leaf bed pane, egg markers, plant matter icon and bar | To check in game | F1.8 | MOD/textures/gui/incubator.png. Check in game that each item from the video is there |
 
-**Changed since last review:** The lid lifts straight up with no lift post, and the build has no lift step. The lamp cap shows the bulb tier with 4 emissive textures. The claw opens and closes on each egg. The lamp glows whenever powered, in a placeholder colour per tier. Glow mask row added. Upgrade slot row added for the bulb, the container and the plant tank.
+**Changed since last review:** Rows added for the dye mask, the glass mask and the light shade (D539). The lid lifts straight up with no lift post, and the build has no lift step. The lamp cap shows the bulb tier with 4 emissive textures. The claw opens and closes on each egg. The lamp glows whenever powered, in a placeholder colour per tier. Glow mask row added. Upgrade slot row added for the bulb, the container and the plant tank.
 
 ---
 ## Machine shared parts
@@ -2292,10 +2299,10 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 The Basic Generator and the power conduit that run the four lab machines and a first paddock.
 Milestone: Fossil to egg.
 
-**To make (8)**
+**To make (9)**
 
 - Models (1): Conduit block.
-- Skins (2): Conduit texture; Basic Generator flame glow and smoke.
+- Skins (3): Conduit texture; Basic Generator flame glow and smoke; Basic Generator dye mask.
 - Sounds (3): Generator start; Generator running loop; Generator stop or out of fuel.
 - Sprites (2): Basic Generator item; Conduit item.
 
@@ -2322,6 +2329,7 @@ Milestone: Fossil to egg.
 | Basic Generator texture | Machine look | To check in game | F1.11 | In the mod (da145e80): MOD/textures/block/basic_generator.png, copied unchanged from REPO machines/basic_power_generator/textures/basic_power_generator.png |
 | Creative Generator textures | Creative Generator look: a plain cube, as in 1.12.2 | To check in game | F1.11 | The five 1.12 textures `Dumb-Code/ProjectNublar` branch `master`, src/main/resources/assets/projectnublar/textures/blocks/coal_generator_bottom.png, coal_generator_front.png, coal_generator_left.png, coal_generator_right.png, coal_generator_top.png. The 1.12 cube model models/block/creative_power.json (parent block/cube) puts bottom on the down and south faces, top up, front north, left east and right west. The item uses the block model |
 | Basic Generator flame glow and smoke | The flame glows while it burns. A smoke puff rises every 2 s. Light 13 | Missing | F1.11 | Smoke and light are in the mod (da145e80: vanilla smoke particle every 2 s; light 13 from Task 4). Still missing: an emissive flame texture for the glow |
+| Basic Generator dye mask | The black frame takes the dye colour. No control panel, side vent or handle | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-machine-dye-and-glass.png (D539) |
 
 ### Sounds
 
