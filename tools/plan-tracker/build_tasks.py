@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKLOG = ROOT / "docs/plan/engineering-backlog.md"
 STATUS = Path(__file__).with_name("status.json")
 
-PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+|BH\.\d|R0\d)): (.+)$")
+PKG_RE = re.compile(r"^### ((?:M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d)): (.+)$")
 MS_RE = re.compile(r"^## (M\d|Beta hardening|Release 1)\b\.? ?(.*)$")
 CHECK_RE = re.compile(r"^- \[( |x|X)\] (.+)$")
 TASK_RE = re.compile(r"^### Task (\d+)[^:]*: (.+)$")
@@ -59,7 +59,7 @@ def expand_deps(raw, pkg_ids, ms_of, me):
     for a, b in re.findall(r"(F\d\.\d+) to (F\d\.\d+)", raw):
         m, lo, hi = a[1], int(a.split(".")[1]), int(b.split(".")[1])
         deps += [f"F{m}.{n}" for n in range(lo, hi + 1)]
-    deps += re.findall(r"M0\.\w+|F\d\.\d+|BH\.\d|R0\d", raw)
+    deps += re.findall(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d", raw)
     for ms in re.findall(r"\bM\d\b(?!\.\w)", raw):
         deps += [p for p in pkg_ids if ms_of[p] == ms] + [f"{ms}.GATE"]
     if "Beta released" in raw:

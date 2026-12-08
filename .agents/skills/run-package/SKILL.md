@@ -137,5 +137,5 @@ The lead's standing order (2026-12-07): the team follows the work in a Discord c
 - Name the fallback in the decisions list.
 
 ## Lanes
-- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.5, F2.0, F2.4, F3.2, F3.1, F4.2, BH.1
+- Lane 1, built by Opus: M0.B00, F1.10, F1.11, F1.4, F1.4b, F1.5, F1.6, F1.8, F1.12, F2.1A, F2.5, F2.0, F2.4, F3.2, F3.1, F4.2, BH.1
 - Lane 2, built by Astra: F1.1, F1.3, F1.2, F1.9, F1.7, F2.2, F2.1B, F2.1C, F2.3, F2.7, F2.6, F3.3, F3.4, F4.1, BH.2

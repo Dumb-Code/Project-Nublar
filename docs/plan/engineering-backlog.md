@@ -261,7 +261,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12 | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
@@ -721,6 +721,7 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 
 - F1.3: Fossil Processor.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
+- F1.4b: playtest feedback and bug fixes for every built package.
 - F1.7: Egg Printer.
 - F1.8: Incubator.
 - F1.10: only the shared code that every machine needs first.
@@ -731,9 +732,10 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 flowchart LR
   M0["M0"] --> F110["F1.10"] --> F111["F1.11"] --> G1["F1.3, F1.4"] --> G2["F1.2, F1.5"] --> G3["F1.6, F1.9"] --> G4["F1.7, F1.8"] --> F112["F1.12"]
   M0 --> F11["F1.1"] --> G1
+  G1 --> F14b["F1.4b"]
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) runs beside F1.2 and F1.5 and stays open until the M1 exit gate.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -1075,10 +1077,6 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 - When the power fails, both screens close to a dot and go black, also on an idle Sequencer. When it comes back, they open and the meters load from empty to the kept progress.
 - The Sequencer plays its start sound when a run begins and its chirp when a run ends.
 
-#### Known bug in 0.0.31
-
-- The creative tab with the syringes shows the raw text `itemGroup.projectnublar.syringe` as its name. `ModLangProvider` (lines 81 to 86) names the other six tabs and not this one. The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
-
 **Changed since last review:** Turtle added as an embryo donor. One Embryo Syringe names its donor. Embryo draws do no harm. Draws can kill. Vanilla draw sound. No Identification Tag. New non-donor mobs listed. The Embryo Syringe uses the 1.12 texture.
 
 ### F1.3: Fossil Processor
@@ -1260,21 +1258,13 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - A worn filter keeps a quarter of its boost. A worn iron filter gives ×1.0375.
   - An iron filter lasts 150 runs, gold 250, diamond 500.
 - The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip.
-- With no power, the run pauses, the status chip says "No power" in red, and the machine smokes and goes dark. With a full grid, the chip says "Output full" in red. With no filter, the chip says "Insert a filter", and nothing shows outside the frame.
+- With no power, the run pauses, and the machine smokes and goes dark. With no filter, the chip says "Insert a filter". The fault texts of the chip are in F1.4b.
 - The glow regions of F1.10 light whenever the Processor has power, also while idle, and animate while it works. With no power they do not light.
 - No part of the model moves while it runs.
 - After the bone split, each build step shows only its placed part, and the full machine looks the same as before. The texture is unchanged.
 - Each state plays its own sound event. The loop stops when work stops.
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
-
-#### Playtest fixes from 0.0.31
-
-The 0.0.31 fix wave builds these steps. If no fix wave runs, this package does.
-
-- [ ] Remove the warning tab from every machine screen, with its sprite and the tests that expect it (D531).
-- [ ] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
-- [ ] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
 
 #### Carried from F1.11
 
@@ -1481,19 +1471,53 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - The door opens in 10 ticks when a player opens the screen, and two clients see the same angle at the same tick.
 - The monitor shows its lit texture whenever the Sequencer has power. The readout and the pulse while a sample runs are in F1.2 (D517). With no power it shows its plain texture. The rings make one turn per 20 s.
 - Dye turns every black section to the dye colour. The colour stays after a reload.
-- The energy meter falls only while a sample runs. With no power, the status chip says "No power" in red.
+- The energy meter falls only while a sample runs. With no power, the status chip says "No power". Its red colour is in F1.4b.
 - Each state plays its own sound event. The start and finished sounds are in F1.2, and the door is silent until the artist's sound exists (D517).
 - Each recipe row crafts in survival.
 - The machine gate of F1.10 holds for this machine.
 - The fps with the Sequencer screen open stays at 95 % or more of the fps with a chest screen open. Playtests tune this start value (D311).
 
-#### Playtest fix from 0.0.31
+**Changed since last review:** Sequencing is the only step that identifies amber DNA. Empty tubes and syringes come back. Vanilla cards show "Modern" and real diet. Power draw 20 (HDD) and 42 (SSD) FE per tick. Door animation and monitor glow added. The monitor glows whenever powered. No Ender SSD. Screen style and motion for all three tabs (D300 to D303). Clone stats on the info card, with a failed-egg count on the drive (D304). The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen, with an fps check (D309, D311). The screen task makes its GUI sprites (D310). Model fills most of the info card, light flows along the helix, narrow-window layout for every tab (D315 to D317). Material 3 Expressive motion, reduced-motion and contrast options, bold type roles (D312, D313, D318). Fps check at 95 % of a chest screen (D311). Screen springs use the exact spring formula (D327).
 
-The 0.0.31 fix wave builds this step. If no fix wave runs, this package does.
+### F1.4b: Playtest feedback and bug fixes
 
+F1.4b holds the fixes that come out of the lead's playtests of M1. A built package stays as it is, and its feedback goes here.
+
+- **Size:** M
+- **Depends on:** F1.3, F1.4
+- **Runs beside:** F1.2 and F1.5. No package waits for it. The M1 exit gate does.
+- **Touches:** `J/client/machine/MachineScreen`, `J/machine/rule/MachineIssue`, the status chips of the Processor and the Sequencer, `J/registry/ItemInit`, `J/block/entity/SequencerBlockEntity`, `J/block/ElectricFencePostBlock`, the lang provider. F1.2 and F1.5 also change Sequencer files and the language file: keep these changes small.
+
+**In game:** the lead plays a build, and each problem that the lead reports is gone in the next build.
+
+#### Rules
+
+- Every playtest finding and every bug in a built package becomes an open step here, on the day the lead reports it. The step names the build and what the player sees.
+- A bigger change that the lead gives to another package stays in that package (D477, D478).
+- The lead's own words are in `docs/superpowers/handoffs/2026-12-07-0.0.31-playtest-findings-handoff.md`.
+- The package stays open until the M1 exit gate. Each test build takes the fixes that are ready.
+
+#### Feedback from the 0.0.31 playtest
+
+- [ ] Remove the warning tab from every machine screen, with its sprite and the tests that expect it (D531).
+- [ ] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
+- [ ] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
 - [ ] The Sequencer's status chip says "No power" and "Output full" in red. Today both are amber (D533).
 
-**Changed since last review:** Sequencing is the only step that identifies amber DNA. Empty tubes and syringes come back. Vanilla cards show "Modern" and real diet. Power draw 20 (HDD) and 42 (SSD) FE per tick. Door animation and monitor glow added. The monitor glows whenever powered. No Ender SSD. Screen style and motion for all three tabs (D300 to D303). Clone stats on the info card, with a failed-egg count on the drive (D304). The Isolated view shows the animals each gene needs. Screen cost rules for every machine screen, with an fps check (D309, D311). The screen task makes its GUI sprites (D310). Model fills most of the info card, light flows along the helix, narrow-window layout for every tab (D315 to D317). Material 3 Expressive motion, reduced-motion and contrast options, bold type roles (D312, D313, D318). Fps check at 95 % of a chest screen (D311). Screen springs use the exact spring formula (D327).
+#### Known bugs in 0.0.31
+
+- [ ] The creative tab with the syringes has a name. Today it shows the raw text `itemGroup.projectnublar.syringe`, because `ModLangProvider` (lines 81 to 86) names only the other six tabs.
+- [ ] A Netherite Tank Upgrade gives the Sequencer more room than a Diamond one. Today the limits stay at 1 bucket and 16, because `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. F1.6 sets the final tank table.
+- [ ] A powered electric fence post gives light. Today the post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The glowing lamp parts stay in F3.1.
+
+#### Acceptance
+
+- The lead checks each fix in game in the next test build.
+- No machine screen shows a message outside its frame.
+- With no power, the status chips of the Processor and the Sequencer say "No power" in red. With a full output, they say "Output full" in red.
+- With no filter, the Processor's chip says "Insert a filter" in amber.
+- A fix that a test can hold has a unit test or a GameTest.
+
 ### F1.5: Sequencer: gene editing
 
 F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolated genes and colours, and sees the risk before synthesis.
@@ -1902,7 +1926,7 @@ See Art list → Sequencer (synthesis tab, chip and tank looks, synthesis sounds
 
 - The diamond chip has a synthesis time of −1 in `ItemInit`, so `SequencerBlock` refuses it. The plan sets 2 minutes ("function and numbers").
 - The 1.20.1 build has no netherite tank upgrade. "Function and numbers" and F1.10 list it.
-- Known bug in 0.0.31: the Sequencer takes a Netherite Tank Upgrade, but its limits stay at 1 bucket and 16. `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
+- F1.4b gives the Netherite Tank Upgrade its room in the Sequencer. This package sets the final table.
 - On Fabric, a pipe counts fluid in droplets (81 droplets = 1 mB). F1.3 converts this for the Fossil Processor in `ProcessorFluidStorage` (Fabric). The Sequencer's water tank needs the same conversion, or a pipe pays too little.
 
 **Changed since last review:** Diamond chip added (2 minutes). Bone block counts as 9 bone meal. Plant matter is an item tag. Cancel returns unused ingredients and keeps the DNA. Power values set. Sound events set. Creative dinosaur-embryo syringes use the new dinosaur-embryo syringe sprite. Tank amounts and run ticks, status chip, tab-shaped Begin button with its states, countdown (D300 to D303). The arrow keeps a plain fill (D319).
@@ -5955,7 +5979,7 @@ Outside these additions, the fence stays 1:1 with the original. Each addition ch
 - Keep rft's connection dedupe, cascade breaks and renderer.
 - F3.2's `PowerNetwork` replaces rft's `FencePowerService`.
 - A powered post top glows. Set light through `lightLevel` from the state.
-  - Known bug in 0.0.31: a powered post gives no light. The post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The 0.0.31 fix wave fixes it. If no fix wave runs, this package does.
+  - F1.4b builds this light. The lamp parts below are in this package.
 - Emissive lamp parts on the powered variant: `SecurityLightBulb`, `PoleLight1`, `PoleLight2` (high), `PoleLight` (low).
 - The wire draws full-bright only while powered.
 - A fence line that grows block by block causes one power rebuild per tick per network, not one per block. JC3 floods its whole power net for every placed block, the negative precedent.
@@ -8282,6 +8306,15 @@ This row comes from the lead's instruction of 2026-12-08, after the Prehistoric 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D536 | F3.1, F2.1 | Fence parity F29 lets only a Tyrannosaurus break a fence. Which animals break which fence? | Answered 2026-12-08 (lead): "let's open up the fence breaking to the other dinos: trike, brach, and any other sufficiently sized dinos", "the basic fence should be breakable by velo and dilo as well" and "only galli shouldn't be able to break". The Tyrannosaurus, the Triceratops and the Brachiosaurus break both fences. The Velociraptor and the Dilophosaurus break the Low Security fence only. The Gallimimus breaks none. A species data field holds the value, and a later species gets it by size. This draft takes "the basic fence" as the Low Security fence and keeps the rest of F29: unpowered wires only, a 50 % roll, 10 blocks, no need as a trigger. Two proposals of this draft, approved by the lead the same day ("approve both proposals"): only an animal past the young band breaks a fence, and a Velociraptor or a Dilophosaurus breaks a hole of one column, 3 blocks high | Answered |
+
+### D537: a package for playtest fixes, of 2026-12-08
+
+This row comes from the lead's playtest of 0.0.31.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D537 | F1.4b | Where do the playtest findings and bug fixes go? | Answered 2026-12-08 (lead): "create a separate package that can go parallel with f1.2 and f1.5", "name the package f1.4b, this is where all playtest feedback and bugfixes should sit". F1.4b holds them. It depends on F1.3 and F1.4 and stays open until the M1 exit gate | Answered |
+
 ---
 
 ## Change log
@@ -8423,3 +8456,4 @@ This row comes from the lead's instruction of 2026-12-08, after the Prehistoric 
 - **2026-12-08 (lead: Large Generator colour):** D534. F3.2: the hull is pine green, and the player can dye it as on the Sequencer. The asset repo has the new textures and the dye mask.
 - **2026-12-08 (Prehistoric Kingdom Update 18 review):** D532, D535. F2.4: a hunter swallows a small kill whole, with the eat clip (lead: "Also swallow-whole"). The Unassigned candidates get prey handling (grab, shake, throw, carry), a water ambush, diving for land species, live fish at the Fish Feeder, a temperature need, hired staff and damage by animals. R02d gets a depth and steering note for the Mosasaurus.
 - **2026-12-08 (lead: more fence breakers):** D536. F3.1: the Triceratops and the Brachiosaurus break unpowered fences like the Tyrannosaurus, the Velociraptor and the Dilophosaurus break unpowered Low Security fences, and the Gallimimus breaks none. A species data field holds the value.
+- **2026-12-08 (lead: a package for playtest fixes):** D537. New package F1.4b, beside F1.2 and F1.5. It takes the four findings of the 0.0.31 playtest from F1.3 and F1.4 and the three known bugs from F1.2, F1.6 and F3.1.

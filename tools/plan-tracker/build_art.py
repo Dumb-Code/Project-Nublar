@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "docs/plan/art-list.md"
-FEATURE_RE = re.compile(r"M0\.\w+|F\d\.\d+|BH\.\d|R0\d")
+FEATURE_RE = re.compile(r"M0\.\w+|F\d\.\d+[a-z]?|BH\.\d|R0\d")
 SPLIT_RE = re.compile(r"(?<!\\)\|")
 
 # Status groups use the column names of the Art list Summary table.
