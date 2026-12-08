@@ -2381,7 +2381,7 @@ Milestone: Park.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Pylon head | Sits on top of a fence pole and carries power far | Needs conversion | F3.2 | REPO blocks/pylons/models/pylon_pole_head.tbl. Question 19 |
-| Large Generator | Park power. A cable port on each side and a live screen on the rear door | Ready to import | F3.2 | REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519). `advanced_power_generator_ports_and_screen.json` gives the port positions and the bone of each meter. The old `tbl/power_generator_advanced.tbl` is not used |
+| Large Generator | Park power. A cable port on each side, number displays on the rear door, a breaker with a pump handle, load drawers and a wire rack | Ready to import | F3.2 | REPO machines/advanced_power_generator/models/advanced_power_generator.geo.json, with the .bbmodel beside it (D519, D530). `advanced_power_generator_ports_and_screen.json` gives the port positions, the bones of the displays and drawers, the click box of the pump and the smoke points. The old `tbl/power_generator_advanced.tbl` is not used |
 | Power line between pylons | Wire. A pylon cable behaves like a fence wire | No art needed | F3.2 | Drawn in code (ElectricWireRenderer). Acceptance is a code task in F3.2 |
 | Pylon pole | The fence pole block serves as the pylon pole | No art needed | F3.2 | The fence post model serves. REPO pylon_pole.tbl is not used |
 | Backup generator | Not selected for Beta | Not in Beta | F3.2 | None |
@@ -2390,8 +2390,8 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator texture | Machine look | Ready to import | F3.2 | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519). The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
-| Large Generator glow mask and dark texture | The screen and the lamps glow while it has power. With no power it is dark | Ready to import | F3.2 | Same folder: advanced_power_generator_glow.png and advanced_power_generator_dark.png (D519) |
+| Large Generator texture | Machine look | Ready to import | F3.2 | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
+| Large Generator glow mask and dark texture | The displays, the drawers and the lamps glow while it has power. With no power it is dark | Ready to import | F3.2 | Same folder: advanced_power_generator_glow.png and advanced_power_generator_dark.png (D519, D530) |
 | Pylon textures | Pylon look | Ready to import | F3.2 | REPO blocks/pylons/textures/ (4 PNG) |
 
 ### Sounds
@@ -2416,7 +2416,7 @@ Milestone: Park.
 | --- | --- | --- | --- | --- |
 | Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F3.2 | None |
 
-**Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports and a live screen on it (D519), and it gets its own GUI screen.
+**Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art.
 
 ---
 
