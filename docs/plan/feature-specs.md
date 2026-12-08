@@ -2167,12 +2167,12 @@ Temperament ratings are out of 10. Active hours, personal space and threat answe
 
 | Species | Diet and feeding style | Hunting style | Signature behaviours |
 | --- | --- | --- | --- |
-| Tyrannosaurus | Prey by clade on its card, players and villagers included. Scavenges. Carnivore feeder | Solo or pair. Stalks, then sprints. In a pair one chases, one circles | Roar with screen shake. Breaks an unpowered fence (F29). Stalk |
-| Velociraptor | Scavenges. Carnivore feeder, live bait | Pack: one target, flank places, attack together. Creep, then pounce. Hides by paths when hungry | Pack flank and pounce. Hyper intelligence from hatch. Sneeze. Laugh call |
-| Dilophosaurus | Carnivore feeder, live bait | With its group. Hides by paths and springs out. Spit blinds and poisons | Intimidate display. Spit blob. Curious head tilt |
-| Triceratops | Grazes low plants. Herbivore feeder at ground height | None | Ram wind-up and charge. Low grazing. Snort |
-| Brachiosaurus | Browses high leaves, rears to reach. Very Tall Herbivore Feeder | None | High browsing on hind legs. Bellow. Ripples and screen shake |
-| Gallimimus | Pecks low plants, eats dropped meat and eggs. Herbivore and carnivore feeders | None | Wedge travel, sentry, startle, burp |
+| Tyrannosaurus | Prey by clade on its card, players and villagers included. Scavenges. Carnivore feeder | Solo or pair. Stalks, then sprints. In a pair one chases, one circles | Roar with screen shake. Breaks an unpowered fence of either kind (D536). Stalk |
+| Velociraptor | Scavenges. Carnivore feeder, live bait | Pack: one target, flank places, attack together. Creep, then pounce. Hides by paths when hungry | Pack flank and pounce. Hyper intelligence from hatch. Sneeze. Laugh call. Breaks an unpowered Low Security fence (D536) |
+| Dilophosaurus | Carnivore feeder, live bait | With its group. Hides by paths and springs out. Spit blinds and poisons | Intimidate display. Spit blob. Curious head tilt. Breaks an unpowered Low Security fence (D536) |
+| Triceratops | Grazes low plants. Herbivore feeder at ground height | None | Ram wind-up and charge. Low grazing. Snort. Breaks an unpowered fence of either kind (D536) |
+| Brachiosaurus | Browses high leaves, rears to reach. Very Tall Herbivore Feeder | None | High browsing on hind legs. Bellow. Ripples and screen shake. Breaks an unpowered fence of either kind (D536) |
+| Gallimimus | Pecks low plants, eats dropped meat and eggs. Herbivore and carnivore feeders | None | Wedge travel, sentry, startle, burp. Breaks no fence (D536) |
 
 - Every Dilophosaurus carries poison from hatch. Every Velociraptor carries hyper intelligence from hatch: it opens doors and chests, and climbs out at a dead fence section.
 - The Brachiosaurus herd keeps to open ground.
