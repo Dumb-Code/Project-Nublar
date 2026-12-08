@@ -1545,7 +1545,6 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 - The Lysine Pills item.
 - The cocoa allergy quirk of the parrot.
 - A knockdown from a heavy hit and a stumble while fleeing. Both need fall clips, and no species has one (D527).
-- Bluff charges and circling an opponent in a fight (D527).
 
 #### The six species
 
@@ -1646,6 +1645,8 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A calm animal (stress below 20) lets a sneaking player who holds its food into its personal space, with no warning. Any other act, or more stress, brings back the warning.
 - A standing animal retreats from an attacker with more than 2 × its threat. A carnivore adds its group's threat to its own. The Brachiosaurus defends and does not flee.
 - A fight is weighed again while it runs. Threat counts the health that an animal has left. An animal that now faces more than 2 × its threat, or that falls below 30 % health while its opponent is above it, breaks off and retreats. The Brachiosaurus, a parent that guards young and an animal with no way out fight on (D523).
+- A Triceratops or a Tyrannosaurus may bluff first. After its warning it runs at the target, stops short and warns again. It attacks only if the target still stays. A calm animal bluffs more often than an aggressive one. A hurt animal, a parent that guards young and a hunter never bluff (D528).
+- Between its strikes a fighter circles its opponent. It walks an arc just outside reach with its head turned to the opponent, then closes in and strikes again. The Brachiosaurus stands its ground and does not circle (D529).
 
 ##### Social life and breeding
 
@@ -2325,7 +2326,7 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 
 **Engineering:** backlog F2.0 (new package). Scope owned here: the activity ladder and the idle pool (from F2.4), the stress-band idle shift (from F2.3), the temperament mapping (from F2.6). It adds feeding together (with F2.4, F2.5 and F3.3), contentment, and the behaviour gene readers (with F1.5).
 
-**Changed since last review:** Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
+**Changed since last review:** Bluff charges and circling in a fight are in Beta (D528, D529). Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
 ### F2.1 Species core
 
 F2.1 gives the six species their own stats, smooth growth, real-size bodies, hits that land where you aim, and a carcass when they die.
@@ -3107,6 +3108,8 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
   - Fleeing species still flee.
 - **Roar.** A roar scares passive mobs and villagers near it for a few seconds. Villagers flee loose carnivores as they flee zombies.
 - **Spit.** A Dilophosaurus spit blinds. With the poison gene it also poisons.
+- **Bluff charge.** A Triceratops or a Tyrannosaurus may run at the target after its warning, stop short and warn again. It uses the run clip, and it hits nothing. If the target still stays, the real attack follows (D528).
+- **Circling.** Between two strikes a fighter walks an arc around its opponent with its walk clip, head turned to the opponent. The Brachiosaurus does not circle (D529).
 
 Rules that F2.0 holds in full:
 
@@ -3178,7 +3181,7 @@ See Art list → each species (Animations: warning clips, sit. Sounds: warning s
 
 **Engineering:** backlog F2.6.
 
-**Changed since last review:** A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment. Trust values are set. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal.
+**Changed since last review:** Bluff charges and circling (D528, D529). A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment. Trust values are set. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal.
 
 ### F2.7 Special genes and quirks, DNA from your own dinosaurs
 

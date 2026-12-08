@@ -5420,6 +5420,19 @@ Connect `ThreatDisplay`:
   - These never retreat: the Brachiosaurus, a parent that guards young or eggs, and an animal with no flee path.
   - A retreat uses the avoid memory of "Lost sight and fleeing". A defender does not follow past its personal space. A hunter follows by the hunt rules.
   - A retreat writes the fight result that F2.5 reads (D524). Start values, a proposal for playtest.
+- **Bluff charge (D528):** Triceratops and Tyrannosaurus only, with the run clip (the Triceratops `Sprint ` clip, renamed `run` in F2.3). No new clip.
+  - When: at the end of the warning display, at most once per fight, if the target is still inside the personal space and 6 blocks or more away. Chance = 1 − aggression ÷ 10, with the aggression rating that the genes give. So a Triceratops of aggression 6 bluffs 4 times in 10.
+  - Never: below the limp line, in the aggressive mood, while it guards young or eggs, in a hunt, or after it took damage in this fight.
+  - Motion: the animal runs at the target and brakes (D525) to stop `attack_reach` + 2 blocks short. The track has no hit tick. Then it plays its warning clip and sound again.
+  - After: if the target is still inside the personal space when the second warning ends, the real attack follows. For the Triceratops that is `ramwindup`, then the charge. If the target left, the fight ends, as after a warning.
+  - For the target a bluff is a threat: a flee species flees, and a standing animal runs its stand-or-retreat test. Start values, a proposal for playtest.
+- **Circling (D529):** between two strikes, during the attack recovery, a fighter walks an arc around its target with its walk clip. No new clip.
+  - Who: Tyrannosaurus, Velociraptor, Dilophosaurus and Triceratops, against a dinosaur, a mob or a player. The Brachiosaurus does not circle.
+  - Arc: radius `attack_reach` + 2 blocks from the target, 30° to 90° long. The side is rolled once and kept for the fight. The body follows the arc, and the F2.3 head look layer keeps the head on the target. The animal walks forward only: no species has a sideways step clip.
+  - Length: the species' attack cooldown, 20 to 60 ticks. Then the animal turns in and strikes.
+  - Skipped: when the arc is blocked or leaves the paddock, and against a target that flees. Then the fighter stands or chases as before.
+  - The anti-orbit guard of F2.5 part A ignores an animal on a circling arc.
+  - Pack: the members move one ring slot round (60°) together, so no two cross. A T. rex pair keeps opposite sides. Start values, a proposal for playtest.
 - **Aggressive mood:** notice range × 1.5 and warning cooldown halved. A standing species attacks a player outside its personal space after a warning. A fleeing species still flees.
 
 #### Herd while its leader fights
@@ -5550,6 +5563,8 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
 - A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. A Triceratops with a baby within 8 blocks fights on. A Brachiosaurus never breaks off (D523).
+- A Triceratops of aggression 5 warns a player who stays 7 blocks away. In about half of 20 trials it bluffs: it runs, stops at least 2 blocks short, deals no damage and warns again. A player who then leaves takes no hit, and one who stays is charged. A Triceratops below 30 % health never bluffs (D528).
+- A T. rex that fights a Triceratops walks an arc of 30° to 90° around it between two bites, with its head on the Triceratops, and never spins on the spot. In a 6-block corridor it does not circle. A Brachiosaurus never circles (D529).
 - A Gallimimus runs as soon as a noticed player enters its personal space, with no warning.
 - A scared species never fights back. A neutral one does when hurt.
 - A player who walks near a baby Triceratops 20 blocks from its parents provokes them, if they can see the player.
@@ -7114,8 +7129,6 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 Combat and movement (D527, from Prehistoric Kingdom Update 17):
 
 - A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D516). No species has one.
-- A bluff charge: a charge that stops short of the target.
-- Circling an opponent in a fight.
 - A carcass that spreads disease to scavengers. It waits for diseases.
 
 Security and power:
@@ -8140,7 +8153,9 @@ These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026
 | D524 | F2.5 | Dominance comes from size, age and the aggression gene only. In Prehistoric Kingdom, wins and losses change herd rank and leadership. Should a fight change dominance? | Answered 2026-12-08 (lead instruction above). Yes. A win adds 10 % for one in-game day, a retreat takes 10 % off, and an animal below 30 % health counts for half. Rank still changes only through a display contest with no damage. The leader stat bonus stays out (D486) | Answered |
 | D525 | F2.5 | The plan slows an animal in a turn and forbids a spin on the spot (D346), but no rule says how fast an animal gathers speed or stops. Prehistoric Kingdom's locomotion pass gives large species mass and momentum, and a tired animal cannot run. Should speed change over a time by body size, and should stamina limit the gait? | Answered 2026-12-08 (lead instruction above). Yes. Rest to full speed takes 6 ticks for the Gallimimus and the Velociraptor, 8 for the Dilophosaurus, 20 for the Triceratops and the Tyrannosaurus and 30 for the Brachiosaurus. Braking takes two thirds of that. Below a third of stamina an animal sprints only to flee, and at zero it walks. Turn lean stays after Beta (D337) | Answered |
 | D526 | F2.1 | A carcass looks the same from death until it vanishes. Prehistoric Kingdom shows decomposition with an overlay. Should a carcass show its age? | Answered 2026-12-08 (lead instruction above). Yes, with a code tint in 4 steps: darker and less saturated. No overlay texture, so no new art. An artist's overlay can replace it later | Answered |
-| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D516), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta | Answered |
+| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D516), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta. Changed 2026-12-08 (lead): bluff charges and circling come into Beta (D528, D529) | Answered |
+| D528 | F2.6 | D527 kept bluff charges out of Beta. How does a bluff charge work with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Triceratops and the Tyrannosaurus, with the run clip and no new clip. After its warning the animal may run at the target, stop `attack_reach` + 2 blocks short, hit nothing and warn again. Then it attacks if the target stays. Chance 1 − aggression ÷ 10, at most once per fight, never when hurt, aggressive, guarding young or hunting. The rule is a draft with start values for playtest | Answered |
+| D529 | F2.6 | D527 kept circling out of Beta. How does a fighter circle with the clips that exist? | Answered 2026-12-08 (lead): "pull bluff charges and circling into Beta". In Beta for the Tyrannosaurus, the Velociraptor, the Dilophosaurus and the Triceratops, with the walk clip and no new clip. Between two strikes the fighter walks an arc of 30° to 90° at `attack_reach` + 2 blocks, head on the target, for its attack cooldown. It walks forward only, because no sideways step clip exists. The Brachiosaurus does not circle. The rule is a draft with start values for playtest | Answered |
 
 ---
 
@@ -8275,3 +8290,4 @@ These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026
 - **2026-12-07 (lead: Sequencer screens):** D518. The green bars are progress meters, the small screen moves at work, both screens turn off to black with no power, and the meters load back to the kept progress when the power returns. F1.2 builds it.
 - **2026-12-07 (lead: Large Generator model):** D519. F3.2: a new model replaces the old Tabula one. It has a cable port on each side and a live screen on the rear door with meters for stored energy, output and fuel. The screen replaces the blinking green and red lights of D187.
 - **2026-12-08 (Prehistoric Kingdom Update 17 review):** D520 to D527. F2.4: hunters prefer young, hurt and stray prey. F2.5: a stalk ends when the prey's group notices the hunter, hungry members make the leader hunt, fights move dominance, and speed builds up and falls off by body size. F2.6: a fight is weighed again every 20 ticks. F2.1: a carcass darkens as it ages. Knockdowns, stumbles, bluff charges, circling and carcass disease wait as candidates.
+- **2026-12-08 (lead: bluff charges and circling):** D528, D529. F2.6: a Triceratops or a Tyrannosaurus may bluff charge after its warning, and a fighter circles its opponent between two strikes. Both use the run and walk clips that exist. They leave the candidates list of D527.
