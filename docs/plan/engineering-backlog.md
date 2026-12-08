@@ -6050,6 +6050,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 
 - **Large Generator.** Its own GUI screen shows the fuel slots, the flame, the energy bar and the line status. Number displays on its rear door show the stored energy, the output, the fuel and the state (D519, D530).
 - **Pump.** A pump handle on the machine switches it on and off. After an overload trip it starts again only with the pump (D530).
+- **Dye.** The hull is pine green, and the player can dye it, as on the Sequencer (D534).
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the pole height. The Wire Spool links pylons to each other and to fence posts, up to 32 blocks apart.
 - **Cables.** A pylon cable follows any slope, like a fence wire. A pylon also feeds the nearest post within 4 blocks, and it hums.
 - **Draw.** Lines carry power with no loss. Fences draw power post by post. An overload trips the generator.
@@ -6070,7 +6071,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - Buffer 80,000 FE (5 s).
   - It runs 80 posts alone, or about 48 beside a fully upgraded lab. Playtests tune the values.
 - [ ] A screen of its own: fuel slots, a burning flame, an energy bar and the line status. The task plan defines the line status.
-- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask and the dark texture.
+- [ ] Model (D519): import `advanced_power_generator` from the asset repo: the geo model, the texture, the glow mask, the dark texture and the dye mask.
   - The model is 32 × 33 × 54 units, centred on a footprint of 2 × 4 blocks. The task plan sets its blocks and its collision box.
   - The ports are at (±16, 8, 8) in model units: the centre of a block face of the bottom row, on the block edge. The locators `power_port_left` and `power_port_right` mark them. Power leaves through any block (D276).
 - [ ] Live displays, bolt, drawers and lamps (D519, D530): the renderer moves the bones from the synced values, as in the other machines. It plays no clip. `advanced_power_generator_ports_and_screen.json` in the asset repo gives each bone, the segments of each digit and the pose of each state.
@@ -6088,6 +6089,11 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - The server owns the state and the start time. Each client plays the motion from them, so players who come later see the right pose.
   - A click during the power-on motion does nothing.
   - A new Large Generator is off, unlike the Basic Generator. One click gives all three strokes.
+- [ ] Dye (D534): a right-click with a vanilla dye on any block of the generator colours the hull, with the rules of the Sequencer dye (F1.4).
+  - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
+  - A dye in the hand never opens the GUI screen and never moves the pump.
+  - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
+  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses `UNLIT_SHADE` 0.78.
 - [ ] Overload of a Large Generator (D530): it does not trip at once, unlike the Basic Generator.
   - While the demand is more than the supply, it gives the missing energy from its buffer and syncs the state "overload". Today `PowerNetwork` limits the offer of a source to its rated output. This rule needs a higher limit for a Large Generator in overload.
   - When its buffer is empty, it trips. If the demand falls below the supply first, it goes back to "working".
@@ -6165,6 +6171,8 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
 - The numbers and lights on the Large Generator's rear door agree with its GUI screen. The bolt is green while it runs, grey with a yellow slash when it is off and red on overload. With no power the displays are dark (D519, D530).
 - The drawers follow the load: none at idle, 4 at half load, 7 at full load.
 - GameTest: a click on the pump starts a Large Generator that is off, and it makes no energy before the engine start. One more click switches it off. The state survives a reload.
+- GameTest: a dye colours a Large Generator and uses one dye, and the same colour uses none. A dye on the pump does not switch it. The colour survives a reload (D534).
+- A dyed Large Generator shows the dye on the whole hull. The vent slots, the signs, the logo, the displays and the lamps keep their colours (D534).
 - GameTest: a Large Generator with a full buffer and 1,000 FE per tick of demand gives full power for 20 s, then trips. It stays off after the extra load is gone. Two pump clicks start it again.
 - GameTest: the extra load goes away before the buffer is empty. The generator does not trip.
 - Smoke comes out of the roof slots and the side louvres only, and there is none when the generator is off.
@@ -8206,6 +8214,14 @@ This row comes from the lead's playtest of 0.0.31. The approved picture is `docs
 | --- | --- | --- | --- | --- |
 | D533 | F1.10, F1.3 to F1.8, Art list | "adjust the colors of the tabs to actually coordinate with the message". The warning tab goes (D531) and the status chip takes its messages. Which colour does a stopped machine get? | Answered 2026-12-08 (lead, from a picture with red and amber): "Red". "No power" and "Output full" are red. A missing item stays amber, a run stays blue and "Done" stays green | Answered |
 
+### D534: Large Generator colour, of 2026-12-08
+
+This row comes from the lead's request in the asset repo.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D534 | F3.2, Art list | Which colour is the Large Generator, and can the player change it? | Answered 2026-12-08 (lead): "change the color of the advanced generator to a pine green tint, don't alter the actual texture or anything, just change the color tints" and "allow players to retint the generator color the same way they do for the sequencer black elements". The hull is pine green. A vanilla dye colours the painted hull, with the rules of the Sequencer dye (F1.4). Technical choice: the vent slots stay dark, because a dyed slot looks flat | Answered |
+
 ---
 
 ## Change log
@@ -8344,3 +8360,4 @@ This row comes from the lead's playtest of 0.0.31. The approved picture is `docs
 - **2026-12-08 (lead: Large Generator cabinet):** D530. F3.2: the model gets number displays, seven load drawers, a breaker with a pump, a wire rack and a fence sign, in the style of the film's breaker cabinet. The pump switches the generator. On overload it runs on its buffer and then trips, and it starts again only with the pump. Smoke leaves the vents.
 - **2026-12-08 (lead: no warning tab):** D531. F1.10 and every machine screen: the warning tab goes, and the status chip names the fault. "Wrong filter" becomes "No filter". One Art list row goes.
 - **2026-12-08 (lead: red chip for a stopped machine):** D533. F1.10 and every machine screen: "No power" and "Output full" show in a red status chip. Amber stays for a missing item.
+- **2026-12-08 (lead: Large Generator colour):** D534. F3.2: the hull is pine green, and the player can dye it as on the Sequencer. The asset repo has the new textures and the dye mask.

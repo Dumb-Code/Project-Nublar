@@ -3432,6 +3432,7 @@ F3.2 is a Large Generator and pylon lines that carry power from the lab to every
 - **Start small.** One basic generator runs the four lab machines and a first paddock of about 10 fence posts.
 - **Grow.** The fences of a larger park need more power than the machines, so the player builds a Large Generator.
 - **Pump.** The player works a pump handle on the machine to switch it on and off (D530).
+- **Dye.** The Large Generator is pine green. The player can dye it (D534).
 - **Displays.** Three number displays on the machine show the stored energy, the output and the fuel. Seven drawers light up with the load. Its GUI screen shows the fuel, the flame, the energy and the line status.
 - **Pylons.** The player puts a pylon head on top of a fence pole and sets the height of that pylon pole. Pylons hum.
 - **Links.** The player links pylons to each other and to fence posts with the Wire Spool, up to 32 blocks apart. A pylon cable follows any slope, like a fence wire.
@@ -3555,6 +3556,7 @@ The approved look is `docs/mockups/2026-12-08-large-generator-full-run.mp4` (D53
 
 - Models: Large Generator (D519), pylon head on a fence pole, power line between pylons.
 - The Large Generator stands flat on the ground. It is 2 blocks wide, 4 blocks long and a little more than 2 blocks high.
+- Its hull is pine green. **Dye:** right-click with any of the 16 vanilla dyes, as on the Sequencer. The whole painted hull takes the colour. The vent slots, the signs, the logo, the displays, the lamps and the metal of the ports do not (D534).
 - The displays are on the rear door. The breaker, the pump and the drawers are on the right side. The wire rack and a fence warning sign are on the left side. The logo is on the roof.
 - It has one cable port on the left side and one on the right side. Each port is at the centre of a block face of the bottom row, so a conduit and other mods' cables line up with it. The ports are a look only: power leaves through any block of the machine, as in D276.
 - Items: Large Generator, pylon head.
@@ -3571,7 +3573,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 **Engineering:** backlog F3.2 (pylons, Large Generator and fence power).
 
-**Changed since last review:** A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump.
+**Changed since last review:** A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
 
 ### F3.3 Feeders: carnivore, herbivore, live bait
 

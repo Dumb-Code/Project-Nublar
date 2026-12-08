@@ -2368,7 +2368,7 @@ Milestone: Park.
 **To import (4)**
 
 - Models (1): Large Generator (D519).
-- Skins (3): Large Generator texture; Large Generator glow mask and dark texture; Pylon textures.
+- Skins (3): Large Generator texture; Large Generator glow mask, dark texture and dye mask; Pylon textures.
 
 **To fix (2)**
 
@@ -2389,8 +2389,8 @@ Milestone: Park.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Large Generator texture | Machine look | Ready to import | F3.2 | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
-| Large Generator glow mask and dark texture | The displays, the drawers and the lamps glow while it has power. With no power it is dark | Ready to import | F3.2 | Same folder: advanced_power_generator_glow.png and advanced_power_generator_dark.png (D519, D530) |
+| Large Generator texture | Machine look, pine green | Ready to import | F3.2 | REPO machines/advanced_power_generator/textures/advanced_power_generator.png (D519, D530, D534). It holds the fence sign `voltage_warning1.png`. The old base, small details, high-voltage sign, green lights and red lights PNGs are not used |
+| Large Generator glow mask, dark texture and dye mask | The displays, the drawers and the lamps glow while it has power. With no power it is dark. The hull takes the dye colour | Ready to import | F3.2 | Same folder: advanced_power_generator_glow.png, advanced_power_generator_dark.png and advanced_power_generator_dye_mask.png (D519, D530, D534) |
 | Pylon textures | Pylon look | Ready to import | F3.2 | REPO blocks/pylons/textures/ (4 PNG) |
 
 ### Sounds
@@ -2415,7 +2415,7 @@ Milestone: Park.
 | --- | --- | --- | --- | --- |
 | Large Generator screen | A screen of its own: fuel slots, flame, energy bar, line status | Missing | F3.2 | None |
 
-**Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art.
+**Changed since last review:** A pylon is a head on a fence pole. The REPO pylon pole is not used. Pylon cables behave like fence wires. Pylon hum added. The Large Generator has a new model with cable ports, number displays, load drawers and a pump handle (D519, D530), and it gets its own GUI screen. Its smoke uses the dust sprites, so it needs no new art. Its hull is pine green, and a dye mask lets the player dye it (D534).
 
 ---
 
