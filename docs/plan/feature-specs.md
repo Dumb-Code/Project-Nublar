@@ -1544,6 +1544,8 @@ F2.0 is one model for everything a dinosaur does, what a well-kept dinosaur look
 - Disease.
 - The Lysine Pills item.
 - The cocoa allergy quirk of the parrot.
+- A knockdown from a heavy hit and a stumble while fleeing. Both need fall clips, and no species has one (D527).
+- Bluff charges and circling an opponent in a fight (D527).
 
 #### The six species
 
@@ -1587,6 +1589,9 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 | Hunting with the pack (Velociraptor pack, T. rex pair) | The pack leader picks prey. Members take flank places | The leader's chase ends, prey is lost, or under half the members still chase |
 
 - A predator that loses sight of its prey first walks to the last seen spot and searches there.
+- A hunter prefers easy prey. Young, hurt and stray animals come first (D520).
+- A stalk ends the moment the prey, or an animal of its group, notices the hunter. The hunter then sprints after prey that flees. Prey that stands turns the hunt into a fight (D521).
+- Hungry pack members make the leader start a hunt, also when the leader is fed. Only the leader starts and leads it (D522).
 
 ##### Groups and movement
 
@@ -1595,7 +1600,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 | Travelling with the herd | The leader starts a journey every 2 to 5 minutes, or a need pulls it outside the herd area | The leader arrives, and the herd settles to graze |
 | Keeping together (spacing, wedge, single file) | Always, while in a herd or pack | Never |
 | Pack life between hunts (Velociraptor, 3 to 6) | Always, while in a pack | Never |
-| Rank contest (no damage) | A member passes the leader in dominance (size, age, aggression gene), or the leader dies | One display each. The higher dominance leads |
+| Rank contest (no damage) | A member passes the leader in dominance (size, age, aggression gene, fight record), or the leader dies | One display each. The higher dominance leads |
 | Following a parent, guarded by adults (baby) | Hatch | Grown past the young band |
 | Walking, running, sprinting | Every move | n/a |
 | Swimming and wading | It enters water | Back on land |
@@ -1603,6 +1608,9 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 - A hungry pack journeys to find prey. Otherwise it roams its home area near its leader. It defends no home territory.
 - A pack that loses its leader flees to safety first. Then the two members with the highest dominance contest the lead.
+- Fights move rank. A win raises an animal's dominance for one in-game day, and a retreat lowers it. A badly hurt animal (below 30 % health) counts for half. So a beaten or wounded leader can lose the lead in a contest (D524).
+- An animal gathers speed and slows down over a short time, longer for a heavier body. A Gallimimus is at full speed almost at once. A Brachiosaurus needs about 1.5 s (D525).
+- A tired animal (stamina below a third) does not sprint, except to flee. At zero stamina it only walks (D525).
 - Small animals go round deep water. Large animals wade.
 - An animal in water wades while the water is no deeper than about half its body height (start 0.55, tuned in game). In deeper water it swims (D382).
 - A long-necked animal (Brachiosaurus) keeps wading while most of its neck stays above the water, also when its body is under.
@@ -1637,6 +1645,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A fleeing species flees with no warning when a noticed player enters its personal space.
 - A calm animal (stress below 20) lets a sneaking player who holds its food into its personal space, with no warning. Any other act, or more stress, brings back the warning.
 - A standing animal retreats from an attacker with more than 2 × its threat. A carnivore adds its group's threat to its own. The Brachiosaurus defends and does not flee.
+- A fight is weighed again while it runs. Threat counts the health that an animal has left. An animal that now faces more than 2 × its threat, or that falls below 30 % health while its opponent is above it, breaks off and retreats. The Brachiosaurus, a parent that guards young and an animal with no way out fight on (D523).
 
 ##### Social life and breeding
 
@@ -2316,7 +2325,7 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 
 **Engineering:** backlog F2.0 (new package). Scope owned here: the activity ladder and the idle pool (from F2.4), the stress-band idle shift (from F2.3), the temperament mapping (from F2.6). It adds feeding together (with F2.4, F2.5 and F3.3), contentment, and the behaviour gene readers (with F1.5).
 
-**Changed since last review:** Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
+**Changed since last review:** Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Hover box shows icons only. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
 ### F2.1 Species core
 
 F2.1 gives the six species their own stats, smooth growth, real-size bodies, hits that land where you aim, and a carcass when they die.
@@ -2386,6 +2395,7 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 #### Carcass and drops
 
 - A carcass lasts 1 in-game day (24,000 ticks), then it decays.
+- A carcass shows its age. Its colour darkens and dulls in 4 steps over the day. Code tints the skin, so it needs no new art (D526).
 - A right-click on any part of the carcass, head, leg or tail, harvests once per click. Looking at any part of a dinosaur or a carcass shows its name, never "part" (D434).
 - Drops: raw and cooked meat per species, fresh bones, tissue.
 - Special drops: only the named pieces, the Velociraptor toe claw, the Triceratops horn and the T. rex tooth. No other species drops teeth.
@@ -2523,7 +2533,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited.
+**Changed since last review:** A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited.
 
 ### F2.3 Animations, sounds and visual effects per species
 
@@ -2547,6 +2557,7 @@ F2.3 gives each species its own clips, its own sounds and the full set of dinosa
 - The effects for sea reptiles and pterosaurs.
 - Baby model clips.
 - Turn lean: the body leaning into a turn. It can come after Beta, once the leg IK works (D337).
+- Knockdown and stumble clips (D527).
 
 #### Animation rules
 
@@ -2862,6 +2873,7 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 #### Feeding
 
 - **Prey.** Carnivores rank prey by clade, as on the T. rex card. Players and villagers are prey. Only meat-eaters hunt. A herbivore defends itself but never hunts (D390).
+- **Easy prey.** Among the prey that it can take, a hunter prefers a young animal, a hurt animal (below 30 % health) and a stray (alone, or outside its herd area) (D520).
 - **Lost hunts.** A predator that cannot close in or hurt its prey for 10 s gives up and tries elsewhere. A sprint chase still lasts until the predator tires (D389).
 - **Scavenging.** Carnivores eat carcasses and dropped meat. A kill of a player lowers hunger.
 - **Plants.** Herbivores eat grass, leaves and plants as blocks. Brachiosaurus eats high leaves, Triceratops low plants.
@@ -2947,7 +2959,7 @@ See Art list → each species (eat, drink, rest and sleep clips and sounds), Din
 
 **Engineering:** backlog F2.4.
 
-**Changed since last review:** Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
+**Changed since last review:** Hunters prefer young, hurt and stray prey (D520). Animals remember food and water spots and go back to them (D385, D386). A stalled hunt ends after 10 s, and only meat-eaters hunt (D389, D390). Stress has no drift: +2 per cause and −5 relief per step. Only a lone adult gets the alone cause. Need rates are set (D258 to D261). The sleep cooldown follows damage only, and a full sleep is 5 minutes. Loneliness is part of stress, with no bar. Lost sleep gives no stress. Stress at 100 does no damage. Need cooldown is 5 minutes. A herd shares one tree or feeder. Idle grazing keeps the block. Gallimimus is an omnivore. Food tiers by item tag. A dinosaur moves away from fire within a radius (value open), and out of fire in its body box.
 
 ### F2.5 Groups: herds, packs, leaders, breeding, nests
 
@@ -2971,6 +2983,7 @@ Herds travel together, packs hunt together, a leader rules each group, and calm 
 
 - Animals of one species form herds and packs. Groups never mix species.
 - Each group has one leader. A dominance value from size, age and the aggression gene picks it. The leader picks where the group goes.
+- Fights move the dominance value: a win raises it for one in-game day, a retreat lowers it, and a badly hurt animal counts for half (D524). See F2.0, Groups and movement.
 - A rank contest is a threat display with no damage.
 - Animals call to warn, gather or threaten.
 - A pack below its minimum flees big threats. A lone member looks for another pack in range. If it finds none, it is lonely.
@@ -2986,6 +2999,8 @@ Rules that F2.0 holds in full:
 #### Hunting together
 
 - **Who hunts in groups.** Velociraptors hunt in packs. A T. rex hunts alone or as a pair. A Dilophosaurus group hunts together.
+- **Starting a hunt.** The leader starts the hunt when it is hungry. It also starts one when a member is very hungry (below 25 %) or when half the adults want food. A member never starts or leads a hunt (D522).
+- **Seen while stalking.** The stalk ends at once when the prey or an animal of its group notices a hunter. The hunters sprint, and a Velociraptor in range pounces (D521).
 - **T. rex pair.** One chases, and one circles to cut off the prey.
 - **Pack strength.** A pack adds its strength: the sum of its adults, capped at 4 × the leader. So a pack attacks prey that a lone hunter avoids.
 - **Ambush.** Hungry Velociraptors and Dilophosaurus hide in cover by paths and spring out at prey.
@@ -3063,7 +3078,7 @@ See Art list → Eggs and hatching (natural egg textures), each species (Animati
 
 **Engineering:** backlog F2.5.
 
-**Changed since last review:** Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress.
+**Changed since last review:** Hungry members make the leader start a hunt (D522). A stalk ends when the prey's group notices the hunters (D521). Fights move rank (D524). Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress.
 
 ### F2.6 The player: threat displays, detection, taming
 
@@ -3097,6 +3112,7 @@ Rules that F2.0 holds in full:
 
 - Answer per species (Gallimimus flees, Triceratops attacks, Brachiosaurus defends with a bellow, tail whip and stomp): see F2.0, The six species.
 - Carnivores stand or retreat by group threat, 2 × rule: see F2.0, The six species.
+- A fight is weighed again while it runs, and a badly hurt animal breaks off (D523): see F2.0, Conflict and moods.
 - Personal space: warn then attack, fleeing species flee at once with no warning: see F2.0, Conflict and moods.
 - Personal-space radii (T. rex 10, Brachiosaurus 10, Triceratops 8, Dilophosaurus 6, Velociraptor 6, Gallimimus 5 blocks): see F2.0, The six species.
 - Young provoke always, and eggs count as young: see F2.0, The six species.
@@ -3162,7 +3178,7 @@ See Art list → each species (Animations: warning clips, sit. Sounds: warning s
 
 **Engineering:** backlog F2.6.
 
-**Changed since last review:** No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment. Trust values are set. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal.
+**Changed since last review:** A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Taming trust rises below stress 20, not only at zero. Every player sees contentment. Trust values are set. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal.
 
 ### F2.7 Special genes and quirks, DNA from your own dinosaurs
 

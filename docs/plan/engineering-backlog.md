@@ -3526,6 +3526,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death, baby b
   - The last stage leaves bones: each bone of the species fossil set drops at a 9-in-10 chance, flagged fresh, plus tissue. Then the carcass goes.
   - It decays when the pool is empty or the time ends.
   - The renderer draws the species model in its own `dead` pose (F2.3).
+  - The carcass shows its age (D526): the renderer tints the skin darker and less saturated in 4 steps over `needs.carcass_ticks`, from the synced death tick. A code tint only, with no overlay texture. The step amounts are start values for playtest.
   - Drops spread over ticks (BH.1).
 
 ##### Babies
@@ -4619,6 +4620,7 @@ Stress start values for playtest (proposal, lead decides):
 - **Prey pick:** once per scan, by one scored pass over the shared visible list.
   - Cache the enclosure test per target for 100 ticks.
   - Fix the block-entity test that is always false.
+  - **Easy prey (D520):** the score stays food value ÷ target threat. Multiply it by `needs.prey_young_factor` for a target in the young band (growth ≤ 0.5), by `needs.prey_hurt_factor` for a target below the limp line (30 % health), and by `needs.prey_stray_factor` for a target with no group or outside its herd area. The factors multiply. `getThreatScore` reads current health, so a hurt target also has a lower threat.
 - **Pack threat:** the sum of adult members within the leader's follow range, capped at 4× the leader's threat. Fill the group to-do in `DinoNeedsUtils.getThreatScore` and call `CarnivoreDinosaur.canHuntWithPack`.
 - **Own species:** a starving carnivore can take its own species at the card weight (T. rex 5 %), never its own group or family. A same-species carcass is food only while it starves.
 
@@ -4781,6 +4783,9 @@ The needs feed the F2.0 contentment score and its hover box. Stress stays the ga
 | `sleep.full_share` | 0.6 of the animal's own sleep window, as total sleep (D272, tuned in playtest) |
 | `sleep.damage_cooldown_ticks` | 6,000 to 8,000, after damage only (D272) |
 | `needs.hunt_cooldown_seconds` | 120 (proposal, lead decides) |
+| `needs.prey_young_factor` | 1.5 (D520, proposal for playtest) |
+| `needs.prey_hurt_factor` | 1.5 (D520, proposal for playtest) |
+| `needs.prey_stray_factor` | 1.25 (D520, proposal for playtest) |
 | `needs.sensor_budget_blocks` | set in the task plan |
 | `ai.path_budget_per_tick` | 4 (estimate) |
 | `needs.search_base_ticks.food` | 20 (start value) |
@@ -4835,6 +4840,7 @@ GameTests on both loaders.
 - A predator whose prey hides makes at most 6 reach tests per scan.
 - A hungry T. rex chases a pig that circles on the far side of a 1-wide fence gap. The hunt ends within 200 ticks of the last progress, and the T. rex does not pick that spot again for 600 ticks.
 - A hungry Triceratops with a +50 % aggression gene never starts a hunt. It still fights back when hit.
+- A hungry T. rex with two Gallimimus at the same distance, one of them below 30 % health, picks the hurt one. With an adult and a young one, it picks the young one (D520).
 
 **Search and cost**
 
@@ -4988,6 +4994,12 @@ Build in this order.
   - A hard turn gate, a soft gate and the anti-orbit guard.
   - No turning on the spot (D346). For every species, the body turn rate falls as ground speed falls. A standing animal turns only while its legs step: its turn clip where it has one, or the walk clip at a slow pace. It never spins with still legs.
   - Drive a turn from the server's turn intent, not from the stepping gait. `MovementGait` picks idle below moving speed, so an animal held at a wall has no stepping gait to wait for. It must still be able to turn.
+- [ ] Speed builds up and falls off by body size (D525).
+  - The ground speed moves toward the wanted speed by a limited step each tick. No animal starts or stops in one tick.
+  - Time from rest to full speed, start values: Gallimimus and Velociraptor 6 ticks, Dilophosaurus 8, Triceratops and Tyrannosaurus 20, Brachiosaurus 30. Braking takes two thirds of that time. A young animal uses the time for its own size. A proposal for playtest.
+  - The Triceratops charge, the Velociraptor pounce and a startle keep their own timing.
+  - A new species data value holds the time. The clip speed follows the real ground speed, so no foot slides while the speed changes.
+  - Gait limit by stamina: below a third of stamina an animal does not sprint, except while it flees. At zero stamina it walks.
 - [ ] A stuck ladder that changes the path.
   - Its last rung snaps to a clear spot, also with a player near.
 - [ ] Leaves pass or break per species config.
@@ -5072,6 +5084,12 @@ Build in this order.
 ##### Dominance and leaders
 
 - Dominance comes from size, age and the aggression gene. It picks the leader. The leader chooses where the group goes.
+- **Fight record (D524):** fights move dominance.
+  - A win adds 10 % for 24,000 ticks. A win is a kill of a dinosaur, or an opponent that retreats (F2.6).
+  - A retreat from a fight takes 10 % off for 24,000 ticks. A new result replaces the old one, and they do not add up.
+  - While an animal is below the limp line (30 % health), its dominance counts for half.
+  - The result and its end time are saved with the animal, so a reload keeps the same leader.
+  - A changed value starts a contest only through the normal margin and cooldown. Start values, a proposal for playtest. The leader stat bonus stays out (D486).
 - **Contests:** settled with `ThreatDisplay` and no damage.
   - A challenge starts when a member passes the leader by the margin with its cooldown over.
   - Both face each other and play their own display clip.
@@ -5079,6 +5097,7 @@ Build in this order.
   - Dominance comes from saved values, so a reload elects the same leader.
   - Start values (estimate): weights from `dominance_weights`, cooldown 1,200 to 2,400 ticks, margin 10 %.
 - A member never starts a pack hunt. Leadership changes only through contests.
+- **Hungry members (D522):** the leader also starts a pack hunt when a member inside follow range has hunger below 25 %, or when half or more of the adult members want food (hunger below 75 %). The leader's own hunger need not be low. Its hunt cooldown must be over and its stamina above a third. The manager tests this on its 20-tick step. Start values, a proposal for playtest.
 - **Feeding order:** owned by F2.0 "In scope, feeding together". This package supplies the dominance value that the F2.0 queue reads. Within a group the higher dominance eats first, then the longest wait, at every feeder, carcass and plant source.
 - **Pack collapse:** a pack that loses its leader flees to safety first.
   - Then the members with the highest and second-highest dominance contest the lead.
@@ -5106,6 +5125,7 @@ Build in this order.
 - **Stalking:** a hungry carnivore with a target beyond 8 blocks walks at 0.5 with its walk clip, or the T. rex with its stalk clip.
   - At 8 blocks it sprints, or a Velociraptor pounces with its `pounce` clip.
   - A flee species treats a stalker as a threat only within 12 blocks.
+  - **Seen (D521):** the stalk ends at once when the target gets the hunter as its threat or its attack target, or when the target's group writes a herd alarm or a panic timer for the hunter. The hunter sprints from where it is. A Velociraptor inside 8 blocks pounces. In a pack hunt the manager ends the stalk for every member, and they attack from the slots they hold. Against a target that stands, the F2.6 stand-or-retreat rule decides for both sides.
   - The walk clip at half speed serves until crouch art exists. The Art list holds a crouch-then-leap clip for later.
 - **Ambush:** a hungry Dilophosaurus or Velociraptor with no prey in sight hides in cover by a path for 600 to 1,200 ticks.
   - It picks cover near water or a feeder. Beta has no scent trails.
@@ -5273,6 +5293,10 @@ Both loaders.
 **Hunting**
 
 - Three raptors converge on one prey and take different slots before they attack.
+- A fed pack leader with one member below 25 % hunger starts a pack hunt. The member does not start one alone (D522).
+- A T. rex stalks a Gallimimus herd. When a herd member 12 blocks away writes the herd alarm, the T. rex sprints within 20 ticks and does not walk on at half speed (D521).
+- A pack leader that retreats from a T. rex loses 10 % dominance for 24,000 ticks. A member within the margin then wins the contest, and a reload keeps the new leader (D524).
+- A Brachiosaurus that starts to walk reaches its walk speed after about 30 ticks, and a Gallimimus after about 6. No foot slides during the change (D525).
 - A T. rex pair approaches one target from opposite sides.
 - Three Dilophosaurus in one group attack one prey together.
 - A hungry Dilophosaurus waits in cover by a path and springs out when prey comes within 6 blocks.
@@ -5391,6 +5415,11 @@ Connect `ThreatDisplay`:
 - The Brachiosaurus stands and defends with tail whip and stomp after a roar warning.
 - The three carnivores stand or retreat by threat. Each adds the summed threat of its pair or pack to its own. It stands unless the attacker's threat is more than 2 × that sum.
 - A standing animal retreats from an attacker with more than 2 × its threat.
+- **Re-check in a fight (D523):** every 20 ticks of a fight, each fighter runs the stand-or-retreat test again. The threat reads current health, so the ratio moves as the fight goes on.
+  - A fighter also retreats when it is below the limp line (30 % health) and its opponent is not.
+  - These never retreat: the Brachiosaurus, a parent that guards young or eggs, and an animal with no flee path.
+  - A retreat uses the avoid memory of "Lost sight and fleeing". A defender does not follow past its personal space. A hunter follows by the hunt rules.
+  - A retreat writes the fight result that F2.5 reads (D524). Start values, a proposal for playtest.
 - **Aggressive mood:** notice range × 1.5 and warning cooldown halved. A standing species attacks a player outside its personal space after a warning. A fleeing species still flees.
 
 #### Herd while its leader fights
@@ -5520,6 +5549,7 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A Brachiosaurus that a player hits roars, then whips its tail. It does not flee.
 - A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
+- A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. A Triceratops with a baby within 8 blocks fights on. A Brachiosaurus never breaks off (D523).
 - A Gallimimus runs as soon as a noticed player enters its personal space, with no warning.
 - A scared species never fights back. A neutral one does when hurt.
 - A player who walks near a baby Triceratops 20 blocks from its parents provokes them, if they can see the player.
@@ -7081,6 +7111,13 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 
 #### Candidates (not decided)
 
+Combat and movement (D527, from Prehistoric Kingdom Update 17):
+
+- A knockdown from a heavy hit, and a stumble while fleeing. Each needs a fall clip and a get-up from the side, which only the artist makes (D516). No species has one.
+- A bluff charge: a charge that stops short of the target.
+- Circling an opponent in a fight.
+- A carcass that spreads disease to scavengers. It waits for diseases.
+
 Security and power:
 
 - A CCTV wall with 2 to 5 s snapshots.
@@ -8090,6 +8127,21 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". An idle Sequencer that loses power: "play it when idle too". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
 | D519 | F3.2, Art list | Which model does the Large Generator use? | Answered 2026-12-07 (lead): "build a version that just sits on the ground so it can serve as the advanced generator", then "replace the generator on f3.2". The new `advanced_power_generator` model in the asset repo replaces the old Tabula model and its five textures. Ports: "add some kind of conduit/power connection port that lines up with most mods' cables". Screen: "add some kind of screen with the same kind of glow mapped/emissives and animated elements that show actual useful meters and such tied to energy stored, energy output, on/off, etc". Off: "maybe make the slash red or yellow when off"; it is yellow, because red is the overload colour (D512). The new model has no green and red blinking lights and no high-voltage sign (D187) | Answered |
 
+### D520 and later: Prehistoric Kingdom Update 17 review of 2026-12-08
+
+These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026-06-25 (https://store.steampowered.com/news/app/666150/view/715656412138573038): animal combat, hunting, injuries, locomotion and carcasses. The plan already held most of it: a fight answer per species, stand or retreat by threat, pack and pair hunts, stalking, wounds and scars (D485), carcasses as food, and stamina that ends a chase. The lead's instruction of 2026-12-08: "if something was not sufficiently captured, update everything accordingly". Each rule below is an addition of this draft with start values for playtest, and the lead can drop it.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D520 | F2.4 | The prey pick ranks by clade and by food value over threat. Prehistoric Kingdom's hunters weigh age, health and threat, and prefer young, sick or otherwise vulnerable animals. Should a hunter prefer easy prey? | Answered 2026-12-08 (lead instruction above). Yes. The score is multiplied by 1.5 for a young target, 1.5 for a target below 30 % health and 1.25 for a stray (no group, or outside its herd area). Disease is not in Beta, so "sick" is "hurt" | Answered |
+| D521 | F2.5 | A stalker walks at half speed until 8 blocks, also when a flee species has seen it at 12 blocks. In Prehistoric Kingdom the stalk ends at once when the prey or a member of its group detects the hunters, and it becomes a chase or a fight. Should the stalk end on detection? | Answered 2026-12-08 (lead instruction above). Yes. The stalk ends when the target or its group notices the hunter. The hunter sprints, a Velociraptor in range pounces, and prey that stands gets a fight by the stand-or-retreat rule | Answered |
+| D522 | F2.5 | Only the leader's own hunger starts a pack hunt. In Prehistoric Kingdom very hungry members can make the leader start one, and only the leader organises and leads it. Should hungry members count? | Answered 2026-12-08 (lead instruction above). Yes. The leader also starts a hunt when a member is below 25 % hunger or half the adults want food. A member still never starts or leads a hunt | Answered |
+| D523 | F2.6 | Stand or retreat is one test with a ratio of 2. Prehistoric Kingdom's animals weigh confidence, the opponent's strength and the risk of going on, during the fight. When is the test run again? | Answered 2026-12-08 (lead instruction above). Every 20 ticks of a fight, with current health in the threat. A fighter below 30 % health also breaks off when its opponent is above it. The Brachiosaurus, a guarding parent and an animal with no way out fight on | Answered |
+| D524 | F2.5 | Dominance comes from size, age and the aggression gene only. In Prehistoric Kingdom, wins and losses change herd rank and leadership. Should a fight change dominance? | Answered 2026-12-08 (lead instruction above). Yes. A win adds 10 % for one in-game day, a retreat takes 10 % off, and an animal below 30 % health counts for half. Rank still changes only through a display contest with no damage. The leader stat bonus stays out (D486) | Answered |
+| D525 | F2.5 | The plan slows an animal in a turn and forbids a spin on the spot (D346), but no rule says how fast an animal gathers speed or stops. Prehistoric Kingdom's locomotion pass gives large species mass and momentum, and a tired animal cannot run. Should speed change over a time by body size, and should stamina limit the gait? | Answered 2026-12-08 (lead instruction above). Yes. Rest to full speed takes 6 ticks for the Gallimimus and the Velociraptor, 8 for the Dilophosaurus, 20 for the Triceratops and the Tyrannosaurus and 30 for the Brachiosaurus. Braking takes two thirds of that. Below a third of stamina an animal sprints only to flee, and at zero it walks. Turn lean stays after Beta (D337) | Answered |
+| D526 | F2.1 | A carcass looks the same from death until it vanishes. Prehistoric Kingdom shows decomposition with an overlay. Should a carcass show its age? | Answered 2026-12-08 (lead instruction above). Yes, with a code tint in 4 steps: darker and less saturated. No overlay texture, so no new art. An artist's overlay can replace it later | Answered |
+| D527 | Unassigned backlog | Prehistoric Kingdom also has knockdowns from heavy hits, stumbles while fleeing, bluff charges, circling in a fight and disease from carcasses. Do they come into Beta? | Answered 2026-12-08 (this draft): no, all five wait as candidates. A knockdown and a stumble need a fall clip, which only the artist makes (D516), and no species has one. Bluff charges and circling need no new clip, but they add fight states that the Beta ladder does not need. Carcass disease waits for diseases. The lead can pull any of them into Beta | Answered |
+
 ---
 
 ## Change log
@@ -8222,3 +8274,4 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 - **2026-12-07 (lead: Sequencer glow and sounds):** D517. The working Sequencer scrolls a readout and its glow pulses; start and finished get their sounds; the door stays silent until the artist's sound. F1.2 builds them.
 - **2026-12-07 (lead: Sequencer screens):** D518. The green bars are progress meters, the small screen moves at work, both screens turn off to black with no power, and the meters load back to the kept progress when the power returns. F1.2 builds it.
 - **2026-12-07 (lead: Large Generator model):** D519. F3.2: a new model replaces the old Tabula one. It has a cable port on each side and a live screen on the rear door with meters for stored energy, output and fuel. The screen replaces the blinking green and red lights of D187.
+- **2026-12-08 (Prehistoric Kingdom Update 17 review):** D520 to D527. F2.4: hunters prefer young, hurt and stray prey. F2.5: a stalk ends when the prey's group notices the hunter, hungry members make the leader hunt, fights move dominance, and speed builds up and falls off by body size. F2.6: a fight is weighed again every 20 ticks. F2.1: a carcass darkens as it ages. Knockdowns, stumbles, bluff charges, circling and carcass disease wait as candidates.
