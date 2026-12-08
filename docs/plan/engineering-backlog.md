@@ -7113,7 +7113,7 @@ R02 adds the five Release 1 species.
   - Fences do not apply underwater.
   - Depth and steering (D532, a reference for the R02d task plan): Prehistoric Kingdom Update 18 lets its swimmers dive, steer round an obstacle in their path and pass over it when there is room above. They do not dive under a platform, an arch or a tunnel in the water. The Mosasaurus needs the same: free movement in depth, a path round or over an obstacle, and open water above it.
   - Breach splash (Dino VFX): when the Mosasaurus breaks the water surface at speed, a large splash and a splash ring start where its body crosses the surface. It uses the F2.3 water splash and ring system at a larger size (D484). No splash art exists yet. The asset repo's Mosasaurus `jumping.dca` clip may be the breach: the task plan checks it.
-  - Live birth or eggs: decide when R02d is planned. The Mosasaurus bore live young (D484). The Candidates list has a live-bearer machine.
+  - Live birth or eggs: decide when R02d is planned. The Mosasaurus bore live young (D484). The Candidates list has the gestation tank, a machine for live-bearers.
 - The Pteranodon is its own XL package, R02e (D484). Schedule it last (proposal, lead decides). It starts only when its clips exist (D392).
   - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
   - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
@@ -7213,7 +7213,7 @@ World and lab:
 - Rare ruins with ready-made DNA.
 - Paleo-Illagers in raids and patrols.
 - Park decoration sets: concrete, reinforced stone, glass, signs, murals.
-- A live-bearer machine with four nutrient bars.
+- The gestation tank: a machine for live-bearers, with four nutrient bars. Its models are in the asset repo, in `machines/gestation_tank`: one empty tank and four with an embryo.
 - Rail speed tiers by block.
 
 Hybrids, aircraft, the tablet, skeleton exhibits and JEI are already in the list above.
