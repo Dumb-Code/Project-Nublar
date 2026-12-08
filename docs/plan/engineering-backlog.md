@@ -1036,6 +1036,20 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
   - An embryo draw has no effect on the animal: it stays in love mode and takes no damage.
 - A syringe draw has no sound of its own. It plays an existing vanilla sound.
 - **Sequencer readout and pulse** (from F1.4, D517): an agent makes the readout frames of the monitor from the Sequencer's glow map, as in D483, and builds the pulse. While the Sequencer works, the monitor scrolls the readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still.
+- **Sequencer screens** (D518). The reference is the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html` (`tools/concept-render/sequencer_glow.py`). Its speeds and times are start values (guesses), set in playtest.
+  - **Meters.** The green bars show real progress, from `progressFraction` of the two tasks.
+    - Small screen, left bar: sequencing. Small screen, right bar: synthesis.
+    - Monitor bar: the job that runs, the same number as "Working NN %" in the hover box. With both jobs running, it shows sequencing.
+    - With no progress the meters are empty. A job that stops partway keeps its progress on its meter while the Sequencer has power.
+    - A light passes along the meter of each job that runs.
+  - **Small screen.** While the Sequencer works, a ring turns in the place of the blue marks. At idle the artist's blue marks show, lit and still.
+  - **Power fails.** Both screens close to a line, then to a dot, then go black (0.7 s). The housing and the lamps fade to dark (0.5 s).
+  - **Power comes back.** Both screens open from a dot with empty meters (0.75 s). Then each meter loads from empty to the progress that its job had (1.2 s). The job itself goes on at once: the motion only decorates.
+  - **Smooth motion.** The readout glides at 5 rows a second with a soft start and stop. The edge of a meter can stand between two texture pixels. The curve is `Easing.STANDARD`. The motion uses the frame time, so whole-pixel texture frames are not sufficient: the renderer draws the moving parts of both screens as quads.
+  - **Textures.** The glass of both screens is black in `sequencer_dark.png`. The whole glass of the small screen goes into `sequencer_lit_map.png` (today only its marks are in it). `sequencer_looks.py` then makes the glow mask, the dark texture and the dye mask again. The idle look needs empty meters, because the artist's texture has them partly full.
+  - **What lies under the pulse.** The glow mask fades over the block texture, and that texture has the lit screens painted in. The old readout then shows through the moving one, and the pulse does not show in full daylight. The lights under the mask must be off while the glow moves.
+  - **When the renderer draws.** The idle block model cannot show a progress value or a motion. `ANIMATED` stays true while a powered job holds progress, and during the turn-off and the power-up.
+  - An idle Sequencer that loses power also plays the turn-off (proposal, lead decides).
 - **Sequencer start sound** (from F1.4, D517): an agent imports the shared `obj_light_circuit_on.ogg` for `block.sequencer.start` and levels it to the D350 rules.
 - **Sequencer finished sound** (from F1.4, D517): an agent makes a chirp for `block.sequencer.finished` from the Sequencer's own `computersound_06.ogg` at a higher pitch, and levels it to the D350 rules.
 
@@ -1056,6 +1070,9 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 - 10 draws on a 10 HP cow kill it.
 - A turtle embryo gives an Embryo Syringe whose tooltip says "Embryo Syringe (Turtle)".
 - While a sample runs, the Sequencer's monitor scrolls a readout and the whole glow pulses about every 2 s. At idle the glow is lit and still. With no power it is dark.
+- The left bar of the small screen shows the sequencing progress, the right bar shows the synthesis progress, and the monitor bar agrees with "Working NN %" in the hover box (D518).
+- A job that stops partway with power keeps its progress on its meter. With no progress the meters are empty.
+- When the power fails, both screens close to a dot and go black. When it comes back, they open and the meters load from empty to the kept progress.
 - The Sequencer plays its start sound when a run begins and its chirp when a run ends.
 
 #### Known bug in 0.0.31
@@ -1398,7 +1415,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 - Open and close each take 10 ticks, linear. A flip in the middle of a move starts from the current angle.
 - The renderer reads the synced flag and game time. It counts no frames.
 - Screen: the helix grows with progress. The frame rings turn slowly, one turn per 20 s.
-- Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still (D517). F1.4 builds the still glow. F1.2 adds the readout and the pulse.
+- Monitor glow: a lit texture on bone `monitor_primary` shows whenever the Sequencer has power. While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still (D517). F1.4 builds the still glow. F1.2 adds the readout, the pulse, the meters, the turn-off and the power-up (D518).
 - The fault effect and the idle static model use the F1.10 code.
   - This package supplies the Sequencer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
@@ -8061,6 +8078,7 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 | D515 | F3.3 | Does the Dinosaur Feeder accept energy from other mods' cables? | Answered 2026-12-04 (lead): "Accept cable power". The Feeder counts with the machines of D24: other mods' cables connect to it and give it energy. The Feeder has no energy storage today, and F3.3 says what it does with the energy. No package closes the Feeder to cables | Answered |
 | D516 | F2.3, Art list | Which kinds of clip may an agent make as a placeholder? The Tyrannosaurus ground roll draft still had wrong legs after 10 passes | Answered 2026-12-07 (lead): "we need to rescope what animations an agent may create placeholders for"; the three-tier table approved the same day. Agent: body upright, feet planted. Agent with the lead seeing the first full pass: a slow change of posture with the feet on the ground. Artist only: the body turns over or leaves the ground, gait cycles, a limb free in the air, contact with another animal. D331 still holds: the lead gives each row. The ground roll draft is stopped and stays outside the mod | Answered |
 | D517 | F1.4, F1.2, Art list | How does the Sequencer's glow animate while it works, and what do its start, its finish and its door sound like? | Answered 2026-12-07 (lead). Glow: while it works, the monitor scrolls a readout and the whole glow pulses about every 2 s; idle, it stays lit and still. Agents make the readout frames, from the glow map as in D483, and the pulse. Start: the shared `obj_light_circuit_on` sound, imported and levelled by an agent to the D350 rules. It stays although the Processor plays the same file when it finishes ("keep the start sound as I chose"). Finished: the Sequencer's own `computersound_06` at a higher pitch, made and levelled by an agent. Door: silent until the artist's sound. F1.2 builds the first three, and F1.4 merges without them | Answered |
+| D518 | F1.2, F1.4, Art list | What do the Sequencer's two screens show at work, when the power fails and when it comes back? | Answered 2026-12-07 (lead), from the mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`. No power: "turn the screen black when it's not powered with a turn off anim". Small screen: "fix the second small screen and animate it too when it's live". Green bars: "the green bars are meters so tie them to any specific action in the sequencer". In the mock-up, the small screen's left bar is sequencing, its right bar is synthesis, and the monitor bar is the job that runs. A job that stops partway: "keep the progress showing". Power-up: "the bars load back to the progress the machine was at". Motion: "use md3 motion, shape, and animation guidelines" and "animations should be smoother". The M3 progress bar and the M3 progress ring are an exception to the style guide rule against M3 shapes, for these two screens only. The speeds and times are guesses, set in playtest. F1.2 builds it | Answered |
 
 ---
 
@@ -8192,3 +8210,4 @@ These rows come from the lead's review of the effect mock-ups (`docs/mockups/202
 - **2026-12-03 (lead: yawn and sneeze):** D514. F2.3: the yawn effect leaves the mouth, the sneeze effect the nostrils.
 - **2026-12-07 (lead: agent clip scope):** D516. F2.3: an agent makes placeholder clips only where the body stays upright and the feet stay planted, and slow changes of posture with an early lead check; rolls, falls, jumps, gaits, free limbs and contact with another animal are the artist's.
 - **2026-12-07 (lead: Sequencer glow and sounds):** D517. The working Sequencer scrolls a readout and its glow pulses; start and finished get their sounds; the door stays silent until the artist's sound. F1.2 builds them.
+- **2026-12-07 (lead: Sequencer screens):** D518. The green bars are progress meters, the small screen moves at work, both screens turn off to black with no power, and the meters load back to the kept progress when the power returns. F1.2 builds it.

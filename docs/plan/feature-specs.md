@@ -541,6 +541,13 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
 - **Monitor glow:** a lit texture on bone `monitor_primary` whenever the Sequencer has power.
   - While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s.
   - While it is idle, the glow is lit and still (D517).
+- **Meters (D518):** the green bars show real progress.
+  - On the small screen, the left bar is sequencing and the right bar is synthesis. The bar on the monitor shows the job that runs.
+  - A job that stops partway keeps its progress on its bar. With no progress the bars are empty.
+- **Small screen:** a ring turns while the Sequencer works.
+- **Power fails:** both screens close to a line, then to a dot, then go black. The housing and the lamps fade to dark.
+- **Power comes back:** both screens open again, and the bars load from empty up to the progress that each job had.
+- All of this moves smoothly, not in steps. F1.2 builds it. The speeds and times are set in playtest.
 
 #### Sounds
 
