@@ -1291,13 +1291,13 @@ F1.10 sets the shared rules for every lab machine: it is built from parts, upgra
 #### Faults and effects
 
 - A stopped machine shows the reason in the status chip of its screen: no power, output full, no filter, no plant matter, no egg, species missing.
+  - A missing input shows as the next input ("Insert a filter"), not as a second message.
+  - No machine screen has a warning tab or another message outside its frame (D531).
 - **Chip colours** on every machine screen (D533):
   - Red: the machine stopped and no item is missing ("No power", "Output full").
   - Amber: the player must add something ("Insert a filter", "No plant matter").
   - Blue: the machine works. Green: the run is done.
   - Each chip also has an icon and a text, so colour is never the only cue (D354).
-  - A missing input shows as the next input ("Insert a filter"), not as a second message.
-  - No machine screen has a warning tab or another message outside its frame (D531).
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
 - **Several faults.** The hover box, the status panel and the status chip show the first in this order: no power, then setup (species missing, no filter), then input (no input, no plant matter, no egg), then output full.
 - **Power loss.** 3 puffs of vanilla large smoke over 1 s and a dark model. One puff when it starts again.
