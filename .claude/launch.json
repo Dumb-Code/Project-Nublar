@@ -1,0 +1,72 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sound-sheet",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "http.server",
+        "8765",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/kgumm/Documents/Minecraft Modding/Sound Files"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "footstep-nudge",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-I",
+        "C:/Users/kgumm/Documents/Minecraft Modding/Sound Files/tools/pipeline/spike/nudge_server.py",
+        "C:/Users/kgumm/Documents/Minecraft Modding/Sound Files",
+        "8766"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "sound-review",
+      "runtimeExecutable": "C:/Users/kgumm/Documents/Minecraft Modding/Sound Files/tools/pipeline/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "nublar_sounds",
+        "review"
+      ],
+      "port": 8767
+    },
+    {
+      "name": "tracker-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/kgumm/AppData/Local/Temp/claude/fbbbdacf40852f1f/339c1a53-1be7-4d95-a921-94ac342d0ba6/scratchpad/tracker"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "showcase-template",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "http.server",
+        "8770",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/kgumm/Documents/Minecraft Modding/ProjectNublar-Assets/marketing"
+      ],
+      "port": 8770
+    }
+  ]
+}
