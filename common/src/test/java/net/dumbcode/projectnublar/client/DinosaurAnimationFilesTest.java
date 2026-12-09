@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
@@ -37,6 +38,7 @@ class DinosaurAnimationFilesTest {
     private static final String FOLDER = "/assets/projectnublar/geckolib/animations/entity";
     /** Two full turns. A larger rotation key is an export defect, not an intended spin. */
     private static final double MAX_ROTATION_DEGREES = 720;
+    private static final String MALE_SUFFIX = "_male.animation.json";
 
     @Test
     void everyClipLoadsInGeckoLib5() throws IOException {
@@ -57,6 +59,36 @@ class DinosaurAnimationFilesTest {
             for (String clip : json.getAsJsonObject("animations").keySet()) {
                 if (baked.getAnimation(clip) == null) {
                     problems.add(name + ": clip '" + clip + "' is dropped (see the GeckoLib error above)");
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
+    }
+
+    /**
+     * A male animation file ({@code <species>_male}) has the clips of its species file with the same lengths: the
+     * server reads the lengths, and the client the list of clips, from the species file for both genders.
+     */
+    @Test
+    void maleFilesHaveTheSpeciesClipsAndLengths() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (Path file : animationFiles()) {
+            String name = file.getFileName().toString();
+            if (!name.endsWith(MALE_SUFFIX)) {
+                continue;
+            }
+            Path speciesFile = file.resolveSibling(name.replace(MALE_SUFFIX, ".animation.json"));
+            JsonObject male = read(file).getAsJsonObject("animations");
+            JsonObject species = read(speciesFile).getAsJsonObject("animations");
+            if (!male.keySet().equals(species.keySet())) {
+                problems.add(name + ": clips differ from " + speciesFile.getFileName());
+                continue;
+            }
+            for (String clip : species.keySet()) {
+                JsonElement maleLength = male.getAsJsonObject(clip).get("animation_length");
+                JsonElement speciesLength = species.getAsJsonObject(clip).get("animation_length");
+                if (!Objects.equals(maleLength, speciesLength)) {
+                    problems.add(name + " " + clip + ": length " + maleLength + ", species file " + speciesLength);
                 }
             }
         }

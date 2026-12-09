@@ -5,7 +5,9 @@ has the artist's world placement under the game's own parent, and the bone takes
 pivot difference, so they land on the artist's world position). Bones only the game has are left alone and move with
 their parent. Bones only the artist has are not added, and a game bone keeps the cubes it has beyond the artist's. Named bones (--keep) are not touched.
 
-Usage: mod_match.py <game.geo.json> <artist.geo.json> [--rename artist=game ...] [--keep regex] [--write]
+With --artist-pivots a bone turns about the artist's pivot point, not the game's: for a remodelled animal whose joints moved.
+
+Usage: mod_match.py <game.geo.json> <artist.geo.json> [--rename artist=game ...] [--keep regex] [--artist-pivots] [--write]
 """
 import json, math, re, sys
 import numpy as np
@@ -13,7 +15,7 @@ import geofmt
 
 args = sys.argv[1:]
 game_path, art_path = args[0], args[1]
-rename = dict(a.split("=") for a in args[args.index("--rename") + 1:] if "=" in a) if "--rename" in args else {}
+rename = dict(a.split("=") for a in args[args.index("--rename") + 1:] if "=" in a and not a.startswith("--")) if "--rename" in args else {}
 keep = re.compile(args[args.index("--keep") + 1]) if "--keep" in args else None
 
 
@@ -87,7 +89,7 @@ def fix(b):
         a = ai[n]; target = wa(n)
         pa = a.get("pivot", [0, 0, 0])
         Xa = (wa(a["parent"]) if a.get("parent") else np.eye(4)) @ np.array([-pa[0], pa[1], pa[2], 1.0])
-        Xw = Xold.get(n, Xa)
+        Xw = Xa if "--artist-pivots" in args else Xold.get(n, Xa)
         if np.abs(Xw - Xa).max() < 2e-4:
             Xw = Xa
         else:

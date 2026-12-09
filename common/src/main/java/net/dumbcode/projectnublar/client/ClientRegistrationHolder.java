@@ -35,7 +35,7 @@ public class ClientRegistrationHolder {
             public void submit(EntityRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
             }
         });
-        EntityRenderers.register(EntityInit.TYRANNOSAURUS_REX.get(), (context) -> new TyrannosaurusRenderer(context, new DinosaurGeoModel(Constants.modLoc("tyrannosaurus_rex"))));
+        EntityRenderers.register(EntityInit.TYRANNOSAURUS_REX.get(), (context) -> new TyrannosaurusRenderer(context, new DinosaurGeoModel(Constants.modLoc("tyrannosaurus_rex"), Constants.modLoc("tyrannosaurus_rex_male"))));
         EntityRenderers.register(EntityInit.VELOCIRAPTOR.get(), (context) -> new VelociraptorRenderer(context, new DinosaurGeoModel(Constants.modLoc("velociraptor"))));
         EntityRenderers.register(EntityInit.DILOPHOSAURUS.get(), (context) -> new DilophosaurusRenderer(context, new DinosaurGeoModel(Constants.modLoc("dilophosaurus"))));
         EntityRenderers.register(EntityInit.TRICERATOPS.get(), (context) -> new TriceratopsRenderer(context, new DinosaurGeoModel(Constants.modLoc("triceratops"))));

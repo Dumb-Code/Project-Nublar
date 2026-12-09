@@ -283,6 +283,10 @@ class MovementGaitTest {
         // A new species needs its walk and run strides measured, or its legs play at rate 1 at every speed.
         List<String> missing = new ArrayList<>();
         for (String species : speciesWithAnimationFiles()) {
+            if (species.endsWith("_male")) {
+                // A male animation file belongs to its species: the species' strides apply to both genders.
+                continue;
+            }
             MovementGait.Strides strides = MovementGait.strides(species);
             if (!(strides.walk() > 0D && strides.run() > 0D)) {
                 missing.add(species);
