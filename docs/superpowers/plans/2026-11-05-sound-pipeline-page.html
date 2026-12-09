@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sound Pipeline Plan</title>
+<link rel="stylesheet" href="htmlplan.css">
+<script src="htmlplan.js" defer></script>
+<style data-mock-shared>
+.row{font:13px/1.45 system-ui,sans-serif;color:#1f1e1d;background:#fff;border:1px solid #d9d7cf;border-radius:10px;padding:10px 12px}
+.row h5{margin:0 0 2px;font-size:14px;font-weight:600}.mut{color:#6b6a66;font-size:12px}
+.tag{display:inline-block;border:1px solid #d9d7cf;border-radius:5px;padding:0 5px;font-size:11px;margin-left:4px}
+.warn{background:#fff3d6;border-color:#d9a300;color:#6b4e00}
+.vid{height:96px;border-radius:7px;background:#6b4a33;color:#fff;display:flex;align-items:flex-end;padding:6px 8px;margin:7px 0;font-size:12px}
+.sl{display:grid;grid-template-columns:62px 20px 1fr 20px 88px;gap:6px;align-items:center;margin:4px 0;font-size:12px}
+.tr{height:4px;background:#d9d7cf;border-radius:4px;position:relative}.tr i{position:absolute;top:-4px;width:12px;height:12px;border-radius:50%;background:#2f6fb5}
+.b{border:1px solid #d9d7cf;border-radius:6px;padding:3px 8px;font-size:12px;display:inline-block;margin:6px 4px 0 0}.pri{background:#2f6fb5;color:#fff;border-color:#2f6fb5}.off{opacity:.45}
+.pl{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #eee;padding:5px 0;font-size:12px}
+</style>
+<body>
+<header>
+  <h1>Sound Pipeline Tool for Clip-Timed Sounds</h1>
+  <doc-changes new="71" changed="2"></doc-changes>
+  <details class="thread"><summary>Why · 3 requests</summary>
+    <doc-quote via="prompt" from="the lead">before we push forward with anything Where's the part of the plan where you coordinate the sounds with the animations? Editing, blending, layering, and timing them to match animation clips?</doc-quote>
+    <doc-quote via="prompt" from="the lead">Yes but we need to make sure that any changes to the animations: editing or remaking them should trigger the sounds to be adjusted accordingly</doc-quote>
+    <doc-quote via="prompt" from="the lead">how can I pick just based on names dawg</doc-quote>
+  </details>
+</header>
+<main>
+<doc-plan>
+
+  <doc-claim>
+    <p>One command puts T. rex picks on a local listening page.</p>
+    <doc-mock frame="terminal" title="Sound Files\tools\pipeline" w="470" caption="You hear this at milestone 1, after Task 13."><template><span class="dim">></span> python -I -m nublar_sounds all --thing Tyrannosaurus
+<span class="g">pull</span>     JWE3 and Prehistoric Kingdom banks, cached
+<span class="g">map</span>      18 T. rex rows, candidates per sound
+<span class="g">craft</span>    cleaned variants, one level per class
+<span class="dim">></span> python -I -m nublar_sounds review
+Review page: <b>http://127.0.0.1:8767</b></template></doc-mock>
+    <doc-ask id="stops">
+      <p>Where must the build stop so that you can listen?</p>
+      <label><input type="radio" name="stops" value="both" checked> After Task 13 and Task 21 <small>audio picks, then sounds on clips</small></label>
+      <label><input type="radio" name="stops" value="21"> After Task 21 only <small>no stop for the audio picks</small></label>
+    </doc-ask>
+    <doc-claim>
+      <p>The tool reads pending rows from the art list on each run.</p>
+      <doc-code title="artlist.py · sketch" lang="py"><script type="text/plain">
+rows = artlist.pending(REPO / "docs/plan/art-list.md")
+assert counts(rows) == {"Missing": 98, "Placeholder": 10, "Ready to import": 45, "Shared": 8}
+assert row_ids(rows, thing="Tyrannosaurus")[0].startswith("tyrannosaurus.")
+assert len(row_ids(rows, thing="Tyrannosaurus")) == 18
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>Three sources feed one candidate list for each row.</p>
+      <doc-flow caption="JWE3 names come from motion graphs and the registry check.">
+<script type="text/plain">
+jwe = JWE3 banks
+mg = Motion graphs
+pk = PK banks
+repo = Asset repo
++ map = map stage [green]
++ cand = Candidates [green]
+| jwe | map | cand |
+| mg  | .   | .    |
+| pk  | .   | .    |
+| repo | .  | .    |
+jwe -> map
+mg -> map : clip links
+pk -> map : names
+repo -> map : files
+map -> cand
+</script>
+      </doc-flow>
+    </doc-claim>
+    <doc-claim>
+      <p>Your rules decide which pick starts ticked.</p>
+      <doc-code title="candidates.py · sketch of the order" lang="py"><script type="text/plain">
+def ticked(row, cands):
+    if row.is_death_with_blend:    return blend(row)       # Your by-ear picks.
+    if row.status == "Ready":      return repo_file(cands)
+    if row.status == "Shared":     return repo_file(cands)
+    own = jwe3_own(cands)                                  # Missing or Placeholder.
+    if own:                        return own
+    return pk_own(cands) or related_cut(cands) or stand_in(cands) or []   # [] goes on the gap list.
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>A clip-tied row cannot get approval from audio alone.</p>
+      <doc-code title="test_review_server.py · sketch" lang="py"><script type="text/plain">
+def test_clip_rows_cannot_approve_in_v1(server):
+    reply = post("/api/decision", {"row": "tyrannosaurus.drink", "approved": True})
+    assert reply.status == 409          # The page says: approve after the clip video.
+</script></doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>You judge each T. rex clip sound with the clip playing.</p>
+    <doc-mock frame="none" w="460" caption="The same sliders as the footstep nudge page. You hear this at milestone 2, after Task 21."><template><div class="row">
+<h5>Death (3 files) <span class="tag">Placeholder</span></h5>
+<div class="mut">T. rex, clip dead, 0.96 s, holds its last frame</div>
+<div class="vid" data-ref="vid">Clip render, 1× 0.5× 0.25×</div>
+<div class="sl"><span>Sad call</span><b>−</b><div class="tr"><i style="left:32%"></i></div><b>+</b><span>+15 ms, 0.015 s</span></div>
+<div class="sl"><span>Wheeze</span><b>−</b><div class="tr"><i style="left:50%"></i></div><b>+</b><span>0 ms, 1.420 s</span></div>
+<div class="sl" data-ref="fall"><span>Body fall</span><b>−</b><div class="tr"><i style="left:58%"></i></div><b>+</b><span>+30 ms, 0.893 s</span></div>
+<span class="b" data-ref="built">Rebuild and play built video</span><span class="b pri">Approve row</span>
+</div></template>
+      <doc-pin ref="vid" title="Silent render with live sounds">Live playback can drift, so you do the final check on the built video.</doc-pin>
+      <doc-pin ref="built" title="Approve opens after this" anchor="tl">The row needs a current built video.</doc-pin>
+    </doc-mock>
+    <doc-claim>
+      <p>Each sound stores a measured moment plus your offset.</p>
+      <doc-schema id="anchor" lang="py" title="Anchor">
+<script type="text/plain">
+class Anchor:
+    kind: Literal["foot", "jaw", "drop", "move", "share"]
+    ref: str            # A bone name, for example jawLower1 or hips.
+    index: int          # Which moment in the clip, counted in order.
+    time_s: float       # Measured again when the clip changes.
+    flags: list[str]    # "capped", "anchor unclear".
+# A sound's time = anchor.time_s + offset_ms / 1000. Your offset is stored apart.
+</script>
+      </doc-schema>
+      <doc-claim>
+        <p><b>anchors.py</b> · measure()</p>
+        <doc-code title="anchors.py · sketch" lang="py"><script type="text/plain">
+def measure(subject, clip, spec):
+    moments = SIGNALS[spec.kind](subject, clip, spec.ref)
+    if spec.index >= len(moments):
+        return share(clip_length(subject, clip), spec.share, flags=["anchor unclear"])
+    return moments[spec.index]
+</script></doc-code>
+      </doc-claim>
+    </doc-claim>
+    <doc-claim>
+      <p>A blend slider moves one part and rebuilds the file.</p>
+      <doc-code title="recipes.py · sketch" lang="py"><script type="text/plain">
+death_blend(species, take, clip_s, fall_times_s, values, loader,
+            part_offsets_s={"Trex_BreathWheeze": 0.15})
+# The wheeze start moves by 0.15 s. The sad call stays. The tool bakes one new file.
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>A code-started sound keeps its time as lead-in inside the file.</p>
+      <doc-code src="common/src/main/java/net/dumbcode/projectnublar/entity/dinosaur/carnivore/TyrannosaurusRexEntity.java" lines="166-172" caption="The game starts these sounds. A sound key would play them twice."></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>Your tuned step times return from new measurements on each run.</p>
+      <doc-code title="footstep_keyframes.json · T. rex output" lang="json"><script type="text/plain">
+{ "tyrannosaurus_rex": {
+    "move.walk": { "footRight": 0.794, "footLeft": 1.858 },
+    "run":       { "footLeft":  0.097, "footRight": 0.590 } } }
+// Each time = the foot landing + your offset (walk -115 ms, run -70 ms).
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>All variants in a set hit at one time.</p>
+      <doc-code title="craft.py · sketch" lang="py"><script type="text/plain">
+hits = [audio.hit_time(w) for w in variants]    # One key plays one random file.
+variants = [pad_or_trim_start(w, max(hits) - h) for w, h in zip(variants, hits)]
+</script></doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Machine rows play as audio, and the feeder also plays its clip.</p>
+    <doc-mock frame="none" w="460" caption="The Incubator has no clip file, so its rows have no video."><template><div class="row">
+<h5>Hatch open <span class="tag">Placeholder</span></h5>
+<div class="mut">Carnivore Feeder, clip open, 9 s</div>
+<div class="vid" data-ref="feeder">Feeder render</div>
+<div class="sl"><span>Doors</span><b>−</b><div class="tr"><i style="left:50%"></i></div><b>+</b><span>at Right_door start</span></div>
+<div class="sl"><span>Platform</span><b>−</b><div class="tr"><i style="left:50%"></i></div><b>+</b><span>at Food_Panel stop</span></div>
+<div class="pl" data-ref="park"><span>▸ 4,812 unnamed park sounds, by length</span><span class="mut">never ticked</span></div>
+</div></template>
+      <doc-pin ref="park" title="Audio loads on play" anchor="tl">The count is an example. The list opens in pages of 100.</doc-pin>
+    </doc-mock>
+    <doc-ask id="hatchclose">
+      <p>The art list says that code plays <code>open</code> in reverse to close the hatch. That code comes in F3.3. What fits the close sound?</p>
+      <label><input type="radio" name="hatchclose" value="none"> No clip for now <small>the row is audio only, and it returns if a close clip lands</small></label>
+      <label><input type="radio" name="hatchclose" value="reverse" checked> The open clip, in reverse <small>Task 24 reverses the render from the last motion, 4.375 s</small></label>
+    </doc-ask>
+    <doc-claim>
+      <p>The 8 Incubator rows stay audio only.</p>
+      <doc-code title="rows_to_clips.json · Incubator" lang="json"><script type="text/plain">
+{ "incubator": { "heater_hum": { "clips": "none" }, "fault_no_power": { "clips": "none" } } }
+// The other 6 rows are the same. The lid sound is trimmed to the 20-tick lift (1 s).
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>The feeder proves the render path for a block model.</p>
+      <doc-calls title="Task 24" caption="The tests render a small open clip. The model changes, and the ground stays.">
+<script type="text/plain">
++ **render.for_row**("feeders.hatch_open_and_close")   @ tools/pipeline/nublar_sounds/render.py:1
++   **clips.Block**("carnivore_feeder_one")   @ tools/pipeline/nublar_sounds/clips.py:1
++   **anchors.bone_moves**(feeder, "open", "Right_door")   @ tools/pipeline/nublar_sounds/anchors.py:1
++   **render.clip_video**(subject, clip)   @ tools/pipeline/nublar_sounds/render.py:1   -- no feet, no contact shadow
++   **render.mux**(video, sound)   @ tools/pipeline/nublar_sounds/render.py:1
+</script>
+      </doc-calls>
+    </doc-claim>
+    <doc-claim>
+      <p>All JWE3 park banks enter the page as unticked candidates.</p>
+      <doc-code title="Task 23 · commands" lang="sh"><script type="text/plain">
+python -I -m nublar_sounds pull --park      # UI, building*, _sharedBuildings, Vehicles,
+python -I -m nublar_sounds convert --park   # Weapons, Scenery, Zipline, Global. Cached.
+</script></doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Any clip or model change sends its sounds back to you.</p>
+    <doc-machine name="row" caption="A change at any later state removes the approval.">
+<script type="text/plain">
+machine row initial pending
+state pending    # The tool has fitted no sound yet.
+state built      # The clip video is current. You can approve.
+state approved   # You approved the row. Stage can copy it.
+state staged     # The files are in the staging folder.
+state changed    # The clip or model changed. The approval is gone.
+
+| pending | built | approved | staged |
+| .       | changed | .      | .      |
+
+pending -fit-> built : fit
+built -approve-> approved : approve
+approved -stage-> staged : stage
+built -edit-> changed : clip edit
+approved -edit-> changed : clip edit
+staged -edit-> changed : clip edit
+changed -fit-> built : refit
+</script>
+      <div data-state="changed"><doc-mock frame="none" w="440"><template><div class="row">
+<h5>Roar <span class="tag warn">clip changed, listen again</span></h5>
+<div class="mut">Anchors moved: yes. New sound times are in the video.</div>
+<span class="b">Play built video</span><span class="b pri">Approve row</span>
+</div></template></doc-mock></div>
+      <div data-state="approved"><doc-mock frame="none" w="440"><template><div class="row">
+<h5>Roar <span class="tag">Approved</span></h5>
+<div class="mut">Clip roar, 7.54 s. Stage can copy this row.</div>
+</div></template></doc-mock></div>
+    </doc-machine>
+    <doc-claim>
+      <p>The fingerprint covers the whole clip and model, without sound keys.</p>
+      <doc-code title="fingerprint.py · sketch" lang="py"><script type="text/plain">
+def canonical(clip, model_sha256):
+    body = {k: v for k, v in clip.items() if k != "sound_effects"}
+    body["model_sha256"] = model_sha256      # SHA-256 of the .geo.json raw bytes.
+    return dumps(body, sort_keys=True, numbers=half_even_6dp).encode("utf-8")
+# One shared vector keeps the Python and Java results equal.
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>The tool handles 7 kinds of change, each with its own mark.</p>
+      <doc-code title="manifest.py · decision text" lang="py" wrap><script type="text/plain">
+DECISION = {
+    "keys_edited":       "clip changed, listen again",   # Moves anchors, rebuilds baked sounds.
+    "length_changed":    "clip changed, listen again",   # Also moves shares and rebuilds cuts.
+    "model_changed":     "clip changed, listen again",   # Measures the anchors again.
+    "sound_keys_differ": "clip changed, listen again",   # A re-export lost or changed keys.
+    "removed":           "clip gone",
+    "renamed":           ("clip gone", "no fit"),        # You accept the match on the page.
+    "added":             "clip arrived, no fit",         # For example Gallimimus dead.
+}
+</script></doc-code>
+    </doc-claim>
+    <doc-claim>
+      <p>The mod's tests warn about a changed clip and never fail the build.</p>
+      <doc-code title="Gradle test output · example" lang="text"><script type="text/plain">
+clip sounds: tyrannosaurus_rex 'roar': changed since its sound fit
+clip sounds: tyrannosaurus_rex 'run': missing sound key at 0.097 'step.run'
+</script></doc-code>
+      <doc-ask id="javacheck">
+        <p>When must the warning test go into the mod?</p>
+        <label><input type="radio" name="javacheck" value="after" checked> After you judge the first slice <small>Task 27 stays last, with no commit before your word</small></label>
+        <label><input type="radio" name="javacheck" value="now"> Before the first slice <small>the first build then has no real manifest to read</small></label>
+      </doc-ask>
+    </doc-claim>
+    <doc-claim>
+      <p>A renamed clip moves nothing until you accept the match.</p>
+      <doc-mock frame="none" w="440"><template><div class="row">
+<h5>Hurt <span class="tag warn">clip gone</span></h5>
+<div class="mut">flinch is gone. flinch2 has no fit, and its motion matches.</div>
+<span class="b pri">Accept flinch → flinch2</span><span class="b">Not the same clip</span>
+</div></template></doc-mock>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim>
+    <p>Only approved rows reach the staging folder, never the mod.</p>
+    <doc-tree caption="A developer imports these files. The tool never writes into the mod.">
+<script type="text/plain">
+Sound Files\staged\
+  + assets\projectnublar\sounds\...      # Ogg, mono, about 64 kbps
+  + sounds.fragment.json
+  + en_us.fragment.json                  # subtitles for roars, calls, threats, hurt and death
+  + sound_events.txt                     # new ids; the 7 T. rex ids stay
+  + footstep_keyframes.json
+  + sound_keyframes.json                 # replaces a clip's keys, never adds to them
+  + clip_fit_manifest.json               # a copy; the baseline stays in work\
+  + art_list_status.md
+  + provenance.json
+  + report.md                            # every pending row: staged, gap or blocked
+</script>
+    </doc-tree>
+    <doc-claim>
+      <p>The <code>check</code> command fails on any broken file or sound key.</p>
+      <doc-mock frame="terminal" title="check" w="470"><template><span class="dim">></span> python -I -m nublar_sounds check
+<span class="g">✓</span> mono, Vorbis, true peak at or below -1 dBFS
+<span class="g">✓</span> no stream under 10 s, ids unique, JSON valid
+<span class="g">✓</span> each entry has its file, each file its entry
+<span class="r">✗</span> tyrannosaurus_rex 'run': missing key at 0.097
+<span class="dim">blocked: 132 rows with no row map entry yet</span></template></doc-mock>
+    </doc-claim>
+    <doc-claim>
+      <p>A changed-clip row cannot stage until you approve it again.</p>
+      <doc-code title="test_stage.py · sketch" lang="py"><script type="text/plain">
+@pytest.mark.parametrize("case", SEVEN_CHANGE_CASES)
+def test_changed_clip_row_cannot_stage(case):
+    stage.run(paths_with(case))
+    assert row_id_of(case) in report_blocked() and not staged_files_for(case)
+</script></doc-code>
+    </doc-claim>
+  </doc-claim>
+
+  <doc-claim aux="shared">
+    <p>Shared: one manifest records each clip's fit.</p>
+    <doc-schema id="manifest" lang="json" title="work\clip_fit_manifest.json">
+<script type="text/plain">
+{ "subjects": { "tyrannosaurus_rex": { "kind": "entity", "clips": { "dead": {
+    "fingerprint": "sha256 hex",
+    "length_s": 0.9583,
+    "sounds": { "entity.tyrannosaurus_rex.death": {
+        "start": "code",
+        "parts": { "fall": { "anchor": "drop:hips:0", "offset_ms": 30, "time_s": 0.893 } },
+        "files": ["death_1.ogg"] } },
+    "expected_keys": [],
+    "decision": "approved" } } } },
+  "rows_without_clip": { "tyrannosaurus.yawn": "none" } }
+</script>
+    </doc-schema>
+  </doc-claim>
+
+  <doc-claim aux="scope">
+    <p>Not changing: the mod's sounds, the plan documents, or other species yet.</p>
+    <ul>
+      <li>The tool writes nothing into the mod tree. A developer imports staged files.</li>
+      <li>docs/plan and the shared plan tabs stay as they are until you give your word.</li>
+      <li>The first slice covers T. rex, the Incubator and the Carnivore Feeder. An 8-step outline holds the rest, and it gets tasks only after you judge the slice.</li>
+      <li>There are no YouTube downloads, no audio-tagging model and no <code>Main.ovl</code> read.</li>
+      <li>In-game wiring stays in F2.3, and the in-game check is the final check of timing.</li>
+    </ul>
+  </doc-claim>
+
+</doc-plan>
+</main>
+</body></html>
