@@ -1,10 +1,10 @@
-# Book of Dragons and FAUNA Engine: designs D1 to D22
+# Book of Dragons and FAUNA Engine: designs D1 to D32
 
 Date: 2026-12-09. Status: written to the lead's answers of 2026-12-08 and 2026-12-09; companion to `reports/Book of Dragons and FAUNA Engine for the plan.md`, which lists each decision. This file is the single source for the designs. Nothing here is in the plan yet.
 
 Each design gives what the player sees, state, update steps as pseudo-code in Nublar's own architecture, start values with their source, data and config keys, tests, cost at 100 animals, and what not to copy. The pseudo-code is Nublar's own design; none of it is the mods' code. A value marked "Nublar's own" is a start value for playtest, not a measurement.
 
-Review state: Codex (Astra, xhigh) reviewed D1 to D9 twice before the lead's answers (notes 09 and 10 in `research_notes/Book of Dragons and FAUNA Engine/`), then checked D1 to D13 against the answers (note 12: 54 findings, 6 blockers); all 54 were verified and fixed, and none was rejected. Codex then checked D14 to D22 against the answers, the mod source, the plan and vanilla 26.2 (note 16: 122 findings, 23 blockers). Four Claude Opus agents opened the evidence for each finding and corrected the designs: 110 applied in full, 12 in part, none rejected whole; the log of each finding is with the working copies. Neither fix round has been re-checked, and D1, D2, D5, D6 and D11 carry later additions (N7, N11, N24, N29 and the links to D14, D19 and D21) that no review has seen. The lead's 38 answers of 2026-12-09 to the designs' own questions were written into D9, D10, D11 and D14 to D22 after both checks; no review has seen those changes.
+Review state: Codex (Astra, xhigh) reviewed D1 to D9 twice before the lead's answers (notes 09 and 10 in `research_notes/Book of Dragons and FAUNA Engine/`), then checked D1 to D13 against the answers (note 12: 54 findings, 6 blockers; all verified and fixed). It checked D14 to D22 (note 16: 122 findings, 23 blockers; 110 applied in full, 12 in part; log in note 16b). After the lead's answers of 2026-12-09 it re-checked D1, D2, D5, D6, D9 to D11 and D14 to D22 (note 17b: 110 findings, 6 blockers; all verified and applied; log in note 17c). That second fix round, and the links it wrote into the older designs for D23 to D32, have not been re-checked. D23 to D32 were written on 2026-12-09 and have had no review yet.
 
 | Design | Package | Decisions it carries |
 |---|---|---|
@@ -30,9 +30,35 @@ Review state: Codex (Astra, xhigh) reviewed D1 to D9 twice before the lead's ans
 | D20 Herd bonds: juvenile companion, keeper introduction, reunion calm | F2.5, F2.0, F2.6, F2.4 | N8, N22, N23 |
 | D21 Carrying food and feeding young | F2.4, F2.0, F2.5, F2.3 | N32 |
 | D22 Clip aliases, blinking and washable marks | F2.3, F2.6, F2.2 | N16, N17, N19 |
+| D23 Space between animals: giving way, crowding, scraps and rivals | F2.5, F2.6, F2.4 | N37, N38, N39, N40 |
+| D24 Fights and needs: breaking off, drowsiness, healing and the meal reserve | F2.6, F2.4 | N41, N42, N43, N44 |
+| D25 Herd rest and pen size | F2.5, F2.4 | N45, N46 |
+| D26 Keeper feeding and trust: feed heal, thrown food, need cue, defender | F2.6, F2.0 | N47, N48, N49, N51 |
+| D27 Owner tools: sleep point, order wheel, call-off and whistle | F2.6, F2.4 | N53, N54, N55, N56 |
+| D28 Play, fetch, after a collapse, and lead length | F2.5, F2.7, F2.6 | N57, N58, N59, N60 |
+| D29 Dilophosaurus spit: holding fire, water, and spit on a hunt | F2.6 | N62, N63, N64 |
+| D30 Body and wounds: berry bushes, wound kinds, variant size and movement | F2.1, F2.3, F2.2 | N65, N66, N67 |
+| D31 Colour rules: linked layers, colour families, lightness and hidden colours | F2.2, F1.5, F2.5 | N68, N69, N70, N71 |
+| D32 Named variants and the tablet variant page | F1.5, Tablet | N72, N74 |
 
-Still open for the lead (1). Until a question is answered the builder uses the default named in it:
+Still open for the lead (17). Until a question is answered the builder uses the default named in it:
 - **D15:** Stamina runs out while an animal swims calmly (new with the calm-swim drain: before it, calm swimming refilled). (a) no new rule: stamina stays at 0, the calm pace holds, and the animal recovers on land as F2.4 sets; (b) below a third stamina, a calm swimmer that does not flee or hunt heads for the nearest bank the path search finds. Recommendation and default: (a); (b) only if a playtest shows animals stuck at 0 in a big lake. Technical start values (toll size, exit gap, settle speed, calm-swim drain) are config.
+- **D23:** Animals of different herds at one food source (N38 against the F2.0 queue, "between groups the longest wait"). (a) As written: they crowd each other there as anywhere, so a large animal clears a smaller one of another herd off the feeder. (b) Every animal that holds a spot or a queue place at that source keeps the queue; a shoo there runs only against an animal that is not in that source's queue. Default (a). Recommendation (b): the queue and D21's take-away line keep working, and F2.0 "no fights at a source" stays plain.
+- **D23:** After a rank contest both displays were aimed. (a) As written: both give way. (b) Only the loser gives way. Default (a). Recommendation (b): it reads as rank.
+- **D23:** Which animals crowd. (a) As written: any animal (a Nublar dinosaur or a vanilla `Animal`). (b) A dinosaur, or a vanilla animal of at least a quarter of its box volume, so a Brachiosaurus does not back away from a rabbit. Default (a). Recommendation (b).
+- **D23:** A parent over a piece for its own young (N39 against D21 part C, which drops a piece at the young's feet). (a) As written: the parent blocks it too; the young waits until she moves off. (b) A parent never blocks its own young, nor a young its parent. Default (a). Recommendation (b).
+- **D25:** A short daytime pause (≤ 400 ticks), where tired members lie down in their travel slots (BL F2.5 journey pauses). (a) As written: N45 applies there too; a tired member farther than 3 widths from its nearest mate walks closer, then lies down. (b) Only where herd decision 28 applies (night, or a rest longer than 400 ticks); short-pause members keep their slots. Default (a). Recommendation (b): N45's Changes cell names herd decision 28, and a wedge's slots sit wider than 3 widths for small species.
+- **D25:** Species minimum of reachable area (new species value `behaviour.min_room_cells`), proposed, lead to confirm. Rule of thumb: a square of 4 × personal space per side. (a) One flat value per species, as below. (b) The value per adult, times the adults in the herd. Default and recommendation (a), the row as written. | Species | Personal space | Proposed minimum (cells = standable blocks of floor) | | --- | --- | --- | | Tyrannosaurus | 10 | 1,600 | | Brachiosaurus | 10 | 1,600 | | Triceratops | 8 | 1,024 | | Velociraptor | 6 | 576 | | Dilophosaurus | 6 | 576 | | Gallimimus | 5 | 400 |
+- **D27:** Q1 (N53 with N7): does a roaming tame leave its herd's rest spread at night to sleep at its owner's sleep point? Options: (a) yes, it walks there and stays a herd member; (b) only when the point lies inside the herd's rest radius R. Recommendation (a): the owner set the place on purpose, and clearing it gives herd sleep back. Until answered: (a), the row as written.
+- **D27:** Q2 (N55): does the call-off also stop a parent that defends its young, nest or egg (D498, "young provoke always", adults joining a juvenile's fight)? Options: (a) no; (b) yes. Recommendation (a): a parent's defence is not an attack the owner ordered, and the row names attack targets of owned animals generally. Until answered: (a).
+- **D27:** Q3 (N56): does a whistle wake a sleeping tame? Options: (a) yes, it wakes (a lost sleep window, D105) and walks over; (b) no, it comes when it wakes (D6 "Follow paused until it wakes"). Recommendation (a), the row as written. Until answered: (a).
+- **D27:** Q4 (N56): the whistle recipe. Options: (a) shapeless, 1 iron ingot + 1 string; (b) 1 bone + 1 iron nugget. Recommendation (a): cheap at the first tame. Until answered: (a), and the creative tab.
+- **D28:** Q1 (N59): may a weak tame still sprint to flee, as D525's stamina limit allows ("except while it flees")? Options: (a) no sprint at all, the row as written; (b) the flee exception too. Recommendation (a): the cost of a rescue stays visible, and the D12 cooldown already makes a second killing hit a real death. Until answered: (a).
+- **D28:** Q2 (N60): proposed, lead to confirm: Tyrannosaurus 16 blocks, Brachiosaurus 20. Vanilla measures box centre to box centre (`Leashable.leashDistanceTo`); their boxes are 4.0 and 12.43 blocks high (species `base_height_blocks`), so a player at a Brachiosaurus's feet is already about 5 blocks from its centre, and both bodies are several blocks long. Until answered: 12 for all.
+- **D29:** Q1. What does a spit hit do to an animal (prey or a threat)? The plan sets 4 damage, 600 ticks of blindness, a short nausea and Poison for "a hit" (BL:5631), but its switches and the D13 immunity are player rules (D499 "Status effects on the player"), and in vanilla 26.2 Blindness and Nausea change nothing for a mob: Blindness is read only by the camera and `Player.isMobilityRestricted` (`Camera.java:136`, `Player.java:1963`), and Nublar's sight score (P22, D10) has no effect term. Options: (a) damage and Poison only (Poison by the poison gene, FS F2.0 "its bite, and the Dilophosaurus spit, poisons"); (b) as (a), plus the hit animal's D10 sight score is 0 for 600 ticks (it still hears and still gets herd alarms); (c) as (a), plus its sight range is halved for 600 ticks. Recommendation: (b), bounded to 600 ticks with no repeat until it ends, so the spit opening a hunt has a visible point. Until answered: (a). A hit animal gets 4 damage × the D7 head factor and Poison by the poison gene, and no blindness or nausea.
+- **D30:** Q1. A blunt strike (Triceratops ram, tail whip, Brachiosaurus stomp, a player's fist or mace) is in the strike group. Does it leave a bruise, as D485 says, or a scratch, as N66 reads? Options: (a) a scratch, small for a weak hit; (b) D485's bruise, "bruises" for a strong hit; the strike group then names jaw and claw or blade attacks only. Recommendation: (b), because a ram that leaves a scratch reads wrong and the bruise tiles are already planned. Until answered: (a).
+- **D31:** Q1. Which of two colours shows in a young (N71)? Options: (a) the colour of the more common palette shows and a rarer one hides, as in FAUNA, where the commoner allele wins (`ModifierConfig.java:75-76`, `tierDominanceRank` 83-100: common ranks 1, the lowest value wins); rank = the weight of the heaviest palette of that layer whose hue, saturation and lightness ranges hold the colour, 0 if none (an edited colour outside every palette is rarest); a tie is drawn once at laying; (b) a 50/50 draw at laying, no order; (c) the rarer palette shows. Recommendation: (a): a rare colour can skip a generation and come back, and a breeder can plan from the Sequencer. Until answered: (a).
+- **D32:** Q1. Does picking a named variant cost edit slots or add risk? Options: (a) it counts as one skin-set pick under F1.5's rule for a skin pick, and its traits are neither edits nor risk; (b) each set trait counts as one edit for the drive's edit slots and for `GenomeRisk`; (c) one edit in total. Recommendation: (a): a named variant is a curated choice gated at 100 % DNA, and charging its traits would make it cost more than setting the same values by hand. Until answered: (a).
 
 Left for the task plans (none needs a lead decision):
 - Unset species values: `view_cone_degrees`, `follow_range` and the new `hearing` value (D10). Until set: no angle penalty, sight range from the follow-range attribute, hearing 1.0.
@@ -46,9 +72,11 @@ Left for the task plans (none needs a lead decision):
 - D17 and D21 read hit parts and mouth points that F2.1 part B and F2.3 have not built yet; D18's head turn shows on screen only once the F2.3 head-look layer exists. Until then each works as server state.
 - D22's eyelid and mark layers must stay out of the baked skin key and draw as overlay passes on both render paths; this changes the layer-baking design of 2026-10-08.
 - The built `DinoGroup.add` hands the lead to an outranking joiner at once, against the F2.5 rule that only contests change the leader; D20 relies on the rule, so the code needs its own fix in F2.5.
+- The built `HerdNeeds.mayLeaveForNeeds` covers travelling followers only; the plan's rule also covers the leader. D18 uses the shared test, so the code needs its own fix in F2.5.
+- The built hand-feed heal in `Dinosaur.mobInteract` (full food value, no wait, any player) is replaced by D26's rule when F2.6 is built.
 
 ### D1. Keeper memory: what one animal feels about one player, and about the packs that hurt it
-Package: F2.6 (with the F2.5 group, the F2.0 `StartleWatch` in `DinoOneShots` and D10's pure sight queries `visual(o, t)` and `sees(o, t)`; D1's calls to them never start a detection roll and never write a Debug Stick line; "noticed this episode" reads the awareness roll's result). Replaces the BL F2.6 "Reputation" bullet and the `PLAYER_REPUTATION` memory with a row per player. Decided (lead, 2026-12-08):
+Package: F2.6 (with the F2.5 group, the F2.0 `StartleWatch` in `DinoOneShots` and D10's pure sight queries `visual(o, t)` and `sees(o, t)`; D1's calls to them never start a detection roll and never write a Debug Stick line; "noticed this episode" reads the awareness roll's result). Serves also: D19 (place impacts ride part E), D23 part A (a part M display makes its target give way), D26 parts B and D (thrown meal, defender credit through `awardTrust`). Replaces the BL F2.6 "Reputation" bullet and the `PLAYER_REPUTATION` memory with a row per player. Decided (lead, 2026-12-08):
 - P1: fear and familiarity per player beside trust; fear fades while the player is away; fear does not slow trust. Adds to D163, D286, D495.
 - P1a: harm costs trust: −20 for a hit by that player, −5 for breaking its feeder or eaten tree in its space. Changes D286, D498.
 - P1b: the warning and flee line follows the player, 0.5 to 1.5 × personal space, both ways. Changes D165, D218, D287, D492. D102 (aggressive mood) and the stress limit on owner safety stay as named branches.
@@ -76,12 +104,13 @@ Still open: none.
 | `familiarity` | int 0..100, never falls | row |
 | `lastSeen` | long, last tick `sees(animal, player)` was true; `NEVER` (Long.MIN_VALUE) until the first | row |
 | `careLockUntil` | long game time; 0 = none. Set on a hit by this player (N24) | row (saved) |
+| `feedCooldownUntil` | long game time; 0 = none. The D286 animal-wide feed wait (`taming.feed_cooldown_ticks` 2,400), one clock for the hand feed (D6 steps 5, 6), the feeder credit (D495) and the thrown meal (D26 part B) | saved on the animal (NBT `FeedCooldownUntil`) |
 | `peoplePrior`, `priorAnchor` | float −20..0, long | saved on the animal |
 | `ThreatBook` | ≤ 8 rows: key (GROUP id + type + ≤ 4 attacker UUIDs, or TYPE), `fearBase`, `fearAnchor`, `lastSeen` | saved on the animal (NBT `ThreatBook`) |
 | `speciesPrior` | ≤ 8 entries: entity type → (prior float −20..0, anchor long) | saved on the animal (in `ThreatBook`) |
 | `warningCooldownUntil` | long game time; the existing F2.6 warning cooldown, one per animal, shared by the player warning and part M | saved on the animal |
-| witness queue | per level FIFO of incidents: victim group, impacts (attacker id, UUID, key, victim id, victim's parents, sev), candidates; plus an entity id → pending-incident count map for every attacker and victim in the queue | server, not saved |
-Every write clamps. Formulas sit in a pure `KeeperRules` class. "Optional row" = trust 0 and not the owner.
+| witness queue | per level FIFO of incidents: victim group, candidates, impacts; an impact = (impact id, dimension, hitTime, victim id, UUID, parents and pos at the hit, sev, lethal flag, attacker id, UUID and key or NONE, `fearable`, `placeEligible`), plus a snapshot (eye position, box width and height, in water) per party that left the level; plus an entity id → pending-incident count map for every attacker and victim in the queue | server, not saved |
+Every write clamps. Formulas sit in a pure `KeeperRules` class. "Optional row" = trust 0, not the owner and not care-locked (`careLockUntil <= now`).
 
 **Update.**
 ```
@@ -95,7 +124,7 @@ A. Presence. F2.6 player sight sensor, every 20 ticks, first due phased by entit
    sighting(row) for each player with `sees(animal, player)`: if lastSeen != NEVER and now - lastSeen > 40:
      fearBase = fearNow (read with the old lastSeen), fearAnchor = now; then lastSeen = now.
 B. awardTrust(p, amount): if now < row(p).careLockUntil → gain 0 (N24; every path: hand feed, presence,
-   feeder credit, any gesture that pays trust; D6 reads the field); else if stress >= 20 → record
+   feeder credit, thrown meal, defender credit, any gesture that pays trust; D6 reads the field); else if stress >= 20 → record
    STALLED_STRESS, gain 0 (D163, all three paths); else
    trustCenti = min(cap*100, trustNow + 100*amount). If the animal is wild and this gain takes p from below
    the threshold to it, the animal tames to p and D493 "first tamed" is granted to p (the only place).
@@ -104,40 +133,50 @@ C. Reads (pure). fearNow = fearBase * fear_kept_per_day ^ (max(0, now - max(fear
    a write stores it and advances trustStamp by the consumed days.
 D. Player events (server, in arrival order). Every fear change first re-anchors fear.
    accepted hand-feed (one result from the D6 resolver: player, food class): awardTrust(p, taming.feed_trust
-     × class factor); fear -= feed_fear_relief; familiarity += feed_familiarity. Nothing else awards it.
-   feeder meal (D495, animal-wide cooldown; the caller gives the filler: the feeder's last hand-filler for a bite
-     at the feeder, the filler saved on a D21 piece when that piece is eaten): awardTrust(filler, taming.feeder_trust)
+     × class factor); fear -= feed_fear_relief; familiarity += feed_familiarity. Only this event and the
+     thrown meal award the feed trust. (D6 checked and started feedCooldownUntil.)
+   thrown meal (D26 part B, after its gates; it starts feedCooldownUntil): awardTrust(p, taming.feed_trust ×
+     thrown_share × class factor). No fear relief, no familiarity.
+   defender credit (D26 part D, once per episode and keeper): awardTrust(K, taming.defend_trust).
+   feeder meal (D495), called once per eat: at a bite at a feeder, or at eat() of a D21 piece of origin FEEDER.
+     filler = the feeder's last hand-filler, or the filler saved on the piece. No filler (a hopper fill cleared
+     it) → nothing, clock unchanged. Else if now >= feedCooldownUntil: feedCooldownUntil = now +
+     feed_cooldown_ticks, then awardTrust(filler, taming.feeder_trust) (the lock and stress gates may make it 0).
+     Else nothing.
    hurt by p (direct or projectile owner), once per hurt event with its final outcome:
      sev = min(1, dmg / (0.25 * maxHealth)), 1 if killed; fear += hit_fear(sev) = 20 + 60*sev;
      familiarity += hit_familiarity; trust -= hit_trust_loss; careLockUntil = max(careLockUntil,
      now + care_lock_ticks) (N24; the row is made if new); record the impact (part E)
    p breaks its feeder or eaten tree in its space: fear += break_fear; trust -= break_trust_loss
    p breaks its nest block or own egg: fear += nest_break_fear (D498 stress step and parent attack unchanged)
-E. Witnesses (players and part J alike). Each hurt by an attacker on a member of a group, or on a young
-   animal with parents, records one impact. At the end of the tick, one incident per victim group: the
-   impacts, and the candidates (members plus the victims' parents, each once).
-   A hurt with no attacker (a fence shock, a fall) records a place impact for D19 part A: attacker NONE, no fear
-   award, the pending-count map holds the victim only. It is urgent when the victim dies, is flushed when the
-   victim leaves the level, and its sight tests share the same per-tick budget.
-   The queue runs at witness.checks_per_tick sight tests per level per tick, oldest incident first,
-   starting in the hit tick itself, resumable; a busy tick only delays awards.
-   A killing blow is never lost:
-   - Urgent incident: a hit that kills the victim (`die()` ran), or whose attacker dies or is removed in
-     the same tick, is tested in full in the hit tick, ahead of the queue and outside the budget. Bound:
-     one victim group, at most G candidates (group_max plus the victims' parents), two `sees()` per
-     candidate and impact.
-   - Flush: when an entity with a pending count > 0 dies (`die()`) or is about to leave the level
+E. Witnesses (players and part J alike). Each hurt of a member of a group, or of a young animal with parents,
+   records one impact (State), with fearable = an attacker that part D or J records, and placeEligible = D19
+   part A's rule (damage type not in `projectnublar:no_danger_place`, no recent place impact of the victim
+   within merge_radius and witness_gap_ticks). A hurt with neither records nothing; a hurt with no attacker
+   (a fence shock, a fall) is a place impact with attacker NONE. At the end of the tick, one incident per
+   victim group: the impacts, and the candidates (members plus the victims' parents, each once).
+   The queue runs at witness.checks_per_tick `sees()` calls per level per tick, oldest incident first,
+   starting in the hit tick itself, resumable; every sight test of every incident counts against it, so a
+   busy tick only delays awards.
+   No party is lost, a killing blow included:
+   - Snapshot: when an entity with a pending count > 0 dies (`die()`) or is about to leave the level
      (despawn, discard, unload: NeoForge `EntityLeaveLevelEvent`, Fabric `ServerEntityEvents.ENTITY_UNLOAD`,
-     both fired while it is still in the level), every pending test of its incidents runs at once, in
-     that call, outside the budget. An impact not yet built into an incident is built and tested then.
-   - Gone: an incident whose attacker or victim is no longer in the level when its turn comes awards
-     nothing and is dropped, with no error; a gone candidate is skipped. Death and despawn always flush
-     first, so this happens only through a chunk unload, where the other party or the candidates may
-     leave the level before the flushed entity.
-   For candidate W, per attacker key, impacts in falling sev, skipping impacts where W is the victim:
-     W saw it if sees(W, attacker) AND sees(W, victim) at the tick the test runs (D10; its ray goes through
-     the vanilla per-tick sight cache; sound and thermal notice do not count). The first seen impact
-     gives the award. A test that runs after the hit tick reads the entities where they are then.
+     both fired while it is still in the level), each of its pending incidents stores its snapshot, its
+     count entry goes, and those incidents move to the head of the queue (urgent). An impact not yet built
+     into an incident is built then. A test reads the snapshot for a party that left and the live entity for
+     the others (D10 part 1 takes a snapshot target). With an empty queue an urgent incident resolves in the
+     hit tick.
+   - A candidate no longer in the level is skipped. Nothing else drops an incident.
+   For candidate W, skipping impacts where W is the victim; each impact resolves on its own:
+   - Fear (fearable impacts): per attacker key, impacts in falling sev; W saw it if sees(W, attacker, WITNESS)
+     AND sees(W, victim, WITNESS) at the tick the test runs (D10, with its see-through exemption for both rays;
+     sound and thermal notice do not count). The first seen
+     impact of a key gives the award; that key's other impacts are not tested again for fear.
+   - Place (placeEligible impacts, D19 part A): saw = sees(W, victim, WITNESS), whatever the attacker's presence or
+     visibility; once per (W, impact id). A lethal impact tests no candidate of the victim's group: D19's
+     mate-death pass marks them; only the victim's parents outside its group are tested.
+   Where one pair is tested twice in a tick, the D10 sight cache answers the second. A test that runs after
+   the hit tick reads the live entities where they are then.
    Award, once per (W, attacker key) per incident: fear += round(witness_share × hit_fear(sev)) ×
      (W is a parent of that victim ? 2 : 1); cause WITNESS or WITNESS_YOUNG. No alarm (the hurt writes the
      F2.5 panic timer, D63). No attack: fear only moves the line of part G.
@@ -168,7 +207,8 @@ I. Keeping players. Rows with trust > 0 and the owner row sit outside the cap (D
    reaches trust 0 after ceil(trust / trust_decay_per_day) days away). Optional rows: at most max_rows.
    Once per 24,000 ticks per animal (phased by id), after each insert and on load: drop optional rows with
    away >= away_days and familiarity < keep_familiarity; over the cap evict lowest familiarity, then oldest
-   lastSeen, then UUID. The cap runs after the write; a lower cap trims only optional rows.
+   lastSeen, then UUID. The cap runs after the write; a lower cap trims only optional rows. A care-locked row
+   (a hitter at trust 0) is not optional until its lock ends, on insert, on load and after a cap change alike.
 J. Non-player attackers (ThreatBook). A row is made only by harm: hurt by an animal (a Nublar dinosaur or a
    vanilla Animal) or a hostile mob (Enemy), direct or projectile owner, any group included, or a part E
    award for such an attacker. Key: the attacker's F2.5 group id (with its type and up to 4 attacker UUIDs)
@@ -196,6 +236,7 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
    and inside part G's r. Then: face e; if now >= warningCooldownUntil and the species has a Done display
    clip (table below): play it once, facing e; warningCooldownUntil = now + the species warning cooldown
    (D102 halves it in the aggressive mood, as for players). No Done clip: face only.
+   A played display is aimed at e: e gives way (D23 part A, N37). Face only aims nothing.
    Never: ATTACK_TARGET, a fight record (D524), a bluff (D528, which runs only inside a fight), a herd
    alarm, a stress step. A fight starts only by the existing rules (it or its young is hurt, a guarded nest,
    a hunt); D102's "attack after a warning" stays for players only. The clip runs to its end unless a higher
@@ -225,7 +266,8 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
 | Hit severity | dmg ÷ (0.25 × max health), cap 1 | 0..1 | A sword hit on a raptor is severe | TouchSense.java:10-16 |
 | Hit fear, familiarity | 20 + 60 × sev, 5 | fear, points | One hard hit is remembered | Nublar's own (the mod learns 0.5 of a blow, `acts.blow.learned`) |
 | Witness fear | 0.25 × hit fear (5..20); × 2 for a parent of the victim | fear | Mates remember who hurt one of them | 0.25: `acts.witness.learned`; applied to the victim's hit fear and × 2: Nublar's own (P2). The mod sets RIVAL or ATTACKS at min(1, max(same-type intensity, 0.4 + dmg ÷ max health)) for an identified attacker and victim (Bend.java:148-150; Knowledge.java:1024-1052) |
-| Witness sight tests | 512 | per level per tick | Delays a witness; killing blows and flushes run outside it; only a chunk unload drops one | Nublar's own |
+| Witness sight tests | 512 | `sees()` calls per level per tick, all incidents | Delays a witness; a party that left is tested from its snapshot, so none is lost | Nublar's own |
+| Feed wait | 2,400 | ticks, one clock per animal | A credited feeder, thrown or hand meal blocks the next credit and the next hand feed | D286, D495 (`taming.feed_cooldown_ticks`, BL F2.6 config) |
 | Break fear | 10 (feeder, tree), 30 (nest, egg) | fear | Wrecking its things is remembered | Nublar's own |
 | Fear kept per day away | 0.85 | factor | Fear 80 is 58 after 2 days away | `memory.feeling_kept_per_day` (SocialBook.java:170-181) |
 | Away days, keep familiarity, optional player rows | 2, 20, 32 | days, points, rows | A passer-by is forgotten | `memory.away_days`, `kept_line` 0.2, `recent_rows` (SocialBook.java:541-581) |
@@ -236,7 +278,7 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
 | Threat rows, effect | 8, 1.0 | rows, 0..1 | Reaction distance × 1.0..1.5 toward a remembered key | P27 |
 | Species prior per drop, cap, divisor, wear, entries | −5, ≤ 20, 3, 0.85/day, 8 | fear, entries | A stranger pack of a species that hurt it is met up to 1.1 × farther | P27 (cap as P4); divisor `social.kind_acquaintances` 3; rest Nublar's own |
 
-**Data and config keys.** No species key (reads `personal_space_radius`, `flee_or_stand`, `follow_range`, `stress_threshold`). TOML, server; out-of-range values clamp:
+**Data and config keys.** No species key (reads `personal_space_radius`, `flee_or_stand`, `follow_range`, `stress_threshold`). Reads the planned `taming.feed_cooldown_ticks`, `.feed_trust`, `.feeder_trust` and D26's `.thrown_share`, `.defend_trust`. TOML, server; out-of-range values clamp:
 | Name | Type | Range | Default |
 | --- | --- | --- | --- |
 | `keeper_memory.max_rows`, `.away_days`, `.keep_familiarity` | int, double, int | 4..128, 0.5..30, 0..100 | 32, 2, 20 |
@@ -255,13 +297,16 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
 **Tests.** Each asserts the change happened before any bound.
 - Unit `KeeperRules`: fear 80, two reads at day 2 → both 58; 2 days unseen, then two sightings 20 ticks apart → 58 after each, for a player row and a threat row; a row never seen anchors on fearAnchor; trust 50 read at day 3 → 20; presence 1,199 ticks → no gain, 1,200 → +1; a 60-tick gap adds 0; prior −10 at day 0 with a −5 drop at day 1 → −13.5, at day 2 → −11.475; a save with prior −50 or a config cap of 50 → a stranger starts at 20.
 - Unit `KeeperBook`: cap 4 with 5 keepers of trust > 0 → all 5 kept; a save with the owner last reloads with the owner and ≤ 32 optional rows; a new row that gains trust in its first write is not evicted.
-- GameTest: a calm keeper behind a wall within 16 blocks gains +1 trust per 1,200 ticks and lastSeen does not change; at stress 25 trust stays and familiarity rises; a stressed animal eats from its keeper's feeder → trust unchanged, calm → +2.
+- Unit `KeeperBook`, lock under cap pressure: cap 8, eight optional rows of familiarity 30; player P (trust 10, familiarity 0) hits at T → trust 0, row kept; four new optional rows inserted at T + 50, a save and reload at T + 60 and a config cap of 8 → 4 at T + 70 each keep P's row with careLockUntil T + 100; P's feed at T + 99 → gain 0; at T + 100 → +10 (the row may go after T + 100; a new row has no lock).
+- GameTest: a calm keeper behind a wall within 16 blocks gains +1 trust per 1,200 ticks and lastSeen does not change; at stress 25 trust stays and familiarity rises; a stressed animal eats from its keeper's feeder → trust unchanged, calm (feedCooldownUntil reset) → +2.
+- GameTest, one feed clock (feeder hand-filled by P, then Q; stress 0): a raptor bites at the feeder at T → P +2, feedCooldownUntil T + 2,400; it eats a carried FEEDER piece with filler Q at T + 100 → Q +0; P's hand feed at T + 200 → TOO_RECENT, item kept; at T + 2,400 → accepted, +10 or its class. A hopper-filled feeder (no filler) eaten at T' → nobody gains, feedCooldownUntil unchanged, a hand feed at T' + 1 accepted.
 - GameTest: a treat hand-feed → trust +20 exactly once; with `taming.feed_trust` 8 → +16; two uses in one tick → one feed; two players inside 2,400 ticks → only the first gains.
 - GameTest: tamability −50 % → trust passes 100 and tames at its threshold; D493 granted once, to that player.
 - GameTest: a hit costs the player 20 trust; a feeder break 5; each once.
 - GameTest, N24 (stress held at 0 by the fixture, feed cooldown reset per case, three animals): hit at tick T then an accepted hand-feed in tick T → it eats, trust gain 0, fear relief and familiarity still apply; feed at T + 99 → gain 0; feed at T + 100 → +10. Presence minute and feeder meal completing at T + 50 → 0; a second hit at T + 60 moves the end to T + 160. Another player's feed at T → +10. Save and reload at T + 50 → still locked to T + 100.
 - GameTest: Gallimimus herd of 6, one hit: 3 members that see attacker and victim gain 0.25 × the victim's hit fear; one behind a wall, one asleep, and one that sees the attacker but not the victim behind a wall gain 0.
 - GameTest: one tick, five hits on five members at separate places: a member that saw only the fifth hit is credited for it; a struck member credited for another member's hit it saw, never its own; a parent of a hit young gets × 2, a non-parent that saw the same hit × 1.
+- GameTest, impacts with D19 (herd of 6): one raptor bites mates at two spots 10 blocks apart in one tick → a witness of both gets two places and one fear award; a bite whose damage type a test pack adds to `projectnublar:no_danger_place` → fear, no place; two fence shocks (no attacker) at two spots → two places, no fear row; the biting raptor discarded before the queue reaches its incident → the places and the fear arrive from its snapshot.
 - GameTest: a Triceratops witness of a hard hit (fear 20) warns the attacker at 8.5 blocks (inside 8.8) and cancels at 8.9; a keeper with known 60 and fear 0 walks to 4 blocks unwarned; a sneaking stranger with food is not warned (D287); the owner at stress above the threshold is warned; in the aggressive mood a standing animal warns the feared player outside its scaled radius (D102).
 - GameTest, P3: a player in view enters 6 blocks → no startle; the tick after the player leaves sight (episode live) → startle at trust 40 %, none at 41 %; never noticed → startle at 70 %, none at 71 % (checked without the placeholder Gallimimus `startled` clip: herd alarm and flight).
 - GameTest: a stranger with familiarity 10 and trust 0 is gone after the 2-day sweep; familiarity 30 is kept with fear × 0.72.
@@ -269,15 +314,15 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
 - GameTest, ambush: the same ambush with pack A (remembered), pack B and effect 0: the waiting pack A ambusher seen at 14 blocks → the prey flees before the spring; pack B and effect 0 → the spring at 6 and a predator startle.
 - GameTest, part K: a raptor seen at 10 that walks to 4 → one approach startle; a raptor first revealed at 4 from behind a wall → one surprise startle, with an empty ThreatBook; a remembered Triceratops attacker revealed at 4 → no startle; a pig revealed at 4 → none.
 - GameTest, standing route: a Triceratops hurt by a zombie (TYPE row; zombies have no group) faces a zombie between its base and grown radius and stops facing it outside; a skeleton (no row) at that distance → no reaction; effect 0 → no reaction beyond the base radius.
-- GameTest, part M: a Triceratops bitten by pack A sees an A member inside r → `roar` once, facing it, warningCooldownUntil set; no ATTACK_TARGET, no fight record, no bluff, no herd alarm through the clip and 200 ticks after; a second display only after the cooldown; a player warning just played → no display until it ends; aggressive mood → cooldown halved, still no attack; pack A bites it → the existing fight starts. A Velociraptor with the same row faces, no clip. A pack C raptor read only through the species prior → no display. A sleeping or downed Triceratops → nothing.
+- GameTest, part M: a Triceratops bitten by pack A sees an A member inside r → `roar` once, facing it, warningCooldownUntil set; no ATTACK_TARGET, no fight record, no bluff, no herd alarm through the clip and 200 ticks after; a second display only after the cooldown; a player warning just played → no display until it ends; aggressive mood → cooldown halved, still no attack; pack A bites it → the existing fight starts. The A member at whom the `roar` played gets D23's GIVE_WAY. A Velociraptor with the same row faces, no clip, and its target gets no GIVE_WAY. A pack C raptor read only through the species prior → no display. A sleeping or downed Triceratops → nothing.
 - GameTest: nine attacker keys → 8 rows, oldest out; an iron golem's hit makes no row.
 - Unit `KeeperRules`, part L: a pack row of fear 60 leaves → raptor prior −5 (capped per drop); five such drops → −20, never lower; −10 at day 0 with a −5 drop at day 1 → −13.5, at day 2 → −11.475; a save with −50 or a config cap of 50 → −20 on load.
 - GameTest, part L: after pack A's row leaves, a stalking raptor of uninvolved pack C at 12.2 blocks → flight (line 12 × 1.025 = 12.3 with prior −5); at 12.4 → none; a zombie at that distance → no change; a new row for pack C starts at fear 5 before its hit; effect 0 → no flight.
 - GameTest: `/projectnublar debug roundtrip` keeps KeeperBook and ThreatBook (D391).
-- GameTest: a one-hit kill of a Gallimimus in front of its herd of 12, with the queue pre-filled beyond 512 tests: in that tick every member with `sees()` of attacker and victim has its witness fear, the others none. A hard hit queued behind a full queue, then a fatal second hit on the same victim 10 ticks later: the first incident's awards arrive in the second hit's tick, once each. A chunk unload with a queued incident: no award, no error, the queue and the count map empty.
-- GameTest, cost: a herd of 100 Gallimimus (`group_max` raised for the test); in one tick a player, a raptor pack and a zombie hit 30 members: the test computes the expected awards from the fixture geometry; assert those awards > 0 and exact, each (witness, key) once, then that the queue drains within ceil(tests / 512) ticks, ≤ 32 optional player rows and ≤ 8 threat rows per animal, 0 KeeperBook payloads. Timing measured apart (JFR).
+- GameTest: a one-hit kill of a Gallimimus in front of its herd of 12, with the queue pre-filled beyond 512 tests: the incident goes to the head of the queue; every member with `sees()` of attacker and the victim's snapshot has its witness fear by the next tick, the others none; no tick runs more than 512 `sees()` calls. A hard hit queued behind a full queue, then a fatal second hit on the same victim 10 ticks later: the first incident moves to the head and its awards arrive once each. A chunk unload that takes the herd and a queued incident: no award, no error, the queue and the count map empty; only the attacker unloaded, the herd loaded → the awards arrive from its snapshot.
+- GameTest, cost: a herd of 100 Gallimimus (`group_max` raised for the test); in one tick a player, a raptor pack and a zombie hit 30 members: the test computes the expected awards from the fixture geometry; assert those awards > 0 and exact, each (witness, key) once, then that the queue drains within ceil(tests / 512) ticks, ≤ 32 optional player rows and ≤ 8 threat rows per animal, 0 KeeperBook payloads. Then an explosion kills 30 members in one tick: every expected award arrives once, no tick runs more than 512 `sees()` calls (counted), no place test for a group member of a lethal impact; worst tick and drain ticks reported. Timing measured apart (JFR).
 
-**Cost.** Rows are per player, per attacking group or per attacker type, never per individual of a group or per herd mate. Averages over a full sensor period for the 5-player fixture, phased by entity id (ids sharing a phase bunch into one tick): 100 animals hold ≤ 500 trust or optional player rows and ≤ 800 threat rows and ≤ 800 species-prior entries (≈ 110 KB heap); 25 player-row updates per tick; threat lookups ≤ 8 per listed entity per scan, only for entities a sensor already found, none for an empty book. Witness work per incident: candidates C × (distinct attackers + impacts scanned) `sees()` calls (at most one ray per new pair per tick, through the vanilla sight cache); awards ≤ C × distinct keys. Worst case, a whole herd of 100 hit in one tick: about 2 × 100 × 100 = 20,000 tests, spread at 512 per tick over 40 ticks; awards arrive late, none lost except through a chunk unload. Unbudgeted work: an urgent incident or a flush costs at most 2 × G `sees()` per impact in its group (G = 100 for the test herd: 198 calls for a one-hit kill, one tick); the worst unbudgeted tick is a sweep or explosion that kills k members of one herd, ≤ 2 × G × k calls, rays capped at one per (candidate, entity) pair by the sight cache, so ≤ G × (k + attackers) rays. Part M: no new scan; it reads part G's result for entities a sensor already lists, and starts at most one clip per animal per warning cooldown (10 to 20 s proposed, FS F2.6; at least 5 s when halved). N24: one long compare per trust award. No new packets (the clip uses the existing animation sync).
+**Cost.** Rows are per player, per attacking group or per attacker type, never per individual of a group or per herd mate. Averages over a full sensor period for the 5-player fixture, phased by entity id (ids sharing a phase bunch into one tick): 100 animals hold ≤ 500 trust or optional player rows and ≤ 800 threat rows and ≤ 800 species-prior entries (≈ 110 KB heap); 25 player-row updates per tick; threat lookups ≤ 8 per listed entity per scan, only for entities a sensor already found, none for an empty book. Witness work per incident: candidates C × (distinct attackers + impacts scanned) `sees()` calls (at most one ray per new pair per tick, through the vanilla sight cache); awards ≤ C × distinct keys. Worst case, a whole herd of 100 hit in one tick: about 2 × 100 × 100 = 20,000 tests, spread at 512 per tick over 40 ticks; awards arrive late, none lost (a party that left is read from its snapshot). No sight test runs outside the budget: a death or removal costs one snapshot per pending incident of that entity (a few doubles) and a move to the head of the queue, so the worst tick is 512 `sees()` calls whatever k members die at once. A lethal impact adds no place tests for its group (D19's mate-death pass marks them). Part M: no new scan; it reads part G's result for entities a sensor already lists, and starts at most one clip per animal per warning cooldown (10 to 20 s proposed, FS F2.6; at least 5 s when halved). N24: one long compare per trust award. No new packets (the clip uses the existing animation sync).
 
 **Do not copy.**
 - The mod's witness has no cone or sleep check and a kill uses another ray (Perception.java:130-137, FaunaWorldEvents.java:186-191): here a witness needs `sees()` of both attacker and victim.
@@ -285,11 +330,11 @@ M. Display at a remembered attacker (P27). A step inside the D63 standing reacti
 - The mod's per-kind sum has no decay (SocialBook.java:58-115): here the species prior is adverse-only, capped at 20 and worn 0.85 per day.
 
 ### D2. Flee and stand as a group: no-way-out test, shared flee heading, herd defence
-Package: F2.6 (Flee or stand, Lost sight and fleeing), F2.5 part A (herd steering) and part B (Calls and alarms). Serves or changes: D523 (gives "an animal with no flee path" its test; BL F2.6 "These never retreat" bullet); D13, D63, D485, D488 (served, unchanged); D40 (served: its reachable-area record keeps 8 extreme cells); D218 (changed for the adult Gallimimus, P9); PFC section 7 question 3 and PFC section 5 "Coordinated flight" (settled, P8).
+Package: F2.6 (Flee or stand, Lost sight and fleeing), F2.5 part A (herd steering) and part B (Calls and alarms). Serves or changes: D523 (gives "an animal with no flee path" its test; BL F2.6 "These never retreat" bullet); D13, D63, D485, D488 (served, unchanged); D40 (served: its reachable-area record keeps its boundary cells); D25 (its solo fill gives a lone animal its area); D23 (its SPACE_ACT entries into AVOID are never flights); D218 (changed for the adult Gallimimus, P9); PFC section 7 question 3 and PFC section 5 "Coordinated flight" (settled, P8).
 Decided (lead, 2026-12-08):
 - P8: a fleeing herd runs on one shared heading from the start; each animal's own escape is the fallback when its shared path is blocked. Settles PFC question 3. The front, rear, blocked-route and leader-lost scenes still run and must pass. `ai.flee.herd_heading` stays as a switch, on by default.
 - P9: after 3 failed escape paths in a row, a cornered adult Gallimimus may kick or bite a threat inside reaction range, behind the existing target switches (D488, owner safety). Young of every species never do. Changes D218 for the adult Gallimimus only. "In a row" has no time window: only an escape, a new threat or the end of that flight resets it.
-- N11: an animal in a closed pen first runs to the farthest point it can reach from the threat; only after that does a failed escape count. Adds to P9 and to the D523 count. No new fill: the point comes from the D40 reachable area.
+- N11: an animal in a closed pen first runs to the farthest point it can reach from the threat; only after that does a failed escape count. Adds to P9 and to the D523 count. Any cornered animal, a lone one included: the point comes from its group's D40 reachable area, or from D25's solo fill for an animal with no group area (no fill of D2's own).
 - The D523 failed-escape test (I1) is unchanged.
 
 **In game.** A surprised Gallimimus herd runs as one body. It turns along a fence that blocks its line. An animal whose line would pass the threat breaks off on its own escape. An adult Gallimimus trapped in a small pen first runs to the far side from the threat; there it fails three escapes, then kicks the threat that comes inside its reaction range (`attack1`/`attack2` "Cornered defence", Art Done). A young one keeps trying to flee. A raptor that retreats from a T. rex into a dead end turns and fights on, and retreats when a way opens.
@@ -300,8 +345,8 @@ Decided (lead, 2026-12-08):
 | Field | Type and range | Lives where |
 | --- | --- | --- |
 | `FLEE_FAILS` | record (threat UUID, episode id, count 0..K, firstFail long game time) | server memory. D523: expiry `fail_window_ticks` after firstFail. P9: no timer; cleared with that threat's AVOID episode |
-| far point | (cell BlockPos, area version int, done boolean) | field on the flee behaviour, not saved; reset with the episode |
-| `DinoGroup` reachable area (D40) | adds `extremes`: 8 BlockPos and `closed` (the fill ended before its cap) | group field, filled in the existing D40 pass |
+| far point | (cell BlockPos, area version int, tries 0..far_point_tries, path request or none, done boolean) | field on the flee behaviour, not saved; reset with the episode |
+| reachable area (D40 group fill, or D25 `soloRoom`) | adds `boundary`: packed cells of the fill with an unfilled 4-neighbour (≤ 6,000), and `closed` (the fill ended before its cap); plus a ranking cache (area version, threat cell) → boundary order | group field (or the lone animal's field), filled in the existing fill pass; not saved, refilled after a reload |
 | `DEFENDING` | unit | server memory, set and cleared by part 2b; AVOID does not run while it is present |
 | `CORNERED` | record (opponent UUID, fight episode id, retestDue long game time) | server memory, expiry `cornered_hold_ticks`; held past expiry while a retest is DELAYED |
 | retreat candidate | path + (opponent UUID, fight episode id) | field on the fight behaviour, not saved; dropped on any opponent or activity change |
@@ -328,15 +373,25 @@ on ESCAPED: clear FLEE_FAILS
 // A SHARED-mode failure is never FAILED here: the member switches to OWN with zero strikes.
 
 // 1b. Far point (N11). Before the first counted attempt of an episode (both counting paths), once:
-if the group's D40 area is missing or not closed, or o is not in it: far point done (no step)
-F = the extreme cell with the largest horizontal distance from the threat; tie: the one nearest o
-if dist(F, threat) < dist(o, threat) + min_gain_blocks: done                // already as far as it gets
-else one path to F (path budget; DELAYED retries next tick) and walk. Done when: o is within
-     far_point_arrive_blocks of F; the walk ends stuck after its last ladder rung; there is no path; or the
-     D40 area version changes (then F is chosen once more from the new area, still the same step).
-// The far-point walk is never ESCAPED or FAILED: FLEE_FAILS is untouched until it is done.
-// D40 pass (existing fill, no new cells): for each filled cell keep the max of x, −x, z, −z, x+z, x−z,
-// −x+z, −x−z: 8 compares per cell.
+area = the group's D40 area if o is a member standing in it; else o's D25 soloRoom (lone animal, or a member
+       outside its group's area). No current result: one fill request (D40 runner, coalesced; DELAYED while
+       it runs). Not closed (open land), or o not in it: far point done (no step).
+cands = area.boundary ranked by squared horizontal distance from the threat's cell, high first; tie: nearer
+       o. Cached by (area version, threat cell), shared by every animal that reads that area.
+next:  F = the first untried cand with dist²(F, threat) > dist²(o, threat); none: done. Target T = F moved
+       horizontally toward o by o's half width w/2 (the body's edge, not its centre, at the boundary).
+       o within far_point_arrive_blocks of T: done                         // already as far as it gets
+       BodyFit.reachY at T for o's own box == NaN (the group fill does not prove o fits): skip F, next, no
+       path; at most far_point_fit_tests such tests per episode, then done.
+       tries == far_point_tries: done. Else tries += 1; one path to T (path budget, D19 part C retry; DELAYED
+       keeps this request and T and runs next tick, never a new pick or try). NO_PATH, or PARTIAL ending more
+       than far_point_arrive_blocks from T: next.
+       Walk. Done when o is within far_point_arrive_blocks of T, or the walk ends stuck after its last ladder
+       rung. A new area version mid-walk: next, from the new area's ranking (same counts).
+// The far-point walk is never ESCAPED or FAILED: FLEE_FAILS is untouched until it is done; the escape gain
+// (min_gain_blocks) applies only to the counted attempts after it.
+// Fill pass (existing fill, no new cells): a filled cell with a 4-neighbour outside the fill joins boundary
+// (4 reads of the fill's own set per cell). The farthest cell from an outside point is always a boundary cell.
 
 // 2a. Cornered fighter (D523). FIGHT activity, conditions read on change.
 on CORNERED set: ATTACK_TARGET = opponent if it is still a valid target under the existing rules
@@ -363,7 +418,8 @@ retest at retestDue (absolute game time, phase by entity id): one flee search as
 // 3. Shared heading H (default; ai.flee.herd_heading). GroupManager.
 // The herd alarm (BL F2.5) only writes the members' avoid memories; the flight starts at AVOID entry, so an
 // alarm that lands before any member is in AVOID loses nothing.
-on member m entering AVOID from source s, or an alarm refresh from s:
+on member m entering AVOID with an AVOID_TARGET from source s, or an alarm refresh from s:
+  // D23's SPACE_ACT entries into AVOID are never flights: no FLEE_MODE, no FLEE_FAILS, no D523 count.
   if the group's flight has source s: until = now + 200; m joins (FLEE_MODE = SHARED); return
   if this is an alarm refresh: return                                     // nobody in AVOID yet
   v = m.pos - s.pos; if |v| == 0: return                                  // m flees by own rule
@@ -388,7 +444,7 @@ member in OWN (fallback, or switch off): the BL individual flee; part 1 counts a
 | Value | Start | Unit | What it changes in play | Measured from |
 | --- | --- | --- | --- | --- |
 | fail_count K | 3 | failed attempts in a row | Tries before a retreating fighter fights on, or an adult Gallimimus defends (P9) | Nublar's own (lead P9: 3); FAUNA adds 0.2 stuck pressure per failed route against a 0.5 line and decays it ×0.97 per think (`F/core/FaunaMind.java:1413-1420`, `F/drive/SurvivalTuning.java:39`) |
-| extremes; far_point_arrive_blocks | 8 cells; 2 | cells; blocks | Where a penned animal runs first; when it has arrived | Nublar's own. FAUNA scans every cell of its own pocket fill and scores distance from the threat plus distance from the animal (`F/move/Pocket.java:147-165`, `F/core/Verbs.java:119-122`) |
+| far point: boundary cells by squared distance from the threat; far_point_arrive_blocks; far_point_tries; far_point_fit_tests | 2; 3; 16 | blocks; paths per episode; reach tests per episode | Where a penned animal runs first; when it has arrived; how many farther cells it tries when one fails | Nublar's own. FAUNA scans every cell of its own pocket fill and scores distance from the threat plus distance from the animal (`F/move/Pocket.java:147-165`, `F/core/Verbs.java:119-122`) |
 | fail_window_ticks | 200 | ticks | Older failures do not add up for a retreating fighter (D523); the P9 count has no window | Nublar's own |
 | retry_ticks | 10 | ticks | Least gap between counted failures | Nublar's own |
 | min_gain_blocks | 4 | blocks | Least distance gain that counts as an escape | Nublar's own |
@@ -407,6 +463,7 @@ The FAUNA herd flight, for reference: when the share of known pack mates startle
 | species `behaviour.cornered_defence` | boolean | | false; true in `gallimimus.json` | true is allowed only in the Gallimimus file (P9); true in any other species file fails the file and the built-in file is used (D436) |
 | `ai.flee.fail_count` | int | 1..10 | 3 | clamp |
 | `ai.flee.far_point_arrive_blocks` | double | 1..8 | 2.0 | clamp |
+| `ai.flee.far_point_tries`, `.far_point_fit_tests` | int | 1..8, 1..64 | 3, 16 | clamp |
 | `ai.flee.fail_window_ticks` | int | 20..2400 | 200 | D523 count only; clamp; raised to fail_count × retry_ticks if below, one log line |
 | `ai.flee.retry_ticks` | int | 1..100 | 10 | clamp |
 | `ai.flee.min_gain_blocks` | double | 0..16 | 4.0 | clamp, finite |
@@ -421,7 +478,9 @@ The FAUNA herd flight, for reference: when the share of known pack mates startle
 
 **Tests.**
 - Unit, `FleeFailCounter`: 3 FAILED for one threat → cornered; FAILED, FAILED, new threat, FAILED → not; 50 DELAYED between failures change nothing; CANCELLED never counts; ESCAPED resets. D523: FAILED at t 0, 100, 250 → not (window). P9: FAILED at t 0, 300 and 600 with path-budget denials between → cornered; FAILED, FAILED, AVOID episode ends, FAILED → not.
-- Unit, `FarPoint`: threat west of a closed area → F is the east extreme; o already in the far corner with the threat in the middle → done at once (not the opposite corner, past the threat); an open area or no group → no step; a new area version → one new pick; a far-point walk leaves FLEE_FAILS at 0 and never gives ESCAPED or FAILED.
+- Unit, `FarPoint`: threat west of a closed area → F is on the east boundary; threat at (0,0) and boundary tips at (20,0), (19,10), (15,15) → F = (19,10) (squared distance 461, which no fixed 8 directions keep); a cell 3 blocks farther than o → picked (no 4-block gain needed); o already in the far corner with the threat in the middle → done at once (not the opposite corner, past the threat); an open area → no step; a new area version → the next pick comes from the new ranking, tries not reset; a far-point walk leaves FLEE_FAILS at 0 and never gives ESCAPED or FAILED.
+- Unit, `FarPoint` failures (fake path service): F's path NO_PATH → the second farthest is tried; a PARTIAL ending 5 blocks short → next; F whose target fails o's BodyFit → skipped with no path; a DELAYED request 10 ticks in a row → the same T requested again, tries 1; after 3 paths → done and the count starts.
+- GameTest (N11, lone): one adult Gallimimus with no group in a closed 9 × 9 pen, a no-AI flee-list mob at one side → D25's solo fill runs once, the walk ends within 2 blocks of the far side before any FAILED; a T. rex alone in a pen whose far corner is a 1-wide notch → it goes to the farthest spot its body fits.
 - Unit, `HerdFleeHeading`: members shifted by (1,000,000, 0, −1,000,000) give the same H; two members with opposite velocities keep H; coincident members and source give no flight; zero fleeing members end the flight with no division (no NaN); a threat 180° ahead re-aims in one step; with the threat behind, a 180° wanted change takes 4 steps.
 - GameTest: a raptor fights a T. rex in a dead-end corridor 3 blocks wide, and its D523 re-check retreats. The search counter shows at least 3 real flee searches. The raptor then has the T. rex as `ATTACK_TARGET` and stays in FIGHT over 3 more re-checks. The far fence is then removed. Two events are asserted apart: within 100 ticks a probe returns PATH_AVAILABLE and `CORNERED` clears; then the raptor walks the committed path, an ESCAPED result is recorded, and it is past the gap within 200 ticks.
 - GameTest (tags): a probe is pending against the T. rex when the raptor's opponent becomes a second T. rex: the probe result is discarded and no navigation changes. A raptor whose former pack hunt is cleared while it defends against B keeps B as its target (with D3).
@@ -430,9 +489,10 @@ The FAUNA herd flight, for reference: when the share of known pack mates startle
 - GameTest (P9, players): wild Gallimimus, `targeting.wild_target_players` true → attacks a player inside r; false → no target. Tamed Gallimimus and a non-owner player: `targeting.tamed_attack_other_players` true → attacks; false → no target; its owner → never. A young Gallimimus and an adult Triceratops in AVOID never get `ATTACK_TARGET`. A Triceratops file with `cornered_defence` true is rejected.
 - GameTest (P8 scenes, switch on): 12 Gallimimus. Threat behind: after 60 ticks every SHARED member's heading is within 45° of H. Threat in front: H re-aims in one step. Blocked route (fence across H): the herd turns along it, and a member whose fallback path fails switches to OWN and still gains distance. Leader lost (killed mid-flight): H still updates. Source despawned: the flight ends by `until`. One area hit on 20 members from one source starts exactly 1 flight. An alarm posted on a tick when no member is in AVOID: the flight starts at the first AVOID entry, and members entering AVOID up to 40 ticks later join it (still 1 flight).
 - GameTest: `herd_heading` false creates no flight object, and each member uses the individual flee.
+- GameTest (D23): a herd member that enters AVOID through a D23 GIVE_WAY (no AVOID_TARGET) → no flight object, no FLEE_MODE, no FLEE_FAILS, no D523 count; a member that then gets an AVOID_TARGET starts the flight.
 - GameTest at 100 (test-only capacity override): 100 Gallimimus, alarm from one side. The test first requires a live shared flight (SHARED members > 0), steering evaluations > 0 and a rising mean distance from the source. Then it checks two separate counters: heading-pass member visits ≤ 100 per heading step (one fused pass), and steering evaluations ≤ 10 per herd per tick (their neighbour reads are counted apart and reported). In the blocked-route fixture at 100 it requires at least 1 fallback grant, and then ≤ 2 grants per tick.
 
-**Cost.** One animal: O(1) per escape attempt; the far point is 8 compares and at most one path per episode, through the path budget (100 penned animals: at most 100 far-point paths, queued by `ai.path_budget_per_tick`, and no fill; the D40 pass adds 8 compares per filled cell, at most 48,000 when it runs); a cornered animal adds one probe search per 60 ticks through the path budget. Herd of 100 in shared flight: one fused pass over the members per 20-tick step (count, relative positions, velocities and the front test together: 100 visits, 5 per tick on average) and one source lookup per step. Steering stays at 10 evaluations per herd per tick (member loops inside each, linear in n, PFC section 4 fact 4), and fallback paths at 2 per herd per tick. One flight per incident, so an area hit costs one flight start, not one per struck member. Nothing compares every member with every other.
+**Cost.** One animal: O(1) per escape attempt; the far point reads one cached ranking (one sort of ≤ 6,000 boundary cells per area version and threat cell, shared by the herd), ≤ 16 reach tests and ≤ 3 paths per episode through the path budget (100 penned animals: at most 300 far-point paths, queued by `ai.path_budget_per_tick`; no fill of D2's own, a lone animal uses D25's solo fill); the fill pass adds 4 set reads per filled cell, at most 24,000 when it runs; a cornered animal adds one probe search per 60 ticks through the path budget. Herd of 100 in shared flight: one fused pass over the members per 20-tick step (count, relative positions, velocities and the front test together: 100 visits, 5 per tick on average) and one source lookup per step. Steering stays at 10 evaluations per herd per tick (member loops inside each, linear in n, PFC section 4 fact 4), and fallback paths at 2 per herd per tick. One flight per incident, so an area hit costs one flight start, not one per struck member. Nothing compares every member with every other.
 
 **Do not copy.**
 - The per-think pressure decay (note 02 fault 5) would make "no way out" depend on player distance; here a game-time window is used.
@@ -570,7 +630,7 @@ PREDICT ends -> SEARCH when: the path FAILED; the walk is stuck (BL stuck rule);
 - FAUNA keeps an unreachable prey as a candidate at × 0.25 (`F/drive/PreyDrive.java:95`). Here the failed ring removes it, as the plan says.
 
 ### D4. Hunt approach chosen per individual
-Package: F2.5 part B (Stalking and ambush, Pack hunting), with two gene values added to the F2.0 `BehaviourGenes` reader. Serves or changes: D54, D521, D522, D525, D112 (served); D431 (unchanged: the slot-against-ring comparison stays, and the leader's approach works with either formation); D53, D59, D60 and the 60-tick pack deadline (changed for edited animals, P7).
+Package: F2.5 part B (Stalking and ambush, Pack hunting), with two gene values added to the F2.0 `BehaviourGenes` reader. Serves or changes: D54, D521, D522, D525, D112 (served); D431 (unchanged: the slot-against-ring comparison stays, and the leader's approach works with either formation); D53, D59, D60 and the 60-tick pack deadline (changed for edited animals, P7); D29 (the Dilophosaurus opening spit, N64).
 Decided (lead, 2026-12-08):
 - P7 approach: the genes move the stalk-to-sprint distance (6 to 14 blocks, was 8 in D53, D59), let a very aggressive edited hunter run at once (RUSH), and let a careful one come from behind a prey that faces it (STALK_REAR).
 - P7 timing: the genes bias the single F2.5 ambush draw inside 600 to 1,200 ticks (D60) and move the pack leader's attack deadline to 30 to 120 ticks (was 60).
@@ -589,7 +649,7 @@ Decided (lead, 2026-12-08):
 | --- | --- | --- | --- | --- |
 | Tyrannosaurus | `move.walk` Done; its `stalk` clip awaits export (Art: Needs export) and is used only once the export is verified for the model | `run` Done | run into `attack_reach`, then the FIGHT attack | no |
 | Velociraptor | `move.walk` Done (D59) | `run` Done | `pounce` Done on the Nublar model, at min(8, d_s); a model with no baked `pounce` runs into `attack_reach` and bites | yes; waits with the idle "stand" act (no clip; Idle 1 is a placeholder) |
-| Dilophosaurus | `move.walk` Done | `run` Done | run into `attack_reach`, then bite or `spit` in FIGHT | yes, as raptor |
+| Dilophosaurus | `move.walk` Done | `run` Done | one opening `spit` when the spit is legal before it reaches `attack_reach` (D29 part C, N64), then run into `attack_reach` and bite | yes, as raptor |
 
 **State.**
 | Field | Type and range | Lives where |
@@ -687,7 +747,7 @@ Worked examples (raptor). Zero shift: STALK in every situation (front 1.0 agains
 - FAUNA's cover, freeze and hold need concealment or still poses (`F/maneuver/pattern/CoverManeuver.java:42, 71`, `F/maneuver/pattern/StillManeuver.java:26-37`). Here they are not taken: no clip exists (D53).
 
 ### D5. Gene-scaled values: Java effect, data numbers
-Package: F2.0 (`BehaviourGenes`, the effect registry, Debug Stick page); called from F1.5 `GenomeEffects.apply`; readers in F2.4 and F2.6. Serves or changes: D30 (kept: the gene and curve of each effect stay in Java), D13 and D112 (retreat ratio, below), D173, D523, D60 (not touched: F2.5 and D4 own the ambush draw).
+Package: F2.0 (`BehaviourGenes`, the effect registry, Debug Stick page); called from F1.5 `GenomeEffects.apply`; readers in F2.4 and F2.6. Serves or changes: D30 (kept: the gene and curve of each effect stay in Java), D13 and D112 (retreat ratio, below), D173, D523, D60 (not touched: F2.5 and D4 own the ambush draw); D16 (effect 6), D24 (rule 2 multiplies effect 4's drowsy chance by its spend factor).
 Decided (lead, 2026-12-08):
 - P21: Stress Tolerance moves the retreat ratio, 1.5 to 2.5 around 2, and the drowsy chance, 1/40 to 1/24 per second around 1/30. Extends D13/D112's retreat ratio and D173's gene directions. D523's 20-tick recheck uses the new ratio. Its low-health override and three fight-on exceptions stay in force. F2.4's drowsy roll (BL:4712) uses the same Stress Tolerance gene.
 - P24, approved as config start values: aggression scales the F2.6 warning cooldown draw (× 0.67 at +100 %, × 1.33 at −100 %) and the notice (sight) range (+15 % at +100 %, −15 % at −100 %); Stress Tolerance moves the species stress threshold (+15 points at +100 %, −15 at −100 %). Fills the sizes of the BL F2.0 gene rows and D173.
@@ -708,7 +768,7 @@ Decided (lead, 2026-12-08):
 | 1 | warning cooldown | aggression | MULTIPLY, sign − | the F2.6 draw, 200 to 400 ticks (BL:5510) | `genes.aggression.warning_cooldown_spread` | 1/3 (set as 1.0 / 3.0) | F2.6 FIGHT warning; D102 halves on top |
 | 2 | sight range | aggression | MULTIPLY | R, the sight range that the D10 sight score divides by (`score = 1 − d / R − …`, P22) | `genes.aggression.notice_range_spread` | 0.15 | CORE `DetectionService`, read once per animal from `tuning()`; D102 × 1.5 on top; hearing ranges (P14) are not scaled |
 | 3 | stress threshold | stress_tolerance | ADD, rounded half up | `behaviour.stress_threshold` of the loaded species | `genes.stress_tolerance.threshold_spread` | 15 points | F2.4 stress meter; D44 −20 after it |
-| 4 | drowsy chance | stress_tolerance | MULTIPLY | 1/30 per second (BL:4712) | `genes.stress_tolerance.drowsy_spread` | 0.25 | F2.4 REST drowsy roll |
+| 4 | drowsy chance | stress_tolerance | MULTIPLY | 1/30 per second (BL:4712) | `genes.stress_tolerance.drowsy_spread` | 0.25 | the F2.4 REST drowsy roll × D24 rule 2's spend factor (1..2) |
 | 5 | retreat ratio | stress_tolerance | ADD | `genes.retreat_threat_ratio` (BL:3467, 2) | `genes.stress_tolerance.retreat_ratio_spread` | 0.5 | F2.6 FIGHT stand-or-retreat and the D523 re-weigh |
 | 6 | turn rate (N29, design D16 rule 3) | agility | MULTIPLY | species `movement.turn_rate_deg_per_tick` (D16) | `genes.agility.turn_rate_spread` | 0.3 | F2.1 `ContextSteering` turn cost, `TurnEasing.yawStep` and the body catch-up (D16); `GeneTuning` caches the factor, not the angle |
 
@@ -747,12 +807,13 @@ tuning(): if tuning.generation != config.generation: tuning = GeneTuning.build(.
 | `genes.stress_tolerance.threshold_spread` | int | 0..50 | 15 | clamps |
 | `genes.stress_tolerance.drowsy_spread` | double | 0..0.9 | 0.25 | clamps |
 | `genes.stress_tolerance.retreat_ratio_spread` | double | 0..1 | 0.5 | clamps |
+| `genes.agility.turn_rate_spread` | double | 0..0.6 | 0.3 | clamps (D16 rule 3) |
 
 No species JSON key (YAGNI, JB "Design limits").
 
 **Tests.**
-- Unit: the config spec has no key that names a gene or a curve (registry and spec compared).
-- Unit: at gene 0 every effect returns its owner value exactly: drowsy 1.0 / 30.0, retreat from `genes.retreat_threat_ratio`, sight × 1, the species threshold, the unscaled cooldown draw.
+- Unit: the config spec has no key that names a gene or a curve (registry and spec compared); every registry effect, the six including Agility, has exactly one spread key with one CF row.
+- Unit: at gene 0 every effect returns its owner value exactly: drowsy 1.0 / 30.0, retreat from `genes.retreat_threat_ratio`, sight × 1, the species threshold, the unscaled cooldown draw, turn rate the species `movement.turn_rate_deg_per_tick` (D16's unit cases: Agility +100 % gives 13°, −100 % 7°, spread 0 the base).
 - Unit: Stress Tolerance +12 % on base 50 gives 51.8 → 52; a pack species with base 60 at gene 0 gives 60; gene +150 % clamps to u 1 (65); drowsy at +100 % is 1/24 and at −100 % 1/40; `genes.retreat_threat_ratio = 3` at +100 % gives 3.5; sight at aggression −100 % is × 0.85.
 - Unit: with every spread set to 0, gene ±100 % gives the owner values (the effect can be switched off by config).
 - Unit: a config reload changes the generation; the next `tuning()` rebuilds once; a second read does not.
@@ -769,13 +830,14 @@ No species JSON key (YAGNI, JB "Design limits").
 - Personality rolled from the UUID (note 07 §3.1): young would not inherit it.
 
 ### D6. Readable reasons: the player can see why an animal did what it did
-Package: F2.0 (dinosaur hover-box provider), F2.4 (food classes), F3.3 (feeder gauge), F2.6 (feeding, warning, trust), F2.1 (Debug Stick). Serves: D18, D430, D495, D497 (unchanged), D15, D162; reads D1 and D12. Decided (lead, 2026-12-08):
+Package: F2.0 (dinosaur hover-box provider), F2.4 (food classes), F3.3 (feeder gauge), F2.6 (feeding, warning, trust), F2.1 (Debug Stick). Serves: D18, D430, D495, D497 (unchanged), D15, D162; reads D1 and D12; D25 (NEEDS_ROOM), D26 (meal heal, NEEDS_YOU), D28 (WEAK). Decided (lead, 2026-12-08; the last line 2026-12-09):
 - P13: the hover box shows one reason line in plain words with no numbers, beside the D430 breeding line (both lines when both apply). Changes D149 (icons only).
 - P6: a favourite food gives 1.5 × the hand-feed trust (15), a treat 2 × (20), by hand only; an optional refused food, set by no Beta species, is skipped in feeders and from the hand until hunger is urgent. Changes D286's flat +10 and D195 (the feeder gauge keeps food identity, part H). The foods are in the table below.
 - P5 (D7): an active wound ranks the hurt icon as if health were 50 %; it takes no text line and the ordinary worst-need ranking stays.
 - P18 (D12): a downed animal shows "Collapsed" first; its owner may feed it for hunger only.
 - N24 (D1): the player who hit it reads why its care earns no trust for 100 ticks (TRUST_STALLED, cause HIT).
 - N7 (D11): the owner of an animal on "roam free" reads that order (ROAMING).
+- N46 (D25), N47 and N49 (D26), N59 (D28): lines NEEDS_ROOM, NEEDS_YOU and WEAK; a hand meal heals a wounded tame by up to half its value (steps 0 and 6).
 
 **In game.** Raw beef is a T. rex's favourite and cooked beef its treat: each builds trust faster than mutton. A full T. rex offered beef shakes its head, the beef stays in the hand, and the box says "Won't eat: not hungry". A Gallimimus that saw a player hit its herd mate shows that player "Afraid of you: saw you hurt its herd". A tame Triceratops on "stay" walks off to drink: "Stay order kept: back after it drinks". A tester with the Debug Stick reads "You: last attempt 6 s ago · 22.0 b · sound · 25 % · missed". Exact values stay on the Debug Stick (D149, D18).
 
@@ -799,7 +861,7 @@ Carnivores: the favourite is the species' own meat raw, the treat the same meat 
 | recipient state per player in range | (sent reason incl. NONE, sent expiry, distance band <16 / 16..24, AFRAID latch) | server, not saved; made on range entry or start of tracking; removed on range exit, stop tracking, logout, dimension change |
 | `ObservationLog` | 8 slots of primitives, one per actual roll: player UUID, game time, distance, channel (SIGHT, SOUND, THERMAL), D10 reason (OK, OUT_OF_RANGE, NO_LOS, SCORE_NONPOSITIVE; sight only), base %, final %, result (NOTICED, MISSED) | server, not saved, fixed arrays |
 | client reason cache | entity id → (reason, expiry) | client; dropped on stop tracking |
-`HoverReason` is an enum with explicit `id`, `priority` and lang key (never `ordinal()`); each text variant is its own entry (TRUST_STALLED_HIT, TRUST_STALLED_STRESS, ROAMING_HERD, ROAMING_ALONE), so the payload's reasonId names the line. `ReasonPicker.pick(inputs)` is pure. A reason held by a condition has expiry `Long.MAX_VALUE`.
+`HoverReason` is an enum with explicit `id`, `priority` and lang key (never `ordinal()`); each text variant is its own entry (TRUST_STALLED_HIT, TRUST_STALLED_STRESS, ROAMING_HERD, ROAMING_ALONE, NEEDS_YOU_HUNGER, _THIRST, _STAMINA, _ALONE), so the payload's reasonId names the line. `ReasonPicker.pick(inputs)` is pure. A reason held by a condition has expiry `Long.MAX_VALUE`.
 
 **Reason list, highest priority first.**
 | # | Code | Shown to this player when | Text | Ends |
@@ -807,11 +869,15 @@ Carnivores: the favourite is the species' own meat raw, the treat the same meat 
 | 0 | COLLAPSED | D12 downed flag set (every player) | "Collapsed" | the animal stands |
 | 1 | WARNING_YOU | a personal-space threat display (F2.6) targets this player; not the D497 refusal display | "Warning you: back away" | display ends |
 | 2 | REFUSED_* | a current `feedOutcome` for this player | "Won't eat: too stressed" / "Won't eat: not hungry" / "Won't eat: fed too recently" / "Won't eat this" | expiry |
-| 3 | TRUST_STALLED | cause HIT: D1 `row(this player).careLockUntil > now`, only the player who hit, any distance in range; read from D1's field. Else a current `trustStall` and the player within 16 blocks; any trust, zero included. HIT first when both hold | HIT: "Trust not rising: you hit it"; stress: "Trust not rising: stressed" | HIT: expiry = `careLockUntil`; stress: expiry or leaving 16 blocks |
-| 4 | AFRAID_OF_YOU | D1 fearNow ≥ 30, latched off below 25 (re-read on each recipient scan, since fear fades while unseen); text by `flee_or_stand` and D1 `fearCause` | "Afraid of you" / "Hostile to you"; cause WITNESS: "…: saw you hurt its herd"; WITNESS_YOUNG: "…: saw you hurt its young" | latch off |
-| 5 | ORDER_PAUSED | `orderPause` ≠ NONE | "Stay order kept: back after it eats" / "… drinks" / "Follow paused until it wakes" / "Follow paused until it is safe" | pause ends |
-| 5 | ROAMING | D11 command ROAM_FREE, owner only; shares 5 with ORDER_PAUSED, as `orderPause` is NONE while roaming | in a group (`GroupManager.groupOf`): "Roaming free with its herd"; else "Roaming free, no herd near" | another order, owner change or release |
-| 6 | KNOWS_YOU | familiarity ≥ 50, trust ≥ 50, fear < 10 | "Knows you" | condition false |
+| 3 | NEEDS_YOU | a current D26 `needCue` for this player (the cued keeper only); one entry per need code | "Hungry: needs food" / "Thirsty: needs water" / "Worn out: needs rest" / "Lonely: needs its own kind" | expiry = the cue's `until`, or the cue's end (D26 part C) |
+| 4 | TRUST_STALLED | cause HIT: D1 `row(this player).careLockUntil > now`, only the player who hit, any distance in range; read from D1's field. Else a current `trustStall` and the player within 16 blocks; any trust, zero included. HIT first when both hold | HIT: "Trust not rising: you hit it"; stress: "Trust not rising: stressed" | HIT: expiry = `careLockUntil`; stress: expiry or leaving 16 blocks |
+| 5 | AFRAID_OF_YOU | D1 fearNow ≥ 30, latched off below 25 (re-read on each recipient scan, since fear fades while unseen); text by `flee_or_stand` and D1 `fearCause` | "Afraid of you" / "Hostile to you"; cause WITNESS: "…: saw you hurt its herd"; WITNESS_YOUNG: "…: saw you hurt its young" | latch off |
+| 6 | ORDER_PAUSED | `orderPause` ≠ NONE | "Stay order kept: back after it eats" / "… drinks" / "Follow paused until it wakes" / "Follow paused until it is safe" | pause ends |
+| 6 | ROAMING | D11 command ROAM_FREE, owner only; shares 6 with ORDER_PAUSED, as `orderPause` is NONE while roaming | in a group (`GroupManager.groupOf`): "Roaming free with its herd"; else "Roaming free, no herd near" | another order, owner change or release |
+| 7 | WEAK | D28 `weakUntil > now` (every player) | "Weak after its collapse: can't run" | expiry `weakUntil`; a reset to 0 (full health) ends it |
+| 8 | NEEDS_ROOM | D25 `NeedsRoom` (every player); held by condition, expiry `Long.MAX_VALUE` | "Needs more room" | condition false |
+| 9 | KNOWS_YOU | familiarity ≥ 50, trust ≥ 50, fear < 10 | "Knows you" | condition false |
+WEAK ranks above NEEDS_ROOM: weakness lasts at most a day, so a cramped animal that collapsed shows WEAK for that day and then "Needs more room"; the reverse order would hide WEAK for as long as the pen stays small.
 The breeding line (D430), mood face and need icons are unchanged; the reason line sits below the breeding line.
 
 **Update.**
@@ -819,16 +885,18 @@ The breeding line (D430), mood face and need icons are unchanged; the reason lin
 A. Feed resolver, the one server path for a held food (vanilla interaction: the server resolves the sender
    and checks reach). One use per player per tick. Steps in order; the first match is the outcome:
    0 D12 downed: not the owner → PASS; the owner goes on with steps 3 to 5 and, if accepted, the eat path
-     only (hunger, one item, cooldown): no trust, no familiarity, no gesture, no D497 display or snap
+     with the D26 part A heal (hunger, heal, one item, cooldown): no trust, no familiarity, no gesture, no
+     D497 display or snap
    1 item in no dinosaur diet → PASS, no outcome
    2 stress ≥ 20 → STRESSED: D497 as decided (refusal, warning display, stress step, possible snap)
    3 not this species' diet, or a diet item whose food value for it is not above 0 (G21a) → WRONG_FOOD; its refused food while the hunger band is above URGENT → WRONG_FOOD
      (URGENT or HARMFUL: it goes on as plain food, class factor 1)
    4 hunger > 0.75 → NOT_HUNGRY
-   5 animal-wide 2,400-tick cooldown running → TOO_RECENT
-   6 ACCEPTED: the existing eat path once (hunger += the diet value of that item, one item consumed),
-     start the cooldown, then one accepted-feed result (player, class) to D1, which alone awards
-     `taming.feed_trust` × class factor, fear relief and familiarity.
+   5 now < D1 `feedCooldownUntil` (the animal-wide 2,400-tick wait, shared with feeder and thrown credits) → TOO_RECENT
+   6 ACCEPTED: the D26 part A heal split first (a wounded tame heals spent ≤ heal_share × v; v = the item's
+     diet value), then the existing eat path once (hunger += v − spent, one item consumed), start the
+     cooldown (feedCooldownUntil = now + `taming.feed_cooldown_ticks`), then one accepted-feed result (player, class) to D1, which
+     alone awards `taming.feed_trust` × class factor, fear relief and familiarity.
    Outcomes go to feedOutcome[player] (refusals: expiry now + 200; ACCEPTED clears it). Refusals keep the
    item. Steps 3 to 5: gesture(player), except while downed.
    F2.4's food search (dropped items) skips the refused food above the URGENT band; feeders use part H.
@@ -844,7 +912,8 @@ D. Recipient update. Recompute the pick for one player on any input change: rang
    tracking; distance band change (read each F2.6 20-tick sensor scan); the sent expiry passing; a feed
    outcome (also an identical one: its expiry moved); a trustStall write; a threat display start or end;
    a D1 row write (trust, familiarity, fear, cause, careLockUntil, trust decay materialised); a stress band
-   change; an orderPause change; for the owner only, a D11 command change, owner change or group join or
+   change; an orderPause change; a need band change, a D26 `needCue` write or end, a D28 `weakUntil` write,
+   a D25 `NeedsRoom` change; for the owner only, a D11 command change, owner change or group join or
    leave of this animal (ROAMING_HERD and ROAMING_ALONE are held by condition, expiry Long.MAX_VALUE); a D12 downed flag change; an eviction from feedOutcome or trustStall; and on each
    recipient scan, D1 fearNow crossing the AFRAID on or off line. Send DinoReasonPayload(entityId,
    reasonId, expiry) when (reason, expiry) differs from the sent pair, NONE included. Range exit sends NONE.
@@ -866,9 +935,13 @@ H. Feeder gauge with food identity (extends D195, F3.3). The gauge keeps its tot
    slots as decided, and also saves portions by item: an ordered list of (item id, portions), at most 16
    ids; a 17th id and a legacy save's existing fill go to one anonymous bucket that every diet eater may
    use. Filling adds portions under the item's id (overflow stacks keep their item and convert in order).
-   An eater debits one portion: the oldest portion it may eat; its refused food only in the URGENT or
-   HARMFUL hunger band; anonymous portions always. Total % = the sum, as today. A feeder meal gives the
-   D495 credit (+2) to the last hand-filler only, never a class factor; a hopper fill clears the filler.
+   An eater debits one portion: the oldest portion it may eat. Eligibility and the bite value v are decided
+   before the gauge changes: a named portion needs a finite diet value v > 0 for this eater (G21a; zero,
+   negative or not in its diet → skipped), its refused food only in the URGENT or HARMFUL hunger band; an
+   anonymous portion has v = the smallest positive value in the eater's diet, set apart from D21's display
+   item (no positive value → skipped). No eligible portion → no debit, the gauge unchanged (D21's take finds
+   none). Total % = the sum, as today. A feeder meal gives the D495 credit (+2) to the last hand-filler only,
+   under D1's feedCooldownUntil, never a class factor; a hopper fill clears the filler.
    A D21 take gives no D495 credit: the credit comes once, when the piece is eaten (D21 part A).
 ```
 
@@ -885,7 +958,7 @@ H. Feeder gauge with food identity (extends D195, F3.3). The gauge keeps its tot
 | Gauge ids per feeder | 16 + anonymous | entries | Bounds feeder save size | Nublar's own |
 | Hover range, look time | 24, 5 | blocks, ticks | Unchanged | D149 (the mod: server checks every 2nd tick, 48 blocks, 40 ticks, AskReading.java:26-29, 50-72) |
 
-**Data and config keys.** Diet file `data/projectnublar/diet/<species>.json` gains optional `favourite`, `treat`, `refused`: one item id each. At load each class item id is resolved through the item registry to its description id (the form `valid_food_items` uses, `DietReloadListener`) and must be a key there. A class entry that fails (unknown item, not in the diet, the same item twice, or a `refused` that would leave no other food) is dropped with one log line naming the file; the diet itself still loads. (A whole broken diet file is skipped as today, with no built-in retry.) No Beta diet file sets `refused` today; only `favourite` and `treat` of the three carnivores are set. When F2.4 moves diets to tags, the three keys move with them and the same checks hold. The gesture table is a Java map by model set, checked against the bake (missing clips drop out, BL F2.0). TOML, server:
+**Data and config keys.** Diet file `data/projectnublar/diet/<species>.json` gains optional `favourite`, `treat`, `refused`: one item id each. At load each class item id is resolved through the item registry to its description id (the form `valid_food_items` uses, `DietReloadListener`) and must be a key there. A class entry that fails (unknown item, not in the diet, the same item twice, or a `refused` that would leave no other food with a value above 0) is dropped with one log line naming the file; the diet itself still loads. (A whole broken diet file is skipped as today, with no built-in retry.) No Beta diet file sets `refused` today; only `favourite` and `treat` of the three carnivores are set. When F2.4 moves diets to tags, the three keys move with them and the same checks hold. The gesture table is a Java map by model set, checked against the bake (missing clips drop out, BL F2.0). TOML, server:
 | Name | Type | Range | Default | Validation rule |
 | --- | --- | --- | --- | --- |
 | `taming.favourite_factor`, `.treat_factor` | double | 1..4 | 1.5, 2 | clamp |
@@ -895,11 +968,12 @@ H. Feeder gauge with food identity (extends D195, F3.3). The gauge keeps its tot
 | `debug.observation_slots`, `reasons.outcome_slots` | int | 1..32 | 8, 8 | clamp; fixed at entity creation |
 
 **Tests.** Each asserts the line or state change first.
-- Unit `ReasonPicker`: COLLAPSED beats every input, then warning; a current refusal or stall beats AFRAID; HIT beats the stress stall; priorities unique except ORDER_PAUSED and ROAMING, which never hold together.
-- Unit diet codec: `minecraft:beef` resolves to `item.minecraft.beef` and matches; a favourite not in the diet, two equal entries, or a refused only food → that entry dropped with one log line, the diet loads; a pack-only diet file with one bad class entry keeps its diet and its other entries.
-- GameTest, each carnivore at hunger 0.5: T. rex raw beef → +15, cooked beef after the cooldown → +20; Velociraptor raw chicken → +15, cooked chicken → +20; Dilophosaurus raw porkchop → +15, cooked porkchop → +20; mutton for each → +10. Each feed raises hunger by that item's diet value and takes exactly one item; a treat in a feeder gives its filler +2, not +20.
+- Unit `ReasonPicker`: COLLAPSED beats every input, then warning; a current refusal beats NEEDS_YOU, NEEDS_YOU beats a stall, a stall beats AFRAID; HIT beats the stress stall; ROAMING beats WEAK, WEAK beats NEEDS_ROOM, NEEDS_ROOM beats KNOWS_YOU; NEEDS_YOU shows only to the cued player, WEAK and NEEDS_ROOM to every player; priorities unique except ORDER_PAUSED and ROAMING, which never hold together.
+- Unit diet codec: `minecraft:beef` resolves to `item.minecraft.beef` and matches; a favourite not in the diet, two equal entries, a refused only food, or a refused whose other foods are all valued 0 or below → that entry dropped with one log line, the diet loads; a pack-only diet file with one bad class entry keeps its diet and its other entries.
+- GameTest, each carnivore at hunger 0.5 and full health: T. rex raw beef → +15, cooked beef after the cooldown → +20; Velociraptor raw chicken → +15, cooked chicken → +20; Dilophosaurus raw porkchop → +15, cooked porkchop → +20; mutton for each → +10. Each feed raises hunger by that item's diet value and takes exactly one item; a treat in a feeder gives its filler +2, not +20.
 - GameTest, refused-food mechanism on a GameTest-only diet file (a test species that refuses mutton): at hunger 0.5 mutton by hand → head gesture, mutton kept, "Won't eat this", trust unchanged; at hunger 0.2 (URGENT) the hand feed is eaten for +10.
 - GameTest, part H: a feeder filled with 3 mutton then 3 beef: the test species eats the beef portions and skips the mutton at hunger 0.5, eats mutton at 0.2; a Velociraptor at the same feeder eats the mutton first (oldest); the total % matches the old gauge; save and reload keep the portions; a legacy save's fill is anonymous and eaten by both.
+- GameTest, zero and negative values (GameTest-only diet: beef 4, mutton 0, porkchop −1): mutton or porkchop by hand → "Won't eat this", item kept, hunger unchanged; a feeder holding mutton then porkchop then beef → the bite takes beef (oldest eligible), hunger + 4; a feeder holding only mutton and porkchop → no bite, no D21 take, gauge and portions unchanged; an anonymous portion → eaten at v 4 (the smallest positive value).
 - GameTest: raptor at stress 25, player A offers chicken → D497 display plays and stress rises (unchanged); A sees "Won't eat: too stressed", not WARNING_YOU; bystander B at 10 blocks gets no payload.
 - GameTest: raptor at hunger 0.9 → `shakebody`, meat kept, NOT_HUNGRY; the same refusal at tick 150 → a new payload with expiry 350; at 350 NONE is sent.
 - GameTest: A feeds, B feeds within 2,400 ticks → B refused, TOO_RECENT, B's trust unchanged.
@@ -909,8 +983,9 @@ H. Feeder gauge with food identity (extends D195, F3.3). The gauge keeps its tot
 - GameTest, HIT (stress held at 0): player A hits the animal at tick T → A gets "Trust not rising: you hit it" with expiry T + 100, also at 20 blocks; player B at 5 blocks never gets it; a second hit at T + 60 sends a new payload with expiry T + 160; at T + 160 A's line goes to the next pick (NONE here); with stress 25 as well, A reads the HIT line, B the stress line.
 - GameTest, ROAMING: the owner sets roam free near a herd → the owner reads "Roaming free, no herd near", then "Roaming free with its herd" in the tick it joins; another player reads no order line; the owner sets follow → NONE; one payload per change.
 - GameTest: a player hits a Gallimimus hard in front of its herd → a mate that saw it has a row (fear 20) and no line; a second hard hit it sees → "Afraid of you: saw you hurt its herd"; a refused feed by the same player shows the refusal first; a bystander player sees no line; with the player unseen inside 24 blocks the line clears once fear falls below 25, with no other event.
-- GameTest, D12 switch on: a downed raptor: every player sees "Collapsed"; a non-owner's food → PASS; the owner's raw chicken at hunger 0.5 → hunger rises, one item used, trust and familiarity unchanged, no gesture; at stress 25 → refused with no display or snap; standing up clears the line. The breeding line and the worst-need icon stay as ranked.
+- GameTest, D12 switch on: a downed raptor: every player sees "Collapsed"; a non-owner's food → PASS; the owner's raw chicken at hunger 0.5 → health rises by up to half the chicken's diet value and hunger by the rest (D26 part A), one item used, trust and familiarity unchanged, no gesture; at stress 25 → refused with no display or snap; standing up clears the line. The breeding line and the worst-need icon stay as ranked.
 - GameTest: an adult ready to breed with a reason → both the breeding line and the reason line show.
+- GameTest, new lines (D12 switch on): a tame that stands up from a collapse in a cramped pen (D25 NeedsRoom set) → every player reads "Weak after its collapse: can't run" with expiry weakUntil; healed to full → the next payload is "Needs more room"; with the D26 cue, the cued keeper reads "Hungry: needs food" over both and another player reads WEAK; the owner on roam free reads ROAMING over WEAK. One payload per change.
 - GameTest: tame Triceratops on stay walks to water → STAY_DRINKING; back on its spot → NONE.
 - GameTest: player inside a T. rex's space gets WARNING_YOU while the display runs (with the `roar` clip or with no clip); leaves → NONE at display end. A raptor's warning shows the line also when its placeholder `roar` stand-in is taken out of the clip set.
 - GameTest: warning, then refusal, then KNOWS_YOU in order for one tracked player; out of 24 blocks (NONE) and back (line sent again) with the same entity tracked.
@@ -926,7 +1001,7 @@ H. Feeder gauge with food identity (extends D195, F3.3). The gauge keeps its tot
 - The mod's debug snapshot is built but never sent (FaunaDebug.java:90): here the Debug Stick page has its own GameTest.
 
 ### D7. Wounds that change what the animal can do
-Package: F2.6 (rules, config), with F2.1 part B (the damage event of a section part, where D485 stores a decal) and F2.3 (the D92 limp selector). Serves or changes: D485, D06, D158, D523, D524, D528, D72, D430 (unchanged).
+Package: F2.6 (rules, config), with F2.1 part B (the damage event of a section part, where D485 stores a decal) and F2.3 (the D92 limp selector). Serves or changes: D485, D06, D158, D523, D524, D528, D72, D430 (unchanged); D24 rule 3 (N43: mending pauses while starving).
 Decided (lead, 2026-12-08), P5:
 - A leg wound cuts top speed by 30 % for about 2,400 ticks and selects the limp walk where the species has a done limp clip. Adds to D92.
 - A head, leg or tail wound cuts strikes from that section to 60 %. Adds to D485.
@@ -946,19 +1021,25 @@ Decided (lead, 2026-12-08), P5:
 | `strainTick[3]` | long, game time of the last strain change | saved |
 | `woundEnd[3]` | long, game time; 0 = no wound | saved; in the snapshot |
 | `mendFactor[3]` | float, the D109 regen factor stored with each end | saved |
+| `woundPaused[3]`, `woundRemain[3]` | boolean; long ticks left at the pause | saved (D24 rule 3, N43) |
 | leg speed modifier | transient attribute modifier `projectnublar:leg_wound` | rebuilt from the record |
-| Snapshot `FunctionalWoundSync` | entity id, 3-bit mask, up to 3 end times, ≤ 29 bytes | at most one per event, only when mask or ends changed; on start of tracking |
+| Snapshot `FunctionalWoundSync` | entity id, 3-bit mask, up to 3 end times (a paused slot sends `Long.MAX_VALUE`), ≤ 29 bytes | at most one per event, only when mask or ends changed; on start of tracking |
 
 **Update.** Every event runs the same three steps: collect, rebuild, publish.
 ```
-handle(event):                                    // events: section damage, need step, band change, load, config reload
+handle(event):                                    // events: section damage, need step, band change, hunger band, load, config reload
   before = snapshot()
-  if !animal.isAdult(): clearAll()               // clearAll: strain, ends, modifier; growth <= 0.75
+  if !animal.isAdult(): clearAll()               // clearAll: strain, ends, pause, modifier; growth <= 0.75
   else:
-    clearExpired(now)
+    clearExpired(now)                             // a paused slot never expires
     if event is DAMAGE: addStrain(event)          // after expiry, so a torso hit still publishes an expiry
-    if event is BAND_CHANGE: for each active s:
+    if event is BAND_CHANGE: for each active s:   // a paused slot rescales woundRemain the same way
          woundEnd[s] = now + round((woundEnd[s] - now) * mendFactor[s] / newF); mendFactor[s] = newF
+    if event is HUNGER_BAND (N43, D24 rule 3):
+         entering URGENT or HARMFUL: for each active, unpaused s: woundRemain[s] = woundEnd[s] - now,
+           woundPaused[s] = true                  // effects stay
+         leaving both: for each paused s: woundEnd[s] = now + woundRemain[s], woundPaused[s] = false
+    // a wound made while starving starts paused at its full time (woundRemain = round(mendTicks / mendFactor))
   rebuildEffects()                                // remove only its own modifier; add effects from the final state
   if snapshot() != before: send()                 // one packet per event at most
 
@@ -978,7 +1059,7 @@ rebuildEffects():
   LEG active                 -> HUNT prey pick: needs.prey_hurt_factor applies once (also when below 30 % health)
   any slot active            -> hurt need ranks as min(health %, 50 %) in the D149 ranking (client reads the mask)
 ```
-- Events: section damage (falls through the D485 decal resolver, the lowest leg; in the far 4-part layout, HM:326, a ray past a missing leg misses as today); the CORE need step every 20 ticks phased by id; the contentment band change; load (validate slots: end 0 or > 0, strain finite and ≥ 0); a growth step that makes the animal an adult (nothing to clear, strain starts at 0).
+- Events: section damage (falls through the D485 decal resolver, the lowest leg; in the far 4-part layout, HM:326, a ray past a missing leg misses as today); the CORE need step every 20 ticks phased by id; the contentment band change; the hunger band change into or out of URGENT/HARMFUL (N43); load (validate slots: end 0 or > 0, strain finite and ≥ 0, woundRemain ≥ 0; a pause whose hunger is no longer URGENT or HARMFUL resumes); a growth step that makes the animal an adult (nothing to clear, strain starts at 0).
 - Other speed modifiers (the D12 `projectnublar:downed` lock) have their own ids: rebuild never adds or removes them, and their removal never touches the wound. A wound that ends during a collapse is cleared at the next need step from its own `woundEnd`.
 - Herd: journeys run at the leader's speed; a leg-wounded follower still catches up (1.2 × 0.7 = 0.84 of base, above the journey's 0.8).
 - Hatchlings and juveniles (growth ≤ 0.75): decals only, by the lead's answer. A slowed young animal would also pass the 16-block `FollowParent` line, and no parent rule waits.
@@ -1017,6 +1098,7 @@ The Debug Stick shows strain, limit and end tick per slot. Exact times stay off 
 - GameTest: a leg wound expires, then a torso hit arrives before the need step: one packet with an empty mask, and the speed cut is gone.
 - GameTest: two band changes during one wound (uneasy → content → distressed): the end equals now + remaining × 1.0 / 1.25, then × 1.25 / 0.5 (stored factor used each time).
 - GameTest: save during a wound, load after its end: no speed cut on the first tick; a hit on that tick starts fresh strain.
+- GameTest, N43: a leg wound with 1,000 ticks left; hunger drops to 0.2 (URGENT) → the wound stays, speed × 0.7, the end packet reads open; 3,000 ticks later fed to 0.5 → the wound ends 1,000 ticks after feeding; save and load mid-pause keep woundPaused and woundRemain; a band change while paused rescales the remainder; a leg wounded at hunger 0.2 lasts its full 2,400 ticks after feeding.
 - GameTest: a fall of 10 health strains LEG; a hit aimed at a leg in the far 4-part layout that misses adds nothing.
 - GameTest: a head-wounded Dilophosaurus spits; the wound mends while the glob flies; impact damage is 4 × 0.6.
 - GameTest: a hatchling (growth 0.3) and a juvenile (growth 0.7) losing half their health on a leg: decal, no wound, no packet; at growth 0.76 the same hits wound.
@@ -1138,7 +1220,7 @@ if bendBand == 1 && !due(gameTime, 4, id): keep the last bend                 //
 - A per-link rest counter with a motion threshold (`AxialChain.java:494`): on the server that could hold a pose that a fresh solve would change.
 
 ### D9. Field guide that fills in from watching
-Package: Unassigned backlog (the tablet row, BL:7266; not in Beta). Serves or changes: D493, D494.
+Package: Unassigned backlog (the tablet row, BL:7266; not in Beta). Serves or changes: D493, D494; D32 part B (its `seenLooks` sits beside the known facts).
 Decided (lead, 2026-12-08), built with the tablet:
 - The tablet hosts the field guide, which fills in per player from watching. Still backlog; nothing in Beta.
 - "Species page complete" is a fourth per-species advancement beside D493's three (first hatched, first raised to adult, first tamed). Adds to D493.
@@ -1158,6 +1240,7 @@ Still open: none.
 | Fact id | record: kind (enum), resource id (namespaced, or none), window start and end (ticks, or none); saved and sent as separate fields, never one joined string | codec |
 | Catalogue per species | fact ids built at load from species data, only for facts the species can earn; version number | server; sent at login and after each successful reload |
 | Known facts | species id → insertion-ordered set of fact ids; ids outside the catalogue kept up to 32 per species and for at most 8 species no longer loaded, oldest dropped (Nublar's own) | saved on the player |
+| `seenLooks` (D32 part B) | species id → insertion-ordered set of look ids | saved on the player beside known facts, same attachment and same death rule |
 | Progress | known ∩ catalogue ÷ catalogue | computed, never saved |
 
 **Fact kinds.** A kind enters a species' catalogue only when that species can earn it.
@@ -1198,23 +1281,32 @@ for player in animal's tracking players: observe(player, animal, factFor(event))
 | Field | Type and range | Lives where |
 | --- | --- | --- |
 | species notes | species id → text, at most `tablet.species_note_cap` (64) entries | saved on the player (attachment, copied on death) |
-| animal notes | animal UUID → text, at most `tablet.animal_note_cap` (256) entries | saved on the player, as above; never on the animal |
+| animal notes | animal UUID → (text, label, createdSeq long), at most `tablet.animal_note_cap` (256) entries. label = the animal's custom name, else its species name, at most 64 characters, written at the note's first save and refreshed on each save while the animal is in the park list | saved on the player, as above; never on the animal |
+| `noteSeq` | long, the next createdSeq; only rises | saved on the player, as above |
 | rate window | count and window start (game time), per player | server memory only |
 
 ```
 // Client: the box sends SaveTabletNote(kind SPECIES|ANIMAL, id, text) 20 ticks after the last keystroke and on close.
 // Opening a page sends RequestTabletNote(kind, id); the server answers with this player's own text, or none.
-onSave(player, kind, id, text):                        // server; any failed check drops the packet and keeps the old note
+// Opening "Former animals" sends RequestFormerNotes; the server answers with this player's own former-animal
+// notes as (UUID, label) pairs, at most animal_note_cap, by createdSeq: the only way a client learns them.
+checks(player), for every save and request:            // any failed check drops the packet and keeps the old note
+  sender = the connection's own player (no id in the packet names a player)
   rate: at most 5 saves or requests per player per 20 ticks (game time); more are dropped, one log line per minute
   player holds a tablet in either hand
+onRequest(player, kind, id): checks; ANIMAL: id in the park list, or a former-animal note of this player
+onSave(player, kind, id, text):                        // server
+  checks
   text: at most 512 characters (code points; the codec also caps the read at 2,048 bytes); every character passes
         vanilla's chat-character test or is a line break (no §, no control characters)
   SPECIES: id is a loaded species this player has `met`;  ANIMAL: id is in this player's park list (B2's rule),
            or empty text for a former animal that has this player's note (the delete of a former-animal note;
            a former-animal note is read-only otherwise)
   empty text: delete the note
-  new entry at the cap: ANIMAL drops the oldest note whose animal is not in the park list; if there is none, or for
-                        SPECIES, refuse and show "Note limit reached"
+  new entry at the cap: ANIMAL drops the former-animal note with the lowest createdSeq (oldest made; an edit never
+                        changes it; tie impossible, as noteSeq only rises; UUID as a last tie-break); if there is
+                        none, or for SPECIES, refuse and show "Note limit reached"
+  new ANIMAL entry: createdSeq = noteSeq++; label set. An edit keeps createdSeq and refreshes the label.
   store; the change is saved with the player (no packet back)
 ```
 - A note never reaches another player: requests return only the asker's own map. Death and the animal's own data are not touched; the park list shows notes whose UUID is no longer listed under "Former animals" (no death hook, no work while the owner is offline).
@@ -1225,6 +1317,8 @@ onSave(player, kind, id, text):                        // server; any failed che
 - GameTest: a species the player has not met and an animal outside its park list are refused; with no tablet in hand, refused; 6 saves in 20 ticks store 5.
 - GameTest: players A and B write different notes on the same animal; each reads back only their own; B's request for A's species note returns B's own (none).
 - GameTest: notes survive save, reload and the writer's death; the animal dies: its note shows under "Former animals"; at the cap a new animal note drops the oldest former-animal note, and with none to drop it is refused. The writer deletes a former-animal note (empty save) → gone; a non-empty save to a former animal → refused, note kept.
+- GameTest, former notes from a fresh client (the client's caches cleared, reconnect): animal X dies and live animal Y leaves the park list → RequestFormerNotes returns exactly X and Y with their saved labels ("Rex", "Triceratops"); RequestTabletNote for each returns the text; player B's RequestFormerNotes returns only B's own; with no tablet in hand, or past the rate, the list request, the read and the delete are dropped.
+- GameTest, oldest: former notes on UUIDs U1 > U2 (U1 sorts after U2) made in the order U1 then U2, U1 edited later, save and reload → at the cap a new note drops U1.
 - Unit: every catalogue entry of the six species has an event that species can make (Gallimimus has `alarm`, no `warns`); a pack species with `hatch_success` 0 has no `hatch`; the `eats` facts equal the F2.4 resolved diet set of each species (today 8 for the raptor); 75 % fires the tier criterion and not completion.
 - Unit: two items with the same path and different namespaces round-trip through save, catalogue sync and delta as two facts.
 - GameTest: an observer 20 blocks away facing the eating animal gets `eats` and `met` once; one facing away, one behind a stone wall and one at 40 blocks get nothing; a solo T. rex gives no `group`.
@@ -1233,7 +1327,7 @@ onSave(player, kind, id, text):                        // server; any failed che
 - GameTest, on a test diet tag: an item added to the tag gives an `eats` fact after reload, a removed one leaves the catalogue; a player who watches a raptor bite a diet item gains its `eats` fact.
 - GameTest: reconnect with no new observation shows the same progress; a reload that reorders, removes and brings back a diet entry keeps a connected client equal to the server; a stale delta after a new catalogue is dropped; churn through 20 removed species keeps at most 8 retired species.
 
-**Cost.** Notes: no per-tick work; one map lookup per save or request; at most (64 + 256) × 512 characters per player on disk, sent only one note at a time. Guide: 0 work in an interval with no event and no notice roll. Per event: tracking players × one set lookup, then distance, look and at most one ray per player who lacks the fact. Per notice roll: one set lookup, and the look test only for a player who lacks `met` or `group`. A test counts events, look tests, rays and grants in an active and an idle interval.
+**Cost.** Notes: no per-tick work; one map lookup per save or request; at most (64 + 256) × 512 characters per player on disk, sent only one note at a time; a former-notes list is at most 256 × (16 bytes + 64 characters), sent only when the player opens "Former animals". Guide: 0 work in an interval with no event and no notice roll. Per event: tracking players × one set lookup, then distance, look and at most one ray per player who lacks the fact. Per notice roll: one set lookup, and the look test only for a player who lacks `met` or `group`. A test counts events, look tests, rays and grants in an active and an idle interval.
 
 **Must exist first.** The tablet item and screen. For acceptance, the approved animated in-hand model (Art list row). The F2.0, F2.4, F2.5 and F2.6 events above. The D438 prey lists.
 
@@ -1244,7 +1338,7 @@ Package: F2.6 (Detection), with species keys for F2.1 and an IDLE behaviour for 
 Decided (lead, 2026-12-08):
 - P22: base visual chance = D162 activity level × sight score. The light term replaces the fixed night sight-range factor. It removes BL F2.6 Detection: "At night, one sight-range factor comes from the Nocturnal gene: a nocturnal or cathemeral animal sees farther at night, and a diurnal one sees less far." The plan's D112 (+ I points) and F2.7 hyper intelligence (+15 points) stay and are added once, with the result held to 0..100 %.
 - Darkness: a cathemeral species (T. rex, Velociraptor, Dilophosaurus, D97) takes 0.4 × (1 − light ÷ 15), a diurnal species 0.8 × (1 − light ÷ 15). The Nocturnal gene shrinks this species term: +50 % halves it, +100 % removes it, linear between 0 and +100 %; a negative value adds nothing (lead, D10 answer). Changes D262 to this graded rule. Sleep and activity windows are not touched here (the FS F2.0 Nocturnal row still moves them).
-- N1: an animal sees a player through blocks on a see-through list (block tag); it still cannot walk through them. Sight only: attacks, reach and paths keep vanilla's checks.
+- N1: an animal sees a player through blocks on a see-through list (block tag); it still cannot walk through them. Sight only: attacks, reach and paths keep vanilla's checks. The exemption is for a player target, and for D1's witness tests (P2 names D10's `sees()` for them); other sight of non-players keeps plain collider sight.
 - N3: one unexplained noise makes an awake animal glance toward it with the existing head look, no path; two start the P11 walk.
 - Sneaking: the D162 sneak level (25 %) stays, and so does the small-target term, which a shorter sneaking player raises by itself. The separate range factor goes: BL F2.6 Detection, Sight bullet, "Sneak scales range by 0.8, floor 2 blocks." The mods' 0.45 crouch term (`F/sense/SightSense.java:25`, `F/sense/SenseTuning.java:17`) is not taken.
 - P14, P23: hearing range by sound type × the species hearing value; a moving listener hears less far, down to 40 % at a run; alarm calls are never reduced. Fills the unset hearing radius of BL F2.6 Detection "Sound".
@@ -1270,7 +1364,7 @@ Values the F2.6 task plan must set, per species: `view_cone_degrees`, `follow_ra
 | `behaviour.view_cone_degrees`, `follow_range` | planned keys (SR) | species JSON, unset in all six files |
 | `behaviour.hearing` | double 0..2 | species JSON, new, optional |
 | `projectnublar:see_through` | block tag | data pack; contents under Data and config keys |
-| sight cache | (target id, game tick, result) per observer, up to `sight_cache_size` entries | field on the animal, not saved |
+| sight cache | (target id or snapshot party, pass, game tick, result) per observer, up to `sight_cache_size` entries | field on the animal, not saved |
 | `behaviour.blind_spot_degrees` | double, ≥ 0 | species JSON, new, optional, 0 in all six files, not read by the score |
 Nothing is synced.
 
@@ -1282,7 +1376,9 @@ Nothing is synced.
 R = sight range (follow range × existing factors: weather, aggressive mood 1.5 (D102), aggression gene
     0.85..1.15 (P24; D5 row 2, `genes.aggression.notice_range_spread`)); no sneak factor
 d = eye-to-eye distance; if d > R: OUT_OF_RANGE
-if not sightRay(o, t) (part 1a; cached per pair per tick): NO_LOS
+if not sightRay(o, t, pass) (part 1a; cached per pair, pass and tick): NO_LOS
+//    t may be a snapshot (D1 part E: eye position, box width and height, in water, of a party that left the
+//    level): the same formula, light read at the snapshot's block; cached under the snapshot's party.
 off = angle between o's head look and t's eyes; outer = view_cone / 2, inner = outer × inner_cone_share
 angle = 0 if no view cone; else 0 if off < inner; else 1 if off >= outer; else (off − inner) / (outer − inner)
         // inner = outer gives a step at outer, with no division
@@ -1292,14 +1388,20 @@ light = block-and-sky light at the target's block after night darkening (Level.g
 k     = species term (0.4 cathemeral, D97; else 0.8) × (1 − clamp(n, 0, 1)), n = o's Nocturnal gene fraction
 score = 1 − d / R − angle − small − water − k × (1 − light / 15)                 // blind spot not read (P15)
 reason = OK if score > 0, else SCORE_NONPOSITIVE
-sees(o, t) = o awake and visual(o, t).reason == OK. D1 calls sees() (visual() plus the awake check) for presence,
-lastSeen and witnesses at the tick it needs, so a sleeping animal neither sights nor witnesses; this changes no roll timer and writes no Debug Stick line.
+sees(o, t, use = NORMAL) = o awake and visual(o, t).reason == OK. D1 calls sees() (visual() plus the awake check)
+for presence, lastSeen and witnesses at the tick it needs, so a sleeping animal neither sights nor witnesses; this
+changes no roll timer and writes no Debug Stick line.
+pass (the N1 exemption) = t is a player, any use; or use == WITNESS (D1 part E's fear and place tests, both
+rays, any target). Every other non-player sight (D1 parts A, J, K, M toward animals, D18's newcomer look) is
+NORMAL: plain collider sight, no exemption.
 
-// 1a. sightRay(o, t): one walk of the blocks between the eyes (vanilla BlockGetter.traverseBlocks),
-//     no second ray. Per block: chunk not loaded -> blocked. In `projectnublar:see_through` -> passes,
-//     passed += 1; passed > see_through_max_blocks -> blocked. Else its collider shape (as vanilla's
-//     LivingEntity.hasLineOfSight, ClipContext.Block.COLLIDER, no fluid) hit by the segment -> blocked.
-//     End reached -> clear. The result is kept for (t, this tick); a second ask in the tick reads it.
+// 1a. sightRay(o, t, pass): one walk of the blocks between the eyes (vanilla BlockGetter.traverseBlocks),
+//     no second ray. Per block: chunk not loaded -> blocked. Its collider shape (as vanilla's
+//     LivingEntity.hasLineOfSight, ClipContext.Block.COLLIDER, no fluid) not hit by the segment -> next block
+//     (a missed pane, bar, open gate or wire never counts, at any cap). Hit: pass and the block in
+//     `projectnublar:see_through` -> passed += 1, passed > see_through_max_blocks -> blocked, else next block;
+//     otherwise blocked. End reached -> clear. The result is kept for (t, pass, this tick); a second ask in
+//     the tick reads it.
 //     Attack, reach and path checks never call it: they keep vanilla's line of sight and collision.
 
 // 2. Awareness roll (BL F2.6: one per episode, every 200 ticks; every 20 inside 2 × personal space;
@@ -1360,7 +1462,7 @@ stop (any reason: done, preempted, no path, runFor end, death or unload): releas
 | small target | up to 0.3, reference 1.08 (blocks²) | score | Small or crouched bodies are noticed later | `F/sense/SightSense.java:107-110`, `F/sense/SenseTuning.java:18-19` |
 | water | 0.35 | score | A swimmer is noticed later | `F/sense/SightSense.java:24`, `F/sense/SenseTuning.java:16` |
 | darkness | k × (1 − light/15); k = 0.4 cathemeral or 0.8 diurnal, × (1 − Nocturnal fraction, 0..1) | score | At night outdoors (light 4) a Triceratops loses 0.587 of its score, a raptor 0.293 | 0.8: `F/sense/SightSense.java:98-105`, `F/sense/SenseTuning.java:14-15`; grades: lead P22 and the D10 answer. FAUNA reads raw sky light (`LA/body/WorldSense.java:448`), so its term does not darken at night outdoors; Nublar uses the darkened light |
-| see-through cap | 8 | tagged blocks per ray | A double fence line still lets sight through; a thick hedge of bars does not | Nublar's own count of blocks; FAUNA allows 8 casts, so at most 7 fence or gate blocks per ray (`LA/body/WorldSense.java:101-126`) |
+| see-through cap | 8 | tagged blocks whose collider the ray hits | A double fence line still lets sight through; a thick hedge of bars does not | Nublar's own count of blocks; FAUNA allows 8 casts, so at most 7 fence or gate blocks per ray (`LA/body/WorldSense.java:101-126`) |
 | glance | round(40 × (1 − d/range)) ticks, none below 6 | ticks | A close sound gets a 2-second look, a faint one none | `LA/chassis/FaunaBase.java:1945-1956`, strength `F/sense/HearingSense.java:25-28` |
 | seen line | score > 0 | | No notice at 0 or below | `F/sense/SightSense.java:53-55`, `F/sense/SenseTuning.java:9` |
 | final chance | base + I points + 15 points (hyper intelligence), 0..100 %; 0 if the visual gate fails | | Clever animals notice more often | plan D112, BL F2.6 "Hyper intelligence: +15 % detection" (read as points, like I) |
@@ -1406,7 +1508,10 @@ Sound types to events (the species event tag lists them): eat = `eat`, `drink`; 
 - Unit, hearing: `block_destroy` with hearing 1, standing: heard at 16 blocks, not at 17; with hearing 0.5: heard at 9, not at 10; moving at 0.25: heard at 7, not at 8 (18 × 0.4 = 7.2). Hearing 2: `step` to 16 only, `projectnublar:voice` at 40, `projectnublar:roar` at 128. Hearing 0 hears nothing. Hearing 2.5 in a file fails the file.
 - GameTest, hearing: a listener of radius 128 next to a section boundary, a `block_destroy` 20 blocks away in a visited section: not heard. A running Gallimimus at 60 blocks hears `projectnublar:alarm_call` and not `projectnublar:call` (gather). A Triceratops that hears a Gallimimus alarm call 20 blocks away gets no D63 reaction; at 6 blocks it does.
 - GameTest: a sneaking player's steps 4 blocks behind a Triceratops are not heard; walking steps are.
-- GameTest (N1): a player 6 blocks from a raptor behind one line of tagged fence gives OK; behind a stone wall NO_LOS; behind 9 tagged blocks on the ray NO_LOS, behind 8 OK. A player behind the fence inside attack reach is seen, but the raptor gets no hit and no path through. With the fence block removed from the tag, NO_LOS. Behind a glass pane, a red stained glass pane, iron bars or an oak fence gate: OK; behind a glass block, a red stained glass block or a Low Security post in the ray's path: NO_LOS. The ray reads each block once (block reads counted ≤ blocks on the segment).
+- Unit (N1 tag): the shipped `projectnublar:see_through` resolves to exactly `projectnublar:electric_fence`, every member of `#minecraft:fences` and `#minecraft:fence_gates`, `minecraft:iron_bars`, `minecraft:glass_pane` and the 16 stained glass panes; it holds neither `projectnublar:low_security_electric_fence_post` nor `projectnublar:high_security_electric_fence_post`, and no glass block.
+- GameTest (N1), each with an eye ray placed to hit the block's collider (asserted with a vanilla COLLIDER clip first): a player 6 blocks from a raptor behind an intact wire segment, a closed oak fence gate, a glass pane, a red stained glass pane, iron bars → OK; the same five with that entry removed from the tag → NO_LOS; behind a stone wall, a glass block, a red stained glass block or either post → NO_LOS. A player behind the fence inside attack reach is seen, but the raptor gets no hit and no path through. The ray reads each block once (block reads counted ≤ blocks on the segment).
+- GameTest (N1, collider first): with `see_through_max_blocks` 0, an open fence gate the ray passes through without touching → OK, a closed gate it hits → NO_LOS; nine pane cells whose shapes the ray misses → OK at the default cap; a ray that hits nine tagged colliders → NO_LOS, eight → OK.
+- GameTest (N1, by target): a player and a non-player newcomer side by side behind the same intact wire: sees(raptor, player) true, sees(raptor, newcomer) false (no D18 newcomer look); with use WITNESS, a hurt mate behind that wire counts as seen (D1 part E).
 - GameTest (N3): one `block_destroy` 6 blocks from an idle, awake Gallimimus: LOOK_TARGET is the noise for round(40 × (1 − 6/16)) = 25 ticks, its head yaw turns toward it, and it makes no path. The same at 15 blocks: 3 ticks, below 6, no glance. A sleeping one, one in FEED and one in AVOID: LOOK_TARGET unchanged. A second break from the same place starts the walk (P11).
 - Unit, `BlindSpot`: a file with b = 20° and a 120° cone loads, and its score and final chance equal those of b = 0 at 0°, 10° and 30°. A file with b > 0 and no view cone fails; b above 0.6 × inner fails.
 - GameTest (P11), fixed seed: a player hidden behind a wall breaks two blocks 60 ticks apart (beyond the 40-tick listener cooldown), 10 blocks from a calm Gallimimus herd. First required: two accepted distinct events at one member, one group claim, one outbound path search, arrival within 3 blocks, a look of 60 ticks, one return path search (counted apart) and arrival within 2 blocks of the origin. Then: no other member leaves for the same noises, and a third break there inside 600 ticks moves nobody. One break alone moves nobody. A stressed animal, a sleeping one and a hungry hunter do not go.
@@ -1423,7 +1528,7 @@ Sound types to events (the species event tag lists them): eat = `eat`, `drink`; 
 - FAUNA forgets a checked place after 100 quiet ticks there (`F/know/Noises.java:47-64`). It scales other same-species sounds by 0.1, except call, roar and vocal (`F/sense/HearingSense.java:12-18`). Nublar uses its own group and parent relation to decide whether a noise is unexplained.
 
 ### D11. Giving, releasing and free roaming
-Package: F2.6 (taming commands), with F2.5 part A (`JoinGroup`, `GroupManager`). Serves: D163, D286, D488, D493; uses D1's rows and D12's downed state. Decided (lead, 2026-12-08):
+Package: F2.6 (taming commands), with F2.5 part A (`JoinGroup`, `GroupManager`). Serves: D163, D286, D488, D493; uses D1's rows and D12's downed state; D20 (join hold), D27 (sleep point, order wheel CYCLE), D28 (fetch). Decided (lead, 2026-12-08):
 - P17: an owner can give a tamed animal to a nearby player, or release it. Input: sneak and use an empty hand on the animal to arm; a plain use switches between give and release; a second sneak-use within 100 ticks confirms. Changes D496's input: owner sneak-use on the animal and plain use while armed are reserved here; the F2.6 task plan binds "go there" to a distinct block-target input.
 - N7: a fifth order, "roam free": the animal lives with its herd as an untamed member would and keeps its owner; any other order can be given again (part F). Changes D496 (four orders) and the F2.5 rule "tamed animals stay out of groups" (`JoinGroup.canBeGrouped`).
 - N7 follow-up (lead, 2026-12-09): yes, the same rule: being alone can stress a roaming tame and break its bond.
@@ -1448,6 +1553,10 @@ A. Interaction filter (vanilla entity interaction, server side: the server resol
    and routes one hand per message). Only a MAIN_HAND message with an empty main hand counts; one per
    player per animal per tick (lastOwnerUse); a second message in that tick is consumed and does nothing.
    Not the owner, or the animal is downed (D12) → PASS for sneak-use (feeding and other uses unchanged).
+   The owner's plain use with an empty main hand on a downed animal (D12) while the owner holds an item in the
+   off hand → PASS, so the off-hand message reaches D6 step 0 (the downed feed; D18 part E does the same).
+   The owner's plain use may also arrive as D27's OrderInputPayload(CYCLE): it runs the same server step as a
+   plain use here and in C (same owner, reach and one-per-tick checks).
 B. Sneak-use by the owner:
    pending valid = owner == sender and now <= expiry
    no valid pending: arm. recipient = nearest player p != owner, same level, not spectator, alive, within
@@ -1457,11 +1566,12 @@ B. Sneak-use by the owner:
      within reach (vanilla), not downed, lastTransfer == NEVER or now - lastTransfer >= cooldown_ticks;
      GIVE: the armed recipient online, same level, not spectator, alive, within recipient_range of the
      owner. Any failure: clear pending, failure message, nothing changes. Else act (C) once, clear pending.
-C. Plain use by the owner while a pending transfer is valid: switch GIVE <-> RELEASE (GIVE only if a
+C. Plain use (or CYCLE) by the owner while a pending transfer is valid: switch GIVE <-> RELEASE (GIVE only if a
    recipient is found now) and update the action bar; armTick and expiry stay. No valid pending: the order
-   cycle as today.
+   cycle as today, except on a downed animal with an item in the owner's off hand: PASS (A), no cycle.
 D. Act: one server ownership transition, in one tick.
-   both: stop navigation; clear ATTACK_TARGET, defend target, go-there target, follow pause, pendingTransfer;
+   both: stop navigation; clear ATTACK_TARGET, defend target, go-there target, follow pause, pendingTransfer,
+     D27 SleepPoint; a D28 FetchCarry is dropped at the animal's feet (D28's drop);
      the old owner's later command packets fail the existing owner check (BL F2.6). The animal-wide
      feed cooldown is kept. lastTransfer = now. The existing owner, tame and command sync send once.
    GIVE: owner = recipient, tame flag stays; command = STAY, stay spot = the current block.
@@ -1479,15 +1589,18 @@ F. Roam free (N7). Set by the order cycle (plain use, owner check and one-per-ti
    tame flag stay.
    Herd: JoinGroup.canBeGrouped(d) = alive, adult, species canFormGroup, and (!tame or command == ROAM_FREE).
    So it joins the nearest group of its species with room within 24 + 2 × body width, scanned every 40
-   ticks while groupless; with none, it forms a group with the nearest groupless animal of its species;
+   ticks while groupless, except during D20's join hold (just hand-fed by a keeper on the keeper line: no
+   natural join or group founding for 200 ticks; only a D20 part F introduction places it then); with none,
+   it forms a group with the nearest groupless animal of its species;
    with none, it lives groupless (short wander, as F2.0 allows groupless animals). It may lead or merge by
    dominance like any member. The stay block on HERD_TRAVEL, SOCIAL and BREED and FOLLOW do not apply: the
    activity ladder runs as for a wild animal (graze, travel, rest, flee, alarms, fights, hunts).
    Kept while roaming: owner safety (D1 part G; the owner is exempt while stress < stress_threshold),
    owner-only feeding while downed and the collapse rule (D12; stand-up keeps ROAM_FREE), give and release
-   (A to D), the hunger and stress bond break (BL F2.6, N7 follow-up): a roamer with no other adult of its
-   species in its group gets the "alone" stress cause (D271) as a wild animal does, so a lone roamer can lose
-   its bond. D1 presence trust runs for every player as before.
+   (A to D), the hunger and stress bond break (BL F2.6, N7 follow-up): the roamer's "alone" stress cause is
+   the existing D271 predicate unchanged (an adult with no other adult of its species in its group; a young
+   has none), as for a wild animal, so a lone adult roamer can lose its bond and a roaming juvenile cannot
+   through this cause. D1 presence trust runs for every player as before.
    Breeding with its herd: the existing nest rules; its eggs and young are wild, untamed hatchlings with no
    owner (D17, N7 follow-up).
    Leaving ROAM_FREE (any other order, a GIVE, which sets STAY): GroupManager.leave(d) in the same tick (the
@@ -1533,12 +1646,14 @@ F. Roam free (N7). Set by the order cycle (plain use, owner check and one-per-ti
 - GameTest, replay: after the gift, A's sneak-use, plain use and command packet do nothing; the animal never targets B and no longer copies A's attacker in defend mode.
 - GameTest, other dimension: B in the Nether at the same coordinates → not armed as recipient (RELEASE offered); B leaves for the Nether between arm and confirm → "left", owner unchanged. A spectator at 3 blocks is never the recipient.
 - GameTest, cooldown: B gives the animal back to A within 1,200 ticks → "Wait before passing…"; after 1,200 ticks it works. A new world at game time 100 can transfer (lastTransfer NEVER).
-- GameTest, D12 switch on: a downed raptor → sneak-use does not arm; a pending transfer is cleared at the collapse.
+- GameTest, D12 switch on: a downed raptor → sneak-use does not arm; a pending transfer is cleared at the collapse; the owner's plain use with an empty main hand and cooked beef in the off hand → PASS, the off-hand message feeds it (D6 step 0), the order unchanged.
 - GameTest, release then re-tame: A gives to B, B releases → wild, tame flag off, command, stay spot and targets cleared, B's trust 0; player C at the threshold cap before the release is now at threshold − 1; save and reload → still wild; C's next calm minute (+1) tames it to C and grants C "first tamed"; player D who already holds it is granted nothing on taming another; B got no grant from the gift.
 - GameTest: plain use with nothing armed cycles follow → stay → defend → go there → roam free → follow; a sneak-use with nothing armed arms a transfer and leaves the order; with a transfer armed, plain use switches give and release and leaves the order; setting a go-there destination with the F2.6 block-target input arms no transfer. A non-owner's plain use changes nothing.
-- GameTest, roam: a tamed Gallimimus on stay, with a defend target and a go-there target, set to roam free → stay spot and both targets cleared, owner and tame flag kept; a wild herd of 5 at 20 blocks → it is a member within 40 ticks (+ phase), travels on the herd's next journey, flees with it on an alarm, rests with it at night.
+- GameTest, roam: a tamed Gallimimus on stay, with a defend target and a go-there target, set to roam free → stay spot and both targets cleared, owner and tame flag kept; a wild herd of 5 at 20 blocks → it (not in a D20 join hold) is a member within 40 ticks (+ phase), travels on the herd's next journey, flees with it on an alarm, rests with it at night.
 - GameTest, roam alone: no herd within range → groupless, short wander, owner kept; a second roaming tame of its species comes near → the two form a group. A herd at group_max → not joined.
-- GameTest, roam bond: a lone roaming Gallimimus with no herd in range gains the "alone" stress cause each stress step as a wild one does; held there until stress reaches the BL F2.6 bond-break line → owner cleared, tame flag off. A roaming pair (two adults in one group) gets no alone cause.
+- GameTest, roam bond (hunger, thirst and other stress causes held off by the fixture): a lone adult roaming Gallimimus with no herd in range gains the "alone" stress cause each stress step as a wild one does; held there until stress reaches the BL F2.6 bond-break line → owner cleared, tame flag off. A roaming pair (two adults in one group) gets no alone cause. A tame juvenile (growth 0.4) set to roam free, alone → no alone cause, stress unchanged over 10 steps, owner kept.
+- GameTest, roam join hold (D20): the owner (keeper line) hand-feeds its groupless roaming Gallimimus at tick 0 with a herd with room 20 blocks off → no group at tick 199; the owner feeds a member of that herd at tick 100 → it joins by introduction; with no second feed it joins at its first scan from tick 200. An unfed roamer joins within 40 ticks (+ phase).
+- GameTest (D27, D28): GIVE and RELEASE each clear SleepPoint and drop a carried fetch item at the animal's feet once; an OrderInputPayload(CYCLE) from the owner cycles the order as a plain use, switches give and release while a transfer is armed, and two in one tick count once.
 - GameTest, roam young: a roaming tame breeds with a wild herd mate → its eggs hatch untamed, with no owner and command none.
 - GameTest, leave: a roaming leader of a herd of 6 set to follow → out of the group in the same tick, the herd has a new leader, it follows the owner. GIVE from roam → STAY at its block, out of the group; RELEASE from roam → wild, still a member.
 - GameTest, owner rules while roaming: the owner walks into its personal space unwarned, a stranger is warned; D12 switch on: downed while roaming, the owner's food is eaten, a stranger's is not; it stands up roaming and back in its group.
@@ -1552,7 +1667,7 @@ F. Roam free (N7). Set by the order cycle (plain use, owner check and one-per-ti
 - The mod sends a dragon id for release and dragon and recipient ids for give, and checks ownership and the 12-block and 20-block ranges in separate places (GiveDragonMessage.java:18-29, 32-41; ReleaseDragonMessage.java:14-32, 42-46): here the animal and owner come from a server-validated vanilla interaction, the recipient is chosen on the server, and the one-use-per-tick guard covers repeated interaction messages.
 
 ### D12. Collapse and recovery for a tamed animal
-Package: F2.6 (taming, server switches). Serves or changes: D104, D523, D496, D467, D156 and F3.3 live bait keep their rules, as stated below.
+Package: F2.6 (taming, server switches). Serves or changes: D104, D523, D496, D467, D156 and F3.3 live bait keep their rules, as stated below; D24 rule 3 (regen gate while down), D26 part A (the owner's meal heals), D28 part C (weak after stand-up).
 Decided (lead, 2026-12-08), P18: a server switch, off by default, makes a tamed animal collapse and recover instead of dying. Extends D29 with an off-by-default tamed-collapse switch. An eligible collapse pre-empts a D535 killing hit. Actual deaths still use D535. D524 is written only through the normal end of a real fight. With the switch off nothing below runs.
 
 **In game.** With the switch on, a tamed Velociraptor that takes a killing bite falls and stays down. Nothing it fights or hunts goes on attacking it, and it drops nothing. After about two minutes it stands up weak and goes back to its owner's order. Within one in-game day after that, a killing blow kills it as today. Hunger, thirst, lava, falls and its owner can still kill it.
@@ -1564,6 +1679,7 @@ die(source):
   if switch && tamed && !liveBait && now >= collapseCooldownUntil && qualifies(source):
     collapse(source); return                               // no super.die: no credit, XP, loot, carcass, swallow
   realDeath(source)                                         // vanilla death, then D535 or carcass as decided
+                                                            // (D19's mate-death marks run on this path only)
 qualifies(source): source.getEntity() (the shooter for a projectile) is a living attacker that is not the owner,
                    and the damage type does not bypass invulnerability (/kill, the void)
 ```
@@ -1579,6 +1695,7 @@ qualifies(source): source.getEntity() (the shooter for a projectile) is a living
 | downed flag | boolean | synced entity data, on change |
 | downed lock | transient speed modifier `projectnublar:downed` (× 0) | rebuilt from `downUntil` |
 | `DOWNED` | brain memory, present while down | server memory, rebuilt from `downUntil` |
+| `weakUntil` | long game time, D28's field; written by standUp() | saved (NBT `WeakUntil`, D28) |
 
 **Update.**
 ```
@@ -1602,12 +1719,13 @@ standUp(): remove only the downed lock (D7 rebuilds its own leg-wound modifier f
            health = max(health, standShare * maxHealth); DOWNED cleared; downed flag false; downUntil = 0
            pose: `getup` only after an actual `rest` hold of a model whose `getup` is done; else none
            the stored command (follow, stay, defend, go there with its destination) is kept and runs again as usual (D496)
+           weakUntil = now + `taming.collapse_weak_ticks` (24,000; D28 part C, N59: no sprint until then or full health)
 // Load with downUntil != 0 and now < downUntil: enterDowned() again (lock, pose, flag), same deadline.
 // Load after downUntil: standUp() once on the first step; the cooldown still ends at the saved collapseCooldownUntil.
 // Bond lost while down (BL F2.6 hunger or stress break): it stays down to downUntil, then stands up untamed.
 ```
 - No death benefit from a collapse: no carcass (D156), meat, loot, kill credit, kill statistic, kill advancement or live-bait relief. A later real death gives them once, by its own rule.
-- Needs while down run at the normal rate (game time; D467 when unloaded). Natural regen continues. The owner may hand-feed it (the existing act; hunger only). Need damage can kill it (D104).
+- Needs while down run at the normal rate (game time; D467 when unloaded). Natural regen continues behind the D24 rule 3 gate (none while hunger is below 25 %, N43). The owner may hand-feed it (the existing act; hunger and the N47 heal, D26 part A; no trust). Need damage can kill it (D104).
 - Hover box: the hurt icon and the D6 reason line "Collapsed" in plain words, first in the reason order while down.
 - Clips (Art list, done, per active model): `rest` hold for the Tyrannosaurus (Art:304), the Nublar Velociraptor (`rest`, `restidle`, Art:519) and the Triceratops (Art:989). The Sorna Velociraptor (Art:528-556), Dilophosaurus, Gallimimus and Brachiosaurus have no done lying clip: they keep the stationary idle pose. `getup` is done for the Tyrannosaurus (Art:306) and Brachiosaurus (Art:1173); only the Tyrannosaurus plays it, after its `rest` hold. No death or sleep clip is used: `dead` would read as a carcass.
 
@@ -1636,7 +1754,7 @@ standUp(): remove only the downed lock (D7 rebuilds its own leg-wound modifier f
 - GameTest: a tamed young animal that fits the D535 size rule collapses and is not swallowed; with the switch off, or during its cooldown, the same bite swallows it (D535) and leaves no carcass.
 - GameTest: while down, a verified hostile `hurtServer` call does nothing: same `downUntil`, no record. The owner's sword kills it; lava kills it; hunger 0 damage kills it; `/kill` kills it; Poison leaves it at 1 health.
 - GameTest: a fall from a height that deals more than its health kills a tamed raptor outright.
-- GameTest: 2,400 ticks (+ ≤ 20) after the collapse it stands with exactly 15 % of max health; with regen on and 40 % reached while down, it stands at 40 %.
+- GameTest: 2,400 ticks (+ ≤ 20) after the collapse it stands with exactly 15 % of max health and weakUntil = stand-up time + 24,000; with regen on and 40 % reached while down, it stands at 40 %; with regen on and hunger held at 0.2, health stays 1 while down and it stands at 15 %. The owner's cooked beef while down raises health by up to half its value (D26), trust unchanged.
 - GameTest: each of follow, stay, defend and go there (with a destination) is the same after stand-up and runs.
 - GameTest: a leg wound (D7) that outlasts the collapse still slows it after stand-up; one that expired while down does not; a head wound still weakens its bite.
 - GameTest: a second killing bite 1,000 ticks after stand-up is a real death, with one set of drops.
@@ -1653,7 +1771,7 @@ standUp(): remove only the downed lock (D7 rebuilds its own leg-wound modifier f
 - The option is on by default (`ModCommonConfig.java:62-67`): Nublar ships it off.
 
 ### D13. Three small rules
-Package: F2.6 (rule 1), F1.5 with F1.9 and F2.2 (rule 2), F4.1 with F1.12 (rule 3). Each rule stands alone.
+Package: F2.6 (rule 1), F1.5 with F1.9 and F2.2 (rule 2), F4.1 with F1.12 (rule 3). Each rule stands alone. Serves also: D31 (rule 2's lightness window and distinct-colour check, N68 to N70).
 Decided (lead, 2026-12-08):
 - P12 (rule 1): after a full 600-tick spit blindness, no new spit blindness for 1,200 ticks; after an early wash, for twice the time the player was blind. Adds to D499.
 - P12 follow-up (rule 1): milk ends spit blindness like a wash (no new spit blindness for twice the time blind); death clears both the blindness and the rest period. Adds to D499.
@@ -1712,11 +1830,15 @@ Key: `effects_on_player.spit_blind_immunity_ticks` (server, int 0..24,000, defau
 anchorHue = body edited ? its saved hue : body rolled once as today (palette by weight, then H, S, L; neon guard)
 for each other layer that is still unset:
   if random < familyChance:
-    candidates = its palettes whose hue range meets the circular band anchorHue ± span, with their own weights
+    candidates = its palettes whose hue range meets the circular band anchorHue ± span, and whose lightness range
+                 meets the anchor's L ± `colors.lightness_step` (N70), with their own weights
     if none: roll as today
-    else: pick by weight; hue uniform in (palette hue range ∩ band) on the circle; S and L in range (neon guard)
+    else: pick by weight; hue uniform in (palette hue range ∩ band) on the circle; S in range, L in (palette range ∩
+          that window) (neon guard); the first of up to `colors.max_draws` draws that passes D31 Rule 1 (ΔE00 ≥ 5
+          to every set layer); none passes: D31's plain draw
   else: roll as today
 // Then donor palette shifts, once, as today. Skin set (D180), horn set and horn colour (D290) are choice genes: untouched.
+// Families other than `body`, links and hidden colours: D31.
 ```
 
 | Value | Start | Unit | Measured from |
@@ -1725,7 +1847,7 @@ for each other layer that is still unset:
 | Family hue span | 30 | degrees each side | Nublar's own |
 
 Keys (common TOML): `colors.family_chance` (double 0..1, 0.5), `colors.family_hue_span` (int 0..180, 30); both clamp. Tests:
-- Unit, fixed seeds: an edited body at hue 359° keeps it; a pattern palette at hue 0 to 3° is eligible and is drawn in at least one of 100 rolls at chance 1; a palette at 180° never is; with chance 1 every drawn hue lies within 359° ± 30° on the circle.
+- Unit, fixed seeds: an edited body at hue 359° keeps it; a pattern palette at hue 0 to 3° is eligible and is drawn in at least one of 100 rolls at chance 1; a palette at 180° never is; with chance 1 every drawn hue lies within 359° ± 30° on the circle and every family-drawn L within the body's L ± 4; a hue-eligible palette whose lightness range lies 6 points above the body's L is never a candidate; every family draw is ≥ ΔE00 5 from each colour set before it (D31's unit cases).
 - Unit: with no eligible palette the roll equals today's; a morph roll and an edited pattern layer are unchanged; the neon guard holds on 1,000 rolls; donor shifts apply once.
 - GameTest: a bred young never calls the rule (call counter 0); an existing animal loads with the same colours.
 
@@ -1784,10 +1906,10 @@ Keys (server TOML, each clamps): `visitors.paleontologist.attempt_ticks` (20..24
 - Rule 1: BoD's window starts at application (`Paralysis.java:43`, `70-72`): Nublar measures from the actual end, by how the blindness ended.
 
 ### D14. Body mass, weight classes and knockback
-Package: M0.B00 (class file, codec, listener, species `body` block), F2.1 (mass and knockback). Serves: D532 (later readers), D15, D16. Decided (lead, 2026-12-08):
+Package: M0.B00 (class file, codec, listener, species `body` block), F2.1 (mass and knockback). Serves: D532 (later readers), D15, D16, D17 (size and profile only through this design's accessors), D30 (part C: variant profile and size). Decided (lead, 2026-12-08):
 - N13: each species has an adult mass, scaled with growth; a hit moves a light animal more than a heavy one; carrying capacity and load slowing use the mass later. New species value; D532 later.
 - N30: one shared file defines weight classes; a species names its class and may override single values. Changes the per-species movement values of M0.B00 and F2.5: the D525 rest-to-full-speed time ("a new species data value holds the time", BL F2.5) and the D382 wade share (BL F2.1 "Start share: 0.55") become class values with species overrides. Walk, run and switch speeds (D292), `stats.speed`, step height (BL F2.5 formula from height), `attack_reach` and `fence_break` (D536) stay per species.
-- N13 follow-up (lead, 2026-12-09): "Scale to the model". The classes stay as proposed; each species' adult mass is the franchise mass × (in-game model height ÷ source height)³: Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg; Dilophosaurus keeps 400 kg until its source height is known (table in Formulas).
+- N13 follow-up (lead, 2026-12-09): "Scale to the model". The classes stay as proposed; each species' adult mass is the franchise mass × (in-game model height ÷ source height)³: Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg; Dilophosaurus keeps 400 kg, confirmed by the lead: its figure is already a real-animal mass, so it is not scaled (table in Formulas).
 - N13 follow-up (lead, 2026-12-09): "Explosions too": mass also resists the push of an explosion, with the same resistance value as for hits, server side.
 - N13 follow-up (lead, 2026-12-09): knockback curve: the capped log curve with maximum resistance 1.0; adults of 3,162 kg or more (T. rex, Triceratops, Brachiosaurus) are fully immovable.
 Still open: none.
@@ -1798,12 +1920,13 @@ Still open: none.
 | Field | Type and range | Lives where |
 | --- | --- | --- |
 | `WeightClassSheet` | map class name → `WeightClass` (4 values) | server memory: the installed sheet (last good kept) and the built-in sheet read once from the jar; not synced |
-| `BodyProfile` per species | adult mass kg, acceleration ticks, wade share, waterline (adult values) | in `SpeciesData` (resolved at load), not synced |
-| size ratio | double, 1.0 for a neutral adult | entity field, set on each growth step, not saved |
+| `BodyProfile` per species and per skin variant (D30 part C) | adult mass kg, acceleration ticks, wade share, waterline (adult values) | in `SpeciesData` and its `variants[i].profile` (resolved at load), not synced |
+| physical height | double blocks (part C) | entity field, set on the first server tick and on each growth step, not saved (the first tick after a load recomputes it) |
+| size ratio | double, 1.0 for a neutral adult; physical height ÷ species base height | entity field, set with the physical height, not saved |
 | current mass | double kg | derived on each growth step, not stored |
 | knockback resistance | vanilla `KNOCKBACK_RESISTANCE` and `EXPLOSION_KNOCKBACK_RESISTANCE` base values, one value, 0..1 | entity attributes (both in `LivingEntity.createLivingAttributes`, which `Dinosaur.createAttributes` builds on); vanilla saves them; recomputed, never trusted from save |
 | last applied generations | species reload generation and config generation (D5), two ints | entity fields, not saved (a load recomputes) |
-Records: `WeightClass(double adultMassKg, int accelerationTicks, double wadeShare, double waterline)` and `BodyProfile` (same four fields, resolved). Pure rules in final utility class `BodyMass`: `sizeRatio`, `currentKg`, `knockbackResistance`, `accelerationTicks`, `brakingTicks`. No sync of our own: knockback is server motion, the client gets the velocity packet, and no client reader of these values exists in Beta (vanilla marks `EXPLOSION_KNOCKBACK_RESISTANCE` syncable, so its own attribute update goes out when the value changes; see Cost). The join projection is unchanged: the plan names size, name, variants (BL 562); the built `SpeciesRegistry.syncPayload` sends id, base height, fossil period and the breeding switch (`SpeciesRegistry.java:276-290`); both keep every field they send today and get no body value.
+Records: `WeightClass(double adultMassKg, int accelerationTicks, double wadeShare, double waterline)` and `BodyProfile` (same four fields, resolved). Pure rules in final utility class `BodyMass`: `heightBlocks`, `sizeRatio`, `profile`, `currentKg`, `knockbackResistance`, `accelerationTicks`, `brakingTicks`. Every other design reads size and body values only through `heightBlocks(animal)`, `sizeRatio(animal)` and `profile(animal)`, never through the `scale` attribute, `getScale()`, a box or `SpeciesData` directly. No sync of our own: knockback is server motion, the client gets the velocity packet, and no client reader of these values exists in Beta (vanilla marks `EXPLOSION_KNOCKBACK_RESISTANCE` syncable, so its own attribute update goes out when the value changes; see Cost). The join projection is unchanged: the plan names size, name, variants (BL 562); the built `SpeciesRegistry.syncPayload` sends id, base height, fossil period and the breeding switch (`SpeciesRegistry.java:276-290`); both keep every field they send today and get no body value.
 
 **Update.**
 ```
@@ -1833,13 +1956,24 @@ B. Species resolve (inside SpeciesReloadListener.decodeAll, per file), against t
    sheet, else in the built-in sheet, so a pack sheet that drops a class never leaves a shipped species without
    a profile (ShippedSpeciesFilesTest: every shipped species names a class of the built-in sheet).
    SpeciesData.FALLBACK (no file) gets BodyProfile.FALLBACK: 400 kg, 8 ticks, 0.55, 0.5.
+   Per skin variant (D30 part C): the variant's `overrides.body` values (acceleration_ticks, wade_share,
+   waterline) replace the species' resolved ones; `weight_class` and `adult_mass_kg` are not overridable (mass
+   follows size through the cube). A broken override leaves the variant at the species profile (D30).
+   BodyMass.profile(animal) = the profile of the animal's skin set (F2.2 `SkinVariant`), else the species'.
 C. Size ratio, mass and knockback (F2.1, the growth-step hook: size change > 0.01 blocks or a new stat, BL F2.1;
    and in the 8-tick growth pass when SpeciesRegistry's reload generation or the config generation (D5) differs
    from the animal's last applied pair; on load the pair is unset, so the first pass recomputes).
-   sizeRatio = the one size factor F2.1 computes on the growth step and writes to the `scale` attribute: the D155
-               growth curve, F1.5 size gene and variation, the rolled adult height ÷ base_height_blocks and the
-               gender weight, each applied once there. Never a box height (Gallimimus: movement box 2.6 high,
-               base_height_blocks 3.3, BL 3603-3605; a neutral adult has sizeRatio 1.0).
+   adultHeight  = the F1.5 hatch roll (size gene, variation, gender weights) drawn from the skin set's D30
+                  profile (its base_height_blocks and range), with later size edits, then clamped by F2.1 to that
+                  profile's height_range_min..height_range_max (card range, T. rex 3.78..6) as the last step, so
+                  no roll or edit leaves the range.
+   heightBlocks = adultHeight × the D155 growth curve share (0.08 at hatch, 1.0 grown): F2.1's physical height,
+                  the value whose > 0.01 block change fires the growth step.
+   sizeRatio    = heightBlocks ÷ the species' own base_height_blocks (never a variant's, D30).
+                  Never read from the `scale` attribute, getScale(), the render offset (adultScaleOffset,
+                  Velociraptor 0.6, `VelociraptorEntity.java:11`) or a box height (Gallimimus: movement box 2.6
+                  high, base 3.3, BL 3603-3605), so it is the same with SCALE_MODE on or off (off keeps `scale` at
+                  1.0 while the animal grows, `Dinosaur.java:524-529`). A neutral adult has sizeRatio 1.0.
    massKg    = adultMassKg × sizeRatio³
    resist    = max_resistance × clamp(log10(massKg ÷ m0) ÷ log10(m1 ÷ m0), 0, 1)
    set the KNOCKBACK_RESISTANCE and EXPLOSION_KNOCKBACK_RESISTANCE base values to resist (server only) when
@@ -1847,10 +1981,17 @@ C. Size ratio, mass and knockback (F2.1, the growth-step hook: size change > 0.0
    ServerExplosion.hurtEntities pushes each entity by (1 − dist) × exposure × knockback multiplier
    × (1 − EXPLOSION_KNOCKBACK_RESISTANCE) and calls entity.push; explosion damage types are in the
    DamageTypeTags.NO_KNOCKBACK tag, so a blast never also runs the hit knockback. Wind charges go through the
-   same method. No mixin and no event: the attribute is the vanilla hook. Fence shock keeps its own velocity
-   rule (F3.1).
+   same method. No mixin and no event for the animal itself: the attribute is the vanilla hook. Fence shock
+   keeps its own velocity rule (F3.1).
+   Sections (once F2.1 part B parts exist; its "explosions find parts" typed-query hook, both loaders): the
+   query a blast runs keeps, per animal, only the one section nearest the blast centre and drops the main box
+   and the other sections, so a blast meets each animal once, also one that reaches only its tail. Vanilla
+   measures distance, eye direction and exposure on that section; damage goes to the parent as F2.1 sets.
+   A section is not living, so vanilla reads resistance 0 for it (ServerExplosion.java:182-200); its
+   push(Vec3), which in 26.2 only ServerExplosion.hurtEntities calls, forwards impulse × (1 − the parent's
+   EXPLOSION_KNOCKBACK_RESISTANCE) to the parent: one mass-scaled impulse per animal per blast.
 D. Acceleration for the current size (D525 "a young animal uses the time for its own size"):
-   BodyMass.accelerationTicks(animal) = max(2, round(profile.accelerationTicks × sizeRatio))
+   BodyMass.accelerationTicks(animal) = max(2, round(profile(animal).accelerationTicks × sizeRatio))
    BodyMass.brakingTicks(animal)      = max(2, round(accelerationTicks(animal) × 2 ÷ 3))
    Every speed ramp calls these two, never the profile value: the D525 ground ramp, D15's swim ramp, D16's reverse.
    The Triceratops charge, Velociraptor pounce and a startle keep their own timing (D525). Minimum 2: no animal
@@ -1858,7 +1999,7 @@ D. Acceleration for the current size (D525 "a young animal uses the time for its
 E. Later readers (D532, no behaviour now): BodyMass.currentKg(animal) and profile.adultMassKg(). D532's design
    decides any capacity or load factor and where it is stored.
 ```
-Why the cube: the body scales the same in all three axes (one `scale` attribute), so its volume, and its mass at one density, goes with the cube of the height ratio. The mod does the same: class mass × size³, size = box height ÷ type height (`GripRules.java:50-57`). A hatchling at 0.08 height has 0.000512 of the adult mass.
+Why the cube: the body scales the same in all three axes (F2.1 scales model and box from one height), so its volume, and its mass at one density, goes with the cube of the height ratio. The mod does the same: class mass × size³, size = box height ÷ type height (`GripRules.java:50-57`). A hatchling at 0.08 height has 0.000512 of the adult mass.
 
 **Formulas and start values.**
 | Value | Start | Unit | What it changes in play | Measured from |
@@ -1899,14 +2040,16 @@ Species-data reference: add the `body` block, its keys and the class file sectio
 - Unit `WeightClassSheetCodecTest`: the shipped file decodes; an unknown class key fails naming its path; a `_basis` note passes; `wade_share` 1.5 fails; no classes fails.
 - Unit `WeightClassReloadTest`: a good sheet, then a broken one → the first stays installed and one error is logged; first load broken → the built-in sheet; a test pack that replaces the single resource `projectnublar:body/weight_classes.json` with one holding only `light` → installed, and `heavy` is no longer in the installed sheet.
 - Unit `SpeciesDataCodecTest` (decodeAll with a sheet and a built-in sheet): an override replaces only its value; a pack species naming `huge` → the built-in species file is used (D436) and the log names the class; with the `light`-only sheet, the shipped Triceratops file → D436, and its built-in block resolves `heavy` from the built-in sheet (adult mass 6,940, acceleration 20); a pack Velociraptor file with no `body` and `max_health` 99 → `max_health` 99 kept and the built-in body profile, one info line; a pack-only species with no `body` → `BodyProfile.FALLBACK` and one warning.
-- Unit `BodyMassTest`: sizeRatio 0.5 → mass ÷ 8; resistance at 10, 100, 1,000, 3,162, 0 kg = 0, 0.400006, 0.800012, 1.0, 0 (tolerance 1e-6); zero ≥ full in config → defaults; `accelerationTicks` for adult ticks 20 at sizeRatio 1.0, 0.5, 0.08 = 20, 10, 2, and `brakingTicks` = 13, 7, 2; sizeRatio from a neutral adult Gallimimus (movement box 2.6, base 3.3) = 1.0 and mass 600; with a size gene of +10 % = 1.1 and mass 600 × 1.331.
+- Unit `BodyMassTest`: sizeRatio 0.5 → mass ÷ 8; resistance at 10, 100, 1,000, 3,162, 0 kg = 0, 0.400006, 0.800012, 1.0, 0 (tolerance 1e-6); zero ≥ full in config → defaults; `accelerationTicks` for adult ticks 20 at sizeRatio 1.0, 0.5, 0.08 = 20, 10, 2, and `brakingTicks` = 13, 7, 2; sizeRatio from a neutral adult Gallimimus (movement box 2.6, base 3.3) = 1.0 and mass 600; with a size gene of +10 % = 1.1 and mass 600 × 1.331. T. rex range ends: the lowest roll with a −30 % size edit → adultHeight clamped to 3.78, sizeRatio 0.945, mass 3,224 (± 1), resistance 1.0 (≥ 3,162) and ≥ D17's 2,400 line; the highest roll with +30 % → 6.0, sizeRatio 1.5, mass 12,893 (± 1). A T. rex skin variant with base_height_blocks 4.4 at its base → sizeRatio 1.1 (÷ 4.0, not 4.4), mass 5,084 (± 1); `profile` returns that variant's `acceleration_ticks` override, and the species value for a plain animal.
 - Unit `ShippedSpeciesFilesTest`: every shipped species names a class of the shipped sheet.
 - GameTest (fixtures: flat stone floor, mobs at rest with zero start velocity, every attribute at its default except the knockback base; the hit is the same `LivingEntity.knockback(0.4, 1, 0, source, damage, false)` call; displacement measured 10 ticks after the hit for every mob): Velociraptor hatchling and adult → the adult's displacement < 45 % of the hatchling's (resistance 0.65: about 35 %), and the hatchling's equals a vanilla pig's (± 10 %); a Triceratops adult moves < 0.05 blocks.
-- GameTest, explosion (same fixtures; a non-griefing `ServerLevel.explode` of radius 4 at a fixed point 2 blocks from each mob's eye height, one mob per explosion, open air, displacement after 10 ticks): Velociraptor adult < 45 % of its hatchling's (resistance 0.65: about 35 %); the hatchling equals a vanilla pig (± 10 %); a Triceratops adult moves < 0.05 blocks; both attributes of every tested mob read the same value.
+- GameTest, both SCALE_MODE settings: a Velociraptor (render offset 0.6) hatchling and a neutral adult, each spawned with the mode on and with it off → sizeRatio 0.08 and 1.0 and mass 0.22 and 425 (± 0.01, ± 1) in both modes, while the test also asserts that the `scale` attribute differs between the modes (so a build that read it fails).
+- GameTest, explosion (both loaders; each case pairs the animal with a control of the same species, age and size whose two knockback bases the test sets to 0 after its first growth pass; each alone, at rest in open air, at the same offset from the blast point; the impulse is the horizontal velocity change read right after the blast, before either moves, so damage or death cannot change it): `ServerLevel.explode` of radius 4 with an `ExplosionDamageCalculator` that damages nothing and keeps knockback multiplier 1 → impulse ÷ control impulse = 1 − resistance (± 0.01): Velociraptor hatchling 1.0, adult 0.35, Triceratops adult 0 (< 1e-6 blocks/tick absolute); an ordinary non-griefing blast and a wind charge burst at the same point give the same ratios; both attributes of every tested mob read the same value.
+- GameTest, sections (both loaders, once F2.1 part B parts exist; same pairs and measure): a blast whose sphere reaches only the tail section of an adult Velociraptor (its position beyond twice the radius) → the parent gets one impulse, 0.35 (± 0.01) of the control's; a blast reaching the main box and several sections → exactly one forwarded impulse on the parent (counter 1) of the single-section size; every section's own velocity stays 0.
 - GameTest: a hatchling moved to adult growth by the test helper → its resistance changes on the next growth step; a save and load gives the same value. A test species with no mass override and a second one with an override: a `/reload` with a new class mass changes the first within 8 ticks and not the second. A stationary, fully grown adult: change only `body.knockback_max_resistance` in the TOML → exactly one recompute and the new value.
 - GameTest, cost: 100 fully grown, motionless Gallimimus, one `/reload` → 100 recomputes in the next 8 ticks, then 0 over the next 200 ticks; 100 hits in one tick → 100 attribute reads, no allocation in the hit path (measured apart).
 
-**Cost.** Load: one class file and one resolve per species file. Per animal: one cube and one log10 per growth step (at most every 8 ticks, usually far fewer) or per species or config reload; two int compares in the 8-tick growth pass; zero per tick otherwise. `accelerationTicks` is one multiply when a ramp starts. A hit or a blast reads one attribute, as vanilla. At 100 animals: ≤ 100 recomputes after a reload, none at rest. No packet of our own; vanilla sends one attribute update for `EXPLOSION_KNOCKBACK_RESISTANCE` (syncable) to the watching players only when the value changes, so at most once per growth step or reload per animal. Nothing depends on herd size.
+**Cost.** Load: one class file and one resolve per species file. Per animal: one cube and one log10 per growth step (at most every 8 ticks, usually far fewer) or per species or config reload; two int compares in the 8-tick growth pass; zero per tick otherwise. `accelerationTicks` is one multiply when a ramp starts. A hit or a blast reads one attribute, as vanilla; a blast meets one section per animal (a keep-nearest compare per found section in the query). At 100 animals: ≤ 100 recomputes after a reload, none at rest. No packet of our own; vanilla sends one attribute update for `EXPLOSION_KNOCKBACK_RESISTANCE` (syncable) to the watching players only when the value changes, so at most once per growth step or reload per animal. Nothing depends on herd size.
 
 **Do not copy.**
 - The mod resists by the class mass, so a hatchling is as hard to push as its adult (`FaunaStatSheet.java:120`): here the grown mass.
@@ -1917,7 +2060,7 @@ Species-data reference: add the `body` block, its keys and the class file sectio
 **Art needed.** None.
 
 ### D15. Water movement: waterline, bank toll and swim sprint
-Package: F2.1 (Wading and swimming, path cost; BL F2.1 "Hitbox, culling and paths"), with F2.4 (stamina) and F2.5 part A (D525 ramp). Serves: D382, D383, D384, D525, I6; reads D14's class values and its `BodyMass.accelerationTicks` / `brakingTicks`. Decided (lead, 2026-12-08):
+Package: F2.1 (Wading and swimming, path cost; BL F2.1 "Hitbox, culling and paths"), with F2.4 (stamina) and F2.5 part A (D525 ramp). Serves: D382, D383, D384, D525, I6, D30 (part C: variant values); reads D14's `BodyMass.heightBlocks`, `profile` (the animal's D30 variant profile), `accelerationTicks` / `brakingTicks`. Decided (lead, 2026-12-08):
 - N14: a swimming animal settles at a set waterline, start half the body under water, tuned per species. Adds to D382 (BL F2.1: "A swimming animal does not bob like a vanilla mob").
 - N15 (trial): a route pays a small toll each time it changes between land and water. Adds to D384.
 - N27: an animal that flees or hunts across water swims up to 1.5 times faster, at the sprint stamina cost. Adds to D383.
@@ -1933,11 +2076,12 @@ Technical start values (toll size, exit gap, settle speed, calm-swim drain) are 
 **State.**
 | Field | Type and range | Lives where |
 | --- | --- | --- |
-| `waterMode` | enum LAND, WADE, SWIM | field, not saved; the SWIM flag is synced in one byte on change only (reuse F2.1's swim signal if it already syncs one) |
+| `waterMode` | enum LAND, WADE, SWIM, or unset | field, not saved: unset after every load or spawn until row 0 of A resolves it; the SWIM flag is synced in one byte on change only (reuse F2.1's swim signal if it already syncs one) |
 | `swimFactor` | double 1.0..1.5 | field, not saved; 1.0 on every entry to and exit from SWIM |
-| `floatVelocity` | double blocks/tick | field, not saved; set to the entity's vertical motion on entry to SWIM |
+| `floatVelocity` | double blocks/tick | field, not saved; set to the entity's vertical motion on entry to SWIM and whenever outside motion changed it (B) |
+| `lastVy` | double blocks/tick | field, not saved: the entity's vertical motion on entry to SWIM, then the one the swim travel left after its own move |
 | `column` | last probe: floor top (or DEEP), surface Y (or SUBMERGED), roof Y (or none), feet block pos, game time | field, not saved |
-| `wade_share`, `waterline`, `acceleration_ticks` | D14 `BodyProfile` | species data through the class file |
+| `wade_share`, `waterline`, `acceleration_ticks` | D14 `BodyMass.profile(animal)`: the animal's D30 variant profile, else the species' | resolved at load through the class file, not synced |
 Pure rules in final utility class `WaterMotion` (`swimEntryDepth`, `classify`, `nextMode`, `nextFloat`).
 
 **Update.**
@@ -1952,24 +2096,32 @@ P. Column probe (server; one call serves A and B). From the feet cell of the cen
    Reprobe when the feet block pos changes, else every 4 ticks (phased by id).
 E. Entry depth and class, one function for travel and routing (WaterMotion):
    swimEntryDepth(animal) = wade_share × h, or for a species with a baked neck point (Brachiosaurus) the
-        D382 long-neck depth from that point; h = base_height_blocks × D14 sizeRatio.
+        D382 long-neck depth from that point; h = D14 `BodyMass.heightBlocks(animal)`, wade_share from
+        `BodyMass.profile(animal)`.
    classify(geometry, animal) = LAND (no water), WADE (depth ≤ entry), SWIM (depth > entry or DEEP).
    The path evaluator uses the same classify for "wadeable water is walkable ground" and for the 27-neighbour
    shore rule (BL F2.1). The per-search column cache (BL F2.5) holds geometry only; the class is computed per
    animal from it, so cells an adult wades never count as wadeable for its hatchling.
 A. Mode (server, every tick while isInWater() or waterMode != LAND), rows checked in order:
    | from        | condition                                                   | to    |
+   | 0. unset (first update after load or spawn; mode not saved): resolved by this row alone that tick, the
+   |             rows below start on the next tick: no water in the feet cell or the cell above → LAND;
+   |             depth > entry or DEEP → SWIM; exit ≤ depth ≤ entry → onGround() ? WADE : SWIM;
+   |             depth < exit → WADE                                                          |
    | any         | no water in the feet cell or the cell above                  | LAND  |
    | LAND, WADE  | depth > entry, or DEEP                                      | SWIM  |
    | LAND        | water at the feet, depth ≤ entry (equality wades, D382)     | WADE  |
    | SWIM        | onGround() and depth < exit (I6)                            | WADE  |
-   | first tick after load or spawn (mode not saved), exit ≤ depth ≤ entry | onGround() → WADE, else SWIM |
    exit = entry − min(0.5 × entry, max(exit_gap_min_blocks, exit_gap_share × entry))   (always ≥ entry ÷ 2 > 0)
    Sync the SWIM flag on change. Entering or leaving SWIM sets swimFactor = 1.0.
 B. Waterline (server, every tick while SWIM, in F2.1's swim travel that replaces vanilla water travel and its
    jump-bob; vanilla gravity and the AI jump are off while SWIM):
    target = surfaceY − waterline × h (feet height); ROOFED → min(target, roofY − h); SUBMERGED → feetY + 1
         (rise toward the unseen surface). While D384's climb-out kick runs, B is skipped that tick.
+   Outside motion first: the entity's vertical delta movement differs from lastVy by > 1e-4 (a push, a hit's
+        knockback, a blast, the climb-out kick) → floatVelocity = that vertical delta movement. After the swim
+        travel's own move: verticalCollision (a ceiling, a floor) → floatVelocity = the vertical delta movement
+        vanilla left after the collision; then lastVy = the vertical delta movement.
    ω  = min(omega_cap, sqrt(g ÷ (waterline × h)))       (per tick; a bigger body settles slower)
    k  = 1 ÷ (1 + ω + 0.48ω² + 0.235ω³)                  (≈ e^−ω; critically damped step, stable for any ω > 0)
    e  = feetY − target;  t = floatVelocity + ω × e
@@ -1989,12 +2141,15 @@ D. Swim sprint (server, in the swim travel, every tick while SWIM):
    intent   = the D525 gait rule picks the run gait for the current move: an AVOID flee, or a hunt in its run phase
               (D4 step 4: STALK after d_s, RUSH, a chase of fleeing prey). Not a stalk walk, not a fight in place.
    eligible = intent AND stamina > 0 AND (stamina ≥ 1/3 or fleeing)            (D525)
-   goal     = eligible ? swim_sprint_factor : 1.0; it changes on the tick eligibility changes.
+   goal     = eligible ? swim_sprint_factor : 1.0 (swim_sprint_factor read live); it changes on the tick
+              eligibility or the config changes.
    swimFactor moves toward goal by (swim_sprint_factor − 1) ÷ BodyMass.accelerationTicks(animal) per tick up,
-   by (swim_sprint_factor − 1) ÷ BodyMass.brakingTicks(animal) down, and snaps to goal within one step.
+   by max(swim_sprint_factor − 1, swimFactor − 1) ÷ BodyMass.brakingTicks(animal) down, and snaps to goal within
+   one step: so a live change from 1.5 to 1.0 still brakes to 1.0 within brakingTicks.
    Swim speed = the calm swim pace × swimFactor.
-   Stamina (F2.4's one stamina update, while SWIM): swimFactor > 1.0 → the running drain (D260);
-   else the calm-swim drain = running drain × water.calm_swim_drain_share. Stamina never goes below 0.
+   Stamina (F2.4's one stamina update, while SWIM): eligible, or swimFactor > 1.0 while it brakes → the running
+   drain (D260), also at swim_sprint_factor 1.0 (a sprint keeps its cost when the boost is off); else the
+   calm-swim drain = running drain × water.calm_swim_drain_share. Stamina never goes below 0.
 F. Clip (client): the swim clip plays while the synced SWIM flag is set and the animal moves (today's branch reads
    isInWater, DinoAnimator.java:261-262; a wading animal walks). Its speed = the observed horizontal speed (the
    x − xo, z − zo measure gait.tick reads, DinoAnimator.java:138-141) ÷ the calm swim pace from the synced
@@ -2009,16 +2164,16 @@ F. Clip (client): the swim clip plays while the synced SWIM flag is set and the 
 | g | 0.08 | blocks/tick² | How fast it settles | the mod: ω = sqrt(0.08 ÷ (line × height)) (`WaterEngine.java:316-317`); its damping 0.8 (`physics.json:192`) not taken: critically damped instead (Nublar's own) |
 | ω cap | 1.0 | per tick | Fastest settle, small bodies | Nublar's own |
 | Vertical speed clamp | ± 0.8 | blocks/tick | No launch out of the water | `WaterEngine.java:157` |
-| Settle time, 1 block under to within 0.05 | Velociraptor hatchling 5, Triceratops hatchling 6, Gallimimus 22, T. rex 24, Brachiosaurus 42; waterline 0.9 Brachiosaurus 57; ω cap 0.2 → 24 for any body | ticks | | computed from P and B above |
+| Settle time, 1 block under to within 0.05 | Velociraptor hatchling 5, Triceratops hatchling 6, Gallimimus 22, T. rex 24, Brachiosaurus 42; waterline 0.9 Brachiosaurus 57; ω cap 0.2 → 24 for a body whose cap binds (waterline × h ≤ 2 blocks, uncapped ω ≥ 0.2); a larger body keeps its own time (waterline 0.9 Brachiosaurus: uncapped ω 0.085, still 57) | ticks | | computed from P and B above |
 | Swim entry depth | wade_share × h (0.55), long neck per D382 | | D382, unchanged | D382 |
 | Exit gap | min(0.5 × entry, max(0.25 blocks, 0.2 × entry)) | | No flicker on a ragged bank; a hatchling can still leave SWIM | Nublar's own; the mod exits at half its entry depth (`FaunaBase.java:4312, 4351`; `physics.json:207-208`) |
 | Bank toll | 4 | path cost per land ↔ water step | One crossing beats two | the mod: 4 in, 4 out (`MoveTuning.java:14-15, 132-133`) |
 | Swim sprint factor | 1.5 | × swim pace | Flight and chase in water | N27; the mod: AI sprint × 1.5 (`WaterEngine.java:91`, `physics.json:197`) |
 | Sprint ramp | up over `BodyMass.accelerationTicks`, down over `brakingTicks` | ticks | Gallimimus adult 6 up, 4 down; hatchling 2, 2 | D525 through D14 |
-| Sprint stamina | the running drain | | Tires as on land | D260 |
+| Sprint stamina | the running drain while sprinting or braking, at any `swim_sprint_factor` | | Tires as on land | D260 |
 | Calm-swim stamina | 0.5 × the running drain: full to empty in 120 s | share | Calm swimming tires, slower than running | the lead's answer (more than walking, less than running); the size is a start value chosen for it (Nublar's own) |
 
-**Data and config keys.** From D14's class file (species may override): `waterline` (0.2..0.9, 0.5), `wade_share` (0.2..1.0, 0.55), `acceleration_ticks` (1..200). TOML common, section `water`; out of range clamps:
+**Data and config keys.** From D14's class file (species and a D30 skin variant may override): `waterline` (0.2..0.9, 0.5), `wade_share` (0.2..1.0, 0.55), `acceleration_ticks` (1..200). TOML common, section `water`; out of range clamps:
 | Name | Type | Range | Default | Validation |
 | --- | --- | --- | --- | --- |
 | `water.bank_toll` | double | 0..32 | 4 | clamp; 0 turns the trial off |
@@ -2028,19 +2183,21 @@ F. Clip (client): the swim clip plays while the synced SWIM flag is set and the 
 | `water.omega_cap` | double | 0.2..1.5 | 1.0 | clamp |
 
 **Tests.**
-- Unit `WaterMotionTest.nextFloat`: for h ∈ {0.01, 0.168, 3.3, 12.43}, waterline ∈ {0.2, 0.9}, ω cap ∈ {0.2, 1.5}, from 1 block under at rest and from the line at vy −0.8, 600 ticks: the error never changes sign from rest, the feet never rise above the line in the push-down case, |vy| ≤ 0.8 always, final |e| < 1e-6 and |floatVelocity| < 1e-6; h 3.0, waterline 0.5: within 0.05 block by tick 21, not by tick 20.
-- Unit `WaterMotionTest.nextMode`, h 2.0 (entry 1.1, exit 0.85), explicit start modes: LAND 1.1 → WADE; LAND 1.11 → SWIM; LAND DEEP → SWIM; SWIM 1.0 grounded → SWIM; SWIM 0.8 not grounded → SWIM; SWIM 0.8 grounded → WADE; SWIM no water → LAND; first tick at 1.0: grounded → WADE, not grounded → SWIM. Hatchling h 0.24: exit 0.066 > 0, and SWIM at 0.05 grounded → WADE.
+- Unit `WaterMotionTest.nextFloat`: for h ∈ {0.01, 0.168, 3.3, 12.43}, waterline ∈ {0.2, 0.9}, ω cap ∈ {0.2, 1.5}, from 1 block under at rest and from the line at vy −0.8, 600 ticks: the error never changes sign from rest, the feet never rise above the line in the push-down case, |vy| ≤ 0.8 always, final |e| < 1e-6 and |floatVelocity| < 1e-6; h 3.0, waterline 0.5: within 0.05 block by tick 21, not by tick 20; h 12.43, waterline 0.9, ω cap 0.2 → 57 ticks (the cap does not bind), h 3.3 at cap 0.2 → 24. Reconcile: settled at the line (e 0, floatVelocity 0), an outside vertical motion of +0.4 differing from lastVy → the next step starts from floatVelocity 0.4 and returns to within 0.05 of the line without passing below it; a step whose move reports a vertical collision with vy 0 after it → floatVelocity 0 next step.
+- Unit `WaterMotionTest.nextMode`, h 2.0 (entry 1.1, exit 0.85), explicit start modes: LAND 1.1 → WADE; LAND 1.11 → SWIM; LAND DEEP → SWIM; SWIM 1.0 grounded → SWIM; SWIM 0.8 not grounded → SWIM; SWIM 0.8 grounded → WADE; SWIM no water → LAND; unset at 1.0: grounded → WADE, not grounded → SWIM, and that SWIM at 1.0 not grounded stays SWIM on the next ordinary update (row 0 runs before the LAND → WADE row); unset at 0.5 → WADE, at 1.2 → SWIM, no water → LAND. Hatchling h 0.24: exit 0.066 > 0, and SWIM at 0.05 grounded → WADE.
 - Unit `WaterMotionTest.probe` on block fixtures: flowing water (surface = cell y + its fluid height, not the block top); 8-deep water under a Gallimimus → DEEP after ≤ 3 down reads; a roofed flooded cave → ROOFED and target ≤ roof − h; water under an overhang separated by a stone cell → not read.
 - Unit `WaterMotionTest.classify`: one column of depth 1.5 → WADE for a Gallimimus adult (entry 1.815), SWIM for its hatchling (0.145) from the same cached geometry; the Brachiosaurus at a depth above 0.55 h but under its neck depth → WADE, and its path evaluator marks the cell walkable.
 - Unit `TollPathFinderTest`: on a line of fixed node classes, total cost = base + 0, 4, 8, 16 for 0, 1, 2, 4 changes; a one-cell channel crossing = base + 8; a shallow ford = base + its D383 wade costs + 8; a 10-cell swim along the bank after one entry = base + 4; `bank_toll` 0 → base.
-- GameTest, I6: a Gallimimus (h 3.3, entry 1.815, exit 1.565) starts in WADE and walks a bank whose depth alternates 1.7 and 1.9 every block, then a grounded 0.5-deep end: it passes sample points at blocks 4, 8, 12 and 16 within 200 ticks; the mode changes exactly twice (WADE → SWIM once, SWIM → WADE once at the grounded end) and the client shows exactly two clip changes (walk → swim → walk).
+- GameTest, I6: a Gallimimus (h 3.3, entry 1.815, exit 1.452) starts in WADE and walks a bank whose depth alternates 1.7 and 1.9 every block, then 3 grounded blocks at 1.50, then a grounded 0.5-deep end: it passes sample points at blocks 4, 8, 12 and 16 within 200 ticks; the mode changes exactly twice (WADE → SWIM once, still SWIM on the grounded 1.50 blocks, SWIM → WADE once at the 0.5 end) and the client shows exactly two clip changes (walk → swim → walk).
+- GameTest, reload: a Gallimimus swimming, not grounded, at depth 1.7 (inside exit..entry) is saved and loaded → SWIM on its first update and still SWIM after the next ordinary update; the same grounded at 1.7 → WADE.
+- GameTest, outside motion: a Gallimimus settled at the waterline gets a vertical push of 0.4 → it is back within 0.05 of the line within 60 ticks and never below it; the same with a stone block 0.5 above its top → it stops at the block, then settles at the line with no tick of upward motion while touching the block after the first.
 - GameTest, toll: a feeder across a river; route A crosses once (2 changes), route B twice over a sand bar island (4 changes) and is 4 cost cheaper without tolls → `bank_toll` 4 picks A, `bank_toll` 0 picks B.
 - GameTest, retry: a feeder whose only route is too costly in water for the first search → the first search fails (counted), a second search for the same feeder with the lower water cost and the toll off succeeds and its path is used; a herd journey to the same place runs one search and no retry.
 - GameTest, calm swim: a full-stamina Gallimimus swims calmly in a pond for 600 ticks → stamina falls by 600 ÷ 2,400 of its maximum (± 5 %), half the fall of a running Gallimimus over the same 600 ticks; `water.calm_swim_drain_share` 0.25 → a quarter of the running fall; at stamina 0 it stays at 0 and keeps the calm pace.
-- GameTest, sprint: a calm Gallimimus enters a pond → swimFactor 1.0; a raptor starts a chase → 1.5 after exactly 6 ticks, stamina falls at the running rate (± 5 %); the flee ends → 1.0 within 4 ticks; at stamina 0 while fleeing → goal 1.0 that tick, 1.0 within 4 ticks, stamina never below 0; it leaves the pond sprinting and comes back calm → 1.0 on entry; a T. rex in a stalk walk in water and one below a third stamina in a hunt keep 1.0; a hatchling reaches 1.5 in 2 ticks.
-- GameTest, cost: 100 Gallimimus swimming in one lake → per tick ≤ 100 probes of ≤ 9 reads (6 up, 3 down), 0 mode packets while the modes hold; a herd path across a river adds one cached geometry read per node.
+- GameTest, sprint: a calm Gallimimus enters a pond → swimFactor 1.0; a raptor starts a chase → 1.5 after exactly 6 ticks, stamina falls at the running rate (± 5 %); the flee ends → 1.0 within 4 ticks; at stamina 0 while fleeing → goal 1.0 that tick, 1.0 within 4 ticks, stamina never below 0; it leaves the pond sprinting and comes back calm → 1.0 on entry; a T. rex in a stalk walk in water and one below a third stamina in a hunt keep 1.0; a hatchling reaches 1.5 in 2 ticks. Live config: mid-sprint at 1.5, `swim_sprint_factor` reloaded to 1.0 → swimFactor 1.0 within 4 ticks while the flee goes on, stamina still at the running rate (± 5 %); with 1.0 from the start a flee in water keeps swimFactor 1.0 and stamina falls at the running rate (± 5 %), a calm swim at the calm rate.
+- GameTest, cost: 100 Gallimimus swimming in one lake → per tick ≤ 100 probes of ≤ 9 reads (6 up, 3 down), 0 mode packets while the modes hold; 20 adult Brachiosaurus in a deep lake → each probe ≤ ceil(h) + 2 up and ≤ ceil(entry) + 1 down reads (counted); a herd path across a river adds one cached geometry read per node.
 
-**Cost.** Per swimming or wading animal: one probe of ≤ ceil(h) + 2 up and ≤ ceil(entry) + 1 down reads (Gallimimus 6 + 3) when its feet block changes, else every 4 ticks, plus a few multiplies per tick; land animals not in water pay one `isInWater()` test. Path search: one cached geometry read and one compare per node, two class reads per edge in `distance`. One packet per mode change. At 100 swimmers: ≤ 900 block reads per tick when all change block at once, about 225 when settled; nothing grows with herd size squared.
+**Cost.** Per swimming or wading animal: one probe of ≤ ceil(h) + 2 up and ≤ ceil(entry) + 1 down reads (Gallimimus 6 + 3) when its feet block changes, else every 4 ticks, plus a few multiplies per tick; land animals not in water pay one `isInWater()` test. Path search: one cached geometry read and one compare per node, two class reads per edge in `distance`. One packet per mode change. At 100 swimmers the bound is the sum of each animal's ceil(h) + 2 + ceil(entry) + 1 when all change block at once (entry ≤ h): 900 block reads per tick for 100 adult Gallimimus (9 each, about 225 when settled), ≤ 2,900 for 100 adult Brachiosaurus (≤ 15 up, ≤ 14 down); linear in swimmers, nothing grows with herd size squared.
 
 **Do not copy.**
 - The mod's swim/walk thresholds are shares of the class float line (`FaunaBase.java:4312, 4351`), so a lower float line also lowers the depth at which it swims: here entry stays D382's wade share and the waterline only sets how high it floats.
@@ -2050,7 +2207,7 @@ F. Clip (client): the swim clip plays while the synced SWIM flag is set and the 
 **Art needed.** None new. Swim clips are done for Dilophosaurus and Gallimimus; the other four swim rows are already on the art list (export, conversion or check in game). Until then those species play what F2.3's clip availability (`DinoAnimationAvailability`) gives for a missing swim clip; this design adds no clip choice.
 
 ### D16. Ground movement: reverse, two-block jump, agility gene and sleep debt
-Package: F2.1 (rules 1, 2; the agility readers in steering and turning), F2.3 (the reverse gait and the jump clip), F1.5 with F2.0 (rule 3: gene), F2.4 (rule 4). Each rule stands alone. Serves: D346, D525, D387, D536, D30, D173, D428, D105, D272. Boundary: D47's jump gene (F1.5) stays its own rule and route.
+Package: F2.1 (rules 1, 2; the agility readers in steering and turning), F2.3 (the reverse gait and the jump clip), F1.5 with F2.0 (rule 3: gene), F2.4 (rule 4). Each rule stands alone. Serves: D346, D525, D387, D536, D30 (rule 3 turn rate from the variant profile), D173, D428, D105, D272, D24 (rule 4 window end resets its DaySpent). Size only through D14's `BodyMass` accessors. Boundary: D47's jump gene (F1.5) stays its own rule and route.
 Decided (lead, 2026-12-08):
 - N25 (rule 1): an AI animal may back up a few blocks at one third speed before it turns. Adds to D346 and D525.
 - N26 (rule 2): Velociraptor and Gallimimus jump a two-block rise of terrain or solid blocks, never a fence or wall block. Changes the one-block step rule of F2.1 (BL F2.5 step height, Gallimimus 1.0) for these two species.
@@ -2064,13 +2221,17 @@ Still open: none.
 #### 1. Reverse (N25)
 **In game.** A Triceratops that has eaten at a feeder in a narrow pen steps back two blocks, slowly, then turns and walks off, instead of grinding its nose along the trough while it turns. A raptor that runs into a dead end backs out, then turns; a Gallimimus that flees into a dead end does the same, unless its threat stands behind it.
 ```
-Starts (server, the F2.5 turn gate, on the tick it stops a turn) on one of three triggers (N25 follow-up):
-  1. it leaves a feeder or drinking spot it faced;
-  2. its next path point is > 120° off its facing and the turn gate finds no room to step-turn;
-  3. it flees, its next forward step is blocked (the box collides or a footprint column has no ground), and
-     the turn gate finds no room to step-turn (a dead end);
-  AND not ridden, AND no threat memory whose target lies behind (its bearing within rear_cone_deg ÷ 2 of
-  straight back), AND the first backward step passes the step test below.
+Starts (server) on one of three triggers (N25 follow-up), each checked at its own event:
+  1. departure: on the tick it ends an eat or drink at a feeder or drinking spot it faced and its next move
+     starts, whatever that move's direction;
+  2. tight turn: at the F2.5 turn gate, on the tick it stops a turn: its next path point is > 120° off its
+     facing and the gate's room test finds no room to step-turn;
+  3. blocked flight: on the tick a fleeing animal's next forward step is blocked (the box collides or a
+     footprint column has no ground) and the turn gate's room test, run by this trigger, finds no room to
+     step-turn (a dead end), with or without a pending turn;
+  AND not ridden, AND no threat in the rear half-plane (a threat memory whose target t has
+  (t − position) · facing < 0: any backward step would close on it), AND the first backward step passes the
+  step test below.
 Runs: a REVERSE operation of the dinosaur's own move control, server-owned, set by the reverse behaviour each tick
   (not vanilla strafe: it forces speed modifier 0.25, ends after one tick and turns an unwalkable strafe into
   forward travel, MoveControl.java:50-82, 119-126). Forward input −1, yaw held; TurnEasing holds the body.
@@ -2079,10 +2240,14 @@ Runs: a REVERSE operation of the dinosaur's own move control, server-owned, set 
   Step test, every tick before the move, on the hitbox (not the herd probe, so a solo animal has it too):
     the box moved by this tick's backward step fits (no collision); every footprint column under it has ground
     (P12c GroundSupport FULL: no rim, no hang); no fence-like block (D387 test) in it; no water deeper than its
-    wade depth (D15). Then: not ridden, and no threat memory whose target lies behind (as at the start; a
-    fleeing animal keeps backing while its threat stays out of the rear cone). Any fails → stop.
-  Also stop when the turn gate finds room, after reverse_max_blocks, or after reverse_max_ticks. Then brake and
-  do the D346 step-turn. Cooldown: an end game time field, reverse_cooldown_ticks, so it never rocks back and forth.
+    wade depth (D15). Then: not ridden, and no threat in the rear half-plane (as at the start; a fleeing
+    animal keeps backing while its threat stays ahead of abeam). Any fails → stop with speed 0 that tick: no
+    braking step in the refused direction.
+  Also stop: departure (trigger 1) once backed clear, i.e. its box front is ≥ departure_clear_blocks from the
+  faced feeder or water block (the room test is not read before that); triggers 2 and 3 when the turn gate
+  finds room; any trigger after reverse_max_blocks or reverse_max_ticks. These stops brake over brakingTicks,
+  and each braking step must pass the same step test, else speed 0 at once. Then the D346 step-turn.
+  Cooldown: an end game time field, reverse_cooldown_ticks, so it never rocks back and forth.
   Synced boolean REVERSING: set on start, cleared on stop (two writes per reverse, packets on change only).
 Clip (client, MovementGait): gait REVERSE only when REVERSING is set AND signed speed along the body facing
   < −0.015 blocks/tick. A backward knockback with REVERSING clear plays the normal gait.
@@ -2090,11 +2255,14 @@ Clip (client, MovementGait): gait REVERSE only when REVERSING is set AND signed 
   falls, and the clip is posed at clock mod length. Build check first: the F2.3 gait path poses the walk clip at a
   falling time with no snap at the loop seam, and each foot event fires once per loop. If GeckoLib 5's path
   cannot, REVERSE plays the walk clip forward at the backward speed (the ordinary gait fallback).
+  A model whose walk clip is not Done (Velociraptor Sorna model: Needs export; Gallimimus: Needs conversion)
+  plays what F2.3's clip availability gives for a missing walk clip; its reverse is accepted by displacement
+  only, and the visual check of REVERSE runs only on models with a Done walk clip.
 ```
-- Values: walk ÷ 3 and half the forward acceleration per tick (`WalkEngine.java:136-143`); D525 braking; 120°, 3 blocks, 60 ticks, cooldown 100 ticks, rear cone 120° (60° either side of straight back) Nublar's own start values.
-- Keys (TOML `movement.reverse`): `max_blocks` double 0..6, 3; `max_ticks` int 0..200, 60; `cooldown_ticks` int 0..1,200, 100; `rear_cone_deg` double 0..180, 120; clamp; `max_blocks` 0 turns rule 1 off.
-- Tests: GameTest, a Triceratops at a feeder in a 4-wide pen moves backward ≥ 1 block and ≤ 3 (displacement along its facing measured), then turns, never above walk ÷ 3 + 0.01; with a wall right behind it, it does not back up. A Triceratops in a 4-wide pen whose next path point is 150° off its facing backs up, then turns; at 90° off it step-turns and does not back. A threat that appears behind a reversing Triceratops stops it within 1 tick. A reverse that starts 1 block from a rim stops with every footprint column on ground. A Gallimimus that flees into a 2-wide dead end from a threat at its side (90° off straight back) backs ≥ 1 block, never above walk ÷ 3 + 0.01, then turns; the same with the threat straight behind it never backs. With a rear block whose path type is not WALKABLE (a slab step behind it), a reversing Triceratops moves backward or stops, never forward (vanilla strafe would turn this into forward travel). Unit `MovementGait`: REVERSING set and speed −0.02 → REVERSE with a falling clock; REVERSING clear and speed −0.02 (knockback) → not REVERSE; +0.02 → WALK. Unit gait clock: 30 ticks backward then 30 forward return the clock to its start.
-- Cost: one start test when the turn gate stops a turn; per backing tick one box test and ≤ footprint ground reads (≤ 60 ticks). Two synced writes per reverse. None at rest.
+- Values: walk ÷ 3 and half the forward acceleration per tick (`WalkEngine.java:136-143`); D525 braking; 120°, 3 blocks, 60 ticks, cooldown 100 ticks, departure clear 1 block Nublar's own start values. "Behind" is the rear half-plane, the lead's "never toward a threat that is behind it" as written (no narrower cone).
+- Keys (TOML `movement.reverse`): `max_blocks` double 0..6, 3; `max_ticks` int 0..200, 60; `cooldown_ticks` int 0..1,200, 100; `departure_clear_blocks` double 0.5..3, 1; clamp; `max_blocks` 0 turns rule 1 off.
+- Tests: GameTest, a Triceratops at a feeder in a 4-wide pen moves backward ≥ 1 block and ≤ 3 (displacement along its facing measured), then turns, never above walk ÷ 3 + 0.01; with a wall right behind it, it does not back up. A Triceratops in a 4-wide pen whose next path point is 150° off its facing backs up, then turns; at 90° off it step-turns and does not back. A threat that appears behind a reversing Triceratops, or one that moves from its side to behind it, stops it within 1 tick with no further backward displacement above 0.01 block. A reverse that starts 1 block from a rim stops with every footprint column on ground; one stopped by `max_ticks` with the rim one braking step behind ends with every footprint column on ground. Departure in open terrain: a Triceratops leaving a feeder, and one leaving a drinking spot, with room all round and a next path point straight ahead → each backs until its box front is ≥ 1 block from the faced block (and ≤ 3 blocks), then walks on. A Gallimimus that flees into a 2-wide dead end from a threat at its side, 10° ahead of abeam, backs ≥ 1 block, never above walk ÷ 3 + 0.01, then turns; the same with no pending turn (a straight dead end, next path point straight ahead) backs too; with the threat straight behind it, or 75° from straight back (outside a 120° cone but behind), it never backs. With a rear block whose path type is not WALKABLE (a slab step behind it), a reversing Triceratops moves backward or stops, never forward (vanilla strafe would turn this into forward travel). Unit `MovementGait`: REVERSING set and speed −0.02 → REVERSE with a falling clock; REVERSING clear and speed −0.02 (knockback) → not REVERSE; +0.02 → WALK. Unit gait clock: 30 ticks backward then 30 forward return the clock to its start.
+- Cost: one start test per trigger event (an eat or drink end, a stopped turn, a blocked flee step); per backing tick one box test and ≤ footprint ground reads (≤ 60 ticks). Two synced writes per reverse. None at rest.
 
 #### 2. Two-block jump (N26)
 **In game.** A Gallimimus herd crosses a rocky slope by jumping up a two-block ledge; a Velociraptor jumps onto a two-block stone wall top. Neither jumps a fence, a wall block, a gate or an electric fence; a paddock fence holds them exactly as before, also with a mound beside it. A young one jumps lower: a three-quarter-size Gallimimus clears 1.5 blocks, and a hatchling only steps up as today.
@@ -2102,7 +2270,7 @@ Clip (client, MovementGait): gait REVERSE only when REVERSING is set AND signed 
 Species key movement.two_block_jump (boolean, default false). true is valid only for projectnublar:velociraptor and
   projectnublar:gallimimus; true on any other species fails the file (D436: built-in file, log names the key).
   A new species gets it only by a design decision that adds its id to that list.
-Rise limit (N26 follow-up): maxRise = min(2.0, 2.0 × sizeRatio) (D14's size ratio, 1.0 for a neutral adult); never more,
+Rise limit (N26 follow-up): maxRise = min(2.0, 2.0 × BodyMass.sizeRatio(animal)) (D14, 1.0 for a neutral adult); never more,
   also for an animal above adult size. An animal is a jumper only while maxRise > its step height (BL F2.5,
   at least 1.0), so a young below size ratio 0.5 makes no jump edge and walks as today.
 Node expansion (FenceAwareNodeEvaluator overrides getNeighbors, which is public; vanilla's getMobJumpHeight is private
@@ -2113,29 +2281,46 @@ Node expansion (FenceAwareNodeEvaluator overrides getNeighbors, which is public;
   No extra malus on the landing node: vanilla nodes are shared by position (NodeEvaluator.java:40-46) and A* adds
   the node's malus on every arrival (PathFinder.java:100-106), so a malus would also charge a walk onto that
   plateau from above. The edge already costs its 3-D length (2.24 for a 2-block rise against 1.41 for a ramp step).
-JumpEdge.test (pure rule over a BlockGetter; run at planning and again at launch):
-  swept volume = the hitbox at takeoff, at landing and every 0.5 block between, from f0 up to f1 + 0.25 + body
-    height (the apex), grown by 1 block horizontally (boundary margin).
+JumpEdge.plan (pure; one plan used by the test and by the flight): from the take-off box (its centre p0 on f0)
+  to the landing node centre p1 (horizontal distance d), per tick k from 0 (vanilla travelInAir order,
+  LivingEntity.java:2448-2476: move by the motion, then vy = (vy − 0.08) × 0.98):
+    vy(0) = the launch speed for a rise of (f1 − f0) + 0.25 under gravity 0.08 and drag 0.98;
+    kUp   = the first tick whose box bottom is ≥ f1 + 0.01; kDown = the first later tick, on the way down, whose
+            box bottom would pass below f1 + 0.01 (the box then lands on f1);
+    horizontal motion = 0 before kUp (the box rises beside the riser face), then d ÷ (kDown − kUp) per tick
+            toward p1 until kDown. The plan is the list of boxes at every tick, with boxes every 0.5 block
+            between two tick boxes that lie farther apart.
+JumpEdge.test (pure rule over a BlockGetter; run at planning and again at launch on the plan from the live
+  take-off point):
+  swept volume = the plan's boxes, grown by 1 block horizontally (boundary margin).
   refused if any block in the swept volume is fence-like: vanilla PathType FENCE, BlockTags FENCES, WALLS,
     FENCE_GATES (open or closed), an electric post or wire (isFenceOrWire on the raw state, so D536's fence opening
     never applies), a collision shape taller than 1 block (D387).
-  refused if the swept hitbox (without the margin) collides with any block, or the landing is not sturdy: every
-    footprint column GroundSupport FULL and the support under the centre isFaceSturdy UP.
+  refused if any plan box (without the margin) collides with any block (riser face, overhang, apex, landing), or
+    the landing is not sturdy: every footprint column GroundSupport FULL and the support under the centre
+    isFaceSturdy UP.
 Fence tops: for a jumper, a node whose support block is fence-like is BLOCKED (vanilla types a node over a fence
   as walkable), so an animal on a mound beside a fence never steps onto the fence top.
 Launch (path follower): the jump edge is the pair (node i, node i+1) with floor rise > step height. Vanilla's own
   trigger starts it (MoveControl.tick: rise > step height and horizontal distance² < max(1, width)); the dinosaur's
-  jump then re-runs JumpEdge.test on the live level and the rise test against the current maxRise: pass → vy for (rise + 0.25) under gravity 0.08 and drag 0.98,
-  horizontal speed kept; fail → no jump, the path is dropped and planned again. One launch per edge (the node
-  index is kept) and none within jump_gap_ticks of the last (an end game time field).
+  jump then builds the plan from the live take-off box and re-runs JumpEdge.test and the rise test against the
+  current maxRise: pass → a server-owned JUMP operation of the move control flies the plan: each tick it sets
+  the motion to the plan's (vy(0) at launch, the plan's horizontal motion from kUp; the approach speed is
+  replaced, so a slow or fast approach flies the same checked boxes) and gives no other move input; it ends on
+  landing (onGround) or at kDown + 10 ticks; a hit, push or collision (position off the plan's box by > 0.01) ends it
+  and vanilla physics finish the fall. Fail → no jump, the path is dropped and planned again. One launch per
+  edge (the node index is kept) and none within jump_gap_ticks of the last (an end game time field). Not saved:
+  a jump in flight at a save finishes under vanilla physics after the load.
 Steering herd followers do not plan jumps; a stuck follower's fallback path (BL F2.5) may contain one.
 Clip: Velociraptor, Nublar model: `jump/fall` (Art list: Done). Velociraptor, Sorna model (`jump/fall` Needs export)
-  and Gallimimus (Jump Missing): the walk or run clip keeps playing through the jump.
+  and Gallimimus (Jump Missing): the walk or run clip keeps playing through the jump; while those gait clips
+  are not Done either (Sorna walk and run: Needs export; Gallimimus walk and run: Needs conversion), F2.3's
+  clip availability decides what plays, and the jump is accepted by its motion only.
 ```
 - D536 and the fence rules are untouched: no jump edge passes near a fence-like block, and fence breaking keeps its own F29 rule. D47's jump gene ("a strong jump edit can clear the 3-block low-security fence") stays a separate rule on its own route and never uses JumpEdge.
 - Values: 2 blocks (`FaunaBase.java:1451-1457`, `FaunaWalkNodeEvaluator.java:24, 38-41`); 2 × size ratio for young, the lead's rule (N26 follow-up); launch for rise + 0.25 (`WalkEngine.java:32-35`); 1-block margin, 0.5-block sample, jump gap 10 ticks Nublar's own.
 - Keys: species `movement.two_block_jump` as above. TOML `movement.jump_gap_ticks` int 0..100, 10, clamp.
-- Tests: Unit `JumpEdgeTest`: maxRise at size ratio 1.2, 1.0, 0.75, 0.5, 0.08 = 2.0, 2.0, 1.5, 1.0, 0.16; a 2-block stone rise passes for an adult and for an adult at size ratio 1.2 and fails for a Gallimimus at 0.75, which passes a 1.5-block rise; at 0.5 and at hatchling size (0.08) no jump edge is made (maxRise ≤ step height 1.0); a 2.5-block and a 3-block rise fail for every size; a 2-block rise topped by an oak fence, a cobblestone wall, an open and a closed gate, or a Low Security post fails; a fence 1 block beside the landing fails; a slab-topped landing fails. Unit: `two_block_jump` true on Triceratops fails the file. Unit, node expansion: the same plateau node reached from above by walking has no jump edge (no launch, cost of a flat step), reached from below has one. GameTest: an adult Velociraptor reaches food on a 2-block ledge with no ramp; with a 1.5-block fence in front of the same ledge it does not jump. A Gallimimus in a Low Security paddock, food outside, a 2-block mound touching the fence and a second one 2 blocks from it: it never leaves in 6,000 ticks. A path planned over a jump edge, then a gate placed in its swept volume: no launch, a new path. A hatchling Gallimimus does not jump a 2-block rise; a Gallimimus at size ratio 0.75 jumps a 1.5-block rise and not a 2-block one. A Velociraptor and a Gallimimus lacking a jump edge never jump.
+- Tests: Unit `JumpEdgeTest`: maxRise at size ratio 1.2, 1.0, 0.75, 0.5, 0.08 = 2.0, 2.0, 1.5, 1.0, 0.16; a 2-block stone rise passes for an adult and for an adult at size ratio 1.2 and fails for a Gallimimus at 0.75, which passes a 1.5-block rise; at 0.5 and at hatchling size (0.08) no jump edge is made (maxRise ≤ step height 1.0); a 2.5-block and a 3-block rise fail for every size; a 2-block rise topped by an oak fence, a cobblestone wall, an open and a closed gate, or a Low Security post fails; a fence 1 block beside the landing fails; a slab-topped landing fails. Unit `JumpEdgeTest.plan`, a solid 2-block ledge with the take-off box touching its face: horizontal motion 0 until the box bottom is ≥ f1 + 0.01, no plan box collides with the riser, the last box is over the landing node centre (± 0.05); a 1-block overhang above the riser top at apex height fails; a plan built from the same take-off point is the same at approach speeds 0.05 and 0.4. Unit: `two_block_jump` true on Triceratops fails the file. Unit, node expansion: the same plateau node reached from above by walking has no jump edge (no launch, cost of a flat step), reached from below has one. GameTest: an adult Velociraptor reaches food on a 2-block ledge with no ramp; with a 1.5-block fence in front of the same ledge it does not jump. A Gallimimus in a Low Security paddock, food outside, a 2-block mound touching the fence and a second one 2 blocks from it: it never leaves in 6,000 ticks. A path planned over a jump edge, then a gate placed in its swept volume: no launch, a new path. A hatchling Gallimimus does not jump a 2-block rise; a Gallimimus at size ratio 0.75 jumps a 1.5-block rise and not a 2-block one. GameTest: an adult Velociraptor reaches a solid 2-block ledge at walk speed and at run speed → it lands on the ledge both times, within 0.3 block of the landing node centre, with no horizontal collision during the JUMP operation. GameTest, ownership (a counter of N26 launches, the JUMP operation only): a Velociraptor and a Gallimimus walking terrain with no jump edge → 0 N26 launches; a separate positive fixture, a D384 climb-out kick and a D47 jump-gene jump (once F1.5 builds it), each happens on its own route and adds 0 to the N26 counter.
 - Cost: only for the two species, and only while maxRise > step height; a candidate only for a direction where vanilla gave no usable node, ≤ 4 per expanded node; each candidate reads ≤ (ceil(width) + 3)² × (ceil(height) + 4) blocks, failed candidates included; all inside vanilla's per-path node cap, apart from the herd's 2-fallback-searches limit (that counts searches). GameTest, cost: 100 Gallimimus on rough terrain for 1,200 ticks, counters for node expansions, jump candidates, block reads and refusals; recorded before and after the change.
 
 #### 3. Agility gene (N29)
@@ -2147,9 +2332,10 @@ Gene registry (F1.5): new number gene `agility`, group core stats (with speed), 
   rabbit +20 %, turtle −30 %. No trade-off pair: D45's five pairs stay as they are.
 Effect (D5 registry, D30: gene and curve in Java): effect 6, turn rate, gene agility, MULTIPLY:
   tuning.agilityFactor = 1 + spread × u, u = clamp(gene % ÷ 100, −1, 1)   (cached; D5 generation rule)
-  maxTurn = species movement.turn_rate_deg_per_tick (read live from SpeciesData) × tuning.agilityFactor
-  So the species range is base × (1 − spread) to base × (1 + spread); a species-only pack reload takes effect at
-  once, as only the factor is cached. No clone variation (D5: it reads the gene).
+  maxTurn = movement.turn_rate_deg_per_tick read live from the animal's D30 variant profile (the species value
+            for a plain animal or a broken override) × tuning.agilityFactor
+  So the species range is base × (1 − spread) to base × (1 + spread); a species or variant pack reload takes
+  effect at once, as only the factor is cached. No clone variation (D5: it reads the gene).
 Readers, all with the same maxTurn: Dinosaur.MAX_TURN_PER_TICK (10°, a constant today) is removed;
   ContextSteering's turn cost (MAX_TURN_DEGREES) and TurnEasing.yawStep take maxTurn as a parameter;
   BODY_MAX_STEP becomes max(15°, 1.5 × maxTurn) so the body can still catch up. D346's fall with ground speed
@@ -2157,8 +2343,8 @@ Readers, all with the same maxTurn: Dinosaur.MAX_TURN_PER_TICK (10°, a constant
 ```
 - Sequencer: the chromosome grid has an "Agility" bar in the core-stats group; the gene control shows the number slider and the donor chips; the Basic view effect panel shows "Agility +12 %"; the hover line reads "Agility · turns faster or slower". New language keys, no new art (the bar and slider are code-drawn).
 - Values: spread 0.3 Nublar's own (the mod's turn aptitude spans 3.5 to 9.5° per tick, `physics.json:278-282`, not taken); species base 10° per tick for all six (the built constant).
-- Keys: species `movement.turn_rate_deg_per_tick`, number 2..30, optional, default 10. TOML `genes.agility.turn_rate_spread`, double 0..0.6, default 0.3, clamps (≤ 0.6 keeps 1.5 × maxTurn ≥ 15° useful).
-- Tests: Unit (D5 suite): gene 0 gives the species base exactly; +100 % gives 13°, −100 % gives 7°; spread 0 gives the base; species bases 8 and 12 at +100 % give 10.4 and 15.6. Unit: a species reload from base 10 to 12 with no config change gives 13 → 15.6 at +100 %. Unit `ContextSteering`: maxTurn 13 → a heading 13° off has no turn cost; maxTurn 7 → it costs 6 × 0.002. Unit `TurnEasing`: maxTurn 13 lands on a 90° target with no overshoot and the body catches up; at walk-pace ground speed the step is the D346 share of 13. Unit, breeding with fixed draws (D428): parents +30 % and −10 %, draw mean 0.8 → young +22 %, mean 0.5 → +10 %. GameTest: the young's egg stores +22 %, the hatched animal keeps it, save and load keep it. GameTest: a sequencer edit to +20 % gives agilityFactor 1.06 on the next tuning build. GameTest: two Velociraptors, Agility +30 % and −30 %, ordered to the same 120° turn at run speed: the first finishes in fewer ticks. Unit: the gene list holds `agility`; an old genome without it reads 0. Unit: the Agility donors are exactly ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %; no D45 trade-off pair names `agility`.
+- Keys: species `movement.turn_rate_deg_per_tick`, number 2..30, optional, default 10. TOML `genes.agility.turn_rate_spread`, double 0..0.6, default 0.3, clamps. The body catch-up holds at every setting through the 15° floor of BODY_MAX_STEP, not through the spread bound (base 10, −100 %, spread 0.3: maxTurn 7°, 1.5 × 7 = 10.5°, body step 15°).
+- Tests: Unit (D5 suite): gene 0 gives the species base exactly; +100 % gives 13°, −100 % gives 7°; spread 0 gives the base; species bases 8 and 12 at +100 % give 10.4 and 15.6. Unit: a species reload from base 10 to 12 with no config change gives 13 → 15.6 at +100 %. Unit: a skin variant with `turn_rate_deg_per_tick` 12 at gene 0 → 12, a plain animal of the species → 10, the variant with a broken override → 10. Unit `TurnEasing` body step: maxTurn 7 → 15° (floor branch), maxTurn 13 → 19.5° (scaled branch). Unit `ContextSteering`: maxTurn 13 → a heading 13° off has no turn cost; maxTurn 7 → it costs 6 × 0.002. Unit `TurnEasing`: maxTurn 13 lands on a 90° target with no overshoot and the body catches up; at walk-pace ground speed the step is the D346 share of 13. Unit, breeding with fixed draws (D428): parents +30 % and −10 %, draw mean 0.8 → young +22 %, mean 0.5 → +10 %. GameTest: the young's egg stores +22 %, the hatched animal keeps it, save and load keep it. GameTest: a sequencer edit to +20 % gives agilityFactor 1.06 on the next tuning build. GameTest: two Velociraptors, Agility +30 % and −30 %, ordered to the same 120° turn at run speed: the first finishes in fewer ticks. Unit: the gene list holds `agility`; an old genome without it reads 0. Unit: the Agility donors are exactly ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %; no D45 trade-off pair names `agility`.
 - Cost: one multiply per tuning rebuild (D5) and one per maxTurn read, none per tick beyond reading a field.
 
 #### 4. Sleep debt (N28)
@@ -2172,6 +2358,8 @@ Full sleep (F2.4 count, D272: total sleep ≥ sleep.full_share of the animal's o
 Window end (the first server tick at or after the end of W, and once on load):
   SleepDebtWindow == W → nothing (already settled); else sleepDebt = min(1, sleepDebt + per_missed_window),
   SleepDebtWindow = W. So each window is settled once: a reload, a rouse or a repeated event cannot charge twice.
+  The same event (also the one on load) runs D24 rule 2's DaySpent reset for W; D24 owns DaySpent,
+  DaySpentWindow and their save, and its own window marker keeps that reset once per window.
   A window that started and ended while the animal was unloaded is not charged (it lived none of it).
   Old save (no SleepDebtWindow): sleepDebt 0, SleepDebtWindow = the current window's start if one runs, else the
   last ended window's.
@@ -2181,7 +2369,7 @@ Stamina recovery (F2.4, each recovery step): rate = the F2.4 rate (120 s at rest
 ```
 - Values: floor 0.3 decided (N28; the mod: `spent_regen` 0.3, `mind.json:139-142`, applied as 1 − 0.7 × fatigue, `FaunaStaminaSystem.java:41-44`). Debt per missed window 5/7 is Nublar's own calibration so one missed window gives exactly D105's 0.5 and two reach the floor.
 - Keys: TOML `needs.sleep_debt.recovery_floor` double 0..1, 0.3; `needs.sleep_debt.per_missed_window` double 0..1, default 5/7 (written as 0.7142857142857143, the code constant 5.0 / 7.0); clamp.
-- Tests: Unit `SleepDebtTest`: debt 0, 5/7, 1 → factor 1, 0.5 (± 1e-9), 0.3; settling window W twice charges once; a full sleep mid-window clears the debt at once and the window end adds nothing; three naps adding to 0.6 of the window → full; 1,200 ticks of a 2,000-tick nap window → full; 1,000 of an 8,000-tick window cut by damage → missed. GameTest: a raptor kept awake one window regains half the stamina of a rested one over 1,200 ticks (± 5 %), after two windows 30 %; a raptor with debt 5/7 asleep recovers at half rate until its count reaches the share, then at full rate. GameTest, reload: at 59 % of the share, save and load, then 2 % more sleep → debt 0; reload after a window end but before it is settled → charged once; reload after it is settled → not charged again; an old save loads with debt 0.
+- Tests: Unit `SleepDebtTest`: debt 0, 5/7, 1 → factor 1, 0.5 (± 1e-9), 0.3; settling window W twice charges once; a full sleep mid-window clears the debt at once and the window end adds nothing; three naps adding to 0.6 of the window → full; 1,200 ticks of a 2,000-tick nap window → full; 1,000 of an 8,000-tick window cut by damage → missed. GameTest: a raptor kept awake one window regains half the stamina of a rested one over 1,200 ticks (± 5 %), after two windows 30 %; a raptor with debt 5/7 asleep recovers at half rate until its count reaches the share, then at full rate. GameTest, reload (full_share 0.6): a debted animal saves after sleep totalling 59 % of its window, loads → debt unchanged; then sleeps 2 % more of that same window → exactly one reset (debt 0) on the tick its total reaches 60 %; reload after a window end but before it is settled → charged once and D24's DaySpent 0; reload after it is settled → not charged again; an old save loads with debt 0.
 - Cost: one event per animal per window and one at full sleep; one multiply per recovery step. Nothing per tick added.
 
 **Cost at 100 animals.** Reverse and jump work runs only for the animals that start one; jump candidates sit inside vanilla's per-path node cap and are measured by the cost GameTest. Agility and sleep debt are a multiply each. Nothing grows with herd size squared.
@@ -2195,9 +2383,10 @@ Stamina recovery (F2.4, each recovery step): rate = the F2.4 rate (120 s at rest
 - Gallimimus Jump clip: already on the Art list as Missing ("Jump gene"); it now also serves N26. Until then the gait clip plays through the jump.
 - Velociraptor Sorna model `jump/fall`: already on the Art list as Needs export. Until then the Sorna model's gait clip plays through the jump.
 - No reverse clip: the walk clip plays backward (B125b: no reverse clip requirement).
+- Gait clips that reverse and the jump fall back on, already on the Art list: Velociraptor Sorna model Walk and Run (Needs export, art-list 541-542) and Gallimimus Walk and Run (Needs conversion, art-list 1350-1351). Until they are Done those models play what F2.3's clip availability gives, and reverse and jump are accepted by displacement and landing, not by the clip.
 
 ### D17. Body contact: standing on a back, section push and stuck arrows
-Package: F2.1 part B (rules 1, 2: section parts), F2.2 with F2.3 (rule 3: render layer). Each rule stands alone. Builds on the planned F2.1 part B section parts (BL F2.1 "Scope, part B"; none built yet: today `FenceAwareNodeEvaluator` and the main box only): per-section boxes on both sides every tick from the baked pose, IDs `parentId + i + 1`, chunk-section part buckets, "parts receive hits only". Reads D14's `BodyMass.currentKg(animal)`. Follows D485's wound record for rule 3.
+Package: F2.1 part B (rules 1, 2: section parts), F2.2 with F2.3 (rule 3: render layer). Each rule stands alone. Builds on the planned F2.1 part B section parts (BL F2.1 "Scope, part B"; none built yet: today `FenceAwareNodeEvaluator` and the main box only): per-section boxes on both sides every tick from the baked pose, IDs `parentId + i + 1`, chunk-section part buckets, "parts receive hits only". Reads size only through D14's `BodyMass.currentKg(animal)` and `heightBlocks(animal)`. Follows D485's wound record for rule 3. Serves D30 (part B: a stuck arrow is the shot's mark, no wound record).
 Decided (lead, 2026-12-08):
 - N34 (rule 1): a player can stand on the back of a large animal while it stands still. Changes F2.1 hit parts ("target only", BL F2.1 "Parts receive hits only").
 - N35 (rule 2): each body section gently pushes players and small animals aside, once per creature. Changes F2.1 collision (main box only).
@@ -2216,9 +2405,10 @@ Still open: none.
 | --- | --- | --- |
 | `BACK_OPEN` | boolean | synced entity data, written on change only |
 | `stillSince` | long game time | field, not saved |
-| `standers` | set of player UUIDs, ≤ players online | server field, not saved; a player leaves it at once on jump-off, dimension change, logout, spectator |
-| `StuckArrows` | ≤ 24 × (part byte, rest-frame point 3 × short, direction 2 bytes, kind byte), oldest first | saved (NBT `StuckArrows`); sent whole on change and to a new tracker when not empty |
-| `arrowDropAnchor` | long game time; unset while the list is empty | saved with the list |
+| `standers` | set of player UUIDs, ≤ players online | server field, not saved; rebuilt every tick from supported contact (rule 1), so a player leaves it on the first tick without support |
+| `StuckArrows` | ≤ 24 × (near-layout section byte, point in that section's rest frame 3 × short, direction 2 bytes, kind byte), oldest first | saved (NBT `StuckArrows`); sent whole on change and to a new tracker when not empty |
+| `firstArrowSeq` | int, the insert number of the oldest entry (entries hold consecutive numbers: inserts append, removals take the oldest) | field, not saved (0 after a load: every client gets a fresh snapshot then); sent with the list |
+| `nextDropAt` | long game time; unset while the list is empty | saved with the list |
 | part layout column `walkable` | boolean per section | F2.1 part layout table: true for the two torso sections only |
 Pure rules: `BackRules` (open, flank pick), `SectionPush` (pick, guard, vector), `StuckArrowList` (add, evict, drop catch-up). Final utility classes or records; the list is an immutable record replaced on change.
 
@@ -2226,35 +2416,44 @@ Pure rules: `BackRules` (open, flank pick), `SectionPush` (pick, guard, vector),
 **In game.** A keeper jumps onto a still Triceratops and stands on its back. When the animal starts to walk, the back stops holding the keeper, who slides off the nearer flank and lands beside it. A keeper who walks into the animal's side or stands under a Brachiosaurus passes through as today.
 ```
 Server, every tick (in the existing movement tick, no scan):
-  qualifies = alive, not dying, not ridden, onGround, waterMode != SWIM (D15),
+  qualifies = alive, not dying, not ridden, onGround, waterMode != SWIM (D15), standing (not lying awake or
+              asleep, F2.0 Resting; not downed, D12 downed flag),
               BodyMass.currentKg(animal) ≥ stand_min_mass_kg (D14; N34 follow-up)
   still     = horizontal ground speed < 0.015 blocks/tick (MovementGait.MOVING_SPEED), |vy| < 0.01 (not falling
               or sliding), yaw change ≤ 2°/tick, and the move control has no operation (move, REVERSE, jump)
               and no turn intent
   stillSince = still ? (stillSince or now) : unset
   open = qualifies AND still AND now − stillSince ≥ open_delay_ticks
-  Close before motion: on the tick a move or turn intent appears while BACK_OPEN is set, BACK_OPEN is cleared and
-  the move starts on the next tick, so a moving back never carries or lifts a player.
+  Close before motion: on the tick a move or turn intent, a lie-down (F2.0 Resting or sleep) or a D12 collapse
+  starts while BACK_OPEN is set, BACK_OPEN is cleared and the move or pose change starts on the next tick, so a
+  moving or lowering back never carries a player. Standing up again opens it after open_delay_ticks of stillness.
   BACK_OPEN changes → set synced data (one packet per change).
 Both sides: a walkable part's canBeCollidedWith(mover) is true only while BACK_OPEN, mover is a Player that is not
   a spectator, not flying, not fall-flying, not riding, AND mover's box bottom ≥ the part's box top − 0.01. Vanilla
   collides with the part's whole box (EntityGetter.java:54-69, Entity.java:2358-2364); the last test makes it
   one-way, so it holds only a player already above the back: sides and underside stay open.
-Server contact: each tick, for an open animal, each server player within its union box + 2 blocks whose feet are
-  within 0.05 above a walkable part's top and over it → standers. Vanilla's floating check reads the previous
+Server contact: standers is rebuilt every tick: for an open animal, each server player within its union box + 2
+  blocks that passes the same player filters as the collision (not a spectator, not flying, not fall-flying,
+  not riding) AND whose last server move had verticalCollisionBelow AND whose box bottom is within 0.01 of a
+  walkable part's top AND overlaps that part horizontally → standers. A player without that support this tick
+  (hovering in the gap, flying, riding, walked off) is not in it. Vanilla's floating check reads the previous
   verticalCollisionBelow and noBlocksAround, which reads blocks only (ServerGamePacketListenerImpl.java:524-527,
   1135-1171), so a still player on a back would read as floating. A common mixin on noBlocksAround returns false
-  for a player in some animal's standers (both loaders; verify the target at build).
-Release (server): BACK_OPEN goes false → for each stander: slide of slide_speed toward the nearer flank
-  (perpendicular to the body yaw, side of the player's offset), if rule 2's guard passes for that push; else the
-  other flank; else no slide (the player drops through the non-solid body to the ground under it). The push goes
-  to the client as vanilla knockback does (velocity set and marked hurt: one motion packet). standers cleared.
-  Then normal gravity and normal fall damage (N34 follow-up).
+  for a player in some animal's standers of this tick (both loaders; verify the target at build).
+Release (server): BACK_OPEN goes false → for each stander of the last open tick, BackRules.flankClear(player, side) on the nearer flank
+  (perpendicular to the body yaw, side of the player's offset), else the other flank: sweep the player's box
+  sideways, every 0.25 block, until it clears the animal's union box by 0.1; refused when the swept box collides
+  with a block or touches a fence-like, fire, lava, cactus, powder snow or no_push_into cell (rule 2's list), or
+  when the first collision surface under the cleared box is lava, fire or none (void). Any drop height passes:
+  the fall from back height is a normal fall. Pass → a slide of slide_speed toward that flank; none passes → no
+  slide (the player drops through the non-solid body to the ground under it). The push goes to the client as
+  vanilla knockback does (velocity set and marked hurt: one motion packet). Then normal gravity, vanilla
+  fall-distance accumulation and normal fall damage (N34 follow-up).
 No fence rule: a back beside a fence opens as anywhere else (N34 follow-up).
 Never: other mobs stand on backs (only players collide); the main box and non-walkable parts stay non-solid.
 ```
-- Values: 1-block margin and 10-tick hold in the mod (`FaunaMultipartComponent.java:177-185, 215-231`) are not needed here (the flag does not depend on a player above); open delay 10 ticks, 2° per tick, slide 0.3 blocks/tick, 0.05 stand tolerance Nublar's own.
-- Tests: GameTest, a still adult Triceratops: a test player placed above its torso lands on it and stays 100 ticks and is in `standers`. The animal walks → `BACK_OPEN` false before its first moving tick (the player is carried ≤ 0.01 blocks); the player ends on the ground within 40 ticks, beside the body. Beside a Low Security fence on the near flank, the slide goes to the far flank. A player walking into the torso's side and a player jumping up under a Brachiosaurus belly pass through. A Triceratops dropped from 3 blocks and one sliding after a hit do not open. A Velociraptor and a Triceratops hatchling never open. A still young Triceratops at size ratio 0.69 (2,280 kg) does not open, at 0.71 (2,484 kg) it does. A zombie dropped on the open back falls through. Unit: with a pack that sets the heavy class mass to 3,000 kg, the line stays at 2,400 (a 2,500 kg Triceratops opens); `stand_min_mass_kg` 3,000 closes it. Client GameTest (hidden desktop, a real client, the server's flight setting off): the player stands on a Brachiosaurus back 200 ticks (past vanilla's 80-tick floating limit) with no kick and no rubber-band; jumps and lands on it again; walks off the edge and falls; changes dimension while on it → no longer a stander. GameTest: a test player who slides off a still adult Brachiosaurus when it starts to walk takes the vanilla fall damage for its measured fall distance (± 0.5 health).
+- Values: 1-block margin and 10-tick hold in the mod (`FaunaMultipartComponent.java:177-185, 215-231`) are not needed here (the flag does not depend on a player above); open delay 10 ticks, 2° per tick, slide 0.3 blocks/tick, 0.01 contact tolerance, 0.1 flank clearance Nublar's own.
+- Tests: GameTest, a still adult Triceratops: a test player placed above its torso lands on it and stays 100 ticks and is in `standers`. The animal walks → `BACK_OPEN` false before its first moving tick (the player is carried ≤ 0.01 blocks); the player ends on the ground within 40 ticks, beside the body. Beside a Low Security fence on the near flank, the slide goes to the far flank. Release on level ground with a real test player (an adult Triceratops and an adult Brachiosaurus, flat floor): the slide goes to the nearer flank (the fall from back height is allowed); a 3-high stone wall 0.5 block beside the nearer flank → the far flank; walls on both flanks → no slide, the player drops through to the floor under the body; fall distance accumulates as vanilla. The same Triceratops lies down (F2.0 Resting) → `BACK_OPEN` false before its pose changes and the stander slides off; it stands up and is still for 10 ticks → open again; asleep or downed (D12) it never opens. `standers`: a test player held each tick 0.03 above the back with no vertical collision, a flying player and a player riding a horse over the back are never in it; a player who walks off the edge leaves it on that tick, and only then does vanilla's floating check count again. A player walking into the torso's side and a player jumping up under a Brachiosaurus belly pass through. A Triceratops dropped from 3 blocks and one sliding after a hit do not open. A Velociraptor and a Triceratops hatchling never open. A still young Triceratops at size ratio 0.69 (2,280 kg) does not open, at 0.71 (2,484 kg) it does. A zombie dropped on the open back falls through. Unit: with a pack that sets the heavy class mass to 3,000 kg, the line stays at 2,400 (a 2,500 kg Triceratops opens); `stand_min_mass_kg` 3,000 closes it. Client GameTest (hidden desktop, a real client, the server's flight setting off): the player stands on a Brachiosaurus back 200 ticks (past vanilla's 80-tick floating limit) with no kick and no rubber-band; jumps and lands on it again; walks off the edge and falls; changes dimension while on it → no longer a stander. Client GameTest, fence crossing (separate from the forced-release fixture): a still adult Triceratops beside a Low Security fence; the real test player walks from its open back across the fence and lands on the far side; the crossing succeeds and `BACK_OPEN` stays true throughout. GameTest: a test player who slides off a still adult Brachiosaurus when it starts to walk takes the vanilla fall damage for its measured fall distance (± 0.5 health).
 - Cost: per animal per tick a few compares; per open animal ≤ players-online tests per tick; one packet per open or close. Collision work only for players above an open back.
 
 #### 2. Section push (N35)
@@ -2265,49 +2464,71 @@ Dinosaur.pushEntities: super.pushEntities() first, unchanged: vanilla's main-box
   apart", BL F2.5 Paths and stuck). Parts are never pushable and never push (isPushable false), so no vanilla push
   reaches a part. Section push owns only pairs whose main boxes do not touch this step: one impulse owner per pair.
 Server, a contact pass per level every push_period_ticks, spread over the ticks by chunk-section hash:
-  for each chunk section that holds parts (F2.1 part buckets): a transient 2-block cell grid of its parts;
-  candidates = one typed query for vanilla Animal over that section (the class-indexed section storage), kept when
-    small (box height and width each ≤ push_small_ratio × the pusher's box height, the box-relative idea of D535's
-    swallow rule; dinosaur young, the pusher's own young and its herd mates included), not riding, not a
-    spectator, not a part. Monsters and other non-animals are never pushed;
-  for each candidate c: the parts in the cells c's box grown by push_margin covers, skipping c's own parts and
-    parts whose parent's main box touches c (vanilla owns that pair); per parent, the one part whose grown box
-    intersects c and whose centre is nearest c's centre (never the main box, never the first found);
-    one push per parent per candidate per pass.
+  each tick, the sections holding parts (F2.1 part buckets) that are due this tick by their hash are processed;
+    the parts of those sections and of their neighbour sections go into one transient 2-block cell grid, so a
+    lookup crosses section seams;
+  candidates = per section holding parts, one query for LivingEntity over that section's box grown by 2 blocks,
+    kept when its owner is this section (owner = the section of the candidate's position if it holds parts,
+    else the lowest-keyed section holding parts whose grown box contains that position): each candidate is
+    visited once per pass. Kept when an animal: a Project Nublar dinosaur, or a vanilla entity whose type's
+    MobCategory is CREATURE, AMBIENT, AXOLOTLS, WATER_CREATURE, WATER_AMBIENT or UNDERGROUND_WATER_CREATURE (bats
+    and fish included); never an `Enemy`, a player (client rule below), a part, riding or a spectator. Kept when
+    small: c's height (BodyMass.heightBlocks(c) for a dinosaur, else its box height) and box width each ≤
+    push_small_ratio × BodyMass.heightBlocks(pusher) (the box-relative idea
+    of D535's swallow rule; dinosaur young, the pusher's own young and its herd mates included);
+  for each candidate c: the parts in the grid cells c's box grown by push_margin covers, skipping c's own parts
+    and parts whose parent's main box touches c (vanilla owns that pair), at most 64 part box tests per
+    candidate per pass (a constant), nearest cells first (the rest skipped this pass and counted); per parent, the
+    one part whose grown box intersects c and whose centre is nearest c's centre (never the main box, never the
+    first found); one push per parent per candidate per pass.
   This covers a moving body and a still body that a moving candidate walks into.
 Client, every tick: candidates = the local player only (vanilla: the client pushes only its local player,
   ClientLevel.java:543-548; player motion is client-owned), against this animal's parts, the same pick.
-For each picked pair: v = horizontal (c − centre of the part) per axis × min(1, 1 ÷ distance) × push_speed
+For each picked pair (push_speed 0: rule 2 is off and nothing below runs): u = horizontal (c − centre of the
+  part); |u| < 1e-4 (centres coincide) → u = the parent's right side (perpendicular to its body yaw), and if the
+  guard refuses that, its left side. v = u per axis × min(1, 1 ÷ |u|) × push_speed
   guard(c, v) → c.push(v) — never the pusher (one-way), never vertical.
-guard(c, v) (server for animals, client for the local player; also the rule 1 slide):
-  d = (c's current velocity + v) × 2.2 (ground drag: an impulse travels ≈ 1 ÷ (1 − 0.546) of itself), at least
-  0.5 blocks along v. Sweep c's box from where it is to where d puts it, sampled every 0.25 blocks. Refuse when any
-  block cell the swept box touches is fence-like (D387 test, electric posts and wire on the raw state, gates in any
+guard(c, v) (server for animals, client for the local player):
+  d = (c's current horizontal velocity + v) ÷ (1 − k), where k = c's horizontal keep factor this tick in vanilla
+  travel (LivingEntity.java:2448-2476): on ground the block friction under it × 0.91 (0.546 on ordinary ground,
+  0.892 on ice), in the air 0.91, in water its travel's water drag (0.8, a fish 0.9, AbstractFish.java:105-108);
+  k at most 0.95. At least 0.5 blocks along v. Because d starts from c's current velocity, a residue from
+  earlier nudges is checked again on every push. Sweep c's box from where it is to where d puts it, sampled
+  every 0.25 blocks. Refuse when any block cell the swept box touches is fence-like (D387 test, electric posts and wire on the raw state, gates in any
   state), fire, lava, cactus, powder snow or in tag projectnublar:no_push_into, or when the ground under any sample
   centre is more than 1 block below c's feet (no push off a ledge, none into the void).
 ```
-- Values: margin 0.2 blocks and 0.05 blocks/tick per axis × min(1, 1/distance), once per target per pass (`FaunaMultipartComponent.java:233-262`); period 4 ticks for animals Nublar's own (players every tick, as vanilla); 2-block cells, 0.25-block samples, drag 0.546 (vanilla ground friction 0.6 × 0.91).
+- Values: margin 0.2 blocks and 0.05 blocks/tick per axis × min(1, 1/distance), once per target per pass (`FaunaMultipartComponent.java:233-262`); period 4 ticks for animals Nublar's own (players every tick, as vanilla); 2-block cells, 0.25-block samples, 64 part box tests per candidate per pass, keep factor cap 0.95 Nublar's own; keep factors from vanilla travel (ground 0.6 × 0.91 = 0.546, ice 0.98 × 0.91, air 0.91, water 0.8, fish 0.9).
 - Player pushes stay client-side as vanilla's are: the server does not compute or check them (a push only moves the pushed player, so ignoring it gains nothing). The client uses the server's values (server config, below).
-- Tests: Unit `SectionPushTest`: a target touching three sections gets one push, from the part nearest its centre; a target touching the main box gets none from section push; the vector never passes 0.05 per axis; a target with a lava block 0.4 blocks along v gets none; a target already moving 0.1 blocks/tick toward a fence 0.6 blocks away gets none; a diagonal push past a wire cell gets none; a 2-block drop along v gets none; an animal never picks its own parts. Unit: no_push_into with a misspelled required id → the tag fails to load (logged) and the core checks still refuse lava and a Low Security post; an optional entry for a missing mod block → the tag loads with the rest. GameTest: a chicken beside a walking Triceratops leg moves away and is pushed ≤ 1 time per period; a chicken walking into the tail of a standing Brachiosaurus is pushed; a chicken between a Triceratops and a Low Security fence is not pushed toward the fence; a silverfish and a baby zombie are not pushed; a Triceratops hatchling beside its mother is pushed; two Gallimimus with no group are each handled once per pass; a herd of 20 Gallimimus in a column: spacing as before (vanilla push kept), 0 section pushes between adults (not small), and cramming still hurts at the game rule's count. GameTest, both entities: a Gallimimus whose main box and leg part both touch a chicken gives one vanilla impulse each way and no section impulse. Client GameTest: the local player at a Brachiosaurus tail tip is nudged once per tick at most and ends on the inside of the fence behind it, also with a diagonal contact and while walking toward the fence; a client whose own TOML holds push_speed 0.1 uses the server's 0.05.
-- Cost: server, per pass, per section holding parts: one grid insert per part, one typed Animal query (dinosaurs in it visited once and dropped by a size compare), per small candidate ≤ 8 cells of parts. Linear in animals plus candidates; no pair loop. GameTest, cost: 50 and 100 Gallimimus in one pen, 20 chickens, 3 players, 1,200 ticks: counters for candidate visits, pairs after dedup, box tests, still animals touched, and the worst tick; the worst tick at 100 stays ≤ 2.2 × the worst at 50.
+- Tests: Unit `SectionPushTest`: a target touching three sections gets one push, from the part nearest its centre; a target touching the main box gets none from section push; the vector never passes 0.05 per axis; a target with a lava block 0.4 blocks along v gets none; a target already moving 0.1 blocks/tick toward a fence 0.6 blocks away gets none; a diagonal push past a wire cell gets none; a 2-block drop along v gets none; an animal never picks its own parts; a target whose centre coincides with the part centre gets one push of push_speed along the parent's right side, or its left side when the right is refused; push_speed 0 → no vector is computed and no push; a target moving 0.1 toward lava 1.0 block away gets a push on ordinary ground (d 0.33 → 0.5) and none on ice (d 1.39) or in the air (d 1.67). Unit: no_push_into with a misspelled required id → the tag fails to load (logged) and the core checks still refuse lava and a Low Security post; an optional entry for a missing mod block → the tag loads with the rest. GameTest: a chicken beside a walking Triceratops leg moves away and is pushed ≤ 1 time per period; a chicken walking into the tail of a standing Brachiosaurus is pushed; a chicken between a Triceratops and a Low Security fence is not pushed toward the fence; a silverfish and a baby zombie are not pushed; a Triceratops hatchling beside its mother is pushed; a cod beside a wading Triceratops leg and a bat at a Brachiosaurus tail are pushed; a chicken on packed ice beside a walking leg with lava 1.5 blocks away, nudged on every pass for 200 ticks, never enters the lava; a chicken standing on a chunk section seam with one Brachiosaurus's sections on both sides → exactly one impulse per pass (counters: box tests, unique contacts, impulses); 20 adult and 20 young Triceratops packed in one pen with 10 chickens → every candidate ≤ 64 box tests and ≤ 1 impulse per parent per pass; two Gallimimus with no group are each handled once per pass; a herd of 20 Gallimimus in a column: spacing as before (vanilla push kept), 0 section pushes between adults (not small), and cramming still hurts at the game rule's count. GameTest, both entities: a Gallimimus whose main box and leg part both touch a chicken gives one vanilla impulse each way and no section impulse. Client GameTest: the local player at a Brachiosaurus tail tip is nudged once per tick at most and ends on the inside of the fence behind it, also with a diagonal contact and while walking toward the fence; a client whose own TOML holds push_speed 0.1 uses the server's 0.05.
+- Cost: server, per pass, per section holding parts: one grid insert per part of it and of its neighbour sections, one LivingEntity query (each candidate kept by its one owner; non-animals and large dinosaurs dropped by a type and size compare), per small candidate ≤ 8 cells and ≤ 64 part box tests. Linear in animals plus candidates; no pair loop. GameTest, cost: 50 and 100 Gallimimus in one pen, 20 chickens, 3 players, 1,200 ticks: counters for candidate visits, pairs after dedup, box tests, still animals touched, and the worst tick; the worst tick at 100 stays ≤ 2.2 × the worst at 50.
 
 #### 3. Stuck arrows (N36)
 **In game.** Arrows shot into a Triceratops stay in its flank, neck or leg where they hit and move with that part as it walks. With many arrows in it, they fall out faster; a single arrow stays about half a minute, then drops off.
 ```
 Server, on damage that lands (the F2.1 part damage event, the same one D485 uses for a wound):
   cap = arrow_max (read now). cap > 0, direct entity an AbstractArrow (arrow, spectral, tipped), not a trident,
-  pierce level 0 (a Piercing arrow leaves none) → add (part id of the hit part, the arrow's position in that part's rest frame and
-  its motion direction there, both in unscaled model units (÷ growth scale), kind normal | spectral | tipped).
-  With the far layout the part stands for all the sections it replaces (D485); the client resolves the bone.
-  Insert: while size ≥ cap remove the oldest; append. List was empty → arrowDropAnchor = now.
-  An insert never moves the anchor. Mark dirty.
+  pierce level 0 (a Piercing arrow leaves none), the animal not dying after the hit → add (near-layout section,
+  the arrow's position in that section's rest frame and its motion direction there, both in unscaled model units
+  (÷ the animal's model render scale: the F2.2 render scale, which carries the render offset, Velociraptor 0.6,
+  and D14's sizeRatio; never the raw `scale` attribute, which legacy mode leaves at 1), kind normal | spectral |
+  tipped).
+  Section: the hit part's own section in the near layout. A far-layout part stands for several sections (D485):
+  the point goes through that part's baked rest transform into model space, and the section among those it
+  replaces whose baked rest box holds the point, else the nearest one (ties: lowest section index), is stored
+  with the point in its own rest frame. So the stored frame never depends on the layout in use.
+  A hit that leaves a stuck arrow stores no D485 wound record (D30 part B).
+  Insert: first the drop catch-up below at the old count; then while size ≥ cap remove the oldest; append (its
+  insert number is firstArrowSeq + its index); nextDropAt = list was empty ? now + interval(1) :
+  min(nextDropAt, now + interval(new count)), so a burst only shortens the wait from now on. Mark dirty.
 Drop, checked every 20 ticks phased by entity id (≤ 19 ticks late against intervals ≥ 120) and once on load:
-  while list not empty and now ≥ anchor + interval(count): anchor += interval(count); remove the oldest; mark dirty.
-  Empty → anchor unset.
+  while list not empty and now ≥ nextDropAt: remove the oldest (firstArrowSeq + 1); nextDropAt += interval(count
+  after the removal); mark dirty. Empty → nextDropAt unset.
 Load: decode refuses > 24 entries; trim the oldest beyond the current cap (0 clears); then the drop catch-up.
   A cap lowered by a config reload trims at the animal's next drop check.
-Send: dirty → one packet with the whole list at the end of the server tick (hits in one tick send once);
-  start tracking → one snapshot, only when the list is not empty.
+Send: dirty → one packet with the whole list and firstArrowSeq at the end of the server tick (hits in one tick
+  send once); start tracking → one snapshot, only when the list is not empty. Nothing is sent once the animal
+  is dying.
 Arrow item: the arrow is discarded on hit as vanilla does for pierce 0 (AbstractArrow.java:494-496); nothing
   spawns, so the list is never ammunition. Vanilla's arrow count (AbstractArrow.java:461-468) stays as vanilla keeps
   it; only AvatarRenderer draws it (ArrowLayer), so a dinosaur shows one arrow per lodged hit.
@@ -2315,18 +2536,22 @@ Death: the list goes with the animal; the carcass (`CarcassEntity`, a plain enti
 Client: StuckArrowLayer, a GeckoLib 5 GeoRenderLayer in the F2.3 code-layer order after the skin and wound layers.
   The list goes into the render state through a GeckoLib data ticket (the renderer never reads the entity).
   Per arrow, once per list change or detail switch: from the rest-pose model, the ray from the stored point along
-  the stored direction picks the first cube face among the bones of every section the part stands for (the D485
-  face pick) → (bone, point on that face). addPerBoneRender (the hook GeckoLib's own BlockAndItemGeoLayer uses) on
+  the stored direction, among the bones of the stored section, picks the nearest hit that passes D485's
+  visible-skin checks (a face part not hidden inside another cube, an opaque skin texel at the hit point); no
+  such hit → the nearest point on a visible face of those bones to the stored point (ties: lowest bone index,
+  then cube, then face order) → (bone, point on that face). addPerBoneRender (the hook GeckoLib's own BlockAndItemGeoLayer uses) on
   that bone: draw vanilla net.minecraft.client.model.object.projectile.ArrowModel with the vanilla arrow, spectral
   or tipped texture, through a vanilla entity cutout render type. Shaft half inside the skin (start value).
   Drawn within arrow_render_distance only. No own shader.
-  Fall-off (client only): an arrow that leaves the list (drop or eviction) is drawn from its last posed point,
-  falling under gravity 0.05 per tick, for up to 20 ticks or until it reaches the ground, then gone; no entity, no
-  item, nothing sent.
+  Fall-off (client only): on a list packet for a live, tracked animal, each old entry whose insert number is
+  below the new firstArrowSeq left the list (drop or eviction) and is drawn from its last posed point, falling
+  under gravity 0.05 per tick, for up to 20 ticks or until it reaches the ground, then gone; no entity, no
+  item, nothing sent. A snapshot at the start of tracking, the animal dying, and the end of tracking replace or
+  clear the client list with no fall-off.
 ```
 - Values: 24 cap, tridents and piercing arrows excluded, oldest dropped first, interval 20 × max(1, 30 − count) ticks: one arrow 580 ticks, 24 arrows one per 120 ticks (`StuckArrows.java:23-37, 70-72, 99-105`); timers in game time here, not tick count; 20-tick check and 20-tick fall-off Nublar's own; fall-off gravity 0.05 per tick (vanilla arrow, `AbstractArrow.getDefaultGravity`).
-- Tests: Unit `StuckArrowListTest`: the 25th arrow evicts the first; with cap 3 the 4th evicts the first; cap 0 adds nothing; drop interval at 1 and 24 arrows = 580 and 120; a hit every 100 ticks never delays the first drop past anchor + 580; a load 1,600 ticks after the anchor with 5 arrows removes 3 (due at + 500, + 1,020, + 1,560) and keeps 2; a saved list of 10 loads as 4 under cap 4; codec round trip keeps every field; a decode with 25 entries is refused. GameTest: 3 arrows into a Triceratops leg, flank and tail → 3 entries with the right parts; a trident and a Piercing I arrow → none; after 580 ticks (+ ≤ 19) with 1 arrow it is gone; save and reload keep the list and the anchor; 3 hits in one tick → 1 packet; a late tracker gets 1 snapshot, a tracker of an animal with none gets none. GameTest, no ammunition: for ordinary, Infinity, creative and Piercing shots, the player's arrows and the item entities in the area are the same after expiry, eviction, death and reload as right after the shots. Client GameTest: an arrow in a walking Triceratops leg moves with the leg bone (its screen position follows the bone across 20 ticks); with the far layout, an arrow at the tail tip stays at the tip bone (within 0.1 block of its posed point) while the tail bends, and still against a fixed world marker while the animal stands; after a switch to the near layout, and after the animal grows from 0.5 to 0.9, it is on the same bone and face point; a client joining later sees the same arrows; a dropped arrow is drawn below its last point for ≤ 20 ticks, then not drawn, and no arrow item entity appears.
-- Cost: an event per arrow hit; per animal with arrows one compare per 20 ticks (≤ 5 per tick at 100 animals); per change one packet of ≤ 24 × 10 bytes + entity id and count (≤ 250 bytes plus the payload id) to each tracker. Client: one ray pick per arrow per list change; ≤ 24 small models per animal in range; at 100 animals in view within 32 blocks that is ≤ 2,400 arrow models only if every animal is full. GameTest, cost: 100 animals with arrows, between deadlines → no list change, ≤ 5 compares per tick.
+- Tests: Unit `StuckArrowListTest`: the 25th arrow evicts the first; with cap 3 the 4th evicts the first; cap 0 adds nothing; drop interval at 1 and 24 arrows = 580 and 120; a hit every 100 ticks never delays the first drop past the first hit + 580; late burst: 1 arrow at tick 0, then 23 more at tick 500 → no drop before 580, exactly one at 580, the next at 720 (580 + interval(23)), and the same schedule after a save and load at tick 510; a load 1,600 ticks after a list of 5 was given nextDropAt + 500 removes 3 (due at + 500, + 1,020, + 1,560) and keeps 2; insert numbers: two identical hits (same point, direction, kind) at cap 1 → the second packet's firstArrowSeq is one higher, so the client drops exactly one arrow; a saved list of 10 loads as 4 under cap 4; codec round trip keeps every field; a decode with 25 entries is refused. GameTest: 3 arrows into a Triceratops leg, flank and tail → 3 entries with the right near-layout sections and 0 D485 wound records; the same 3 hits while the server uses the far layout → the same 3 sections; a trident and a Piercing I arrow → none; a lethal arrow → no entry and no list packet after the death; after 580 ticks (+ ≤ 19) with 1 arrow it is gone; save and reload keep the list and nextDropAt; 3 hits in one tick → 1 packet; a late tracker gets 1 snapshot, a tracker of an animal with none gets none. GameTest, no ammunition: for ordinary, Infinity, creative and Piercing shots, the player's arrows and the item entities in the area are the same after expiry, eviction, death and reload as right after the shots. Client GameTest: an arrow in a walking Triceratops leg moves with the leg bone (its screen position follows the bone across 20 ticks); far layout: `arrow_render_distance` 64, the player goes beyond 64 + the D326 gap so the server switches to the far layout, then comes back to 62 blocks (inside 64, still in the gap) → the test asserts the far layout is in use and the tail-tip arrow is drawn at the tip bone (within 0.1 block of its posed point) while the tail bends, and still against a fixed world marker while the animal stands; then closer than 64 − the gap → near layout, the arrow on the same bone and face point; after the animal grows from 0.5 to 0.9, the same; a client joining later sees the same arrows; a dropped arrow is drawn below its last point for ≤ 20 ticks, then not drawn, and no arrow item entity appears; two identical hits at cap 1 → one fall-off; a lethal arrow and an animal leaving tracking → no fall-off drawn. Client unit, face pick: a ray through a hollow merged section (no cube on the ray) → the nearest visible face point; overlapping cubes → the outer face, never the face inside the other cube; a face whose texel at the hit is clear → the next visible hit along the ray.
+- Cost: an event per arrow hit; per animal with arrows one compare per 20 ticks: 100 compares per 20 ticks at 100 animals, 5 per tick on average and, since the phase is entity id mod 20, up to 100 on one tick when every id shares a residue (one long compare each); per change one packet of ≤ 24 × 10 bytes + entity id, count and firstArrowSeq (≤ 255 bytes plus the payload id) to each tracker. Client: one ray pick per arrow per list change; ≤ 24 small models per animal in range; at 100 animals in view within 32 blocks that is ≤ 2,400 arrow models only if every animal is full. GameTest, cost: 100 animals with arrows, between deadlines → no list change; consecutive ids → 5 compares on every tick; ids all ≡ 0 mod 20 → 100 compares on one tick in 20 and 0 on the others; 100 per 20 ticks in both.
 
 **Data and config keys** (TOML server, section `contact`, synced to clients by the config loader as `processor.base_run_time_ticks` is, BL:543; out of range clamps):
 | Name | Type | Range | Default | Validation |
@@ -2339,7 +2564,7 @@ Client: StuckArrowLayer, a GeckoLib 5 GeoRenderLayer in the F2.3 code-layer orde
 | client TOML `render.arrow_render_distance` | int | 8..64 | 32 | clamp |
 Block tag `projectnublar:no_push_into` (magma block, sweet berry bush, wither rose): an extension only; the core guard checks are code and do not depend on it. A vanilla id is a required entry (a misspelling fails this tag only, logged as vanilla does, TagLoader.java:76-110); an id from another mod is written `"required": false` and skipped when missing (TagEntry.java:59-76). The part layout table gets the `walkable` column (bake input, F2.1 part B).
 
-**Cost at 100 animals and 5 players.** Standing: O(1) per animal per tick plus ≤ 5 player tests per open animal. Push: one pass per level per period, linear in animals plus small candidates, measured by the cost GameTest; ≤ 100 one-player tests per client. Arrows: work on hits, ≤ 5 compares per tick, and on drops. No loop over herd pairs: nothing grows with the square of the herd.
+**Cost at 100 animals and 5 players.** Standing: O(1) per animal per tick plus ≤ 5 player tests per open animal. Push: one pass per level per period, linear in animals plus small candidates, measured by the cost GameTest; ≤ 100 one-player tests per client. Arrows: work on hits, 5 compares per tick on average (100 per 20 ticks, peak 100 on one tick with skewed ids), and on drops. No loop over herd pairs: nothing grows with the square of the herd.
 
 **Do not copy.**
 - The mod scans every player in the level for every body every tick to decide standing (`FaunaMultipartComponent.java:187-212`): here one synced flag from the animal's own stillness.
@@ -2350,7 +2575,7 @@ Block tag `projectnublar:no_push_into` (magma block, sweet berry bush, wither ro
 **Art needed.** None. Vanilla arrow model and textures.
 
 ### D18. Attention: food look and approach, newcomer look, touch look
-Package: F2.6 (N2, N12), F2.5 part A (N4); all three write the look of the F2.0 CORE behaviour. Serves: D163, D286, D287, D6 part A, D1 part G, D11, D496 (inputs unchanged). Decided (lead, 2026-12-08):
+Package: F2.6 (N2, N12), F2.5 part A (N4); all three write the look of the F2.0 CORE behaviour. Serves: D163, D286, D287, D6 part A, D1 part G, D11, D496 (inputs unchanged); D26 part C (its NEED_CUE look kind). Decided (lead, 2026-12-08):
 - N2: a hungry, calm animal turns its head to food a nearby player holds and walks up to be fed (look and approach). Adds to D287.
 - N4: herd members near a newcomer look at it once when it joins. Nothing is saved. New.
 - N12: an empty-hand touch on a calm animal that knows the player makes it turn and look, at most once per 40 ticks. No trust. New.
@@ -2360,95 +2585,138 @@ Still open: none.
 
 **What the plan already has.** `DinosaurLookAtTarget` (built, CORE, `Dinosaur.java:1192`) turns the vanilla head yaw and pitch toward `LOOK_TARGET` and stops while resting, drinking or dying. That is server state only: the renderer has no head bone pass (`DinosaurRenderer.java:43-46`), so a look shows on screen only once the F2.3 head-look layer (planned, BL "Head look") spreads that yaw and pitch over the neck. F2.0 has the idle act "look at a mate or a still player within 8 blocks" (`behaviour.look_at_player_radius` 8); `look_at_player` is false for the three carnivores until F2.6 detection fires (BL F2.0). This design adds three short look writers and one FEED walk. No clip and no sound.
 
-**In game.** A keeper holds wheat by the Triceratops pen: two hungry Triceratops turn their heads and walk up; each stops where the keeper can reach it and waits. The keeper feeds one; the other keeps waiting. With six hungry Gallimimus at the fence, three walk up and the other three only look, until one of the three is fed or leaves. A stranger who stands with wheat sees a hungry Gallimimus come to the edge of its flight distance and stop; the stranger crouches and it comes the rest of the way. When a new Gallimimus joins a herd, the mates near it glance at it one after another for 2 s. A keeper who knows a raptor clicks it with an empty hand: it turns its head to them.
+**In game.** A keeper holds wheat by the Triceratops pen: two hungry Triceratops turn their heads and walk up; each stops where the keeper can reach it and waits. The keeper feeds one; the other keeps waiting. With six hungry Gallimimus at the fence, three walk up and the other three only look, until one of the three is fed or leaves. A stranger who stands with wheat sees a hungry Gallimimus come to the edge of its flight distance and stop; the stranger crouches and it comes the rest of the way. When a new Gallimimus joins a herd, the mates near it glance at it one after another for 2 s, also those lying awake. A keeper who knows a raptor clicks it with an empty hand: it turns its head to them.
 
 **State.**
 | Field | Type and range | Lives where |
 | --- | --- | --- |
 | `LOOK_TARGET` | vanilla memory, written with an expiry | server memory (existing) |
-| `attention` | (kind FOOD / NEWCOMER / TOUCH, target entity id, the tracker object written, until long) or empty | field on the animal, not saved |
-| `pendingNewcomerLooks` | ≤ 4 entries (newcomer id, startAt long, until long); a fifth drops the oldest | field on the animal, not saved |
-| approach run | (holder UUID, stop kind FEED / EDGE, lastPathAt long, lastPathPos, lastSeenAt long, waitStart long or unset) | fields on `ApproachFoodHolder`, not saved |
+| `attention` | (kind, target entity id, the tracker object written, until long) or empty | field on the animal, not saved |
+| `pendingNewcomerLooks` | ≤ 5 entries (newcomer id, joinAt long, notBefore long); a full queue refuses a new entry | field on the animal, not saved |
+| approach run | (runId long, holder UUID, stop kind FEED / EDGE, standPoint or none, lastPathAt long, lastPathPos, lastSeenAt long, waitStart long or unset, ≤ 1 queued path request (runId, holder, destination)) | fields on `ApproachFoodHolder`, not saved; runId from a per-animal counter |
 | `blockedHolders` | ≤ 2 entries (player UUID, until long), oldest out | field on the animal, not saved |
-| `FoodAttention` | per level: player UUID → ≤ `walkers_per_player` leases (animal UUID, until long); the live leases are the walker count | server, not saved; a player's entry removed on logout, dimension change, level unload; a lease removed on its animal's removal |
+| `FoodAttention` | per level: player UUID → ≤ `walkers_per_player` leases (animal UUID, until long, stand point or none); the live leases are the walker count | server, not saved; a player's entry removed on logout, dimension change, level unload; a lease removed on its animal's removal |
 | `FOOD_APPROACH_COOLDOWN` | unit memory, expiry `approach_cooldown_ticks` | server memory |
 | `touchLookUntil` | long game time; 0 = none | saved on the animal (NBT `TouchLookUntil`) |
-`AttentionKind` is an enum with an explicit priority (never `ordinal()`). Eligibility rules sit in a pure `AttentionRules` class. "Calm" here is stress < 20, the plan's taming meaning (D287, D1 part A), not the CALM band.
+`AttentionKind` is an enum with an explicit priority (never `ordinal()`): NEED_CUE (D26 part C) > TOUCH > FOOD > NEWCOMER. `look` returns the enum `LookResult` STARTED, BUSY or TARGET_GONE. Eligibility rules sit in a pure `AttentionRules` class. "Calm": the food look and approach use D6's feed gate (stress < 20, D287); the touch look uses the CALM stress band (FS "Stress bands": under `stress_threshold` − 20, 0 to 29 at the default 50), as N12 gives no trust.
 
 **Update.**
 ```
-A. Look writer (all three). look(a, kind, target, ticks) -> boolean:
-   false if a is asleep, resting, drinking, dying, downed (D12), in AVOID, FIGHT or HUNT, or in a threat display.
-   owned = a.attention is set, not expired, and LOOK_TARGET holds the very tracker object a.attention wrote
-     (reference compare). LOOK_TARGET set and not owned -> false (a feeder, water or food walk, a contest
-     face-off or a D10 noise glance wrote it); attention set but not owned -> clear attention.
-   owned by a kind of higher priority (TOUCH > FOOD > NEWCOMER) -> false.
-   else t = new EntityTracker(target, true); LOOK_TARGET = t with expiry ticks; a.attention = (kind, target,
-     t, now + ticks); true. A refresh of the same kind and target, while owned, rewrites the expiry of t only.
-   Callers act on true only: no cooldown, lease, queue entry or walk starts on false.
-B. Food look (N2). F2.6 player sensor, every 20 ticks, first due phased by id. For each player p within
-   food_look_radius with sees(a, p) (D10); a species with `look_at_player` false also needs a live awareness
-   episode in which a D10 roll noticed p (BL F2.0; sees() alone is not a notice):
-     offer(a, p) = the first hand in vanilla order (main, then off) whose stack passes
-       FeedResolver.wouldAccept(a, p, stack): D6 part A steps 1 to 5 as a dry run (in a dinosaur diet; stress
-       < 20; in this species' diet with a diet value > 0, G21a; its refused food only in URGENT or HARMFUL;
-       hunger <= 0.75; no animal-wide feed cooldown). No write. D6 step 0 (owner care of a downed animal)
-       stays a feed-only path: a downed animal gets no attention (part A).
+A. Look writer (all kinds). look(a, kind, target, ticks) -> LookResult:
+   First, on every call: a.attention set and (expired, or LOOK_TARGET no longer holds the very tracker object
+     a.attention wrote, reference compare) -> clear a.attention.
+   TARGET_GONE: target removed, dead or in another level.
+   BUSY (may pass later): a asleep, drinking, dying, downed (D12), in AVOID, FIGHT or HUNT, or in a threat
+     display; LOOK_TARGET set by another writer (a feeder, water or food walk, a contest face-off, a D10 noise
+     glance); a.attention owned by a kind of higher priority.
+   Lying awake is no veto: the stopIf of DinosaurLookAtTarget (Dinosaur.java:1192, stops while resting) lets a
+     tracker owned by a.attention run while the animal lies awake; the head turns, the body stays down.
+   STARTED: t = new EntityTracker(target, true); LOOK_TARGET = t with expiry ticks; a.attention = (kind, target,
+     t, now + ticks). A refresh of the same kind and target, while owned, rewrites the expiry of t only.
+   Callers start a cooldown, lease or walk only on STARTED. A newcomer queue entry (part D) is admitted apart
+   from look: it stays on BUSY and drops on TARGET_GONE.
+B. Food look (N2). F2.6 player sensor, every 20 ticks, first due phased by id. Players read: those within
+   max(food_look_radius, approach_radius), and the holder of a's running approach up to approach_give_up. For
+   each with sees(a, p) (D10): the running approach's holder gets lastSeenAt = now. A species with
+   `look_at_player` false also needs a live awareness episode in which a D10 roll noticed p (BL F2.0; sees()
+   alone is not a notice):
+     offer(a, p) = the hand that a real click of p on a would feed from, as a dry run with no write. Vanilla tries
+       the main hand, then the off hand only when the main hand's interaction and use both pass (26.2
+       Minecraft.java:1695-1747):
+       - main hand holds an item in a dinosaur diet: D6 part A answers the click (it passes only at its steps 0
+         and 1) -> the main hand if wouldAccept, else none (a refused main hand blocks the off hand);
+       - main hand empty: part E answers; it passes to the off hand only for a non-owner with an item there
+         (case 3) -> the off hand if p is not the owner and wouldAccept, else none (the owner's click is D496's);
+       - main hand holds any other item: none (its own vanilla use can take the click).
+     wouldAccept(a, p, stack) = FeedResolver.wouldAccept: D6 part A steps 1 to 5 as a dry run (in a dinosaur
+       diet; stress < 20; in this species' diet with a diet value > 0, G21a; its refused food only in URGENT or
+       HARMFUL; hunger <= 0.75; no animal-wide feed cooldown). D6 step 0 (owner care of a downed animal) stays a
+       feed-only path: a downed animal gets no attention (part A).
      eligible(a, p) = a awake, not downed, not in AVOID/FIGHT/HUNT, offer(a, p) exists.
-   Glance: the nearest eligible p, look or refresh (FOOD, p, look_ticks). A running approach looks at its holder.
-C. Approach (N2). `ApproachFoodHolder`, a FEED behaviour ranked after feeders and before diet blocks
-   among the F2.4 food sources (N2 follow-up; "the first source with a reachable target wins"). Holder: the nearest eligible p within approach_radius that is not in blockedHolders and
-   whose FoodAttention entry holds fewer than walkers_per_player live (not expired) leases, or one of a's.
-   Expired leases are dropped on that read. A lowered cap (config reload) takes no lease away: new walkers
-   wait until the count is below it. Any species, any age
-   (hatchlings need feeding, BL F2.0 Babies). Start, all true:
-   - x = ReactionRule.resolve(a, p) (D1 part G). Exempt (owner, keeper line, D287) -> stop kind FEED;
-     not exempt -> EDGE: the walk never brings p inside x.r, so it starts no warning or flight;
+   Glance: the nearest eligible p within food_look_radius, look or refresh (FOOD, p, look_ticks). A running
+   approach looks at its holder at any distance up to approach_give_up.
+C. Approach (N2). `ApproachFoodHolder`, a FEED behaviour ranked after feeders and before diet blocks among the
+   F2.4 food sources (N2 follow-up; "the first source with a reachable target wins"). Holder: the nearest
+   eligible p within approach_radius that is not in blockedHolders and whose FoodAttention entry holds fewer than
+   walkers_per_player live (not expired) leases, or one of a's. Any species, any age (hatchlings need feeding,
+   BL F2.0 Babies).
+   line(a, p) = the distance at which D1 part G would start a warning or a flee for p now: x.r after D492's
+     hungry factor, or the notice range in D102's aggressive standing branch; x = ReactionRule.resolve(a, p).
+   standPoint(a, p) (FEED only): 8 points round p, every 45°, at box gap approach_min_gap + 0.5 from p's box,
+     at the height BodyFit.standY gives from p's feet. A point passes when: a's box fits there; the box gap to p
+     is >= approach_min_gap; p.isWithinEntityInteractionRange(box, 0) holds for one of a's hit-part boxes there
+     (the main box until F2.1 parts exist); a block clip from p's eyes to the nearest point of that box
+     (ClipContext.Block.OUTLINE, as vanilla's crosshair pick, Entity.pick) meets no block; and the box keeps
+     (w_a + w_o)/2 + 0.5 from every other live lease's stand point of p. The passing point nearest a; worked out
+     again with each path request.
+   Start, all true:
+   - x exempt (owner, keeper line, D287) -> stop kind FEED, and standPoint(a, p) exists; not exempt -> EDGE,
+     and p is farther than line(a, p) + approach_edge_margin;
    - ladder: REST not running; a tame on "stay" may go and returns to its saved spot after (D108, as for food
-     and water); a follower on a roaming journey only in the URGENT hunger band (BL F2.0);
-   - no FOOD_APPROACH_COOLDOWN; look or refresh (FOOD, p, look_ticks) is true; then add a's lease
-     (a, now + 40) to p's entry, re-checking the count in the same call (game thread, so no two take the last).
-   runFor(approach_max_ticks). shouldKeepRunning, each tick: p online, same level, alive; eligible(a, p); a's
-   lease still in p's entry (refreshed to now + 40; only a's own lease is touched); no higher activity; p within
-   approach_give_up; lastSeenAt (set by part B's pass when sees(a, p)) within 40 ticks; stop kind re-read every 20 ticks (p crouches with food ->
-   FEED; p stands up -> EDGE). FOOD look refreshed every 20 ticks.
-   Path: request a path to p when none is live or p moved > 2 blocks since lastPathPos, at most once per 20
-   ticks, through the need-walk budget. A budget refusal stays queued and the run goes on; no path, or a path
-   whose end cannot meet the stop, is a path failure.
-   FEED stop: stop steering when p.isWithinEntityInteractionRange(box, 0) holds for one of a's hit-part boxes
-   (the main box until F2.1 parts exist) and the box gap to p is >= approach_min_gap; face p, wait.
-   EDGE stop: stop when p's distance, as D1 part G measures it, is <= x.r + approach_edge_margin; face p, wait.
-   End (stop): remove a's own lease from p's entry (never another's); clear WALK_TARGET if this behaviour wrote it; a
-   stay tame walks back to its spot. Every end except an accepted feed sets FOOD_APPROACH_COOLDOWN; a path
-   failure also puts (p, now + approach_cooldown_ticks) in blockedHolders, so the next start may take another
-   holder. Ends: an accepted D6 feed of a; eligible false; at a FEED stop p no longer exempt and inside x.r
-   (D1 part G then warns or the flee starts, as decided: D287 "any other act"); give-up distance or 40 ticks
-   unseen; a higher activity; path failure; approach_wait_ticks at a stop with no feed; approach_max_ticks.
-   No end changes stress, trust or fear.
+     and water); on a journey, the shared journey-detour test allows it: HerdNeeds.mayLeaveForNeeds, the start
+     test of the feeder, water and food-item walks (Dinosaur.java:1196-1199; BL F2.5: a member, the leader
+     too, steps off a journey for food only below 25 %, URGENT or HARMFUL);
+   - no FOOD_APPROACH_COOLDOWN; look or refresh (FOOD, p, look_ticks) is STARTED; then add a's lease
+     (a, now + 40, standPoint) to p's entry, re-checking the count in the same call (game thread, so no two
+     take the last); runId = the next counter value.
+   runFor(approach_max_ticks). shouldKeepRunning, each tick: p online, same level, alive; eligible(a, p); the
+   journey-detour test; a's lease still in p's entry (refreshed to now + 40; only a's own lease is touched); no
+   higher activity; p within approach_give_up; lastSeenAt within 40 ticks; x resolved again: not exempt while p
+   is within line(a, p) -> end in this tick (D1 part G then warns or flees); else the stop kind follows the
+   exemption (p crouches with food -> FEED; p stands up -> EDGE). FOOD look refreshed every 20 ticks.
+   Better source: every 20 ticks the F2.4 source picker runs its own test for the sources ranked above held
+   food (dropped item, carcass, feeder); one reachable -> end (no cooldown), and FEED takes that source.
+   Leases: an expired lease drops on any read of p's entry. A cap change (config reload) trims every entry at
+   once to the new cap, keeping the earliest leases; a walker whose lease is gone ends at its next
+   shouldKeepRunning (navigation stopped, it goes back to looking, no cooldown). A walker the server skips does
+   not move (its navigation ticks with it), so a slot freed by expiry never gives two moving walkers.
+   Path: to standPoint (FEED) or toward p (EDGE), when none is live or p moved > 2 blocks since lastPathPos, at
+   most once per 20 ticks, through the need-walk budget. One request per run waits at most: a newer one
+   replaces it. A result is used only while the run with that runId, holder and destination is live, else it is
+   dropped; an end cancels the run's waiting request. A budget refusal stays queued and the run goes on. No
+   path, no passing standPoint, or a path whose end cannot meet the stop, is a path failure.
+   Step guard, each tick: a step that would bring the box gap to p under approach_min_gap (FEED), or p within
+   line(a, p) (EDGE), is not taken: a stops steering and waits. A player who closes in is never pushed.
+   FEED stop: at a's box, the standPoint tests (range, gap, clear clip) hold; face p, wait.
+   EDGE stop: line(a, p) < p's distance (as D1 part G measures it) <= line(a, p) + approach_edge_margin; face
+   p, wait.
+   End (stop): remove a's own lease from p's entry (never another's); cancel its waiting path request; clear
+   WALK_TARGET if this behaviour wrote it; a stay tame walks back to its spot. FOOD_APPROACH_COOLDOWN is set by
+   every end except: an accepted feed, a path failure, a better source, a lease taken away. A path failure puts
+   (p, now + approach_cooldown_ticks) in blockedHolders instead, so the next start (≤ 20 ticks) may take
+   another holder or a lower source. Ends: an accepted D6 feed of a; eligible false; the journey-detour test
+   false; not exempt with p within line(a, p) (as decided: D287 "any other act"); give-up distance or 40 ticks
+   unseen; a higher activity; a better source; the lease gone; path failure; approach_wait_ticks at a stop with
+   no feed; approach_max_ticks. No end changes stress, trust or fear.
 D. Newcomer look (N4). After each successful GroupManager change, one join event (entrants, residents), residents =
    the target group's members before the change: tryJoin -> ({joiner}, members); tryMerge -> (moved members,
    `into`'s members before the move); create -> two events, each founder the resident of the other. JoinGroup's
    roam-free join (D11) uses tryJoin; D20 part F uses GroupManager.transfer -> ({newcomer}, members), which
-   fires once and only on success. Each event is handled once, in its tick; a later rejoin is
-   a new event. Sample: up to newcomer_scan_max entrants nearest the first entrant (one pass over the entrants).
-   For each resident m, awake and not downed: n = the nearest sampled entrant within newcomer_radius of m, else
-   skip; queue (n, startAt = now + (m.id mod 20), until = startAt + look_ticks) unless n is already queued.
-   CORE, the head entry with startAt <= now: n present and sees(m, n) -> look(m, NEWCOMER, n, until - now);
-   in every case the entry leaves the queue. The next entry starts no earlier than the last one's until; an
-   entry past its until drops. A reload drops the queue.
+   fires once and only on success. Each event is handled once, in its tick; a later rejoin is a new event.
+   Match: the entrants are put in a 2-D grid of newcomer_radius cells (one pass). For each resident m, awake
+   and not downed (lying awake counts): n = the nearest entrant within newcomer_radius of m among the 9 cells
+   round m, reading at most newcomer_scan_max entrants; none -> skip. Queue (n, joinAt = now, notBefore = now +
+   (m.id mod 20)) unless n is already queued; a full queue refuses the new entry, never an older one.
+   CORE, each tick, the head entry with notBefore <= now, while m's own NEWCOMER look is not running: n removed,
+   in another level, out of m's group, beyond newcomer_radius, or not seen (sees(m, n)) -> the entry drops;
+   else look(m, NEWCOMER, n, look_ticks): STARTED -> the entry leaves and the next entry's notBefore becomes at
+   least now + look_ticks (each look holds its full time from its own start); BUSY -> it stays for the next
+   tick; TARGET_GONE -> it drops. An entry drops at joinAt + newcomer_window. A reload drops the queue.
 E. Touch look (N12). Server, vanilla entity interaction, a MAIN_HAND message with an empty main hand, one per
-   player per animal per tick (the D11 guard). touchLook(a, p): eligible when a is awake, not downed, stress < 20,
-   not in AVOID/FIGHT/HUNT, not in a threat display, D6 KNOWS_YOU holds for p (familiarity >= 50, trust >= 50,
-   fear < 10) and now >= a.touchLookUntil. Then if look(a, TOUCH, p, look_ticks): touchLookUntil = now +
-   touch_cooldown_ticks. No trust, familiarity, fear or stress change on any path.
+   player per animal per tick (the D11 guard). touchLook(a, p): eligible when a is awake (lying awake counts),
+   not downed, in the CALM stress band, not in AVOID/FIGHT/HUNT, not in a threat display, D6 KNOWS_YOU holds for
+   p (familiarity >= 50, trust >= 50, fear < 10) and now >= a.touchLookUntil. Then if look(a, TOUCH, p,
+   look_ticks) is STARTED: touchLookUntil = now + touch_cooldown_ticks. No trust, familiarity, fear or stress
+   change on any path.
    1 owner: D11 (sneak-use, plain use while armed) and the D496 order cycle run unchanged; when their step
-     accepts the use (no failure message), touchLook(a, p) also runs. It never changes their result.
+     accepts the use (no failure message), touchLook(a, p) also runs. It never changes their result. Except:
+     a downed (D12) and the off hand holds an item -> PASS, so the off-hand message reaches D6 step 0.
    2 non-owner, sneaking or not, off hand empty: touchLook(a, p); SUCCESS when it looked, else PASS.
    3 non-owner, an item in the off hand: PASS, no touch; the off-hand message that follows acts (D6 feed, or
      vanilla).
    Client prediction (it decides whether vanilla `Minecraft.startUseItem` sends the off-hand message): an empty
-   main hand on a dinosaur returns CONSUME when the off hand is empty or the local player is the synced owner
-   (one act per click, D434), else PASS.
+   main hand on a dinosaur returns CONSUME when the off hand is empty, or when the local player is the synced
+   owner and the synced downed flag (D12) is off (one act per click, D434); else PASS.
 ```
 
 **Formulas and start values.**
@@ -2456,13 +2724,13 @@ E. Touch look (N12). Server, vanilla entity interaction, a MAIN_HAND message wit
 | --- | --- | --- | --- | --- |
 | Food look radius | 8 | blocks | Who glances at the bucket | BL F2.0 `look_at_player_radius` 8; the mod adds offers from every visible holder (Perception.java:59) |
 | Look hold | 40, refreshed per 20-tick pass | ticks | A glance, not a stare | Nublar's own; the mod notes a look every 60 ticks at standoff (SniffHandoff.java:45) |
-| Calm | stress < 20 | points | Same line as hand feeding | D287, D1 part A |
+| Calm | food: stress < 20; touch: CALM band (< threshold − 20) | points | Food: same line as hand feeding; touch: the calm face the player sees | D287, D1 part A; FS "Stress bands" |
 | Approach radius, give-up | 8, 10 | blocks | Only a near animal walks over | Nublar's own |
-| Feed stop, minimum gap | vanilla entity interaction range from the player's eyes to a part box (3), never closer than 1.0 | blocks | Stops where the hand reaches, never pushes | `Player.isWithinEntityInteractionRange` (26.2 `Player.java:1979-1985`); gap Nublar's own; the mod stops at max(4, 0.8 × personal space, 0.3 × sight × guardedness), easing to 4 with trust (Crowding.java:43-48, CrowdingTuning.java:9-13), arrived within standoff + 0.25, + 0.5 once asking (Solicit.java:57) |
-| Edge margin | 1.0 | blocks beyond the D1 line | A stranger is met at the edge, not warned | Nublar's own |
+| Feed stop, minimum gap, stand points | vanilla entity interaction range from the player's eyes to a part box (3), never closer than 1.0; 8 points at gap 1.5, 45° apart | blocks | Stops where the hand reaches, never pushes, never across a fence | `Player.isWithinEntityInteractionRange` (26.2 `Player.java:1979-1985`), `Entity.pick` (OUTLINE clip); gap and points Nublar's own; the mod stops at max(4, 0.8 × personal space, 0.3 × sight × guardedness), easing to 4 with trust (Crowding.java:43-48, CrowdingTuning.java:9-13), arrived within standoff + 0.25, + 0.5 once asking (Solicit.java:57) |
+| Edge margin | 1.0 | blocks beyond the D1 line (D102 notice range, D492 included) | A stranger is met at the edge, not warned | Nublar's own |
 | Approach speed | 0.6 | speed setting | A slow, readable walk | herd graze walk (`FollowFormation.java:51`); the mod walks at pace 0.3 (Solicit.java:66) |
 | Wait at the stop, longest walk, cooldown | 200, 600, 1,200 | ticks | No begging loop | Nublar's own |
-| Newcomer look radius, entrants sampled, queue | 16, 8, 4 | blocks, entrants, entries | Nearby mates only; a merge costs one look per resident | Nublar's own |
+| Newcomer look radius, entrants read, queue, window | 16, 8, 5, 200 | blocks, entrants, entries, ticks | Nearby mates only; a merge costs one look per resident; 5 looks of 40 fill the window | Nublar's own |
 | Touch cooldown | 40 | ticks, never below | Clicking does not spin the head | N12; the mod's pet reach is 6 blocks (PetTuning.java:7), not taken: vanilla reach |
 | Knows the player | familiarity 50, trust 50, fear < 10 | points | Same line as the D6 "Knows you" text | D6 |
 
@@ -2477,28 +2745,30 @@ E. Touch look (N12). Server, vanilla entity interaction, a MAIN_HAND message wit
 | `attention.touch_cooldown_ticks` | int | 40..1,200 | 40 | clamp (N12: never below 40) |
 | `attention.approach_wait_ticks`, `.approach_max_ticks`, `.approach_cooldown_ticks` | int | 20..1,200, 100..2,400, 0..24,000 | 200, 600, 1,200 | wait < max, else both default |
 | `attention.newcomer_radius`, `.newcomer_scan_max` | double, int | 4..32, 1..16 | 16, 8 | clamp |
-| `attention.walkers_per_player` | int | 1..16 | 3 | clamp; start value (N2 follow-up) |
+| `attention.walkers_per_player` | int | 1..16 | 3 | clamp; start value (N2 follow-up); a change trims live leases (part C) |
+The newcomer window (200 ticks) and queue (5) are constants.
 
 **Tests.** Each asserts the look or walk first, then the bound. Fixtures set stress, hunger, D1 rows (trust, familiarity, fear), detection and growth; foods are from the species' diet file.
-- Unit `AttentionRules`: TOUCH beats FOOD beats NEWCOMER; look() returns false and writes nothing while LOOK_TARGET holds a tracker it did not write; a refresh after another writer replaced the tracker leaves it and clears attention; `wouldAccept` false at hunger 0.8, inside the feed cooldown, at stress 20, for a refused food above URGENT, for a diet item of value 0; `offer` takes the off hand when the main hand holds a refused food and the off hand a plain one.
+- Unit `AttentionRules`: NEED_CUE beats TOUCH beats FOOD beats NEWCOMER; look() returns BUSY and writes nothing while LOOK_TARGET holds a tracker it did not write, and the same call clears a stale `attention`; TARGET_GONE for a removed target; `wouldAccept` false at hunger 0.8, inside the feed cooldown, at stress 20, for a refused food above URGENT, for a diet item of value 0; `offer`: main hand wheat accepted → main; main hand a refused food and off hand a plain one → none; main empty, off hand wheat, non-owner → off; the same for the owner → none; main hand a sword, off hand wheat → none.
+- Client GameTest (hidden desktop): a non-owner clicks a hungry Triceratops with (empty main, wheat off), (refused food main, wheat off), (wheat main), and the owner with (empty main, wheat off) → the feed happens from exactly the hand `offer` named and nothing is fed where it named none; the owner of a downed raptor with (empty main, chicken off) → the D6 step-0 feed.
 - GameTest (server state): Triceratops at hunger 0.5, a keeper (D1 known 60, fear 0) holds wheat at 6 blocks → LOOK_TARGET tracks the keeper inside 40 ticks; it walks and stops with `isWithinEntityInteractionRange` true and box gap ≥ 1.0; the hand feed is accepted (+10, plain food, D6); no new walk inside the 2,400-tick feed cooldown.
 - Client GameTest, written once the F2.3 head-look layer exists: the same scene → the rendered head bone turns to within 20° of the keeper inside 40 ticks.
-- GameTest, reaction types (hunger 0.5, stranger trust 0, familiarity 0, fear 0, noticed): crouching with the species' food → a Gallimimus (apple), a Triceratops (wheat), a Velociraptor (chicken) and a hatchling Triceratops each reach the FEED stop with no warning or flight and accept the feed; standing → each stops at the EDGE stop with the player outside r, no warning, no flight; the player then crouches → it comes on to the FEED stop.
-- GameTest: the crouching stranger stands up at the FEED stop → the approach ends, cooldown set, the D1 warning (Triceratops) or flight (Gallimimus) follows.
+- GameTest, reaction types (hunger 0.5, stranger trust 0, familiarity 0, fear 0, noticed): crouching with the species' food → a Gallimimus (apple), a Triceratops (wheat), a Velociraptor (chicken) and a hatchling Triceratops each reach the FEED stop with no warning or flight and accept the feed; standing → each stops at the EDGE stop with the player outside the line, no warning, no flight; the player then crouches → it comes on to the FEED stop. A Triceratops in D102's aggressive mood → its EDGE stop lies outside its notice range. The standing player walks toward an EDGE-stopped Gallimimus → it takes no step closer.
+- GameTest: the crouching stranger stands up at the FEED stop → the approach ends in that tick, cooldown set, the D1 warning (Triceratops) or flight (Gallimimus) follows.
+- GameTest, fence: keeper A within numeric reach but behind a closed glass pane, keeper B farther and reachable → no stand point on A's side passes; A's path fails and A is blocked; it walks to B within 20 ticks with no FOOD_APPROACH_COOLDOWN, B's click feeds it, and it does not path to A again inside 1,200 ticks.
 - GameTest, carnivore notice: a Velociraptor with sees() true and a missed roll for the holder → no look, no walk; after a noticed roll → look and walk.
-- GameTest, sources: a hungry Gallimimus with a dropped apple at 3 blocks and a keeper with wheat at 6 → eats the apple; with a reachable feeder and the keeper → eats at the feeder; on grass with no item, carcass or feeder → walks to the keeper.
-- GameTest, ladder: a tame on stay walks to its owner's wheat and back to its saved spot; a journey follower at hunger 0.5 looks and does not walk, at 0.2 walks; a sleeping animal, one at hunger 0.8, at stress 20 → no look, no walk; a hunting raptor → none.
-- GameTest, walkers: 6 hungry Gallimimus, one keeper with wheat → all 6 look, exactly 3 walk, none overlaps the keeper; one of the 3 is fed → a fourth walks within 20 ticks; a second keeper → up to 3 more walk to that keeper; `walkers_per_player` 1 → exactly 1 walks; 16 → all 6 walk; the cap lowered from 3 to 1 mid-walk → the 3 walkers go on, no new one starts until 0 remain.
-- GameTest, lease (`walkers_per_player` 1): the walker's path requests are budget-refused for 80 ticks (budget 0 for the test) → it still runs and holds the lease past 60 ticks; a second animal cannot take it; the walker ends → the second takes it within 20 ticks.
-- GameTest, holders: keeper A nearer, behind a closed see-through fence; keeper B farther and reachable → it looks at A, the path to A fails, A is blocked, it walks to B, and does not path to A again inside 1,200 ticks.
-- GameTest: the keeper walks away to 11 blocks → the approach ends within 20 ticks with cooldown 1,200; a walk waiting 150 ticks at a stop still runs, and ends at 200.
+- GameTest, sources: a hungry Gallimimus with a dropped apple at 3 blocks and a keeper with wheat at 6 → eats the apple; with a reachable feeder and the keeper → eats at the feeder; on grass with no item, carcass or feeder → walks to the keeper. Waiting at the keeper's stop, an apple dropped 3 blocks away → the run ends within 20 ticks, no cooldown, it eats the apple; a path result that arrives after that end is dropped (no walk to the keeper).
+- GameTest, ladder: a tame on stay walks to its owner's wheat and back to its saved spot; a leader and a follower, on a roaming and on an urgent journey, at hunger 0.5, 0.2 and 0.0 → the walk starts exactly when `HerdNeeds.mayLeaveForNeeds` allows it and stops in the tick it turns false; a sleeping animal, one at hunger 0.8, at stress 20 → no look, no walk; a hunting raptor → none.
+- GameTest, walkers: 6 hungry Gallimimus, one keeper with wheat → all 6 look, exactly 3 walk, each to its own stand point, box gaps between them ≥ the resting gap; one of the 3 is fed → a fourth walks within 20 ticks; a second keeper → up to 3 more walk to that keeper; `walkers_per_player` 1 → exactly 1 walks; 16 → all 6 walk; the cap lowered from 3 to 1 mid-walk → 2 walkers stop at their next tick and look, 1 goes on. An adult Triceratops, a Gallimimus and a hatchling Triceratops walk up, then the keeper steps between them → no box gap to the keeper falls under 1.0 by the animals' own steps. The keeper logs out or changes dimension → every run ends at its next tick and the entry is gone.
+- GameTest, lease (`walkers_per_player` 1): the walker's path requests are budget-refused for 80 ticks (budget 0 for the test) → it still runs and holds the lease past 60 ticks; a second animal cannot take it; the walker ends → the second takes it within 20 ticks. The walker's ticks are skipped for 60 ticks → the second takes the expired slot, and the first stops at its next tick without moving.
+- GameTest: the keeper walks from 8 to 9 blocks during an approach → it goes on; to 11 blocks → it ends within 20 ticks with cooldown 1,200; a walk waiting 150 ticks at a stop still runs, and ends at 200. `approach_radius` 12, `food_look_radius` 8, keeper at 10 → it walks; with the approach blocked by cooldown, no glance at 10.
 - GameTest, ownership: a feeder walk takes LOOK_TARGET during a food glance → the next pass does not overwrite it; a touch refused because the feeder walk owns the look leaves `touchLookUntil` unchanged.
-- GameTest, N4: a groupless Gallimimus joins a herd of 8 → each awake resident within 16 blocks that sees it turns to it once, starts spread over ≤ 20 ticks; one behind a wall or asleep does not; two joiners 5 ticks apart → residents look at both, in order; leave and rejoin → a second round; a merge of 3 into 8 → only the 8 residents look, each at a moved member, and the 3 never look at each other; create → each founder looks at the other; a join at world game time 0 is looked at.
+- GameTest, N4: a groupless Gallimimus joins a herd of 8 → each awake resident within 16 blocks that sees it, lying awake included, turns to it once, starts spread over ≤ 20 ticks; one behind a wall or asleep does not; two joiners in the same tick, and two 5 ticks apart → residents look at both, in order, each look held 40 ticks; six joins inside 200 ticks → five looks, the sixth refused, none displaced; a feeder walk holds LOOK_TARGET at the join → the entry waits and the look starts after the walk ends, inside the window; leave and rejoin → a second round; a merge of 3 into 8 → only the 8 residents look, each at a moved member, and the 3 never look at each other; a merge where one moved member is 30 blocks from the other two, next to resident r → r looks at that member; create → each founder looks at the other; a join at world game time 0 is looked at.
 - GameTest, N12: familiarity 60, trust 60, fear 0, empty hands, calm raptor → LOOK_TARGET is the player, also when the non-owner crouches; two players click at ticks 0 and 39 → one look; at 40 → a second; save and reload at tick 20, click at 30 → no look. Trust and familiarity after 4,000 ticks of clicks every 10 ticks equal those of a matched control animal with the player present and no clicks. A stranger → nothing. Non-owner with wheat in the off hand on a Triceratops → the D6 feed happens and no touch look; a torch in the off hand → no touch. Owner: a plain click cycles the order (D496) and looks; a sneak-click arms D11 and looks; a failed confirm (recipient too far) → no look.
-- GameTest: stress 20, stress 25, or a threat display → a touch does nothing.
-- GameTest, cost: 100 hungry Gallimimus in one herd, 5 players with wheat at the fence for 2,400 ticks → ≥ 1 look and ≥ 1 walk per player first; then ≤ 3 walkers per player at every tick; part C path requests ≤ 1 per walker per 20 ticks, every search inside the need-walk budget, refused ones queued; a merge of 50 into 50 → ≤ 50 + 8 × 50 distance checks; 0 new packets beyond vanilla head rotation. Timing measured apart.
+- GameTest, touch gates (threshold 50): stress 25 (CALM) → it looks; stress 30 (UNEASY) → nothing; asleep → nothing; lying awake → LOOK_TARGET is the player and the head yaw turns while it stays down; a threat display → nothing.
+- GameTest, cost: 100 hungry Gallimimus in one herd, 5 players with wheat at the fence for 2,400 ticks → ≥ 1 look and ≥ 1 walk per player first; then ≤ 3 walkers per player at every tick; part C path requests ≤ 1 per walker per 20 ticks, every search inside the need-walk budget, refused ones queued; stand-point work ≤ 8 points per request; a merge of 50 into 50 → ≤ 50 + 8 × 50 distance checks; 0 new packets beyond vanilla head rotation. Timing measured apart.
 
-**Cost.** Part B adds to the existing 20-tick player pass one `sees()` and at most two `wouldAccept` dry runs (resolved diet arrays, F3.3) per player within 8 blocks: for 100 animals and 5 players, phased by id, ≤ 50 cheap checks per tick on average. Part C: walkers ≤ `walkers_per_player` × players (15 for 5 players at the start value 3), each ≤ 1 path request per 20 ticks, all through the need-walk budget, so search work per tick stays at the budget; linear in walkers. Part D: per join event one pass over the entrants and ≤ 8 distance checks per resident, one `sees()` per queued look at its start, ≤ 4 queued per animal. Part E: event only. No packet: head yaw and pitch use vanilla sync.
+**Cost.** Part B adds to the existing 20-tick player pass one `sees()` and at most two `wouldAccept` dry runs (resolved diet arrays, F3.3) per player within 8 blocks, plus one `sees()` for an active holder up to 10 blocks: for 100 animals and 5 players, phased by id, ≤ 50 cheap checks per tick on average. Part C: walkers ≤ `walkers_per_player` × players (15 for 5 players at the start value 3), each ≤ 1 path request per 20 ticks, all through the need-walk budget, so search work per tick stays at the budget; per request ≤ 8 stand points (a box fit, a range test, one block clip, ≤ 2 lease gaps each); per walker per tick one `ReactionRule.resolve` and one step guard; every 20 ticks one source-picker test; linear in walkers. Part D: per join event one pass over the entrants into the grid and ≤ 8 distance checks per resident, one `sees()` per queued look at its turn, ≤ 5 queued per animal. Part E: event only. No packet: head yaw and pitch use vanilla sync.
 
 **Do not copy.**
 - The mod's begging lifts a bid for a non-edible item the animal asked for by touch to at least 0.35 × (1 − the holder's alarm) (BegDrive.java:40-43, 85-90): here only food the D6 resolver would accept.
@@ -2509,7 +2779,7 @@ E. Touch look (N12). Server, vanilla entity interaction, a MAIN_HAND message wit
 **Art needed.** None. All three use the head look. Build dependency, not art: the look shows on screen only after the F2.3 head-look layer; until then it is server head yaw and pitch only, and the GameTests check that state.
 
 ### D19. Places: remembered danger and a remembered bed
-Package: F2.4 (danger memory, BL "Danger memory"; sleep), F2.5 part A (rest spread, spot picks, journeys), F2.6 (witnesses through D1 part E). Serves: D61, herd decision 28, D108, D384 (one shared retry). Decided (lead, 2026-12-08):
+Package: F2.4 (danger memory, BL "Danger memory"; sleep), F2.5 part A (rest spread, spot picks, journeys), F2.6 (witnesses through D1 part E). Serves: D61, herd decision 28, D108, D384 (one shared retry), D20 part C, D23 part E (rival skip), D25 part A (resting minimum, rest pull), D27 part A (sleep point). Decided (lead, 2026-12-08):
 - N6: up to 8 dangerous places per animal, merged within 3 blocks, each for one day; a place where it saw a mate hurt counts; routes cost more near a place; a feeder and an exit stay reachable. Changes D61 (BL F2.4: "a spot where the animal took damage or a group mate died is a soft path cost within 6 blocks. It lasts 24,000 ticks", one spot).
 - N10: at rest time an animal checks reachable spots once, prefers a covered one, and returns to it each night while it stays reachable. Changes herd decision 28 ("sleep where they stop") and removes the BL F2.4 and F2.0 "Not in Beta" line "A search for shelter before sleep".
 - N10 follow-up (lead, 2026-12-09): yes, leaves count as cover: any block that blocks motion overhead, leaves included, so a tree crown is a bed.
@@ -2526,14 +2796,15 @@ Still open: none.
 | --- | --- | --- |
 | `DangerPlaces` | dimension id + ≤ 8 entries (pos packed long, until long game time) | saved on the animal (NBT `DangerPlaces`); dropped on load in another dimension and on a dimension change. Replaces the D61 single spot, which is not built (no migration) |
 | `lastOwnMark` | (pos, game time) | field, not saved |
+| mate deaths of this tick | per level: group → (the group's member ids as they stood before its first death of the tick, ≤ max_places death places merged within merge_radius, newest kept) | server memory, emptied by the end-of-tick roster pass; not saved |
 | place impact in the D1 witness queue | (impact id, victim id, victim pos, dimension and hitTime at the hit, attacker id or NONE) | D1 queue, not saved |
-| `recentPlaceImpacts` | ≤ 4 (pos, game time), oldest out | field on the victim, not saved |
 | `Bed` | (dimension id, pos packed long, covered boolean, failedNights 0..10) or none | saved on the animal (NBT `Bed`) |
-| `bedNight` | long: start game time of the sleep window or long rest the last pick ran for | saved |
-| `bedTry` | (pos, deadline long) or empty | saved (NBT `BedTry`) |
+| `bedNight` | (dimension id, long: start game time of the sleep window or long rest the last pick ran for) | saved |
+| `bedTry` | (dimension id, pos, deadline long) or empty | saved (NBT `BedTry`) |
 | roof cache | (column, start height) → covered | `DinoGroup` field for one spread, cleared at its end; not saved |
-| spot grid | cell (graze spacing) → reserved spots | `DinoGroup` field, updated on reserve and release; not saved |
-Pure rules sit in `DangerRules` (merge, evict, cost) and `BedRules` (choice, covered, failed nights). Nothing is synced.
+| spot grid | cell (graze spacing) → reserved spots (pos, body width) | `DinoGroup` field, updated on reserve and release; not saved |
+| pick counter | (game time, picks ≤ 5) | `DinoGroup` field, not saved |
+A dimension change drops `DangerPlaces`, `Bed`, `bedNight` and `bedTry` together. Pure rules sit in `DangerRules` (merge, evict, cost) and `BedRules` (choice, covered, room, failed nights). Nothing is synced.
 
 **Update.**
 ```
@@ -2541,88 +2812,135 @@ A. Marks (server, event). mark(a, pos, until): until <= now -> no mark. A live p
    until = max(until, its until), position kept. Else insert; a ninth evicts the earliest until. Expired entries
    drop on every read and on save. A damage type in tag `projectnublar:no_danger_place` (starvation, thirst,
    generic kill) makes no mark, for own harm and witnessed harm alike, and a mate death by such a type marks no
-   place (a `/kill` only ever kills, so the tag entry has an effect only here).
+   place (a `/kill` only ever kills, so the tag entry has an effect only here). A mark made or merged within
+   range of where a sleeping a lies wakes it into lying awake (sleep gate, part F).
    - Own harm: a hurt event: mark(a, a's feet, now + life_ticks), unless lastOwnMark lies within merge_radius
      and is younger than own_gap_ticks.
-   - Mate death (D61; not for a tagged type, above): one pass over the dead animal's group roster: mark(m, victim pos, now + life).
-   - Witnessed harm (N6): each hurt of a group member, or of a young with saved parents, records one place impact,
-     unless the victim's recentPlaceImpacts holds one within merge_radius younger than witness_gap_ticks. It
-     rides D1 part E's incident: same candidates (the victim excluded), budget, urgent rule and flush. An
-     attackerless impact is urgent when the victim dies and flushes when the victim leaves the level; D1's
-     count map then holds the victim only. Per candidate W and impact: saw = sees(W, victim) at the test tick
-     (D10; where D1 tests the same pair in that tick, the sight cache answers). The attacker's visibility does
-     not matter for the place; fear stays under D1's own once-per-attacker-key rule. saw -> mark(W, impact pos,
-     impact.hitTime + life_ticks), once per (W, impact id), only in W's dimension; an impact with
-     hitTime + life_ticks <= now is dropped untested.
+   - Mate death (D61; not for a tagged type, above): in the dead animal's die(source), on the real-death path
+     only (D12 realDeath; a collapse leaves it alive and is no death). Its group is read before
+     GroupManager.leave(this) (Dinosaur.java:1842-1846). Deaths of one group's members in one tick (no tagged
+     type) are collected with the member ids as they stood before the first death (so a group that the deaths dissolve still marks its survivors); at the end of the tick one pass over those ids marks each loaded survivor at the distinct death places
+     (merged within merge_radius, at most max_places, newest kept): mark(m, place, now + life_ticks); ≤ G × 8
+     marks per group per tick. The tag test reads the DamageSource passed to die(): hunger and thirst deaths
+     reach die() with damageSources().starve() (DinoNeedsUtils.java:305-308), so they mark nothing.
+   - Witnessed harm (N6): each hurt of a group member, or of a young with saved parents, records one place
+     impact with its own impact id. It rides D1 part E's incident: same candidates (the victim excluded),
+     budget, urgent rule and flush. An attackerless impact is urgent when the victim dies and flushes when the
+     victim leaves the level; D1's count map then holds the victim only. Per candidate W and impact: W already
+     holds a live place within merge_radius of the impact pos with until >= impact.hitTime + life_ticks −
+     witness_gap_ticks (credited for that spot inside the gap) -> skipped, no test. Else saw = sees(W, victim,
+     WITNESS) at the test tick (D10; where D1 tests the same pair in that tick, the sight cache answers). A
+     lethal impact is not tested for members of the victim's group: the mate-death pass marks them. The attacker's
+     visibility does not matter for the place; fear stays under D1's own once-per-attacker-key rule. saw ->
+     mark(W, impact pos, impact.hitTime + life_ticks), once per (W, impact id), only in W's dimension; an impact
+     with hitTime + life_ticks <= now is dropped untested.
 B. Route cost. FenceAwareNodeEvaluator, for every path search of animal a with ≥ 1 live place (need walks,
    wanders, journeys, fallback paths, rest and graze walks, flight, D2's far-point run, hunts):
    box = bounds of all places grown by range; a node outside box costs nothing extra; inside,
    extra = max over places of path_cost × (1 − d / range) for d < range (d: node centre to place, 3D).
-   It is added to the node's cost malus and never turns a node blocked.
+   Once per node per search: extra is folded into the malus the evaluator assigns from the node's path type
+   (terrain malus + extra), never added to a value already set; a per-search set of charged positions
+   (LongOpenHashSet, cleared in prepare()) guards a node returned to several predecessors. It never turns a
+   node blocked.
 C. Reachability guarantee (a feeder and an exit stay reachable):
-   1 the cost is finite, so a costed search finds a path wherever one exists inside its node limit;
-   2 one retry per request: a costed search that ends NO_PATH or PARTIAL (end outside the target's close-enough)
-     is retried once with the place cost off. Where D384's retry near water applies to the same request, that
-     one retry also drops D384's water cost and D15's bank toll: never a second retry. The retry is a new
-     search through the same budget, charged by its node limit (BL F2.5). Refused by the budget: DEFERRED, kept
-     with its target and run when a slot is free, never a failure (D2 counts a refusal as DELAYED). The request
-     ends REACHED, PARTIAL or NO_PATH only after the retry;
+   1 the cost is finite and blocks no node, but a costed search can still stop at its node or length limit
+     (PathFinder.java:83-108) before it finds a path; point 2 covers that;
+   2 a first search that is REACHED (its end inside the target's close-enough) stands, with no retry. A costed
+     search that ends NO_PATH or PARTIAL gets one retry with the place cost off. That retry also drops D384's
+     lower water cost and D15's bank toll only where D384's retry applies to the request (a walk to food, water
+     or a feeder, or a hunt reach test, failing in or near water; herd journey and fallback paths never, BL
+     F2.1, D15 part C): never a second retry. The retry is a new search through the same budget, charged by its
+     node limit (BL F2.5), from fresh node costs. Refused by the budget: DEFERRED, kept with its target and run
+     when a slot is free, never a failure (D2 counts a refusal as DELAYED). The retry's result is the request's
+     result: REACHED, or PARTIAL or NO_PATH, which the caller handles as today (D2's count, the herd repick,
+     the need walk's give-up);
    3 places never choose, remove or move a destination except through part D's picks, which always keep a
      candidate: food source order, feeder and water choice and D2's far point are unchanged.
-D. Destination picks (N6 follow-up): graze-spot candidates (FollowFormation.pickSpot, 8
-   samples) and a leader's journey-target candidates skip a candidate within range of the picker's live places
-   (≤ 8 distance checks per candidate); all skipped -> the pick runs again without this filter.
+D. Destination picks (N6 follow-up): graze spots in both graze pickers (FollowFormation.pickSpot for members,
+   LeaderJourney.grazeMove for the leader; 8 samples each) and a leader's journey target. A candidate that passes
+   every existing test is skipped when it lies within range of the picker's live places (≤ 8 distance checks);
+   all such candidates skipped -> the pick runs again over the same candidates without this filter (no new
+   samples). A journey target has no height until its last leg (LeaderJourney.journeyTarget, Y NaN): there the
+   test is horizontal only (a place counts at any height), reads no block and loads no chunk. When the last leg
+   resolves the standing point (nextLeg -> DinoGroup.retarget), that point is tested in 3D; in range -> the
+   leg chooser's other offsets (JourneyPolicy.chooseLeg) are tried with the filter; none passes -> the first
+   usable point is kept (the same all-skipped rule).
 E. Bed: when. Once per sleep window or long rest (herd decision 28: night or long pause), when bedNight differs
-   from this rest's start: a herd leader first, at the spread start; each follower in FollowFormation.restSpread's
-   once-per-spread pick; a groupless animal, a following tame and a young that follows a parent in a new
-   `PickBed` step at REST entry, before it lies down. bedNight = the rest's start (saved: a rouse or a reload
-   does not pick again). Not for: a tame on "stay" (D108: it sleeps on its spot; Bed neither used nor written);
-   a daytime pause of ≤ 400 ticks (no rest spread: members lie in their slots); an animal already lying.
-   A juvenile with a Companion (D20 part C) tries the companion's side first in its PickBed step; when it lies
-   there, that night its Bed is neither used, written nor counted (N10 follow-up). On nights apart, or when no
-   beside point passes, it picks here as below.
-F. Bed: candidates and choice. Candidates: the Bed (same dimension) and 8 samples: a follower inside herd radius R
-   round the leader's chosen spot and within 24 blocks of itself; the leader, a groupless animal and a following
-   tame within solo_radius of itself; a young that follows a parent within young_radius of the parent. A test
-   may inject the candidates (seeded RandomSource).
-   stand(c) = the top of the solid block in c's column within ±1 of the picker's feet (BodyFit's ground rule).
-   reach(c) = BodyFit.reachY at stand(c) != NaN for this animal's own box (fit and straight-line reach)
+   from (this dimension, this rest's start): a herd leader first, at the spread start; each follower in
+   FollowFormation.restSpread's once-per-spread pick; a groupless animal, a following tame and a young that
+   follows a parent in a new `PickBed` step at REST entry, before it lies down. bedNight = (dimension, the
+   rest's start) (saved: a rouse or a reload does not pick again). At most 5 picks per group per tick (the pick
+   counter); a member over the count picks on the next tick. Not for: a tame on "stay" (D108: it sleeps on its
+   spot; Bed neither used nor written); a daytime pause of ≤ 400 ticks (no rest spread: members lie in their
+   slots); an animal already lying.
+F. Bed: candidates and choice. Candidates: the Bed and 8 samples: a follower inside herd radius R round the
+   leader's chosen spot and within 24 blocks of itself; the leader, a groupless animal and a following tame
+   within solo_radius of itself; a young that follows a parent within young_radius of the parent. A test may
+   inject the candidates (seeded RandomSource).
+   Bed deferred, tested first, before any block read: in another dimension; for a follower outside R round the
+     leader's spot; for a young that follows a parent beyond young_radius of the parent; beyond bed.max_walk of
+     the picker; its column not entity-ticking (no chunk load) -> not a candidate tonight, kept, no failed night.
+   stand(c) = the feet height reachY gives at c when the straight line stands; else the height at c where
+     BodyFit.standY stands this box, nearest the picker's feet, probed 0, +1, −1, ... ±8 (the journey height
+     limit, JourneyPolicy.JOURNEY_MAX_HEIGHT_DIFF); NaN when none, or when the column is not entity-ticking.
+   reach(c) = stand(c) != NaN
      AND, for a fenced herd, c's column is in the herd's reachable-area fill (BL F2.5, bounded fill of 6,000)
-     AND, for a follower, c inside R round the leader's spot AND graze spacing from every reserved spot (the 9
-     grid cells round c)
-     AND, for every picker, stand(c) not within range of a live place of its own (N6 follow-up; ≤ 8 distance
-     checks). For the Bed only: when only
-     the straight-line test fails and the fill (or, unfenced, a path) is the open point, one path search through
-     the herd fallback budget decides; refused -> not reached tonight, no failed night.
-   covered(c) = a probe of c's column from stand(c) + this animal's height up to roof_reach blocks higher finds a
+     AND, for a follower, c inside R round the leader's spot
+     AND spacing from every reserved spot in the 9 grid cells round c: the graze spacing for a sampled candidate;
+       the resting hard minimum (w_a + w_b)/2 + 0.5 for the Bed and for D25's pull points
+     AND stand(c) not within range of a live place of its own (N6 follow-up; ≤ 8 distance checks)
+     AND the straight line stands (reachY != NaN), or the one path search of this pick reaches c.
+   Path search: at most one per pick, through the herd fallback budget, for the first candidate, in this
+     order, whose only failed test is the straight line: the Bed, then covered candidates roomiest first, then
+     the rest roomiest first. Refused by the budget -> not reached tonight, no failed night.
+   Rival (D23 part E): a candidate within ps(a) of a's live rival is skipped; all skipped -> the choice runs again
+     over the same candidates without this filter. A Bed skipped for the rival is not used tonight.
+   covered(c) = a probe of c's column from stand(c) + D14 `BodyMass.heightBlocks(a)` up to roof_reach blocks higher finds a
      block that blocks motion (leaves count, N10 follow-up); a fluid never counts. ≤ roof_reach reads, cached per
      (column, start height) for the spread.
-   Choice, the first that applies:
+   room(c) = min(graze spacing, distance to the nearest reserved spot in the 9 cells round c): exact below the
+     graze spacing (the cells cover that distance), equal above it. Roomiest = the highest room(c); ties by the
+     shorter straight distance from the picker, then the sample order.
+   Order of the rest choice, the first that applies (the one statement of it; D20 part C, D25 and D27 read it):
+     0 the owner's sleep point (D27 part A) passes there -> tonight's spot.
+     C a juvenile with a Companion: a side point of its companion passes (D20 part C) -> tonight's spot.
+     On a night of 0 or C the Bed is neither used, written nor counted (N10 follow-up, D27). Else the bed choice:
      1 Bed passes reach and is covered -> Bed.
      2 a covered candidate passes reach -> the roomiest of them; it becomes the Bed when the Bed is absent or
        uncovered (a covered Bed that fails tonight is kept; this spot is for tonight only).
      3 Bed passes reach (uncovered) -> Bed.
      4 the roomiest candidate that passes reach -> tonight only; it becomes the Bed when no Bed exists.
      5 where it stands.
-   Sleep gate (F2.4 Sleep; replaces "no danger memory exists"): sleep starts only when the spot where the
-     animal lies is not within range of a live place of its own. Else it lies down awake and does not sleep that
-     window: lost sleep (D105). This holds for every lie-down (choice 5, part G's deadline, a tame on stay, a
-     companion's side); an active threat stops sleep as today.
-   Failed nights, at most one per night: the Bed fails reach for a reason other than R, spacing or a budget
-   refusal -> failedNights += 1 at the pick; a walk to the Bed that misses its deadline -> += 1 at the deadline.
-   Lying at the Bed -> failedNights = 0; failedNights reaching fail_nights forgets the Bed. Not counted: a Bed
-   outside R (the herd rests elsewhere), a Bed held by another member's reservation, a night beside a companion
-   (D20 part C). Neither time nor distance forgets a Bed (N10: while it stays reachable).
-   Reserve the chosen spot as the rest spot (group.reserveSpot; the grid updates).
+     After 1 to 5: D25 part A (rest pull) for an adult herd member with no Bed at this pick may move the spot.
+     Last: the sleep gate below, on the spot where it lies.
+   Sleep gate (F2.4 Sleep; replaces "no danger memory exists"): sleep may start only while the spot where the
+     animal lies is not within range of a live place of its own; tested at every sleep start (the drowsy roll)
+     and when a mark is made or merged at a sleeper (part A: it wakes into lying awake; not damage, so no
+     WAKE_LOCK and no SLEEP_COOLDOWN). Once no live place is in range, the normal rolls let it sleep again. The
+     window is settled once by its full-sleep count (D16 rule 4, D272): sleep before a block and after it counts;
+     a window short of the full share is lost sleep (D105). This holds for every lie-down (choice 5, part G's
+     deadline, a tame on stay, a sleep point, a companion's side); an active threat stops sleep as today.
+   Failed nights, at most one per night, for a physical failure only: the Bed is a candidate (not deferred) and
+     fails stand(c), the fill, or the straight line with this pick's path search run and failed ->
+     failedNights += 1 at the pick; a walk to the Bed that misses its deadline -> += 1 at the deadline. Lying at
+     the Bed -> failedNights = 0; failedNights reaching fail_nights forgets the Bed. Not counted: a deferred Bed;
+     a Bed skipped for a danger place or for a rival (D23 part E); a spacing or budget refusal; a Bed held by
+     another member's reservation; a sleep-point night (D27) or a night beside a companion (D20 part C). Neither
+     time nor distance forgets a Bed (N10: while it stays reachable).
+   Reserve the chosen spot as the rest spot (group.reserveSpot; the grid updates with the body width).
 G. Bed: walk and deadline. Walk as today (steer at graze speed 0.6, the herd's budgeted fallback path when stuck).
-   bedTry = (spot, deadline), written once at the pick and saved: in a sleep window deadline = min(now +
-   deadline_ticks, window end − full_share × window length), never before now (a late pick lies down at once);
-   in a long pause now + deadline_ticks. At the deadline, or after 2 failed fallbacks (today's repick count),
-   it lies down where it stands (today's "stuck close by: this place is its spot").
-H. Spacing and clustering. A bed is an ordinary reserved rest spot: the graze spacing between reserved spots,
-   the 0.5-block resting gap (hard minimum w + 0.5 beside a resting body, herd decisions 4 and 24) and the
-   10-tick unstack are unchanged. Two beds closer than the graze spacing: the member that picks first keeps
-   its bed; the other picks as today and keeps its own bed for later nights.
+   bedTry = (dimension, spot, deadline), written once at the pick and saved: in a sleep window deadline =
+   min(now + deadline_ticks, window end − full_share × window length), never before now (a late pick lies down
+   at once); in a long pause now + deadline_ticks. A sleep-point night (0) or a companion night (C) also writes
+   bedTry (the spot and the capped deadline) while the Bed is neither used, written nor counted; D20 part C reads
+   the companion's bedTry as its rest destination. At the deadline, or after 2 failed fallbacks (today's repick
+   count), it lies down where it stands (today's "stuck close by: this place is its spot"). After a reload in
+   the same dimension a live bedTry reserves its spot again while its group's rest spread runs and the spot
+   keeps the resting minimum to the reserved spots; else bedTry is cleared and it lies down where it stands.
+H. Spacing and clustering. A bed is an ordinary reserved rest spot: the graze spacing between sampled spots,
+   the resting hard minimum (w + 0.5 beside a resting body, herd decisions 4 and 24) for the Bed and D25's pull
+   points, and the 10-tick unstack are unchanged. Two beds closer than the resting minimum: the member that
+   picks first keeps its bed; the other picks as today and keeps its own bed for later nights.
 ```
 
 **Formulas and start values.**
@@ -2630,10 +2948,12 @@ H. Spacing and clustering. A bed is an ordinary reserved rest spot: the graze sp
 | --- | --- | --- | --- | --- |
 | Places per animal, merge distance | 8, 3 | entries, blocks | One gate cannot fill the memory | N6; the mod: 8 and 3 (KnowTuning.java:35-37, Places.java:60, 71) |
 | Place range, life | 6, 24,000 from the hit | blocks, ticks | The soft cost reaches 6 blocks for one day | D61; the mod's mark fades over 6,000 ticks (Places.java:125-130), not taken |
-| Path cost | 8 × (1 − d/6) | extra node cost | A detour of a few blocks wins; a long one does not | the mod: 8 × severity × fade × reach (KnowTuning.java:38, Places.java:93-94); severity not taken: a seen hurt counts as its own (N6). The mod adds 0.03 to 0.15 per heard fight, scaled by hearing strength (Places.java:41-48), not taken |
-| Own-harm gap, witness gap | 20, 100 | ticks, per place within 3 blocks | Fire or cactus ticks make one mark | Nublar's own |
+| Path cost | 8 × (1 − d/6) | extra node cost, once per node | A detour of a few blocks wins; a long one does not | the mod: 8 × severity × fade × reach (KnowTuning.java:38, Places.java:93-94); severity not taken: a seen hurt counts as its own (N6). The mod adds 0.03 to 0.15 per heard fight, scaled by hearing strength (Places.java:41-48), not taken |
+| Own-harm gap, witness gap | 20, 100 | ticks, per place within 3 blocks (witness: per witness) | Fire or cactus ticks make one mark; a witness credited at a spot skips a second sight test there | Nublar's own |
 | Roof reach | 10 | blocks above the body | A tree crown or roof counts | the mod: a solid block within 10 above (api/ShelterProbe.java:25-31) |
 | Solo search radius, young radius, candidates | 12, 8, 8 | blocks, blocks, spots | | solo Nublar's own (the mod: min(nav range, sight ÷ 2), Bedding.java:151); young: BL F2.0 Babies (search box 8, lab hatchling 8 blocks); 8 = `HerdArea.SPOT_CANDIDATES` |
+| Bed walk horizon, stand probe | 48, ±8 | blocks | A far Bed waits for a nearer night; a terrace counts | horizon Nublar's own (D27's sleep point limit); probe = the journey height limit (`JourneyPolicy.java:149`) |
+| Picks per group per tick | 5 | picks | A 100-member spread takes ≤ 20 ticks | Nublar's own |
 | Bed walk deadline | 300, capped to keep full_share of the window | ticks | Never loses the night (a full sleep is 0.6 of the window, D272) | the mod gives up after 300 Rest ticks (Rest.java:58) |
 | Failed nights | 3 | nights | A walled-off bed is given up; time alone never forgets it | Nublar's own |
 | Bed search | once per rest | | | the mod searches its disk on demand when it has no bed, at most once per 400 ticks (Bedding.java:72-79, RestHandoff.java:27-29), and probes the block it stands on every 100 ticks (Bedding.java:46-52) |
@@ -2647,30 +2967,34 @@ H. Spacing and clustering. A bed is an ordinary reserved rest spot: the graze sp
 | `danger.path_cost` | double | 0..32 | 8 | clamp; 0 turns route cost off |
 | `danger.own_gap_ticks`, `.witness_gap_ticks` | int | 0..200, 0..1,200 | 20, 100 | clamp |
 | `bed.roof_reach`, `.solo_radius`, `.young_radius` | int, double, double | 1..32, 4..24, 4..16 | 10, 12, 8 | clamp |
+| `bed.max_walk` | double | 8..96 | 48 | clamp |
 | `bed.deadline_ticks`, `.fail_nights` | int | 60..1,200, 1..10 | 300, 3 | clamp |
 
 **Tests.** Each asserts the mark, cost or bed first, then the bound.
-- Unit `DangerRules`: marks 2 blocks apart merge (until = the later, position kept); 4 apart stay two; a ninth evicts the earliest until; a mark with until ≤ now is not made; an entry past `until` is gone on read; cost at d 0, 3, 6 = 8, 4, 0.
-- Unit `BedRules`: choice order 1 to 5 with a covered and an uncovered Bed; failed nights count once per night at the pick or the deadline, never for R, spacing, a budget refusal or a companion night; 10 failed nights decode and encode.
-- GameTest: a Gallimimus hurt by a cactus row → one place, not one per damage tick; a hit at a second spot 10 blocks away 50 ticks later → a second place; starvation damage → no place, a cactus → a place; a herd mate killed with `/kill` → no member gets a place, a mate that dies of a fall out of sight → every member does; the shipped tag loads with the thirst entry missing; a tag with a bad required id fails to load with a log line.
+- Unit `DangerRules`: marks 2 blocks apart merge (until = the later, position kept); 4 apart stay two; a ninth evicts the earliest until; a mark with until ≤ now is not made; an entry past `until` is gone on read; cost at d 0, 3, 6 = 8, 4, 0. Evaluator: one node reached from two predecessors, in either order, has malus = terrain + extra once; a retry search starts from terrain malus only.
+- Unit `BedRules`: choice order 0, C, 1 to 5 with a covered and an uncovered Bed; failed nights count once per night at the pick or the deadline, never for a deferred Bed, a danger place, a rival, spacing, a budget refusal, a sleep-point night or a companion night; 10 failed nights decode and encode; room(c): two legal candidates whose nearest reserved spots lie at 0.5 and 0.9 × the graze spacing → the 0.9 one; both with empty cells → the one nearer the picker.
+- GameTest: a Gallimimus hurt by a cactus row → one place, not one per damage tick; a hit at a second spot 10 blocks away 50 ticks later → a second place; starvation damage → no place, a cactus → a place; a herd mate killed with `/kill` → no member gets a place, a mate that dies of a fall out of sight → every member does; mates that die of hunger and of thirst (both `die(starve())`) → no place; the D12 switch on, a tamed member collapses from a killing bite → no place, and its later real death → places for every member of the roster it had; the shipped tag loads with the thirst entry missing; a tag with a bad required id fails to load with a log line.
 - GameTest: two routes to a feeder, the short one past a place → it takes the long one (≤ 12 blocks longer); the long route walled off → it walks past the place and eats.
-- GameTest, guarantee: a paddock whose only gate holds a place and whose node cap makes the costed search fail → one retry without cost reaches the feeder; with the budget full, the retry is DEFERRED and runs later (it arrives; attempts counted, every one inside the budget); near water, one retry drops place and water cost together and no second retry runs; a threat present → the costed flee path goes through the gate and D2 counts no failure.
-- GameTest, witness: herd of 6, a mate shocked at a fence (no attacker) → the 3 members with `sees()` of the victim get a place; one behind a wall and one asleep get none; a raptor bite seen → place and D1 fear; a hit from an attacker hidden behind a wall with the victim in view → place, no D1 fear; one raptor hurts mates at two spots 10 blocks apart in one incident → a witness of both gets two places and one D1 award.
+- GameTest, guarantee: a paddock whose only gate holds a place and whose node cap makes the costed search fail → one retry without cost reaches the feeder; with the budget full, the retry is DEFERRED and runs later (it arrives; attempts counted, every one inside the budget); a costed first search that reaches → no retry; a feeder walk near water → one retry drops place and water cost together and no second retry runs; a herd journey and a fallback path near water with a live place → their retry drops the place cost only (water cost and toll kept), and with no place → no retry; the retry fails too → the caller's normal failure (D2 counts it); a threat present → the costed flee path goes through the gate and D2 counts no failure.
+- GameTest, witness: herd of 6, a mate shocked at a fence (no attacker) → the 3 members with `sees()` of the victim get a place; one behind a wall and one asleep get none; a raptor bite seen → place and D1 fear; a hit from an attacker hidden behind a wall with the victim in view → place, no D1 fear; one raptor hurts mates at two spots 10 blocks apart in one incident → a witness of both gets two places and one D1 award. The same spot hit twice 50 ticks apart, the first seen only by A and the second only by B → A and B each get a place; A sees both → one place, and its second sight test is skipped.
+- GameTest, mate deaths in one tick: a herd of 20, 5 members killed by falls at 5 spots 10 blocks apart in one tick → one roster pass at the end of the tick, each survivor holds 5 places, and no member of the herd runs a sight test for those lethal impacts (counter 0); 12 killed at 12 spots → each survivor holds 8, the newest, ≤ 8 × 8 marks counted; two killed 2 blocks apart → one place.
 - GameTest, delay: a place impact queued behind a full queue for 200 ticks → the place ends at hitTime + 24,000, not later; an impact older than a day when tested → no place. A mate killed by fall damage (no attacker) → urgent: places in that tick.
-- GameTest: a mate dies out of sight → every member has a place (D61). An animal moved to the Nether → its places and Bed drop.
-- GameTest, picks: a herd grazing near a place picks no graze spot inside 6 blocks; all 8 candidates inside → it picks anyway; a leader with a place picks no journey target inside 6 blocks of it; all candidates inside → it picks one anyway.
-- GameTest, sleep gate: a herd of 5 at night with a place covering half its rest area → every member lies outside 6 blocks of it and sleeps; a pen where every candidate and the standing spot lie within 6 blocks of a place → each lies down where it stands, does not sleep that window, and its lost sleep is counted (D105); the place expires → it sleeps the next night.
-- GameTest, companion night: a calf with a reachable Bed and a companion lying 5 blocks away lies beside the companion, its Bed unchanged and no failed night counted; the companion 30 blocks away (apart) → the calf lies on its Bed.
-- GameTest: `/projectnublar debug roundtrip` keeps places, Bed, bedNight and bedTry; after 24,000 ticks the places are gone.
+- GameTest: a mate dies out of sight → every member has a place (D61). An animal moved to the Nether mid-walk to a tonight-only spot → its places, Bed, bedNight and bedTry drop, and its first rest there picks.
+- GameTest, picks: a herd grazing near a place picks no graze spot inside 6 blocks, for members and for the leader's own graze move; all 8 candidates inside → it picks one of the same candidates; a leader with a place picks no journey target within 6 blocks horizontally, also of a place 20 blocks below; the last leg resolving onto a point within 6 blocks → another leg offset; all candidates inside → it picks one anyway.
+- GameTest, sleep gate: a herd of 5 at night with a place covering half its rest area → every member lies outside 6 blocks of it and sleeps; a pen where every candidate and the standing spot lie within 6 blocks of a place → each lies down where it stands, does not sleep, and the window counts as lost sleep (D105); the place expires → it sleeps the next night. A mate dies out of sight 4 blocks from a sleeper after sleep began → the sleeper wakes and lies awake; with `life_ticks` 1,200 the place expires mid-window → it sleeps again, and with its total at the full share no lost sleep is counted.
+- GameTest, companion night: a calf with a reachable Bed and a companion lying 5 blocks away lies beside the companion, its Bed unchanged and no failed night counted, its bedTry holds the side point with the capped deadline; a tame at its sleep point (D27) → bedTry holds the point, Bed unchanged; the companion 30 blocks away (apart) → the calf lies on its Bed.
+- GameTest, order: a tame juvenile with a sleep point and a companion → lies at the sleep point (D27); an adult Gallimimus with no Bed whose pick lies farther than 3 widths from its nearest mate → D25's pull moves it after the choice; a Bed within ps of a live rival → not used tonight, no failed night; every candidate near the rival → the choice runs again over them without the rival filter.
+- GameTest: `/projectnublar debug roundtrip` keeps places, Bed, bedNight and bedTry; after 24,000 ticks the places are gone. A reload mid-walk with two members whose beds lie closer than the resting minimum → one keeps its reservation and walk, the other lies where it stands; neither counts a failed night.
 - GameTest, bed (injected candidates: one covered under a leaf canopy, the rest open, all reachable): a Triceratops herd of 5 at night → the member offered the covered spot walks there and lies within 1 block; its Bed holds that spot, covered; save and reload; the next night it lies there again. Cover removed → it uses the spot uncovered while no covered candidate passes; a covered candidate the next night → that one becomes the Bed. A herd leader and a groupless animal each pick and reach their covered spot; a young that follows a parent picks within 8 blocks of it.
-- GameTest: the Bed walled off → it lies elsewhere, the Bed kept, failedNights 1; after 3 such nights it is forgotten; a Bed beyond R when the herd rests elsewhere → not used and not counted, the member lies within R. A Bed unused for 4 days and still reachable → used.
-- GameTest: a 4-wide and a 2-wide covered gap: the Triceratops does not take the 2-wide one; a covered spot whose route needs a detour around a wall → reached by the Bed's one path search; a pond under an oak crown → the water never counts as a roof; a low roof under a tall canopy → covered.
+- GameTest, first pick: a covered spot on a terrace 3 blocks up a ramp (no Bed yet) → picked and becomes the Bed; a covered spot behind a wall with an open route round it → reached by the pick's one path search and becomes the Bed.
+- GameTest: the Bed walled off → it lies elsewhere, the Bed kept, failedNights 1; after 3 such nights it is forgotten; `fail_nights` 1 and a place within 6 blocks of the Bed for one night → skipped, kept, no failed night, used after the place expires; a Bed beyond R when the herd rests elsewhere → not used and not counted, the member lies within R. A Bed unused for 4 days and still reachable → used. A juvenile's Bed 40 blocks from the parent it follows → deferred, kept, no failed night; the family rests near it later → used; a Bed 200 blocks away → deferred with no reach test run (counter 0).
+- GameTest: a 4-wide and a 2-wide covered gap: the Triceratops does not take the 2-wide one; a pond under an oak crown → the water never counts as a roof; a low roof under a tall canopy → covered.
 - GameTest: a pick at window end − 4,000 ticks of an 8,000-tick window caps the deadline at window end − 4,800 (lies down at once); an unbroken window with the bed reached → full sleep (D272) counted apart from the arrival check; a rouse after lying → no new pick.
 - GameTest: a tame Triceratops on stay sleeps on its spot with a covered spot 5 blocks away; no Bed written. A following tame picks a Bed.
 - GameTest: two members whose beds are 1 block apart → one uses its bed, the other a normal spot, both keep the resting gap, neither counts a failed night.
-- GameTest, cost: 100 Gallimimus in one herd, 30 hurt at one fence in one tick → place impacts ≤ 30 and each witness gets its places as D1's budget allows; at the next night's spread: each member visits ≤ 9 candidates, ≤ 9 grid cells per candidate, ≤ 10 roof reads per (column, height) not cached, ≤ 1 path search for its Bed inside the fallback budget; picks spread over ≤ 20 ticks; worst tick and totals reported. Timing measured apart.
+- GameTest, cost: 100 Gallimimus in one herd, 30 hurt at one fence in one tick → place impacts ≤ 30 and each witness gets its places as D1's budget allows; at the next night's spread, member ids chosen to share one phase: ≤ 5 picks per tick; each member visits ≤ 9 candidates, ≤ 9 grid cells per candidate, ≤ 17 stand probes per candidate, ≤ 10 roof reads per (column, height) not cached, ≤ 1 path search per pick inside the fallback budget; worst tick and totals reported from access counters. Timing measured apart.
 
-**Cost.** Marks: event only; a death costs one roster pass. Place impacts: ≤ 1 per victim per 3-block place per 100 ticks; each rides D1's queue and budget (512 tests per tick) with one `sees(W, victim)` per candidate, a sight-cache hit where D1 tests the same pair. Unbudgeted work follows D1's urgent and flush bound: for k members of one herd killed in one tick, ≤ G × k extra `sees()` calls, nearly all cache hits. Route cost: one box test per node, ≤ 8 distance checks inside it, only for animals with places; at most one retry per request, through the budget. Graze and journey picks: ≤ 8 distance checks per candidate (8 candidates), only for pickers with places, and at most one rerun. Sleep gate: ≤ 8 distance checks once per lie-down. Beds: once per rest per animal, picks phased by id over ≤ 20 ticks (100 members: ≤ 5 per tick); per member ≤ 9 candidates × (≤ 9 grid cells, each holding a few spots because spots keep the graze spacing; ≤ 10 roof reads, cached; the existing reach test), and ≤ 1 path search for its Bed in the fallback budget (2 per herd per tick). The spot grid replaces the all-pairs spacing scan, so a 100-member spread grows linearly. At 100 animals: ≤ 800 places (≈ 14 KB saved). Nothing grows with the square of the herd.
+**Cost.** Marks: event only; the deaths of one group in one tick cost one roster pass (≤ G × 8 marks). Place impacts: one per hurt event, as D1 records them (vanilla's hurt cooldown bounds hurts per victim); each rides D1's queue and budget (512 tests per tick) with one `sees(W, victim, WITNESS)` per candidate, skipped for a witness already credited at that spot inside the gap (≤ 8 distance checks), a sight-cache hit where D1 tests the same pair. No sight test runs outside D1's budget (a party that leaves is snapshotted); a lethal impact adds no place tests for group members. Route cost: one box test per node, ≤ 8 distance checks inside it, once per node per search, only for animals with places; at most one retry per request, through the budget. Graze and journey picks: ≤ 8 distance checks per candidate (8 candidates), only for pickers with places, and at most one rerun over the same candidates. Sleep gate: ≤ 8 distance checks per sleep start and per mark at a sleeper. Beds: once per rest per animal, ≤ 5 picks per group per tick (100 members: ≥ 20 ticks); per member the deferral tests first, then ≤ 9 candidates × (≤ 9 grid cells, each holding a few spots because spots keep their spacing; ≤ 17 cached stand probes when the straight line fails; ≤ 10 roof reads, cached; the existing reach test), and ≤ 1 path search per pick in the fallback budget (2 per herd per tick). The spot grid replaces the all-pairs spacing scan, and room(c) reads only the 9 cells, so a 100-member spread grows linearly. At 100 animals: ≤ 800 places (≈ 14 KB saved). Nothing grows with the square of the herd.
 
 **Do not copy.**
 - The mod marks a place for every fight it only hears (Places.java:44-49): here only harm the animal took or saw.
@@ -2678,12 +3002,12 @@ H. Spacing and clustering. A bed is an ordinary reserved rest spot: the graze sp
 - The mod scans every 2-block cell of a disk for roofs (Bedding.java:97-120): here 9 candidates with a bounded column probe once per rest.
 - The mod's remembered bed is never saved, so a reload forgets it (G37: the bed codec has no save caller): here it is saved.
 
-**Art needed.** No new art. Existing art-list rows that this design leans on stay open and are not blockers; bed choice, arrival and sleep state are tested without visuals, and a visible rest is checked only on a rig whose rest pose is Done: Dilophosaurus `sleep`, `restidle` (Placeholder) and Sit (rest) (Needs conversion); Triceratops Rest idle, Get up, Sleep (Placeholder); Brachiosaurus Rest idle, Rest (lie down), Sleep (Placeholder); Gallimimus Sleep and Get up (Missing), Sit (rest) and Rest idle (Placeholder).
+**Art needed.** No new art. Existing art-list rows that this design leans on stay open and are not blockers; bed choice, arrival and sleep state are tested without visuals, and a visible rest is checked only on a rig whose clips for it are Done. Open rows: Tyrannosaurus Sleep and Sit (tame stay) (Needs export); Velociraptor Nublar model Get up (wake up) (Needs conversion); Velociraptor Sorna model Walk and Sleep (Needs export), Sit (tame stay) (Needs conversion); Dilophosaurus `sleep`, `restidle` (Placeholder), Sit (rest) (Needs conversion), Get up (Missing); Triceratops Rest idle, Get up, Sleep (Placeholder); Brachiosaurus Rest idle, Rest (lie down), Sleep (Placeholder); Gallimimus Walk (Needs conversion), Sleep and Get up (Missing), Sit (rest) and Rest idle (Placeholder).
 
 ### D20. Herd bonds: juvenile companion, keeper introduction, reunion calm
-Package: F2.5 part A (companion data, rest and walk), F2.0 (D107 play partner), F2.5 part B with F2.6 (introduction), F2.4 (stress step). Serves: D107, I7 (its own row), D265, D271 (unchanged), D286, D438 (unchanged), D524 (unchanged), D19 beds (N10), D18 part D (this design's part F is a join it hears). Decided (lead, 2026-12-08):
+Package: F2.5 part A (companion data, rest and walk), F2.0 (D107 play partner), F2.5 part B with F2.6 (introduction), F2.4 (stress step). Serves: D107, I7 (its own row), D265, D271 (unchanged), D286, D438 (unchanged), D524 (unchanged), D19 beds (N10), D18 part D (this design's part F is a join it hears), D27 part A (an owner's sleep point comes first at rest). Decided (lead, 2026-12-08):
 - N8: each juvenile keeps one preferred companion and rests, walks and plays beside it; one saved one-way link per juvenile, no pair table (two may prefer each other; several may prefer one). Adds to the F2.5 herd data and to the D107 partner pick. With N10 (D19, N10 follow-up of 2026-12-09): a young rests beside its companion first; that night its D19 Bed is neither written nor counted, and it uses the Bed again when the two are apart.
-- N22: once per day, a keeper on the D1 keeper line who hand-feeds two animals of one species near each other moves the newcomer into that herd calmly, as a follower (part F). Adds to F2.5 joining (`JoinGroup`) and gives the D286 hand-feed a second, non-trust effect. Contests then run as decided (BL F2.5 part B, D524). Never changes D438 lists, prey picks or fear rows.
+- N22: once per day, a keeper on the D1 keeper line who hand-feeds two animals of one species near each other moves the newcomer into that herd calmly, as a follower (part F). Adds to F2.5 joining (`JoinGroup`) and gives the D286 hand-feed a second, non-trust effect. Contests then run as decided (BL F2.5 part B, D524). Never rewrites D438 lists, fear rows or hunting rules; prey scoring reads the new membership as after any join.
 - N23: a young animal's no-cause stress relief is doubled for one stress step (1,200 ticks) after it rejoins an adult of its herd or its owner; never with a predator in sight. Changes D265's "−5 per step with no active cause" for that one step; D271 (which animals have the alone cause) is unchanged.
 - N22 follow-up (lead, 2026-12-09): "Only animals with no herd": an introduction moves only a groupless newcomer; an animal already in a herd is refused and stays where it is.
 - N22 follow-up (lead, 2026-12-09): a groupless animal that a keeper on the keeper line has just hand-fed does not join a herd by itself for 200 ticks (the feed window), so the keeper can feed a member of the herd they choose (part F, join hold). Adds to `JoinGroup`'s 40-tick scan.
@@ -2702,13 +3026,16 @@ Still open: none.
 | --- | --- | --- |
 | `Companion` | (target UUID, apartSince long game time or `NEVER`) or none; one-way | saved on the juvenile (NBT `Companion`); server only |
 | `pickCursor`, `contactCursor`, `nextCompanionPick` | int, int, long | fields, not saved (first due phased by id) |
+| `pickBest` | (candidate UUID, rank key) or none: the best candidate of the running sweep (part A) | field, not saved: a reload starts a new sweep |
 | `besideMode` | boolean: walks at its companion's side (part D) | field, not saved |
+| `sideClaims` | 4 slots (claimant UUID or none) for the 4 side points round this animal's rest spot, with the rest start they belong to | field on the companion, not saved; reset when its rest start differs |
 | `CompanionIndex` per level | target UUID → loaded linkers; ≤ one entry per loaded juvenile | server, not saved; entry made on link or linker load, removed on unlink, linker unload or removal |
 | `introducedAt` | long game time; `NEVER` (`Long.MIN_VALUE`) when absent, also in old saves | saved on the animal (NBT `IntroducedAt`) |
 | `noChallengeUntil` | long game time (absolute end of the challenge hold); `NEVER` when absent, also in old saves | saved on the animal (NBT `NoChallengeUntil`) |
 | `pendingIntro` per level | player UUID → (animal UUID, species, game time); 1 entry per player | server, not saved; removed on logout, dimension change, level unload |
-| `joinHoldUntil` | long game time, `NEVER` | field on the animal, not saved |
-| `Reunion` | inContact boolean, lastContact long or `NEVER`, separatedSince long or `NEVER`, reunionAt long or `NEVER` (absolute), sweepContact boolean | saved on the young (NBT `Reunion`); absent = all `NEVER`, false |
+| `joinHoldUntil` | long game time (absolute), `NEVER` | saved on the animal (NBT `JoinHoldUntil`); absent = `NEVER` |
+| `Reunion` | lastContact long or `NEVER` (last verified contact), reunionAt long or `NEVER` (absolute), predatorSeenAt long or `NEVER` | saved on the young (NBT `Reunion`); absent = all `NEVER` |
+| `contactKin` | UUID of the last kin found, or none | field, not saved (the sweep finds it again) |
 Every time rule tests `x == NEVER` before it subtracts. Pure rules sit in `CompanionRules`, `IntroductionRules` and `ReunionRules`. Nothing is synced.
 
 **Update.**
@@ -2717,80 +3044,112 @@ A. Companion pick (N8). Every pick_interval ticks, first due phased by id, while
    not downed, D12) has no Companion. Visit the next pick_candidates raw entries of a's shared nearby-entity
    memory from pickCursor (BL F2.5: no own entity query); the cursor wraps, so every entry is visited within
    ceil(n / pick_candidates) passes. Candidate c: same species, growth <= 0.5, alive, within pick_radius
-   (any growth gap, N8 follow-up). Rank: c's Companion names a; then same herdOf (part G;
-   both none counts as same); then least growth gap; then nearest. Write a's link only; CompanionIndex add.
+   (any growth gap, N8 follow-up). Rank (N8 follow-up: the closest in age first): least |growth gap|; ties:
+   c's Companion names a, then same herdOf (part G; both none counts as same), then nearest. Each pass keeps
+   the better of pickBest and its entries; nothing is written before the sweep ends. When pickCursor wraps (a
+   full sweep), pickBest is re-checked as a candidate now (loaded, alive, growth, radius): passes -> write
+   a's link only, CompanionIndex add; fails or none -> no link this sweep. pickBest = none; the next sweep starts.
 B. Companion end. Same cadence while linked. p = level.getEntity(target) (one hash lookup). a clears its own
    link only (never another animal's field) when: a grows past 0.5; p loaded and (not alive, or growth > 0.5);
    or apart: p not in this level, or farther than together_radius -> apartSince = now if NEVER; inside ->
    apartSince = NEVER; apartSince != NEVER and now - apartSince >= apart_ticks -> clear. On p's death or
    removal (die(), discard), every loaded linker in CompanionIndex[p] clears at once; an unloaded linker
    ends by the apart rule. A dimension change of either side is "not in this level".
-C. Rest beside (N8). A young picks its rest spot in D19's `PickBed` step at REST entry (D19 part E). In that
-   step, before D19's bed choice, if a's Companion p lies or holds a rest spot within 8 blocks:
-   beside points = left, right, front, back of p's facing, centre gap g = (w_a + w_p)/2 + 0.5 (the resting gap,
-   herd decisions 4 and 24). The first that has BodyFit.reachY != NaN (D19 reach() for an animal with no herd),
-   keeps the resting gap (w + 0.5) from every other lying body, and lies within 16 blocks of a's followed adult
-   (FollowParent's line; parent safety first) wins. Walk there at graze speed 0.6; lie down on arrival or at
-   D19 part G's 300-tick deadline where it stands. A night beside a companion neither writes nor counts a's Bed (D19 part F). None passes,
-   or p has not picked yet: D19's bed choice runs as decided (a's Bed, else a pick within young_radius of
-   the parent), and p then comes beside a. Adults have no Companion: herd rest spreads, reserved spots and
+C. Rest beside (N8). A young picks its rest spot in D19's `PickBed` step at REST entry (D19 part E); picks run
+   one at a time on the game thread, so each sees the earlier picks of the night. Order, the first that
+   passes (the same order as D19 part F): 0 the owner's sleep point (D27 part A); C the companion's side;
+   then D19's bed choice 1 to 5 as decided (a's Bed, else a pick within young_radius of the parent). A tame on
+   stay is not picked (D19 part E).
+   Companion's side: restDest(p) = p's tonight spot when p picked for this rest (its saved bedTry spot: a
+   sleep point, a side point or a D19 choice), else p's block when p already lies; else none (p has not
+   picked: the bed choice tonight). Needs restDest(p) within 8 blocks of a. Side points: restDest(p) ± g along x and
+   along z (p's final facing is not known while it walks), g = (w_a + w_p)/2 + 0.5 (the resting gap, herd
+   decisions 4 and 24), nearest to a first; all four are tried before the bed choice. c passes when: D19 reach(c)
+   as for a young that follows a parent (fit and straight-line reach, the fenced fill, no live danger place
+   in range); the resting gap (w_a + w_b)/2 + 0.5 from p's other claimed sides, from every lying body among
+   a's first 8 nearby-entity entries and from reserved rest spots of herdOf(a) (D19 grid); and the parent
+   line: within 16 blocks of a's followed adult (FollowParent's line; parent safety first), for a lab
+   hatchling with no adult inside its 8-block hatch circle, with neither no parent test. Pass -> claim that
+   slot in p.sideClaims; bedTry = (c, D19 part G deadline, capped by the window as there); walk at graze
+   speed 0.6; lie down on arrival or at that deadline where it stands. A night beside a companion neither
+   uses, writes nor counts a's Bed (D19 part F). p, when it picks after a, goes to its own companion's side
+   (a, if p links to a) or its own choices. Adults have no Companion: herd rest spreads, reserved spots and
    beds are unchanged.
 D. Walk beside (N8). Young are not formation members, so travel orders and graze spots are unchanged. Every
-   20 ticks (with part G): besideMode = p loaded within 8 blocks, p not in besideMode, and p within 16 blocks of
-   a's followed adult. In besideMode a's FollowParent target is p's side point nearest a (left or right of p's
-   facing, gap g), re-pathed as FollowParent re-paths; else plain FollowParent. One young per check on the game
+   20 ticks (with part G): s = p's side point nearest a (left or right of p's facing, gap g); besideMode = p
+   loaded within 8 blocks, p not in besideMode, s within 16 blocks of a's followed adult, and BodyFit.reachY
+   != NaN at s (one reach test; a fence or drop between fails it). In besideMode a's FollowParent target is s,
+   re-pathed as FollowParent re-paths; a path to s that fails ends besideMode until the next check; else plain
+   FollowParent. One young per check on the game
    thread, so a mutual or circular set always leaves one on plain follow. A young with no adult to follow (a lab
    hatchling inside its 8-block hatch circle) samples its idle wander target within 6 blocks of p, in that circle.
 E. Play partner (N8, D107). When the F2.0 Play act starts for content young y: partner = its Companion if
-   within the play radius, content and in IDLE; else the pick as decided. Clips are the Play act's: an act whose
+   within the play radius, content, in IDLE, in no running or reserved Play act, and its own active rig has the
+   act's Done clips; else the pick as decided. The pair is reserved for both in that one game-thread step (both
+   free and eligible, else no reservation and the decided pick runs). Clips are the Play act's: an act whose
    clip is not Done drops out of the idle pool (BL F2.0), so a model with no Done run does not play; its
    companion bond still rests and walks. Turns, touch swap and parting follow I7 (its own plan row).
 F. Introduction (N22). Event: D1 receives an accepted hand-feed result from D6 part A step 6 for player p and
    animal b (a downed owner feed gives none); read after D1's awards for that feed.
    keeperLine(x, p) = D1 known(x, p) >= keeper_known (60), fearNow < keeper_max_fear (10), stress < 20 (D1 part G).
-   e = pendingIntro[p]. Match: e exists, now - e.time <= window_ticks, a = e's animal loaded in this level, alive,
-   not downed, a != b, same species, distance(a, b) <= pair_radius, keeperLine(a, p) and keeperLine(b, p) now.
+   admissible(n) = D11's JoinGroup.canBeGrouped (alive, adult growth > 0.75, species canFormGroup, not tame
+   or D11 ROAM_FREE) and not downed (D12): the one admission check of a normal join.
+   e = pendingIntro[p]. Match: e exists, now - e.time < window_ticks (half-open: the same boundary as the join
+   hold), a = e's animal loaded in this level, alive, not downed, a != b, same species, distance(a, b) <=
+   pair_radius, keeperLine(a, p) and keeperLine(b, p) now.
      Roles: if b has a group, G = it and n = a (the keeper feeds the newcomer first); else G = a's group, n = b.
      Refuse (no change, no stamp) if G is none, n in any group (N22 follow-up: only animals with no herd),
-     n.isDinoBaby(), n tame and not D11 ROAM_FREE,
-     (n.introducedAt != NEVER and now - n.introducedAt < 24,000) (per introduced animal), or
+     !admissible(n), (n.introducedAt != NEVER and now - n.introducedAt < 24,000) (per introduced animal), or
      G.size() + 1 > G.capacity().
-     Else GroupManager.transfer(n, G), one game-thread call: re-checks room and that n is still groupless,
-     puts n in G as a follower (it never takes the lead in this join; only an absent leader
-     triggers the election as today), returns true; any failed check returns false and changes nothing.
-     On true only: n.introducedAt = now; pendingIntro[p] cleared; one D18 part D newcomer event.
-     No trust, fear, familiarity, stress, D438 list, prey pick or threat row is
-     written; the two feeds keep their own D1 awards.
-     Challenge hold (N22 follow-up): n.noChallengeUntil = now + 24,000 (absolute, saved). The leader-challenge
-     behaviour (ChallengeGroupLeader) does not start for n while now < n.noChallengeUntil; after it, contests
-     run as decided (BL F2.5 part B, D524: margin and cooldown). Others may still challenge n as decided.
-   Every event that does not complete an introduction sets pendingIntro[p] = (b, species, now), replacing e.
-   Join hold: when that event's animal b has no group, is not a baby and keeperLine(b, p) holds,
-   b.joinHoldUntil = now + window_ticks. JoinGroup's own scan (join, pairing, create) skips an animal while
-   now < joinHoldUntil; GroupManager.transfer ignores the hold. A feed by a player off the keeper line sets
-   none, so a stranger cannot stall herd forming. Not saved: a reload ends the hold.
-G. Reunion contact (N23). Every 20 ticks, first due phased by id, for a young y (growth <= 0.5). Predators are
-   not read here; contact is tracked whatever is in sight.
-   herdOf(y) = the group of a present saved parent; else the group of the adult y follows (a lab hatchling,
-   BL F2.1); else none.
-   kin(e) = alive, same species, growth > 0.75, within near_radius of y, and (in herdOf(y), or a saved parent of
-   y while herdOf(y) is none).
-   contact = a kin among y's saved parents (UUID lookups), the adult y follows, and the next 8 entries of y's
-   nearby-entity memory from contactCursor; or y's owner within near_radius with sees(y, owner) (D10).
-   contact: sweepContact = true; if !inContact: inContact = true; if lastContact != NEVER and
-     now - separatedSince >= apart_min_ticks (600, N23 follow-up): reunionAt = now. Then lastContact = now.
-   When contactCursor wraps (a full sweep; each check when the memory is empty): if !sweepContact and
-     inContact: inContact = false, separatedSince = now. sweepContact = false.
-   A young's first contact after hatch, load of an old save or spawn is no reunion (lastContact NEVER).
+     Else GroupManager.transfer(n, G, now), one game-thread call: re-checks room, that n is still groupless and
+     admissible(n); then, together, puts n in G as a follower (it never takes the lead in this join; only an
+     absent leader triggers the election as today), n.introducedAt = now and n.noChallengeUntil = now + 24,000
+     (absolute, saved; challenge hold, N22 follow-up); then GroupManager publishes the one D18 part D join
+     event; returns true. Any failed check returns false, changes nothing and publishes nothing.
+     On true: pendingIntro[p] cleared. The caller publishes no event of its own.
+     No trust, fear, familiarity, stress, D438 list or threat row is written; the two feeds keep their own D1
+     awards. Prey scoring reads n's new membership as after any join (BL F2.6 same-group and stray rules).
+     The leader-challenge behaviour (ChallengeGroupLeader, which only a follower starts against its leader)
+     does not start for n while now < n.noChallengeUntil; after it, contests run as decided (BL F2.5 part B,
+     D524: margin and cooldown). n's hold stops no other member's challenge of the leader.
+   Every event that does not complete an introduction sets pendingIntro[p] = (b, species, now), replacing e. A
+   refused feed (D6 gives no accepted result) is no event: pendingIntro stays as it was.
+   Join hold: when that event's animal b has no group, admissible(b) and keeperLine(b, p) hold,
+   b.joinHoldUntil = now + window_ticks (saved, absolute: an unload or reload does not shorten it). While
+   now < joinHoldUntil, JoinGroup's own scan skips b as the scanner and as a found animal (join, pairing,
+   create: no other groupless animal founds a group with it); GroupManager.transfer ignores the hold. At
+   now == joinHoldUntil the match above has also ended, so one boundary rules both. A feed by a player off
+   the keeper line sets none, so a stranger cannot stall herd forming.
+G. Reunion contact (N23). Every 20 ticks, first due phased by id, for a young y (growth <= 0.5).
+   herdOf(y) (read by D23, D25): y has saved parent UUIDs -> the group of the first loaded saved parent, else
+   none (parents unloaded: no stranger herd stands in); y has none (a lab hatchling, BL F2.1) -> the group of
+   the adult y follows; else none.
+   kin(e) = alive, same species, growth > 0.75, within near_radius of y, and (a saved parent of y; or in the
+   group of any loaded saved parent of y; or, for a young with no saved parents, in herdOf(y)).
+   contact = a kin among y's saved parents (UUID lookups), contactKin (one lookup), the adult y follows, and
+   the next 8 entries of y's nearby-entity memory (vanilla NEAREST_LIVING_ENTITIES, not the visible list)
+   from contactCursor; or y's owner online in this level within near_radius (the same nearness test as an
+   adult, no sight test).
+   contact: if lastContact != NEVER and now - lastContact >= apart_min_ticks (600, N23 follow-up):
+     reunionAt = now. Then lastContact = now; contactKin = that kin (none for the owner).
+   lastContact is the last verified contact, so the 600 ticks count from it, whatever the list length: kin
+   kept in contact is re-verified each check by its lookup.
+   While reunionAt != NEVER, the same 8 entries are also tested: predator(e, y) and sees(y, e) (D10) ->
+   predatorSeenAt = now. predator(e, y): a dinosaur that can hunt now (adult of the F2.0 hunting set, awake,
+   not downed) whose prey pick (BL F2.6 carnivores, the one used by its hunt sensor) accepts y: y's clade in
+   prey_preferences and not in never_attacks, or the own-species rule (a starving carnivore of y's species
+   outside y's group and family); or a mob whose attack target is y. No other entry is read.
+   Load: lastContact != NEVER -> lastContact = now (unloaded time is not time apart: a mother and chick that
+   unload together make no reunion). A young's first contact after hatch, an old save or spawn is no reunion
+   (lastContact NEVER).
 H. Stress step (F2.4, cadence 1,200 ticks by id, unchanged; runs after part G in the same tick).
    factor = 1. If reunionAt != NEVER: if now - reunionAt <= calm_ticks and no active cause and
-   !predatorInSight(y): factor = relief_factor. reunionAt = NEVER (consumed or expired, never twice).
+   (predatorSeenAt == NEVER or predatorSeenAt < reunionAt): factor = relief_factor. reunionAt = NEVER and
+   predatorSeenAt = NEVER (consumed or expired, never twice).
    No active cause: stress -= stress_relief_per_step x factor, clamped at 0 as decided. An active cause adds
    as decided and the window is used up. Live-bait relief, trust and hunting are unchanged.
-   predatorInSight(y), only here: over every entry of y's visible-entity memory, first match ends: e is a
-   dinosaur whose prey rule can pick y (D438: prey_preferences holds y's clade and never_attacks does not; or
-   the BL F2.4 own-species rule: a starving carnivore of y's species outside y's herd and family), or a mob
-   whose attack target is y; and sees(y, e) (D10).
+   A predator seen at any check of the window cancels the doubling (technical default: "never with a
+   predator in sight" is read over the window's checks, so the step scans nothing).
 ```
 
 **Formulas and start values.**
@@ -2813,29 +3172,29 @@ H. Stress step (F2.4, cadence 1,200 ticks by id, unchanged; runs after part G in
 | `companion.pick_candidates`, `.pick_interval_ticks` | int | 1..16, 20..1,200 | 8, 200 | clamp |
 | `companion.apart_ticks` | int | 1,200..120,000 | 24,000 | clamp |
 | `introduction.window_ticks`, `.pair_radius` | int, double | 20..1,200, 2..16 | 200, 8 | clamp |
-| `reunion.near_radius`, `.apart_min_ticks`, `.calm_ticks` | double, int, int | 2..16, 0..6,000, 1,200..2,400 | 8, 600, 1,200 | clamp; calm ≥ one stress step |
+| `reunion.near_radius`, `.apart_min_ticks`, `.calm_ticks` | double, int, int | 2..16, 600..6,000, 1,200..2,400 | 8, 600, 1,200 | clamp; apart ≥ 600 (N23 follow-up: at least 600); calm ≥ one stress step |
 | `reunion.relief_factor` | double | 1..4 | 2 | clamp |
 The once-per-day repeat and the newcomer challenge hold (24,000 each) are decided values, not keys. No age-gap key: the lead set no limit (N8 follow-up).
 
 **Tests.** Each asserts the effect first, then the bound.
-- Unit `CompanionRules`: a candidate naming a beats a nearer one; same herd beats less gap; less gap beats nearer; a hatchling (growth 0.02) with a juvenile at 0.50 as the only candidate links to it; growth 0.50 is a juvenile, 0.51 is not (pick and end); `apartSince` resets inside 16 blocks; 23,999 apart keeps, 24,000 clears.
+- Unit `CompanionRules`: less growth gap beats a candidate naming a, a same-herd one and a nearer one; on an equal gap, naming a beats same herd, same herd beats nearer; a hatchling (growth 0.02) with a juvenile at 0.50 as the only candidate links to it; growth 0.50 is a juvenile, 0.51 is not (pick and end); `apartSince` resets inside 16 blocks; 23,999 apart keeps, 24,000 clears.
 - GameTest: 1 groupless Gallimimus young alone → no link; 3 young (growth 0.10, 0.12, 0.30) → all three linked within 400 ticks, (0.10, 0.12) mutual, 0.30 points at 0.12; `/projectnublar debug roundtrip` and a chunk unload and reload keep the links.
-- GameTest: 8 adults nearer than one young candidate → the young links to it within 2 passes (the ninth entry); raw entries visited ≤ 8 per pass.
-- GameTest: A→B, C→B; B dies → A and C clear in that tick and relink (A↔C) within 400 ticks; B grows to 0.51 → A clears at the next check; A unloaded while B links to C, then A reloads → C's link unchanged, A's own link ends by the apart rule; old save with a link to a missing UUID → cleared after 24,000 ticks.
-- GameTest, rest: two Triceratops calves of one mother at night → the second lies at a centre gap ≤ g + 0.5 from the first and ≥ the resting gap from every lying body; a third calf linked to the same one lies at another beside point; a calf with a reachable Bed whose companion already lies 5 blocks away lies beside the companion, its Bed unchanged and no failed night counted; when the companion has not picked yet, the calf lies on its Bed and the companion comes beside it; a companion 20 blocks from the second calf's mother → it lies by its mother.
-- GameTest, walk: mother walks 40 blocks with two linked calves → for ≥ 80 % of sampled ticks the follower is within g + 1 of its companion's side and within 16 of the mother; a mutual pair → exactly one in besideMode each check.
-- GameTest, play (Velociraptor, Nublar model: run and pounce Done): 3 content young, A↔B linked → A and B start the chase together; B at stress 25 → A plays with C; a Sorna-model chick → no Play act starts, its companion still walks beside.
-- GameTest, N22: Gallimimus herd G of 5 and a groupless adult n, spawned in the test tick; a keeper (known 60, fear 0) feeds n, then a G member 4 blocks away, both before n's first `JoinGroup` scan → n is in G in that tick as a follower even with dominance 30 % above G's leader; the G members within 16 blocks glance at n once (D18); the reverse order (G member first, then n) gives the same. n in herd H of 3 → refused: n stays in H, H keeps 3, no stamp, G unchanged.
-- GameTest, N22 join hold: a keeper (known 60, fear 0) hand-feeds a groupless adult Gallimimus 10 blocks from a herd with room → it has no group at tick 100; the keeper feeds a member of a second, farther herd at tick 150 within 8 blocks of it → it joins that herd as a follower; with no second feed it joins the nearest herd at its first scan after tick 200; a groupless animal fed by a stranger, or not fed, joins within 40 ticks as today.
-- GameTest, N22 refusals (no join, no stamp, then the second feed is the new pending entry): a stranger by D287; fear 15 for one; stress 25 on the first animal between the feeds; the first animal tamed by its feed (not roam free); a NOT_HUNGRY refusal as second feed (no event); feeds 300 ticks apart; 10 blocks apart; a raptor and a Gallimimus; G full (a T. rex into a T. rex pair, capacity 2); a downed owner feed; a newcomer already in a herd. A groupless tame on D11 roam free joins.
-- GameTest, N22 repeat: a fresh animal and an old save with no `IntroducedAt` → first introduction succeeds; the test then takes n out of its group again (groupless, both later feeds before its next scan); a second keeper on the same n 23,999 ticks later → refused; at 24,000 → succeeds; a roundtrip in between keeps the stamp. Each feed gives exactly its usual D1 award.
-- GameTest, N22 challenge hold: n introduced with dominance 30 % above G's leader → no challenge from n through tick 23,999 after the introduction, also across a chunk unload of 5,000 ticks and a roundtrip; from tick 24,000 it challenges by the normal margin and cooldown; a G member that outranks n may still challenge it in the first day as decided; an old save with no `NoChallengeUntil` → no hold.
-- GameTest, N22 no other writes: a lone Velociraptor introduced into a raptor pack of 3 (capacity 6) → it is in the pack; every animal's `prey_preferences`, `never_attacks`, ThreatBook and KeeperBook rows equal before and after (except the feeds' own awards); a raptor pack plus a Gallimimus fed by one keeper → no join.
-- Unit `ReunionRules`: relief 5 → 10 inside the window with no cause and no predator; 5 with a predator; 0 change with a cause; window opened at the step tick → used by that step, not the next; never two doubled steps for one window; `NEVER` never subtracted.
-- GameTest, N23: a raptor chick at stress 40, no cause, out of contact for 600 ticks, an adult of its parents' pack comes within 8 blocks → next step −10, the step after −5; out of contact for one sweep only (< 600 ticks) → no window, −5; 599 ticks → no window, 600 → a window; a ninth-entry adult of the pack → still found within one sweep; a T. rex visible as the ninth entry at the step → −5; a T. rex behind a wall → −10; an adult of another pack within 8 → no window; its pack adult at 12 blocks → no window; continuous contact → never a window; first contact after spawn → none; a roundtrip between reunion and step → still −10; a tame chick whose owner returns → −10.
-- GameTest, cost: 100 Gallimimus, 50 young, 40 of them in one 12-block cluster, spawned in one tick, 24,000 ticks → companion raw visits ≤ 8 per free young per 200 ticks, one hash lookup per linked young per 200 ticks; contact ≤ 8 entries + 4 lookups per young per 20 ticks; worst tick ≤ 2 × the per-check work (id phasing); predator scans only at steps with a window; 0 new packets. Timing measured apart.
+- GameTest: 8 adults nearer than one young candidate → the young links to it within 2 passes (the ninth entry); raw entries visited ≤ 8 per pass. 8 nearer young of the same herd (gap 0.2, two of them linked to a) and a ninth, non-reciprocal young of another herd with gap 0.02 → a links to the ninth at the end of the sweep and to nobody before it; the ninth removed mid-sweep → no link that sweep, the next sweep links the best left.
+- GameTest: A→B, C→B; B dies → A and C clear in that tick and relink (A↔C) within 400 ticks; B grows to 0.51 → A clears at the next check; B then links to C → A's link to B stays (links are one-way); A unloaded and reloaded 30 blocks away → C's link unchanged, A's own link ends by the apart rule after 24,000 ticks; old save with a link to a missing UUID → cleared after 24,000 ticks.
+- GameTest, rest: two Triceratops calves of one mother at night → the second lies at a centre gap ≤ g + 0.5 from the first and ≥ the resting gap from every lying body; a third and a fourth calf linked to the same one, picking in one tick → each claims another side, never one side twice; a chain A→B→C → B lies beside C's spot, A beside B's spot, all gaps ≥ the resting gap; a calf with a reachable Bed whose companion already lies 5 blocks away lies beside the companion, its Bed unchanged and no failed night counted; when the companion has not picked yet, the calf lies on its Bed, and a companion linked back to it then lies beside it; a companion still walking to a spot 6 blocks off → the calf goes beside that spot, not beside the walker; a companion 20 blocks from the second calf's mother → it lies by its mother. Sides: the nearest side inside a live danger place and the second clear → the second; all four inside → its Bed; a pick at window end − 4,000 of an 8,000-tick window → lies down at once (D19 G cap); a lab hatchling with no adult → only sides inside its hatch circle; a tame calf with an owner's sleep point → the point (D27), and its companion lies beside the point.
+- GameTest, walk: mother walks 40 blocks with two linked calves → for ≥ 80 % of sampled ticks the follower is within g + 1 of its companion's side and within 16 of the mother; a mutual pair → exactly one in besideMode each check; a fence between the companion and its side point → plain FollowParent, never on the far side of the fence or beyond 16 of the mother.
+- GameTest, play (Velociraptor, Nublar model: run and pounce Done): 3 content young, A↔B linked → A and B start the chase together; B at stress 25 and C set content → A plays with C; B already in a chase with D → A plays with C, B's chase unchanged; A's companion a Sorna-model chick → A plays with C; a Sorna-model chick → no Play act starts, its companion still walks beside.
+- GameTest, N22: Gallimimus herd G of 5 and a groupless adult n, spawned in the test tick; a keeper (known 60, fear 0) feeds n, then a G member 4 blocks away, both before n's first `JoinGroup` scan → n is in G in that tick as a follower even with dominance 30 % above G's leader; the G members within 16 blocks glance at n once (D18); a join-event subscriber sees exactly one event, and in it n is in G with `introducedAt` and `noChallengeUntil` already set; the reverse order (G member first, then n) gives the same. n in herd H of 3 → refused: n stays in H, H keeps 3, no stamp, no event, G unchanged. n at growth 0.75 → refused; at 0.76 → joins; a juvenile at growth 0.4 (past the legacy baby stage) → refused; n downed between the feeds → refused at the transfer's re-check.
+- GameTest, N22 join hold: a keeper (known 60, fear 0) hand-feeds a groupless adult Gallimimus 10 blocks from a herd with room → it has no group at tick 100; the keeper feeds a member of a second, farther herd at tick 150 within 8 blocks of it → it joins that herd as a follower; with no second feed it joins the nearest herd at its first scan from tick 200; a second feed at tick 199 → introduced, at tick 200 → no match (the hold has ended too); another groupless adult beside it scanning at tick 100 → no group founded with it, at tick 200 → may found one; a chunk unload at tick 50 and reload at tick 120 → still held to tick 200; a groupless animal fed by a stranger, or not fed, joins within 40 ticks as today.
+- GameTest, N22 refusals (no join, no stamp, then the second feed is the new pending entry): a stranger by D287; fear 15 for one; stress 25 on the first animal between the feeds; the first animal tamed by its feed (not roam free); a NOT_HUNGRY refusal as second feed (no event: the first feed stays the pending entry, and a third, accepted feed within the window still introduces); feeds 300 ticks apart; 10 blocks apart; a raptor and a Gallimimus; G full (a T. rex into a T. rex pair, capacity 2); a downed owner feed; a newcomer already in a herd. A groupless tame on D11 roam free joins.
+- GameTest, N22 repeat: a fresh animal and an old save with no `IntroducedAt` → first introduction succeeds; the test then takes n out of its group again (groupless, both later feeds before its next scan) and saves; from two independent copies of that save (so no D6 2,400-tick feed cooldown links them), a second keeper on the same n 23,999 ticks after the introduction → refused; at 24,000 → succeeds; a roundtrip in between keeps the stamp. Each feed gives exactly its usual D1 award.
+- GameTest, N22 challenge hold: n introduced with dominance 30 % above G's leader → no challenge from n through tick 23,999 after the introduction, also across a chunk unload of 5,000 ticks and a roundtrip; from tick 24,000 it challenges by the normal margin and cooldown; another G follower that outranks G's leader still challenges the leader in n's first day as decided; an old save with no `NoChallengeUntil` → no hold.
+- GameTest, N22 no other writes: a lone Velociraptor introduced into a raptor pack of 3 (capacity 6) → it is in the pack; every animal's `prey_preferences`, `never_attacks`, ThreatBook and KeeperBook rows equal before and after (except the feeds' own awards); a T. rex prey pick scores n with the stray factor before the join and without it after, as for a natural join of the same pack; a raptor pack plus a Gallimimus fed by one keeper → no join.
+- Unit `ReunionRules`: relief 5 → 10 inside the window with no cause and no predator; 5 with a predator seen in the window (also one seen at the reunion tick); a predator seen before the reunion only → 10; a cause → its normal gain (+2 per cause), no relief, the window used up; window opened at the step tick → used by that step, not the next; never two doubled steps for one window; lastContact 599 before a contact → no window, 600 → a window; load resets a set lastContact to the load tick; `NEVER` never subtracted.
+- GameTest, N23: a raptor chick at stress 40, no cause, out of contact for 600 ticks, an adult of its parents' pack comes within 8 blocks → next step −10, the step after −5; out of contact for one sweep only (< 600 ticks) → no window, −5; 599 ticks → no window, 600 → a window, also with 40 other animals in its nearby list (a 5-page sweep) and the pack adult as the 30th entry; that adult staying beside it through 2,400 ticks of a 5-page sweep → never a window; a chunk unload and reload mid-sweep with the adult beside it → no window; a ninth-entry adult of the pack → still found within one sweep; a T. rex visible as the ninth entry during the window → −5; a T. rex behind a wall → −10; a juvenile T. rex (growth 0.4: prey clades match, but no hunt activity) or a downed adult T. rex in view → −10; an adult of another pack within 8 → no window; both parents unloaded and an adult of a stranger pack within 8 → no window; a groupless stranger adult → no window; its pack adult at 12 blocks → no window; continuous contact → never a window; first contact after spawn → none; a roundtrip between reunion and step → still −10; a tame chick whose owner returns within 8 blocks behind a wall (out of sight) → −10.
+- GameTest, cost: 100 Gallimimus, 50 young, 40 of them in one 12-block cluster, spawned in one tick, 24,000 ticks → companion raw visits ≤ 8 per free young per 200 ticks, one hash lookup per linked young per 200 ticks; contact ≤ 8 entries + 5 lookups per young per 20 ticks; per tick, entries visited ≤ (young due that tick, counted) × 13, and every young checks once per 20 ticks; a second run with all 50 young given ids in one phase slot → all due in one tick, visits that tick ≤ 50 × 13 = 650, reported; all 50 reunited in one tick → predator tests only on the same 8 entries, 0 extra entries visited, no full-list scan at any step; 0 new packets. Timing measured apart.
 
-**Cost.** Companion: ≤ 8 raw entries per free juvenile per 200 ticks; one hash lookup per linked juvenile per 200 ticks; ≤ one UUID link and one index entry per juvenile (100 animals: ≤ 100 links, ≈ 2 KB saved). Rest: ≤ 4 reach tests per lie-down; walk: one side-point target per 20 ticks. Introduction: event only, one map entry per player; the challenge hold is one compare when a challenge would start. Reunion: 50 young × (8 entries + ≤ 4 lookups) ÷ 20 ticks ≈ 30 checks per tick; one full visible-list scan per consumed window (≤ 1 per young per 1,200 ticks). Nothing grows with the square of the herd.
+**Cost.** Companion: ≤ 8 raw entries per free juvenile per 200 ticks; one hash lookup per linked juvenile per 200 ticks; ≤ one UUID link and one index entry per juvenile (100 animals: ≤ 100 links, ≈ 2 KB saved). Rest: ≤ 4 side points per lie-down, each one D19 reach test, ≤ 8 lying-body and ≤ 3 claim distance checks; walk: one side-point target and one reach test per 20 ticks. Introduction: event only, one map entry per player; the challenge hold is one compare when a challenge would start; the join hold is one compare per scan. Reunion: 50 young × (8 entries + ≤ 5 lookups) ÷ 20 ticks ≈ 33 checks per tick spread by id phase; predator tests only on those entries while a window is open, no full-list scan. Nothing grows with the square of the herd.
 
 **Do not copy.**
 - The mod picks a friend by scanning up to every known animal on each pass (FriendDrive.java:49-65): here one saved link, picked from ≤ 8 entries a pass.
@@ -2847,7 +3206,7 @@ The once-per-day repeat and the newcomer challenge hold (24,000 each) are decide
 **Art needed.** No new clip. Rest, lie-down and walk use the clips as decided per species. Play (part E) uses D107's run (Velociraptor: pounce) only where Done: the Velociraptor Nublar model has `run` and `pounce` Done; the Velociraptor Sorna model's `run` and `walk` Need export and it has no `pounce`; the Gallimimus `run` and `move.walk` Need conversion (D345). Until those rows are Done, those young do not play (BL F2.0 idle pool rule) and still walk and rest beside their companion. D18's head look shows the newcomer glance.
 
 ### D21. Carrying food and feeding young
-Package: F2.4 (sources, head contact, eat path), F2.0 (feeding spots and queue), F2.5 part B (parents and young), F2.1 (carcass pool), F2.3 (drawing the piece at the mouth), F3.3 (feeder gauge). Serves: D6 part H, D57 and D111 (rank, wait order, wait ring, claim times, turn limit, the 30-s alternative: unchanged), D160 (need cooldown: unchanged; it starts only when a meal meets the need), D195 (a take debits the gauge as a bite does), D495 (the filler's credit comes when the piece is eaten), D500 and D343 (mouth points, listener only when needed), P20 (draw line margin), D107 (unchanged), D19 danger places (soft cost, unchanged); reads D18's look writer. F2.7 meat components: unchanged, since a piece never becomes an item. Decided (lead, 2026-12-08):
+Package: F2.4 (sources, head contact, eat path), F2.0 (feeding spots and queue), F2.5 part B (parents and young), F2.1 (carcass pool), F2.3 (drawing the piece at the mouth), F3.3 (feeder gauge). Serves: D6 part H, D57 and D111 (rank, wait order, wait ring, claim times, turn limit, the 30-s alternative: unchanged), D160 (need cooldown: unchanged; it starts only when a meal meets the need), D195 (a take debits the gauge as a bite does), D495 (the filler's credit comes when the piece is eaten), D500 and D343 (mouth points, listener only when needed), P20 (draw line margin), D107 (unchanged), D19 danger places (soft cost, unchanged); reads D18's look writer. F2.7 meat components: unchanged, since a piece never becomes an item. Also serves D23 part C (scraps: dropped pieces and the dropped-meat take), D24 rule 4 (a piece eaten fills the meal reserve), D26 part B (the thrower's credit), D28 part B (fetch shares the mouth). Decided (lead, 2026-12-08):
 - N32: an animal that gets no place at a feeder or carcass (it joined the queue) takes one piece at its turn and eats it nearby; a carnivore parent carries a piece to its young from any meat source it may eat from (carcass, carnivore feeder, dropped meat). Changes the BL F2.4 head-contact rule ("Eating and drinking count only when the head touches the food, water or feeder"): the take needs head contact, eating a carried piece does not.
 - N32 follow-up (lead, 2026-12-09): yes, young (growth ≤ 0.5) take and carry a piece like any animal.
 Still open: none.
@@ -2860,92 +3219,134 @@ A dropped piece is a food-piece entity, not an item, so no food or genome value 
 **State.**
 | Field | Type and range | Lives where |
 | --- | --- | --- |
-| `CarriedFood` | piece (`FoodPiece`), kind TAKE_AWAY / FOR_YOUNG, phase WALK / OFFER, young UUID or none, deadline long (absolute), offerDeadline long or `NEVER`, repickUsed boolean, eatPoint packed long or none | saved on the carrier (NBT `CarriedFood`); server |
-| `FoodPiece` | immutable record: display item id, value float > 0 (hunger units), origin FEEDER / CARCASS / DROPPED, filler UUID or none | inside `CarriedFood` or a `FoodPieceEntity`; no ItemStack, no components |
-| `CARRIED_ITEM` | ItemStack of the display item, count 1, no components, built new; EMPTY when none | synced entity data, written on take and on end only |
-| `FoodPieceEntity` | (FoodPiece, despawnAt long) | entity, saved; drawn by vanilla `ThrownItemRenderer` (it implements `ItemSupplier`) |
+| `CarriedFood` | piece (`FoodPiece`), kind TAKE_AWAY / FOR_YOUNG, phase WALK / OFFER, young UUID (FOR_YOUNG only), deadline long (absolute), offerDeadline long or `NEVER` (set in OFFER), repickUsed boolean, source packed long (where it took), eatPoint packed long or none | saved on the carrier (NBT `CarriedFood`); server |
+| `FoodPiece` | immutable record: food = an item id (feeder portion, dropped item) or a carcass species id or ANONYMOUS(feeder class MEAT / PLANT); value float, finite, > 0 (hunger units, fixed at the take); display item id; origin FEEDER / CARCASS / DROPPED; filler UUID or none (FEEDER only); thrower UUID or none (DROPPED only, D26 part B) | inside `CarriedFood`, a `FoodPieceEntity` or a pending drop; no ItemStack, no components |
+| `CARRIED_ITEM` | ItemStack of the display item, count 1, no components, built new; EMPTY when none; shared with D28 fetch (one carried thing at a time) | synced entity data, written on take and on end only |
+| `FoodPieceEntity` | (FoodPiece, despawnAt long); synced `DISPLAY_ITEM` (count 1, no components), set before `addFreshEntity`, so the pairing bundle carries it to every client that starts tracking (vanilla `ServerEntity.sendPairingData` sends non-default entity data) | entity, saved; drawn by vanilla `ThrownItemRenderer` through `ItemSupplier.getItem()` = `DISPLAY_ITEM` |
+| `PendingPieceDrops` per level | ≤ one entry per failed drop: (FoodPiece, pos, despawnAt) | level saved data; retried every 20 ticks; an entry past despawnAt is removed (as the piece would have despawned) |
+| queue purpose | FEED or FOR_YOUNG, on each queue entry | F2.0 queue entry field, not saved (as the queue) |
 | `YoungIndex` per level | parent UUID → loaded young ids | server, not saved |
-`CarryKind`, `PieceOrigin` and `CarryPhase` are enums with an explicit `id` for NBT (never `ordinal()`). Pure rules sit in `FoodCarryRules`. One `FoodCarrier` per animal owns every write; each transition first checks that the holder's `CarriedFood` is still that piece, so a second callback in one tick (death, AVOID, a behaviour stop) finds none and does nothing.
+`CarryKind`, `PieceOrigin`, `CarryPhase` and the feeder class are enums with an explicit `id` for NBT (never `ordinal()`). Pure rules sit in `FoodCarryRules`. One `FoodCarrier` per animal owns every write; each transition first checks that the holder's `CarriedFood` is still that piece, so a second callback in one tick (death, AVOID, a behaviour stop) finds none and does nothing.
+Decode (load of `CarriedFood`, a `FoodPieceEntity` or a pending drop): absent tag = none (legacy saves). Invalid record: an unknown enum id, a value that is not finite or not > 0, an unknown food item or carcass species, FOR_YOUNG with no young UUID, a missing deadline, OFFER with no offerDeadline. An invalid record is dropped once with one log line: no piece, no drop, no eat, no debit (its source was debited at the take and is never re-debited), CARRIED_ITEM EMPTY. An unknown display item alone keeps the piece and draws `minecraft:beef`.
 
 **Update.**
 ```
 A. Piece moves (server, game thread).
-   take(a, source): only if a.CarriedFood is none, a alive, not downed (D12). piece = source.takeServing(a),
-     one call that debits exactly one serving or nothing (Optional):
-     feeder: the D6 part H debit of the oldest portion a may eat, anonymous included (the bite order); value =
-       a's bite value of it; display = its item (anonymous: the first item of a's diet tag); filler = the
-       feeder's last hand-filler (D495) or none (a hopper fill cleared it).
-     carcass: one scavenger share of the pool, as a bite (BL F2.1); value = the share; display = the carcass
-       species' raw meat item; filler none.
-     dropped meat item (parents only, part C): the ItemEntity's stack shrinks by 1 (discarded at 0); value =
-       the item's tier value; display = the item; filler none.
+   eligible(x, piece) (at every take for x, every hand-over and every eat of a FoodPieceEntity): item food ->
+     in x's diet with a diet value > 0 (G21a), x's refused food only in URGENT or HARMFUL (D6); carcass ->
+     x eats carcasses (F2.1 scavenger set), its own species' carcass only while it starves (BL F2.6 own
+     species); ANONYMOUS(class) -> x's diet holds that class (the feeders x may use, D6 part H). A parent's
+     take for its young checks eligible(y, piece) for the young it carries to.
+   take(a, source): only if a.CarriedFood and a.FetchCarry (D28) are none, a alive, not downed (D12), and the
+     serving is eligible. piece = source.takeServing(a), one call that debits exactly one serving or nothing
+     (Optional):
+     feeder: the D6 part H debit of the oldest portion a may eat, anonymous included (the bite order); food =
+       its item, or ANONYMOUS(the feeder's class) for an anonymous portion; value = a's bite value of it;
+       display = its item (anonymous: the first item of a's diet tag, display only); filler = the feeder's
+       last hand-filler at this take (D495) or none (a hopper fill cleared it).
+     carcass: one scavenger share of the pool, as a bite (BL F2.1); food = the carcass species; value = the
+       share; display = that species' raw meat item; filler none.
+     dropped meat item (parents only, part C; skipped while blocked, D23 part C): the ItemEntity's stack
+       shrinks by 1 (discarded at 0); food = the item; value = the item's tier value; display = the item;
+       thrower = the item's vanilla thrower UUID when it resolves to a player then (D26 part B), else none.
      None: false. Else a.CarriedFood = piece; CARRIED_ITEM = new display stack. A take is not a bite: no eat
-     path, no hunger, no cooldown.
-   eat(x, piece) by the current holder only (the carrier, or the young at a hand-over, or any animal eating a
-     FoodPieceEntity): clear the holder's CarriedFood and CARRIED_ITEM (or discard the entity) first; then x's
-     eat path once with piece.value (eat clip where Done; the need cooldown only if this meal meets the need,
-     BL F2.4, D160). Origin FEEDER with a filler: one D1 feeder meal for x (D495 +2 to the filler, its
-     animal-wide cooldown and care lock), here and nowhere else.
-   drop(a): FoodPieceEntity(piece) at a's drop point: a's position + horizontal facing × (w/2 + 0.5), on the
-     ground there if BodyFit.reachY reaches it, else a's feet (a hand-off drop: the young's feet).
-     addFreshEntity true → clear a.CarriedFood and CARRIED_ITEM. False → a keeps it and retries next tick; in
-     the death step the piece is lost with one log line.
-   FoodPieceEntity: a dropped-food source for animals (F2.4 source order, first), eaten by eat(); despawns at
-   despawnAt = spawn + 6,000; no packet besides vanilla spawn and removal.
-B. Take-away turn (N32 part 1). When a freed spot goes to the next queued animal q by the existing order (D57,
-   D111), the turn is a TAKE when: q joined the queue (every spot was claimed when it came), q not downed,
-   q.CarriedFood none, and the source holds a serving q may eat; any age (N32 follow-up). Else a full turn. The last waiter takes too. Wait ring, rank, claim expiry, the 30-s alternative and
-   leaving the queue beyond 8 blocks are unchanged.
+     path, no hunger, no cooldown, no meal reserve (D24 rule 4).
+   eat(holder, piece, x): holder = the carrier or a FoodPieceEntity; x = the eater (the carrier itself, the
+     young at a hand-over, or any animal at a FoodPieceEntity). One game-thread step: the holder still holds
+     this very piece (else nothing); x alive, loaded, not downed (a downed animal eats only by D12 owner care)
+     and eligible(x, piece) (else nothing: the holder keeps it). Then clear only that holder (its CarriedFood
+     and CARRIED_ITEM, or discard the entity; x's own CarriedFood is never touched), then x's eat path once
+     with v = x's bite value of the item for an item food, else piece.value (eat clip where Done; the need
+     cooldown only if this meal meets the need, BL F2.4, D160; the D24 rule 4 meal reserve fill with v).
+     Origin FEEDER with a filler: one D1 feeder meal for x (D495 +2 to the filler, x's animal-wide cooldown
+     and the filler's care lock on x). Origin DROPPED with a thrower: D26 part B's gate and credit for x, the
+     thrower resolved by UUID in x's level. Each here and nowhere else.
+   contact(a, y) (hand-over and offer): box gap <= hand_over_gap, |feet y difference| <= 1 and the segment
+     between the two eye points hits no block collider (vanilla LivingEntity.hasLineOfSight): no hand-over
+     through a fence or a floor.
+   drop(a, at): one game-thread step: piece = a.CarriedFood (none -> nothing); clear a.CarriedFood and
+     CARRIED_ITEM first (so a callback during the spawn finds nothing to move); then FoodPieceEntity(piece)
+     with DISPLAY_ITEM set, at `at` when BodyFit.reachY reaches the ground there, else at a's feet (default
+     `at`: a's position + horizontal facing × (w/2 + 0.5)). addFreshEntity false: a alive in this level and
+     not leaving it -> a.CarriedFood = piece again and CARRIED_ITEM set (retry next tick); in the death step
+     or before a dimension change -> PendingPieceDrops entry at that position (single owner, saved; delivered
+     when its chunk accepts the spawn, never twice).
+   FoodPieceEntity: a dropped-food source for animals (F2.4 source order, first; skipped while blocked, D23
+   part C), eaten only by eat(); despawns at despawnAt = spawn + 6,000; the vanilla spawn and its pairing data
+   carry DISPLAY_ITEM; value, filler, thrower stay on the server.
+B. Take-away turn (N32 part 1). Queue entries carry a purpose: FEED (a hungry eater, admitted and removed by
+   the hunger rule as today) or FOR_YOUNG (a parent's provide trip, part C: admitted and kept whatever the
+   parent's hunger, removed when it has no wanted young left). A granted turn has one owner, q, and one
+   outcome fixed at the grant, when a freed spot goes to the next queued q by the existing order (D57, D111):
+   q joined the queue (every spot was claimed when it came), not downed, CarriedFood and FetchCarry none, and
+   the source holds a serving eligible for q (for FOR_YOUNG: for the young) -> a TAKE of exactly one serving:
+   kind FOR_YOUNG for a FOR_YOUNG entry, else TAKE_AWAY; any age (N32 follow-up), hungry or full, the last
+   waiter too. Otherwise a full turn. Wait ring, rank, claim expiry, the 30-s alternative and leaving the
+   queue beyond 8 blocks are unchanged.
    TAKE: q walks to the spot and claims it as today; on head contact take(q, source) at the bite moment of its
    eat clip (Done species; the Gallimimus and the Velociraptor Sorna model take at contact with no clip, as
-   their bites do), then releases the claim at once (the queue picks the next).
-   Then `EatCarriedFood` (FEED, ahead of ordinary food seeking): eatPoint = the first of 8 samples on a ring of
-   eat_away_min..max blocks round the source with BodyFit.reachY != NaN, outside the wait radius, the spots and
-   their walk lanes, inside the herd area for a herd member; samples outside every live D19 danger place are
-   tried first, the rest after (places stay a soft cost). None: q's own wait point on the 6-block ring
-   (outside spots and lanes by D111). Walk at graze speed 0.6 through the need-walk path budget (D19 route
-   cost applies); path refused or failed: eat where it stands if outside the spots and lanes, else at its
-   wait point. At the point, or at deadline = take time + take_away_max_ticks: eat(q, piece) where it stands.
-   Still hungry: it may queue again, as any eater.
+   their bites do), then releases the claim at once (the queue picks the next) and sends the same one-shot
+   feeder-departure event as an ordinary meal end, so D16 trigger 1 (back off the spot, then turn) runs through
+   the one move controller before the walk below starts.
+   Then `EatCarriedFood` (FEED, ahead of ordinary food seeking; TAKE_AWAY only): eatPoint = the first of 8
+   samples on a ring of eat_away_min..max blocks round the source (CarriedFood.source, saved, so a load picks
+   again from it) with BodyFit.reachY != NaN, outside the wait radius, the spots and their walk lanes, inside
+   the herd area for a herd member; samples outside every live D19 danger place are tried first, the rest
+   after (places stay a soft cost). None: q's own wait point on the 6-block ring (outside spots and lanes by
+   D111). Walk at graze speed 0.6 through the need-walk path budget (D19 route cost applies). A budget
+   refusal (DEFERRED, D19 part C) keeps its one request queued: not a failure. NO_PATH or PARTIAL: eat where
+   it stands if outside the spots and lanes, else one path to its wait point. At the point, or that path
+   failing, or at deadline = take time + take_away_max_ticks: eat(q, piece, q) where it stands once outside
+   the spots and lanes; on a spot or lane it first steps straight out of them (shortest move), and eats where
+   it stands at deadline + 100 at the latest. Still hungry: it may queue again, as any eater.
 C. Parent carry (N32 part 2). Parent: an adult (growth > 0.75) of a carnivore species (the F2.0 hunting set:
-   T. rex, Velociraptor, Dilophosaurus) with own young in YoungIndex. Wanted young y: actual growth <= 0.5,
-   alive, same level, within carry_range, hunger <= 0.75 (WANTS or lower), not claiming a spot or queued at
-   a source; the hungriest, tie nearest.
-   Trigger 1, its own meal: at the end of the parent's turn at a carcass or carnivore feeder (full, or the
-     turn limit) with a wanted y: take(parent, source) as its last head contact, then release the spot.
-   Trigger 2, provide: every 20 ticks, phased by id, a parent with a wanted y, CarriedFood none, not in AVOID,
-     FIGHT or HUNT, on no tame stay or follow order, thirst not URGENT: `ProvideForYoung` (FEED, ahead of
-     ordinary food seeking, valid while the parent is full). It goes to the first reachable meat source by
-     the F2.4 order: dropped meat → take at head contact; carcass or carnivore feeder → claim or queue as any
-     eater (D57, D111); at its turn, hungry → it eats its turn as decided and Trigger 1 takes; full → the turn
-     is one take.
+   T. rex, Velociraptor, Dilophosaurus) with own young in YoungIndex. wanted(y), the one validator used live,
+   on every re-pick and on load: y alive, loaded in the parent's level, actual growth <= 0.5, within
+   carry_range, hunger <= 0.75 (WANTS or lower), not claiming a spot or queued at a source. Pick: the
+   hungriest wanted young, tie nearest.
+   Trigger 1, its own meal: at the end of a full turn (a spot it got without queuing) at a carcass or
+     carnivore feeder (full, or the turn limit) with a wanted y: take(parent, source) as its last head contact,
+     then release the spot (one more serving in the same turn's owner, never a second owner).
+   Trigger 2, provide: every 20 ticks, phased by id, a parent with a wanted y, CarriedFood and FetchCarry
+     none, not in AVOID, FIGHT or HUNT, on no tame stay or follow order, thirst not URGENT: `ProvideForYoung`
+     (FEED, ahead of ordinary food seeking; runs full or hungry). It goes to the first reachable meat source
+     by the F2.4 order: dropped meat (not blocked, D23 part C) -> take at head contact; carcass or carnivore
+     feeder -> a free spot: claim it, one take, release (as a TAKE); every spot claimed: join the queue with
+     purpose FOR_YOUNG; its turn is part B's FOR_YOUNG TAKE (one serving, hungry or full).
    Both: kind FOR_YOUNG, young = y, deadline = now + trip_max_ticks, saved.
    `CarryToYoung` (FEED, ahead of ordinary food seeking): path to y at the need-walk speed; re-path only when
-   y moved > 2 blocks, at most once per 20 ticks. On entering 8 blocks of y, and again when that look ends
-   while still inside 8: look(y, FOOD, parent, 40) through D18's look writer (y only looks).
-   At a box gap <= hand_over_gap: y awake, not in AVOID or FIGHT, hunger <= 0.75 → eat(y, piece) (the
-   hand-over). Else phase OFFER, offerDeadline = now + offer_wait_ticks (set once); y able before it →
-   hand-over; at it → drop(parent) at y's feet (y finds dropped food first, BL F2.4).
-   y gone, grown or full on the way: re-pick once (repickUsed); none → drop(parent). deadline → drop(parent).
-   One piece per trip.
+   y moved > 2 blocks, at most once per 20 ticks. Delivery glance: inside 8 blocks of y, before the hand-over,
+   at most once per 20 ticks: when y holds no live D18 attention of any kind and runs no ApproachFoodHolder,
+   look(y, FOOD, parent, 40) through D18's look writer (y only looks); a held-food look or walk is never taken
+   over, and the glance just waits for the next 20-tick check while y stays inside 8.
+   Hand-over, checked each tick in WALK and OFFER: wanted(y), y awake, not in AVOID or FIGHT, and contact(parent,
+   y) -> eat(parent, piece, y). Not yet: phase OFFER on the first contact, offerDeadline = now + offer_wait_ticks
+   (set once, absolute); y farther than hand_over_gap in OFFER -> the parent re-paths to it (phase OFFER kept,
+   deadlines unchanged). At offerDeadline: y within hand_over_gap + 2 with contact's floor and wall test ->
+   drop(parent, y's feet) (y finds dropped food first, BL F2.4); else drop(parent) at its own drop point.
+   wanted(y) false on the way: re-pick once (repickUsed) by the same pick; none -> drop(parent). deadline ->
+   drop(parent). One piece per trip.
+   A piece dropped for y lies under the rule of D23 part C like any dropped piece.
 D. YoungIndex. The young's saved parent UUIDs are the authority (BL F2.5); parents keep no list. A young adds
    itself under each saved parent on hatch and on load, and removes itself on unload, removal, death,
    dimension change or growth past 0.5. A parent absent at hatch, or a young from an old save, is found once
    both are loaded.
 E. Ends (ladder: AVOID, FIGHT, HUNT above FEED; REST, HERD_TRAVEL and below rank lower, so a carrier finishes
    first). AVOID or FIGHT start, D12 downed, death (in the death step, once): drop(a). HUNT start, URGENT thirst,
-   a tame stay or follow order: TAKE_AWAY → eat(a, piece) where it stands; FOR_YOUNG → drop(a). Dimension
-   change: drop(a) before it leaves.
-F. Reload. A loaded CarriedFood sets CARRIED_ITEM and resumes its saved phase with its saved absolute
-   deadlines; a load itself never eats or drops. TAKE_AWAY walks on to eatPoint (picked again if none saved).
-   FOR_YOUNG resolves y again by UUID: gone or no longer wanted → the one re-pick if unused, else drop. A
-   deadline that passed while unloaded fires on the first tick, exactly as live.
+   a tame stay or follow order: TAKE_AWAY → eat(a, piece, a) where it stands; FOR_YOUNG → drop(a). Dimension
+   change: drop(a) before it leaves (a failed spawn goes to PendingPieceDrops at the origin, part A).
+F. Reload. A loaded CarriedFood (decoded as in State) sets CARRIED_ITEM and resumes its saved phase with its
+   saved absolute deadlines; a load itself never eats or drops. TAKE_AWAY walks on to eatPoint (picked again
+   from the saved source if none saved). FOR_YOUNG resolves y by UUID and runs part C's wanted(y) and pick,
+   exactly as live: false -> the one re-pick if unused, else drop. A deadline that passed while unloaded
+   fires on the first tick, exactly as live.
 G. Drawing (F2.3, client). The render state takes CARRIED_ITEM on extract (a vanilla ItemStackRenderState; the
    renderer never reads the entity). A carried-item layer, last in the F2.2 layer order, draws it at the
-   species' D500 opening point from the bone-position listener (added only on frames where the animal
-   carries, D343), flat across the mouth line, at item_scale world size, dividing out the pose scale. Shown by
-   the D8 band() rule on the 32-block line with the P20 4-block margin: on nearer than 28, off farther than 36.
-   A species whose D500 mouth points are not yet measured draws no piece; the carry still works unseen.
+   active model's D500 opening point (measured per model: the Velociraptor Nublar and Sorna rigs each need
+   their own) from the bone-position listener (added only on frames where the animal carries, D343), flat
+   across the mouth line, at item_scale world size, dividing out the pose scale. Shown by the D8 band() rule
+   on the 32-block line with the P20 4-block margin: on nearer than 28, off farther than 36. An active model
+   with no measured D500 point draws no piece; the carry still works unseen.
 ```
 
 **Formulas and start values.**
@@ -2954,7 +3355,7 @@ G. Drawing (F2.3, client). The render state takes CARRIED_ITEM on extract (a van
 | Pieces per carrier | 1 | piece | One visible piece, no hoard | N32; the mod refuses a second while carrying (CarryComponent.java:28-33) |
 | Serving | one bite: a D6 portion at the eater's bite value, or one scavenger share | hunger units | A take is worth what a bite is; nothing is created | BL F2.1, F2.4; D6 part H |
 | Eat-away ring | 8..12 | blocks from the source | Eats in sight, out of the line (wait radius 6) | Nublar's own |
-| Take-away limit | 400 | ticks | Never wanders off with it | Nublar's own |
+| Take-away limit, lane step-out cap | 400, + 100 | ticks | Never wanders off with it; never eats on a spot or in a lane unless stuck there | Nublar's own |
 | Carrier growth | any age, no key | growth fraction | A queued hatchling takes and carries too | N32; lead (N32 follow-up) |
 | Carry range | 48 | blocks | A parent does not cross the map; bred young follow within 16 anyway | Nublar's own; FollowParent stops at 16 (BL F2.1) |
 | Hand-over gap, offer wait, trip limit | 1.5, 200, 1,200 | blocks, ticks, ticks | Mouth to mouth; a sleeping young finds it on waking | Nublar's own; gap below the arrival 1.75 + w/2 (BL F2.4) |
@@ -2971,27 +3372,31 @@ G. Drawing (F2.3, client). The render state takes CARRIED_ITEM on extract (a van
 | `food_carry.item_scale` (client) | double | 0.25..1 | 0.5 | clamp |
 
 **Tests.** Each asserts the move first, then the bound.
-- Unit `FoodCarryRules`: TAKE when queued, including the last waiter, a young at growth 0.3 and a hatchling at growth 0.08; a leader that found a free spot → full turn; parent pick takes the hungriest wanted young; a young at hunger 0.8, queued, or growth 0.51 → not wanted.
-- GameTest, feeder: Carnivore Feeder seeded with known portions (≥ 2 full turns + 4 servings, one anonymous portion oldest), 2 spots, 4 raptors at hunger 0.5 → the first two eat full turns; the third and fourth turns are TAKEs: the oldest eligible portion (the anonymous one first) falls by 1 each, the spot is free within the eat clip length + 20 ticks, each eats 8 to 12 blocks away and its hunger rises by exactly one bite value; total debits = bites + takes; the queue order equals the F2.0 order test (leader, rank, wait).
+- Unit `FoodCarryRules`: TAKE when queued, including the last waiter, a young at growth 0.3 and a hatchling at growth 0.08; a leader that found a free spot → full turn; a FOR_YOUNG entry → a FOR_YOUNG take, hungry or full; a FEED entry that turns full leaves the queue, a FOR_YOUNG entry of a full parent stays and leaves when its last wanted young is gone; parent pick takes the hungriest wanted young; a young at hunger 0.8, queued, or growth 0.51 → not wanted; eligible(): a Triceratops is offered a carcass piece → false; a T. rex its own species' carcass piece → false, true while starving; an anonymous MEAT piece for a herbivore → false.
+- GameTest, feeder: Carnivore Feeder seeded with known portions, 2 spots, 4 raptors at hunger 0.5 → the first two eat full turns; the third and fourth turns are TAKEs; at each actual TAKE the test logs the portion list and asserts that the oldest portion eligible then (anonymous included, wherever it stands then) falls by exactly 1; the spot is free within the eat clip length + 20 ticks, each eats 8 to 12 blocks away and its hunger rises by exactly one bite value; total debits = bites + takes; the queue order equals the F2.0 order test (leader, rank, wait). A queued take with a clear rear exit → the carrier backs off the spot (D16 trigger 1) before the next eater arrives; with a blocked rear exit → it turns in place and leaves; neither eats on a spot or lane.
 - GameTest, carcass: a dead Triceratops carcass with a known pool, 2 spots, 3 T. rex → the third's TAKE lowers the pool by one share; eaten away, hunger + one share; a pool with 0.3 of a share left → the TAKE carries 0.3 and the pool is empty; no item entity at any time.
-- GameTest, conservation: a carrier killed, made to flee (AVOID) and downed in the same tick → exactly 1 FoodPieceEntity, CARRIED_ITEM empty, pool or portions debited once; another animal eats the piece → hunger + value once; a player and a hopper cannot take it; it despawns at 6,000.
-- Unit `FoodCarrier` (fake source and spawner): take on a depleted source → false, no field; take while carrying → false, source unchanged; spawner returns false → the carrier keeps the piece and drops on the next call; drop then eat in one tick → the eat finds none.
-- GameTest, D495: a feeder filled by hand by player P → a TAKE gives P nothing; the eat gives P +2 once; a drop then another raptor eating it gives +2 once (cooldown permitting); a hopper refill between take and eat → the credit still goes to P (filler of that portion); an unload, reload and eat → +2 once.
-- GameTest, parent: a T. rex mother at a carcass 30 blocks from her hungry hatchling → after her meal the pool falls by 1 share, she walks to it, the hatchling looks at her once on entry, eats (hunger + one share), she never holds two; the hatchling asleep → the piece lies at its feet after 200 ticks and it eats it on waking; a full raptor mother with a hungry chick 6 blocks away and a Carnivore Feeder 20 blocks away → she queues, takes one portion and hands it over; a Triceratops parent → never carries.
+- GameTest, conservation: a carrier killed, made to flee (AVOID) and downed in the same tick → exactly 1 FoodPieceEntity, CARRIED_ITEM empty, pool or portions debited once; another animal eats the piece → hunger + value once and the piece is gone; a player and a hopper cannot take it. Apart: an uneaten piece despawns at 6,000.
+- Unit `FoodCarrier` (fake source and spawner): take on a depleted source → false, no field; take while carrying, or while FetchCarry is set → false, source unchanged; spawner returns false on a live carrier → the carrier keeps the piece and drops on the next call; a spawner that calls drop() and eat() back during its spawn → the nested calls find no piece, one entity results; spawner false in the death step and before a dimension change → one PendingPieceDrops entry, delivered once when the spawner accepts, saved across a reload; drop then eat in one tick → the eat finds none; eat by a holder that no longer holds that piece → nothing; a young carrying its own piece B receives piece A → A's holder is cleared, the young keeps B.
+- Unit, decode: an unknown kind id, value NaN, 0 or negative, FOR_YOUNG with no young, OFFER with no offerDeadline, an unknown food item → dropped once with one log line, no debit, no drop, CARRIED_ITEM empty; an unknown display item → the piece kept, drawn as `minecraft:beef`; no tag → no piece.
+- GameTest, D495: player A fills the feeder by hand, player B tops it up (last hand-filler B); a raptor takes → the eat gives B +2 once on the eater's row, A nothing; the piece dropped and eaten by another raptor → B +2 on that raptor's row once; the eater's animal-wide feed cooldown running → 0; B care-locked on the eater (B hit it) → 0; a hopper fill before the take → filler none, nobody credited; a hopper fill after the take → still B; an unload, reload and eat → +2 once. A take itself gives nobody anything.
+- GameTest, N48 and N44: player P drops a chicken; a raptor mother takes it and hands it to her chick → P gains 7.5 on the chick's row once (D26 part B), P offline at the hand-over → 0; the chick's meal reserve = the piece's value (D24 rule 4), the mother's reserve unchanged by the take.
+- GameTest, parent: a T. rex mother at a carcass 30 blocks from her hungry hatchling → after her meal the pool falls by 1 share, she walks to it, the hatchling looks at her once on entry, eats (hunger + one share), she never holds two; the hatchling asleep → the piece lies at its feet after 200 ticks and it eats it on waking; a full raptor mother with a hungry chick 6 blocks away and a Carnivore Feeder 20 blocks away, both spots taken → she queues while full, takes exactly one portion at her turn and hands it over; the same with the mother hungry → one portion, handed over, her hunger unchanged; she is the last waiter → the same; debits = 1 each. A Triceratops parent → never makes a FOR_YOUNG carry, and a queued Triceratops still takes away at a herbivore feeder.
+- GameTest, hand-over: the chick behind a fence 1 block away → no hand-over through it; on a ledge 2 blocks above → none; downed → none (only D12 owner care feeds it); the chick walks away in OFFER → the mother follows and hands over at contact, never at a distance; at the offer deadline with the chick 10 blocks off → the piece lands at the mother's drop point, not at the chick; the chick joins a feeder queue on the way → re-picked as live; the chick unloads apart → re-pick, else drop; it returns before the deadline → handed over.
+- GameTest, look: a chick walking to a keeper who holds food (a D18 FOOD look and approach lease) → the delivery glance never takes its look, the approach keeps running; the approach ends inside 8 blocks → one glance at the next 20-tick check.
 - GameTest, parent ends: the young dies on the way → re-pick once, else the piece is dropped; a trip blocked for 1,200 ticks → dropped; a mother made to hunt mid-trip → dropped; a TAKE_AWAY raptor ordered to follow → eats where it stands.
-- GameTest, save: save, unload the chunk and reload (not only the roundtrip command) mid-walk, mid-offer and after the deadline passed while unloaded → the piece is kept, the phase and deadlines are the saved ones, it is eaten or dropped once, no second debit; a young from an old save and a parent absent at hatch → found after both load.
-- GameTest, eat point: all ring samples inside a danger place → it eats at one of them; a pen too small for the ring → it eats at its wait point, never on a spot or lane.
-- Fabric client GameTest (hidden desktop): an observer that starts tracking mid-carry sees the piece within one tick; the T. rex's piece is drawn at the opening point within 0.1 block while it walks; a species with unmeasured mouth points draws nothing; at 30 → 37 → 30 blocks the piece goes off once past 36 and back once inside 28; CARRIED_ITEM sync is ≤ 32 bytes and carries no component.
-- GameTest, cost: 30 raptors (6 parents with 12 young, 12 others) at 2 carnivore feeders and one carcass for 2,400 ticks, young moving → ≤ 1 path request per carrier per 20 ticks within the BL F2.5 budget; carry entity-data writes = 2 per piece; carry transfers counted apart from vanilla item and feeder updates; debits = bites + takes. Timing measured apart.
+- GameTest, save: save, unload the chunk and reload (not only the roundtrip command) mid-walk, mid-offer, before an eat point was picked and after the deadline passed while unloaded → the piece is kept, the phase and deadlines are the saved ones, the eat point is picked from the saved source, it is eaten or dropped once, no second debit; a young from an old save and a parent absent at hatch → found after both load, parent first or young first; a mother with nine wanted young, one growth-frozen at 0.3 and the hungriest → she carries to that one, and the index lists all nine; a young moved to the Nether → gone from the index at once, back when it returns.
+- GameTest, eat point: all ring samples inside a danger place → it eats at one of them; a pen too small for the ring → it eats at its wait point, never on a spot or lane; the exit path budget-refused for 60 ticks → it waits for the queued request, no failure; the deadline reached on the tray → it steps off the spot, then eats.
+- Fabric client GameTest (hidden desktop): an observer that starts tracking mid-carry sees the piece within one tick; the T. rex's piece is drawn at the opening point within 0.1 block while it walks; a Nublar-model Velociraptor with a measured point draws its piece, a Sorna-model one with none draws nothing while it carries; at 27 → 37 → 30 → 27 blocks the piece goes off once past 36, stays off at 30 and comes back once inside 28; a client that joins after a beef and a chicken piece were dropped (and after a server reload) draws each with its own item; CARRIED_ITEM and DISPLAY_ITEM sync are ≤ 32 bytes each and carry no component, value, filler or thrower.
+- GameTest, cost: 30 raptors (6 parents with 12 young, 12 others) at 2 carnivore feeders and one carcass, and 10 Triceratops at a herbivore feeder, for 2,400 ticks, young moving → first ≥ 1 juvenile take, ≥ 1 parent delivery and ≥ 1 Triceratops take-away, counted; then ≤ 1 path request per carrier per 20 ticks within the BL F2.5 budget; carry entity-data writes = 2 per piece; carry transfers counted apart from vanilla item and feeder updates; debits = bites + takes. Timing measured apart.
 
-**Cost.** Event-driven: a take, eat or hand-over is one step; carriers are at most the queue turnovers plus one per parent with a hungry young, not the herd size. A carrier adds one path per trip, re-paths ≤ 1 per 20 ticks through the existing budgets, ≤ 8 reach tests for the eat point. Parent: one YoungIndex read per 20 ticks (≤ its own young). Network: 2 entity-data changes per piece of ≤ 32 bytes; a dropped piece is one vanilla spawn and one removal. Client: one item draw per carrier inside the draw line.
+**Cost.** Event-driven: a take, eat or hand-over is one step; carriers are at most the queue turnovers plus one per parent with a hungry young, not the herd size. A carrier adds one path per trip, re-paths ≤ 1 per 20 ticks through the existing budgets, ≤ 8 reach tests for the eat point. Parent: one YoungIndex read per 20 ticks (≤ its own young). Network: 2 entity-data changes per piece of ≤ 32 bytes; a dropped piece is one vanilla spawn whose pairing data carries DISPLAY_ITEM (≤ 32 bytes), and one removal. Pending drops: only failed spawns at death or departure, one retry each per 20 ticks. Client: one item draw per carrier inside the draw line.
 
 **Do not copy.**
 - The mod moves a whole ground stack into the mouth (CarryComponent.java:32-44): here one serving, debited once from a counted source.
 - The mod draws the piece at the head bone or a named carry bone with a default offset and per-rig overrides of offset, angle and scale (CarrySpec.java:8-20, CarriedItemLayer.java:47-62): here the measured D500 opening point per species, with no offset table.
-- The mod saves where the piece came from as a victim id, which bars stashing it (CarryComponent.java:51-58, 64-68, 120-128): here no stash and no theft; the piece is eaten, handed over or dropped, and only the feeder filler is kept for D495.
+- The mod saves where the piece came from as a victim id, which bars stashing it (CarryComponent.java:51-58, 64-68, 120-128): here no stash and no theft; the piece is eaten, handed over or dropped, and only the feeder filler (D495) and the thrower (N48) are kept.
 
-**Art needed.** No new clip or model. The take and eat use each species' eat clip where the Art list marks it Done (T. rex, Velociraptor Nublar model, Dilophosaurus, Triceratops `eat1`; Brachiosaurus `eatingtall2`); the Gallimimus Eat row is Missing and the Velociraptor Sorna `eat` Needs export, so they take and eat with no clip until Done, as their bites do. Walking with a piece uses the walk clip; the Velociraptor Sorna `walk` Needs export and the Gallimimus `move.walk` Needs conversion (D345). The carcass piece draws as the species raw meat item: all six raw meat sprites are Ready to import (Art list, F2.1); until imported the piece draws as vanilla `minecraft:beef`. The D500 mouth points per species are F2.3 measuring work; until a species has them its piece is not drawn.
+**Art needed.** No new clip or model. The take and eat use each species' eat clip where the Art list marks it Done (T. rex, Velociraptor Nublar model, Dilophosaurus, Triceratops `eat1`; Brachiosaurus `eatingtall2`); the Gallimimus Eat row is Missing and the Velociraptor Sorna `eat` Needs export, so they take and eat with no clip until Done, as their bites do. Walking with a piece uses the walk clip; the Velociraptor Sorna `walk` Needs export and the Gallimimus `move.walk` Needs conversion (D345). The carcass piece draws as the species raw meat item: all six raw meat sprites are Ready to import (Art list, F2.1); until imported the piece draws as vanilla `minecraft:beef`. The D500 mouth points per model are F2.3 measuring work (the two Velociraptor rigs apart); until a model has them its piece is not drawn.
 
 ### D22. Clip aliases, blinking and washable marks
 Package: F2.3 (rules 1 and 2), F2.6 with F2.2 (rule 3). Each rule stands alone.
@@ -3020,46 +3425,61 @@ load (server, inside SpeciesReloadListener.decodeAll, BL 559): the file fails (D
   key, so {"call": "roar", "roar": "call"} is two direct maps; no chain or loop can exist.
 resolve(model, action), per active model (Velociraptor Nublar and Sorna JP3 have different clips, BL 3959-3961):
   the alias, if that model's baked table has the clip and it passes the action's bake rules; else today's
-  candidates on that model. Cache (entity type, model id, action) → clip, length, events; a species' entries are
-  dropped when its aliases change, all entries on a bake or resource reload.
+  candidates on that model. Cache (entity type, model id, action key) → the validated alias or the available
+  candidate set with each clip's immutable metadata (length, events); never a drawn clip. Action keys keep
+  the main idle (IDLE_MAIN: the alias or the first idle candidate) apart from the variant idle pick (today's
+  weighted draw), so an idle alias never enters the variant draw. A species' entries are dropped when its
+  aliases change, all entries on a bake or resource reload.
+start(action): an alias -> its clip; else today's weighted draw (AnimationChoice.pick) from the cached set,
+  drawn anew at every start of attack, eat, drink and variant idle, so each run may differ; only the running
+  instance is frozen.
 Server-owned actions (every action the server starts or times: attack, flinch, roar, call, sentry, startled, eat,
   drink, get_up, sit, rest, dead): resolve once at the start. The synced pose state (BL 3681-3684: animation id,
-  start tick, loop flag) carries that clip id. Pose, length, server events, hit tick and striking bone all come
-  from that one baked clip until the action ends, also across a reload during the action.
+  start tick, loop flag) carries that clip id and the logical action id (one more byte, its lower-case name's
+  explicit id, never the enum ordinal), both saved with the running action. Pose, length, server events, hit
+  tick and striking bone all come from that one baked clip until the action ends, also across a reload during
+  the action.
 Client-chosen loops (walk, run, swim, main idle): the client resolves with the alias map it holds.
 sync: SpeciesClipAliasesPayload. At login a full snapshot; the client replaces its whole map (never keeps a
   previous server's). After a reload only the species whose effective map (after any D436 fallback) changed,
   each with its full new map (empty = removed); no packet when nothing changed. Codec: species ≤
   SpeciesSyncPayload.MAX_SPECIES; per species the entity type id and ≤ the AnimationChoice count of entries
-  (action id as its lower-case name ≤ 32 characters, clip name ≤ 64); a longer string or a count over the bound
-  fails the decode; an unknown action id drops that entry with one log line. Never the enum ordinal.
-client: a clip its resources lack (a resource pack) → that action's own candidates, then the fallback, visual
-  only: the missing clip's client events do not fire; server events are unchanged. One log line per species.
+  (action id as its lower-case name ≤ 32 characters, clip name ≤ 64); a longer string, a count over the bound
+  or an unknown action id fails the decode of the whole packet: the client keeps its last valid maps (no
+  partial install) and logs one line. Each species map is built and validated complete before it replaces
+  the old one. Never the enum ordinal.
+client: a clip its resources lack (a resource pack) → the synced logical action's own candidates, then the
+  fallback, visual only: the missing clip's client events do not fire; server events are unchanged. One log
+  line per species.
   The bake hash check on join (BL 3713) keeps its own mismatch rule.
 ```
 - An alias can name only a clip of the same species' models, so BL 3268 ("never play another species' clip") holds.
-- Tests: Unit, the codec: an unknown action key, a value on no model, and an attack alias to a real clip with no `hit` marker each fail the file and leave the built-in values; an attack alias to a marked clip loads; `{"call": "roar", "roar": "call"}` loads, and each action resolves to the other's native clip. Unit, per model (fixture bake tables): an alias whose clip only the Nublar Velociraptor model has → that model plays it with its length, the Sorna model plays its own candidate with its own length. GameTest (Brachiosaurus: `call` 4.0432 s = 81 ticks, `roar` 9.5 s = 190 ticks, both Done, Art 1171-1172): first assert the two clip ids differ and their lengths are 81 and 190; with a test pack `"call": "roar"` a call one-shot carries clip id `roar` and lasts 190 ticks; a reload that removes the alias during that call leaves it on `roar` to tick 190; the next call is `call`, 81 ticks, on server and client. Client GameTest: after login the client map equals the server's; a no-op reload sends 0 alias packets; a reload whose Brachiosaurus file breaks (D436, built-in has no alias) sends one packet that removes it; joining a second server with no aliases keeps none; a client resource pack lacking `roar` draws the native call while the server still times 190 ticks.
-- Cost: validation once per species per reload; one snapshot per login, a packet per reload only on change; resolution cached; no per-tick work.
+- Tests: Unit, the codec: an unknown action key, a value on no model, and an attack alias to a real clip with no `hit` marker each fail the file and leave the built-in values; an attack alias to a marked clip loads; `{"call": "roar", "roar": "call"}` loads, and each action resolves to the other's native clip; a snapshot packet with one valid species and one entry with an unknown action id → decode fails, the client's previous map (holding a valid alias) is unchanged; a count over the bound → the same. Unit, draws (fixture bake table with two attack clips, seeded RandomSource): two attack starts on one rig with rolls 0.1 and 0.9 → the two clips, each run's length its own clip's; an `idle` alias → the main idle plays the alias, the variant draw never returns the alias clip unless the pool names it. Unit, per model (fixture bake tables): an alias whose clip only the Nublar Velociraptor model has → that model plays it with its length, the Sorna model plays its own candidate with its own length. GameTest (Brachiosaurus: `call` 4.0432 s = 81 ticks, `roar` 9.5 s = 190 ticks, both Done, Art 1171-1172): first assert the two clip ids differ and their lengths are 81 and 190; with a test pack `"call": "roar"` a call one-shot carries clip id `roar` and lasts 190 ticks; a reload that removes the alias during that call leaves it on `roar` to tick 190; the next call is `call`, 81 ticks, on server and client. Client GameTest: after login the client map equals the server's; a no-op reload sends 0 alias packets; a reload whose Brachiosaurus file breaks (D436, built-in has no alias) sends one packet that removes it; joining a second server with no aliases keeps none; a client resource pack lacking `roar` draws the native call while the server still times 190 ticks; the same for a client that starts tracking mid-call after a reload removed the alias (the synced action id says `call`), and a native roar on that client falls back through the roar candidates, never to `call`.
+- Cost: validation once per species per reload; one snapshot per login, a packet per reload only on change; candidate sets cached, one weighted draw per action start as today; one byte more in the pose state of a running server-owned action; no per-tick work.
 - Do not copy: FAUNA chains up to 8 templates and, on a loop or a missing template, logs a problem and loads the rest (`BindingSource.java:49`, `120-140`). Nublar has no templates and fails the file.
 
 #### 2. Blink (N17)
-**In game.** A Triceratops or Gallimimus near the player, standing or lying down awake, closes its eyes for a moment every 5 to 20 seconds. A sleeping, collapsed (D12) or dead animal does not blink.
+**In game.** A Triceratops or Gallimimus near the player, standing or lying down awake, closes its eyes for a moment every 5 to 20 seconds; so does one that lies collapsed (D12) but awake. A sleeping or dead animal does not blink: its eyes stay shut.
 
 **Which rigs blink.** A rig blinks when the active model, skin set and gender has a wired eyelid layer; the check reads the layer list, so a set blinks as soon as F2.2 wires its eyelids. Wired today: Triceratops Nublar (JP) female and male (Art:893, 906) and Gallimimus JP female and male (Art:1279, 1287) (`CommonClientClass.java:109`, `123`, `149`, `165`). Done, not wired: Velociraptor Nublar female (Art:431, `CommonClientClass.java:72`); the male shares the female file only after the artist confirms (Art:423). Ready to import: Gallimimus JW (Art:1301, 1308), Triceratops Sorna (Art:937, 947), Velociraptor Sorna (Art:472, 482). No eyelids: T. rex (Missing, Art:245-246), Dilophosaurus, Brachiosaurus.
 
 ```
 // Client only. No server timer, no packet, nothing saved.
-// Per animal: BlinkClock {long next, long closedUntil}, owned by that animal's DinoAnimator (one per entity),
+// Per animal: BlinkClock {long next, long closedUntil, boolean wasEligible}, owned by that animal's DinoAnimator (one per entity),
 // never by the shared renderer, so animals never blink in step.
-eyesShut = sleeping (the synced sleep state) || downed (D12) || dead   // eyelid shown, no blink
-// Resting awake is not eyesShut (N17 follow-up): today's eyelid-while-resting rule is removed.
+sleepShut = sleeping (the synced sleep state)            // sustained sleep closure (N17 follow-up: only sleep)
+deadShut  = dead (the death render, deathTime > 0)       // apart from sleep; no blink work either
+// Resting awake and a living, awake D12 collapse are neither (N17 follow-up: lying awake = eyes open and
+// blinking): today's eyelid-while-resting rule is removed; a downed animal is not forced shut.
 client tick, for each animal whose layers run this tick (the layer runner's client tick, BL 4253-4260):
-  if blink_distance == 0 || no eyelid layer on this model, skin and gender || eyesShut
-     || distance to camera > blink_distance: closedUntil = 0; continue
-  if restart (D397 rule, BL 4260: first tick in view, a move > 16 blocks in one tick, not stepped > 10 ticks):
-       next = now + draw(1..400); closedUntil = 0                // open on the restart tick
+  eligible = blink_distance > 0 && an eyelid layer on this model, skin and gender && !sleepShut && !deadShut
+             && distance to camera <= blink_distance
+  if !eligible: closedUntil = 0; wasEligible = false; continue
+  if !wasEligible || restart (D397 rule, BL 4260: first tick in view, a move > 16 blocks in one tick, not
+       stepped > 10 ticks):                                  // also waking, coming into range, a layer re-enabled
+       next = now + draw(1..400); closedUntil = 0; wasEligible = true   // open on the restart tick
   else if now >= next: closedUntil = now + close_ticks; next = now + 100 + draw(0..300)
-render state extraction: eyelidVisible = eyesShut || now < closedUntil
+render state extraction: eyelidVisible = sleepShut || deadShut || now < closedUntil
 draw: reads eyelidVisible only and writes nothing.
 ```
 
@@ -3071,7 +3491,7 @@ draw: reads eyelidVisible only and writes nothing.
 | Distance | 32 | blocks to the camera | Nublar's own |
 
 Keys (client TOML, clamp): `detail.blink_distance_blocks` (int 0..64, 32; 0 = no blinking, checked first), `detail.blink_close_ticks` (int 1..10, 3).
-- Tests: Unit, `BlinkClock` with injected draws: restart draw 1 → open on the restart tick, closed on ticks +1 to +3, open on +4; restart draw 400 → first closed tick +400, none before; gap draws 0 and 300 → the next start exactly 100 and 400 ticks after the previous one; the observation window runs from the restart tick to +400 + close_ticks − 1, so it holds the last allowed start and all its closed ticks; blink distance 0 → never closed, also at distance 0; sleeping, downed or dead → eyelid visible and the clock not stepped; two animals with different draws keep separate deadlines; two extractions in one tick give the same bit and leave the clock unchanged. Client GameTest: a Triceratops at 10 blocks, standing and lying down awake, shows its eyelid layer for 3 ticks in a row at least once in 401 ticks; lying down awake it also shows no eyelid on most of those ticks (open eyes, not today's resting eyelid); at 40 blocks never; a sleeping Triceratops shows it every tick; a Dilophosaurus never draws an eyelid layer; on the baked and the layered render path after a resource reload; the network log shows no packet from blinking.
+- Tests: Unit, `BlinkClock` with injected draws: restart draw 1 → open on the restart tick, closed on ticks +1 to +3, open on +4; restart draw 400 → first closed tick +400, none before; gap draws 0 and 300 → the next start exactly 100 and 400 ticks after the previous one; the observation window runs from the restart tick to +400 + close_ticks − 1, so it holds the last allowed start and all its closed ticks; blink distance 0 → never closed, also at distance 0; sleeping or dead → eyelid visible and the clock not stepped; downed and awake → blinks like a standing animal, eyelid not shown between blinks; resting awake → the same; a clock whose next lies in the past when it becomes eligible again (waking, coming back inside blink range, the layer disabled then re-enabled) → restarts open, first closed tick ≥ +1 after that tick, never in that tick; two animals with different draws keep separate deadlines; two extractions in one tick give the same bit and leave the clock unchanged; the animal removed → its clock goes with its animator. Client GameTest: a Triceratops at 10 blocks, standing, lying down awake and collapsed (D12) awake, each shows its eyelid layer for 3 ticks in a row at least once in the 403 ticks from the restart tick to +402; lying down awake it also shows no eyelid on most of those ticks (open eyes, not today's resting eyelid); at 40 blocks never; a sleeping Triceratops shows it every tick; a Dilophosaurus never draws an eyelid layer; on the baked and the layered render path after a resource reload; the network log shows no packet from blinking.
 - Cost: per animal in view, a few compares per client tick and a draw every 100 to 400 ticks; per frame one bit read; nothing on the server.
 - Do not copy: FAUNA runs the timer on the server for every animal and sends the blink as an event (`FaunaDispatcher.java:56-65`, `FaunaBase.java:2931`): Nublar keeps it local to the viewer.
 
@@ -3082,40 +3502,1123 @@ Keys (client TOML, clamp): `detail.blink_distance_blocks` (int 0..64, 32; 0 = no
 | --- | --- | --- |
 | `markColour` | int, 0 = none, else dye id + 1 | synced entity data (on change only); saved on the animal |
 | `markUntil` | long, absolute game time | saved on the animal, server only |
-| `wetTicks` | int 0..`wash_ticks` | server field, not saved: a load starts it at 0 (at most one more `wash_ticks` of washing) |
+| `wetAccrued` | int 0..`wash_ticks`: game ticks of observed continuous immersion | saved on the animal (NBT `MarkWet`) |
+| `lastWetObs` | long game time of the last tick it was seen wet, `NEVER` | server field, not saved (a load resumes, see below) |
 
 ```
-use (server, mobInteract with the marker; a click on a body part reaches it once, D434):
+use (server, mobInteract with InteractionHand.MAIN_HAND holding the marker; a click on a body part reaches
+  it once, D434). The marker acts from the main hand only: a marker in the off hand is never read, so an
+  empty main hand runs D11 and D18 part E as decided, and a main-hand marker click is never an empty-hand
+  click (no D11 arm, no touch look). The client predicts SUCCESS for the owner's main-hand marker click, else
+  as D18 part E.
   not the animal's owner now (F2.6; after a transfer the former owner is not, D11) → refused, item unchanged,
      action bar "Not your animal".
   sneak → remove: if markColour != 0: clearMark(); no use spent; never applies.
-  else → apply (a new mark replaces an old one; the same colour is a refresh): if markColour != colour: markColour = colour (one synced change);
-     markUntil = now + duration_ticks; wetTicks = 0; one use spent.
+  else, the animal's active layout (model, skin set, gender) not in `projectnublar:mark_layouts` → refused,
+     no use spent, action bar "This animal can't be marked yet".
+  else → apply (a new mark replaces an old one; the same colour is a refresh): code = marker dye id + 1
+     (1..16; white is 1); if markColour != code: markColour = code (one synced change);
+     markUntil = now + duration_ticks; wetAccrued = 0; lastWetObs = NEVER; one use spent.
 server tick of the animal, only while markColour != 0:
   if now >= markUntil: clearMark()
-  else if isInWater(): wetTicks += 1; if wetTicks >= wash_ticks: clearMark()
-  else wetTicks = 0
-load: wetTicks = 0; if markColour != 0 && now >= markUntil: clearMark()     (game time; no D-row governs it)
-clearMark(), the only way a mark ends: markColour = 0 (one synced change); markUntil = 0; wetTicks = 0
+  else if isInWater():
+     wetAccrued += (lastWetObs != NEVER && now - lastWetObs <= 20) ? now - lastWetObs : 1
+                  // ticks the entity skipped inside a short gap count; after an unload or a longer gap the
+                  // exposure resumes from what was saved, unloaded time is not counted
+     lastWetObs = now; if wetAccrued >= wash_ticks: clearMark()
+  else: wetAccrued = 0; lastWetObs = NEVER                    // one observed dry tick resets it
+load: markColour outside 0..16 → 0 with one log line; lastWetObs = NEVER; if markColour != 0 && now >=
+  markUntil: clearMark()     (game time; no D-row governs it)
+draw (client): colour = DyeColor.byId(markColour - 1), decoded once at extraction; markColour 0 = no pass.
+clearMark(), the only way a mark ends: markColour = 0 (one synced change); markUntil = 0; wetAccrued = 0;
+  lastWetObs = NEVER
 ```
+`projectnublar:mark_layouts`: a data list of layout ids (model, skin set, gender) whose mark overlay row is Done, each with its overlay texture; validated on load (an unknown model or texture fails the entry with one log line). It grows as the artist delivers overlays and confirms shared UV layouts; until a layout is listed, its animals cannot be marked and no use is spent.
 - Rain does not wash a mark off; rain stays off until the lead says otherwise.
-- Animal Marker item: one item; its dye colour (one of the 16) and its uses are stored on the stack. Shapeless recipe 1 stick + 1 white wool + 1 dye → a marker of that dye's colour with 16 uses; marker + another dye (shapeless) → the same marker in the new colour, uses kept. Each apply spends one use; at 0 uses it breaks. It is in the mod's creative tab. `colour` in the pseudo-code is the marker's colour.
-- Render order (rules 2 and 3), on both paths: F2.2's baked path, where `applyRenderLayers` returns at once (`2026-10-08-dino-layer-baking-design.md:69-74`), and the layered fallback. Skin (baked texture or layers) → coat overlays → eyelid overlay → mark overlay → wound marks. Eyelid and mark are overlay passes outside the bake: never in the genome bake key, each with the F2.2 overlay bone mask (BL 3925-3930), cleared on a resource reload, drawn with the same vanilla entity render type as `DinoLayer` (no own shader). No mark pass when markColour == 0 or the layout has no mark texture.
+- Animal Marker item: one item; its dye colour (one of the 16, a component) and its uses (vanilla `max_damage` 16 and `damage`) are stored on the stack. Fresh: 16 shapeless data recipes, 1 stick + 1 white wool + 1 dye → a marker of that dye's colour, damage 0 (16 uses). Recolour: marker + another dye → an own special recipe (`MarkerRecolourRecipe`, a custom crafting recipe with its own assemble): the result is a copy of the input marker with every component kept (damage included) and only the colour changed; vanilla shapeless and transmute recipes do not fit (shapeless makes its fixed result; transmute applies the input's components over the result, so the old colour would stay). Each apply adds 1 damage; at 16 it breaks. It is in the mod's creative tab. `colour` in the pseudo-code is the marker's colour.
+- Render order (rules 2 and 3), on both paths: F2.2's baked path, where `applyRenderLayers` returns at once (`2026-10-08-dino-layer-baking-design.md:69-74`), and the layered fallback. Skin (baked texture or layers) → coat overlays → eyelid overlay → mark overlay → wound marks. Eyelid and mark are overlay passes outside the bake: never in the genome bake key, each with the F2.2 overlay bone mask (BL 3925-3930), cleared on a resource reload, drawn with the same vanilla entity render type as `DinoLayer` (no own shader). No mark pass when markColour == 0 or the layout is not in `projectnublar:mark_layouts` (a mark stays saved and draws again if its layout is listed later).
 - Not genetic: not in the genome, the sequencer or F1.5 colour layers; eggs, young and clones start unmarked.
 - Ships when both art rows are Done; GameTests use a test-only marker and texture.
 
 | Value | Start | Unit | Measured from |
 | --- | --- | --- | --- |
 | Duration | 72,000 | ticks | `paint/paint.json:3`; lead (N19 follow-up) |
-| Wet time to wash | 40 ticks in a row | ticks | `paint/paint.json:7-10`; `PaintComponent.java:94-113` counts every wet tick and resets on a dry one (water only in BoD) |
+| Wet time to wash | 40 ticks in a row | game ticks of observed immersion; observations ≤ 20 apart count their gap | `paint/paint.json:7-10`; `PaintComponent.java:94-113` counts every wet tick and resets on a dry one (water only in BoD); the 20-tick gap is Nublar's own |
 | Marker uses | 16 | uses | Nublar's own; lead (N19 follow-up) |
 
 Keys (server TOML, clamp): `marks.duration_ticks` (int 1,200..168,000, 72,000), `marks.wash_ticks` (int 1..200, 40).
-- Tests: GameTest, through the real `mobInteract` route: the owner marks a tamed raptor → colour set, one use spent, one synced change; a non-owner's use is refused, item and mark unchanged; a use on a body part spends exactly one use; after a GIVE transfer (D11) the former owner's use is refused and the new owner's works; a sneak-use removes the mark, spends nothing and applies nothing; a same-colour refresh moves `markUntil` and sends 0 colour updates, another colour exactly 1. GameTest, washing: 39 wet ticks, 1 dry, 39 wet → kept; 40 in a row → cleared on the 40th; `wash_ticks` 1 → cleared on the first wet tick; 200 → kept at 199, cleared at 200; a new mark after 30 wet ticks needs a fresh 40; 200 ticks of rain in the open → kept. GameTest, marker: each of the 16 dyes with a stick and white wool crafts a marker of that colour with 16 uses; a blue marker + a red dye → a red marker, uses kept; the 16th apply breaks it; a red marker on a blue-marked animal → red, `markUntil` restarted. GameTest, time and save: the mark ends on the tick of `markUntil`; saved before and loaded after it → cleared on load; saved after 30 wet ticks → needs a full 40 after the load; remove, save, load, reapply → a new mark with its full time. GameTest: genome bytes equal before and after; an egg of a marked parent hatches unmarked. Fabric client GameTest (the client observes; the owner is a server-side test player): the mark layer shows within 2 ticks of the apply, removal clears it, a client that joins after the apply sees it, on the baked and the layered path after a resource reload. Client check on the first real layout whose art row is Done, apart from the test texture: the mark shows on both flanks and from above, and removal leaves no mark texel.
+- Tests: GameTest, through the real `mobInteract` route: the owner marks a tamed raptor → colour set, one use spent, one synced change; a non-owner's use is refused, item and mark unchanged; a use on a body part spends exactly one use; after a GIVE transfer (D11) the former owner's use is refused and the new owner's works; a sneak-use with the marker in the main hand removes the mark, spends nothing, applies nothing and arms no D11 transfer (no pending transfer, no action bar); a marker in the off hand with an empty main hand → D11 runs as decided, the mark and the marker unchanged; a same-colour refresh moves `markUntil` and sends 0 colour updates, another colour exactly 1. A white and a black marker each apply (markColour 1 and 16), replace, save and load, draw as white and black, and are removed; a saved markColour of 17 → 0 on load with one log line. An animal whose layout is not in `projectnublar:mark_layouts` → refused, no use spent, no mark; for each listed layout (test list: one per model, female and male) → applied, drawn and removed. GameTest, washing: 39 wet ticks, 1 dry, 39 wet → kept; 40 in a row → cleared on the 40th; `wash_ticks` 1 → cleared on the first wet tick; 200 → kept at 199, cleared at 200; a new mark after 30 wet ticks needs a fresh 40; the animal's ticks skipped for 5 game ticks while wet (a test hook that skips its entity tick) → the 40 game ticks still clear it on time, not 45; 200 ticks of rain in the open → kept. GameTest, marker: each of the 16 dyes with a stick and white wool crafts a marker of that colour with 16 uses; a blue marker with one use left + a red dye → a red marker with one use left, whose next apply breaks it; the 16th apply of a fresh marker breaks it; a red marker on a blue-marked animal → red, `markUntil` restarted. GameTest, time and save: the mark ends on the tick of `markUntil`; saved before and loaded after it → cleared on load; saved after 30 wet ticks → cleared after 10 more wet ticks after the load; three unload and reload cycles inside one continuous swim → cleared once 40 wet ticks have accrued, never restarted; remove, save, load, reapply → a new mark with its full time. GameTest: genome bytes equal before and after; an egg of a marked parent hatches unmarked. Fabric client GameTest (the client observes; the owner is a server-side test player): the mark layer shows within 2 ticks of the apply, removal clears it, a client that joins after the apply sees it, on the baked and the layered path after a resource reload. Client check on the first real layout whose art row is Done, apart from the test texture: the mark shows on both flanks and from above, and removal leaves no mark texel.
 - Cost: one int synced per animal; per marked animal per tick one long compare and one stored-flag read; 100 marked animals: 200 such reads per tick, no block read. One synced change per colour change and per clear.
 - Do not copy: BoD throws the paint (`paint/paint.json:2`, a paintball item), so any player can mark any animal: here only the owner.
 
 **Art needed.**
-- Mark overlay texture, one per model texture layout: Tyrannosaurus, Velociraptor Nublar, Velociraptor Sorna (JP3 model, Needs export), Dilophosaurus, Triceratops, Brachiosaurus JP1, Brachiosaurus JP3 (Needs export), Gallimimus. A white patch the game tints, on both flanks and seen from above, flat, no shine. Every other Beta skin set and gender uses its model's overlay only after the artist confirms it shares that UV layout: T. rex Buck male; the Velociraptor crest and quill sets; Dilophosaurus JPTG and JWD; Triceratops Sorna; Brachiosaurus JW; Gallimimus JW. A set with its own layout needs its own overlay.
+- Mark overlay texture, one per model texture layout: Tyrannosaurus, Velociraptor Nublar, Velociraptor Sorna (JP3 model, Needs export), Dilophosaurus, Triceratops, Brachiosaurus JP1, Brachiosaurus JP3 (Needs export), Gallimimus. A white patch the game tints, on both flanks and seen from above, flat, no shine. Every other Beta skin set and gender uses its model's overlay only after the artist confirms it shares that UV layout: T. rex Buck male; the Velociraptor crest and quill sets; Dilophosaurus JPTG and JWD; Triceratops Sorna; Brachiosaurus JW; Gallimimus JW. A set with its own layout needs its own overlay. Each overlay, once Done, is listed in `projectnublar:mark_layouts`; an unlisted layout cannot be marked.
 - Marker item sprite, 16 × 16, vanilla style, with a white part that the game tints with the dye colour.
 - For blinking only, not required: eyelid layers for the JP T. rex (Art:245-246), Dilophosaurus and Brachiosaurus.
+
+### D23. Space between animals: giving way, crowding, scraps and rivals
+Package: F2.6 (displays, `GiveWay`, `Shoo`), F2.5 part B (rival memory, herd steering), F2.4 (scraps). Serves: D165 and D166 (personal space, no home territory: unchanged), D524 (fight record: read only), D438 (lists: read only), D21 (dropped pieces), the F2.0 feeding queue (unchanged for herd mates), D19 (picks, beds), D20 (`herdOf` of a young), D1 part M (its displays), D16 (reverse triggers: unchanged). Decided (lead, 2026-12-09):
+- N37: an animal at which a warning display is aimed gives way for up to 80 ticks, longer the closer it stood; no fight. Changes the F2.6 warning display, which only faced its target.
+- N38: an animal crowded inside its personal space by an animal of another herd or species steps back up to 40 ticks, warns up to 80, stops when the other leaves; no attack, no grudge; herd mates keep the feeding queue. Adds to D165 and D166 (answered only toward players).
+- N39: a hungry animal skips a dropped piece of food while a larger animal stands over it, and picks another or waits; hunger keeps rising; feeders do not change. A dropped item had no claim.
+- N40: an adult keeps its personal-space distance from its last rival for one in-game day; the memory never starts a fight. Adds to D524.
+How the rows fit (resolved in their wording): N38's warn phase is a display, so N37 makes the crowder give way. N40 keeps its distance with N38's step and with its picks. Displays aimed at an animal today: the leader contest (`ChallengeGroupLeader` faces both animals, `ThreatDisplay` plays), D1 part M at a remembered attacker (D1 keeps "face only" for a species with no Done display clip: no display, so no give-way), the F2.6 warning and D528 bluff toward an animal it will attack, and now N38's warn phase. Mutual crowding: when each is inside the other's space, only the one with the larger personal space shoos (ties: the larger volume w × w × h, h = D14 `BodyMass.heightBlocks`, w the box width; then the lower UUID), so one gives way and one warns. "Steps back" is a walk away, not D16's reverse gait (D16's three triggers stay). Predator and prey (D438) are never crowding: the hunt and flee rules answer them.
+Still open:
+1. Animals of different herds at one food source (N38 against the F2.0 queue, "between groups the longest wait"). (a) As written: they crowd each other there as anywhere, so a large animal clears a smaller one of another herd off the feeder. (b) Every animal that holds a spot or a queue place at that source keeps the queue; a shoo there runs only against an animal that is not in that source's queue. Default (a). Recommendation (b): the queue and D21's take-away line keep working, and F2.0 "no fights at a source" stays plain.
+2. After a rank contest both displays were aimed. (a) As written: both give way. (b) Only the loser gives way. Default (a). Recommendation (b): it reads as rank.
+3. Which animals crowd. (a) As written: any animal (a Nublar dinosaur or a vanilla `Animal`). (b) A dinosaur, or a vanilla animal of at least a quarter of its box volume, so a Brachiosaurus does not back away from a rabbit. Default (a). Recommendation (b).
+4. A parent over a piece for its own young (N39 against D21 part C, which drops a piece at the young's feet). (a) As written: the parent blocks it too; the young waits until she moves off. (b) A parent never blocks its own young, nor a young its parent. Default (a). Recommendation (b).
+
+**In game.** A Triceratops of a second herd walks up to a grazing one. The first steps away for two seconds; when the other keeps coming, it stops, faces it and roars, and the newcomer turns off and keeps clear for a few seconds. Nobody is hurt and nothing is remembered. After a leader contest the two step apart. A small raptor that smells a dropped chicken under a T. rex's snout leaves it and takes another piece, or waits, getting hungrier, until the T. rex moves off. Two T. rex that fought keep apart for the rest of the day: neither grazes, rests or waits for food beside the other, and they walk the journey apart.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `SPACE_ACT` | GIVE_WAY (warner UUID, until long, keepOut double) or SHOO (crowder UUID, phase STEP / WARN, phaseStart long, stepOnly boolean) | server memory with expiry; not saved (≤ 120 ticks; a reload ends it) |
+| `shooCooldown` | (crowder UUID, until long), 1 entry | field, not saved |
+| `Rival` | (UUID, until long game time) or none | saved on the animal (NBT `Rival`); server only |
+Pure rules sit in `SpaceRules` (crowder test, tie rule, give-way time, scrap block test). Nothing is synced; the display uses the existing clip sync.
+
+**Update.**
+```
+A. Give way (N37). Event: a display aimed at animal t starts (F2.6 warning or D528 bluff toward an animal,
+   the contest face-off, D1 part M when it plays a clip, part B's WARN). If t is itself displaying (a contest),
+   this runs when t's own display ends. t awake, not downed (D12), alive, same level. d = distance(t, warner).
+   ticks = round(give_way_max x clamp(1 - d / (reach_factor x ps(warner)), 0, 1)); ticks < 1: nothing.
+   t a Nublar dinosaur: SPACE_ACT = GIVE_WAY(warner, now + ticks, ps(warner)); an existing GIVE_WAY keeps the
+     later until. t a vanilla PathfinderMob: one navigation move to the away point at speed 1.0, no goal added.
+   ps(x) = x's personal_space_radius (D165, as F2.6 reads it).
+   `GiveWay` (AVOID activity; entry needs SPACE_ACT and no AVOID_TARGET, ATTACK_TARGET or hunt target; a CORE
+   check clears SPACE_ACT in the tick one of those appears, so flight, fights and hunts win): inside keepOut of
+   the warner -> walk to the away point warner + unit(t - warner) x (keepOut + w/2) at graze speed 0.6 (one
+   path, need-walk budget); outside -> stand. Ends at until. No ATTACK_TARGET, D524 record, D1 row, stress.
+   D2's flight, FLEE_MODE and FLEE_FAILS read AVOID_TARGET only, so a SPACE_ACT entry is never a flight.
+B. Crowding (N38). Every 20 ticks, first due phased by id, for an animal a that is awake,
+   not downed, not in AVOID, FIGHT or HUNT, with no SPACE_ACT: walk the first shoo_entries (8) entries of NEAREST_LIVING_ENTITIES (vanilla sorts it by
+   distance, so a nearer crowder is never skipped). e is a crowder when: an Animal (no player, no Enemy), alive;
+   horizontal centre distance < ps(a); not sameHerd(a, e); not predator or prey either way (D438:
+   prey_preferences holds the other's clade and never_attacks does not, or avoids lists it); no D1 ThreatBook
+   row matches e (D1 parts G and M answer it); not the tie loser (header); e != shooCooldown.UUID while live.
+   sameHerd: same DinoGroup; a saved parent or young of a; or herdOf(e) == herdOf(a) != none (D20 part G, so a
+   young counts with its herd); or both groupless and of one species (D20's "both none").
+   Rival (N40): a's live Rival inside ps(a) is always a crowder (cooldown still applies); stepOnly = true
+   unless it also passes every test above. First crowder: SPACE_ACT = SHOO(e, STEP, now, stepOnly).
+   `Shoo` (AVOID, same entry and clearing rule as GiveWay), checked each tick:
+     e gone, or d = distance(a, e) >= ps(a): end.   STEP: walk to a + unit(a - e) x (ps(a) - d + w/2), graze speed 0.6.
+     STEP for shoo_step_ticks (40): stepOnly -> end; else WARN: stop, face e, play the species warning clip
+       once where the Art list marks it Done and warningCooldownUntil has passed (D1 table; then set the
+       cooldown), else face only. WARN is a display aimed at e: part A runs for e at its start.
+     WARN for shoo_warn_ticks (80): end.
+   End: shooCooldown = (e, now + shoo_cooldown_ticks). Never ATTACK_TARGET, D524, D1 row, stress, saved data.
+   A herd member in HERD_TRAVEL runs no stepOnly shoo (part E steers instead).
+C. Scraps (N39). In the F2.4 food search (dropped-items source) and D21's dropped-meat take, for a hungry animal
+   a (hunger in WANTS or lower): candidates = the first 8 dropped-food entries (diet ItemEntity or D21
+   FoodPieceEntity) in its item list, nearest first. L = the first 8 entries of a's NEAREST_LIVING_ENTITIES
+   that are larger (volume w x w x h above a's; h = D14 `BodyMass.heightBlocks` for a dinosaur, the box height
+   for a vanilla animal; w the box width), standing (not lying, asleep or downed), alive, no player.
+   blocked(p) = some L with horizontal distance(L, p) <= 1.75 + w_L/2 and vertical <= h_L + 1 (BL F2.4 arrival).
+   The first unblocked candidate is the target; all blocked -> the next source in the F2.4 order; none -> no
+   target this search (it waits; hunger drains as decided). While it walks to p: every 20 ticks and at the
+   take, blocked(p) -> drop the target and search again. No claim, nothing saved; feeders and plant claims
+   unchanged.
+D. Rival (N40). On a D524 result between two dinosaurs (win by retreat, or retreat), each adult side (growth >
+   0.75 at that moment) whose opponent is alive writes Rival = (opponent UUID, now + 24,000); a newer result
+   replaces it. A kill writes nothing. The memory is read only here; no sensor, target or fight rule reads it.
+E. Keeping the distance (N40), outside AVOID, FIGHT and HUNT, while Rival is live and r = level.getEntity(UUID)
+   is loaded in this level (one hash lookup per pick):
+   - picks skip a point within ps(a) of r: graze spot (FollowFormation.pickSpot), D19 bed candidates (a Bed
+     inside is not used tonight and is not a failed night), the D111 wait point, the D21 eat point, the idle
+     wander target, a leader's journey target; all skipped -> the pick runs again without this filter (D19 D);
+   - a feeding turn whose spot lies within ps(a) of r is passed: a keeps its queue place, the next waiter eats;
+   - part B's stepOnly shoo when r is inside ps(a);
+   - HERD_TRAVEL, r in a's group: HerdMoveControl adds r to its neighbour masks with radius ps(a) instead of
+     the hard minimum (one extra neighbour per evaluation).
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Give-way time | round(80 × (1 − d ÷ (2 × ps(warner)))) | ticks | 80 at the warner, 40 at the edge of its space, none at twice its space | 80: the mod's `challengeWindow = round(80 × heard strength)`, 80 = alarm half-life 400 ÷ 5 (Representation.java:342-347, MannerTuning.java:13, KnowTuning.java:15); distance term Nublar's own (the mod uses hearing strength; Nublar's displays are silent today) |
+| Step, warn | 40, 80 | ticks | Short and readable | N38; the mod's dwell 40 then 80 (Shoo.java:135-137) |
+| Step target, speed | out to ps + w/2, graze 0.6 | blocks, speed setting | Clears its own space | the mod backs to between its space and space + width at 0.4 (Shoo.java:84-87); target and speed Nublar's own (herd graze speed) |
+| End rule | distance ≥ ps | blocks | "Stops when the other leaves" | Nublar's own; the mod steps down below 0.66 of its tolerance (Shoo.java:139-141) |
+| Shoo cooldown, entries | 200, 8 | ticks per crowder, entries per check | No rocking; bounded scan | Nublar's own |
+| Scrap reach | 1.75 + w/2, vertical h + 1 | blocks | "Stands over" it | BL F2.4 arrival test; the mod weighs every body inside the eater's own space (Larder.java:183-195) |
+| Rival memory | 24,000 from the result | ticks | One in-game day | N40, D524 |
+
+**Data and config keys.** No species key (reads `personal_space_radius`). TOML, server; out-of-range values clamp:
+| Name | Type | Range | Default |
+| --- | --- | --- | --- |
+| `space.give_way_max_ticks`, `.give_way_reach_factor` | int, double | 0..200, 1..4 | 80, 2 |
+| `space.shoo_step_ticks`, `.shoo_warn_ticks`, `.shoo_cooldown_ticks` | int | 0..200, 0..200, 20..2,400 | 40, 80, 200 |
+| `space.shoo_entries` | int | 1..16 | 8 |
+The rival day (24,000) is decided, not a key.
+
+**Tests.** Each asserts the effect first, then the bound.
+- Unit `SpaceRules`: give-way at d 0, 8, 12, 16 with ps 8 → 80, 40, 20, 0; tie: ps 8 against 5 → only the 8 shoos; equal ps → larger volume; equal volume → lower UUID; sameHerd for one group, parent and young, a young whose herdOf is the group, two groupless Gallimimus (same), groupless against a member (crowder), two species (crowder); a T. rex and a Gallimimus → not crowding; blocked(p) at reach exactly → true, + 0.01 → false.
+- GameTest, N38: Triceratops A of herd G; Triceratops B of herd H, AI off, set at 7.9 blocks → A steps away (distance rises within 40 ticks), then at tick 40 faces B and plays `roar` once; the shoo ends at tick 120; no ATTACK_TARGET, D524 record or ThreatBook row, stress unchanged; no new shoo on B before tick 320, one after. B at 8.0 → no shoo. B with AI → B gives way and leaves 8 blocks; A's shoo ends on that check.
+- GameTest, exemptions: a G mate at 3 blocks, A's own calf, and a groupless Triceratops pair → no shoo; H's calf following its H mother inside 8 → shoo; a T. rex near a Gallimimus → flee rules only, no shoo; sleeping A → none; default of question 1: a Gallimimus of herd H holding the next feeder spot → A shoos it, and herd mates at the same feeder keep the F2.0 order test.
+- GameTest, N37: a Triceratops with a ThreatBook row plays part M at a pack-A raptor 6 blocks away → the raptor walks to ≥ 8 blocks and comes no closer until tick 50 (round(80 × 0.625)); the same raptor holding a hunt target → no give-way, the hunt runs; a Sorna-model raptor as warner (no Done clip, face only) → no give-way; a sleeping target → none; a cow → one move away. Contest (default of question 2): both animals keep apart for their ticks after the displays end. A reload during a give-way → no SPACE_ACT, no error.
+- GameTest, N39: hungry raptor, chickens at 4 and 10 blocks, an adult T. rex standing over the near one → it eats the far one; one chicken only → it does not come within the T. rex's reach for 600 ticks and its hunger falls as with no food; the T. rex walks off → it eats within 40 ticks; another raptor over the piece → eaten (not larger); the T. rex lying beside it → eaten; a FoodPieceEntity behaves the same; a Carnivore Feeder beside the T. rex → the queue runs as decided.
+- GameTest, N40: T. rex A and B of two groups fight until B retreats at T → both hold Rival until T + 24,000; through T + 23,999 no graze, rest or wait pick of either lies within 10 blocks of the other (all-8-inside case: picks anyway); B walked to 6 blocks of A while A grazes → A steps away, no warn; at T + 24,000 the memory is gone; roundtrip and a chunk unload keep it; no ATTACK_TARGET from it through the day; a juvenile (growth 0.7) in the fight writes none; a kill writes none. Rival in A's own group on a journey → after settling, ≥ 80 % of sampled ticks with the two ≥ 10 blocks apart.
+- GameTest, cost: 100 Gallimimus (herd G) and 20 Triceratops (herd H) in one pen, 2,400 ticks → shoos > 0 first; then ≤ 8 entries read per animal per 20 ticks, ≤ 1 SPACE_ACT per animal, scrap checks ≤ 8 × 8 per search, 0 new packets. Timing measured apart.
+
+**Cost.** Crowding: ≤ 8 list entries per animal per 20 ticks (100 animals: 40 entry tests per tick), no own query. Give-way: one event per aimed display, one path. Scraps: ≤ 8 candidates × 8 larger bodies per food search that has dropped food. Rival: one hash lookup per pick, one extra steering neighbour. No pair table: each animal holds ≤ 1 SPACE_ACT, 1 cooldown entry and 1 Rival (≈ 40 bytes saved). Nothing grows with the square of the herd.
+
+**Do not copy.**
+- The mod keeps a pressure and crowding value for every animal it knows (Representation.java:325-341, Knowledge.java:1195-1225): here one act, one cooldown and one rival per animal.
+- The mod lets a warn escalate to an attack (Shoo.java:108-117): here the shoo ends after the warn.
+- The mod lowers appetite for every looming body by a squared depth and trait weights (Larder.java:183-195, Arousal.java:30-33): here one clear test, the piece skipped while a larger body stands over it.
+
+**Art needed.** No new clip. The warn plays each species' warning clip where Done (D1 part M table: Tyrannosaurus, Triceratops, Brachiosaurus `roar`); the Velociraptor screech (Placeholder), Dilophosaurus `intimidate` (Needs conversion) and the Gallimimus (no warning clip, D218) face only, and the warn still counts as a display. Walking away uses the walk clip as decided per species.
+
+### D24. Fights and needs: breaking off, drowsiness, healing and the meal reserve
+Package: F2.6 (rule 1, the fight re-check), F2.4 (rules 2 to 4: sleep, regen, hunger). Each rule stands alone. Serves: D523 (its re-check and never-retreat cases), D524 (not written by a break-off), D389 (hunts keep it), D528, D529, D2 (`CORNERED`, `DEFENDING`), D5 effect 4, D16 (sleep debt), D105, D272, D109, D7, D12, D258 to D261, D15, D21, D525. Decided (lead, 2026-12-09):
+- N41: a fight that is not a hunt ends after 200 ticks with no hit landed and no ground gained; the never-retreat cases stay. Adds to D523 (retreat on health only). A break-off is not a D524 retreat.
+- N42: the drowsy roll rises up to 2 times with the stamina spent that day; never sleep outside the rest window. Changes the flat drowsy roll of F2.4 (BL F2.4 Sleep: 1/30 per second).
+- N43: no natural healing while hunger is urgent (below 25 %); healing does not cost hunger. Adds to D109.
+- N44: a meal fills a hidden reserve equal to the food's tier value; sprinting and fighting spend it before hunger drops; no new bar. Adds to the F2.4 hunger rule.
+How the rows fit (resolved in their wording): N41's clock does not run while a warning display or a D528 bluff plays, so a T. rex roar (7.5 s) and a bluff cannot end a fight before its first strike; D529 circling counts like any other movement. N42 multiplies D5's gene factor on the same roll; D16's debt is neither read nor written by it. N43 treats D7's wound mending as natural healing, so a wound clock pauses while hunger is urgent; D12's stand-up at 15 % is the collapse rule, not regen, and stays. N44: F2.4 hunger drains by time only (D258), so "sprinting and fighting spend it before hunger drops" means sprinting and strikes now cost hunger, the reserve paying first; the time drain never touches the reserve. Costs are measured from the mod.
+Still open: none.
+
+**In game.** A raptor that cannot reach a player on a ledge snaps at the air, then after 10 s turns away and goes about its day; it comes back only if the player hits it. A Brachiosaurus, a mother over her chick and a cornered animal fight on. A raptor pack that chased all day settles to sleep first when its night window comes, never earlier. A wounded raptor that is starving does not heal, and its leg wound stays until it is fed. A T. rex that has just eaten a whole cow can chase a goat across the paddock with no visible change to its hunger; the same chase on an empty stomach shows on the hunger readout.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `FightWatch` | opponent UUID, fromHunt boolean, bestGap double, lowestOppHealth float, lastProgress long | field on the fight behaviour, not saved (fights are not saved; a reload starts a new watch) |
+| `FIGHT_BROKEN_OFF` | opponent UUID | server memory, expiry 600 ticks |
+| `DaySpent`, `DaySpentWindow` | float stamina units ≥ 0; long, the start of the last settled window | saved (NBT `DaySpent`) |
+| `nextRegenAt` | long game time | field, not saved; on load = now + interval (no catch-up) |
+| `woundPaused[3]`, `woundRemain[3]` | boolean, long ticks | saved with D7's record |
+| `MealReserve` | float 0..hunger maximum, hunger units | saved (NBT `MealReserve`); not synced |
+Pure rules in `FightWatchRules`, `DrowsyRules`, `RegenGate`, `MealReserveRules`.
+
+**Update.**
+```
+1. Break-off (N41). FIGHT activity, on the D523 20-tick re-check (same phase). fromHunt = the attack target
+   came from this animal's hunt (D521 included): D389 governs, nothing here runs.
+   start: bestGap = gap (D389's gap measure), lowestOppHealth = opponent health, lastProgress = now.
+   each re-check: if a warning display or bluff track (D528) of this animal plays: lastProgress = now.
+     gap < bestGap - 1 -> bestGap = gap, lastProgress = now                  (ground gained)
+     opponent health < lowestOppHealth -> lowest = it, lastProgress = now    (a hit landed on it, as D389)
+     now - lastProgress >= 200 and not neverRetreat -> break off.
+   neverRetreat (D523, unchanged): Brachiosaurus; a parent that guards young or eggs; no flee path (D2
+     CORNERED present); a cornered adult Gallimimus (D2 DEFENDING).
+   break off: clear ATTACK_TARGET; FIGHT_BROKEN_OFF = opponent (600 ticks, D389's failed-target time); no
+     D524 record for either side, no AVOID_TARGET, no stress. While it lasts, no sensor, warning or defend
+     order makes this opponent its target; a hurt by the opponent starts a fight as decided.
+2. Drowsy (N42). F2.4 stamina update: a fall in stamina -> DaySpent += the fall (recovery never subtracts).
+   D16's window-end event for the animal's own window W (also on load, once): DaySpentWindow != W ->
+     DaySpent = 0, DaySpentWindow = W. So "that day" is the time since its last sleep window ended; a
+     cathemeral animal resets at each of its two windows.
+   REST drowsy roll, per second, only inside the animal's own sleep window and behind every decided sleep
+   gate (D272, D19 sleep gate, threat, hunger): chance = (1/30) x tuning.drowsyFactor (D5 effect 4) x
+     (1 + clamp(DaySpent / (spend_full_bars x stamina maximum), 0, 1)). The rouse roll (1/240) is unchanged.
+   A rest outside the window (tired, a herd pause) never rolls drowsy, whatever DaySpent is.
+3. Regen gate (N43). Natural regen step (species stats.health_regen_ticks_per_half_heart x the D109 factor):
+   hunger band URGENT or HARMFUL (below 0.25) -> no heal, nextRegenAt not advanced; on the first step at
+   or above 0.25, nextRegenAt = now + interval (no backlog). A heal never changes hunger or thirst.
+   D7 wounds: on entering URGENT, for each active slot woundRemain = woundEnd - now, woundPaused = true (the
+   effects stay); on leaving, woundEnd = now + woundRemain, woundPaused = false (an event in D7's handle()).
+   D12: regen while down follows this gate; standUp() still sets 15 %. Hand feeds (D6, the built tame heal)
+   are not natural healing and are unchanged.
+4. Meal reserve (N44).
+   fill: every eat-path call with value v (a bite: the item's tier value as F2.4 scales it; a scavenger
+     share; a D21 piece's value; an accepted hand feed; a swallow-whole meal; an idle graze):
+     MealReserve = min(hunger maximum, max(MealReserve, v)). A take (D21) or carrying fills nothing.
+   spend(c): r = min(MealReserve, c); MealReserve -= r; hunger -= (c - r), clamped at 0.
+   costs, only these: (a) sprint: each tick in the run gait (D525 gait rule: flee, a hunt's run phase, a
+     chase, a tame's follow sprint; a D15 swim sprint, swimFactor > 1): spend(horizontal distance moved this
+     tick x sprint_cost_per_block x hunger maximum); (b) fight: each strike at the attack track's hit tick
+     (bite, ram, whip, stomp, kick, spit launch; D7's strike factor does not change it):
+     spend(strike_cost x hunger maximum).
+   Not costs: walking, wading, calm swimming (D15), displays, healing, the time drain (D258, unchanged).
+   A species reload that lowers the hunger maximum clamps the reserve. Nothing reads the reserve but spend.
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| No-progress limit | 200 | ticks | 10 s of nothing ends a fight | N41; D389 |
+| Ground gained | gap below the best by more than 1 | blocks | Closing in counts | D389; the mod tests 0.75 over 30 evaluations (Engage.java:300-306, EngageTuning.java:13-14) |
+| Break-off memory | 600 | ticks | The fight does not restart at once | D389 failed-target time (`needs.failed_target_ticks`) |
+| Drowsy factor | 1 + min(1, spent ÷ (2 × stamina max)) | × | 1 rested; 2 after two full bars spent | N42 (cap 2); 2 bars Nublar's own. The mod adds (1 + 2 × current spent share) ÷ 1,200 debt per 20-tick refresh (Reservoirs.java:15-22), a different input |
+| Drowsy with gene | 1/30 × (0.75..1.25) × (1..2) | per second | 1/40 to 1/12 | D5 effect 4 × N42 |
+| Regen gate | hunger < 0.25 | share | Feed before it mends | N43; the mod scales regen by clamp((food − 10) ÷ 90) (Vitals.java:14-18) and charges 6 exhaustion per health (FaunaNeedsSystem.java:91-104), not taken |
+| Sprint cost | 0.00025 | × hunger max per block | 360 blocks of sprint = 9 % of the bar beyond the reserve | the mod: 0.1 exhaustion per sprinted block, 4 exhaustion per food point of 100 (FaunaNeedsSystem.java:63-70, 128-129) |
+| Strike cost | 0.00025 | × hunger max per strike | | the mod: 0.1 per attack (FaunaNeedsSystem.java:147-149) |
+| Reserve size | one meal's food value, at most the hunger max | hunger units | One meal buys one hard chase | N44 |
+
+**Data and config keys.** No species key. TOML, server; out-of-range values clamp:
+| Name | Type | Range | Default |
+| --- | --- | --- | --- |
+| `fight.break_off_ticks`, `.break_off_memory_ticks` | int | 20..2,400, 0..2,400 | 200, 600 |
+| `fight.break_off_gain_blocks` | double | 0.25..4 | 1.0 |
+| `sleep.drowsy_spend_full_bars` | double | 0.5..10 | 2 |
+| `needs.exertion.sprint_cost_per_block`, `.strike_cost` | double | 0..0.01 | 0.00025, 0.00025 |
+The ×2 drowsy cap, the 25 % regen line (`needs.band.hunger.urgent`) and the reserve rule are decided.
+
+**Tests.** Each asserts the effect first, then the bound.
+- Unit `FightWatchRules`: gap 1.01 below the best → progress, 1.0 → none; opponent health down → progress; a display tick moves lastProgress; 199 ticks → on, 200 → break off; each neverRetreat case → on.
+- GameTest, N41: a raptor fighting a player on a 3-block ledge → at tick 200 after the last progress ATTACK_TARGET clears, no D524 record for either, no AVOID; the player stays inside its space for 600 ticks → no new target; the player hits it at tick 100 of that → the fight restarts; after 600 → a warning may start again. A raptor hunting a Gallimimus on the ledge → D389 ends it once (one end, failed target ring), N41 adds nothing. A Brachiosaurus, a Triceratops with its baby within 8 and a CORNERED raptor against an unreachable opponent → still fighting at tick 600. A T. rex that roars (150 ticks), bluffs and roars again, then strikes at tick 360 → no break-off. Save and load mid-fight → the fight ends (memories not saved), no record, no error.
+- Unit `DrowsyRules`: spent 0, 1, 2, 3 bars → × 1, 1.5, 2, 2; gene +100 % and 2 bars → 1/12; −100 % and 0 → 1/40; window W settled twice resets once.
+- GameTest, N42 (seeded random): two raptors, one chased for 2 bars that day → in its window it falls asleep at or before the rested one in 20 of 20 seeded runs, mean earlier; outside its window a 2-bar raptor in a herd pause never sleeps; save and load keep DaySpent; after its window ends DaySpent is 0; an old save loads at 0.
+- Unit `RegenGate`: hunger 0.25 → heals, 0.2499 → not; leaving URGENT schedules now + interval.
+- GameTest, N43: a hurt raptor at hunger 0.24 for 2,400 ticks → health unchanged; fed to 0.5 → first heal one interval later, not a burst; hunger falls only by the drain while it heals. A leg wound with 1,000 ticks left, 3,000 ticks at hunger 0.2, then fed → the wound ends 1,000 ticks after feeding; save and load during the pause keep it. A downed raptor (D12 on) at hunger 0.2 → no regen, stands at 2,400 with 15 %.
+- Unit `MealReserveRules`: max rule; a smaller meal never lowers it; spend 3 from 2 → reserve 0, hunger −1; clamp at the hunger max.
+- GameTest, N44: a raptor eats a chicken (value v) → reserve v; it sprints 100 blocks → reserve v − 0.025 × max, hunger unchanged (beyond the time drain, measured with a control that does not run); sprint until the reserve is 0 → hunger then falls by 0.00025 × max per block; it walks 100 blocks → no change; a calm swim → none; a swim sprint → the land rate; 10 strikes → 0.0025 × max; a D21 piece eaten → reserve = piece value; save and load keep the reserve.
+- GameTest, cost: 100 Gallimimus for 2,400 ticks with 20 fleeing → ≤ 1 watch update per fighter per 20 ticks, one multiply per stamina update, one spend per sprinting tick; 0 new packets.
+
+**Cost.** Rule 1: a few compares per fighter per 20-tick re-check (D523 already runs it). Rule 2: one add per stamina update, one reset per window. Rule 3: one band compare per regen step. Rule 4: one max per meal, one spend per sprinting tick or strike. 100 animals: at most a few hundred float operations per tick, no scan, no packet. Nothing grows with the square of the herd.
+
+**Do not copy.**
+- The mod breaks off from a frustration value that only unanswered hits build (Engage.java:313-320): here a plain 200-tick test of hits and ground.
+- The mod's saturation is also spent by the time drain (FaunaNeedsSystem.java:77-84): here only sprinting and strikes draw on the reserve.
+- The mod charges hunger for every healed point and doubles healing in sleep (FaunaNeedsSystem.java:91-104, Vitals.java:14-18): healing here is free and only stops while hunger is urgent.
+
+**Art needed.** None. Breaking off uses the walk clip; sleep uses the clips as decided (D19 art rows).
+
+### D25. Herd rest and pen size
+Package: F2.5 part A (rest pull, reachable area), F2.4 (stress cause), F2.0 (hover line). Each rule stands alone. Serves: herd decision 28, D19 parts E to H (beds, reach, danger places, deadline), N10, D40 (the reachable-area fill), D2 (its `closed` flag), D6 (a new reason line), D20 (`herdOf`), D265 (stress step), D536 and D166 (unchanged). Decided (lead, 2026-12-09):
+- N45: an adult with no bed that is farther than 3 body widths from its nearest herd mate walks closer before it lies down. Changes herd decision 28 ("spread out and lie down where the herd stops").
+- N46: below a species minimum of reachable area the hover box says "Needs more room" and the animal gains one stress step per in-game day; no blame on players, no fence breaking. Changes the Beta rule that enclosure space is not a stress input (FS F2.0 "Not in Beta" and FS F2.4 "Stress inputs"; block comfort stays out). Merges M89b (recommended the daily stress step), B67b (recommended no pen distress) and G22c (recommended a reason line and no stress), which disagreed; the lead chose the line and the step.
+How the rows fit (resolved in their wording): "an adult with no bed" is an adult herd member (growth > 0.75) with no D19 `Bed` at its pick; an animal with a Bed keeps N10 unchanged. Its first pick, pulled by N45, becomes its Bed (D19 choices 2 and 4), so the herd keeps sleeping close on later nights. Three body widths is closer than D19's graze spacing between reserved spots for the small species (Gallimimus 3.6 against 4.2), so N45's points and the Bed candidate keep the resting hard minimum to other reserved spots instead (exact D19 change in the report). "One stress step" is one F2.4 step in which "cramped" is an active cause: +2 and no relief in that step.
+Still open:
+1. A short daytime pause (≤ 400 ticks), where tired members lie down in their travel slots (BL F2.5 journey pauses). (a) As written: N45 applies there too; a tired member farther than 3 widths from its nearest mate walks closer, then lies down. (b) Only where herd decision 28 applies (night, or a rest longer than 400 ticks); short-pause members keep their slots. Default (a). Recommendation (b): N45's Changes cell names herd decision 28, and a wedge's slots sit wider than 3 widths for small species.
+2. Species minimum of reachable area (new species value `behaviour.min_room_cells`), proposed, lead to confirm. Rule of thumb: a square of 4 × personal space per side. (a) One flat value per species, as below. (b) The value per adult, times the adults in the herd. Default and recommendation (a), the row as written.
+| Species | Personal space | Proposed minimum (cells = standable blocks of floor) |
+| --- | --- | --- |
+| Tyrannosaurus | 10 | 1,600 |
+| Brachiosaurus | 10 | 1,600 |
+| Triceratops | 8 | 1,024 |
+| Velociraptor | 6 | 576 |
+| Dilophosaurus | 6 | 576 |
+| Gallimimus | 5 | 400 |
+
+**In game.** On its first night in a new paddock a Gallimimus herd lies down in a loose cluster round its leader, each animal within a few steps of a mate, and returns to those beds each night; one that finds no spot near the herd lies where the bed rules put it. A raptor pack shut in a 20 × 20 barn shows "Needs more room" in the hover box to anyone who looks, and gets a little more stressed each day; give it a bigger pen and the line goes away at the next measure. Nobody is blamed and no fence is broken. A herd in open country never shows the line.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `DinoGroup.room` | cells int 0..6,000, closed boolean, measuredAt long, area version int | group field (the D40 result), not saved; refilled after a reload |
+| `soloRoom` | same record | field on a lone animal, not saved |
+| `NeedsRoom` | boolean | saved on the animal; read by D6 |
+| `nextRoomCheck`, `lastRoomStep` | long game time; `NEVER` when absent (old saves) | saved |
+Pure rules in `RestPullRules` and `RoomRules`. Nothing new is synced: D6 sends the line.
+
+**Update.**
+```
+A. Rest pull (N45). In D19 part F, after the choice, for an adult herd member a with no Bed at this pick,
+   during a herd rest spread (and in a short pause while question 1 stays at its default). Not for the leader's
+   first pick (no mate has a reserved spot yet; the first follower pulls to the leader's spot).
+   s = D19's chosen point (choice 5: where a stands). w = a's fit width.
+   m = the nearest reserved rest spot among the leader's spot and the spots in the 9 spot-grid cells round s
+     (the cells D19 already reads; never a herd-wide scan).
+   dist(s, m) <= 3w -> no change.
+   Else: r* = max(hardMinResting(w, w_m), 3w - 0.5); points p_k = m + r* x direction(bearing(m -> s) + k x 45°),
+   k = 0, +1, -1, +2, -2, +3, -3, 4. The first p_k that passes D19 reach() (BodyFit, the fenced herd's fill,
+   inside R round the leader's spot, not within range of a live danger place) and keeps the resting hard
+   minimum (w + w_o)/2 + 0.5 from every reserved spot in its 9 cells replaces s. None passes -> s stays.
+   Then D19 as decided: covered(p) is probed for the Bed rule, the spot is reserved, choices 2 and 4 make it
+   the Bed, and part G walks there with its deadline (at the deadline it lies where it stands, no pull).
+B. Room per animal (N46). member: room of its DinoGroup (the herd's D40 fill: cells reached, closed = ended
+   before the cap, D2). Young with herdOf(y) != none (D20 part G): that group's room. Lone animal (no group,
+   tames included): soloRoom, the same bounded fill from its feet for its own body (BodyFit), cap 6,000.
+   D2's far point may also request a soloRoom for a member standing outside its group's area (D2 reads it; that
+   member's NeedsRoom still comes from its group's room).
+   cramped(a) = room.closed AND room.cells < a's species min_room_cells. Not closed (cap reached: open world,
+   or a pen over 6,000 cells) -> not cramped. No result yet -> NeedsRoom unchanged.
+C. Measure. Daily check per animal at nextRoomCheck (every 24,000 ticks, first due phased by id; overdue on
+   load -> one check, never one per missed day): a member whose group room is older than 24,000 ticks or of an
+   old area version (D2: a fence change or a paddock change) asks for one herd fill (one request per group,
+   coalesced); a lone animal asks for its own. Fills run on the D40 runner: one fill at a time per level,
+   at most fill_cells_per_tick cells per tick, FIFO; a request whose owner died or unloaded is dropped.
+   On a herd fill result: one pass over the roster sets each member's NeedsRoom (a D6 input on change).
+   On a solo result: that animal's NeedsRoom.
+D. Stress (F2.4 step, 1,200 ticks, unchanged cadence). NeedsRoom and (lastRoomStep == NEVER or now -
+   lastRoomStep >= 24,000) -> "cramped" is an active cause this step: + needs.stress_per_cause, no relief this
+   step; lastRoomStep = now. So at most one step per in-game day, also when the flag flips on and off.
+E. Hover (D6). New reason NEEDS_ROOM, "Needs more room", shown to every player in hover range while NeedsRoom;
+   priority 8, below WEAK (7, D28) and ORDER_PAUSED/ROAMING (6); KNOWS_YOU becomes 9. Full D6 order: 0
+   COLLAPSED, 1 WARNING_YOU, 2 REFUSED_*, 3 NEEDS_YOU, 4 TRUST_STALLED, 5 AFRAID_OF_YOU, 6 ORDER_PAUSED and
+   ROAMING, 7 WEAK, 8 NEEDS_ROOM, 9 KNOWS_YOU. Held by condition (expiry MAX).
+F. Never: a player row, trust, fear or blame; a fence attack or break (D536 and F29 unchanged); a flee.
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Pull distance | 3 × fit width | blocks, centre to centre | Gallimimus 3.6, Triceratops ≈ 7.5 | N45; the mod pulls a bedless sleeper to 1.25 to 2.75 × max(1, width) of its pack centre by guardedness (RestHandoff.java:29-37, CrowdingTuning.java:7), not taken |
+| Pull point radius, tries | max(resting minimum, 3w − 0.5); 8 | blocks; points | Inside the line, never on a mate | Nublar's own; resting gap 0.5 (herd decisions 4 and 24) |
+| Fill cap, slice | 6,000; 1,024 per tick | cells | Bounded measure | D40; slice: the mod's 1,024 expansions per step (PocketQueue.java:55); the mod caps at 16,384 (PocketQueue.java:70), not taken |
+| Check | once per 24,000 | ticks | One measure and at most one step a day | N46 |
+| Stress | one step: +2, no relief that step | points | A small daily nudge; the line is the main sign | N46; `needs.stress_per_cause` |
+| Species minimum | table above | cells | | proposed (question 2) |
+
+**Data and config keys.** Species JSON `behaviour.min_room_cells`: int 0..6,000, default 0 (no minimum); above `D40`'s fill cap fails the file (D436: the built-in file is used, the log names the key); the six Beta files set the table values. TOML, server: `room.fill_cells_per_tick` int 64..8,192, default 1,024, clamp. The 3-width pull and the one-day check are decided, not keys.
+
+**Tests.** Each asserts the effect first, then the bound.
+- Unit `RestPullRules`: dist 3w → no pull, 3w + 0.01 → pull; Gallimimus (w 1.2) r* = 3.1; the first passing point is k = 0, then +45°, −45°; a point inside the resting minimum of another reserved spot fails; no reserved spot near and no leader spot → no pull.
+- GameTest, N45: Gallimimus herd of 6, no Beds, night, injected D19 candidates all ≥ 8 blocks from any reserved spot → each follower lies within 3.6 blocks of a mate and ≥ the resting minimum from every lying body; each spot is its Bed; save and load; next night each lies on its Bed (choice 1 or 3) with no pull. A member that has a Bed 10 blocks from the herd → lies on its Bed, no pull. A pull point inside 6 blocks of a danger place → skipped, the next point taken; all 8 blocked by walls → lies at D19's choice. A juvenile at growth 0.6 and a groupless adult → no pull. A pick at window end − 4,000 of an 8,000-tick window → lies at once (D19 deadline), no pull walk. Default of question 1: a tired member in a 200-tick daytime pause 4.2 blocks from its nearest mate walks to within 3.6, then lies down.
+- GameTest, D19 change: two Beds 2 blocks apart (above the resting minimum, below graze spacing) → both used the next night, no failed night.
+- Unit `RoomRules`: closed 575 cells against 576 → cramped; 576 → not; not closed at 6,000 → not; no result → unchanged; the step rule at lastRoomStep + 23,999 → no cause, + 24,000 → cause.
+- GameTest, N46: a Velociraptor pack of 3 in a closed pen of 575 cells → after the first check NeedsRoom; every player within 24 blocks sees "Needs more room"; over 24,000 ticks exactly one cramped step (stress +2 and no relief in that step, against a control pack in a 576-cell pen with none); the fence moved out to 900 cells → the area version changes, one refill, the line goes to NONE; no fence block damaged over 72,000 ticks; no player row, trust or fear changes. A lone raptor in the same pen → its own fill, same result. A herd in open country → the fill reaches the cap, no line. Flag flipped off and on in one day → still one step. Save and load keep NeedsRoom, nextRoomCheck and lastRoomStep; unloaded for 3 days → one check and at most one step on load. A tame on stay in a 10 × 10 shed → the line (the row includes tames).
+- GameTest, cost: 100 Gallimimus in one herd and 20 lone animals, 48,000 ticks → fills: ≤ 1 per herd per day plus one per area version change, ≤ 1 per lone animal per day; cells per tick ≤ 1,024; one roster pass per herd fill; N45 grid reads ≤ 9 cells + 8 points per member per night; 0 new packets besides D6 lines.
+
+**Cost.** N45: per member once per night, ≤ 9 grid cells and ≤ 8 points, each the D19 reach test; members' picks stay phased over ≤ 20 ticks. N46: per animal one compare per day and one per stress step; fills ≤ 6,000 cells each, at most one per herd and one per lone animal per day (100 lone animals: 600,000 cells a day, 25 cells per tick on average, ≤ 1,024 in any tick); one roster pass per herd fill. Saved: about 20 bytes per animal. Nothing grows with the square of the herd.
+
+**Do not copy.**
+- The mod pulls each bedless sleeper toward its pack centre (RestHandoff.java:29-37), which stacks a big herd on one point: here toward the nearest mate's spot, with the resting minimum kept.
+- The mod builds danger near a trapped animal's pocket centre and lets it break walls (FaunaMind.java:1444-1465): here a line and one daily step, and D536 alone decides fences.
+- The mod measures a pocket per animal up to 16,384 cells (PocketQueue.java:70): here one fill per herd, a solo fill only for a lone animal, once a day.
+
+**Art needed.** None. Lying down and sleep use the clips as decided (D19 art rows); the hover line is text.
+
+### D26. Keeper feeding and trust: feed heal, thrown food, need cue, defender
+Package: F2.6 (feeding, trust), F2.0 (hover provider, ambient call), F2.4 (dropped-food eat path). Serves or changes: D286, P6, D163 (gate kept), D495 (unchanged), D6 parts A and D, D1 parts B and D, D12 (downed meal), D18 part A, D21 part A, D109 and N43. Decided (lead, 2026-12-09):
+- N47: a hand-fed meal heals a wounded tame by up to half its food value, once per 2,400 ticks; the rest goes to hunger (M70a option 2). Replaces the built full heal with no wait; adds to the D6 feed rule (part A).
+- N48: the player who threw or dropped food gets half the hand value, 5 (favourite 7.5, treat 10), when the animal eats it, under the same wait and hunger gate. Adds to D286 and P6 (hand only) (part B).
+- N49: when a trusted keeper comes back within 16 blocks, an animal with an urgent need faces them once, calls, and shows its reason line until the need is met or 1,200 ticks pass. No extra trust. Adds to D6 (hover only) (part C).
+- N51: a keeper who hits an attacker of a tame animal gains +5 trust once per attack; never for hitting its prey. Adds to D286, D495 (part D).
+Rows against approved designs, resolved here: (1) D12 and D6 step 0 let the owner feed a downed tame "for hunger only"; a downed tame is a wounded tame, so N47's heal applies to that meal too (still no trust, no familiarity); the collapse still ends at `downUntil`. (2) D21's dropped-meat piece kept no thrower; it now keeps one (part B). (3) "Trusted keeper" (N49) is read as the owner or a player on the D1 keeper line (known ≥ 60, fear < 10); "comes back" as after ≥ 1,200 ticks outside 16 blocks, the value in the question the lead answered (M93b). Design D24 (N43) does not exist yet: this design assumes only N43's row (no natural healing at hunger below 25 %; the meal heal is not natural healing).
+Still open: none.
+
+**Built today.** `Dinosaur.mobInteract` (Dinosaur.java:1878-1885): any player who holds a diet item heals a wounded tame at once by the item's vanilla `FOOD` nutrition, takes one item, adds no hunger, has no cooldown, no hunger gate and no trust; a diet item with no `FOOD` component (wheat) throws (TODO at 1883). This branch is removed: every held food on a dinosaur goes through the D6 resolver, and the heal happens only in its step 6.
+
+**In game.** A keeper hand-feeds cooked beef to a tame raptor with 5 hearts missing: it gains 5 health and a little hunger, and the next meal within 2 minutes is refused. A keeper throws raw chicken over the fence to a nervous wild raptor; when it eats it, that keeper gains 7.5 trust. A keeper back from a long trip finds a hungry Gallimimus: it turns, gives its call, and the box reads "Hungry: needs food" until it eats. A keeper who hits a zombie that is biting their friend's tame raptor gains 5 trust with it.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| item thrower | vanilla `ItemEntity.thrower` (`EntityReference`), saved by vanilla as `Thrower` | vanilla, on the item entity |
+| `FoodPiece.thrower` | UUID or none; set only for origin DROPPED | inside D21 `CarriedFood` or `FoodPieceEntity`, saved |
+| `needCue` per player | UUID → (need code HUNGER / THIRST / STAMINA / ALONE, until long); ≤ 8, a ninth evicts the oldest | server memory on the animal, not saved |
+| `lastCueCall` | long game time, `NEVER` | field, not saved |
+| `DefenceLog` | ≤ 4 attacks: (D1 key, ≤ 8 attacker UUIDs, lastHurt long, ≤ 4 credited keeper UUIDs); a fifth evicts the oldest lastHurt | saved on the tame (NBT `DefenceLog`) |
+| `DefenceIndex` per level | attacker UUID → tame entity ids with an open attack | server, not saved; rebuilt from loaded tames' logs; entries removed on close, tame unload or removal |
+Nothing new is synced: lines go through D6's payload, the call through the existing pose state. Pure rules sit in `MealRules` (heal split, credit) and `DefenceRules` (episode, match).
+
+**Update.**
+```
+A. Meal heal (N47). D6 part A step 6 (ACCEPTED), before the eat path; also the D6 step 0 downed-owner meal.
+   v = this species' diet value of the item (> 0, G21a). If the animal is tame and health < max:
+     spent = min(heal_share × v, (max - health) / hp_per_point); heal(spent × hp_per_point)
+   else spent = 0. The eat path adds v - spent to hunger. One item; the 2,400-tick animal-wide cooldown starts
+   as decided. A wild animal and a thrown meal (part B) never heal. D7 wound ends are not touched. N43: this
+   is a meal, not natural healing, so it heals at any hunger the D6 gate admits.
+B. Thrown food (N48). Thrower: vanilla sets `thrower` when a player drops an item from the hand or the
+   inventory screen (LivingEntity.createItemStackToDrop with thrownFromHand; ServerPlayer.drop). It is saved
+   with the item for its whole life (6,000 ticks, ItemEntity LIFETIME) and kept by `restoreFrom`. Death drops,
+   block and mob drops, dispensers (no setThrower) and items that enter a feeder have no thrower.
+   At an F2.4 bite on a dropped ItemEntity by animal x (one bite takes one item), before the bite:
+     p = item.getOwner(); credit only if p is a Player in x's level now (a thrower who logged out or left the
+     level gets nothing), and every D6 gate holds for x at that tick: hunger <= 0.75 (feed_max_hunger), the
+     animal-wide feed cooldown not running, diet value > 0, not downed. Then the bite runs as decided, and:
+     cooldown starts; D1 thrownMeal(p, class) -> awardTrust(p, feed_trust × thrown_share × class factor)
+     (D1 part B: care lock N24 and stress < 20 apply). No fear relief, no familiarity, no heal.
+   A gate that fails: the bite still runs (F2.4 eats dropped food as decided), no credit, no cooldown start.
+   D21: a take from a dropped meat item saves p's UUID in the piece when p resolves then; when the piece is
+   eaten (by the carrier, a young at a hand-over or any animal eating the FoodPieceEntity), the eater x runs
+   the same gate and credit, with p resolved by UUID in x's level. A feeder portion keeps D495 only.
+   Merging: vanilla merges stacks whatever their throwers; the merged entity keeps the larger stack's thrower.
+C. Need cue (N49). Inside D1 part A (every 20 ticks, phased), per player p within taming.near_radius (16),
+   before part A writes lastNearSample:
+     return = p is the owner or keeperLine(a, p) (D1 part G), and row(p) exists and now - lastNearSample >=
+       cue.away_ticks (1,200) (a never-sampled row counts as away).
+     need = the worst of hunger, thirst, stamina in URGENT or HARMFUL (F2.0 bands), or the "alone" cause with
+       stress in UNEASY or above (the plan's "urgent" company rule); none -> nothing.
+     On return with a need: needCue[p] = (need, now + cue.show_ticks). If a can act (awake, not downed, not in
+       AVOID, FIGHT or HUNT) and now - lastCueCall >= cue.call_gap: look(a, NEED_CUE, p, 40) (D18 part A, new
+       kind ranked above TOUCH) returns a LookResult; on STARTED: one turn intent toward p (F2.1 turn rule, no
+       spin); one call through the F2.0 ambient call act (its clip where Done, its contact sound where Done, its
+       call game event, the herd stagger; the ambient scheduler restarts from now); lastCueCall = now. TARGET_GONE:
+       no call. Else (a cannot act, or BUSY) the face-and-call waits for the first pass inside the line's life
+       where a can act and the look is STARTED. A second keeper inside call_gap gets the line only.
+   End: the cued need leaves URGENT/HARMFUL (or stress leaves UNEASY for ALONE), now >= until, p leaves 24
+   blocks (D6 range exit), or a reload (not saved). Nothing writes trust, fear or familiarity.
+   D6: new line NEEDS_YOU, to p only, priority between REFUSED_* and TRUST_STALLED; text by need code:
+   "Hungry: needs food", "Thirsty: needs water", "Worn out: needs rest", "Lonely: needs its own kind";
+   expiry = until; a need band change and a needCue write are D6 part D inputs.
+D. Defender credit (N51). Attack (from D1's harm records): a hurt of tame animal t (owner set) with health lost
+   > 0 by an attacker e that D1 records: a player (part D, key = its UUID) or an animal or hostile mob (part J,
+   key = its F2.5 group id, else its type; direct or projectile owner). t's prey is never an attacker: its HUNT
+   target now, or one it hunted in the last attack_gap ticks (P9 lets a cornered Gallimimus kick its hunter).
+   Episode for key k: open from the first hurt; each hurt by k adds e's UUID (≤ 8) and sets
+   lastHurt; closed when now - lastHurt >= attack_gap (200). DefenceIndex holds each listed attacker UUID.
+   Hook: every hurt event of a LivingEntity x with health lost > 0 by player K (direct or projectile owner;
+   each loader's after-damage event, checked against the loader at build time), on the game thread:
+     for each tame t in DefenceIndex[x.uuid] (same level): episode open, x listed in it, x != K, x not owned
+     by K (a tame or other ownable entity) and not leashed to K, K not credited in it -> add K; D1
+     awardTrust(K, defend_trust). One credit per (episode, keeper); a hit before e's first hurt on t finds no
+     episode. Farming a staged attacker: each credit needs a real hurt of t with health lost and a new
+     episode after 200 ticks of no hurt; the attacker cannot be the keeper's own animal; a staged player costs
+     its own row 20 trust and a care lock per hit (P1a, N24); and the gain stops at the trust cap (D1 part B),
+     where the owner of a tame already sits until decay.
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Heal share, health per food point | 0.5, 1 | of the diet value, health per point | Cooked beef (10) heals at most 5 health | `Vitals.MEAL_HEAL_SHARE` 0.5, `HP_PER_NUTRITION` 1, `nutritionSpentHealing` (Vitals.java:8-9, 20-31; FaunaNeedsSystem.java:167-190, the rest × 5 into food at line 186) |
+| Thrown share | 0.5 | × hand trust × class | 5, 7.5, 10 | N48; the mod's `Delivery.DROPPED` 0.5 (Delivery.java:5) |
+| Thrown credit life | the item's life, 6,000 | ticks | | vanilla `ItemEntity` LIFETIME; the mod keeps the thrower UUID with each sensed item (WorldSense.java:535) |
+| Away time, line life, call gap | 1,200, 1,200, 200 | ticks | One cue per return | away: M93b; life: N49; gap Nublar's own |
+| Defend trust, attack gap | 5, 200 | trust, ticks | One pack bite = one attack | N51; gap Nublar's own (the mod pays DEFEND when a keeper hurts a seen enemy of the animal, Knowledge.java:469-478) |
+
+**Data and config keys.** No species key. TOML, server; clamp:
+| Name | Type | Range | Default |
+| --- | --- | --- | --- |
+| `taming.feed_heal_share`, `.feed_heal_hp_per_point` | double | 0..1, 0..4 | 0.5, 1 |
+| `taming.thrown_share` | double | 0..1 | 0.5 |
+| `taming.defend_trust`, `.defend_attack_gap_ticks` | int | 0..20, 20..1,200 | 5, 200 |
+| `cue.away_ticks`, `.show_ticks`, `.call_gap_ticks` | int | 200..24,000, 200..6,000, 20..1,200 | 1,200, 1,200, 200 |
+
+**Tests.** Each asserts the change first, then the bound.
+- Unit `MealRules`: v 10, missing 10 → heal 5, hunger + 5; missing 2 → heal 2, hunger + 8; full → heal 0, hunger + 10; wild → heal 0; share 0 → no heal.
+- GameTest N47: tame raptor (max 35) at 30 health, hunger 0.5, cooked beef by hand → health 35, hunger + 5 points, one item; a second feed at T + 2,399 → TOO_RECENT, health unchanged; at T + 2,400 → accepted and heals. Wheat on a tame Triceratops → no exception, D6 outcome. A non-owner's feed of a wounded tame heals too (D6 lets any player feed). D12 switch on: the owner feeds the downed raptor → it heals, trust and familiarity unchanged, it stands at `downUntil`, not earlier.
+- GameTest N48: player P drops cooked chicken (treat) by a raptor at hunger 0.5 → when the bite runs, P +10; raw chicken → +7.5; beef → +5; a second thrown item within 2,400 ticks → eaten, +0; a hand feed after a thrown credit inside 2,400 → TOO_RECENT. Gate edges (fixture forces the bite): hunger 0.75 → credit, 0.76 → none; care lock (P hit it at T − 99) → 0, at T − 100 → credit; stress 20 → 0.
+- GameTest N48, no thrower: a dispenser's beef, P's death drop, a broken block's drop → eaten, trust unchanged; P logs out before the bite → 0; save and reload with the item on the ground → the credit still goes to P. P (3 beef) and Q (5 beef) drop on one spot and merge → Q is credited.
+- GameTest N48, D21: a raptor mother takes P's dropped chicken and hands it to her chick → P gains 7.5 on the chick's row once; P offline at the hand-over → 0.
+- GameTest N49: owner away at 30 blocks for 1,200 ticks returns to 15 with a Dilophosaurus at hunger 0.2 → LOOK_TARGET the owner within 40 ticks, one `call` clip, the owner reads "Hungry: needs food" with expiry + 1,200; away 1,199 → nothing; returns to 17 → nothing, to 16 → cue. Fed to WANTS → NONE in that tick; unfed → NONE at + 1,200. A keeper on the line also cued; a stranger with trust 30 → nothing. D1 trust, fear, familiarity equal those of a matched animal with no cue. A T. rex (call Needs export) → faces, no clip, line shown. Two keepers 50 ticks apart → one call, two lines. Asleep at the return → no call until it wakes, the line shown; drinking at the return (look BUSY) → the line shown, no call and lastCueCall unchanged, one call at the first pass after it stops drinking; reload → line gone, no second cue.
+- GameTest N51: a zombie bites player A's tame raptor; keeper K hits the zombie at 199 ticks after its last bite → K + 5; a second K hit → 0; a K hit at 200 after the last bite → 0; a K hit before the first bite → 0. A raptor pack of 3 bites: K hits two members → + 5 once. The tame hunts a Gallimimus that kicks it (P9): K hits the Gallimimus → 0. K's wolf bites the tame, K hits the wolf → 0. Player B hits the tame, K hits B → K + 5, B − 20 (P1a). Stress 25 → 0 and the D6 stall line. Reload mid-episode → a second K hit still 0. Owner at the trust cap → no change.
+- GameTest, cost: 100 tame raptors, 5 keepers, 30 zombies attacking for 2,400 ticks → credits only from listed attackers; index lookups ≤ 1 per player hurt event; ≤ 4 episodes per tame; need-cue checks ride D1 part A (no new scan); 0 new packet types. Timing measured apart.
+
+**Cost.** Part A: arithmetic in an existing event. Part B: one `getOwner()` and the D6 gates per dropped-item bite (one per 60 ticks per eater). Part C: per player already listed by D1 part A, one compare and one band read per 20 ticks; at most one call per animal per 200 ticks. Part D: one hash lookup per hurt event caused by a player; per open attack ≤ 8 + 4 UUIDs; 100 tames hold ≤ 400 episodes. Nothing grows with the square of the herd. Network: D6 payloads on change only.
+
+**Do not copy.**
+- The mod lets the heal take its share of any eaten item, by any route (FaunaNeedsSystem.java:167-190): here only a hand meal of a tame, inside the D6 wait.
+- The mod pays a dropped meal later at half share with no wait of its own (Delivery.java:5, M97): here the animal-wide 2,400-tick wait and the hunger gate hold.
+- The mod pays DEFEND and HUNT_TOGETHER, so hurting the animal's prey also pays (Knowledge.java:476-478): here prey never pays.
+
+**Art needed.** None. The call uses each model's Done call clip: Velociraptor Nublar `roar` (the pack call), Dilophosaurus `call`, Brachiosaurus `call`, Gallimimus `calling`. T. rex (Needs export), Triceratops (Needs conversion) and Velociraptor Sorna (Needs export) face only. No call sound is Done (all Ready to import), so the cue is silent until one is.
+
+### D27. Owner tools: sleep point, order wheel, call-off and whistle
+Package: F2.6 (handling), F2.4 (sleep), F2.0 (tame-command step). Serves or changes: D496, D108, D19 parts E to G, D20 part C, D11 (inputs unchanged), D18 part E, D22 (input unchanged), D12, D524 (unchanged). Decided (lead, 2026-12-09):
+- N53: an owner can set a sleeping place for a tame: it walks there at sleep time, uses it as its bed while it can reach it, and roams by day. Adds to N10 (D19), D496 (part A).
+- N54: a plain use still cycles the order; a held use opens a five-slot order wheel. One new GUI art item. Adds to D496 (part B).
+- N55: one owner-only call-off clears the attack target of every owned animal within 16 blocks; it starts no attack. Adds to D496 (part C).
+- N56: a whistle bound to one owned animal; within 32 blocks the animal walks over on a normal path; never a teleport, never storage; the whistle item is new art. Adds to D496 (part D). On arrival the animal follows its owner, as in the question the lead answered (G33b).
+Rows against approved rules, resolved here: (1) D108 pins a tame on "stay" (and at a go-there destination) day and night, so the sleep point is used under follow, defend and roam free, and kept unused while it stays; "roams by day" cannot hold on stay. (2) D20 part C puts a juvenile beside its companion first; an owner's sleep point comes first, and the companion may come beside it (D20 part C's own rule). (3) D496 follow teleports beyond 18 blocks; a whistle walk and a bed walk suspend that teleport (part A, part D).
+Still open:
+- Q1 (N53 with N7): does a roaming tame leave its herd's rest spread at night to sleep at its owner's sleep point? Options: (a) yes, it walks there and stays a herd member; (b) only when the point lies inside the herd's rest radius R. Recommendation (a): the owner set the place on purpose, and clearing it gives herd sleep back. Until answered: (a), the row as written.
+- Q2 (N55): does the call-off also stop a parent that defends its young, nest or egg (D498, "young provoke always", adults joining a juvenile's fight)? Options: (a) no; (b) yes. Recommendation (a): a parent's defence is not an attack the owner ordered, and the row names attack targets of owned animals generally. Until answered: (a).
+- Q3 (N56): does a whistle wake a sleeping tame? Options: (a) yes, it wakes (a lost sleep window, D105) and walks over; (b) no, it comes when it wakes (D6 "Follow paused until it wakes"). Recommendation (a), the row as written. Until answered: (a).
+- Q4 (N56): the whistle recipe. Options: (a) shapeless, 1 iron ingot + 1 string; (b) 1 bone + 1 iron nugget. Recommendation (a): cheap at the first tame. Until answered: (a), and the creative tab.
+
+**Inputs on an owned dinosaur.** Every row is a server step behind the D11 filter (server resolves sender and reach; one per player per animal per tick).
+| Input (owner) | Effect | From |
+| --- | --- | --- |
+| Use, empty main hand, released before 10 ticks | order cycle | D496 |
+| Use held 10 ticks, empty main hand, not sneaking | order wheel | N54 |
+| Use, empty main hand, downed (D12), an item in the off hand | no hold-back, no cycle or wheel: the off-hand message reaches D6 step 0 (the downed feed) | D11 part A, D18 part E |
+| Sneak-use, empty main hand | give or release | D11 |
+| Use with any item in `#minecraft:beds` / sneak-use with one | set / clear sleep point | N53 |
+| Use with the Animal Marker / sneak-use with it | mark / remove | D22 |
+| Use with the Keeper Whistle | bind | N56 |
+| Key "Call off attacks" (default V; vanilla 26.2 binds no V) | call-off | N55 |
+A non-owner's empty hand stays the D18 touch; food stays D6.
+
+**In game.** A keeper leads a tame Triceratops into the barn, uses a bed on it, and from then on it walks to that barn spot each evening and spends the day grazing. Holding right-click on a tame raptor for half a second opens a ring of five orders. Two tame raptors chase a pig; the keeper presses V and both let go. A keeper blows the whistle bound to "Rex" from the paddock gate: Rex walks round the pond to the keeper and follows; if Rex is behind a fence, the keeper reads "Rex can't reach you".
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `SleepPoint` | (dimension id, pos packed long) or none | saved on the animal; not synced |
+| hold count | (entity id, ticks held) | client only, not saved |
+| `calledOff` | ≤ 4 (entity UUID, until long), oldest out | server field on the animal, not saved |
+| `lastCallOff` per player | long | server map, removed on logout |
+| `bound_animal` | data component on the whistle stack: (animal UUID, name text) | the item; no animal data |
+| `WhistleCall` | (caller UUID, deadline long) or none | server field on the animal, not saved: a reload ends the call, order unchanged |
+
+**Update.**
+```
+A. Sleep point (N53). Set: owner, bed item, not sneaking, animal not downed: SleepPoint = (its dimension, its
+   block) (it stands there, so the body fits); the bed is not used up; action bar "{animal} will sleep here".
+   Sneak: clear, "{animal} picks its own bed again". Cleared also by a D11 GIVE or RELEASE and a bond break.
+   Rest (D19 part E timing, once per sleep window or long rest; not for a tame on stay or at a go-there
+   destination: D108 keeps it there, the point is kept). New choice 0, before D19 choice 1:
+     the point is in this dimension, within sleep_point.max_walk of the animal, and passes D19 reach(c)
+     except the follower's R and graze-spacing tests (Q1 default (a)); the danger-place test holds (no sleep
+     within range of a live place); a straight-line failure gets the Bed's one path search.
+     Pass -> tonight's spot, reserved as its rest spot (in a group); D19's Bed is neither used, written nor
+     counted that night. Fail -> D19 choices 1 to 5 as decided; the point is kept, no failed night is counted.
+   Walk: D19 part G (graze speed 0.6, deadline). A follower or defender stops following at REST entry, so the
+   D496 follow teleport does not pull it back; it follows again on waking (FOLLOW pauses while it sleeps).
+   A juvenile with a companion tries the point first; D20 part C's companion then comes beside it.
+B. Order wheel (N54). Client: use key pressed with the crosshair on a dinosaur whose synced owner is the local
+   player, main hand empty, not sneaking, not riding, and not (the synced downed flag (D12) on and an item in the
+   off hand): the loader's client use-key hook holds back the vanilla interaction (checked against the loader at
+   build time). Each client tick while the key is held on that
+   animal: count + 1. Released before hold_ticks -> send OrderInputPayload(entityId, CYCLE). Count reaches
+   hold_ticks -> open OrderWheelScreen; no packet. Crosshair leaves first -> nothing is sent.
+   Screen (not a pause screen): five slots, follow, stay, defend, go there, roam free, the current one
+   marked; a click sends OrderInputPayload(entityId, PICK, orderId) and closes; Esc, the animal removed,
+   farther than 8 blocks, or a synced owner change closes it with no packet.
+   Server, both kinds: sender is the owner now, main hand empty, the animal alive in the sender's level and
+   inside vanilla interaction reach + wheel_reach_margin (2), not more than one order input per player per tick;
+   orderId one of five explicit ids (never ordinal()). CYCLE: the D496 cycle step exactly as a vanilla use
+   (D11 part C switches give and release while a transfer is armed). PICK: refused while a transfer is armed;
+   else the same step set to that order (D11 part F enter and leave rules; GO_THERE as the cycle sets it, the
+   F2.6 block-target input sets its destination); the current order -> no change. D18 part E's owner touch
+   look runs when the step accepts. A vanilla owner interaction that arrives anyway is a CYCLE.
+C. Call-off (N55). Client key -> CallOffPayload(). Server: sender alive, not spectator, now - lastCallOff >=
+   10 else ignored. Query Dinosaur entities in the sender's box ± 16, keep owner == sender and box-centre
+   distance <= 16. For each d: clear ATTACK_TARGET, the defend target and the owner's stored last attacker or
+   victim that defend mode copies; end a hunt or fight through its normal stop, with no D524 result for d and
+   no failed-target entry; add (that entity, now + hold_ticks) to calledOff. While held, no sensor or
+   behaviour gives d that entity as a target unless it hurts d, d's owner or d's young again (a new hurt
+   clears the entry). Not cleared (Q2 default): D498 nest and egg defence, young provoke, adults joining a
+   juvenile's fight. No target is set. Action bar "Called off {n}" or "Nothing to call off".
+D. Whistle (N56). Item, stack size 1. Use on an owned tame: unbound -> bind (UUID, name); bound to it ->
+   "Already bound to {name}"; bound to another -> refused, "Bound to {name}: sneak-use in the air to unbind";
+   not the owner -> "Not your animal". Sneak-use in the air: unbind. Use in the air, bound: call.
+   Call (server): a = level.getEntity(uuid) in the caller's level (loaded only: no chunk loading, no storage).
+   None, or box-centre distance > call_range (32) -> "{name} is too far to hear". Not the caller's -> binding
+   cleared, "Not your animal any more". Downed -> "Not while it is down". Else WhistleCall = (caller, now +
+   call_max_ticks); vanilla item cooldown cooldown_ticks. Asleep -> it wakes (Q3 default).
+   `AnswerWhistle`, in the tame-command step: path to the caller through the need-walk budget at D496 follow
+   speeds (N59's no-sprint rule applies); re-path when the caller moved > 2 blocks, at most once per 20 ticks;
+   a budget refusal waits, never fails. AVOID, FIGHT and HUNT pause the walk. The follow teleport does not run
+   while a call is live. Arrival (box gap <= follow stop distance 2) -> command FOLLOW (D11 part F leaves a
+   roaming group), "{name} is here". NO_PATH, or PARTIAL ending > 3 blocks from the caller -> "{name} can't
+   reach you". Caller > call_range + 8, in another level or offline, the deadline, downed, a transfer ->
+   the call ends. Every end except arrival leaves the order as it was.
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Hold to open the wheel | 10 | client ticks | A click still cycles | the mod: staff hold ≥ 10 ticks (RattlestaffItem.java:99-103); BoD cycles on sneak-use (CommandWheelInputHandler.java:36-59), not taken (D11 owns sneak-use) |
+| Wheel reach margin | 2 | blocks beyond vanilla reach | A step back keeps the pick valid | Nublar's own |
+| Sleep point walk limit | 48 | blocks | A far point is skipped that night | Nublar's own (path node limit) |
+| Call-off range, repeat, hold | 16, 10, 1,200 | blocks, ticks, ticks | A target stays dropped until it strikes again | range N55; rest Nublar's own |
+| Whistle range, cooldown, walk limit | 32, 100, 600 | blocks, ticks, ticks | | range N56; cooldown DragonWhistleItem.java:152; limit Nublar's own |
+
+**Data and config keys.** No species key. TOML, server unless stated; clamp:
+| Name | Type | Range | Default |
+| --- | --- | --- | --- |
+| `sleep_point.max_walk` | double | 8..96 | 48 |
+| `orders.wheel_hold_ticks` (client) | int | 5..40 | 10 |
+| `orders.wheel_reach_margin` | double | 0..4 | 2 |
+| `call_off.range`, `.repeat_ticks`, `.hold_ticks` | double, int, int | 4..32, 1..100, 0..6,000 | 16, 10, 1,200 |
+| `whistle.call_range`, `.cooldown_ticks`, `.call_max_ticks` | double, int, int | 8..64, 0..1,200, 100..2,400 | 32, 100, 600 |
+
+**Tests.** Each asserts the effect first, then the bound.
+- GameTest N53: the owner uses a red bed on a following tame Triceratops in a covered barn spot, walks it 20 blocks away → at the sleep window it walks to the point and lies within 1 block; its D19 Bed unchanged; next morning it follows; save and reload → the point kept, the next night the same. The barn walled off → it sleeps by D19's pick, the point kept, no failed night; the wall removed → back at the point. Point 49 blocks away → skipped; 47 → used. A live danger place on the point → skipped, used after it expires. On stay: sleeps on its stay spot, the point kept. Sneak-use with a bed → cleared. A non-owner's bed use → nothing. A GIVE → cleared. A juvenile with a companion → lies at the point and the companion lies beside it.
+- GameTest N53 roaming (Q1 default): a roaming tame Gallimimus with a point 30 blocks outside its herd's rest radius → sleeps at the point, still a member next morning.
+- Client GameTest N54 (hidden desktop): a click of 9 ticks on an owned raptor → one CYCLE (follow → stay); a hold of 10 → the wheel opens, no order change; pick roam free → ROAM_FREE, one payload; Esc → no payload; the crosshair leaves at tick 5 → nothing. Sneak-click → D11 arms, no wheel. Off-hand food → the D6 feed. D12 switch on, the owned raptor downed, food in the off hand, a hold of 10 → no wheel, no payload, the D6 step 0 feed. Until the wheel art is Done, the five slots are vanilla buttons with narration.
+- GameTest N54 server: PICK from a non-owner, for an animal in another level, from 3 blocks beyond reach + 2, an unknown order id, or two in one tick → refused, order unchanged; PICK with a transfer armed → refused; PICK of the current order → no change; PICK stay from roam free → out of its group in that tick (D11).
+- GameTest N55: two tame raptors attacking a pig and one defending against a zombie, 10 blocks from the owner; V → all three lose their targets in that tick and no new target appears for 1,200 ticks while the pig and zombie stay passive; the zombie hits a raptor → it fights again. A tame at 17 blocks → unchanged; at 16 → cleared. Another player's tame → unchanged. A parent guarding its nest from a player → still attacks (Q2 default). Two presses 5 ticks apart → the second ignored. No ATTACK_TARGET set by the call-off on any animal; no D524 record.
+- GameTest N56: bind to Rex, call at 30 blocks → Rex paths (no position jump > 2 blocks per tick at any tick), arrives, command FOLLOW; at 33 blocks → "too far", no walk; behind a closed fence → "can't reach you", order unchanged, no teleport; caller walks to 45 blocks mid-walk → call ends, order unchanged; a second call at + 99 ticks → blocked by the cooldown, at + 100 → works; a whistle bound to another animal used on Rex → refused; after a GIVE the old owner's call → binding cleared; Rex unloaded → "too far"; Rex asleep → wakes and walks (Q3 default); reload mid-walk → no call, order unchanged.
+- GameTest, cost: 100 tame raptors owned by one player within 16 blocks, call-off pressed every tick for 100 ticks → 10 queries, each ≤ 100 checks; 0 targets set. Timing measured apart.
+
+**Cost.** Sleep point: one extra candidate per rest pick, inside D19's budget. Wheel: client-side count; ≤ 1 payload per click or pick. Call-off: one entity box query per press, at most every 10 ticks per player, linear in the owned animals found. Whistle: one level lookup per call; one walker per call with ≤ 1 path request per 20 ticks in the need-walk budget. No synced data added.
+
+**Do not copy.**
+- BoD forces a chunk to find the bound dragon and can store it (DragonWhistleItem.java:72, 105, 113-138, 221): here the whistle reads only a loaded animal and holds only its UUID and name.
+- BoD calls only under open sky in the Overworld (DragonWhistleItem.java:174-179): here a walk path decides.
+- BoD cycles stances with sneak-use (CommandWheelInputHandler.java:36-59): here sneak-use stays D11's.
+
+**Art needed.** (1) Order wheel GUI: a ring with five order slots and icons (one GUI art item); until Done the wheel draws five vanilla buttons with text. (2) Keeper Whistle item sprite, 16 × 16; the item ships when it is Done, GameTests use a test texture. (3) A whistle sound; until Done the whistle is silent. No clip: the walks use each model's Done walk clip.
+
+### D28. Play, fetch, after a collapse, and lead length
+Package: F2.5 (keeper tag), F2.7 (fetch), F2.6 (after a collapse, lead), F2.1 (gait limit). Serves or changes: D107, I7, D20 parts D and E, D21 part A (mouth slot), D108, D12, D7, D92, D525 (gait limit), D6, P8c (unchanged). Decided (lead, 2026-12-09):
+- N57, trial: a tame juvenile invites its owner to the chase game once per in-game day; 2 to 4 catches or 240 ticks; no trust. Adds to D107 (part A). "240 ticks" is read as 240 ticks with no catch, as in the question the lead answered (G23b) and in the measured game (Play.java:261-272).
+- N58, keeper game: a tame with the Item carrying gene (F2.7) brings back an item its owner dropped, within 16 blocks, one at a time, with the walk clips. Adds to the F2.7 gene (part B).
+- N59: a tame that stands up from a P18 collapse cannot sprint for one in-game day or until full health; the hover box shows it. Adds to P18, D12 (part C).
+- N60: the distance at which a lead snaps is a species value, start vanilla's 12 blocks for all, tuned for Brachiosaurus and Tyrannosaurus. Changes vanilla's fixed 12 (part D).
+Rows against approved rules, resolved here: (1) D108 keeps a tame on stay (or at a go-there destination) on its spot; it may play and fetch and walks back after, as D108 lets it do for food and water. (2) D21 and fetch share the one mouth: one carried thing at a time.
+Still open:
+- Q1 (N59): may a weak tame still sprint to flee, as D525's stamina limit allows ("except while it flees")? Options: (a) no sprint at all, the row as written; (b) the flee exception too. Recommendation (a): the cost of a rescue stays visible, and the D12 cooldown already makes a second killing hit a real death. Until answered: (a).
+- Q2 (N60): proposed, lead to confirm: Tyrannosaurus 16 blocks, Brachiosaurus 20. Vanilla measures box centre to box centre (`Leashable.leashDistanceTo`); their boxes are 4.0 and 12.43 blocks high (species `base_height_blocks`), so a player at a Brachiosaurus's feet is already about 5 blocks from its centre, and both bodies are several blocks long. Until answered: 12 for all.
+
+**In game.** A keeper's tame raptor chick runs up once a day, darts off twice and waits: the keeper chases and touches it, then it chases the keeper back; after a few catches, or 12 s with no catch, it stops. A keeper with a llama-gene Triceratops drops a stick: it walks over, picks it up in its mouth and drops it at the keeper's feet. A raptor that stood up after a collapse walks and trots but cannot sprint until the next day or until it heals fully; its box reads "Weak after its collapse: can't run". A lead on a Brachiosaurus snaps at its own species distance.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `keeperTagAt` | long game time of the last invitation, `NEVER` | saved on the juvenile (NBT `KeeperTagAt`) |
+| keeper game | (phase INVITE / CHASED / CHASER, catches, target 2..4, startAt, lastCatchAt, armed, origin pos) | fields on `KeeperTagGame`, not saved: a reload ends the game, the day stamp stays |
+| `FetchCarry` | (ItemStack with its components, owner UUID, deadline long) or none | saved on the animal (NBT `FetchCarry`) |
+| `fetchSkip` | ≤ 4 (item entity UUID, until long), oldest out | field, not saved |
+| `CARRIED_ITEM` | D21's synced display stack: count 1, no components, built new | synced entity data, on take and end only |
+| `weakUntil` | long game time; 0 = none | saved (NBT `WeakUntil`) |
+| `lead_snap_distance` | species value, blocks | species data; carried in `SpeciesProjection` (species sync) |
+
+**Update.**
+```
+A. Keeper tag (N57). `InviteKeeperTag`, IDLE, checked every 100 ticks, first due phased by id. Start, all true:
+   tame, growth <= 0.5 (the juvenile band of D20); the F2.0 Play act's content condition; awake, not downed, no
+   activity above IDLE running, no D107 Play act running; the active model has a Done run clip; now -
+   keeperTagAt >= 24,000 (or NEVER); the owner online in this level, not spectator or riding, within
+   invite_radius with sees(juvenile, owner) (D10). Then keeperTagAt = now (saved: once per day, played or not);
+   target = 2 + random(0..2); owner's action bar "{name} wants to play: catch it!"; origin = here, or the stay
+   spot on stay or go-there.
+   INVITE: face the owner (LOOK_TARGET by this behaviour; D18 part A writers leave it); twice: run hop_dist
+     away from the owner, stop 20 ticks facing it. Then CHASED, armed.
+   CHASED: keep a box gap >= part_gap from the owner, inside play_radius of origin, at run speed.
+     armed and owner box gap <= catch_gap -> catch.
+   CHASER: wait swap_pause ticks, then path to the owner (<= 1 request per 10 ticks, need-walk budget), run.
+     armed and box gap <= catch_gap -> catch.
+   armed becomes true when the box gap reaches part_gap (I7: the pair parts before the next catch counts).
+   catch: catches + 1; lastCatchAt = now; armed = false; swap CHASED <-> CHASER (I7 turns).
+   End: catches == target; now - max(startAt, lastCatchAt) >= 240; owner farther than give_up, offline or in
+   another level; any higher activity, the sleep window, stress >= 20 or the content condition false; any
+   hurt; downed; an order change or transfer. Then on stay or go-there: walk back to its spot (D108).
+   Nothing writes trust, familiarity, fear or stress (D1 presence runs as always). Contact deals no damage.
+   D20: besideMode is off while it runs; the Companion link stays; the companion's Play act does not start
+   with it until it ends. Clip: the model's run only; the Velociraptor pounce stays a young-with-young and
+   hunt clip (D107, D521), never aimed at a player.
+B. Fetch (N58). `FetchForOwner`, IDLE, every 20 ticks phased by id, while: tame with the Item carrying gene
+   (BehaviourGenes quirk), owner online in this level within fetch_radius, awake, not downed, no activity above
+   IDLE, D21 CarriedFood none and FetchCarry none. Candidate items within fetch_radius of the animal (from
+   F2.4's dropped-item sensor list where it covers the item, else one ItemEntity box query): alive, not empty,
+   on the ground, vanilla thrower (getOwner()) == the owner, not in this animal's diet, not in fetchSkip.
+   Nearest first. Never picked: another player's drop; death, block and mob drops and dispenser output (no
+   thrower); its own food (F2.4 and D26 part B handle it); an item it brought back (dropped with no thrower);
+   a D21 FoodPieceEntity (not an item).
+   Walk at walk speed (the model's Done walk clip) through the need-walk budget, re-path <= 1 per 20 ticks.
+   Take, at a box gap <= take_gap: one game-thread step: item alive and not empty -> stack = copy; item
+     discard; FetchCarry = (stack, owner, now + trip_max_ticks); CARRIED_ITEM = display. Item gone -> end.
+   Deliver: path to the owner; at box gap <= hand_over_gap: new ItemEntity(stack) at the owner's feet, no
+     thrower, pickup delay 0; addFreshEntity true -> clear FetchCarry and CARRIED_ITEM; false -> keep, retry
+     next tick. The owner picks it up by the vanilla touch. Then the next item, one at a time.
+   Path failure to the item -> fetchSkip(item, now + 1,200). Path failure to the owner, owner gone or beyond
+   give_up, the deadline, AVOID, FIGHT or HUNT start, downed, a GIVE, RELEASE or bond break, a dimension change
+   (before it leaves): drop(a) = the same spawn at its own feet, no thrower; in the death step once, before
+   loot. Unload: saved with the animal, resumed on load with the saved deadline; a load never drops.
+   The F2.7 carrying inventory is never touched. D21 take refuses while FetchCarry is set, and fetch while
+   CarriedFood is set; each transition checks that its field still holds that stack, so a second callback in
+   one tick finds none. Stay or go-there: it walks back to its spot after (D108).
+C. After a collapse (N59). D12 standUp(): weakUntil = now + weak_ticks (one field: a later stand-up sets it
+   anew, never adds). The D12 CORE need step (every 20 ticks, phased) and every heal: now >= weakUntil or
+   health >= max -> weakUntil = 0. While weakUntil > 0: the F2.1 gait limit treats it as D525 treats an animal
+   below a third of stamina (no sprint), with no flee exception (Q1 default). D7's leg-wound slow and D92's
+   limp below 30 % health apply as decided; it stands at 15 % health, so it also limps until 30 %.
+   D6: new line WEAK, every player, priority between ROAMING and KNOWS_YOU, "Weak after its collapse: can't
+   run", expiry weakUntil; a weakUntil write is a D6 part D input. With the D12 switch off nothing sets it.
+D. Lead length (N60). Dinosaur overrides Leashable.leashSnapDistance() (26.2 default 12.0) with the species'
+   lead_snap_distance. Vanilla reads it in tickLeash (beyond it: LEAD_BREAK sound, leashTooFarBehaviour drops
+   the lead and one lead item) and in canHaveALeashAttachedTo (the farthest a lead can be tied on). Distance is
+   box centre to box centre. leashElasticDistance (6) and the P8c herd drag are unchanged. Same value at every
+   age (the hatchling option was not chosen).
+```
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Catches, no-catch end | 2 to 4, 240 | catches, ticks | A short game | N57; the mod: 2 + up to 2 by temper (CourtshipTuning.java:59-60, Courtship.java:728-735), wait 240 (Play.java:270) |
+| Invite hops, pause | 2 × hop_dist 3, 20 | blocks, ticks | Reads as "catch me" | the mod: two hops of one tag distance, 20-tick look (Play.java:279-306); distance Nublar's own |
+| Catch gap, part gap, swap pause | 0.5, 4, 20 | blocks, blocks, ticks | A touch; part before the next | I7; the mod arms at 3.75 × its tag reach (Play.java:187, 205), not taken: a catch here is a touch |
+| Invite radius, play radius, give-up | 8, 12, 16 | blocks | | Nublar's own |
+| Fetch radius, take gap, hand-over gap, trip limit | 16, 0.5, 1.5, 1,200 | blocks, ticks | | radius N58; rest Nublar's own (hand-over as D21) |
+| Weak time | 24,000 | ticks | One in-game day | N59 |
+| Lead snap | 12 for all | blocks, centre to centre | | vanilla `Leashable.leashSnapDistance` 12.0; the mod snaps at 6 (LeadComponent.java:8, 19) |
+
+**Data and config keys.** Species JSON `behaviour.lead_snap_distance`: number, optional, 4..32, default 12; outside the range the file fails (D436: built-in file used, the log names file and key). TOML, server; clamp:
+| Name | Type | Range | Default |
+| --- | --- | --- | --- |
+| `keeper_tag.invite_radius`, `.play_radius`, `.give_up` | double | 4..16, 6..24, 8..32 | 8, 12, 16 |
+| `keeper_tag.hop_distance`, `.catch_gap`, `.part_gap` | double | 1..6, 0..1.5, 2..8 | 3, 0.5, 4 |
+| `keeper_tag.no_catch_ticks`, `.swap_pause_ticks` | int | 100..600, 0..60 | 240, 20 |
+| `fetch.radius`, `.take_gap`, `.hand_over_gap` | double | 4..24, 0.25..1.5, 0.5..3 | 16, 0.5, 1.5 |
+| `fetch.trip_max_ticks` | int | 200..6,000 | 1,200 |
+| `taming.collapse_weak_ticks` | int | 0..72,000 | 24,000 |
+The once-per-day gap (24,000) and the 2-to-4 catch range are decided values, not keys.
+
+**Tests.** Each asserts the effect first, then the bound.
+- Unit `KeeperTagRules`: target draws 2, 3 and 4 only; armed false after a catch, true at part_gap; ends at catches == target and at 240 ticks with no catch, not at 239.
+- GameTest N57: a tame Velociraptor chick (Nublar model) at stress 0 with its owner at 6 blocks in view → invitation, two hops, CHASED; the test player's box moved to touch it → catch 1, roles swap; a touch before they part 4 blocks → not counted; parted, then touched by the chick → catch 2; with target 2 → ends. No catch for 240 ticks → ends; 239 → still running. A second invitation at + 23,999 → none; at + 24,000 → one; save and reload in between keeps the stamp; a reload mid-game ends it. D1 rows equal those of a control chick. Owner at 9 blocks → no invite. A Sorna-model chick and a Gallimimus chick (run not Done) → no invite. A chick on stay plays round its spot and walks back. A hit by the owner ends the game and costs trust (P1a).
+- GameTest N58: a tame Triceratops with the gene; the owner drops a stick 10 blocks away → it walks, takes it (the stick entity gone, FetchCarry set, one CARRIED_ITEM write), drops it at the owner's feet (FetchCarry cleared, one ItemEntity with no thrower); the owner picks it up. Item at 17 blocks → ignored; 16 → fetched. Another player's stick, a dispenser's stick, wheat it eats → never taken. Two sticks → one at a time. The returned stick is not fetched again. Killed while carrying → exactly one stick dropped; frightened (AVOID) → dropped once; save, unload, reload mid-trip → still carried, delivered once; a hopper under the stick in the take tick → no duplicate (one of the two gets it). A raptor mother with CarriedFood → no fetch; while fetching → no D21 take. An animal without the gene → nothing.
+- GameTest N59 (D12 switch on): a raptor stands up at tick S → cannot sprint at S + 23,999 (chase speed capped as D525's tired limit); at S + 24,000 → sprints; healed to full at S + 100 → sprints from the next step; the hover line shows to every player with expiry S + 24,000 and goes at full health; a frightened weak raptor does not sprint (Q1 default); a leg wound still slows it by 30 %; reload at S + 1,000 → still weak until S + 24,000. Switch off → never weak.
+- GameTest N60: a raptor on a lead, holder at a centre distance of 11.9 → held; 12.1 → snaps once, one lead item, LEAD_BREAK. A test species file with 16 → 15.9 held, 16.1 snaps; a lead tied on at 15 works with 16 and is refused with 12. A file with 3 or 40 → fails, the built-in value used. A leashed herd leader still drags its herd (P8c).
+- GameTest, cost: 100 tame juveniles with the gene and 5 owners for 2,400 ticks → ≤ 1 invitation check per juvenile per 100 ticks and ≤ 1 fetch check per animal per 20 ticks, ≤ 1 path request per walker per 10 or 20 ticks inside the budget, ≤ 2 CARRIED_ITEM writes per fetched item; 0 new packet types. Timing measured apart.
+
+**Cost.** Keeper tag: one check per tame juvenile per 100 ticks; a game is one pair, distance checks per tick and ≤ 1 path per 10 ticks. Fetch: per eligible tame (gene and owner near) one candidate pass per 20 ticks; walkers are only those animals. Weak: one compare per need step. Lead: one species read per leash tick (vanilla already ticks it). Network: 2 entity-data writes per fetched item; D6 payloads on change; species sync grows by one number per species.
+
+**Do not copy.**
+- The mod's tag ring arms at 3.75 × a reach of half widths + 3.75 blocks (Play.java:187, 322-324), so a "catch" is several blocks apart: here a touch.
+- The mod snaps every lead at 6 blocks (LeadComponent.java:19): here vanilla's 12 stays the start.
+- The mod rolls up to three stacked impairments and lengthens them per collapse (IncapacitationComponent.java:25-26, 104-105, 131-158): here one no-sprint state that never stacks.
+
+**Art needed.** None new. Keeper tag uses the Done run clips: T. rex `run`, Velociraptor Nublar `run`, Dilophosaurus `run`, Triceratops `Sprint `, Brachiosaurus `run`; the Velociraptor Sorna (`run` Needs export) and Gallimimus (`run` Needs conversion) do not invite until Done. Fetch walks with the Done `move.walk` (T. rex, Velociraptor Nublar, Dilophosaurus, Triceratops, Brachiosaurus); the Sorna `walk` (Needs export) and Gallimimus `move.walk` (Needs conversion) fetch with the movement as it plays today. The carried item draws only where D21's D500 mouth points exist.
+
+### D29. Dilophosaurus spit: holding fire, water, and spit on a hunt
+Package: F2.6 (BL "Dilophosaurus spit", "Threat display", "Flee or stand"), F2.5 part B (the hunt approach of D4), F2.3 (splash draw). Serves or changes: the F2.6 spit lines (BL:5628-5635), D499, D505, D528, D4 (its Dilophosaurus row), D13 rule 1 (unchanged, read only), D7 (head-wound factor, unchanged).
+Decided (lead, 2026-12-09):
+- N62: a Dilophosaurus holds its spit when its owner or a herd mate is in the line of fire: the clip ends with no blob and the 40-tick wait starts. Adds to the F2.6 spit.
+- N63: a spit blob that hits water ends there, at the surface, with a splash. Adds to D499 (the wash rule acts on a player in water; this rule acts on the blob in flight).
+- N64: a Dilophosaurus may open a hunt with a spit and then bite; it also spits at a player or a threat it warns or defends against. Settles "bite or spit" in D4's Dilophosaurus row (exact change in the final message).
+- Pulls against F2.6 "The projectile ignores the shooter's species except the target" (BL:5632): herd mates are Dilophosaurus, so the blob already passes through them; N62 still holds the spit for them (no blob, wait starts), because the row says so. The owner is a player and is not on the ignore list: a blob released before the owner stepped in could still hit them. Resolved inside N62: the blob also passes through its shooter's owner (added to the BL:5632 ignore list). This is the only addition; it serves N62's intent and starts nothing new.
+Still open:
+- Q1. What does a spit hit do to an animal (prey or a threat)? The plan sets 4 damage, 600 ticks of blindness, a short nausea and Poison for "a hit" (BL:5631), but its switches and the D13 immunity are player rules (D499 "Status effects on the player"), and in vanilla 26.2 Blindness and Nausea change nothing for a mob: Blindness is read only by the camera and `Player.isMobilityRestricted` (`Camera.java:136`, `Player.java:1963`), and Nublar's sight score (P22, D10) has no effect term. Options: (a) damage and Poison only (Poison by the poison gene, FS F2.0 "its bite, and the Dilophosaurus spit, poisons"); (b) as (a), plus the hit animal's D10 sight score is 0 for 600 ticks (it still hears and still gets herd alarms); (c) as (a), plus its sight range is halved for 600 ticks. Recommendation: (b), bounded to 600 ticks with no repeat until it ends, so the spit opening a hunt has a visible point. Until answered: (a). A hit animal gets 4 damage × the D7 head factor and Poison by the poison gene, and no blindness or nausea.
+
+**In game.** A tamed Dilophosaurus facing an intruder does not spit while its keeper walks between them: it plays its spit clip with no blob and spits again when the way is clear. A herd mate in the way stops it too. A spit that falls short over a pond ends in a splash on the water; a player in water is safe from spit. On a hunt the Dilophosaurus stops once, spits at its prey from up to 10 blocks, then runs in and bites. Against a player who stays after its frill display, or an animal that attacks it, it spits from range and bites up close.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `spitReadyAt` | long game time: release or hold tick + 40 | saved on the animal (NBT `SpitReadyAt`); read on load, never counted down |
+| `spitOpenerUsed` | boolean, one per hunt | field on the hunt behaviour, cleared at hunt start (D4 step 1); not saved (a reload ends the hunt) |
+| blob `ownerUuid` | UUID or none: the shooter's owner at release | field on the projectile, saved with it (vanilla projectile save) |
+| spit clip phase | as F2.6 (one track, no animation packet per tick) | not saved: a reload before tick 7 fires nothing and sets no wait |
+Nothing new is synced. The splash is one server particle send per water end (vanilla `ServerLevel.sendParticles`).
+
+**Update.**
+```
+A. Hold fire (N62). Server event at tick 7 of `spit` (D505), before the projectile exists.
+   path = predictPath(launch point, aim point): the projectile's own step function (F2.6: 1.5 blocks/tick,
+          aim raised by 0.2 × horizontal distance, its gravity and drag), stepped until it passes the target's
+          distance or 10 steps; ≤ 10 segments.
+   box  = bounds of path grown by hold_margin + the largest herd-mate half width (≤ 3 blocks).
+   one entity query over box, kept when: the entity is the shooter's owner (tamed; UUID compare), or a member
+          of the shooter's DinoGroup (group id compare, roaming tames of N7 included); the target never counts.
+   hold = any kept entity's box grown by hold_margin meets any path segment (AABB.clip per segment).
+   hold  -> no projectile; the clip plays to its end; spitReadyAt = now + 40. Counts as a spit for the hunt
+            opener (C) and for D528's "the real attack follows".
+   clear -> release as F2.6; spitReadyAt = now + 40; blob.ownerUuid = shooter's owner or none.
+B. Blob flight (N63). Projectile tick, server and client alike (the same step on both sides):
+   step = old -> new position. hitE = nearest entity hit on step (F2.6 rule: skips the shooter's species except
+          the target, and now also ownerUuid). hitW = level.clip(step, COLLIDER, ClipContext.Fluid.WATER).
+   Born in water (fluid at the launch point is water): it ends at once at the launch point.
+   The nearer of hitE, hitW (block hits as F2.6) wins. hitW nearer -> end at hitW's point: no damage, no effect;
+          server: splash at that point (one sendParticles); discard.
+   A player whose head is above water is hit before the surface and gets the hit; the D499 wash check then
+          washes them, and D13 rule 1 sets immunity to 2 × the time blind (early end). A submerged player is
+          never reached.
+C. Spit choice (N64). FIGHT and HUNT, the 20-tick attack step of F2.6, phased by id.
+   legal = target ≤ 10 blocks, 20 ticks of sight in a row (BL:5628), now ≥ spitReadyAt.
+   HUNT (prey, a mob or an animal): before the hunter first reaches attack_reach, the first step on which legal
+          holds and !spitOpenerUsed: stop, face, play `spit`; spitOpenerUsed = true (also when A holds). Then the
+          D4 approach goes on (run into attack_reach) and ends in the bite. A pack member, the pair chaser and a
+          lone hunter each have their own opener; members keep their slots until the call (D431, D4 step 7).
+          The opener is spent even if no blob left; no second spit in this hunt.
+   FIGHT against a player (after the intimidate display, D177, D505, D528) or a non-player threat it stands
+          against (F2.6 stand-or-retreat, a warned remembered attacker of D1 once the fight rules start a fight):
+          in attack_reach -> bite; else legal -> spit; else approach as F2.6. A blind target still gets a bite
+          (BL:5633). The 40-tick wait is the only limit (N61).
+```
+- A spit uses vanilla damage type `minecraft:spit` (the llama spit's type; F2.6 names none). It is not in the D30 shot group, so its wound mark is D485's "any other hit" (D30 part B).
+- A hold sends nothing extra: the clip was started by the F2.6 server trigger and plays out.
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| hold_margin | 0.5 | blocks around each protected body | A keeper half a block off the arc still holds the spit | Nublar's own (the recommendation put to the lead). FAUNA holds fire when a liked creature's centre lies within the attack's path radius + half its width of the eye-to-aim line (`Engage.java:153-170`, `toLine` 175-180) |
+| Predicted steps | ≤ 10 | segments of 1.5 blocks | Covers the 10-block range | F2.6 speed (D505) |
+| Wait after a hold | 40 | ticks | Same as after a release | N62, BL:5633 |
+| Opener per hunt | 1 | spit | One spit, then the bite | N64 |
+| Spit range, sight | 10, 20 | blocks, ticks in a row | unchanged | BL:5628 |
+
+**Data and config keys.** Server TOML: `ai.spit.hold_margin_blocks` (double 0..2, 0.5, clamp; 0 still holds for a body the path touches). No species key: the spit is the Dilophosaurus' own F2.6 attack.
+
+**Tests.**
+- Unit `SpitPathTest`: the predicted path for a target 10 blocks away at the same height ends within 0.5 blocks of the blob's real path (a test projectile stepped 10 ticks); the path box never exceeds 12 × 3 × 3 blocks.
+- GameTest, hold (N62): a tamed Dilophosaurus and a zombie target 8 blocks away; the owner stands with box 0.4 blocks off the predicted arc -> no projectile entity, the clip ends, spitReadyAt = tick 7 + 40; the owner moved to 0.6 blocks off -> one projectile. The same pair with a herd mate instead of the owner. A wild Dilophosaurus of another group in the same spot -> it spits (not a herd mate). Another player (not the owner) in the line -> it spits and that player is hit.
+- GameTest: the owner steps into the arc 2 ticks after the release -> the blob passes through the owner, no damage, no blindness, and hits the target behind.
+- GameTest, water (N63): target on the far side of a 4-block pond, the arc dipping into it -> the blob ends at the surface (end point y within 0.1 of the water top), no damage to anyone, one splash send, target's D13 state unchanged. Same scene with the pond drained -> the target is hit. A player swimming fully under water 6 blocks away -> never hit. A player standing chest-deep -> hit, then washed at the next wash check; the D13 window after it is 2 × the time blind. A Dilophosaurus with its mouth under water -> the blob ends at once, no hit, spitReadyAt set.
+- GameTest, hunt (N64): a Dilophosaurus hunting a sheep 14 blocks away in the open -> exactly one spit when ≤ 10 blocks with 20 ticks of sight, then it runs and bites; spit count for the hunt = 1. With spitReadyAt in the future until it reaches attack_reach -> no spit, it bites. With a herd mate on the arc at the legal moment -> a hold, no second try, then the bite.
+- GameTest, fight: a player who stays inside 6 blocks after the intimidate display is spat at (D505); a Velociraptor attacking the Dilophosaurus at 7 blocks is spat at, at 1 block bitten. Under Q1's default the hit Velociraptor loses 4 health, gets Poison, has no Blindness and no Nausea.
+- GameTest, reload: save at release + 10 ticks and load -> no spit before release + 40; at + 40 it may spit. Save at clip tick 3 -> after load no blob appears.
+- GameTest, cost: 20 Dilophosaurus in 7 groups of up to 3 spitting at 20 zombies for 1,200 ticks: entity queries = spit attempts, each box ≤ 12 × 3 × 3; one fluid clip per blob tick.
+
+**Cost.** Per spit attempt: one path of ≤ 10 steps, one entity query in a box of ≤ 12 × 3 × 3 blocks, a box-segment test per kept entity (only owner and mates are kept). Per blob tick: one extra fluid clip on top of F2.6's block and entity tests. Per hunt: one boolean. Nothing per idle animal; nothing grows with herd size (the query is spatial, never a roster walk).
+
+**Do not copy.**
+- FAUNA tests one straight eye-to-aim line (`Engage.java:165-168`): Nublar steps the blob's real arc, which rises up to about 0.5 blocks above the line at 10 blocks.
+- FAUNA ends a projectile only once it is already inside water (`ExtinguishEffect.java:19-23`, `isInWater`), up to one step under the surface: Nublar clips the step at the surface.
+- FAUNA holds fire for any creature its animal likes (`Engage.java:163`): Nublar holds for the owner and herd mates only (N62).
+
+**Art needed.** None new. The splash on water uses the F2.3 "Spit splash on hit" effect (Art list: Missing, agent-made, D504); until it is Done the server sends vanilla `minecraft:splash` particles at the end point, no new art. "Spit launch and spit hit" sounds are Missing: no spit sound plays until they are Done. The `spit` clip is Done (Art list, Dilophosaurus "Attack 2 (spit)").
+
+### D30. Body and wounds: berry bushes, wound kinds, variant size and movement
+Package: F2.1 (part A: sweet berry bush; part C: variant overrides with M0.B00's species codec), F2.3 with F2.1 part B (part B: wound kinds), F2.2 (variants). Serves or changes: vanilla hazard damage for every species (part A); D485's kind rule, D17 rule 3 (part B); F2.2 `look.variants` (cosmetic until now), D14's size ratio, D16's turn rate key (part C). Reads D7 (unchanged), D19 (unchanged).
+Decided (lead, 2026-12-09):
+- N65 (part A): no dinosaur of any species or age takes damage from sweet berry bushes. No fire or lava immunity. Changes "every species takes vanilla hazard damage". The lead's words: "all of them can ignore berry bushes".
+- N66 (part B): the kind of wound mark follows its cause in three groups a data pack can extend: a shot leaves a puncture or a stuck arrow, a strike a bite or scratch, a spike a scratch. Adds to D485 (its kind rule) and N36 (D17 rule 3).
+- N67 (part C): a skin variant may override size and movement values only, each checked; a broken override falls back to the species values. Changes F2.2 (variants were cosmetic).
+- Pull, N66 against D485: D485 gives a blunt attack (ram, tail, stomp, fist) a bruise, but the ram, tail, stomp and fist are strikes, and N66 says a strike leaves a bite or scratch. Resolved by the row as written (the default): inside the strike group a blunt attack leaves a scratch; Q1 asks whether to keep D485's bruise there. A fall is in no group and keeps D485's bruise on the lowest leg.
+Still open:
+- Q1. A blunt strike (Triceratops ram, tail whip, Brachiosaurus stomp, a player's fist or mace) is in the strike group. Does it leave a bruise, as D485 says, or a scratch, as N66 reads? Options: (a) a scratch, small for a weak hit; (b) D485's bruise, "bruises" for a strong hit; the strike group then names jaw and claw or blade attacks only. Recommendation: (b), because a ram that leaves a scratch reads wrong and the bruise tiles are already planned. Until answered: (a).
+
+#### A. Sweet berry bushes (N65)
+**In game.** A herd walks through a berry patch and nobody gets hurt, hatchlings included. The bush still slows them as it slows any animal. Cactus, fire and lava still hurt every dinosaur; the Heat Resistance gene still only reduces fire damage.
+```
+Dinosaur.isInvulnerableTo(ServerLevel level, DamageSource source):          // vanilla hook, LivingEntity.java:3985
+  return source.is(DamageTypes.SWEET_BERRY_BUSH) || super.isInvulnerableTo(level, source)
+```
+- Vanilla 26.2 (`SweetBerryBushBlock.entityInside`): every living entity but a fox or a bee is slowed by `makeStuckInBlock(0.8, 0.75, 0.8)`; a bush of age 1 to 3 deals 1 damage of type `minecraft:sweet_berry_bush` when the entity moved ≥ 0.003 blocks on x or z. The slowing stays: the row names damage only. `hurtServer` returns at the invulnerability check, so no hurt sound, no knockback, no D7 strain, no wound (part B), no D19 place, no D1 harm event. The path type stays vanilla's `DAMAGING` for bushes and cactus (`WalkNodeEvaluator.java:514`): the bush still slows, so routing round it stays right.
+- A hard-coded vanilla key, not a tag: a tag could let a pack add fire or lava, which the row rules out. Nothing saved, nothing synced.
+- Tests: GameTest, an adult Tyrannosaurus, a hatchling Gallimimus and an adult Brachiosaurus each walked through a row of age-3 bushes for 100 ticks: health unchanged, no hurt event, no wound record, no D19 place; a vanilla pig on the same path loses health (the test can fail). The Gallimimus' horizontal speed inside the bush is ≤ 0.8 × its speed on grass. Age-0 bush: no damage to the pig either (vanilla). Each dinosaur on cactus, in fire and in lava for 40 ticks loses health. Cost: one key compare per damage event.
+
+#### B. Wound kinds by cause (N66)
+**In game.** An arrow in a Triceratops flank stays there (D17); a trident or a Piercing arrow leaves a small round puncture. A raptor bite leaves tooth marks, a claw a scratch, a cactus a scratch. A fall still bruises the lowest leg.
+```
+Damage-type tags (data, extendable; "replace": false):
+  projectnublar:wound/shot   = minecraft:arrow, minecraft:trident, minecraft:mob_projectile
+  projectnublar:wound/spike  = minecraft:cactus, minecraft:sweet_berry_bush
+  projectnublar:wound/strike = minecraft:player_attack, minecraft:mob_attack, minecraft:mob_attack_no_aggro,
+                               minecraft:sting, minecraft:mace_smash, minecraft:spear
+WoundKinds.resolve(source, attack, hit) -> kind or NONE, at the F2.1 part damage event where D485 stores a wound:
+  in shot   -> D17 rule 3 takes the arrow (AbstractArrow, not a trident, pierce 0, arrow_max > 0, the animal not
+               dying after the hit) ? NONE
+               (the stuck arrow is the mark; no wound record) : PUNCTURE
+  in spike  -> SCRATCH
+  in strike -> the D485 attack kind: jaw -> BITE; claw or blade (sword, axe, spear) -> SCRATCH, SMALL_SCRATCH
+               for a weak hit; blunt (ram, tail, stomp, fist, mace) -> Q1 (default SCRATCH or SMALL_SCRATCH)
+  none      -> D485 unchanged: a fall -> BRUISE on the lowest leg; any other hit -> SMALL_SCRATCH
+  A type in two groups: shot, then spike, then strike (first match).
+```
+- Weak and strong: D485's one line, a hit taking 10 % or more of maximum health is strong; below it is weak.
+- Size, place, spread, count (8, oldest out), healing and the client draw stay D485's. PUNCTURE has D485's arrow size (0.15 block, "any other attacker or hit uses the arrow size"); a spike has no attacker, so its scratch uses the arrow size too. PUNCTURE heals like a bruise and leaves no scar: D485 scars only a bite or a scratch.
+- The record's kind byte gains PUNCTURE (D485 stores kind in the wound record; saved and sent as today, one small packet per new wound). A save written before PUNCTURE existed decodes as today (no new field).
+- The Dilophosaurus spit is `minecraft:spit` (D29), in no group: its mark is D485's small scratch.
+- A pack extends a group by a tag file with "replace": false; an id from another mod is written `{"id": ..., "required": false}`. A bad required id fails that tag only (vanilla `TagLoader` logs it); that group is then empty and its types fall through to the next rule, the other groups work.
+- Tests: Unit `WoundKindsTest` (tags injected): arrow with D17 able -> NONE; the same arrow killing the animal -> PUNCTURE; arrow with pierce 1 -> PUNCTURE; arrow with `arrow_max` 0 -> PUNCTURE; trident -> PUNCTURE; cactus -> SCRATCH; raptor jaw -> BITE; raptor claw at 9.9 % of max health -> SMALL_SCRATCH and at 10 % -> SCRATCH; Triceratops ram -> SCRATCH (Q1 default); fall -> BRUISE; magic -> SMALL_SCRATCH; a type in both shot and strike -> PUNCTURE. GameTest: a test pack adds `minecraft:wind_charge` to the shot group; after `/reload` a wind charge hit on a Gallimimus gives a PUNCTURE record; without the pack, SMALL_SCRATCH. GameTest: 3 arrows into a Triceratops -> 3 stuck arrows and 0 wound records; a trident -> 1 PUNCTURE record and 0 stuck arrows; save and reload keep the PUNCTURE. Cost: up to 3 tag lookups per damage event.
+
+#### C. Size and movement per skin variant (N67)
+**In game.** A data pack can make its desert Gallimimus a little taller and quicker than the plain one; everything that reads size (hitbox, hit parts, mass and knockback, step height, the jump, standing on its back) follows. A typo in a variant's numbers leaves that variant at the species values and logs the mistake; the species still loads.
+```
+Species codec (M0.B00, inside SpeciesReloadListener.decodeAll), per entry of look.variants:
+  optional block "overrides" with only these keys (each with the species key's own type and range):
+    growth:   base_height_blocks, height_range_min, height_range_max
+    stats:    speed
+    movement: walk_speed, run_speed, walk_to_run_switch_speed, turn_rate_deg_per_tick (D16)
+    body:     acceleration_ticks, wade_share, waterline (D14 class values)
+  "_" notes skipped. Merged profile = species values, each replaced by its override, then every cross rule of the
+  species file (height_range_min ≤ height_range_max, D16 and D14 ranges) checked on the merged profile.
+  Any unknown key, wrong type, out-of-range value or failed cross rule -> the override is broken: this variant
+  keeps id, biome_group and texture_set and resolves to the species values; one error names the file, the
+  variant id and the key path. The species file loads (no D436 fallback for an override).
+  Result: SpeciesData.variants[i].profile = a resolved VariantProfile, or the species' own profile. Published
+  with the species record in one assignment (D14 part B), so no animal mixes old and new values.
+Animal (server): profile(animal) = the profile of its skin set (F2.2 `SkinVariant`, from the genome).
+  Every reader of an overridable value reads profile(animal), never the species record directly; size and the
+    body values only through D14's `BodyMass.heightBlocks`, `sizeRatio` and `profile`.
+  Size: the hatch height draw (F1.5 "Size with the gender weights") uses the variant's base and range;
+    D14 sizeRatio = that rolled height ÷ the species' own base_height_blocks (never the variant's), so F2.1's
+    physical height (D14 part C: the rolled height, clamped last to the variant's range) carries the variant's
+    size: F2.1's render and box scale into render, hitbox and hit parts, and D14's `BodyMass.sizeRatio` (never
+    the raw `scale` attribute) into mass, step height, D16's jump rise and D17's stand line. The F2.1 part bake and the F2.2 render scale stay per model and per
+    species: an override never changes the model, so nothing is rebaked.
+  Recompute: on the D14 growth-step path, on a genome change and when the species reload generation differs
+    (≤ 8 ticks after a /reload), as for a species value.
+```
+- Not overridable: health, damage, needs, behaviour, `body.weight_class`, `adult_mass_kg` (mass follows size through the cube, D14), `movement.two_block_jump` (a capability gated by entity type, D16). A key outside the list makes the override broken, so it cannot be used to change other stats.
+- Clients get nothing new: size reaches them through the vanilla `scale` attribute; movement is server motion. The join projection is unchanged.
+- Bred young take the skin set from one parent (F2.5), and with it that set's profile. A named variant (D32) sets no size or movement itself; its skin set's profile applies.
+- Tests: Unit `VariantOverrideCodecTest`: a Tyrannosaurus variant with `base_height_blocks` 4.4 and `run_speed` 9.5 resolves to those and the species values elsewhere; `stats.speed` 0.05 and 2.0 accepted, 0.049 broken; `max_health` in overrides broken; `height_range_min` 5 with species max 4.8 broken; a broken variant keeps its texture_set, logs one line with file, id and key, and the species record is the pack file's own, not the built-in. GameTest: an adult of that variant has sizeRatio 1.1, mass 3,820 × 1.331 = 5,084 kg (± 1) with SCALE_MODE on and off, knockback resistance 1.0, and its torso part box is 1.1 × as wide as a plain adult's (± 0.01); the client draws it 1.1 × as tall. A hatchling of the variant is 0.08 × 4.4 blocks tall. A `/reload` that changes the variant's `run_speed` changes the animal's run speed within 8 ticks; a reload that breaks it returns the species value within 8 ticks. A young bred from a variant parent with that parent's skin set has the variant's profile; with the other parent's set, the species values. GameTest, cost: 100 animals of one variant after `/reload`: ≤ 100 recomputes in 8 ticks, then 0 over 200 ticks; one resolve per variant per reload.
+
+**Data and config keys.** Species `look.variants[].overrides` (optional object, keys and rules above). Damage-type tags `projectnublar:wound/shot`, `/spike`, `/strike` (contents above). No TOML key.
+
+**Cost.** Part A: one compare per damage event. Part B: ≤ 3 tag lookups per damage event that stores a wound. Part C: one resolve per variant per reload; per animal the existing recompute path (D14: one cube and one log10 per growth step or reload), one profile lookup by skin index. Nothing per tick; nothing grows with the herd.
+
+**Do not copy.**
+- FAUNA merges a variant lazily on first use and lets it override whole identity and body blocks (`VariantGameplay.java:23-46`): Nublar resolves at load, allows size and movement keys only, and logs a broken override at load, not when the first animal appears.
+- FAUNA lists its spike group as cactus and sweet berry bush and makes no species immune by default (`tags/damage_type/spikes.json`): Nublar keeps the group for wounds and makes every dinosaur ignore bush damage (N65).
+
+**Art needed.** "Wound decal: puncture", a small round hole for a shot that leaves no stuck arrow: a new Art list row, agent-made (D330) from the asset-repo damage tiles like the other wound decals. Until it exists the client draws a PUNCTURE with the small-scratch tile (D485's mark for "an arrow, a trident or any other hit" today), so the rule works without it. The other wound decals (bite, bruise, bruises, scratch, small scratch) and scar decals stay on the Art list as Missing; no wound art is Done today, so every mark is a stored record that draws when its tile exists (D485). No new clip or sound.
+
+### D31. Colour rules: linked layers, colour families, lightness and hidden colours
+Package: F1.5 (lab hatch colour roll, Edit tab, `DinoData`), F2.2 (layers), F2.5 (heredity at laying). Builds on D13 rule 2 (P16): its keys `colors.family_chance` (0.5) and `colors.family_hue_span` (30°), its order (resolve morph, outline offset and edits first; donor shifts once after) and its limit (lab clones' unset layers only). Serves or changes: P16, BL F1.5:1629-1639 (palette roll, neon guard), F2.2 "Layers and colours", F2.5 "Choice traits" (BL:5331, "colour layers ... each come from one parent"), D428 (number genes, unchanged), D179 (morph, unchanged).
+Decided (lead, 2026-12-09):
+- N68: species data may link two marking layers so their colours are related; they never get the same colour, and any two layers of an animal must stay clearly different. Set on none of the six species. The lead: "they should never be an exact match, there needs to be enough differentiation between any layer". Changes F2.2 (each layer alone).
+- N69: a species file may sort its colour layers into any number of families, each with its own lead layer and at least two layers; only a new lab clone's unset layers follow a family; a species that names none behaves as P16 says. Extends P16 (one body family).
+- N70: a matching colour also lies within one lightness step of the layer it follows. Extends P16 (hue only).
+- N71: an animal can carry a hidden second colour on colour layers only, which can show in its young; the Sequencer shows it; colours never blend. Changes F2.5 (each layer from one parent).
+- Pull, N68 against N70 and P16: a follower must be close (hue ± 30°, one lightness step) yet clearly different. Resolved by numbers (Rules 1, 2): the minimum difference is ΔE00 5 and the step is 4 lightness points; with both, every lead colour the plan's roll box allows has candidates, and a family of up to 5 layers always fits. Where a family cannot fit, the layer leaves the family; the difference rule never yields.
+- Pull, N68 against F2.5 one-parent choice and N71: two inherited layers can come out too close. Resolved at laying (Update C): other allele picks first; only when none passes does that layer's shown colour come from a plain roll.
+- Pull, N68 against D179: an albino or melanistic animal is a tint drawn over its layers (F2.2 "tints of the normal layers"). The rule checks the saved layer colours; the morph tint is not a layer colour and is not checked.
+Still open:
+- Q1. Which of two colours shows in a young (N71)? Options: (a) the colour of the more common palette shows and a rarer one hides, as in FAUNA, where the commoner allele wins (`ModifierConfig.java:75-76`, `tierDominanceRank` 83-100: common ranks 1, the lowest value wins); rank = the weight of the heaviest palette of that layer whose hue, saturation and lightness ranges hold the colour, 0 if none (an edited colour outside every palette is rarest); a tie is drawn once at laying; (b) a 50/50 draw at laying, no order; (c) the rarer palette shows. Recommendation: (a): a rare colour can skip a generation and come back, and a breeder can plan from the Sequencer. Until answered: (a).
+
+**In game.** A clone's stripes sit near its body colour in hue and brightness but never melt into it; any two of its colours are told apart at a glance. A pack can make face and leg markings always match in tone. Two brown parents can hatch a young with a grey belly that neither shows, because one of them carried it; the Sequencer shows each layer's hidden colour beside the visible one. Colours never mix into a blend.
+
+**Rules.**
+1. "Clearly different" (N68): ΔE00 (CIEDE2000, Sharma 2005) between the two colours, each the saved 8-bit sRGB int converted to CIELAB (D65), is at least `colors.min_difference` = 5.0. It holds for every pair of colour layers of one animal (≤ 8 layers, `DinoData` LAYER_COUNT, 28 pairs). Fixed layers (claws, teeth, nostrils, eyes, mouth) are not colour layers.
+2. "One lightness step" (N70): `colors.lightness_step` = 4 HSL lightness points (L = (max + min) ÷ 2 of the RGB int, in %), one third of the 12-point band 26 to 38 that every rolled colour lies in (BL F1.5:1639, the only palette range the plan fixes). A follower's L is within ± 4 of its lead's L.
+3. Family match (P16 + N69 + N70): a follower's colour lies in its lead's hue ± `family_hue_span` (circular) AND within one lightness step AND, by Rule 1, ≥ ΔE00 5 from every colour already set on the animal.
+4. Families (N69): `look.colour_families` lists families; none listed → one family, lead `body`, every other colour layer a member (P16). Chance and band are D13's two keys for every family.
+5. Links (N68): `look.colour_links` pairs (lead, follower). The follower always matches its lead by Rule 3 at a lab roll (no chance), is inherited with its lead as one unit, and moves with it on an edit. Shipped species list none.
+6. Hidden colour (N71): each colour layer holds a shown colour and a hidden colour or NONE (NONE = the shown colour is carried twice). Only shown colours render and only shown colours are checked by Rule 1.
+7. Saved colours are never re-checked or changed on load, reload or growth. An old save keeps any pair that is too close; Rule 1 applies only when a colour is produced or edited.
+
+**Why both rules hold (the evidence).** Computed for the roll box, colours quantised to 8 bits: leads on hue every 10°, saturation 20, 27.5, 35, lightness 26, 30, 34, 38 (144 leads); followers on hue ± 30° every 5°, saturation 20 to 35 every 5, lightness within ± 4 every 1 point.
+| Check | Result |
+| --- | --- |
+| Best follower ΔE00 per lead, the worst lead | 7.0 (hue 290°, S 27.5, L 26): every lead has followers ≥ 5 |
+| Share of a lead's band ≥ ΔE00 5 | worst 34 %, mean 69 %; 16 draws miss with chance 0.66^16 ≈ 0.13 % |
+| Same check at ΔE00 8 and 10 | 2 and 39 leads with no follower: too strict for N70 |
+| One step of lightness alone (same hue, same S) | ΔE00 2.8 to 5.5: a lightness-only follower is often not clearly different, so Rule 3 rejects it |
+| Followers that fit around one lead, pairwise ≥ 5 (greedy, hue every 20°, S 20 and 35, L 26, 32, 38) | at least 4 (worst: hue 300°, S 20, L 26), median 10 |
+| Two independent colours of opposite hue, same S and L | ΔE00 28 to 44 |
+Where they cannot both hold: a family of 6 or more layers around a dark, grey-violet lead, and any lead whose L, after an edit, lies more than 4 points outside a member's palette lightness range. There the member rolls as an unlinked layer (still Rule 1). Rule 1 itself always holds for a produced colour except in the one data fault named in Update A, step 4.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `layerColors` | 8 RGB ints (F1.5) | `DinoData`, saved and in the genome sync (F1.5) |
+| `hiddenLayerColors` | 8 ints, RGB or −1 = NONE | `DinoData`, saved (key `hiddenLayerColors`; absent → all NONE), copied by `copy`, in the genome sync; never in an entity data accessor (the renderer needs shown colours only) |
+| tie draw for Q1 | none: drawn and spent at laying | not stored |
+| `colour_families`, `colour_links` | species data, resolved to layer indexes at load | `SpeciesData`, not synced |
+No new packet.
+
+**Update.**
+```
+A. Lab hatch roll (F1.5, called by F1.9), extends D13 rule 2. Resolve morph, outline offset and edits first (D13).
+   Order: family leads, then family members (a link lead that is a member draws here), then link leads in no
+   family, then link followers, then every other unset layer.
+   member m of family F, unset: random < family_chance ? matchDraw(m, lead(F)) : plainDraw(m)
+   follower f of a link, unset: matchDraw(f, lead)                       // a link has no chance
+   other unset layer: plainDraw
+   matchDraw(m, lead): palettes of m whose hue range meets lead hue ± span AND lightness range meets lead L ± step,
+     by weight; up to max_draws draws, each: H in (range ∩ band), S in range, L in (range ∩ window), neon guard;
+     the first that passes Rule 1 against every colour set so far wins; no palette or no pass -> plainDraw(m)
+   plainDraw(m): today's roll, up to max_draws draws, the first that passes Rule 1 wins;
+     4. none passes -> the draw with the largest smallest ΔE00, and one warning per species and reload naming
+        the layers (their palettes are too narrow to keep apart: a data fault)
+   An outline layer with an HSL offset (BL:1638) takes the offset result if it passes Rule 1, else plainDraw.
+   Every new clone layer: hidden = NONE. Then the donor palette shifts, once (D13); a shift that breaks Rule 1
+     for a pair is not applied to the later layer of that pair.
+B. Edit (F1.5 Apply, server, UpdateEditInfoPacket):
+   reject the packet, keep the genome, reason line "Too close to <layer>", when an edited layer's new colour,
+     or a link follower moved with its lead, is < 5 ΔE00 from any other layer's colour. Pairs of two unedited
+     layers are not checked (Rule 7).
+   link lead edited: follower = new lead ⊕ (old follower − old lead) in HSL (H circular, S and L clamped 0..100).
+   a link follower cannot be edited on its own ("Linked to <lead>"); a packet that edits one is rejected.
+   hidden colours are read-only: a packet that sets one is rejected. An edit replaces the shown colour only.
+   The screen runs the same check live and greys Apply with the same reason.
+C. Laying (F2.5 heredity; the egg stores the result, so a syringe sample reads it):
+   for each colour layer, links as one unit (both layers take the same parent and the same side):
+     from each parent one allele, shown or hidden at 50/50 (NONE counts as the shown colour);
+     shown = Q1 rule over the two; hidden = the other (NONE when the two are equal)
+   Rule 1 on the young's shown set, in layer order: a layer that fails tries its other allele picks (≤ 4
+     combinations, in a random order); none passes -> its shown colour = plainDraw (its hidden allele stays).
+D. Sequencer (Edit tab, Advanced view, colour section): each layer row shows its swatch and a second swatch
+   "Hidden" with that colour, or "Hidden: none". Read from the menu's DinoData, which the server syncs.
+```
+- No blend anywhere: a young's shown colour equals, bit for bit, one allele of a parent or a fresh roll (C's last step).
+- A bred young never runs the family draw (D13, P16), so N69 and N70 act on lab clones only; links act on clones, edits and laying.
+
+**Formulas and start values.**
+| Value | Start | Unit | What it changes in play | Measured from |
+| --- | --- | --- | --- | --- |
+| Minimum difference | 5.0 | ΔE00 | Two layers never look alike | Nublar's own, set by the table above; FAUNA compares palettes with a coarse family-and-shade distance and a fine component distance (`PaletteCoord.java:23`, `40`), not taken |
+| Lightness step | 4 | HSL L points | A follower's brightness stays near its lead's | the plan's 26..38 band ÷ 3 (BL:1639) |
+| Draws per layer | 16 | | Rejections stay rare | Nublar's own |
+| Allele pick | 50/50 per parent | | A carried colour shows in about a quarter of young of two carriers under Q1 (a) | Nublar's own |
+| Family chance, hue span | 0.5, 30° | | unchanged | D13 rule 2 |
+
+**Data and config keys.**
+| Name | Type | Range | Default | Validation |
+| --- | --- | --- | --- | --- |
+| species `look.colour_families` | list of `{lead, members}` (colour layer names) | ≥ 2 layers each | absent (P16) | each name a colour layer of the species palette data; a layer in at most one family; lead not in its members; else the file fails (D436) |
+| species `look.colour_links` | list of `{lead, follower}` | | absent on all six | both colour layers; a layer in at most one link; a follower is in no family and leads no link; else the file fails |
+| `colors.min_difference` | double | 1..10 | 5.0 | clamp |
+| `colors.lightness_step` | int | 1..50 | 4 | clamp |
+| `colors.max_draws` | int | 1..64 | 16 | clamp |
+
+**Tests.**
+- Unit `ColourDistanceTest`: Sharma pair 1, Lab (50, 2.6772, −79.7751) against (50, 0, −82.7485), gives ΔE00 2.0425 and pair 17, (50, 2.5, 0) against (73, 25, −18), gives 27.1492 (± 1e-4); RGB 0x503550 converts to HSL L 26.08.
+- Unit, Rule 1 edges: a pair at 4.99 is refused, at 5.01 accepted (pairs found by a search in the test); Rule 2: a member at ΔL 3.9 from its lead accepted, 4.1 refused.
+- Unit, both together, fixed seeds, chance 1: a test species with a 5-layer family, 1,000 rolls with the lead drawn across the box and 200 with an edited lead at hue 300°, S 20, L 26: every member is within ± 30° and ± 4 L of the lead and every pair ≥ 5; members that fell back to plainDraw counted (expected 0 for 5 layers). A 7-layer family at that lead: every pair ≥ 5, members out of family > 0 for some seeds.
+- Unit: no family named → lead `body`, all others members (P16 parity: same draws as D13 rule 2 where Rule 1 and Rule 2 pass); 1,000 rolls keep the neon guard. A file with a layer in two families, a one-layer family, or a link follower inside a family fails and the built-in file loads.
+- Unit, link: lead edited from hue 30° to 90° → follower shifted by 60°; the shift puts it within 4.9 of a third layer → packet rejected, genome unchanged; a packet editing the follower alone → rejected.
+- GameTest, edit: an Apply that sets layer 2 within ΔE00 4.9 of layer 1 is rejected with the reason; at 5.1 it is applied. An old-save animal with layers 3 and 4 equal: an edit of layer 1 applies, layers 3 and 4 unchanged.
+- Unit, heredity (Q1 default, palettes injected): parents A (layer 1 shown red, hidden NONE) and B (blue, NONE); red's palette weight 10, blue's 5 → every young shows red and hides blue. Two such young bred: over 400 seeded young, blue shows in 20 to 30 %; every shown colour equals red or blue bit for bit (no blend). A tie (equal weights) gives both shown colours over 200 young.
+- Unit, laying conflict: parent A's layer 1 equals parent B's layer 2 → no young shows both; with every combination failing, the layer's shown colour is a plain roll ≥ 5 from all others and its hidden allele is kept.
+- GameTest: a carrier's `DinoData` saved and loaded keeps both lists; an NBT without `hiddenLayerColors` loads with all NONE and its shown colours unchanged; an egg's sample through a syringe carries the hidden list.
+- Client GameTest (hidden desktop): the Sequencer Advanced view shows the hidden swatch of a carrier's layer and "Hidden: none" on a clone.
+- Unit, cost: one 8-layer lab roll performs ≤ 8 × 16 × 7 ΔE00 evaluations; one laying ≤ 8 × 4 × 7.
+
+**Cost.** Only at a lab hatch, a laying and an Apply: ≤ 896 ΔE00 evaluations per hatch, ≤ 224 per laying, ≤ 7 per edited layer; each is a few dozen arithmetic operations. No per-tick work, no packet beyond the existing genome sync (8 more ints). 100 loaded adults cost nothing.
+
+**Do not copy.**
+- FAUNA lets two layers of one linkage group take the SAME colour (`deadly_nadder.json` `linkage.rules.body.mode_weights`: SAME 50, SIMILAR 35, NONE 15; `GeneticsSpawner.java:292-325`): N68 forbids an exact match.
+- FAUNA blends two equal-rank colours in a set ratio (`PaletteLayerResolver.java:103-113`, `resolveColorBlend`): N71 says colours never blend.
+
+**Art needed.** None. The hidden swatch is drawn by the existing Sequencer swatch code with a text label; no new sprite.
+
+### D32. Named variants and the tablet variant page
+Package: F1.5 (part A: species data, Sequencer, edit packet), Unassigned backlog, the tablet (part B: built with D9). Serves or changes: F1.5 skin-variant choice (BL:1704, 1710), F2.2 "Not in Beta" named raptors (unchanged: no shipped species gets a named variant), D5 (its gene effects read the traits, unchanged), D30 part C (a skin set's size and movement), D9 (per-player facts and their save), B1.
+Decided (lead, 2026-12-09):
+- N72 (part A): a species file may define named variants: one skin set plus at most the four behaviour traits, chosen only in the Sequencer at 100 % DNA, never rolled. New: named variants were not in Beta.
+- N74 (part B): the tablet guide gets one variant page per species, listing the skin sets and morphs the player has seen; no separate nature page. Adds to B1.
+- Combination with N67 (D30 part C): a named variant sets behaviour traits only; a skin set may set size and movement. A named variant's animal gets both: its skin set's profile (D30) and its trait genes. They touch different values, so nothing has to win.
+Blocked (NEEDS_CONTEXT, in the final message): which genes are "the four behaviour traits"? The plan never counts four: F1.5's behaviour group is aggression, intelligence, herd or pack size, tamability, nocturnal (BL:1594), with Stress Tolerance added (BL:1590, D173) and Agility (N29, D16). This design holds the set in one constant, `NamedVariants.TRAIT_GENES`, and needs no other change once it is named.
+Still open:
+- Q1. Does picking a named variant cost edit slots or add risk? Options: (a) it counts as one skin-set pick under F1.5's rule for a skin pick, and its traits are neither edits nor risk; (b) each set trait counts as one edit for the drive's edit slots and for `GenomeRisk`; (c) one edit in total. Recommendation: (a): a named variant is a curated choice gated at 100 % DNA, and charging its traits would make it cost more than setting the same values by hand. Until answered: (a).
+
+#### A. Named variants (N72)
+**In game.** At 100 % DNA a pack's Velociraptor file can offer "Blue" in the skin list of the Sequencer: picking it puts on Blue's skin set and sets her temperament genes, shown on the gene bars and locked while Blue is picked. A clone never hatches as Blue by chance, and Blue's young are ordinary raptors that inherit her skin set and genes the normal way.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| species `look.named_variants` | list of `{id, skin, traits: {gene: percent}}` | `SpeciesData`, resolved at load; sent in the species join projection (id and skin only, for the Sequencer list) |
+| `namedVariant` | string id or absent | `DinoData`, saved (key `namedVariant`), copied by `copy`, in the genome sync; absent on an old save and on every bred young |
+| trait values | gene percent in `DinoData` genes | as F1.5 saves an isolated-gene override |
+
+```
+Load (M0.B00 codec): each entry: id [a-z0-9_]{1,32}, unique in the file; skin = a skin set of this species
+  (base set or a look.variants id); traits: 0 to 4 keys, each in NamedVariants.TRAIT_GENES, each value a finite
+  percent inside the 100 % DNA slider range (editing.slider_range at 100 %: ± 30). Any fault fails the file
+  (D436, the species file rule). Shipped files have none.
+Sequencer (client): the skin list (unlocks at 100 %, BL:1710) shows the skin sets, then the named variants by
+  name (lang `named_variant.<namespace>.<species>.<id>`). Picking one shows its skin and trait values on the
+  preview and the bars; those bars are locked ("Set by <name>"). Picking a skin set or "Reset" clears it: the
+  locked genes return to the species default (0 %), shown before Apply under "Unapplied changes".
+Apply (server, UpdateEditInfoPacket, the existing checks first):
+  namedVariant present -> the species DNA % is 100 (the value that opens the skin list), the id exists for this
+    species in the loaded data; the server writes skin = entry.skin and each trait gene = entry value itself
+    (the client sends the id only); a packet that also sets one of those genes is rejected, logged, nothing kept.
+    Values are clamped to the current 100 % range in case the TOML narrowed it after load.
+  edit slots and risk: Q1 (default: one skin pick, traits not counted).
+  The trait genes are written through the F1.5 override path; they need not be isolated in the drive, because
+    the values come from data, not from the player.
+Hatch, breeding, biome: never choose a named variant. The hatch roll never writes namedVariant; F2.5 heredity
+  gives a young its skin from one parent and number genes by D428; namedVariant is not inherited.
+Readers: D5 effects and every BehaviourGenes reader read the trait genes as any edit; D4's x inputs read them
+  too (they are edits, not hatch variation). The skin set's D30 profile applies as for any animal.
+Data change: a reload that removes a named variant leaves animals and drives with their genes; an unknown
+  namedVariant id reads as absent (bars unlock, values kept).
+```
+- Tests (with `TRAIT_GENES` holding aggression for the test): Unit `NamedVariantCodecTest`: a Velociraptor entry `blue` with skin `nublar` and aggression +20 loads; 5 traits, a gene outside the set, aggression +31, a skin the species lacks and a duplicate id each fail the file and the built-in file loads. GameTest, Apply: at 99 % DNA a packet with `blue` is rejected and the genome unchanged; at 100 % the drive's genome gets the skin and aggression +20; a forged packet with `blue` and aggression +30 is rejected. A clone from that drive hatches with skin `nublar`, aggression +20 and `namedVariant` blue; its warning cooldown factor reads × (1 − 0.2/3) (D5 row 1). 1,000 lab hatches from a drive with no pick never give `namedVariant`. Bred young of Blue and a plain raptor: no `namedVariant`, aggression by D428 between the parents. Save and reload keep `namedVariant`; an NBT without it reads as absent. A reload that drops `blue`: the drive shows no pick, aggression +20 kept, bars unlocked. Unit, Q1 default: picking `blue` changes the used edit slots like picking a skin set and leaves `GenomeRisk`'s edit count unchanged.
+- Cost: one validation per entry per reload; work only on Apply and at hatch. Nothing per tick.
+
+#### B. Tablet variant page (N74)
+**In game.** Each species in the tablet guide has a second page, "Variants", beside its fact page. It lists the skin sets the player has seen on a live animal ("JW") and the morphs ("Albino"). A look the player has not seen is not listed; with none seen the page reads "No variants seen yet". Each player's page fills from their own watching. Seeing variants does not move the fact page's progress or its "page complete" advancement.
+
+**State.**
+| Field | Type and range | Lives where |
+| --- | --- | --- |
+| `seenLooks` | species id → insertion-ordered set of look ids: (SKIN, skin set id) or (MORPH, albino or melanistic) | saved on the player beside D9's known facts, in the same attachment, with the same death rule |
+| look ids no longer in the species data | kept up to 32 per species and for at most 8 species no longer loaded, oldest dropped (D9's retired-id rule) | as above; not listed on the page |
+
+```
+Hook (D9 Hook 2, the arrival visit of the F2.6 notice roll, server, for the visited player only):
+  look = (the animal's resolved skin set id, F2.2 SkinVariant; its morph or NONE)
+  if seenLooks has the skin AND (morph NONE or seenLooks has the morph): return      // two set lookups first
+  observe gate as D9: ≤ 32 blocks, ≤ 60° from the player's look, one clear-sight ray (shared with D9's `met`
+    test of the same visit when both run)
+  add what is new; send one delta to that player (species id and look ids)
+Login: one snapshot of seenLooks after D9's catalogue and facts.
+Page (client): skin sets in the species' data order (base set first), then morphs; names from lang
+  `skin.projectnublar.<species>.<id>` and `morph.projectnublar.<id>`. No count of unseen looks.
+```
+- A named variant (part A) is not a look id: the page shows its skin set like any other. Gender, horn set and horn colour are not listed (the row names skin sets and morphs).
+- No client request: the page reads the synced set. The server never takes a look id from a client.
+- Tests: GameTest: a player 20 blocks away facing an albino Gallimimus of the JW set gets (SKIN jw) and (MORPH albino) and one delta; facing away, behind a stone wall or at 40 blocks gets nothing; a normal-coloured JP Gallimimus then adds (SKIN jp) only; a second visit sends nothing. Two players: each sees only their own looks. The fact-page progress is equal before and after a new look. Reconnect: the same page from the snapshot; after death: kept. A pack that removes the JW variant hides it from the page, keeps it saved, and shows it again when the variant returns; a 33rd retired id drops the oldest. Unit: delta and snapshot codecs round-trip two skin ids that differ only by namespace. GameTest, cost: 100 Gallimimus of 3 looks and 5 players over 1,200 ticks: look tests only for players lacking a look, rays ≤ D9's arrival visits, deltas ≤ 5 × 3.
+- Cost: per arrival visit two set lookups; a ray only for a new look, shared with D9's ray; one small delta per newly seen look. No per-tick work; nothing grows with the herd.
+
+**Formulas and start values.** Traits per named variant: at most 4 (N72). Trait range: the 100 % DNA slider range, ± 30 % (BL F1.5 `editing.slider_range`). Observe gate: D9's 32 blocks and 60°. Retired ids: D9's 32 per species, 8 species.
+
+**Data and config keys.** Species `look.named_variants` (above). No TOML key.
+
+**Do not copy.**
+- FAUNA's preset sets trait scores that it then rounds to ranks (100, 90, 85 to ranks 1, 2, 2; `GeneticsPreset.java:29-31`): Nublar writes the gene percent as given, inside the edit range, and reports nothing hidden.
+- Book of Dragons marks a variant seen on a distance-only encounter, from a per-dragon loop over every player in the level (`DragonDiscoveryEventHandler.java:36-46`, `70-75`): Nublar uses D9's observe gate on the existing notice roll.
+- Book of Dragons gives a milestone for a seen variant (`DiscoveryManager.java:58-63`): N74 adds no advancement.
+
+**Art needed.** None for the rules. The variant page is text inside the tablet screen; the tablet itself waits for its animated in-hand model and screen art (D9, B1). Named variant skin sets use existing skin sets; a pack that adds one brings its own textures.

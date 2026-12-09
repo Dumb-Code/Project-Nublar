@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered; 1 design question stays open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). The answers up to N36 have designs (D1 to D22); N37 to N74 have none yet. Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered; 17 design questions stay open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -8,9 +8,9 @@ Not read: the dragon models, rigs and animation clips, which are encrypted (`boo
 
 Companion files, each the single source for its content:
 - `reports/Book of Dragons and FAUNA Engine systems.md`: the complete catalogue. All 5,092 mechanics in 496 systems, each with a verdict on merit and typed proposals.
-- `reports/Book of Dragons and FAUNA Engine designs.md`: twenty-two implementation-ready designs, D1 to D22. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked D14 to D22 on 2026-12-09 (122 findings, 23 blockers; 110 applied in full and 12 in part after each was verified; this fix round is not re-checked either).
+- `reports/Book of Dragons and FAUNA Engine designs.md`: thirty-two implementation-ready designs, D1 to D32. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked D14 to D22 (122 findings) and, after the lead's answers of 2026-12-09, re-checked D1 to D22 (110 findings); every finding was verified and applied, in full or in part, and the second fix round is not re-checked. D23 to D32 have had no review yet.
 - `research_notes/Book of Dragons and FAUNA Engine/08_digest_by_topic.md`: how the two mods work, 25 topics, with every number.
-- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12 and 16 (five Codex reviews of the paper and designs; 16b is the fix log for the last); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
+- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12, 16 and 17b (six Codex reviews of the paper and designs; 16b and 17c are the fix logs for the last two); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
 
 ## 1. Summary
 
@@ -196,52 +196,52 @@ Set without a question (technical): food trust is given only for an item with po
 
 #### Answered on 2026-12-09
 
-The check of the catalogue brought these out. Every number is a start value for playtest. None has a design yet.
+The check of the catalogue brought these out. Every number is a start value for playtest. The four "Keep" rows need no design.
 
-| N | Decision | Changes | Package | Systems |
-|---|---|---|---|---|
-| N37 | **Yes.** An animal at which a warning display is aimed gives way for up to 80 ticks, longer the closer it stood. No fight. | The warning display (F2.6) only faced its target | F2.5, F2.6 | M22b |
-| N38 | **Yes.** An animal crowded inside its personal space by an animal of another herd or species steps back for up to 40 ticks, warns for up to 80 and stops when the other leaves. No attack, no grudge. Herd mates keep the feeding queue. | Personal space (D165, D166) was answered only toward players | F2.5, F2.6 | M40b |
-| N39 | **Yes.** A hungry animal skips a dropped piece of food while a larger animal stands over it, and picks another or waits. Hunger keeps rising; feeders do not change. | A dropped item had no claim | F2.4 | M57b |
-| N40 | **Yes, for one day.** An adult keeps its personal-space distance from its last rival for one in-game day. The memory never starts a fight. | Adds to D524 | F2.5 | G82c |
-| N41 | **Yes, after 10 seconds.** A fight that is not a hunt ends after 200 ticks with no hit landed and no ground gained. The never-retreat cases stay. | Adds to D523 (retreat on health only) | F2.6 | M109b |
-| N42 | **Yes.** The drowsy roll rises up to 2 times with the stamina spent that day. Never sleep outside the rest window. | The flat drowsy roll of F2.4 | F2.4 | M68c |
-| N43 | **Stops while starving.** No natural healing while hunger is urgent (below 25 %). Healing does not cost hunger. | Adds to D109 | F2.4 | M69c, G14a |
-| N44 | **Yes.** A meal fills a hidden reserve equal to the food's tier value; sprinting and fighting spend it before hunger drops. No new bar. | Adds to the F2.4 hunger rule | F2.4 | G15b |
-| N45 | **Yes.** An adult with no bed that is farther than 3 body widths from its nearest herd mate walks closer before it lies down. | Herd decision 28 | F2.5 | M85b |
-| N46 | **Show it and add stress.** Below a species minimum of reachable area the hover box says "Needs more room" and the animal gains one stress step per in-game day. No blame on players, no fence breaking. | The Beta rule that enclosure space is not a stress input | F2.4, F2.5 | M89b, B67b, G22c |
-| N47 | **Half, inside the feed wait.** A hand-fed meal heals a wounded tame by up to half its food value, once per 2,400 ticks. | The built full heal with no wait; adds to the D6 feed rule | F2.6 | M70a |
-| N48 | **Half the hand value.** The player who threw or dropped food gets 5 trust (favourite 7.5, treat 10) when the animal eats it, under the same wait and hunger gate. | D286, P6 (hand only) | F2.6 | M97c, G21b |
-| N49 | **Yes, once per return.** When a trusted keeper comes back within 16 blocks, an animal with an urgent need faces them once, calls, and shows its reason line until the need is met or 1,200 ticks pass. No extra trust. | Adds to D6 (hover only) | F2.6, F2.0 | M93b, G18b |
-| N50 | **Keep.** Every minute near a calm animal counts for trust, whatever the keeper does. | None | | G19b |
-| N51 | **Yes, +5 once per attack.** A keeper who hits an attacker of a tame animal gains its trust. Never for hitting its prey. | Adds to D286, D495 | F2.6 | G164b |
-| N52 | **Keep.** Walking on after a warning teaches the animal nothing; the warn-then-attack rule applies. | None | | G165b |
-| N53 | **Yes.** An owner can set a sleeping place for a tame: it walks there at sleep time, uses it as its bed while it can reach it, and roams by day. | Adds to N10, D496 | F2.6, F2.4 | M84a |
-| N54 | **Cycle and wheel.** A plain use still cycles the order; a held use opens a five-slot order wheel. One new GUI art item. | Adds to D496 | F2.6 | G30b |
-| N55 | **Yes.** One owner-only call-off clears the attack target of every owned animal within 16 blocks. It starts no attack. | Adds to D496 | F2.6 | G32b |
-| N56 | **Yes, a whistle.** Bound to one owned animal; within 32 blocks the animal walks over on a normal path. Never a teleport, never storage. The whistle item is new art. | Adds to D496 | F2.6 | G33b |
-| N57 | **Yes, as a trial.** A tame juvenile invites its owner to the chase game once per in-game day; 2 to 4 catches or 240 ticks; no trust. | Adds to D107 | F2.5 | G23b |
-| N58 | **Yes, as a keeper game.** A tame with the Item carrying gene brings back an item its owner dropped: within 16 blocks, one at a time, with the walk clips. | Adds to the F2.7 gene | F2.7 | G140a |
-| N59 | **Yes.** A tame that stands up from a collapse (P18) cannot sprint for one in-game day or until full health; the hover box shows it. | Adds to P18 | F2.6 | G50b |
-| N60 | **A value per species.** The distance at which a lead snaps starts at vanilla's 12 blocks for all and is tuned for Brachiosaurus and Tyrannosaurus. | Vanilla's fixed 12 blocks | F2.6 | G109b |
-| N61 | **Keep.** A Dilophosaurus spit costs no stamina; the 40-tick wait stays the only limit. | None | | B26b |
-| N62 | **Yes.** A Dilophosaurus holds its spit when its owner or a herd mate is in the line of fire: the clip ends with no blob and the wait starts. | Adds to the F2.6 spit | F2.6 | G42c |
-| N63 | **It stops at the surface.** A spit blob that hits water ends there with a splash. | Adds to D499 | F2.6 | G94b |
-| N64 | **Spit on hunts too.** A Dilophosaurus may open a hunt with a spit and then bite; it also spits at a player or a threat it warns or defends against. (The recommendation was to bite only on a hunt.) | Settles "bite or spit" in D4 | F2.6 | G151b |
-| N65 | **All of them.** No dinosaur of any age takes damage from sweet berry bushes. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | G113b |
-| N66 | **Yes, three groups.** A shot leaves a puncture or a stuck arrow, a strike a bite or scratch, a spike a scratch. A data pack can extend the groups. | Adds to D485, N36 | F2.3, F2.1 | G147b |
-| N67 | **Yes, size and movement only.** A skin variant may override size and movement values, each checked; a broken override falls back to the species values. | F2.2 (variants were cosmetic) | F2.2 | B2c |
-| N68 | **Allowed in species data, never an exact match.** Two marking layers may be linked so that their colours are related, but they never get the same colour: any two layers of an animal must stay clearly different. Set on none of the six species until an artist asks. | F2.2 (each layer alone) | F2.2 | G1b |
-| N69 | **Any number of families.** A species file may sort its colour layers into families, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none behaves as P16 says. | Extends P16 (one family from the body) | F2.2 | G3b |
-| N70 | **Yes, hue and lightness.** A matching colour must also lie within one lightness step of the layer it follows. | Extends P16 (hue only) | F1.5, F2.2 | G163b |
-| N71 | **Yes, colour layers only.** An animal can carry a hidden second colour that can show in its young. The Sequencer shows it; colours never blend. | F2.5 (each layer from one parent) | F2.5, F1.5 | G161b |
-| N72 | **Yes, bounded.** A species file may define named variants: one skin set plus at most the four behaviour traits, chosen only in the Sequencer at 100 % DNA, never rolled. | Named variants were not in Beta | F1.5 | G4c |
-| N73 | **Keep.** A lab recipe works whenever its materials are there; the recipe book only shows it later. | None | | G70b |
-| N74 | **Yes.** The tablet guide gets one variant page per species, listing the skin sets and morphs the player has seen. No separate nature page. | Adds to B1 | Tablet | G78b |
+| N | Decision | Changes | Package | Design | Systems |
+|---|---|---|---|---|---|
+| N37 | **Yes.** An animal at which a warning display is aimed gives way for up to 80 ticks, longer the closer it stood. No fight. | The warning display (F2.6) only faced its target | F2.5, F2.6 | D23 | M22b |
+| N38 | **Yes.** An animal crowded inside its personal space by an animal of another herd or species steps back for up to 40 ticks, warns for up to 80 and stops when the other leaves. No attack, no grudge. Herd mates keep the feeding queue. | Personal space (D165, D166) was answered only toward players | F2.5, F2.6 | D23 | M40b |
+| N39 | **Yes.** A hungry animal skips a dropped piece of food while a larger animal stands over it, and picks another or waits. Hunger keeps rising; feeders do not change. | A dropped item had no claim | F2.4 | D23 | M57b |
+| N40 | **Yes, for one day.** An adult keeps its personal-space distance from its last rival for one in-game day. The memory never starts a fight. | Adds to D524 | F2.5 | D23 | G82c |
+| N41 | **Yes, after 10 seconds.** A fight that is not a hunt ends after 200 ticks with no hit landed and no ground gained. The never-retreat cases stay. | Adds to D523 (retreat on health only) | F2.6 | D24 | M109b |
+| N42 | **Yes.** The drowsy roll rises up to 2 times with the stamina spent that day. Never sleep outside the rest window. | The flat drowsy roll of F2.4 | F2.4 | D24 | M68c |
+| N43 | **Stops while starving.** No natural healing while hunger is urgent (below 25 %). Healing does not cost hunger. | Adds to D109 | F2.4 | D24 | M69c, G14a |
+| N44 | **Yes.** A meal fills a hidden reserve equal to the food's tier value; sprinting and fighting spend it before hunger drops. No new bar. | Adds to the F2.4 hunger rule | F2.4 | D24 | G15b |
+| N45 | **Yes.** An adult with no bed that is farther than 3 body widths from its nearest herd mate walks closer before it lies down. | Herd decision 28 | F2.5 | D25 | M85b |
+| N46 | **Show it and add stress.** Below a species minimum of reachable area the hover box says "Needs more room" and the animal gains one stress step per in-game day. No blame on players, no fence breaking. | The Beta rule that enclosure space is not a stress input | F2.4, F2.5 | D25 | M89b, B67b, G22c |
+| N47 | **Half, inside the feed wait.** A hand-fed meal heals a wounded tame by up to half its food value, once per 2,400 ticks. | The built full heal with no wait; adds to the D6 feed rule | F2.6 | D26 | M70a |
+| N48 | **Half the hand value.** The player who threw or dropped food gets 5 trust (favourite 7.5, treat 10) when the animal eats it, under the same wait and hunger gate. | D286, P6 (hand only) | F2.6 | D26 | M97c, G21b |
+| N49 | **Yes, once per return.** When a trusted keeper comes back within 16 blocks, an animal with an urgent need faces them once, calls, and shows its reason line until the need is met or 1,200 ticks pass. No extra trust. | Adds to D6 (hover only) | F2.6, F2.0 | D26 | M93b, G18b |
+| N50 | **Keep.** Every minute near a calm animal counts for trust, whatever the keeper does. | None | |  | G19b |
+| N51 | **Yes, +5 once per attack.** A keeper who hits an attacker of a tame animal gains its trust. Never for hitting its prey. | Adds to D286, D495 | F2.6 | D26 | G164b |
+| N52 | **Keep.** Walking on after a warning teaches the animal nothing; the warn-then-attack rule applies. | None | |  | G165b |
+| N53 | **Yes.** An owner can set a sleeping place for a tame: it walks there at sleep time, uses it as its bed while it can reach it, and roams by day. | Adds to N10, D496 | F2.6, F2.4 | D27 | M84a |
+| N54 | **Cycle and wheel.** A plain use still cycles the order; a held use opens a five-slot order wheel. One new GUI art item. | Adds to D496 | F2.6 | D27 | G30b |
+| N55 | **Yes.** One owner-only call-off clears the attack target of every owned animal within 16 blocks. It starts no attack. | Adds to D496 | F2.6 | D27 | G32b |
+| N56 | **Yes, a whistle.** Bound to one owned animal; within 32 blocks the animal walks over on a normal path. Never a teleport, never storage. The whistle item is new art. | Adds to D496 | F2.6 | D27 | G33b |
+| N57 | **Yes, as a trial.** A tame juvenile invites its owner to the chase game once per in-game day; 2 to 4 catches or 240 ticks; no trust. | Adds to D107 | F2.5 | D28 | G23b |
+| N58 | **Yes, as a keeper game.** A tame with the Item carrying gene brings back an item its owner dropped: within 16 blocks, one at a time, with the walk clips. | Adds to the F2.7 gene | F2.7 | D28 | G140a |
+| N59 | **Yes.** A tame that stands up from a collapse (P18) cannot sprint for one in-game day or until full health; the hover box shows it. | Adds to P18 | F2.6 | D28 | G50b |
+| N60 | **A value per species.** The distance at which a lead snaps starts at vanilla's 12 blocks for all and is tuned for Brachiosaurus and Tyrannosaurus. | Vanilla's fixed 12 blocks | F2.6 | D28 | G109b |
+| N61 | **Keep.** A Dilophosaurus spit costs no stamina; the 40-tick wait stays the only limit. | None | |  | B26b |
+| N62 | **Yes.** A Dilophosaurus holds its spit when its owner or a herd mate is in the line of fire: the clip ends with no blob and the wait starts. | Adds to the F2.6 spit | F2.6 | D29 | G42c |
+| N63 | **It stops at the surface.** A spit blob that hits water ends there with a splash. | Adds to D499 | F2.6 | D29 | G94b |
+| N64 | **Spit on hunts too.** A Dilophosaurus may open a hunt with a spit and then bite; it also spits at a player or a threat it warns or defends against. (The recommendation was to bite only on a hunt.) | Settles "bite or spit" in D4 | F2.6 | D29 | G151b |
+| N65 | **All of them.** No dinosaur of any age takes damage from sweet berry bushes. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | D30 | G113b |
+| N66 | **Yes, three groups.** A shot leaves a puncture or a stuck arrow, a strike a bite or scratch, a spike a scratch. A data pack can extend the groups. | Adds to D485, N36 | F2.3, F2.1 | D30 | G147b |
+| N67 | **Yes, size and movement only.** A skin variant may override size and movement values, each checked; a broken override falls back to the species values. | F2.2 (variants were cosmetic) | F2.2 | D30 | B2c |
+| N68 | **Allowed in species data, never an exact match.** Two marking layers may be linked so that their colours are related, but they never get the same colour: any two layers of an animal must stay clearly different. Set on none of the six species until an artist asks. | F2.2 (each layer alone) | F2.2 | D31 | G1b |
+| N69 | **Any number of families.** A species file may sort its colour layers into families, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none behaves as P16 says. | Extends P16 (one family from the body) | F2.2 | D31 | G3b |
+| N70 | **Yes, hue and lightness.** A matching colour must also lie within one lightness step of the layer it follows. | Extends P16 (hue only) | F1.5, F2.2 | D31 | G163b |
+| N71 | **Yes, colour layers only.** An animal can carry a hidden second colour that can show in its young. The Sequencer shows it; colours never blend. | F2.5 (each layer from one parent) | F2.5, F1.5 | D31 | G161b |
+| N72 | **Yes, bounded.** A species file may define named variants: one skin set plus at most the four behaviour traits, chosen only in the Sequencer at 100 % DNA, never rolled. | Named variants were not in Beta | F1.5 | D32 | G4c |
+| N73 | **Keep.** A lab recipe works whenever its materials are there; the recipe book only shows it later. | None | |  | G70b |
+| N74 | **Yes.** The tablet guide gets one variant page per species, listing the skin sets and morphs the player has seen. No separate nature page. | Adds to B1 | Tablet | D32 | G78b |
 
-N68 and N70 pull in opposite directions (clearly different, yet close in lightness); the design for the colour rules must give "clearly different" a measured minimum and test both together.
+N68 and N70 pull in opposite directions (clearly different, yet close in lightness). Design D31 gives both a measure and shows they hold together: any two layers differ by a colour difference of at least 5 (CIEDE2000), and a matching layer lies within 4 lightness points of the one it follows.
 
-The designs leave 1 question open, with options, a recommendation and the default the builder uses until it is answered; the head of the designs file gives it.
+The designs leave 17 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
 
 ### 3.3 Improvements that touch no decision
 
