@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered; 17 design questions stay open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered; 26 design questions stay open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -8,9 +8,9 @@ Not read: the dragon models, rigs and animation clips, which are encrypted (`boo
 
 Companion files, each the single source for its content:
 - `reports/Book of Dragons and FAUNA Engine systems.md`: the complete catalogue. All 5,092 mechanics in 496 systems, each with a verdict on merit and typed proposals.
-- `reports/Book of Dragons and FAUNA Engine designs.md`: thirty-two implementation-ready designs, D1 to D32. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked D14 to D22 (122 findings) and, after the lead's answers of 2026-12-09, re-checked D1 to D22 (110 findings); every finding was verified and applied, in full or in part, and the second fix round is not re-checked. D23 to D32 have had no review yet.
+- `reports/Book of Dragons and FAUNA Engine designs.md`: thirty-two implementation-ready designs, D1 to D32. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked every design at least once: D14 to D22 (122 findings), a re-check of D1 to D22 after the lead's answers of 2026-12-09 (110 findings) and the new designs D23 to D32 (135 findings). Every finding was verified and applied, in full or in part. The last two fix rounds are not re-checked.
 - `research_notes/Book of Dragons and FAUNA Engine/08_digest_by_topic.md`: how the two mods work, 25 topics, with every number.
-- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12, 16 and 17b (six Codex reviews of the paper and designs; 16b and 17c are the fix logs for the last two); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
+- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12, 16, 17a and 17b (seven Codex reviews of the paper and designs; 16b, 17c and 17d are the fix logs for the last three); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
 
 ## 1. Summary
 
@@ -235,13 +235,13 @@ The check of the catalogue brought these out. Every number is a start value for 
 | N69 | **Any number of families.** A species file may sort its colour layers into families, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none behaves as P16 says. | Extends P16 (one family from the body) | F2.2 | D31 | G3b |
 | N70 | **Yes, hue and lightness.** A matching colour must also lie within one lightness step of the layer it follows. | Extends P16 (hue only) | F1.5, F2.2 | D31 | G163b |
 | N71 | **Yes, colour layers only.** An animal can carry a hidden second colour that can show in its young. The Sequencer shows it; colours never blend. | F2.5 (each layer from one parent) | F2.5, F1.5 | D31 | G161b |
-| N72 | **Yes, bounded.** A species file may define named variants: one skin set plus at most the four behaviour traits, chosen only in the Sequencer at 100 % DNA, never rolled. | Named variants were not in Beta | F1.5 | D32 | G4c |
+| N72 | **Yes.** A species file may define named variants: one skin set plus any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), with no limit on how many one variant sets. Chosen only in the Sequencer at 100 % DNA, never rolled. (The question offered at most four traits; the lead took all seven.) | Named variants were not in Beta | F1.5 | D32 | G4c |
 | N73 | **Keep.** A lab recipe works whenever its materials are there; the recipe book only shows it later. | None | |  | G70b |
 | N74 | **Yes.** The tablet guide gets one variant page per species, listing the skin sets and morphs the player has seen. No separate nature page. | Adds to B1 | Tablet | D32 | G78b |
 
 N68 and N70 pull in opposite directions (clearly different, yet close in lightness). Design D31 gives both a measure and shows they hold together: any two layers differ by a colour difference of at least 5 (CIEDE2000), and a matching layer lies within 4 lightness points of the one it follows.
 
-The designs leave 17 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
+The designs leave 26 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
 
 ### 3.3 Improvements that touch no decision
 
