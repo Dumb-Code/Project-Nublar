@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered; 26 design questions stay open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered, and so is every question in the designs. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 67 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -22,7 +22,7 @@ Companion files, each the single source for its content:
 - **On merit, most of their systems do more than Nublar's plan.** Of 496 systems, 290 rate theirs better and 94 are gaps; Nublar is better or equal in 90. In most "theirs better" cases Nublar's rule exists but is narrower, later or has no numbers yet. A verdict is not a proposal: what Nublar takes is in the typed items (section 2).
 - **No dependency, no copied code.** Each item is an idea for Nublar's own code.
 
-Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 41 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
+Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 70 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
 
 ## 2. Coverage
 
@@ -183,11 +183,11 @@ Design questions answered on 2026-12-09:
 - **D10 (N1):** the see-through list holds the electric fence wires, all vanilla fences and fence gates, iron bars and glass panes. Electric fence posts and glass blocks were not chosen and stay off it.
 - **D11 (N7):** being alone can stress a roaming tame and break its bond, as for any tame. The young of a roaming tame are wild.
 - **D14 (N13, N30):** the proposed classes stand; each adult mass is the franchise mass scaled to the in-game body size (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg). Dilophosaurus keeps 400 kg, confirmed by the lead: its figure is already a real-animal mass. Mass also resists the push of an explosion. The largest adults are not moved by a hit at all.
-- **D15 (N15, N27):** the bank toll applies at every change between land and water, shallow fords included. Calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain).
+- **D15 (N15, N27):** the bank toll applies at every change between land and water, shallow fords included. Calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain). Below a third of its stamina, a calm swimmer that is not fleeing or hunting heads for the nearest bank.
 - **D16 (N25, N26, N29):** the two-block jump grows with the animal's size. Agility donors are ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %. An animal backs up when it leaves a feeder or drinking spot, when it has no room for a tight turn, and when it flees into a dead end.
 - **D17 (N34):** an animal of 2,400 kg or more can be stood on: adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height. A player who slides off takes normal fall damage, and a back beside a fence can still be stood on. (N35) Any small animal is pushed, the pusher's own young and herd mates included. (N36) A stuck arrow falls off visibly; a Piercing arrow leaves none; a carcass shows none.
 - **D18 (N2):** more than one animal, but not the whole herd, walks up to one player who holds food: a cap of 3 per player, which the lead confirmed as the start value. Held food ranks after feeders and before plants among an animal's food sources.
-- **D19 (N6, N10):** leaves count as cover for a bed. An animal does not sleep within range of a remembered danger place, and a herd also avoids such places when it picks grazing spots and travel targets. Starvation and thirst do not mark a place. A juvenile rests at its companion's side first and uses its own bed on nights apart.
+- **D19 (N6, N10):** leaves count as cover for a bed. An animal does not sleep within range of a remembered danger place, and a herd also avoids such places when it picks grazing spots and travel targets. Starvation and thirst do not mark a place, for the animal itself or for the herd of a mate that died that way. A juvenile rests at its companion's side first and uses its own bed on nights apart.
 - **D20 (N22):** an introduction moves only an animal that has no herd. A herdless animal that a keeper has just hand-fed waits 200 ticks before it joins a herd by itself, so the keeper can choose the herd. "Once per day" counts per introduced animal, and the newcomer makes no leader challenge on its first day. (N8) Any juvenile of the species can be a companion; the closest in age is preferred. (N23) A reunion counts after at least 600 ticks apart.
 - **D21 (N32):** young animals take and carry a piece of food like any animal.
 - **D22 (N19):** a mark lasts 3 in-game days, comes in the 16 dye colours and is put on with an Animal Marker of 16 uses. It comes off in water, by the owner's hand, or when a new mark replaces it. Rain was not chosen and does not wash it off. (N17) An animal lying down awake has its eyes open and blinks; only sleep closes them.
@@ -241,7 +241,18 @@ The check of the catalogue brought these out. Every number is a start value for 
 
 N68 and N70 pull in opposite directions (clearly different, yet close in lightness). Design D31 gives both a measure and shows they hold together: any two layers differ by a colour difference of at least 5 (CIEDE2000), and a matching layer lies within 4 lightness points of the one it follows.
 
-The designs leave 26 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
+The designs leave no question open.
+
+Questions from designs D23 to D32, answered on 2026-12-09:
+- **D23 (N38, N39):** at a feeder or carcass the feeding queue wins: an animal that holds a spot or a queue place there is not shooed. A predator and its prey never crowd each other; only the hunt and flee rules answer them. A parent never blocks the piece it dropped for its own young.
+- **D24 (N44):** a second meal tops the reserve up to that food's value; meals do not add up.
+- **D25 (N45, N46):** the walk-closer rule runs at night and in rests longer than 400 ticks, not in short journey pauses. Minimum reachable area, one value per species: Tyrannosaurus 3,200 blocks, Brachiosaurus 3,200, Triceratops 2,048, Velociraptor 1,152, Dilophosaurus 1,152, Gallimimus 800 (the lead doubled the proposed values). An area closed only by natural ground counts too.
+- **D26 (N48, N49, N51):** thrown food credits its thrower whenever the animal eats it, for the item's whole life on the ground. The need cue goes to the owner and to any player the animal has trust in. The defender credit has no daily limit.
+- **D27 (N53 to N56):** a roaming tame uses its owner's sleeping place only when the place lies inside its herd's resting area that night. Setting a sleeping place does not change the animal's order. A tame juvenile with a sleeping place and a companion goes to the sleeping place, and the companion lies beside it there. After a call-off an animal leaves that target alone for 1,200 ticks, unless the target hurts it, its owner or its young. A whistled animal takes the follow order when it arrives, and the whistle wakes a sleeping animal. The Keeper Whistle is crafted from 1 bone and 1 iron nugget and can be dyed.
+- **D28 (N57, N58):** a tame on stay may play keeper tag and fetch near its spot, then walks back to it. A fetcher that is not hungry brings back food of its own diet like any item; a hungry one eats it.
+- **D29 (N62, N64):** a dinosaur hit by spit sees nothing while its blindness lasts (600 ticks); it still hears and still gets herd alarms. A blob already in flight hits an owner who steps into its path, like any player.
+- **D31 (N68, N71):** of two inherited colours the one from the more common palette shows and the rarer one hides; equal rarity is a coin flip at laying. Where inherited colours would come out too close, the young shows its other inherited colour on that layer; a fresh colour is rolled only when no mix of the parents' colours fits.
+- **D32 (N72):** picking a named variant counts as one skin pick; its behaviour genes use no edit slots and add no risk. Each behaviour gene the variant sets must be isolated in the drive first, like a hand edit.
 
 ### 3.3 Improvements that touch no decision
 
