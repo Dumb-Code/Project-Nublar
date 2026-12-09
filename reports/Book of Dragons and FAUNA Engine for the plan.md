@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: the lead answered 26 decisions and 2 backlog rows (section 3.1), and 36 decisions from the full ledger with 3 design questions (section 3.2), on 2026-12-08. Every answer that needs a design has one (D1 to D22). The catalogue behind this paper was checked block by block on 2026-12-09; the check brought out 38 more decisions, which are open (N37 to N74). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: the lead answered 26 decisions and 2 backlog rows (section 3.1), and 36 decisions from the full ledger with 3 design questions (section 3.2), on 2026-12-08, and 16 further design questions on 2026-12-09. Every answer that needs a design has one (D1 to D22). The catalogue behind this paper was checked block by block on 2026-12-09; the check brought out 38 more decisions, which are open (N37 to N74). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -22,7 +22,7 @@ Companion files, each the single source for its content:
 - **On merit, most of their systems do more than Nublar's plan.** Of 496 systems, 290 rate theirs better and 94 are gaps; Nublar is better or equal in 90. In most "theirs better" cases Nublar's rule exists but is narrower, later or has no numbers yet. A verdict is not a proposal: what Nublar takes is in the typed items (section 2).
 - **No dependency, no copied code.** Each item is an idea for Nublar's own code.
 
-Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 36 answered and 38 open decisions and 3 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
+Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 36 answered and 38 open decisions and 19 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
 
 ## 2. Coverage
 
@@ -178,6 +178,19 @@ Design questions answered the same day:
 - **D10:** the darkness penalty shrinks with the Nocturnal gene: +50 % halves it, +100 % removes it; a negative value adds nothing.
 - **D13:** milk ends spit blindness like a wash (rest of twice the time blind); death clears the blindness and the rest period.
 
+Design questions answered on 2026-12-09:
+- **D9 (N20):** the note of an animal that died or left the park list stays readable under "Former animals" until the player deletes it.
+- **D10 (N1):** the see-through list holds the electric fence wires, all vanilla fences and fence gates, iron bars and glass panes. Electric fence posts and glass blocks were not chosen and stay off it.
+- **D11 (N7):** being alone can stress a roaming tame and break its bond, as for any tame. The young of a roaming tame are wild.
+- **D14 (N13, N30):** the proposed classes stand; each adult mass is the franchise mass scaled to the in-game body size (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg). Dilophosaurus keeps 400 kg: its figure is already a real-animal mass and the notes give no source height to scale it by.
+- **D16 (N26, N29):** the two-block jump grows with the animal's size. Agility donors are ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %.
+- **D17 (N34):** an animal of 2,400 kg or more can be stood on: adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height.
+- **D18 (N2):** more than one animal, but not the whole herd, walks up to one player who holds food: a cap per player, start value 3.
+- **D19 (N10):** leaves count as cover for a bed.
+- **D20 (N22):** an introduction moves only an animal that has no herd.
+- **D21 (N32):** young animals take and carry a piece of food like any animal.
+- **D22 (N19):** a mark lasts 3 in-game days, comes in the 16 dye colours and is put on with an Animal Marker of 16 uses. It comes off in water, by the owner's hand, or when a new mark replaces it. Rain was not chosen and does not wash it off.
+
 Set without a question (technical): food trust is given only for an item with positive nutrition for that species (G21a); a reload never changes a wounded animal's missing health (B13b). Breath reserve and surfacing for marine animals is decided with Mosasaurus (G121a).
 
 #### Open
@@ -225,7 +238,7 @@ Each row gives today's rule, one bounded option and a recommendation. Every numb
 | N73 | Should a lab recipe work before the player has unlocked it? | The recipe book shows the recipe at the first fossil or amber; crafting works regardless | **Keep.** Blocking needs a crafting hook and a crafter hook on both loaders, and lab parts are already gated by their materials (D78) | F1.12 | G70b |
 | N74 | Should the tablet guide have a variant page per species? | One fact page per species (D9) | **Yes.** One page listing the skin sets and morphs the player has seen. No separate nature page | Tablet | G78b |
 
-The designs leave 40 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
+The designs leave 22 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
 
 ### 3.3 Improvements that touch no decision
 
