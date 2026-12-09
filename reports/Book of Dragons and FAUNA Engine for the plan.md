@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered; 21 smaller design questions stay open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 17 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). The answers up to N36 have designs (D1 to D22); N37 to N74 have none yet. Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered; 1 design question stays open in the designs file. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 38 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). The answers up to N36 have designs (D1 to D22); N37 to N74 have none yet. Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -22,7 +22,7 @@ Companion files, each the single source for its content:
 - **On merit, most of their systems do more than Nublar's plan.** Of 496 systems, 290 rate theirs better and 94 are gaps; Nublar is better or equal in 90. In most "theirs better" cases Nublar's rule exists but is narrower, later or has no numbers yet. A verdict is not a proposal: what Nublar takes is in the typed items (section 2).
 - **No dependency, no copied code.** Each item is an idea for Nublar's own code.
 
-Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 20 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
+Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 41 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
 
 ## 2. Coverage
 
@@ -182,14 +182,15 @@ Design questions answered on 2026-12-09:
 - **D9 (N20):** the note of an animal that died or left the park list stays readable under "Former animals" until the player deletes it.
 - **D10 (N1):** the see-through list holds the electric fence wires, all vanilla fences and fence gates, iron bars and glass panes. Electric fence posts and glass blocks were not chosen and stay off it.
 - **D11 (N7):** being alone can stress a roaming tame and break its bond, as for any tame. The young of a roaming tame are wild.
-- **D14 (N13, N30):** the proposed classes stand; each adult mass is the franchise mass scaled to the in-game body size (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg). Dilophosaurus keeps 400 kg: its figure is already a real-animal mass and the notes give no source height to scale it by.
-- **D16 (N26, N29):** the two-block jump grows with the animal's size. Agility donors are ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %.
-- **D17 (N34):** an animal of 2,400 kg or more can be stood on: adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height.
-- **D18 (N2):** more than one animal, but not the whole herd, walks up to one player who holds food: a cap per player, start value 3.
-- **D19 (N10):** leaves count as cover for a bed.
-- **D20 (N22):** an introduction moves only an animal that has no herd. A herdless animal that a keeper has just hand-fed waits 200 ticks before it joins a herd by itself, so the keeper can choose the herd.
+- **D14 (N13, N30):** the proposed classes stand; each adult mass is the franchise mass scaled to the in-game body size (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg). Dilophosaurus keeps 400 kg, confirmed by the lead: its figure is already a real-animal mass. Mass also resists the push of an explosion. The largest adults are not moved by a hit at all.
+- **D15 (N15, N27):** the bank toll applies at every change between land and water, shallow fords included. Calm swimming drains stamina slowly, more than walking and less than running (start: half the running drain).
+- **D16 (N25, N26, N29):** the two-block jump grows with the animal's size. Agility donors are ocelot +30 %, cat +20 %, rabbit +20 % and turtle −30 %. An animal backs up when it leaves a feeder or drinking spot, when it has no room for a tight turn, and when it flees into a dead end.
+- **D17 (N34):** an animal of 2,400 kg or more can be stood on: adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height. A player who slides off takes normal fall damage, and a back beside a fence can still be stood on. (N35) Any small animal is pushed, the pusher's own young and herd mates included. (N36) A stuck arrow falls off visibly; a Piercing arrow leaves none; a carcass shows none.
+- **D18 (N2):** more than one animal, but not the whole herd, walks up to one player who holds food: a cap of 3 per player, which the lead confirmed as the start value. Held food ranks after feeders and before plants among an animal's food sources.
+- **D19 (N6, N10):** leaves count as cover for a bed. An animal does not sleep within range of a remembered danger place, and a herd also avoids such places when it picks grazing spots and travel targets. Starvation and thirst do not mark a place. A juvenile rests at its companion's side first and uses its own bed on nights apart.
+- **D20 (N22):** an introduction moves only an animal that has no herd. A herdless animal that a keeper has just hand-fed waits 200 ticks before it joins a herd by itself, so the keeper can choose the herd. "Once per day" counts per introduced animal, and the newcomer makes no leader challenge on its first day. (N8) Any juvenile of the species can be a companion; the closest in age is preferred. (N23) A reunion counts after at least 600 ticks apart.
 - **D21 (N32):** young animals take and carry a piece of food like any animal.
-- **D22 (N19):** a mark lasts 3 in-game days, comes in the 16 dye colours and is put on with an Animal Marker of 16 uses. It comes off in water, by the owner's hand, or when a new mark replaces it. Rain was not chosen and does not wash it off.
+- **D22 (N19):** a mark lasts 3 in-game days, comes in the 16 dye colours and is put on with an Animal Marker of 16 uses. It comes off in water, by the owner's hand, or when a new mark replaces it. Rain was not chosen and does not wash it off. (N17) An animal lying down awake has its eyes open and blinks; only sleep closes them.
 
 Set without a question (technical): food trust is given only for an item with positive nutrition for that species (G21a); a reload never changes a wounded animal's missing health (B13b). Breath reserve and surfacing for marine animals is decided with Mosasaurus (G121a).
 
@@ -227,7 +228,7 @@ The check of the catalogue brought these out. Every number is a start value for 
 | N62 | **Yes.** A Dilophosaurus holds its spit when its owner or a herd mate is in the line of fire: the clip ends with no blob and the wait starts. | Adds to the F2.6 spit | F2.6 | G42c |
 | N63 | **It stops at the surface.** A spit blob that hits water ends there with a splash. | Adds to D499 | F2.6 | G94b |
 | N64 | **Spit on hunts too.** A Dilophosaurus may open a hunt with a spit and then bite; it also spits at a player or a threat it warns or defends against. (The recommendation was to bite only on a hunt.) | Settles "bite or spit" in D4 | F2.6 | G151b |
-| N65 | **All of them.** No dinosaur takes damage from sweet berry bushes. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | G113b |
+| N65 | **All of them.** No dinosaur of any age takes damage from sweet berry bushes. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | G113b |
 | N66 | **Yes, three groups.** A shot leaves a puncture or a stuck arrow, a strike a bite or scratch, a spike a scratch. A data pack can extend the groups. | Adds to D485, N36 | F2.3, F2.1 | G147b |
 | N67 | **Yes, size and movement only.** A skin variant may override size and movement values, each checked; a broken override falls back to the species values. | F2.2 (variants were cosmetic) | F2.2 | B2c |
 | N68 | **Allowed in species data, never an exact match.** Two marking layers may be linked so that their colours are related, but they never get the same colour: any two layers of an animal must stay clearly different. Set on none of the six species until an artist asks. | F2.2 (each layer alone) | F2.2 | G1b |
@@ -240,7 +241,7 @@ The check of the catalogue brought these out. Every number is a start value for 
 
 N68 and N70 pull in opposite directions (clearly different, yet close in lightness); the design for the colour rules must give "clearly different" a measured minimum and test both together.
 
-The designs leave 21 questions of their own open, each with options, a recommendation and the default the builder uses until it is answered; the head of the designs file lists them.
+The designs leave 1 question open, with options, a recommendation and the default the builder uses until it is answered; the head of the designs file gives it.
 
 ### 3.3 Improvements that touch no decision
 
