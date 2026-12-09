@@ -1487,7 +1487,7 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 - **Size:** M
 - **Depends on:** F1.3, F1.4
 - **Runs beside:** F1.2 and F1.5. No package waits for it. The M1 exit gate does.
-- **Touches:** `J/client/machine/MachineScreen`, `J/machine/rule/MachineIssue`, the status chips of the Processor and the Sequencer, `J/registry/ItemInit`, `J/block/entity/SequencerBlockEntity`, `J/block/ElectricFencePostBlock`, the lang provider. F1.2 and F1.5 also change Sequencer files and the language file: keep these changes small.
+- **Touches:** `J/client/machine/MachineScreen`, `J/machine/rule/MachineIssue`, the status chips of the Processor and the Sequencer, `J/registry/ItemInit`, `J/block/entity/SequencerBlockEntity`, `J/block/ElectricFencePostBlock`, the dark textures and the slot glow sprites of the Processor and the Sequencer with their scripts, the lang provider. F1.2 and F1.5 also change Sequencer files and the language file: keep these changes small.
 
 **In game:** the lead plays a build, and each problem that the lead reports is gone in the next build.
 
@@ -1504,6 +1504,16 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 - [ ] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
 - [ ] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
 - [ ] The Sequencer's status chip says "No power" and "Output full" in red. Today both are amber (D533).
+- [ ] A machine with no power is only a little darker: the darkening of its housing falls by 70 % (D540). Lights and screens stay off, as today.
+  - Each housing pixel of the dark texture is the lit colour plus 30 % of today's step to the dark colour. Do this in both scripts of `tools/machine-looks`, and make `processor_dark.png` and `sequencer_dark.png` again.
+  - The Processor's housing keeps 83.5 % of its brightness (`BODY_FACTOR` 0.45 → 0.835). The Sequencer's keeps about 93 % (today 76 %).
+  - The Sequencer's dye follows its housing: `UNLIT_SHADE` 0.78 → 0.934.
+  - Change the tests that hold the old values (`ProcessorLookFilesTest`, `SequencerLookFilesTest`) and the golden pictures with no power.
+- [ ] The glow around the empty slot that the player fills next is 35 % weaker and 35 % smaller, on the Processor and the Sequencer (D540).
+  - Processor: the halo is 2 px wide (today 3), so the sprite is 24 × 24 px with a clearance of 3. Opacities from the slot out: 0.65, 0.34, 0.14. The green glow of a finished tube uses the same frame and changes with it.
+  - Sequencer: the line and the halo get 65 % of their opacity. The halo room is 8 px (today 12), so the sprite is 37 × 37 px, and the blur is 65 % as wide.
+  - The change is in the sprites, not in `NextInputGlow`. So the glows of the arrow, the buttons and the lists stay.
+  - Before and after, for this step and the step above: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png`.
 
 #### Known bugs in 0.0.31
 
@@ -1522,6 +1532,7 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 - No machine screen shows a message outside its frame.
 - With no power, the status chips of the Processor and the Sequencer say "No power" in red. With a full output, they say "Output full" in red.
 - With no filter, the Processor's chip says "Insert a filter" in amber.
+- A machine with no power and the glow of the next slot look as in the picture of D540.
 - A fix that a test can hold has a unit test or a GameTest.
 
 ### F1.5: Sequencer: gene editing
@@ -2716,6 +2727,7 @@ These rules hold for every machine (D539). F1.7 builds the shared code, because 
   - The smoke is the vanilla `minecraft:large_smoke` particle (D463).
   - It puffs once when it starts again.
   - Each machine package supplies its dark texture. An agent makes it by darkening the machine's texture (D474).
+  - The housing is only a little darker and keeps about 84 % of its brightness. Lights and screens are off (D540).
 - [ ] Hover box: a player who looks at a machine, generator or feeder for 5 ticks sees state, progress and fault ("Working 42 %").
   - It reads synced fields only.
   - A network summary for generators comes from a 20-tick server cache.
@@ -6206,7 +6218,7 @@ F3.2 adds the Large Generator and pylons, and it puts fence power on the F1.11 p
   - One dye per use in survival, none in creative. The same colour uses nothing. An adventure player or a refused player changes nothing. The colour is saved and synced.
   - A dye in the hand never opens the GUI screen and never moves the pump.
   - The renderer's tint pass draws `advanced_power_generator_dye_mask.png` in the dye colour. With no dye it draws no mask, and the hull is pine green.
-  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses `UNLIT_SHADE` 0.78.
+  - The hull has the same shade in the dark texture, so the dye is not darker without power. The Sequencer uses its own `UNLIT_SHADE` (F1.4b).
   - A wet sponge clears the dye, and the hull is pine green again (F1.10, D539).
   - On a lime hull the two port lamps are bright green (F1.10). No other light or sign changes: each has a dark frame or letters of its own.
   - The look on all 16 dyes: `docs/mockups/2026-12-08-dyes-large-generator.png`.
@@ -8392,6 +8404,7 @@ These rows come from the lead's request to dye the other machines and to tint th
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D539 | F1.10, F1.3, F1.4, F1.4b, F1.7, F1.8, F1.11, F3.2, F3.3, R02d, Art list | Which machines take a dye, which parts take it, and does the glass take one? | Answered 2026-12-08 (lead): "let's look into dyeing the rest of the machines and tinting the glass elements as well", "include the gestation tank in this" and "the glass should be dyeable separately". Egg Printer: "change it to the shell but omit the lid frame". Lights of the same colour as the dye change their shade ("some of the red elements clash with the red dye so adjust the tint on that", and "same with the green, yellow, and blue elements"). Screens and vents take no dye, and on the Sequencer the dye colours the blue paint ("Yes, blue paint"). This replaces the rule that every black section of the Sequencer takes the dye, and it brings the Egg Printer dye into Beta. Proposed to the lead with the pictures and not changed: the click picks body or glass, a wet sponge clears a colour, and the feeders take no dye. Technical choices: F1.7 builds the shared code, F1.4b corrects the Sequencer mask, and dyed glass starts at 30 % opacity | Answered |
+| D540 | F1.4b, F1.10, F1.7, F1.8, Art list | How dark is a machine with no power, and how strong is the glow of the slot that the player fills next? | Answered 2026-12-08 (lead, 0.0.31 playtest): "tone down the power off dark tint for the machines by 70%" and "reduce the strength and size of the empty slot glow by 35%". The housing loses 70 % of its darkening, and lights and screens stay off. The glow loses 35 % of its opacity and of its size. Technical choices: the dark textures of F1.7 and F1.8 take the new Processor value (about 84 % of the brightness), and the green glow of a finished tube follows the amber one. Picture: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png` | Answered |
 
 ---
 
@@ -8537,3 +8550,4 @@ These rows come from the lead's request to dye the other machines and to tint th
 - **2026-12-08 (lead: a package for playtest fixes):** D537. New package F1.4b, beside F1.2 and F1.5. It takes the four findings of the 0.0.31 playtest from F1.3 and F1.4 and the three known bugs from F1.2, F1.6 and F3.1.
 - **2026-12-08 (lead: gestation tank for the Mosasaurus):** D538. R02d: the Mosasaurus bears live young, and the lab grows it in the gestation tank. The tank leaves the candidates list. The Art list has a row for it.
 - **2026-12-08 (lead: dye and glass of every machine):** D539. Every lab machine, the Basic Generator and the gestation tank (R02d) take a dye, and their glass takes one of its own. A wet sponge clears a colour. No screen and no vent takes a dye, so the Sequencer dye moves from the black parts to the blue paint. Lights change their shade on a body of their own colour. F1.4b corrects the Sequencer mask, and F1.7 builds the shared code. The Art list gets 8 rows.
+- **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.

@@ -1326,7 +1326,7 @@ The approved look is `docs/mockups/2026-12-08-machine-dye-and-glass.png`. Each m
   - Each chip also has an icon and a text, so colour is never the only cue (D354).
 - There is no "No bulb" fault, because the Incubator's built-in lamp is the base bulb (F1.8).
 - **Several faults.** The hover box, the status panel and the status chip show the first in this order: no power, then setup (species missing, no filter), then input (no input, no plant matter, no egg), then output full.
-- **Power loss.** 3 puffs of vanilla large smoke over 1 s and a dark model. One puff when it starts again.
+- **Power loss.** 3 puffs of vanilla large smoke over 1 s, and the lights and screens go off. The housing gets only a little darker (D540). One puff when it starts again.
 - The working look stops 3 s after work stops.
 - **Powered glow.** On the Processor, the Sequencer, the Egg Printer and the Incubator, these texture regions glow: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid.
   - They light whenever the machine has power. They animate while the machine works.
