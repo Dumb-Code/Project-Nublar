@@ -932,7 +932,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | `fossils.amber_max_yield` | 80 |
 | `fossils.fortune_tier_up_chance` | 0.075 per level |
 | `fossils.periods.<name>.rarity` | Cretaceous 2.95, Jurassic 2.8 |
-| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 1.451, `small_cluster` 0.720, `skeleton_cluster` 0.360, `amber` 0.2625 (tuned in the M1 playtest; F1.4b sets these values, D541) |
+| `fossils.ore_rarity.<form>` | veins per chunk: `single_ore` 1.593, `small_cluster` 0.791, `skeleton_cluster` 0.395, `amber` 0.2625 (tuned in the M1 playtest; F1.4b sets these values, D541) |
 | `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
 | `worldgen.amber_ore` | true |
 
@@ -1514,9 +1514,9 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
   - Sequencer: the line and the halo get 65 % of their opacity. The halo room is 8 px (today 12), so the sprite is 37 × 37 px, and the blur is 65 % as wide.
   - The change is in the sprites, not in `NextInputGlow`. So the glows of the arrow, the buttons and the lists stay.
   - Before and after, for this step and the step above: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png`.
-- [ ] Fossil ore generates 7.5 % more often, and Amber Ore 5 % more often (D541).
-  - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.451, `small_cluster` 0.67 → 0.720, `skeleton_cluster` 0.335 → 0.360, `amber` 0.25 → 0.2625. Vein sizes stay.
-  - Expected count: a desert or badlands about 11 → 11.8 fossil blocks per chunk, a default world about 2.5 → 2.7, Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
+- [ ] Fossil ore generates 18 % more often, and Amber Ore 5 % more often (D541).
+  - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.593, `small_cluster` 0.67 → 0.791, `skeleton_cluster` 0.335 → 0.395, `amber` 0.25 → 0.2625. Vein sizes stay.
+  - Expected count: a desert or badlands about 11 → 13 fossil blocks per chunk, a default world about 2.5 → 3.0, Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
 
 #### Known bugs in 0.0.31
 
@@ -8408,7 +8408,7 @@ These rows come from the lead's request to dye the other machines and to tint th
 | --- | --- | --- | --- | --- |
 | D539 | F1.10, F1.3, F1.4, F1.4b, F1.7, F1.8, F1.11, F3.2, F3.3, R02d, Art list | Which machines take a dye, which parts take it, and does the glass take one? | Answered 2026-12-08 (lead): "let's look into dyeing the rest of the machines and tinting the glass elements as well", "include the gestation tank in this" and "the glass should be dyeable separately". Egg Printer: "change it to the shell but omit the lid frame". Lights of the same colour as the dye change their shade ("some of the red elements clash with the red dye so adjust the tint on that", and "same with the green, yellow, and blue elements"). Screens and vents take no dye, and on the Sequencer the dye colours the blue paint ("Yes, blue paint"). This replaces the rule that every black section of the Sequencer takes the dye, and it brings the Egg Printer dye into Beta. Proposed to the lead with the pictures and not changed: the click picks body or glass, a wet sponge clears a colour, and the feeders take no dye. Technical choices: F1.7 builds the shared code, F1.4b corrects the Sequencer mask, and dyed glass starts at 30 % opacity | Answered |
 | D540 | F1.4b, F1.10, F1.7, F1.8, Art list | How dark is a machine with no power, and how strong is the glow of the slot that the player fills next? | Answered 2026-12-08 (lead, 0.0.31 playtest): "tone down the power off dark tint for the machines by 70%" and "reduce the strength and size of the empty slot glow by 35%". The housing loses 70 % of its darkening, and lights and screens stay off. The glow loses 35 % of its opacity and of its size. Technical choices: the dark textures of F1.7 and F1.8 take the new Processor value (about 84 % of the brightness), and the green glow of a finished tube follows the amber one. Picture: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png` | Answered |
-| D541 | F1.4b, F1.1 | How often do fossil ore and Amber Ore generate after the 0.0.31 playtest? | Answered 2026-12-08 (lead, 0.0.31 playtest): "we'll need to bump up the fossil spawn rates", then "make it 7.5%" for fossils and "make it 5% more" for amber. Every fossil form generates 7.5 % more veins per chunk, and Amber Ore 5 % more. Vein sizes stay. Values in F1.4b | Answered |
+| D541 | F1.4b, F1.1 | How often do fossil ore and Amber Ore generate after the 0.0.31 playtest? | Answered 2026-12-08 (lead, 0.0.31 playtest): "we'll need to bump up the fossil spawn rates", then "make it 7.5%" for fossils and "make it 5% more" for amber, then "let's bump it a bit more" and "18%" for fossils, with amber kept at +5 %. Every fossil form generates 18 % more veins per chunk, and Amber Ore 5 % more. Vein sizes stay. Values in F1.4b | Answered |
 
 ---
 
@@ -8555,4 +8555,4 @@ These rows come from the lead's request to dye the other machines and to tint th
 - **2026-12-08 (lead: gestation tank for the Mosasaurus):** D538. R02d: the Mosasaurus bears live young, and the lab grows it in the gestation tank. The tank leaves the candidates list. The Art list has a row for it.
 - **2026-12-08 (lead: dye and glass of every machine):** D539. Every lab machine, the Basic Generator and the gestation tank (R02d) take a dye, and their glass takes one of its own. A wet sponge clears a colour. No screen and no vent takes a dye, so the Sequencer dye moves from the black parts to the blue paint. Lights change their shade on a body of their own colour. F1.4b corrects the Sequencer mask, and F1.7 builds the shared code. The Art list gets 8 rows.
 - **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.
-- **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 7.5 % more often and Amber Ore 5 % more often.
+- **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
