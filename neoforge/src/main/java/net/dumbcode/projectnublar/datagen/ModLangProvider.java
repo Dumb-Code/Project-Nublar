@@ -263,6 +263,8 @@ public class ModLangProvider extends LanguageProvider {
         add(cat + "white", "White Cat");
         add(cat + "jellie", "Jellie Cat");
         add(cat + "all_black", "All Black Cat");
+        add("item.projectnublar.syringe.embryo_of", "Embryo Syringe (%s)");
+        add("item.projectnublar.syringe.embryo", "Embryo Syringe");
     }
 
     /**

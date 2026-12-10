@@ -246,6 +246,8 @@
   "item.projectnublar.ssd": "Ssd",
   "item.projectnublar.syringe": "Syringe",
   "item.projectnublar.syringe.dna": "DNA Filled Syringe",
+  "item.projectnublar.syringe.embryo": "Embryo Syringe",
+  "item.projectnublar.syringe.embryo_of": "Embryo Syringe (%s)",
   "item.projectnublar.syringe.no_dna": "Filled Syringe",
   "item.projectnublar.test_tube": "Test Tube",
   "item.projectnublar.test_tube2": "%s Test Tube",

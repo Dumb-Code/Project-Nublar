@@ -619,7 +619,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aminecartanarmorstandandaplayergivenothing", 40),
             machineTest("adinosaurgivesnothing", 40),
             machineTest("afullinventorydropsthefilledsyringe", 40),
-            machineTest("atropicalfishdrawkeepsitstwocolours", 40));
+            machineTest("atropicalfishdrawkeepsitstwocolours", 40),
+            machineTest("achickeninlovegivesanembryosyringenamedchicken", 40),
+            machineTest("aturtleinlovegivesanembryosyringenamedturtle", 40),
+            machineTest("achickennotinlovegivesdna", 40),
+            machineTest("aparrotgivesdnaonly", 40),
+            machineTest("anembryodrawleavestheanimalinloveandunhurt", 40),
+            machineTest("anembryodrawusesonesyringe", 40),
+            machineTest("theeggprinterslottakestheembryosyringe", 40),
+            machineTest("thedonorsurvivesasaveandload", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

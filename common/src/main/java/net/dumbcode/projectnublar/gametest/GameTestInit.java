@@ -651,6 +651,22 @@ public final class GameTestInit {
                 () -> SyringeGameTests::aFullInventoryDropsTheFilledSyringe);
         TEST_FUNCTIONS.register("atropicalfishdrawkeepsitstwocolours",
                 () -> SyringeGameTests::aTropicalFishDrawKeepsItsTwoColours);
+        TEST_FUNCTIONS.register("achickeninlovegivesanembryosyringenamedchicken",
+                () -> SyringeGameTests::aChickenInLoveGivesAnEmbryoSyringeNamedChicken);
+        TEST_FUNCTIONS.register("aturtleinlovegivesanembryosyringenamedturtle",
+                () -> SyringeGameTests::aTurtleInLoveGivesAnEmbryoSyringeNamedTurtle);
+        TEST_FUNCTIONS.register("achickennotinlovegivesdna",
+                () -> SyringeGameTests::aChickenNotInLoveGivesDna);
+        TEST_FUNCTIONS.register("aparrotgivesdnaonly",
+                () -> SyringeGameTests::aParrotGivesDnaOnly);
+        TEST_FUNCTIONS.register("anembryodrawleavestheanimalinloveandunhurt",
+                () -> SyringeGameTests::anEmbryoDrawLeavesTheAnimalInLoveAndUnhurt);
+        TEST_FUNCTIONS.register("anembryodrawusesonesyringe",
+                () -> SyringeGameTests::anEmbryoDrawUsesOneSyringe);
+        TEST_FUNCTIONS.register("theeggprinterslottakestheembryosyringe",
+                () -> SyringeGameTests::theEggPrinterSlotTakesTheEmbryoSyringe);
+        TEST_FUNCTIONS.register("thedonorsurvivesasaveandload",
+                () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
     }
 
     private GameTestInit() {

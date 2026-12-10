@@ -141,7 +141,7 @@ public class ModTagProvider {
 
         @Override
         protected void addTags(HolderLookup.Provider pProvider) {
-            populateTag(TagInit.EMBRYO_ENTITY, EntityTypes.PARROT,EntityTypes.CHICKEN);
+            populateTag(TagInit.EMBRYO_ENTITY, EntityTypes.CHICKEN, EntityTypes.TURTLE);
 
         }
 

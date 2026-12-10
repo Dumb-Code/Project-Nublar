@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest;
 
+import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
@@ -7,19 +8,30 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
+import net.dumbcode.projectnublar.menutypes.EggPrinterMenu;
+import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -28,6 +40,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -277,6 +290,191 @@ public final class SyringeGameTests {
         helper.succeed();
     }
 
+    /** A chicken in love yields a syringe named for the chicken. */
+    public static void aChickenInLoveGivesAnEmbryoSyringeNamedChicken(GameTestHelper helper) {
+        assertNamedEmbryo(helper, EntityTypes.CHICKEN);
+        helper.succeed();
+    }
+
+    /** A turtle in love yields a syringe named for the turtle. */
+    public static void aTurtleInLoveGivesAnEmbryoSyringeNamedTurtle(GameTestHelper helper) {
+        assertNamedEmbryo(helper, EntityTypes.TURTLE);
+        helper.succeed();
+    }
+
+    private static void assertNamedEmbryo(
+            GameTestHelper helper, EntityType<? extends Animal> type) {
+        Player player = player(helper, 1);
+        drawInLove(helper, player, type);
+        ItemStack filled = player.getItemInHand(HAND);
+        assertEmbryo(helper, filled);
+        helper.assertValueEqual(
+                filled.getHoverName(),
+                Component.translatable(
+                        "item.projectnublar.syringe.embryo_of", type.getDescription()),
+                "embryo syringe name");
+    }
+
+    /** Chickens outside love mode still give ordinary chicken DNA. */
+    public static void aChickenNotInLoveGivesDna(GameTestHelper helper) {
+        Player player = player(helper, 1);
+        draw(player, helper.spawn(EntityTypes.CHICKEN, DRAW_POS));
+        onlySample(helper, player, EntityTypes.CHICKEN);
+        helper.assertFalse(
+                player.getItemInHand(HAND).has(DataComponentInit.EMBRYO.get()),
+                "chicken DNA carried an embryo");
+        helper.succeed();
+    }
+
+    /** Even a parrot put into love mode gives only parrot DNA. */
+    public static void aParrotGivesDnaOnly(GameTestHelper helper) {
+        Player player = player(helper, 1);
+        drawInLove(helper, player, EntityTypes.PARROT);
+        onlySample(helper, player, EntityTypes.PARROT);
+        helper.assertFalse(
+                player.getItemInHand(HAND).has(DataComponentInit.EMBRYO.get()),
+                "parrot DNA carried an embryo");
+        helper.succeed();
+    }
+
+    /** Neither embryo donor loses health, registers an attacker or leaves love mode. */
+    public static void anEmbryoDrawLeavesTheAnimalInLoveAndUnhurt(GameTestHelper helper) {
+        for (var type : List.of(EntityTypes.CHICKEN, EntityTypes.TURTLE)) {
+            Player player = player(helper, 1);
+            Animal animal = helper.spawn(type, DRAW_POS);
+            animal.setInLove(player);
+            int love = animal.getInLoveTime();
+            float health = animal.getHealth();
+            draw(player, animal);
+            helper.assertValueEqual(animal.getHealth(), health, "donor health");
+            helper.assertValueEqual(animal.getInLoveTime(), love, "donor love timer");
+            helper.assertTrue(
+                    animal.getTarget() == null && animal.getLastHurtByMob() == null,
+                    "donor registered a target or attacker");
+            assertEmbryo(helper, player.getItemInHand(HAND));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * A stacked syringe fills once, including when the only room for the result is on the ground.
+     */
+    public static void anEmbryoDrawUsesOneSyringe(GameTestHelper helper) {
+        Player player = player(helper, 2);
+        if ("Fabric".equals(Services.PLATFORM.getPlatformName())) {
+            drawChickenAndCheckSound(helper, player);
+        } else {
+            // NeoForge requires loader-specific channel setup before a mock listener can join.
+            drawInLove(helper, player, EntityTypes.CHICKEN);
+        }
+        assertEmptySyringes(helper, player, 1);
+        var filled =
+                player.getInventory().getNonEquipmentItems().stream()
+                        .filter(stack -> stack.has(DataComponentInit.EMBRYO.get()))
+                        .toList();
+        helper.assertValueEqual(filled.size(), 1, "embryo stacks in inventory");
+        assertEmbryo(helper, filled.getFirst());
+
+        Player full = player(helper, 2);
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            if (slot != full.getInventory().getSelectedSlot()) {
+                full.getInventory().setItem(slot, new ItemStack(Items.STONE));
+            }
+        }
+        drawInLove(helper, full, EntityTypes.TURTLE);
+        assertEmptySyringes(helper, full, 1);
+        var drops = helper.findEntities(EntityTypes.ITEM, 3, 2, 3, 5);
+        helper.assertValueEqual(drops.size(), 1, "dropped embryo stacks");
+        assertEmbryo(helper, drops.getFirst().getItem());
+        helper.succeed();
+    }
+
+    private static void drawChickenAndCheckSound(GameTestHelper helper, Player player) {
+        var players = helper.getLevel().getServer().getPlayerList();
+        var listener = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        var connection = new Connection(PacketFlow.SERVERBOUND);
+        var channel = new EmbeddedChannel(connection);
+        try {
+            players.placeNewPlayer(
+                    connection,
+                    listener,
+                    CommonListenerCookie.createInitial(listener.getGameProfile(), false));
+            listener.snapTo(player.position());
+            drawInLove(helper, player, EntityTypes.CHICKEN);
+            long sounds =
+                    channel.outboundMessages().stream()
+                            .filter(packet ->
+                                    packet instanceof ClientboundSoundPacket sound
+                                            && sound.getSound().value() == SoundEvents.BOTTLE_FILL)
+                            .count();
+            helper.assertValueEqual(sounds, 1L, "bottle-fill sounds from the embryo draw");
+        } finally {
+            if (players.getPlayers().contains(listener)) {
+                players.remove(listener);
+            }
+            channel.finishAndReleaseAll();
+        }
+    }
+
+    /** The egg printer accepts a drawn embryo through its existing input slot. */
+    public static void theEggPrinterSlotTakesTheEmbryoSyringe(GameTestHelper helper) {
+        Player player = player(helper, 1);
+        var slot = new EggPrinterMenu(0, player.getInventory()).getSlot(0);
+        helper.assertFalse(
+                slot.mayPlace(player.getItemInHand(HAND)), "printer took an empty syringe");
+        drawInLove(helper, player, EntityTypes.CHICKEN);
+        helper.assertTrue(slot.mayPlace(player.getItemInHand(HAND)), "printer refused the embryo");
+        helper.succeed();
+    }
+
+    /** An item save keeps the turtle donor, and older embryo items still have a readable name. */
+    public static void theDonorSurvivesASaveAndLoad(GameTestHelper helper) {
+        Player player = player(helper, 1);
+        drawInLove(helper, player, EntityTypes.TURTLE);
+        var ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var saved =
+                (CompoundTag)
+                        ItemStack.CODEC.encodeStart(ops, player.getItemInHand(HAND)).getOrThrow();
+        var components = saved.getCompoundOrEmpty("components");
+        helper.assertValueEqual(
+                components.getStringOr("projectnublar:embryo_donor", ""),
+                "minecraft:turtle",
+                "saved embryo donor");
+        var loaded = ItemStack.CODEC.parse(ops, saved).getOrThrow();
+        assertEmbryo(helper, loaded);
+        helper.assertValueEqual(
+                loaded.getHoverName(),
+                Component.translatable(
+                        "item.projectnublar.syringe.embryo_of",
+                        EntityTypes.TURTLE.getDescription()),
+                "loaded name");
+        components.remove("projectnublar:embryo_donor");
+        var legacy = ItemStack.CODEC.parse(ops, saved).getOrThrow();
+        assertEmbryo(helper, legacy);
+        helper.assertValueEqual(
+                legacy.getHoverName(),
+                Component.translatable("item.projectnublar.syringe.embryo"),
+                "legacy name");
+        helper.succeed();
+    }
+
+    private static void drawInLove(
+            GameTestHelper helper, Player player, EntityType<? extends Animal> type) {
+        var animal = helper.spawn(type, DRAW_POS);
+        animal.setInLove(player);
+        draw(player, animal);
+    }
+
+    private static void assertEmbryo(GameTestHelper helper, ItemStack stack) {
+        helper.assertTrue(
+                stack.is(ItemInit.SYRINGE.get())
+                        && stack.getOrDefault(DataComponentInit.EMBRYO.get(), false),
+                "missing embryo syringe");
+        helper.assertValueEqual(stack.getCount(), 1, "filled embryo syringe count");
+        helper.assertFalse(
+                stack.has(DataComponentInit.DNA_DATA.get()), "embryo syringe carried DNA");
+    }
+
     private static void assertTooltip(
             GameTestHelper helper, ItemStack stack, String nameKey, Component... expectedLines) {
         helper.assertValueEqual(
@@ -323,7 +521,9 @@ public final class SyringeGameTests {
     private static void assertEmptySyringes(GameTestHelper helper, Player player, int count) {
         ItemStack held = player.getItemInHand(HAND);
         helper.assertTrue(
-                held.is(ItemInit.SYRINGE.get()) && !held.has(DataComponentInit.DNA_DATA.get()),
+                held.is(ItemInit.SYRINGE.get())
+                        && !held.has(DataComponentInit.DNA_DATA.get())
+                        && !held.has(DataComponentInit.EMBRYO.get()),
                 "hand should still contain empty syringes");
         helper.assertValueEqual(held.getCount(), count, "empty syringes in hand");
     }

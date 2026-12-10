@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.minecraft.locale.Language;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
@@ -80,6 +81,23 @@ class SyringeTextTest {
         lines.add(SyringeItem.sampleName(donor).getString());
         SyringeItem.appendSampleTooltip(sample, donor, line -> lines.add(line.getString()));
         return lines;
+    }
+
+    @Test
+    void embryoWithADonorNamesTheAnimal() {
+        assertEquals(
+                "Embryo Syringe (Turtle)",
+                Component.translatable(
+                                "item.projectnublar.syringe.embryo_of",
+                                EntityTypes.TURTLE.getDescription())
+                        .getString());
+    }
+
+    @Test
+    void embryoWithoutADonorHasThePlainName() {
+        assertEquals(
+                "Embryo Syringe",
+                Component.translatable("item.projectnublar.syringe.embryo").getString());
     }
 
     @Test

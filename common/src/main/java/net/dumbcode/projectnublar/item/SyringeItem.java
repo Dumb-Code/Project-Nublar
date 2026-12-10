@@ -118,7 +118,10 @@ public class SyringeItem extends DNADataItem {
         if (kind == DrawKind.EMBRYO) {
             ItemStack embryoStack = held.copyWithCount(1);
             embryoStack.set(DataComponentInit.EMBRYO.get(), true);
-            player.getInventory().add(embryoStack);
+            embryoStack.set(DataComponentInit.EMBRYO_DONOR.get(), type);
+            player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, embryoStack));
+            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    DRAW_SOUND, target.getSoundSource());
             return InteractionResult.CONSUME;
         }
         if (!hurtForDraw(level, player, target, (float) rules.damage())) {
@@ -167,7 +170,10 @@ public class SyringeItem extends DNADataItem {
     @Override
     public Component getName(ItemStack pStack) {
         if (pStack.has(DataComponentInit.EMBRYO.get())) {
-            return Component.literal("Embryo Filled Syringe");
+            EntityType<?> donor = pStack.get(DataComponentInit.EMBRYO_DONOR.get());
+            return donor == null ? Component.translatable("item.projectnublar.syringe.embryo")
+                    : Component.translatable("item.projectnublar.syringe.embryo_of",
+                            donor.getDescription());
         }
         DNAData sample = pStack.get(DataComponentInit.DNA_DATA.get());
         return sample == null ? super.getName(pStack) : sampleName(isDonor(sample));
