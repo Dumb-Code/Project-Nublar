@@ -2,15 +2,22 @@ package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.RepositoryFiles;
@@ -18,8 +25,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Checks the Sequencer's glow mask and dark texture against the one pixel map that makes both
- * (D474, D483), the dark texture's lighter housing (D540), and its dye mask against the blue paint
- * of the texture (D539).
+ * (D474, D483), the glow's deeper tube liquid and brighter monitor (D551), the dark texture's
+ * lighter housing (D540), and its dye mask against the blue paint of the texture (D539).
  */
 class SequencerLookFilesTest {
     private static final Path BLOCK =
@@ -27,7 +34,37 @@ class SequencerLookFilesTest {
                     Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
     private static final Path MAP =
             RepositoryFiles.resolve(Path.of("tools/machine-looks/sequencer_lit_map.png"));
+    private static final Path GEO =
+            RepositoryFiles.resolve(
+                    Path.of(
+                            "common/src/main/resources/assets/projectnublar/geckolib/models/block/"
+                                    + "sequencer.geo.json"));
     private static final int SIZE = 128;
+
+    /** The colour that marks the monitor glass in the map. */
+    private static final int SCREEN_MARK = 0x00FFFF;
+
+    /** The size of the 16 test tube cubes of the model: {@code TUBE_SIZE} of the script. */
+    private static final List<Integer> TUBE_SIZE = List.of(1, 4, 1);
+
+    /**
+     * The tube liquid colours of the texture and the deeper colours that the glow shows for them
+     * (D551, candidate B of the F1.4b look page): one step deeper in the tube's own colours.
+     */
+    private static final Map<Integer, Integer> DEEPER_LIQUID =
+            Map.of(0xFFBBDAE2, 0xFFA9C7D2, 0xFFA9C7D2, 0xFF95B0C2);
+
+    /** The lit liquid pixels of the tubes on the look page (D551). */
+    private static final int TUBE_LIGHTS = 8;
+
+    /**
+     * The monitor face of the glow is the texture times this, cut at 255 per channel (D551: 30 %
+     * brighter): {@code MONITOR_GAIN} of the script.
+     */
+    private static final double MONITOR_GAIN = 1.3;
+
+    /** The monitor face pixels of the map, as the look page counted them (D551). */
+    private static final int MONITOR_PIXELS = 104;
 
     /**
      * The hue range of the blue paint, in degrees: {@code PAINT_HUE} of {@code
@@ -104,18 +141,25 @@ class SequencerLookFilesTest {
         }
     }
 
+    /**
+     * The glow mask is the texture on the lights of the map, except the tube liquid and the monitor
+     * face (D551), and transparent elsewhere.
+     */
     @Test
-    void theGlowMaskIsTheTextureOnTheMapAndTransparentElsewhere() throws IOException {
+    void theGlowMaskIsTheTextureOnTheOtherLightsAndTransparentElsewhere() throws IOException {
         BufferedImage texture = read("sequencer");
         BufferedImage glow = read("sequencer_glow");
         BufferedImage map = ImageIO.read(MAP.toFile());
+        boolean[][] tubes = tubeFaces();
         int lights = 0;
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 String at = x + "," + y;
                 if (isOpaque(map, x, y)) {
                     assertTrue(isOpaque(texture, x, y), "map pixel on a hole at " + at);
-                    assertEquals(texture.getRGB(x, y), glow.getRGB(x, y), at);
+                    if (!tubes[y][x] && !isScreen(map, x, y)) {
+                        assertEquals(texture.getRGB(x, y), glow.getRGB(x, y), at);
+                    }
                     lights++;
                 } else {
                     assertEquals(0, alpha(glow, x, y), "glow outside the map at " + at);
@@ -123,6 +167,60 @@ class SequencerLookFilesTest {
             }
         }
         assertTrue(lights > 0, "the map has no light");
+    }
+
+    /**
+     * Each lit liquid pixel of the tubes glows one step deeper in the tube's own colours (D551,
+     * candidate B), so the tubes look less like pale blocks.
+     */
+    @Test
+    void theTubeLiquidGlowsOneStepDeeper() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage glow = read("sequencer_glow");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        boolean[][] tubes = tubeFaces();
+        int liquid = 0;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (!tubes[y][x] || !isOpaque(map, x, y)) {
+                    continue;
+                }
+                String at = x + "," + y;
+                Integer deeper = DEEPER_LIQUID.get(texture.getRGB(x, y));
+                assertNotNull(deeper, "no picked colour for the tube pixel at " + at);
+                assertEquals(deeper.intValue(), glow.getRGB(x, y), "tube liquid at " + at);
+                liquid++;
+            }
+        }
+        assertEquals(TUBE_LIGHTS, liquid, "lit tube pixels");
+    }
+
+    /**
+     * The monitor face of the glow is the texture times {@link #MONITOR_GAIN}, cut at 255 per
+     * channel (D551). Halves round to even, as on the look page.
+     */
+    @Test
+    void theMonitorFaceGlowsThirtyPercentBrighter() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage glow = read("sequencer_glow");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        int face = 0;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (!isScreen(map, x, y)) {
+                    continue;
+                }
+                int source = texture.getRGB(x, y);
+                int expected =
+                        (source & 0xFF00_0000)
+                                | (brighter(red(source)) << 16)
+                                | (brighter(green(source)) << 8)
+                                | brighter(blue(source));
+                assertEquals(expected, glow.getRGB(x, y), "monitor at " + x + "," + y);
+                face++;
+            }
+        }
+        assertEquals(MONITOR_PIXELS, face, "monitor face pixels");
     }
 
     @Test
@@ -342,6 +440,70 @@ class SequencerLookFilesTest {
                             0.5 + 1.0E-9,
                             "grey at " + x + "," + y);
                 }
+            }
+        }
+    }
+
+    private static int brighter(int channel) {
+        return (int) Math.min(255, Math.rint(channel * MONITOR_GAIN));
+    }
+
+    private static boolean isScreen(BufferedImage map, int x, int y) {
+        return isOpaque(map, x, y) && (map.getRGB(x, y) & 0xFF_FFFF) == SCREEN_MARK;
+    }
+
+    /**
+     * Returns the texture pixels on a face of a test tube: every face of every cube of the model of
+     * size {@link #TUBE_SIZE}, indexed {@code [y][x]}.
+     */
+    private static boolean[][] tubeFaces() throws IOException {
+        JsonObject geometry;
+        try (Reader reader = Files.newBufferedReader(GEO)) {
+            geometry =
+                    JsonParser.parseReader(reader)
+                            .getAsJsonObject()
+                            .getAsJsonArray("minecraft:geometry")
+                            .get(0)
+                            .getAsJsonObject();
+        }
+        boolean[][] faces = new boolean[SIZE][SIZE];
+        for (JsonElement bone : geometry.getAsJsonArray("bones")) {
+            JsonArray cubes = bone.getAsJsonObject().getAsJsonArray("cubes");
+            if (cubes == null) {
+                continue;
+            }
+            for (JsonElement element : cubes) {
+                JsonObject cube = element.getAsJsonObject();
+                if (isTube(cube.getAsJsonArray("size"))) {
+                    for (Map.Entry<String, JsonElement> face :
+                            cube.getAsJsonObject("uv").entrySet()) {
+                        markFace(faces, face.getValue().getAsJsonObject());
+                    }
+                }
+            }
+        }
+        return faces;
+    }
+
+    private static boolean isTube(JsonArray size) {
+        List<Integer> sides = new ArrayList<>();
+        for (JsonElement side : size) {
+            sides.add(side.getAsInt());
+        }
+        return sides.equals(TUBE_SIZE);
+    }
+
+    /** Marks the texture area of one face; a negative size runs from the corner the other way. */
+    private static void markFace(boolean[][] faces, JsonObject face) {
+        JsonArray corner = face.getAsJsonArray("uv");
+        JsonArray size = face.getAsJsonArray("uv_size");
+        int u = corner.get(0).getAsInt();
+        int v = corner.get(1).getAsInt();
+        int width = size.get(0).getAsInt();
+        int height = size.get(1).getAsInt();
+        for (int y = Math.min(v, v + height); y < Math.max(v, v + height); y++) {
+            for (int x = Math.min(u, u + width); x < Math.max(u, u + width); x++) {
+                faces[y][x] = true;
             }
         }
     }

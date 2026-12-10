@@ -1,4 +1,4 @@
-"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, D539, D540).
+"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, D539, D540, D551).
 
 Usage, from the repository root:
     python tools/machine-looks/sequencer_looks.py
@@ -6,10 +6,12 @@ Usage, from the repository root:
 Inputs:
     common/src/main/resources/assets/projectnublar/textures/block/sequencer.png  (the artist's texture)
     tools/machine-looks/sequencer_lit_map.png                                     (the one map)
+    common/src/main/resources/assets/projectnublar/geckolib/models/block/sequencer.geo.json
+                                                                (the model: where the tubes are)
 
 Outputs, next to the texture:
-    sequencer_glow.png      the powered look: the map's pixels in their real colour, all else
-                            transparent
+    sequencer_glow.png      the powered look: the map's pixels in their real colour, the tube
+                            liquid deeper and the monitor brighter (D551), all else transparent
     sequencer_dark.png      the no-power look: the housing a little darker, the map's pixels off
     sequencer_dye_mask.png  the parts that take a dye: each pixel of the blue paint as a light grey
                             that keeps its shading, all else transparent
@@ -19,6 +21,13 @@ computer, the rack indicators, the four indicator cubes, the cyan strip lamp and
 (the selection of the 2026-11-30 trial, jobs B and G). White marks a lamp or fluid pixel. Cyan
 (0, 255, 255) marks the monitor glass. Painted trim, the PN lettering, the blue casing stripe and
 the yellow labels are not in the map (style guide 12).
+
+The lead's pick D551 (candidate B and the monitor 30 % brighter, on the F1.4b look page of
+tools/concept-render/f14b_look_candidates.py) changes two parts of the glow only. Each lit pixel on a
+face of a test tube (the model's TUBE_SIZE cubes) glows in the brightest colour of the tube faces
+that is darker than its own, less the red cap, so the liquid is one step deeper in the tube's own
+colours. Each monitor face pixel glows as the texture times MONITOR_GAIN, cut at 255 per channel,
+halves to even as on the look page. The dark texture and the dye mask do not change: the map stays.
 
 The full no-power step of a housing pixel goes to a darker colour of the texture itself (BODY).
 The dark texture takes only NO_POWER_STEP of that step (D540: the darkening falls by 70 %), so the
@@ -36,6 +45,7 @@ texture. So the dyed part keeps the shading steps of the artist's paint, and its
 to 255) is near the range of vanilla's sheep wool (212 to 255).
 """
 
+import json
 from colorsys import rgb_to_hsv
 
 from pathlib import Path
@@ -46,11 +56,14 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 BLOCK = ROOT / "common/src/main/resources/assets/projectnublar/textures/block"
 MAP = Path(__file__).resolve().parent / "sequencer_lit_map.png"
+GEO = BLOCK.parents[1] / "geckolib/models/block/sequencer.geo.json"
 
 BODY = 0.78     # the full no-power step: the housing times its source colour, before D540
 NO_POWER_STEP = 0.3  # D540: the housing takes 30 % of the full step to its dark colour
 LAMP_OFF = 0.28  # guess: an unlit lamp, times the brightest channel of its lit colour
 SCREEN = (0, 255, 255)
+TUBE_SIZE = [1, 4, 1]   # the 16 test tubes are the model's 1 x 4 x 1 cubes
+MONITOR_GAIN = 1.3      # D551: the monitor face 30 % brighter in the glow
 
 # The blue paint (D539). Guess G7 of the F1.4b plan, set from the texture's palette.
 PAINT_HUE = (190, 230)       # degrees: the paint blues are 199 to 215
@@ -105,7 +118,7 @@ def unlit(palette, colour, target):
     return choice if luma(choice) < luma(colour) else below(palette, colour)
 
 
-def make(texture, lit_map):
+def make(texture, lit_map, geo):
     rgb = texture[:, :, :3].astype(int)
     alpha = texture[:, :, 3]
     opaque = alpha > 0
@@ -148,9 +161,38 @@ def make(texture, lit_map):
         darkest = rgb[screen][np.argmin(luma(rgb[screen]))]
         dest[screen] = below(neutral, darkest)
 
+    return glow_mask(texture, lit_map, tube_faces(geo)), dark
+
+
+def tube_faces(geo):
+    """The texture pixels on a face of a test tube: every face of every TUBE_SIZE cube."""
+    faces = np.zeros((128, 128), dtype=bool)
+    for bone in geo["minecraft:geometry"][0]["bones"]:
+        for cube in bone.get("cubes", []):
+            if cube["size"] != TUBE_SIZE:
+                continue
+            for face in cube["uv"].values():
+                (u, v), (width, height) = face["uv"], face["uv_size"]
+                faces[min(v, v + height):max(v, v + height), min(u, u + width):max(u, u + width)] = True
+    return faces
+
+
+def glow_mask(texture, lit_map, tubes):
+    """The glow: the texture on the map, the tube liquid one step deeper, the monitor brighter."""
+    rgb = texture[:, :, :3].astype(float)
+    lights = lit_map[:, :, 3] > 0
+    screen = lights & np.all(lit_map[:, :, :3] == SCREEN, axis=2)
     glow = np.zeros_like(texture)
     glow[lights] = texture[lights]
-    return glow, dark
+
+    # The tube's own colours: those of the tube faces, less the red cap.
+    palette = np.unique(rgb[tubes & (texture[:, :, 3] > 0)], axis=0)
+    palette = palette[palette[:, 2] >= palette[:, 0]]
+    for y, x in zip(*np.nonzero(lights & tubes)):
+        glow[y, x, :3] = below(palette, rgb[y, x])
+
+    glow[screen, :3] = np.minimum(255, np.round(rgb[screen] * MONITOR_GAIN))
+    return glow
 
 
 def is_paint(colour):
@@ -194,7 +236,8 @@ def main():
     if texture.shape != lit_map.shape:
         raise SystemExit(f"map {lit_map.shape} does not match texture {texture.shape}")
 
-    glow, dark = make(texture, lit_map)
+    geo = json.loads(GEO.read_text(encoding="utf-8"))
+    glow, dark = make(texture, lit_map, geo)
     dye = dye_mask(texture, lit_map)
     Image.fromarray(glow).save(BLOCK / "sequencer_glow.png")
     Image.fromarray(dark).save(BLOCK / "sequencer_dark.png")
@@ -202,7 +245,8 @@ def main():
     print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels, "
           f"{int((dye[:, :, 3] > 0).sum())} dye pixels; "
           f"BODY {BODY} times NO_POWER_STEP {NO_POWER_STEP}; LAMP_OFF {LAMP_OFF}, PAINT_HUE "
-          f"{PAINT_HUE} and PAINT_MIN_SATURATION {PAINT_MIN_SATURATION} are guesses")
+          f"{PAINT_HUE} and PAINT_MIN_SATURATION {PAINT_MIN_SATURATION} are guesses; "
+          f"MONITOR_GAIN {MONITOR_GAIN} (D551)")
 
 
 if __name__ == "__main__":
