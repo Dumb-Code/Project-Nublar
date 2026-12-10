@@ -115,7 +115,7 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 8 | 5 | 0 | 0 | 8 | 3 | 0 |
-| Sequencer | 8 | 7 | 1 | 0 | 20 | 1 | 0 |
+| Sequencer | 8 | 8 | 1 | 0 | 19 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **49** | **169** | **71** | **470** | **42** | **1** |
+| **Total (without guns)** | **252** | **50** | **169** | **71** | **469** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1053 (guns not included).
-- **Work left:** 759 rows (470 to make, 71 to export or convert, 169 to import, 49 to check in game), plus 42 shared files for the artist to confirm.
+- **Work left:** 759 rows (469 to make, 71 to export or convert, 169 to import, 50 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1673,7 +1673,7 @@ Base, drum and lid cap:
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
 | Dye mask | The cap, the band under it, the foot and the trim take the dye colour. No screen frame, meter or hazard stripe | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-fossil-processor.png (D539) |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
-| Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. F1.4b makes the housing lighter (D540) |
+| Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. In the mod (F1.4b Task 3, 2026-12-09): the housing is lighter, the lit pixel times 0.835 (D540) |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations
@@ -1734,9 +1734,9 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (20)**
+**To make (19)**
 
-- Skins (3): Tank texture swap per tank tier; Dye mask; Lit monitor while powered.
+- Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
 - Sounds (2): Done; Door open and close.
 - GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
@@ -1744,9 +1744,9 @@ Milestone: Fossil to egg.
 
 - Sounds (1): Start.
 
-**To fix (8)**
+**To fix (9)**
 
-- Skins (2): Glow mask (check in game); Dark texture (check in game).
+- Skins (3): Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
 - GUI (3): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
@@ -1770,11 +1770,11 @@ Chip look per chip tier:
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Tank texture swap per tank tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.6 | None. The artist proposes the bone. Question 12 |
-| Dye mask (the blue paint takes the dye colour) | Dye changes the colour of the roof, the stripes and the trim. No screen, screen frame, vent, hazard stripe or logo | Placeholder | F1.4 | Stand-in: MOD/textures/block/sequencer_dye_mask.png follows the black parts. F1.4b makes it right. Agent makes it again from the blue paint, with tools/machine-looks/sequencer_looks.py. Look: docs/mockups/2026-12-08-dyes-sequencer.png (D539) |
+| Dye mask (the blue paint takes the dye colour) | Dye changes the colour of the roof, the stripes and the trim. No screen, screen frame, vent, hazard stripe or logo | To check in game | F1.4b | MOD/textures/block/sequencer_dye_mask.png. Agent made it from the blue paint, with tools/machine-looks/sequencer_looks.py (F1.4b Task 3, 2026-12-09). The lead checks it in game. Look: docs/mockups/2026-12-08-dyes-sequencer.png (D539) |
 | Block texture | Machine look | Done | F1.4 | MOD/textures/block/sequencer.png |
 | Lit monitor while powered | While the Sequencer works, the monitor scrolls a readout and the whole glow pulses about every 2 s. While it is idle, the glow is lit and still. Both screens have progress meters, a turn-off and a power-up (D518). The original had no glow | Missing | F1.2 | None. Agent makes it (D517): the readout frames from the glow map, as in D483, and the pulse in code. The still glow is in the mod (the glow mask row). It lights bone `monitor_primary`. The small screen on bone `computer` gets a ring and two meters, in the texture's own colours (D518, mock-up `docs/mockups/2026-12-07-sequencer-screens-glow.html`). The lead checks it in game |
 | Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Sequencer has power and pulse while it works (D517) | To check in game | F1.4 | Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_glow.png from tools/machine-looks/sequencer_lit_map.png. |
-| Dark texture (no power) | The Sequencer goes dark when it loses power | To check in game | F1.4 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_dark.png. F1.4b makes the housing lighter (D540). F1.2 makes the glass of both screens black (D518). |
+| Dark texture (no power) | The Sequencer goes dark when it loses power | To check in game | F1.4 | Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game In the mod (F1.4 Task 6, 2026-12-04): sequencer_dark.png. In the mod (F1.4b Task 3, 2026-12-09): the housing is lighter, 93 % of the lit mean (D540). F1.2 makes the glass of both screens black (D518). |
 
 ### Animations
 
@@ -1830,7 +1830,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 Sequence tab parts: drive slot, Regular and Isolated toggle, species list, Isolated gene and animal lists, input and leftover slots, DNA track.
 
-**Changed since last review:** The dye mask follows the blue paint and has to be made again (D539). The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
+**Changed since last review:** The dye mask follows the blue paint (D539) and the housing of the dark texture is lighter (D540); both are in the mod, to check in game. The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
 
 ---
 
