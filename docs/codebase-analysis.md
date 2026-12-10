@@ -3407,6 +3407,33 @@ The main results:
 | 4 | A go-there command, feeder trust and a refused feed | F2.6 | The owner sends a tamed animal to a block. A stressed animal refuses food and warns |
 | 5 | A hungry animal warns before it starves | F2.4 | A short-tempered animal tells the player that the paddock needs food |
 
+### 12.9 Book of Dragons and FAUNA Engine (2026-12-09)
+
+Full report: [Book of Dragons and FAUNA Engine for the plan](../reports/Book%20of%20Dragons%20and%20FAUNA%20Engine%20for%20the%20plan.md). The catalogue of systems: [Book of Dragons and FAUNA Engine systems](../reports/Book%20of%20Dragons%20and%20FAUNA%20Engine%20systems.md). The designs: [Book of Dragons and FAUNA Engine designs](../reports/Book%20of%20Dragons%20and%20FAUNA%20Engine%20designs.md).
+
+The research read Book of Dragons 1.4.2 and its engine FAUNA Engine 1.3. It made a catalogue of 5,092 mechanics in 496 systems and gave each system a verdict. The encoded model and rig files of Book of Dragons stayed closed.
+
+The main results:
+
+- The plan already had 241 of the catalogue items.
+- 138 items improve a rule that the plan has. They need no decision. They are backlog lines and test lines of their work packages.
+- The lead answered 104 decisions on 2026-12-08 and 2026-12-09 (D700 to D803). He reviewed the plan edits in eight parts.
+- 39 designs give the detail for the task plans. The plan cites a design as BD-1 to BD-39.
+- 163 items are for later packages, 34 wait for art, and 134 do not fit Nublar.
+- Both mods are reference only. Nublar copies no code and adds no dependency.
+
+#### Top changes
+
+| Rank | Change | Module | In-game effect |
+| --- | --- | --- | --- |
+| 1 | Each animal remembers each player (D700) | F2.6 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
+| 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.6, F2.4 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
+| 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.5 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
+| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.1 | A low or unpowered fence does not hold the two jumpers |
+| 5 | More orders and tools for the owner of a tame (D735, D782, D784) | F2.6 | A roam-free order, an order wheel and a whistle that calls one animal |
+
+One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures, and that the colour layers of the Velociraptor do not fit its model. The colour work in F2.2 must decide this.
+
 ---
 
 ## 13. Sources
