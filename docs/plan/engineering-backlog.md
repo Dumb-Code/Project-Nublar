@@ -1777,7 +1777,7 @@ None. The Edit tab adds no item.
 | `editing.donor_slot_thresholds` | 50, 75, 100 |
 | `editing.attack_defense_threshold` | 90 |
 | `editing.clones_per_edit_slot` | 3 |
-| `editing.variation_percent` | 5 (±5 %, tuned in playtest) |
+| `editing.variation_percent` | 8 (±8 %, D725, tuned in playtest) |
 | `editing.morph_chance` | 0.05 |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
 | `editing.risk.failure` | 25 % × s² + 2 % per edit |
@@ -2475,6 +2475,8 @@ F1.9 delivers the egg models and textures for each species, the egg wobble in th
 - **Touches:** `J/item/IncubatedEggItem`, `UnincubatedEggItem`, a new placed-egg entity, egg models and textures, sound events, particles.
 
 **In game:** each species has its own egg model, with a natural and a printed texture. The player places an incubated egg on the ground, it shakes and cracks in 3 stages, and 60 s later a baby steps out.
+
+**From F1.5 (D585):** F1.5 adds one call of the hatch roll and one call of the drive's hatch ledger in today's hatch point (`IncubatedEggItem.useOn`). F1.9 keeps both calls when it rebuilds the hatch, and writes each hatch and each failed egg to the drive's ledger. A failed egg counts the same as a hatch (D304).
 
 #### At a glance
 
@@ -8453,7 +8455,7 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest | Answered |
 | D571 | F1.5 | At which DNA share do the Triceratops horn set and horn colour lists open? | Answered 2026-12-10 (lead): 75 % Triceratops DNA | Answered |
 | D572 | F1.5 | Who makes the colour palettes (about 6 per colour layer per species)? | Answered 2026-12-10 (lead): an agent drafts them from each species' skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship | Answered |
-| D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Tuned in playtest | Answered |
+| D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Replaced by D725 (lead, 2026-12-09, confirmed again when shown this conflict): 8, so each stat within ±8 %. Tuned in playtest | Answered |
 | D574 | F1.5 | Which Stress Tolerance values do the cat and sheep donors give? | Answered 2026-12-10 (lead): cat +30 %, sheep +20 % at full share. Tuned in playtest | Answered |
 | D575 | F1.5 | How high does the jump gene lift an animal? | Answered 2026-12-10 (lead): 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit clears the 3-block low-security fence; nothing reaches the 8-block fence. Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits. Config values, tuned in playtest | Answered |
 | D576 | F1.5 | What uses an edit slot? | Answered 2026-12-10 (lead): each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the Triceratops horn set and the horn colour (one each); each special gene (as well as its special slot). Random gender and the skin variant use none | Answered |
