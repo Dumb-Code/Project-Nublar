@@ -38,7 +38,8 @@ import org.jetbrains.annotations.Nullable;
 
 /** Draws a sample from a living mob on the server. */
 public class SyringeItem extends DNADataItem {
-    private static final SoundEvent DRAW_SOUND = SoundEvents.BOTTLE_FILL;
+    /** Bee sting for every successful syringe draw (D563). */
+    private static final SoundEvent DRAW_SOUND = SoundEvents.BEE_STING;
     private static volatile @Nullable DrawRules drawRules;
 
     /** Creates the syringe with its registered item properties. */

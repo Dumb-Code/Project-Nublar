@@ -405,9 +405,9 @@ public final class SyringeGameTests {
                     channel.outboundMessages().stream()
                             .filter(packet ->
                                     packet instanceof ClientboundSoundPacket sound
-                                            && sound.getSound().value() == SoundEvents.BOTTLE_FILL)
+                                            && sound.getSound().value() == SoundEvents.BEE_STING)
                             .count();
-            helper.assertValueEqual(sounds, 1L, "bottle-fill sounds from the embryo draw");
+            helper.assertValueEqual(sounds, 1L, "bee-sting sounds from the embryo draw");
         } finally {
             if (players.getPlayers().contains(listener)) {
                 players.remove(listener);
