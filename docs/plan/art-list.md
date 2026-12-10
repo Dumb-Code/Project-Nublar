@@ -1786,10 +1786,10 @@ Chip look per chip tier:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Sequencing complete | A sequencing run ends | Ready to import | F1.2 | The lead's pick by ear (D567): game UI sound "Message", Sound Files/work/craft/incubator.done/pk__UI_Notif_Message/1.ogg, levelled to the D350 rules. Goes to sounds/block/sequencer/finished.ogg |
-| Synthesis complete | A synthesis job ends | Ready to import | F1.2 | The lead's pick by ear (D567): game UI sound "ParkIssue Resolved", Sound Files/work/craft/incubator.done/pk__UI_Notif_ParkIssue_Resolved/1.ogg, levelled to the D350 rules. A new event of its own |
+| Sequencing complete | A sequencing run ends | To check in game | F1.2 | The lead's pick by ear (D567): game UI sound "Message", Sound Files/work/craft/incubator.done/pk__UI_Notif_Message/1.ogg, levelled to the D350 rules. In the mod (4a8c93a8): sounds/block/sequencer/finished.ogg |
+| Synthesis complete | A synthesis job ends | To check in game | F1.2 | The lead's pick by ear (D567): game UI sound "ParkIssue Resolved", Sound Files/work/craft/incubator.done/pk__UI_Notif_ParkIssue_Resolved/1.ogg, levelled to the D350 rules. In the mod (4a8c93a8): sounds/block/sequencer/synthesis_finished.ogg, event block.sequencer.synthesis_finished |
 | Door open and close | Door swings with the screen | Missing | F1.4 | None. Silent until the artist's sound exists (D517) |
-| Start | Sequencing or synthesis begins | Ready to import | F1.2 | The lead's pick by ear (D566): game UI sound "Tutorial Start", Sound Files/work/craft/incubator.done/pk__UI_Notif_Tutorial_Start/1.ogg, levelled to the D350 rules. Goes to sounds/block/sequencer/start.ogg |
+| Start | Sequencing or synthesis begins | To check in game | F1.2 | The lead's pick by ear (D566): game UI sound "Tutorial Start", Sound Files/work/craft/incubator.done/pk__UI_Notif_Tutorial_Start/1.ogg, levelled to the D350 rules. In the mod (4a8c93a8): sounds/block/sequencer/start.ogg |
 | Working loop | Sequencing and synthesis run | To check in game | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/working.ogg |
 | Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/power_down.ogg |
 
