@@ -1,0 +1,10 @@
+{
+  "colors": {
+    "base": []
+  },
+  "genes": {
+    "projectnublar:defense": 55.0,
+    "projectnublar:gestation_time": 40.0,
+    "projectnublar:immunity": 15.0
+  }
+}

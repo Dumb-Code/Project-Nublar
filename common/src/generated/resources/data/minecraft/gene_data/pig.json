@@ -5,7 +5,7 @@
     ]
   },
   "genes": {
-    "projectnublar:defense": 1.2,
-    "projectnublar:immunity": 1.25
+    "projectnublar:defense": 20.0,
+    "projectnublar:immunity": 25.0
   }
 }

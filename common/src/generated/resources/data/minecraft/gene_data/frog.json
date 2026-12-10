@@ -1,0 +1,10 @@
+{
+  "colors": {
+    "base": []
+  },
+  "genes": {
+    "projectnublar:egg_clutch": 25.0,
+    "projectnublar:jump": 43.0,
+    "projectnublar:underwater_capacity": 15.0
+  }
+}

@@ -5,8 +5,8 @@
     ]
   },
   "genes": {
-    "projectnublar:defense": 1.25,
-    "projectnublar:stomach_capacity": 1.3,
-    "projectnublar:tamability": 1.25
+    "projectnublar:defense": 25.0,
+    "projectnublar:stomach_capacity": 30.0,
+    "projectnublar:tamability": 25.0
   }
 }

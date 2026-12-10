@@ -189,9 +189,10 @@ class GeneTableTest {
         assertEquals(0, genome.getGeneValue(JUMP), TOLERANCE);
 
         GeneTable.acceptSynced(
-                Map.of(EntityTypes.RABBIT, genes(JUMP, 1.5), EntityTypes.PIG, genes(SPEED, 3)));
+                Map.of(EntityTypes.RABBIT, genes(JUMP, 30), EntityTypes.PIG, genes(SPEED, 50)));
 
-        assertEquals(1.5 * 25 * 2, genome.getGeneValue(JUMP), TOLERANCE);
-        assertEquals(3 * 10 * 2, genome.getGeneValue(SPEED), TOLERANCE);
+        // A donor gives its value times its share of the most share, 50 % by default.
+        assertEquals(30 * 25 / 50.0, genome.getGeneValue(JUMP), TOLERANCE);
+        assertEquals(50 * 10 / 50.0, genome.getGeneValue(SPEED), TOLERANCE);
     }
 }

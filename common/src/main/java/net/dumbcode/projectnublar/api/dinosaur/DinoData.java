@@ -12,10 +12,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -56,8 +59,6 @@ public class DinoData {
     private static final String INCUBATION_PROGRESS_KEY = "incubationProgress";
     private static final String INCUBATION_TIME_LEFT_KEY = "incubationTimeLeft";
 
-    /** Each gene contribution is weighted by the entity's DNA percentage times this factor. */
-    private static final int GENE_INHERITANCE_MULTIPLIER = 2;
     private static final int LAYER_COUNT = 8;
     private static final int DEFAULT_LAYER_COLOR = 0xFFFFFF;
 
@@ -305,12 +306,16 @@ public class DinoData {
         this.baseDino = baseDino;
     }
 
-    /** Explicit gene value if set, otherwise the DNA-weighted sum over the source entities. */
+    /**
+     * Returns the gene's percent delta: what the donors give ({@link DonorEffects#percent}), plus
+     * the edit when the gene has one (decision 9). A donor's jump counts as 0 for a base species in
+     * {@link DonorEffects#NO_DONOR_JUMP}.
+     *
+     * @param gene the gene
+     * @return the percent delta; 0 for a genome with no donor value and no edit of the gene
+     */
     public double getGeneValue(Genes.Gene gene) {
-        if (advancedGenes.containsKey(gene)) {
-            return advancedGenes.get(gene);
-        }
-        return computeInheritedGeneValue(gene);
+        return computeInheritedGeneValue(gene) + advancedGenes.getOrDefault(gene, 0D);
     }
 
     /**
@@ -328,19 +333,28 @@ public class DinoData {
         return computeInheritedGeneValue(gene);
     }
 
-    /** Sums each source entity's gene contribution weighted by its DNA percentage doubled. */
+    /** Sums what each donor gives the gene; the base dinosaur in the map has no gene data. */
     private double computeInheritedGeneValue(Genes.Gene gene) {
         // One table for the whole sum: a reload can publish another one at any time.
         GeneTable table = GeneTable.current();
+        int maxShare = donorMaxShare();
+        boolean noDonorJump = DonorEffects.noDonorJump(baseDino);
         double value = 0;
         for (Map.Entry<EntityInfo, Double> entry : entityPercentages.entrySet()) {
-            GeneData data = table.of(entry.getKey().type);
-            Double geneValue = data == null ? null : data.genes().get(gene);
-            if (geneValue != null) {
-                value += geneValue * (entry.getValue() * GENE_INHERITANCE_MULTIPLIER);
-            }
+            GeneData donor = table.of(entry.getKey().type);
+            value += DonorEffects.percent(gene, donor, entry.getValue(), maxShare, noDonorJump);
         }
         return value;
+    }
+
+    /**
+     * The server file's {@code editing.donor_max_share}, or its default while no server file is
+     * loaded (a unit test, or a client before it joins), as the Processor getters do.
+     */
+    private static int donorMaxShare() {
+        return NublarConfig.SERVER_SPEC.isLoaded()
+                ? NublarConfig.editing().gates().donorMaxShare()
+                : EditGates.DEFAULTS.donorMaxShare();
     }
 
     /**

@@ -23,7 +23,8 @@
     ]
   },
   "genes": {
-    "projectnublar:jump": 1.3,
-    "projectnublar:tamability": 1.4
+    "projectnublar:jump": 30.0,
+    "projectnublar:speed": 15.0,
+    "projectnublar:tamability": 40.0
   }
 }

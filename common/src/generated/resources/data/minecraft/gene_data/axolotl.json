@@ -2,5 +2,10 @@
   "colors": {
     "base": []
   },
-  "genes": {}
+  "genes": {
+    "projectnublar:aggression": 15.0,
+    "projectnublar:health_regen": 55.0,
+    "projectnublar:size": -35.0,
+    "projectnublar:tamability": 15.0
+  }
 }

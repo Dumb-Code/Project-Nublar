@@ -74,6 +74,10 @@ public final class AnimalCardProvider extends JsonCodecProvider<Diet> {
                 EntityTypes.PIG,
                 EntityTypes.PUFFERFISH,
                 EntityTypes.TROPICAL_FISH);
+        // The donors of F1.5 Task 3, by the same rule; the armadillo eats insects.
+        cards(Diet.CARNIVORE, EntityTypes.ARMADILLO, EntityTypes.FROG, EntityTypes.NAUTILUS);
+        cards(Diet.HERBIVORE, EntityTypes.CAMEL, EntityTypes.SNIFFER);
+        cards(Diet.OMNIVORE, EntityTypes.VILLAGER);
 
         cards(
                 Diet.CARNIVORE,

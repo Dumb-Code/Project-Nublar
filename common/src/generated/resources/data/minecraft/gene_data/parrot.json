@@ -21,6 +21,7 @@
     ]
   },
   "genes": {
-    "projectnublar:intelligence": 1.25
+    "projectnublar:intelligence": 25.0,
+    "projectnublar:tamability": 30.0
   }
 }

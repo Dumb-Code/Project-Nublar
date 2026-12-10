@@ -9,6 +9,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 public class GeneButton extends AbstractWidget {
     int baseColor;
@@ -37,8 +38,22 @@ public class GeneButton extends AbstractWidget {
         this.selected = selected;
     }
 
+    /**
+     * Returns whether a click on a gene opens a control on the old Edit page. The old page has no
+     * control for the genes added in F1.5, so a click on one of them does nothing until the new
+     * Edit page replaces it.
+     *
+     * @param gene the button's gene, or null for an empty button
+     */
+    public static boolean opensControl(Genes.@Nullable Gene gene) {
+        return gene != null && CommonClientClass.getGeneWidget(gene) != null;
+    }
+
     @Override
     public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        if (!opensControl(type)) {
+            return;
+        }
         selected = !selected;
         parent.geneButtons().stream().filter(button->button!=this).forEach(button-> button.setSelected(false));
         parent.selectGene(selected ? type : null);

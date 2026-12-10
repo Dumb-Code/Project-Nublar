@@ -6,10 +6,10 @@
     ]
   },
   "genes": {
-    "projectnublar:defense": 1.5,
-    "projectnublar:health": 0.75,
-    "projectnublar:immunity": 2.25,
-    "projectnublar:speed": 0.5,
-    "projectnublar:underwater_capacity": 2.25
+    "projectnublar:defense": 50.0,
+    "projectnublar:health": 75.0,
+    "projectnublar:immunity": 125.0,
+    "projectnublar:speed": -50.0,
+    "projectnublar:underwater_capacity": 125.0
   }
 }
