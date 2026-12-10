@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
@@ -18,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -25,9 +27,10 @@ import net.minecraft.world.item.ItemStack;
  * machine, the max-upgraded machine and the four parts.
  *
  * <p>Code checks: the first six slots of the tab hold the six items in this order; each icon draws
- * faces, all with the Processor's block texture and none with the missing texture; the six icons
- * have different faces, the finished machine has more than any single part, and the max-upgraded
- * one has more than the finished one (its added tanks).
+ * faces and none with the missing texture; the Tanks icon is its flat sprite (D550), and in hand
+ * the Tanks still draw their 3D model; every other icon draws only the Processor's block texture;
+ * those five icons have different faces, the finished machine has more than any single part, and
+ * the max-upgraded one has more than the finished one (its added tanks).
  *
  * <p>The picture has a template ({@link ScreenTemplate}) of the six icons only, each its own part.
  *
@@ -42,7 +45,8 @@ import net.minecraft.world.item.ItemStack;
  *         <li>the low base alone, with a dark square on top.
  *         <li>the drum alone, with the blue screen on its front.
  *         <li>the flat dark grey cap alone.
- *         <li>two small blue tanks alone, apart from each other.
+ *         <li>a flat sprite: two small blue tanks side by side, seen from the front, each with a
+ *             grey cap, a grey foot band and a short grey spout on top.
  *       </ol>
  *       None of the six shows the magenta and black missing texture, a blank slot or a flat texture
  *       sheet.
@@ -50,9 +54,11 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class ProcessorItemsClientGameTest implements FabricClientGameTest {
     private static final Identifier TEXTURE = Constants.modLoc("block/processor");
+    private static final Identifier TANKS_SPRITE = Constants.modLoc("item/processor_tanks");
     private static final int FINISHED = 0;
     private static final int MAX_UPGRADED = 1;
     private static final int FIRST_PART = 2;
+    private static final int TANKS = FIRST_PART + ProcessorMachine.TANKS;
 
     // The first six slots only: other machines add items to the tab after them.
     private static final List<ScreenPart> ICONS =
@@ -113,11 +119,19 @@ public final class ProcessorItemsClientGameTest implements FabricClientGameTest 
             ItemStack stack = screen.getMenu().getSlot(slot).getItem();
             require(stack.is(expected.get(slot)), "Slot " + slot + " of the tab holds " + stack);
             var quads = ItemQuads.of(client, stack);
+            Identifier texture = slot == TANKS ? TANKS_SPRITE : TEXTURE;
             require(
-                    ItemQuads.sprites(quads).equals(Set.of(TEXTURE)),
-                    stack + " draws " + ItemQuads.sprites(quads) + ", not the machine's texture");
-            faces.add(quads.size());
+                    ItemQuads.sprites(quads).equals(Set.of(texture)),
+                    stack + " draws " + ItemQuads.sprites(quads) + ", not " + texture);
+            if (slot != TANKS) {
+                faces.add(quads.size());
+            }
         }
+        ItemStack tanks = screen.getMenu().getSlot(TANKS).getItem();
+        var inHand = ItemQuads.of(client, tanks, ItemDisplayContext.FIRST_PERSON_RIGHT_HAND);
+        require(
+                ItemQuads.sprites(inHand).equals(Set.of(TEXTURE)),
+                "In hand " + tanks + " draws " + ItemQuads.sprites(inHand) + ", not its 3D model");
         int finished = faces.get(FINISHED);
         require(
                 Set.copyOf(faces).size() == faces.size()

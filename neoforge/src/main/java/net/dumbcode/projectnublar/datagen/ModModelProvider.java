@@ -15,6 +15,7 @@ import net.minecraft.util.random.WeightedList;
 import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.dumbcode.projectnublar.client.model.FossilTextureProperty;
@@ -43,6 +44,7 @@ import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.renderer.item.SelectItemModel;
+import net.minecraft.client.renderer.item.properties.select.DisplayContext;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -50,6 +52,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.PipeBlock;
 import org.jetbrains.annotations.Nullable;
@@ -600,9 +603,13 @@ public class ModModelProvider extends ModelProvider {
         blocks.blockStateOutput.accept(BlockModelGenerators.createSimpleBlock(
                 machine.partBlock().get(),
                 BlockModelGenerators.plainVariant(ModelLocationUtils.getModelLocation(master))));
+        Item tanks = machine.partItems().get(ProcessorMachine.TANKS).get();
         for (var part : machine.partItems()) {
-            existingItemModel(items, part.get());
+            if (part.get() != tanks) {
+                existingItemModel(items, part.get());
+            }
         }
+        processorTanksItem(items, tanks);
         existingItemModel(items, machine.assembledItem().get());
         existingItemModel(items, machine.maxUpgradedItem().get());
     }
@@ -610,6 +617,19 @@ public class ModModelProvider extends ModelProvider {
     private static void existingItemModel(ItemModelGenerators items, Item item) {
         items.itemModelOutput.accept(item, ItemModelUtils.plainModel(
                 ModelLocationUtils.getModelLocation(item)));
+    }
+
+    /**
+     * The Processor Tanks item (D550): in a slot (display context {@code gui}) the flat sprite
+     * {@code item/processor_tanks} through the model {@code item/processor_tanks_gui}; everywhere
+     * else (in hand, on the ground, in an item frame) its 3D model {@code item/processor_tanks}.
+     */
+    private static void processorTanksItem(ItemModelGenerators items, Item tanks) {
+        Identifier icon = flatModel(items, ModelLocationUtils.getModelLocation(tanks, "_gui"),
+                "item/processor_tanks");
+        items.itemModelOutput.accept(tanks, ItemModelUtils.select(new DisplayContext(),
+                ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(tanks)),
+                ItemModelUtils.when(ItemDisplayContext.GUI, ItemModelUtils.plainModel(icon))));
     }
 
     /** One block state for every state, pointing at a model with only a particle texture. */

@@ -27,16 +27,23 @@ final class ItemQuads extends SubmitNodeStorage {
      * the missing texture. Client thread only.
      */
     static List<BakedQuad> of(Minecraft client, ItemStack stack) {
+        return of(client, stack, ItemDisplayContext.GUI);
+    }
+
+    /**
+     * Returns the faces that the stack draws in this display context, for example in hand. Fails
+     * when it draws no face or a face that has the missing texture. Client thread only.
+     */
+    static List<BakedQuad> of(Minecraft client, ItemStack stack, ItemDisplayContext display) {
         ItemStackRenderState icon = new ItemStackRenderState();
         client.getItemModelResolver()
-                .updateForTopItem(
-                        icon, stack, ItemDisplayContext.GUI, client.level, client.player, 0);
+                .updateForTopItem(icon, stack, display, client.level, client.player, 0);
         ItemQuads drawn = new ItemQuads();
         icon.submit(new PoseStack(), drawn, 0, 0, 0);
-        require(!drawn.quads.isEmpty(), "The icon of " + stack + " draws nothing");
+        require(!drawn.quads.isEmpty(), stack + " draws nothing in " + display);
         require(
                 !sprites(drawn.quads).contains(MissingTextureAtlasSprite.getLocation()),
-                "The icon of " + stack + " draws the missing texture");
+                stack + " draws the missing texture in " + display);
         return List.copyOf(drawn.quads);
     }
 
