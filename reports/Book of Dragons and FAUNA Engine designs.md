@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: designs D1 to D39
 
-Date: 2026-12-09. Status: written to the lead's answers of 2026-12-08 and 2026-12-09; companion to `reports/Book of Dragons and FAUNA Engine for the plan.md`, which lists each decision. This file is the single source for the designs. The plan carries their decisions since 2026-12-09 as rows D546 to D649 and cites a design here as BD-<n> (BD-14 is D14 in this file); the task plan of a package takes the detail from the design.
+Date: 2026-12-09. Status: written to the lead's answers of 2026-12-08 and 2026-12-09; companion to `reports/Book of Dragons and FAUNA Engine for the plan.md`, which lists each decision. This file is the single source for the designs. The plan carries their decisions since 2026-12-09 as rows D700 to D803 and cites a design here as BD-<n> (BD-14 is D14 in this file); the task plan of a package takes the detail from the design.
 
 Each design gives what the player sees, state, update steps as pseudo-code in Nublar's own architecture, start values with their source, data and config keys, tests, cost at 100 animals, and what not to copy. The pseudo-code is Nublar's own design; none of it is the mods' code. A value marked "Nublar's own" is a start value for playtest, not a measurement.
 
