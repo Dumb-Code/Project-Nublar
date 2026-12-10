@@ -1801,7 +1801,7 @@ None. The Edit tab adds no item.
 | `editing.donor_slot_thresholds` | 50, 75, 100 |
 | `editing.attack_defense_threshold` | 90 |
 | `editing.clones_per_edit_slot` | 3 |
-| `editing.variation_percent` | 8 (± %) |
+| `editing.variation_percent` | 8 (±8 %, tuned in playtest) |
 | `editing.morph_chance` | 0.05 |
 | `colors.family_chance` | 0.5 |
 | `colors.family_hue_span` | 30 (degrees each side) |
