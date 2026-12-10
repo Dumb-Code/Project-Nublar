@@ -629,7 +629,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - The base dinosaur uses the screen's blues (cyan to blue), never its skin colours.
 - **Centre:** a framed 3D preview of the animal, with a Steve model beside it for scale. A chip at its top left gives the species and its DNA ("T. rex · 88% DNA").
   - Every animal is scaled to fit the preview box. Nothing is cut off.
-  - The preview turns slowly on its own. The player drags it to turn it.
+  - The preview turns slowly on its own. The player drags it to turn it. The mouse wheel zooms toward the pointer (1× to 4×), a double-click resets, and a corner button opens a large Inspect view (D811).
   - The Steve model looks toward the mouse, like the player model in the vanilla inventory.
   - Below 30 % DNA the animal draws solid black with no texture, under a light censor static. From 30 % the preview shows the real animal.
   - While the picker is open, the preview moves left to stay in view. When the picker closes, the preview gets the space back.
@@ -652,9 +652,10 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - "From" with a chip for each animal that gives the gene, with its colour swatch.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
-  - Choice gene (skin, special gene, Triceratops horn set, Triceratops horn colour): a list.
-  - **Morphs (D811).** The screen calls each skin set a "morph" (Brachiosaurus: Nublar, Sorna). There is no hybrid mode: a mixed look is the result of the player's layer picks. A "Colours" list takes the place of the gene grid at the left ("‹ Genes" goes back), and the preview fills the right side. Rows: "Morph ‹Nublar›" (the model), then Base and Belly, the patterns, and the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Each body and detail row has a "‹Morph›" button for the morph it comes from; detail layers keep the model's shapes and take only the colour. Each pattern layer of each morph has a tick box, and any number can be on together. A click on a row opens its colour controls. The morph picks open at 100 % DNA once the drive has hatched every morph of the species; until then the Morph row picks a whole morph and the other picks are greyed ("Mix morphs: hatch Sorna first"). A mixed look uses no edit slot and adds no risk.
-  - **Named variants (D800).** At 100 % DNA some species offer named variants in the skin list. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
+  - Choice gene (special gene, Triceratops horn set, Triceratops horn colour): a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
+  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna); "morph" stays the word for albino and melanistic animals. There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
+  - **Colour gene (D811).** The Colour gene opens the approved colour window (C5 B, D583). Its layer list shows Base, Belly and the patterns that are on, each pattern with its variant ("Stripes · Sorna"); detail layers take their variant's colour and are not listed. The window keeps its wheel and brightness strip, sliders, presets, Natural, Random, Reset and Apply, and adds the hidden colour line.
+  - **Named variants (D800).** At 100 % DNA some species offer named variants in the Variant row of the Phenotype gene. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
 - **Colour:** primary and secondary mode by default, and a mode for each layer.
   - Each layer has a colour wheel with a brightness strip, plus saturation, opacity and tint strength.
   - Claws, teeth, nostrils, eyes and mouth are not listed.
@@ -2557,7 +2558,7 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 - **Quills:** both quill sets belong to the Sorna genome. A male Sorna clone rolls at random for "with quills" or "with arm quills".
 - **Mixed looks:** Nublar with quills, Nublar with Sorna crest, Sorna with Nublar crest. They come only from:
   - Nublar × Sorna breeding.
-  - The Sequencer's morph picks (D811).
+  - The Sequencer's Phenotype picks (D811).
 - **Nublar × Sorna young:** takes each look trait from a random parent, one roll per trait: base skin set, crest, quills.
 
 #### Mixed looks of two skin sets
@@ -2566,7 +2567,7 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 - **Details:** eyes, teeth, mouth, nostrils and claws keep the shapes of the young's own model. Only their colour comes from a parent.
 - **Sex:** a female young mixes the female sets of both parents' types, a male young the male sets.
 - **Model:** the young draws the model of the parent whose base it takes (proposal, lead decides).
-- **In the Sequencer (D811):** at 100 % DNA, once every morph of the species has hatched at least once on the drive, the player mixes morphs layer by layer: the model, base, belly, detail colours, and any number of pattern layers together.
+- **In the Sequencer (D811):** at 100 % DNA, once every variant of the species has hatched at least once on the drive, the player mixes variants layer by layer with the Phenotype gene: the model, base, belly, detail colours, and any number of pattern layers in an order the player sets.
 
 #### Triceratops horn sets and horn colours
 
