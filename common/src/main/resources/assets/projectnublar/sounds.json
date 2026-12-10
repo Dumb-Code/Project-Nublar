@@ -146,7 +146,9 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.sequencer.start",
-    "sounds": []
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/start" }
+    ]
   },
 
   "block.sequencer.working":
@@ -162,7 +164,9 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.sequencer.finished",
-    "sounds": []
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/finished" }
+    ]
   },
 
   "block.sequencer.power_down":

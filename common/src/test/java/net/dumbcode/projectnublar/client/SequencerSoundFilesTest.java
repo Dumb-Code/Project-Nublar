@@ -49,11 +49,13 @@ final class SequencerSoundFilesTest {
                     SequencerSounds.DOOR_OPEN_ID,
                     SequencerSounds.DOOR_CLOSE_ID);
 
-    /** The events that have a file (L7), with the file's sound name. */
+    /** The four work sounds, with their file names. */
     private static final Map<Identifier, String> FILES =
             Map.of(
                     SequencerSounds.WORKING_ID, "projectnublar:block/sequencer/working",
-                    SequencerSounds.POWER_DOWN_ID, "projectnublar:block/sequencer/power_down");
+                    SequencerSounds.POWER_DOWN_ID, "projectnublar:block/sequencer/power_down",
+                    SequencerSounds.START_ID, "projectnublar:block/sequencer/start",
+                    SequencerSounds.FINISHED_ID, "projectnublar:block/sequencer/finished");
 
     /** The bytes at the start of an Ogg page. */
     private static final byte[] OGG_CAPTURE = "OggS".getBytes(StandardCharsets.US_ASCII);
@@ -83,6 +85,13 @@ final class SequencerSoundFilesTest {
     /** The SHA-256 of the artist's {@code computersound_06.ogg}, in lowercase hex. */
     private static final String WORKING_SOURCE_SHA256 =
             "6942338a2d4263ce8b764ddd2ead045454816220bca72a64c38d902c4d4155d7";
+
+    /**
+     * The SHA-256 of the shared {@code obj_light_circuit_on.ogg}, the source of the start sound;
+     * the mod holds it as the Processor's finished sound.
+     */
+    private static final String START_SOURCE_SHA256 =
+            "14d9ffa7bb19c7fda15d3e04bd1fdf40d829ab4d762a7263b375cf20c9e846a7";
 
     @Test
     void theEventIdsAreThePlannedOnes() {
@@ -121,28 +130,37 @@ final class SequencerSoundFilesTest {
     }
 
     @Test
-    void onlyTheLoopAndThePowerDownHaveAFileAndNeitherStreams() throws IOException {
+    void theStartAndTheFinishedSoundHaveAFile() throws IOException {
         JsonObject sounds = read(SOUNDS);
-        for (Identifier event : EVENTS) {
-            JsonArray files = sounds.getAsJsonObject(event.getPath()).getAsJsonArray("sounds");
-            String expected = FILES.get(event);
-            if (expected == null) {
-                assertTrue(files.isEmpty(), event + " has a file before the lead picked one");
-                continue;
-            }
-            assertEquals(1, files.size(), event.toString());
-            JsonElement file = files.get(0);
-            String name =
-                    file.isJsonObject()
-                            ? file.getAsJsonObject().get("name").getAsString()
-                            : file.getAsString();
-            assertEquals(expected, name, event.toString());
-            assertFalse(
-                    file.isJsonObject()
-                            && file.getAsJsonObject().has("stream")
-                            && file.getAsJsonObject().get("stream").getAsBoolean(),
-                    event + " streams, but its file is shorter than 10 s");
+        assertSoundFile(sounds, SequencerSounds.START_ID);
+        assertSoundFile(sounds, SequencerSounds.FINISHED_ID);
+    }
+
+    @Test
+    void theLoopAndPowerDownHaveFilesAndBothDoorEventsStaySilent() throws IOException {
+        JsonObject sounds = read(SOUNDS);
+        assertSoundFile(sounds, SequencerSounds.WORKING_ID);
+        assertSoundFile(sounds, SequencerSounds.POWER_DOWN_ID);
+        for (Identifier door :
+                List.of(SequencerSounds.DOOR_OPEN_ID, SequencerSounds.DOOR_CLOSE_ID)) {
+            assertTrue(
+                    sounds.getAsJsonObject(door.getPath()).getAsJsonArray("sounds").isEmpty(),
+                    door + " has a file before the lead picked one");
         }
+    }
+
+    private static void assertSoundFile(JsonObject sounds, Identifier event) {
+        JsonArray files = sounds.getAsJsonObject(event.getPath()).getAsJsonArray("sounds");
+        assertEquals(1, files.size(), event.toString());
+        JsonElement file = files.get(0);
+        String name =
+                file.isJsonObject()
+                        ? file.getAsJsonObject().get("name").getAsString()
+                        : file.getAsString();
+        assertEquals(FILES.get(event), name, event.toString());
+        assertFalse(
+                file.isJsonObject() && file.getAsJsonObject().has("stream"),
+                event + " should omit the stream flag");
     }
 
     @Test
@@ -155,13 +173,22 @@ final class SequencerSoundFilesTest {
     }
 
     @Test
-    void theTwoFilesExistAndAreMono() throws IOException {
+    void theFourFilesExistAndAreMono() throws IOException {
         for (String name : FILES.values()) {
             String path = name.substring(name.indexOf(':') + 1) + ".ogg";
             Path file = SOUND_FOLDER.resolve(path);
             assertTrue(Files.isRegularFile(file), "no file " + file);
             assertEquals(1, vorbisChannels(Files.readAllBytes(file)), file + " is not mono");
         }
+    }
+
+    @Test
+    void theStartSourceCopyInTheModIsTheNamedOne() throws IOException {
+        Path startSource = SOUND_FOLDER.resolve("block/processor/finished.ogg");
+        assertEquals(
+                START_SOURCE_SHA256,
+                sha256(Files.readAllBytes(startSource)),
+                startSource.toString());
     }
 
     @Test
