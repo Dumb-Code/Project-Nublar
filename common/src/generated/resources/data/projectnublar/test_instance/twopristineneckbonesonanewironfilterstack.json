@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twopristineneckbonesonanewironfilterstack",
+  "function": "projectnublar:twopristineneckbonesonanewironfilterstack",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

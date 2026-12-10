@@ -315,15 +315,12 @@ public final class ProcessorGameTests {
     }
 
     /**
-     * D545: two pristine skulls run on one new iron filter. The filter wears after the first run,
-     * so the exact yields differ (51.75 % and 51.71625 %). With whole percents both tubes hold the
-     * same percent and stack in the first grid slot.
+     * D545: two pristine skulls run on one new iron filter. Both tubes hold a whole percent and
+     * stack in the first grid slot.
      */
     public static void twoRunsOfOneFossilKindGiveWholePercentsThatStack(GameTestHelper helper) {
         int runs = 2;
-        var machine = ready(helper, MASTER, runs * NublarConfig.processorWaterPerRunMb());
-        machine.setItem(SLOT_INPUT, fossil(FossilPiece.TYRANNOSAURUS_SKULL).copyWithCount(runs));
-        machine.setItem(SLOT_TEST_TUBE, machine.getItem(SLOT_TEST_TUBE).copyWithCount(runs));
+        var machine = readyForRuns(helper, FossilPiece.TYRANNOSAURUS_SKULL, runs);
         helper.succeedWhen(() -> {
             helper.assertValueEqual(
                     machine.getItem(OUTPUT_SLOT_START).getCount(), runs, "tubes in one stack");
@@ -331,6 +328,25 @@ public final class ProcessorGameTests {
             helper.assertTrue(
                     Math.abs(percent - Math.rint(percent)) <= 1e-9,
                     "whole percent, not " + percent);
+        });
+    }
+
+    /**
+     * D556: two pristine neck bones run on one new iron filter. Wear does not lower the boost, so
+     * both tubes hold the same percent (34.5 % before the rounding, 35 % in whole percents) and
+     * stack in the first grid slot. The filter still counts both runs. Before D556 the second tube
+     * held 34 % and took a slot of its own.
+     */
+    public static void twoPristineNeckBonesOnANewIronFilterStack(GameTestHelper helper) {
+        int runs = 2;
+        var machine = readyForRuns(helper, FossilPiece.NECK, runs);
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(
+                    machine.getItem(OUTPUT_SLOT_START).getCount(), runs, "tubes in one stack");
+            double yield = result(machine).getDnaPercentage();
+            helper.assertTrue(Math.abs(yield - rounded(0.345)) <= 1e-9, "tube yield " + yield);
+            helper.assertValueEqual(
+                    machine.getItem(SLOT_FILTER).getDamageValue(), runs, "filter wear");
         });
     }
 
@@ -375,7 +391,9 @@ public final class ProcessorGameTests {
                 });
     }
 
-    /** Uses a filter worn beyond its configured limit for one last unboosted run. */
+    /**
+     * Uses a filter worn beyond its configured limit for one last run, with its full boost (D556).
+     */
     public static void aFilterOverItsConfigDurabilityBreaksAfterOneRun(GameTestHelper helper) {
         var machine = ready(helper);
         var filter = machine.getItem(SLOT_FILTER);
@@ -383,13 +401,13 @@ public final class ProcessorGameTests {
         filter.set(DataComponents.MAX_DAMAGE, limit + 2);
         filter.setDamageValue(limit + 1);
         machine.setChanged();
-        double baseYield = DNAData.fromStack(machine.getItem(SLOT_INPUT)).getDnaPercentage();
         afterRun(
                 helper,
                 machine,
                 () -> {
-                    helper.assertValueEqual(
-                            result(machine).getDnaPercentage(), baseYield, "worn yield");
+                    helper.assertTrue(
+                            Math.abs(result(machine).getDnaPercentage() - rounded(0.345)) <= 1e-9,
+                            "worn yield");
                     helper.assertTrue(
                             machine.getItem(SLOT_FILTER).isEmpty(), "worn filter remains");
                     helper.assertTrue(
@@ -800,6 +818,15 @@ public final class ProcessorGameTests {
     private static ProcessorBlockEntity ready(GameTestHelper helper, BlockPos pos, int water) {
         var machine = ProcessorFixtures.place(helper, pos);
         load(machine, water);
+        return machine;
+    }
+
+    /** Loads a new iron filter and enough fossils, tubes and water for that many runs. */
+    private static ProcessorBlockEntity readyForRuns(
+            GameTestHelper helper, FossilPiece piece, int runs) {
+        var machine = ready(helper, MASTER, runs * NublarConfig.processorWaterPerRunMb());
+        machine.setItem(SLOT_INPUT, fossil(piece).copyWithCount(runs));
+        machine.setItem(SLOT_TEST_TUBE, machine.getItem(SLOT_TEST_TUBE).copyWithCount(runs));
         return machine;
     }
 

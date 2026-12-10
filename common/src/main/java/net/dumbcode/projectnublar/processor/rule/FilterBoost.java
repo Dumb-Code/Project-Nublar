@@ -1,24 +1,25 @@
 package net.dumbcode.projectnublar.processor.rule;
 
-/** DNA yield multiplier supplied by a Processor filter as it wears. */
+/**
+ * DNA yield multiplier of a Processor filter, and the run that wears the filter out. Wear shortens
+ * a filter's life but never lowers its boost (D556), so one fossil on one filter type always gives
+ * the same percent.
+ */
 public final class FilterBoost {
-    private static final double WORN_BOOST_FRACTION = 0.25;
-
     private FilterBoost() {
         throw new AssertionError();
     }
 
-    /** Returns the unused fraction of the filter, or one for a filter without durability. */
-    public static double remainingFraction(int runsUsed, int durabilityRuns) {
-        if (durabilityRuns <= 0) {
-            return 1.0;
-        }
-        return 1.0 - (double) Math.clamp(runsUsed, 0, durabilityRuns) / durabilityRuns;
+    /** Returns the yield multiplier of a filter whose type adds this boost, at any wear. */
+    public static double multiplier(double boost) {
+        return 1.0 + boost;
     }
 
-    /** Returns the yield multiplier for a fresh-filter boost and its remaining fraction. */
-    public static double multiplier(double boost, double remainingFraction) {
-        return 1.0
-                + boost * (WORN_BOOST_FRACTION + (1.0 - WORN_BOOST_FRACTION) * remainingFraction);
+    /**
+     * Returns whether the run after {@code runsUsed} completed runs is the filter's last: that run
+     * breaks it. A filter at or past a lowered limit has one last run.
+     */
+    public static boolean isLastRun(int runsUsed, int durabilityRuns) {
+        return runsUsed >= durabilityRuns - 1;
     }
 }

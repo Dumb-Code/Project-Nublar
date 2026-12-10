@@ -72,9 +72,9 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `processor.tank_buckets.iron` | `3` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.gold` | `4` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.diamond` | `8` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
-| `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
-| `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
-| `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
 | `processor.filter_durability.iron` | `150` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
 | `processor.filter_durability.gold` | `250` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
 | `processor.filter_durability.diamond` | `500` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
@@ -99,8 +99,8 @@ Notes:
 - `processor.rounding` sets the DNA percentage stored on the finished tube. `NONE` keeps the calculated value. `HALF` rounds to the nearest 0.5 percentage point and `WHOLE` rounds to the nearest percentage point. Both round ties up. The result can be 0% and is capped at 100%.
 - `processor.tank_buckets.<tier>` sets how much water the tank can accept, from 1 to 32 buckets at each tier. A smaller tank keeps water already stored above its new capacity. It accepts more only when there is room.
 - `processor.water_per_run_mb` sets the water required to start and the amount charged at the end. At 0 the Processor can run dry. A cost above the current capacity prevents new runs once the stored water falls below that cost.
-- `processor.filter_boost.<tier>` adds a fraction of the input yield with a fresh filter. At 0 the filter adds no DNA, but the machine still needs a filter. At 10 a fresh filter gives eleven times the input yield before the cap. Wear reduces the bonus towards a quarter of the fresh bonus. The dev filter uses the diamond bonus and keeps its full boost.
-- `processor.filter_durability.<tier>` sets how many completed runs wear out a fresh filter. At 1 the first run breaks it. At 100000 it lasts 100000 runs. A filter already at or above a lowered limit adds no bonus and breaks on the next completed run.
+- `processor.filter_boost.<tier>` adds a fraction of the input yield with a filter of that tier. At 0 the filter adds no DNA, but the machine still needs a filter. At 10 the filter gives eleven times the input yield before the cap. Wear does not lower the bonus (D556). The dev filter uses the diamond bonus.
+- `processor.filter_durability.<tier>` sets how many completed runs wear out a fresh filter. At 1 the first run breaks it. At 100000 it lasts 100000 runs. A filter already at or above a lowered limit keeps its bonus and breaks on the next completed run.
 - `processor.byproduct_weight.<item>` sets the chance of one extra item per run. Each chance is that item's weight divided by the total. A weight of 0 removes the item from the roll and the space check. If all weights are 0, the run gives only the tube. At the maximum weight of 1000000, the item's chance still depends on the other weights.
 - In M0.B00, `processor.base_run_time_ticks` was in the common file. The game ignores it there now. At the next start, the game removes the `processor` section from the common file and logs the key once. Set a changed value in the server file by hand.
 - `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.

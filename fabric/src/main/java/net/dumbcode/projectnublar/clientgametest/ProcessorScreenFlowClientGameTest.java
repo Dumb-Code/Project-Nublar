@@ -80,8 +80,9 @@ import net.minecraft.world.item.Items;
  *       tube and has a soft green glow; the second holds sand. The chip is green with a check mark
  *       and reads "Done". The arrow is dark, with no glow and no light row. The fossil slot is
  *       empty with its faint icon and the test tube slot is empty. The gauge is one quarter full.
- *       The message with a green bar reads "Ready: Tyrannosaurus 11%" (11.34 % rounded to a whole
- *       percent, D545; the mock-up's longer text does not fit this species name).
+ *       The message with a green bar reads "Ready: Tyrannosaurus 12%" (11.5 % rounded to a whole
+ *       percent, D545; wear does not lower the boost, D556; the mock-up's longer text does not fit
+ *       this species name).
  * </ul>
  */
 public final class ProcessorScreenFlowClientGameTest implements FabricClientGameTest {
@@ -305,7 +306,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             frame.requireAtRest();
             frame.requireOnlyGlow("glow_slot_ok", 59, 66);
             frame.requireNoLabel();
-            frame.requireMessage("Ready: Tyrannosaurus 11%", "message_bar_ok");
+            frame.requireMessage("Ready: Tyrannosaurus 12%", "message_bar_ok");
             require(
                     frame.menu().getSlot(SLOT_FILTER).getItem().getDamageValue()
                             == FILTER_DAMAGE + 1,

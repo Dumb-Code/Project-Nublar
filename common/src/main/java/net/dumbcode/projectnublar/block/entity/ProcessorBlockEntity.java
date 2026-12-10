@@ -264,14 +264,9 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     }
 
     private double filteredYield(double inputYield) {
-        ItemStack filter = getItem(SLOT_FILTER);
-        int tier = ((FilterItem) filter.getItem()).tier();
-        int durability = filter.isDamageableItem()
-                ? NublarConfig.processorFilterDurability(tier) : 0;
-        double remaining = FilterBoost.remainingFraction(filter.getDamageValue(), durability);
-        // Lowering the limit can leave an installed filter with one unboosted run.
-        double multiplier = remaining == 0.0 ? 1.0
-                : FilterBoost.multiplier(NublarConfig.processorFilterBoost(tier), remaining);
+        int tier = ((FilterItem) getItem(SLOT_FILTER).getItem()).tier();
+        // Wear never lowers the boost (D556), so tubes of one fossil on one filter type stack.
+        double multiplier = FilterBoost.multiplier(NublarConfig.processorFilterBoost(tier));
         return NublarConfig.processorRounding().apply(Math.min(1.0, inputYield * multiplier));
     }
 
@@ -298,7 +293,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             int durability = NublarConfig.processorFilterDurability(tier);
             filter.set(DataComponents.MAX_DAMAGE, durability);
             int damage = filter.getDamageValue();
-            if (damage >= durability - 1) {
+            if (FilterBoost.isLastRun(damage, durability)) {
                 setItem(SLOT_FILTER, ItemStack.EMPTY);
             } else {
                 filter.setDamageValue(damage + 1);

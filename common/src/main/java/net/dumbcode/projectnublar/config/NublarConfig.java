@@ -483,7 +483,7 @@ public final class NublarConfig {
     }
 
     /**
-     * Returns the yield boost of a fresh filter of the given tier.
+     * Returns the yield boost of a filter of the given tier, at any wear.
      *
      * @throws IndexOutOfBoundsException if the filter tier is outside 1 to 3
      */
@@ -924,8 +924,8 @@ public final class NublarConfig {
 
         private static ModConfigSpec.DoubleValue defineFilterBoost(ModConfigSpec.Builder builder,
                 String tier, double boost) {
-            return builder.comment("Fraction of the base DNA yield added by a fresh "
-                            + tier + " filter.")
+            return builder.comment("Fraction of the base DNA yield added by the "
+                            + tier + " filter. Wear does not lower it.")
                     .defineInRange("filter_boost." + tier, boost, 0.0, 10.0);
         }
 

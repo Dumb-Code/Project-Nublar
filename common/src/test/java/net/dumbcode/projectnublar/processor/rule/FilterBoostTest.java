@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.processor.rule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -9,46 +11,44 @@ class FilterBoostTest {
 
     @Test
     void aNewIronFilterGives1Point15() {
-        assertEquals(
-                1.15,
-                FilterBoost.multiplier(0.15, FilterBoost.remainingFraction(0, 150)),
-                TOLERANCE);
-    }
-
-    @Test
-    void aWornIronFilterGives1Point0375() {
-        assertEquals(
-                1.0375,
-                FilterBoost.multiplier(0.15, FilterBoost.remainingFraction(150, 150)),
-                TOLERANCE);
-    }
-
-    @Test
-    void aWornDiamondFilterGives1Point0625() {
-        assertEquals(
-                1.0625,
-                FilterBoost.multiplier(0.25, FilterBoost.remainingFraction(500, 500)),
-                TOLERANCE);
+        assertEquals(1.15, FilterBoost.multiplier(0.15), TOLERANCE);
     }
 
     @Test
     void diamondOverIronIsAbout1Point09() {
         assertEquals(
                 1.25 / 1.15,
-                FilterBoost.multiplier(0.25, 1.0) / FilterBoost.multiplier(0.15, 1.0),
+                FilterBoost.multiplier(0.25) / FilterBoost.multiplier(0.15),
                 TOLERANCE);
     }
 
+    /**
+     * D556: a pristine neck bone (30 %) on an iron filter gives 35 % on each of the filter's 150
+     * runs, and the 150th run breaks the filter. Before D556 the second run gave 34 %.
+     */
     @Test
-    void aFilterWithNoDurabilityNeverWears() {
-        assertEquals(1.0, FilterBoost.remainingFraction(150, 0), TOLERANCE);
-        assertEquals(1.0, FilterBoost.remainingFraction(150, -1), TOLERANCE);
+    void everyRunOfAnIronFilterGivesTheSamePercentAndTheLastRunBreaksIt() {
+        int durability = 150;
+        int runsUsed = 0;
+        boolean broken = false;
+        while (!broken) {
+            assertEquals(
+                    0.35,
+                    DnaRounding.WHOLE.apply(0.30 * FilterBoost.multiplier(0.15)),
+                    TOLERANCE,
+                    "run " + (runsUsed + 1));
+            broken = FilterBoost.isLastRun(runsUsed, durability);
+            runsUsed++;
+        }
+        assertEquals(durability, runsUsed);
     }
 
     @Test
-    void wearScalesWithRunsUsed() {
-        assertEquals(0.5, FilterBoost.remainingFraction(75, 150), TOLERANCE);
-        assertEquals(1.0 + 0.15 * 0.625, FilterBoost.multiplier(0.15, 0.5), TOLERANCE);
+    void aFilterAtOrPastALoweredLimitHasOneLastRun() {
+        assertFalse(FilterBoost.isLastRun(148, 150));
+        assertTrue(FilterBoost.isLastRun(149, 150));
+        assertTrue(FilterBoost.isLastRun(151, 150));
+        assertTrue(FilterBoost.isLastRun(0, 1));
     }
 
     @Test
@@ -61,8 +61,8 @@ class FilterBoostTest {
     }
 
     private static void assertYields(double base, double iron, double gold, double diamond) {
-        assertEquals(iron, base * FilterBoost.multiplier(0.15, 1.0), TOLERANCE);
-        assertEquals(gold, base * FilterBoost.multiplier(0.20, 1.0), TOLERANCE);
-        assertEquals(diamond, base * FilterBoost.multiplier(0.25, 1.0), TOLERANCE);
+        assertEquals(iron, base * FilterBoost.multiplier(0.15), TOLERANCE);
+        assertEquals(gold, base * FilterBoost.multiplier(0.20), TOLERANCE);
+        assertEquals(diamond, base * FilterBoost.multiplier(0.25), TOLERANCE);
     }
 }
