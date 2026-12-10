@@ -17,8 +17,10 @@ How the loop is made (48 kHz, mono):
    (7.5 s - T) part is crossfaded into its head in the same way, so G joins cleanly too.
    Of the lags that fit, the script keeps the one with the smallest level step over both joins.
 3. Both layers are set to the same loudness (HUM_OVER_GENERATOR_DB) and summed. The sum gets one
-   gain so that it is no louder than today's loop (TODAY_LOOP_LUFS) and its true peak, joins
-   included, is at or below -1 dBFS. ffmpeg (libvorbis, quality 6, as the listening page) writes it.
+   gain so that it is as loud as today's loop (TODAY_LOOP_LUFS). Then each layer is turned down
+   by its trim (HUM_TRIM_DB, GENERATOR_TRIM_DB; the lead's word on the first preview: "tone down
+   the working loops a bit, maybe G more so than F"). The true peak, joins included, stays at or
+   below -1 dBFS. ffmpeg (libvorbis, quality 6, as the listening page) writes it.
 4. The written file is decoded again and checked: its length, the sample jump and the level step
    at the join, the level inside the crossfades, the loudness and the true peak.
 
@@ -40,6 +42,8 @@ RATE = 48000
 PEAK_LIMIT = -1.0  # D349, D350: true peak at or below -1 dBFS
 TODAY_LOOP_LUFS = -20.3  # run_1.ogg at 7797db48 (ebur128); run_2.ogg is -17.6, so this is the quieter one
 HUM_OVER_GENERATOR_DB = 0.0  # F and G at the same loudness; value is a guess
+HUM_TRIM_DB = -2.0  # F turned down after the first preview (lead, 2026-12-10); value is a guess
+GENERATOR_TRIM_DB = -5.0  # G turned down more than F (lead, 2026-12-10); value is a guess
 LOOP_REPEATS_OF_HUM = 3  # F loops per mix loop: 3 x about 2.49 s fits in G's 7.5 s
 MIN_CROSSFADE_S = 0.010  # shortest crossfade of G: shorter is a hard cut
 LEVEL_WINDOW_S = 0.050  # level windows for the seam check
@@ -184,9 +188,10 @@ def main():
     hum_db = loudness(np.tile(hum_layer, 2))[0]
     gen_db = loudness(np.tile(gen_layer, 2))[0]
     hum_gain = 10 ** ((gen_db + HUM_OVER_GENERATOR_DB - hum_db) / 20)
-    mix = hum_layer * hum_gain + gen_layer
+    base_db = TODAY_LOOP_LUFS - loudness(hum_layer * hum_gain + gen_layer)[0]
+    mix = hum_layer * hum_gain * 10 ** (HUM_TRIM_DB / 20) + gen_layer * 10 ** (GENERATOR_TRIM_DB / 20)
 
-    gain_db = TODAY_LOOP_LUFS - loudness(mix)[0]
+    gain_db = base_db
     run = OUT / "run.ogg"
     for _ in range(6):
         write_raw(mix * 10 ** (gain_db / 20), run, "libvorbis")
@@ -217,7 +222,8 @@ def main():
     print(f"generator: {gen_src}\n  cut to {length} samples ({length / RATE:.4f} s), crossfade {len(gen) - length}"
           f" samples, correlation {r_gen:.3f}, layer jump {gen_check[0]:.2f}, layer level step {gen_check[1]:.2f} dB")
     print(f"layers: hum {hum_db:.1f} LUFS, generator {gen_db:.1f} LUFS, hum gain {20 * np.log10(hum_gain):+.1f} dB"
-          f" (hum {HUM_OVER_GENERATOR_DB:+.1f} dB over the generator), mix gain {gain_db:+.1f} dB")
+          f" (hum {HUM_OVER_GENERATOR_DB:+.1f} dB over the generator), mix gain {gain_db:+.1f} dB,"
+          f" then hum {HUM_TRIM_DB:+.1f} dB, generator {GENERATOR_TRIM_DB:+.1f} dB")
     print(f"run.ogg: {len(loop)} samples, {lufs:.1f} LUFS (limit {TODAY_LOOP_LUFS}), true peak {peak:.1f} dBFS"
           f" over two passes; join jump {jump:.2f} (limit {JUMP_LIMIT}), level outside body range {level:.2f} dB")
     print(f"start.ogg: byte copy of {start_src}")
