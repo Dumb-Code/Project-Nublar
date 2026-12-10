@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -149,49 +149,42 @@ class EditingConfigTest {
 
     @Test
     void aGatesValueWithABrokenSlotListOrNoClonesPerSlotIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> gates(List.of(75, 50, 100), 3));
+        assertThrows(IllegalArgumentException.class, () -> gates(List.of(50, 75, 100), 0));
+    }
+
+    /** The value keeps its own copy: a later change to the caller's list changes nothing. */
+    @Test
+    void aGatesValueKeepsItsOwnSlotList() {
+        List<Integer> slots = new ArrayList<>(List.of(50, 75, 100));
+        EditGates gates = gates(slots, 3);
+
+        slots.set(0, 99);
+
+        assertEquals(List.of(50, 75, 100), gates.donorSlotThresholds());
+    }
+
+    /** The defaults with another donor slot list and clones per edit slot. */
+    private static EditGates gates(List<Integer> donorSlotThresholds, int clonesPerEditSlot) {
         EditGates d = EditGates.DEFAULTS;
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new EditGates(
-                                d.cloneThreshold(),
-                                d.editThreshold(),
-                                d.genderSureThreshold(),
-                                d.genderRandomChance(),
-                                List.of(75, 50, 100),
-                                d.donorMaxShare(),
-                                d.attackDefenseThreshold(),
-                                d.clonesPerEditSlot(),
-                                d.startingEditSlots(),
-                                d.specialSlotThresholds(),
-                                d.variationPercent(),
-                                d.morphChance(),
-                                d.sliderRangeAtEditThreshold(),
-                                d.sliderRangeAtFull(),
-                                d.previewCensorBelow(),
-                                d.hornListThreshold(),
-                                d.randomGeneRange()));
-        assertThrows(
-                IllegalArgumentException.class,
-                () ->
-                        new EditGates(
-                                d.cloneThreshold(),
-                                d.editThreshold(),
-                                d.genderSureThreshold(),
-                                d.genderRandomChance(),
-                                d.donorSlotThresholds(),
-                                d.donorMaxShare(),
-                                d.attackDefenseThreshold(),
-                                0,
-                                d.startingEditSlots(),
-                                d.specialSlotThresholds(),
-                                d.variationPercent(),
-                                d.morphChance(),
-                                d.sliderRangeAtEditThreshold(),
-                                d.sliderRangeAtFull(),
-                                d.previewCensorBelow(),
-                                d.hornListThreshold(),
-                                d.randomGeneRange()));
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                donorSlotThresholds,
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                clonesPerEditSlot,
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                d.variationPercent(),
+                d.morphChance(),
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange());
     }
 
     private static void assertInt(String key, int expected, int min, int max) {
@@ -223,9 +216,10 @@ class EditingConfigTest {
     }
 
     private static void collectKeys(UnmodifiableConfig section, String prefix, Set<String> keys) {
-        for (Map.Entry<String, Object> entry : section.valueMap().entrySet()) {
+        for (UnmodifiableConfig.Entry entry : section.entrySet()) {
             String path = prefix + entry.getKey();
-            if (entry.getValue() instanceof UnmodifiableConfig child) {
+            Object value = entry.getValue();
+            if (value instanceof UnmodifiableConfig child) {
                 collectKeys(child, path + ".", keys);
             } else {
                 keys.add(path);

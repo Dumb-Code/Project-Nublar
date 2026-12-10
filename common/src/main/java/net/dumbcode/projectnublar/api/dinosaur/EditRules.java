@@ -1,14 +1,12 @@
-package net.dumbcode.projectnublar.genome;
+package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.List;
 import java.util.Objects;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
-import net.dumbcode.projectnublar.api.dinosaur.Gender;
-import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.DyeColor;
 
 /**
  * What a drive allows in the Sequencer's Edit tab: the donor, special and edit slots, the gene
@@ -124,7 +122,9 @@ public final class EditRules {
      * Returns true when a drive has isolated a gene: 100 % of each animal that gives it (the
      * variants of an animal add up). The colour gene needs a sample of each of the 15 fish colours
      * instead ({@link DriveData#GENE_COLOURS}). A gene that nothing gives, such as gender, is never
-     * isolated. The Isolated view, the Edit tab and the server's edit check share this rule.
+     * isolated. The Isolated view, the Edit tab and the server's edit check share this rule: a view
+     * that shows each need calls {@link #colourNeeds}, {@link #colourHundredths}, {@link #isFull}
+     * and {@link #allNeedsMet}, the parts of this method.
      *
      * @param drive the drive's data
      * @param gene the gene
@@ -132,17 +132,51 @@ public final class EditRules {
      */
     public static boolean isIsolated(DriveData drive, Genes.Gene gene, GeneTable table) {
         Objects.requireNonNull(drive, "drive");
+        int full = 0;
         if (DriveData.isColourGene(gene)) {
-            return allNeedsMet(DriveData.GENE_COLOURS.size(), drive.fishColours().size());
+            List<DyeColor> colours = colourNeeds();
+            for (DyeColor colour : colours) {
+                if (isFull(colourHundredths(drive, colour))) {
+                    full++;
+                }
+            }
+            return allNeedsMet(colours.size(), full);
         }
         List<EntityType<?>> donors = table.donors(gene);
-        int full = 0;
         for (EntityType<?> donor : donors) {
-            if (drive.speciesHundredths(donor) >= DriveData.FULL_HUNDREDTHS) {
+            if (isFull(drive.speciesHundredths(donor))) {
                 full++;
             }
         }
         return allNeedsMet(donors.size(), full);
+    }
+
+    /**
+     * Returns the fish colours that the colour gene needs, a sample of each: every dye colour but
+     * black, in dye order. Immutable.
+     */
+    public static List<DyeColor> colourNeeds() {
+        return DriveData.GENE_COLOURS;
+    }
+
+    /**
+     * Returns what a drive has of one fish colour that the colour gene needs, as a need in
+     * hundredths of a percent: full when the drive has a sample of it, else 0.
+     *
+     * @param drive the drive's data
+     * @param colour the fish colour
+     */
+    public static int colourHundredths(DriveData drive, DyeColor colour) {
+        return drive.fishColours().contains(colour) ? DriveData.FULL_HUNDREDTHS : 0;
+    }
+
+    /**
+     * Returns true when a need is full: the drive has 100 % of the animal, or the fish colour.
+     *
+     * @param hundredths what the drive has of the need, in hundredths of a percent
+     */
+    public static boolean isFull(int hundredths) {
+        return hundredths >= DriveData.FULL_HUNDREDTHS;
     }
 
     /**

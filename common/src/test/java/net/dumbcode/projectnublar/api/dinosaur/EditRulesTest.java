@@ -1,4 +1,4 @@
-package net.dumbcode.projectnublar.genome;
+package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,10 +10,6 @@ import com.mojang.serialization.JsonOps;
 import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
-import net.dumbcode.projectnublar.api.dinosaur.DNAData;
-import net.dumbcode.projectnublar.api.dinosaur.DriveData;
-import net.dumbcode.projectnublar.api.dinosaur.Gender;
-import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;

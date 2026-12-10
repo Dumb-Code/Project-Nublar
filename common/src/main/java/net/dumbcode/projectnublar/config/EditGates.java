@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.config;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * The values of the server file's {@code editing} block that decide what a drive allows in the
@@ -75,15 +74,17 @@ public record EditGates(
                     15.0);
 
     /**
-     * Copies the two slot lists and checks the values that the rules divide by or count with.
+     * Copies the two slot lists, then checks the copies and the values that the rules divide by or
+     * count with.
      *
      * @throws IllegalArgumentException if a slot list is not {@link #isThresholdList a threshold
      *     list}, or {@code clonesPerEditSlot} or {@code donorMaxShare} is below 1
-     * @throws NullPointerException if a slot list is null
+     * @throws NullPointerException if a slot list or one of its values is null
      */
     public EditGates {
-        Objects.requireNonNull(donorSlotThresholds, "donorSlotThresholds");
-        Objects.requireNonNull(specialSlotThresholds, "specialSlotThresholds");
+        // Copy first, so a caller that changes its list later cannot change a checked value.
+        donorSlotThresholds = List.copyOf(donorSlotThresholds);
+        specialSlotThresholds = List.copyOf(specialSlotThresholds);
         if (!isThresholdList(donorSlotThresholds) || !isThresholdList(specialSlotThresholds)) {
             throw new IllegalArgumentException(
                     "a slot list must hold "
@@ -101,8 +102,6 @@ public record EditGates(
                             + donorMaxShare
                             + " must be 1 or more");
         }
-        donorSlotThresholds = List.copyOf(donorSlotThresholds);
-        specialSlotThresholds = List.copyOf(specialSlotThresholds);
     }
 
     /**
