@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -42,7 +43,8 @@ final class ProcessorFrame {
     private static final int ARROW_WIDTH = 11;
     private static final int ALPHA_SHIFT = 24;
     private static final Set<String> LABELS = Set.of("Filter", "Water", "Test tube", "Fossil");
-    private static final List<String> CHIP_LOOKS = List.of("chip_warn", "chip_run", "chip_ok");
+    private static final List<String> CHIP_LOOKS =
+            List.of("chip_warn", "chip_run", "chip_ok", "chip_fault");
 
     private final Minecraft client;
     private final ProcessorScreen screen;
@@ -80,7 +82,10 @@ final class ProcessorFrame {
         return this.screen.getMenu();
     }
 
-    /** Returns the status that the rule gives for the slots and the water of the client menu. */
+    /**
+     * Returns the status that the rule gives for the slots, the water and the issues of the client
+     * menu.
+     */
     Kind status() {
         ProcessorMenu menu = menu();
         boolean dnaTube = false;
@@ -93,7 +98,8 @@ final class ProcessorFrame {
                 menu.waterMb() >= menu.waterPerRunMb(),
                 menu.getSlot(ProcessorBlockEntity.SLOT_TEST_TUBE).hasItem(),
                 menu.getSlot(ProcessorBlockEntity.SLOT_INPUT).hasItem(),
-                dnaTube);
+                dnaTube,
+                menu.data(MachineMenu.DATA_ISSUES));
     }
 
     /** Returns whether a text of the frame has these words in it. */

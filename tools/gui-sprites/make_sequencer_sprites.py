@@ -74,6 +74,7 @@ def alpha_of(fraction):
 HI = hex_colour("#5FD3F3")           # progress, the chosen item
 OK = hex_colour("#6EE36E")           # done
 WARN = hex_colour("#F0B43C")         # the input needed next
+FAULT = hex_colour("#DC2828")        # a fault that holds the run (D533)
 ISO = hex_colour("#B07CFF")          # an isolated gene
 BORDER = hex_colour("#577694")       # P.bd
 OFF = hex_colour("#20384F")          # P.off, empty tracks
@@ -345,6 +346,7 @@ def build_sprites():
         "glow_slot": slot_glow(),
         "chip_frame": paint(16, 11, [(cut_mask(16, 11, 1, 1, 1, 1), WHITE)]),
         "chip_alert": bitmap(ICONS["warn"], WARN),
+        "chip_alert_fault": bitmap(ICONS["warn"], FAULT),
         "chip_tick": bitmap(ICONS["ok"], OK),
         "chip_dot": bitmap(ICONS["iso"], ISO),
         "helix_light": helix_light(),

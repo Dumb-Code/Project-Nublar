@@ -36,14 +36,17 @@ class ProcessorSpriteFilesTest {
 
     private static final int LINE_LAST = 21;
 
+    /** The red of a fault chip and its icon (D533). */
+    private static final int FAULT_RED = 0xDC2828;
+
     /** The SHA-256 of the arrow glow at 24bf637a: D540 changes only the slot glows. */
     private static final String ARROW_GLOW_SHA256 =
             "a5d51f30dd2fd042747861607294feb2d202d2403f0a5e22e82b66846c14d981";
 
     @Test
     void eachSpriteExistsWithItsSize() throws IOException {
-        checkSizes(9, 11, "chip_warn", "chip_run", "chip_ok");
-        checkSizes(7, 7, "icon_warn", "icon_ok");
+        checkSizes(9, 11, "chip_warn", "chip_run", "chip_ok", "chip_fault");
+        checkSizes(7, 7, "icon_warn", "icon_ok", "icon_fault");
         checkSizes(7, 112, "icon_run_ring");
         checkSizes(24, 24, "glow_slot_warn", "glow_slot_ok");
         checkSizes(17, 25, "glow_arrow");
@@ -57,7 +60,7 @@ class ProcessorSpriteFilesTest {
 
     @Test
     void eachStretchedSpriteHasItsNineSlice() throws IOException {
-        for (String name : List.of("chip_warn", "chip_run", "chip_ok", "message")) {
+        for (String name : List.of("chip_warn", "chip_run", "chip_ok", "chip_fault", "message")) {
             try (var in = resource(SPRITES + name + ".png.mcmeta");
                     var reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
                 JsonObject scaling =
@@ -121,6 +124,25 @@ class ProcessorSpriteFilesTest {
     @Test
     void theChipIconsDifferByShape() throws IOException {
         assertNotEquals(alphaMask("icon_warn"), alphaMask("icon_ok"));
+    }
+
+    @Test
+    void theFaultChipIsTheAmberChipInRed() throws IOException {
+        assertEquals(alphaMask("chip_warn"), alphaMask("chip_fault"));
+        BufferedImage frame = image(SPRITES + "chip_fault.png");
+        int middle = frame.getRGB(frame.getWidth() / 2, frame.getHeight() / 2);
+        int red = (middle >> 16) & 0xFF;
+        assertTrue(red > ((middle >> 8) & 0xFF) && red > (middle & 0xFF), "not red: " + middle);
+        assertEquals(alphaMask("icon_warn"), alphaMask("icon_fault"));
+        BufferedImage icon = image(SPRITES + "icon_fault.png");
+        for (int y = 0; y < icon.getHeight(); y++) {
+            for (int x = 0; x < icon.getWidth(); x++) {
+                int pixel = icon.getRGB(x, y);
+                if (pixel >>> 24 != 0) {
+                    assertEquals(0xFF000000 | FAULT_RED, pixel, "icon pixel at " + x + ", " + y);
+                }
+            }
+        }
     }
 
     @Test

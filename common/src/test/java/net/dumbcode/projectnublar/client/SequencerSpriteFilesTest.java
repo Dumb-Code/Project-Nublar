@@ -48,6 +48,7 @@ class SequencerSpriteFilesTest {
                     "slot_well",
                     "glow_slot",
                     "chip_alert",
+                    "chip_alert_fault",
                     "chip_tick",
                     "chip_dot",
                     "message_accent",
@@ -140,6 +141,7 @@ class SequencerSpriteFilesTest {
                     new SpriteSize("glow_button", 112, 40),
                     new SpriteSize("glow_panel", 133, 124),
                     new SpriteSize("chip_alert", 7, 7),
+                    new SpriteSize("chip_alert_fault", 7, 7),
                     new SpriteSize("chip_tick", 7, 7),
                     new SpriteSize("chip_dot", 7, 7),
                     new SpriteSize("gene_mark", 7, 7),
@@ -182,7 +184,7 @@ class SequencerSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(56, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(57, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : WHOLE_SPRITES) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
@@ -306,6 +308,24 @@ class SequencerSpriteFilesTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    /** The red "!" of a fault is the amber "!" pixel for pixel, in the red of D533. */
+    @Test
+    void theFaultAlertIsTheAmberAlertInRed() throws IOException {
+        List<String> problems = new ArrayList<>();
+        BufferedImage amber = readImage(SPRITE_FOLDER + "chip_alert.png", problems);
+        BufferedImage red = readImage(SPRITE_FOLDER + "chip_alert_fault.png", problems);
+        assertEquals(List.of(), problems);
+        assertEquals(amber.getWidth(), red.getWidth());
+        assertEquals(amber.getHeight(), red.getHeight());
+        for (int y = 0; y < amber.getHeight(); y++) {
+            for (int x = 0; x < amber.getWidth(); x++) {
+                int expected = amber.getRGB(x, y) >>> 24 == 0 ? 0 : 0xFFDC2828;
+                int pixel = red.getRGB(x, y);
+                assertEquals(expected, pixel >>> 24 == 0 ? 0 : pixel, "pixel at " + x + ", " + y);
+            }
+        }
     }
 
     private static boolean hasOpaqueMagenta(BufferedImage image) {

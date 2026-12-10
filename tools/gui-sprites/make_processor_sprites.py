@@ -19,6 +19,8 @@ TEXTURES = SPRITES_ROOT.parents[1]
 MOCKUP = Path(__file__).resolve().parents[2] / "docs/mockups/2026-10-29-processor-screen-approved.html"
 # P, GR and gauge() in the mock-up. The two-pixel message bars use the Task 8 stops.
 WARN, RUN, OK = "#F0B43C", "#5FD3F3", "#6EE36E"
+# The red of a fault that holds the run (D533, docs/mockups/2026-12-08-status-chip-colours-approved.png).
+FAULT = "#DC2828"
 BORDER = "#5A5C74"
 HALO = (0.60, 0.35, 0.15)
 # The slot glow of D540: its line, then a 2 px halo, from the slot out. 35 % weaker and smaller
@@ -27,7 +29,7 @@ SLOT_LINE = 0.65
 SLOT_HALO = (0.34, 0.14)
 # The sprite's offset from the item position of its slot: the halo, the line and the slot border.
 SLOT_GLOW_OFFSET = len(SLOT_HALO) + 2
-NINE = {"chip_warn": 3, "chip_run": 3, "chip_ok": 3, "message": 4}
+NINE = {"chip_warn": 3, "chip_run": 3, "chip_ok": 3, "chip_fault": 3, "message": 4}
 IC = {
     "warn": "..###..|.#...#.|#..#..#|#..#..#|#.....#|.#.#.#.|..###..",
     "ok": ".......|......#|.....#.|#...#..|.#.#...|..#....|.......",
@@ -134,6 +136,8 @@ def build_sprites(screen):
     return {
         "chip_warn": chip(WARN), "chip_run": chip(RUN), "chip_ok": chip(OK),
         "icon_warn": bitmap(IC["warn"], WARN), "icon_ok": bitmap(IC["ok"], OK),
+        # The fault chip is the amber chip's frame and alert icon, in red (D533).
+        "chip_fault": chip(FAULT), "icon_fault": bitmap(IC["warn"], FAULT),
         "icon_run_ring": run_ring(),
         "glow_slot_warn": slot_glow(WARN), "glow_slot_ok": slot_glow(OK),
         "glow_arrow": halo(arrow.getchannel("A"), RUN),

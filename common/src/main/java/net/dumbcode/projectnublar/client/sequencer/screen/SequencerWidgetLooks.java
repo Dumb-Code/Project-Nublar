@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -42,6 +43,14 @@ final class SequencerWidgetLooks {
             new StatusChip.Look(
                     chipFrame(0x33F0B43C),
                     StatusChip.IconSteps.still(SequencerSprites.CHIP_ALERT),
+                    TEXT_COLOUR,
+                    false);
+
+    /** The chip of a fault that holds the run: red at 20 %, with the red "!" (D533). */
+    static final StatusChip.Look CHIP_FAULT =
+            new StatusChip.Look(
+                    chipFrame(0x33DC2828),
+                    StatusChip.IconSteps.still(SequencerSprites.CHIP_ALERT_FAULT),
                     TEXT_COLOUR,
                     false);
 
@@ -101,6 +110,19 @@ final class SequencerWidgetLooks {
 
     private SequencerWidgetLooks() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Returns the look of the fault chip: red when the top issue of the mask is no power or a full
+     * output, which stop the run (D533); amber for any other issue.
+     *
+     * @param issues the machine's issue mask, one bit per {@link MachineIssue}
+     */
+    static StatusChip.Look faultChip(int issues) {
+        MachineIssue top = MachineIssue.top(issues);
+        return top == MachineIssue.NO_POWER || top == MachineIssue.OUTPUT_FULL
+                ? CHIP_FAULT
+                : CHIP_NEXT;
     }
 
     private static StatusChip.Frame chipFrame(int stateColour) {

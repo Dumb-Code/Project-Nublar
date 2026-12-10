@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -30,8 +31,9 @@ import net.minecraft.world.level.material.Fluids;
  *
  * <p>Code checks: at the loss the only issue is NO_POWER, the client's machine is dark, not powered
  * and not at work, and the run keeps its progress; the client gets the smoke of exactly three puffs
- * and the power-down sound plays once; with power again the run goes on from the kept progress;
- * without the filter the only issue is WRONG_FILTER; the warning tab names each reason.
+ * and the power-down sound plays once; the chip reads "No power" in red; with power again the run
+ * goes on from the kept progress; without the filter the only issue is WRONG_FILTER; the warning
+ * tab names each reason.
  *
  * <p>The two screen pictures have templates ({@link ScreenTemplate}), with the chip, the slots and
  * the warning tab as their own parts. The two pictures of the world have none.
@@ -45,7 +47,7 @@ import net.minecraft.world.level.material.Fluids;
  *       grey in place of blue and green. Dark grey smoke hangs just above the cap.
  *   <li>{@code f13_p06_no_power_screen.png}: the Processor screen. A blue warning tab with a "!" at
  *       the panel's right edge reads "No power". The energy bar at the left edge is empty. The chip
- *       still reads "Processing · 4m 0s", and no slot glows.
+ *       reads "No power" on a red frame with a red "!" icon (D533), and no slot glows.
  *   <li>{@code f13_p06_wrong_filter_screen.png}: the same screen with a full energy bar. The
  *       warning tab reads "Wrong filter". The filter slot at the top left is empty and has an amber
  *       glow with the word "Filter", and the chip reads "Insert a filter". The filter is in the
@@ -191,7 +193,9 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                         "The menu has the issues " + frame.menu().data(MachineMenu.DATA_ISSUES));
                 frame.requireWarning("No power");
                 require(
-                        frame.chip().text().equals("Processing · 4m 0s")
+                        frame.chip().text().equals("No power")
+                                && frame.chip().look().equals("chip_fault")
+                                && frame.status() == Kind.NO_POWER
                                 && frame.menu().ticksLeft() == 4800 - LOSS_PROGRESS
                                 && frame.menu().data(MachineMenu.DATA_ENERGY_PER_MILLE) == 0,
                         "The paused run shows " + frame.chip());

@@ -16,8 +16,10 @@ import net.dumbcode.projectnublar.gui.widget.EmptySlotIcon;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
 import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.dumbcode.projectnublar.gui.widget.StatusChip;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.MachineUpgrade;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -210,7 +212,8 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
                         this.menu.waterMb() >= this.menu.waterPerRunMb(),
                         this.menu.getSlot(ProcessorBlockEntity.SLOT_TEST_TUBE).hasItem(),
                         fossil,
-                        firstTube >= 0);
+                        firstTube >= 0,
+                        this.menu.data(MachineMenu.DATA_ISSUES));
         updateChip(kind);
         InputHint hint = this.inputHints.get(kind);
         if (hint != null) {
@@ -316,7 +319,14 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
             case DONE ->
                     this.chip.show(
                             Component.translatable(KEY + "chip.done"), ProcessorWidgetLooks.OK);
+            case NO_POWER -> showFault(MachineIssue.NO_POWER);
+            case OUTPUT_FULL -> showFault(MachineIssue.OUTPUT_FULL);
         }
+    }
+
+    /** Shows the issue's own words ("No power", "Output full") on the red chip (D531, D533). */
+    private void showFault(MachineIssue issue) {
+        this.chip.show(Component.translatable(issue.translationKey()), ProcessorWidgetLooks.FAULT);
     }
 
     @Override
