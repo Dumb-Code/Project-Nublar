@@ -82,7 +82,7 @@ import org.lwjgl.glfw.GLFW;
  * tab's Begin button at rest and under the pointer.
  * {@code f14_t15_tab_hover} shows the white hover light on the Edit tab under the pointer.
  * {@code f14_t15_narrow_330} and {@code f14_t15_narrow_320} show the 320 px narrow frame in a
- * window 330 and 320 GUI pixels wide, with the status bar and the warning tab inside the window.
+ * window 330 and 320 GUI pixels wide, with the status bar inside the window.
  * {@code f14_t15_wide_scale_1} and {@code f14_t15_wide_scale_3} show the wide frame at GUI scales 1
  * and 3.
  * {@code f14_t16_popup_outline} and {@code f14_t16_popup} show the pop-up of the sample slot while
@@ -258,9 +258,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f110_p08_slider_highlight", slider,
                 List.of(sprites.track(), sprites.handleHighlighted()));
         // NGLSlider handles arrow keys itself and does not forward Enter to AbstractSliderButton.
-        // Moving focus right from the gene buttons reaches the slider outside value-edit mode. The
-        // machine frame's warning tab right of the screen shares the first gene row's height, so
-        // right from that row ends on the tab; down from the tab reaches the slider below it.
+        // Moving focus right from the gene buttons, then down, reaches the slider outside
+        // value-edit mode. Before D531 this path went through the machine frame's warning tab.
         int widgets = fixture.context.computeOnClient(client -> screen(client).children().size());
         for (int step = 0; step < widgets; step++) {
             if (fixture.context.computeOnClient(client -> focusesGeneSlider(screen(client)))) {
@@ -373,8 +372,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /**
      * The Sequence tab's frame: the hover light on a tab, then the narrow frame at 330 and 320 px
-     * and the wide frame at GUI scales 1 and 3. In each size the status bar and the warning tab
-     * stay inside the window.
+     * and the wide frame at GUI scales 1 and 3. In each size the status bar stays inside the
+     * window.
      */
     private static void checkFrame(Fixture fixture) {
         click(fixture, atPanel(fixture, 131, 10));
@@ -425,18 +424,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         });
     }
 
-    /** Requires the status bar and a shown warning tab to lie wholly inside the window. */
+    /** Requires the status bar to lie wholly inside the window. */
     private static void requireFramePartsInWindow(SequencerScreen screen, String name) {
         boolean bar = false;
         for (var child : screen.children()) {
             if (!(child instanceof AbstractWidget widget) || !widget.visible) {
                 continue;
             }
-            boolean statusBar = widget instanceof StatusBarWidget;
-            if (!statusBar && !"WarningTab".equals(widget.getClass().getSimpleName())) {
+            if (!(widget instanceof StatusBarWidget)) {
                 continue;
             }
-            bar = bar || statusBar;
+            bar = true;
             require(widget.getX() >= 0 && widget.getX() + widget.getWidth() <= screen.width,
                     name + ": " + widget.getClass().getSimpleName() + " at x " + widget.getX()
                             + ", width " + widget.getWidth() + " is outside the window of width "
@@ -1316,7 +1314,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 // The click boxes of the two labels share 2 px in the mock-up; the texts do not.
                 parts.put(name, new ScreenRectangle(
                         widget.getX() + 4, widget.getY(), widget.getWidth() - 8, widget.getHeight()));
-            } else if (List.of("StatusBarWidget", "WarningTab", "TabButton").contains(type)) {
+            } else if (List.of("StatusBarWidget", "TabButton").contains(type)) {
                 parts.put(name, widget.getRectangle());
             }
         }

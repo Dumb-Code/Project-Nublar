@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * When several bits are set, the hover box and the status panel show the {@link #top} one. The
  * fault order (D414) is power, then setup, then input, then output:
- * {@code NO_POWER}, {@code SPECIES_MISSING}, {@code WRONG_FILTER}, {@code NO_INPUT},
+ * {@code NO_POWER}, {@code SPECIES_MISSING}, {@code NO_FILTER}, {@code NO_INPUT},
  * {@code NO_PLANT_MATTER}, {@code NO_EGG}, {@code OUTPUT_FULL}.
  * <p>
  * A mask bit above 6 belongs to no issue; every method here ignores it.
@@ -29,8 +29,8 @@ public enum MachineIssue {
     NO_INPUT(1, IssueClass.INPUT, 3),
     /** The output has no room for the result. */
     OUTPUT_FULL(2, IssueClass.OUTPUT, 6),
-    /** The filter is missing or spent (Processor). */
-    WRONG_FILTER(3, IssueClass.SETUP, 2),
+    /** The filter is missing or spent (Processor); "No filter" (D531). */
+    NO_FILTER(3, IssueClass.SETUP, 2),
     /** The Incubator has no plant matter. */
     NO_PLANT_MATTER(4, IssueClass.INPUT, 4),
     /** The Incubator has no egg. */

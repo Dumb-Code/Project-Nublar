@@ -18,8 +18,8 @@ import net.minecraft.world.entity.player.Inventory;
  * The panel is the vanilla generic container background ({@code generic_54.png}): its top edge,
  * one plain row of it stretched over the machine area, and its player inventory part. Each slot
  * of the layout gets the vanilla slot frame. On it go the title, a progress label
- * ("Working 42 %" while a task runs, else "Idle"), and the base's status bar and warning tab.
- * It is a test fixture, not art.
+ * ("Working 42 %" while a task runs, else "Idle"), and the base's status bar. It is a test
+ * fixture, not art.
  */
 public final class TestMachineScreen extends MachineScreen<TestMachineMenu> {
     private static final Identifier BACKGROUND =

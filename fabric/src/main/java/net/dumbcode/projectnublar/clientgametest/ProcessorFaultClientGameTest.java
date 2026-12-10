@@ -32,11 +32,11 @@ import net.minecraft.world.level.material.Fluids;
  * <p>Code checks: at the loss the only issue is NO_POWER, the client's machine is dark, not powered
  * and not at work, and the run keeps its progress; the client gets the smoke of exactly three puffs
  * and the power-down sound plays once; the chip reads "No power" in red; with power again the run
- * goes on from the kept progress; without the filter the only issue is WRONG_FILTER; the warning
- * tab names each reason.
+ * goes on from the kept progress; without the filter the only issue is NO_FILTER; the screen has no
+ * warning tab (D531), and its narration names the chip's text.
  *
- * <p>The two screen pictures have templates ({@link ScreenTemplate}), with the chip, the slots and
- * the warning tab as their own parts. The two pictures of the world have none.
+ * <p>The two screen pictures have templates ({@link ScreenTemplate}), with the chip and the slots
+ * as their own parts. The two pictures of the world have none.
  *
  * <ul>
  *   <li>{@code f13_p06_working.png}: at noon, the Fossil Processor from the front: a tall, light
@@ -45,13 +45,13 @@ import net.minecraft.world.level.material.Fluids;
  *   <li>{@code f13_p06_dark_with_smoke.png}: the same machine from the same camera, a moment after
  *       the power loss. All of it is much darker, and the screen, the gauges and the tanks are dark
  *       grey in place of blue and green. Dark grey smoke hangs just above the cap.
- *   <li>{@code f13_p06_no_power_screen.png}: the Processor screen. A blue warning tab with a "!" at
- *       the panel's right edge reads "No power". The energy bar at the left edge is empty. The chip
- *       reads "No power" on a red frame with a red "!" icon (D533), and no slot glows.
- *   <li>{@code f13_p06_wrong_filter_screen.png}: the same screen with a full energy bar. The
- *       warning tab reads "Wrong filter". The filter slot at the top left is empty and has an amber
- *       glow with the word "Filter", and the chip reads "Insert a filter". The filter is in the
- *       first slot of the inventory.
+ *   <li>{@code f13_p06_no_power_screen.png}: the Processor screen, with nothing right of the panel.
+ *       The energy bar at the left edge is empty. The chip reads "No power" on a red frame with a
+ *       red "!" icon (D533), and no slot glows.
+ *   <li>{@code f13_p06_wrong_filter_screen.png}: the same screen with a full energy bar, and
+ *       nothing right of the panel. The filter slot at the top left is empty and has an amber glow
+ *       with the word "Filter", and the chip reads "Insert a filter". The filter is in the first
+ *       slot of the inventory.
  * </ul>
  */
 public final class ProcessorFaultClientGameTest implements FabricClientGameTest {
@@ -191,7 +191,8 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                         frame.menu().data(MachineMenu.DATA_ISSUES)
                                 == 1 << MachineIssue.NO_POWER.bit(),
                         "The menu has the issues " + frame.menu().data(MachineMenu.DATA_ISSUES));
-                frame.requireWarning("No power");
+                frame.requireNoFaultTab();
+                frame.requireNarration("No power");
                 require(
                         frame.chip().text().equals("No power")
                                 && frame.chip().look().equals("chip_fault")
@@ -201,7 +202,7 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                         "The paused run shows " + frame.chip());
                 frame.requireNoSlotGlow();
             });
-            scene.captureScreen("f13_p06_no_power_screen", ScreenTemplate.NO_POWER_TAB);
+            scene.captureScreen("f13_p06_no_power_screen");
             scene.close();
         }
     }
@@ -218,7 +219,7 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             scene.change(ProcessorScene::charge);
             scene.context.waitFor(client ->
                     ProcessorFrame.screen(client).getMenu().data(MachineMenu.DATA_ISSUES)
-                            == 1 << MachineIssue.WRONG_FILTER.bit());
+                            == 1 << MachineIssue.NO_FILTER.bit());
             scene.change(machine ->
                     require(
                             machine.getItem(SLOT_FILTER).isEmpty()
@@ -226,13 +227,14 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                                     && !machine.isActive(),
                             "The machine still works without a filter"));
             scene.checkFrame(frame -> {
-                frame.requireWarning("Wrong filter");
+                frame.requireNoFaultTab();
+                frame.requireNarration("Insert a filter");
                 require(
                         frame.chip().text().equals("Insert a filter"),
                         "Without a filter the chip is " + frame.chip());
                 frame.requireOnlyGlow("glow_slot_warn", 22, 19);
             });
-            scene.captureScreen("f13_p06_wrong_filter_screen", ScreenTemplate.WRONG_FILTER_TAB);
+            scene.captureScreen("f13_p06_wrong_filter_screen");
         }
     }
 

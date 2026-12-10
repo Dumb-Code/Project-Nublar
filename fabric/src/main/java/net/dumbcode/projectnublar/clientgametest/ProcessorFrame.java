@@ -10,7 +10,6 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
-import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe.DrawnText;
@@ -242,12 +241,12 @@ final class ProcessorFrame {
         return !sprites("glow_arrow").isEmpty();
     }
 
-    /** Requires a machine at rest after its run: no glow or fill on the arrow, and "No input". */
+    /** Requires a machine at rest after its run: no glow or fill on the arrow, and no fault tab. */
     void requireAtRest() {
         require(
                 !arrowGlows() && arrowRows() == 0,
                 "The arrow glows or has " + arrowRows() + " filled rows after the run");
-        requireWarning("No input");
+        requireNoFaultTab();
     }
 
     /** Returns the event message at its resting place. Needs reduced motion: no slide. */
@@ -294,13 +293,18 @@ final class ProcessorFrame {
         MachineScreenClientGameTest.requireHoverFrame(this.client, this.state, what);
     }
 
-    /** Requires the warning tab with its mark and this reason. */
-    void requireWarning(String reason) {
+    /** Requires that nothing lies right of the panel: a fault shows no tab there (D531). */
+    void requireNoFaultTab() {
+        GuiProbe.requireNothingRightOf(
+                this.screen, this.state, this.left + Panel.PROCESSOR.width());
+    }
+
+    /** Requires the screen's narration to name this text, such as the chip's fault. */
+    void requireNarration(String text) {
+        String narration = GuiProbe.narration(this.screen);
         require(
-                GuiProbe.hasSprite(this.client, this.state, MachineScreen.WARNING_TAB_SPRITE)
-                        && shows("!")
-                        && shows(reason),
-                "The warning tab does not read \"" + reason + "\"");
+                narration.contains(text),
+                "The narration \"" + narration + "\" does not name \"" + text + "\"");
     }
 
     private List<BlitRenderState> sprites(String name) {

@@ -43,14 +43,12 @@ import net.minecraft.world.item.Items;
  * build/playtest/F1.3/mockup/}. Every picture shows the slate panel in the middle, the grey player
  * inventory below it and a green energy bar along the panel's left edge, with no title and no
  * "Inventory" text. These differences from the mock-up are right: no mouse arrow, no tube in the
- * hotbar, the energy bar, the blue warning tab with a "!" at the panel's right edge while an input
- * is missing ("Wrong filter" in step 1, "No input" in steps 2 to 4 and 6), and the real item icons.
- * The glows and the ring stand still (reduced motion).
+ * hotbar, the energy bar and the real item icons. Nothing lies right of the panel (D531). The glows
+ * and the ring stand still (reduced motion).
  *
  * <p>All seven pictures have templates ({@link ScreenTemplate}): the panel, the chip, each slot
- * with its glow and its label, the gauge, the arrow, the grid and the upgrade slots, and where they
- * show, the message and the warning tab. A judge looks only at a picture that differs from its
- * template.
+ * with its glow and its label, the gauge, the arrow, the grid and the upgrade slots, and where it
+ * shows, the message. A judge looks only at a picture that differs from its template.
  *
  * <ul>
  *   <li>{@code f13_p02_step1_empty.png}, mock-up {@code step1_empty}: the filter slot (top left)
@@ -71,8 +69,8 @@ import net.minecraft.world.item.Items;
  *       chip reads "Insert a fossil". No message shows.
  *   <li>{@code f13_p02_step5_running.png}, mock-up {@code step5_running}: the fossil is in its
  *       slot. The chip is dark cyan with a cyan ring and reads "Processing · 3m 32s". The arrow has
- *       a soft cyan glow and its first few rows are light. No slot glows and there is no amber
- *       word, no message and no warning tab.
+ *       a soft cyan glow and its first few rows are light. No slot glows and there is no amber word
+ *       and no message.
  *   <li>{@code f13_p02_running_narrow.png}: the same running screen in a window whose GUI is only
  *       320 x 240 pixels (the smallest one that the game supports). The whole panel, the energy bar
  *       and the chip are inside the window and nothing overlaps.
@@ -148,7 +146,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_FILTER,
                         new Label("Filter", 43, 23, false),
                         0));
-        scene.captureScreen("f13_p02_step1_empty", ScreenTemplate.WRONG_FILTER_TAB);
+        scene.captureScreen("f13_p02_step1_empty");
 
         scene.moveToMachine(FILTER_ITEM, SLOT_FILTER);
         checkStep(
@@ -159,7 +157,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_WATER,
                         new Label("Water", 43, 44, false),
                         0));
-        scene.captureScreen("f13_p02_step2_filter_in", ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step2_filter_in");
 
         scene.moveToMachine(BUCKET_ITEM, SLOT_WATER);
         scene.context.waitFor(client ->
@@ -181,8 +179,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             require(frame.waterRows() == 15, "1000 of 3000 mB must fill 15 of the 46 rows");
             frame.requireMessage("+1000 mB water", "message_bar_water");
         });
-        scene.captureScreen(
-                "f13_p02_step3_water_in", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step3_water_in", ScreenTemplate.MESSAGE);
 
         scene.moveToMachine(TUBE_ITEM, SLOT_TEST_TUBE);
         scene.context.waitFor(
@@ -195,7 +192,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                         SLOT_INPUT,
                         new Label("Fossil", 101, 23, false),
                         1000));
-        scene.captureScreen("f13_p02_step4_tube_in", ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step4_tube_in");
     }
 
     private static void checkStep(ProcessorScene scene, Step step) {
@@ -314,8 +311,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
             require(frame.showsFossilIcon(), "The empty fossil slot lacks its icon");
             frame.requireNoTitle();
         });
-        scene.captureScreen(
-                "f13_p02_step6_done", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p02_step6_done", ScreenTemplate.MESSAGE);
     }
 
     /**

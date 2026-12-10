@@ -38,7 +38,7 @@ class ProcessorStatusTest {
 
     @Test
     void otherIssuesKeepTheRunChip() {
-        int others = MachineIssue.maskOf(MachineIssue.NO_INPUT, MachineIssue.WRONG_FILTER);
+        int others = MachineIssue.maskOf(MachineIssue.NO_INPUT, MachineIssue.NO_FILTER);
         assertEquals(Kind.PROCESSING, ProcessorStatus.of(true, true, true, true, false, others));
     }
 

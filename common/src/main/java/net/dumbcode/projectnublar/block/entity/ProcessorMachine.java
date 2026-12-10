@@ -90,7 +90,7 @@ public final class ProcessorMachine {
                     .raisedIssues(
                             (1 << MachineIssue.NO_POWER.bit())
                                     | (1 << MachineIssue.NO_INPUT.bit())
-                                    | (1 << MachineIssue.WRONG_FILTER.bit())
+                                    | (1 << MachineIssue.NO_FILTER.bit())
                                     | (1 << MachineIssue.OUTPUT_FULL.bit()))
                     .build();
 

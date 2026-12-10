@@ -375,7 +375,7 @@ public class ModLangProvider extends LanguageProvider {
         add(MachineIssue.NO_POWER.translationKey(), "No power");
         add(MachineIssue.NO_INPUT.translationKey(), "No input");
         add(MachineIssue.OUTPUT_FULL.translationKey(), "Output full");
-        add(MachineIssue.WRONG_FILTER.translationKey(), "Wrong filter");
+        add(MachineIssue.NO_FILTER.translationKey(), "No filter");
         add(MachineIssue.NO_PLANT_MATTER.translationKey(), "No plant matter");
         add(MachineIssue.NO_EGG.translationKey(), "No egg");
         add(MachineIssue.SPECIES_MISSING.translationKey(), "Species missing");

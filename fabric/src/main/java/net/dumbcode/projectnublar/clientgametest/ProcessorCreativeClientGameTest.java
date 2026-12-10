@@ -120,7 +120,7 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
                     frame.chip().text().equals("Insert a filter") && !frame.hasAmberNotch(),
                     "The new machine shows " + frame.chip());
         });
-        scene.captureScreen("f13_p12_screen", ScreenTemplate.WRONG_FILTER_TAB);
+        scene.captureScreen("f13_p12_screen");
         scene.close();
     }
 }

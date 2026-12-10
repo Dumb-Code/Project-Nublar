@@ -57,7 +57,7 @@ import net.minecraft.world.level.material.Fluids;
  * glow in the first slot of the 3 x 3 grid, sand in the second one and no amber glow. The fossil
  * slot and the test tube slot are empty, and the arrow is dark with no glow. The message is a dark
  * box with a green bar at its left end, over the bottom edge of the slate panel and inside its
- * width. The blue warning tab "No input" at the right edge is right.
+ * width. Nothing lies right of the panel (D531).
  *
  * <ul>
  *   <li>{@code f13_p05_done_short_message.png}, mock-up {@code step6_done}: the message reads
@@ -128,8 +128,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         });
         String message = "Ready: Tyrannosaurus 35%";
         requireDone(scene, message);
-        scene.captureScreen(
-                "f13_p05_done_short_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p05_done_short_message", ScreenTemplate.MESSAGE);
         requireNoWaterMessage(scene, message);
     }
 
@@ -138,8 +137,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         scene.finishRun();
         requireFossilTube(scene, EntityInit.TRICERATOPS.get());
         requireDone(scene, "Tube ready: Triceratops 35%");
-        scene.captureScreen(
-                "f13_p05_done_long_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p05_done_long_message", ScreenTemplate.MESSAGE);
     }
 
     private static void finishAmber(ProcessorScene scene) {

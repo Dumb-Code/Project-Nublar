@@ -157,7 +157,7 @@ final class SequenceTabRules {
         DONE,
         /** "4 of 19 isolated", only in the Isolated view. */
         ISOLATED,
-        /** The fault text of the warning tab. */
+        /** The top issue's words, such as "No power". */
         FAULT
     }
 

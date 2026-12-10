@@ -42,8 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * The Sequencer screen frame: the art of {@code gui/sequencer.png}, the "PN" logo with the ring
  * arcs that turn one turn in 20 s by frame time, and three tabs (Sequence, Edit and Synthesis). The
  * chosen tab draws the brighter tab shape and a bold name, and a cyan line under its name slides to
- * a new tab on the marker spring. The framework's {@link MachineScreen} adds the status bar, the
- * warning tab and the linked-machine tabs.
+ * a new tab on the marker spring. The framework's {@link MachineScreen} adds the status bar and the
+ * linked-machine tabs.
  *
  * <p>The frame hosts three {@link SequencerPage}s and shows one at a time. A click on a tab shows
  * the new page in the same frame and tells the server through {@code clickMenuButton} with the ids
@@ -444,23 +444,11 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
 
     /**
      * Returns the left edge of the frame art: in a narrow window the 320 px frame in the middle of
-     * the 351 px page area, so the status bar, the warning tab and the tab row sit against it.
+     * the 351 px page area, so the status bar and the tab row sit against it.
      */
     @Override
     protected int frameLeft() {
         return SequencerFrameLayout.frameLeft(this.leftPos, this.width);
-    }
-
-    /** Returns the width of the frame art: 351 px, or 320 px in a narrow window. */
-    @Override
-    protected int frameWidth() {
-        return SequencerFrameLayout.frameWidth(this.width);
-    }
-
-    /** Returns a height at which the tab covers no part of the Sequence tab. */
-    @Override
-    protected int warningTabTopOverFrame() {
-        return SequencerFrameLayout.warningTabTop(SequencerFrameLayout.isNarrow(this.width));
     }
 
     private void extractWideFrame(GuiGraphicsExtractor graphics) {

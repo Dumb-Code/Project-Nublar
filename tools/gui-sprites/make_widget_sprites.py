@@ -168,14 +168,6 @@ def arrow(p, rows):
     return image
 
 
-def warning_tab(p):
-    """A 16 x 20 tab for the right outside edge: open on the left, 45 degree cuts on the right."""
-    mask = cut_mask(16, 20, top_right=3, bottom_right=3)
-    edge = {(x, y) for (x, y) in ring(mask) if x > 0}
-    inner = {(x, y) for (x, y) in ring(mask - ring(mask)) if x > 1}
-    return paint(16, 20, [(mask, p["tab_blue"]), (inner, p["cyan"]), (edge, p["cyan_edge"])])
-
-
 def slot_dialog(p):
     """A 16 x 16 frame cut from the real Sequencer frame pixels: corners, edges, plain centre."""
     sequencer = Image.open(SEQUENCER).convert("RGBA")
@@ -221,7 +213,6 @@ def build_sprites(p):
         "widget/text_box": (framed(12, 12, 1, p["dark_edge"], p["navy"]), nine(2)),
         "widget/text_box_focused":
             (framed(12, 12, 1, p["cyan_edge"], p["navy"], inner=p["cyan"]), nine(2)),
-        "machine/warning_tab": (warning_tab(p), nine(4)),
         "machine/slot_dialog": (slot_dialog(p), nine(4)),
     }
 
@@ -295,7 +286,6 @@ def context_scene(sprites):
     for i, thumb in enumerate(("widget/scroll_thumb", "widget/scroll_thumb_highlighted")):
         put("widget/scroll_track", 20 + i * 20, 100, 4, 70)
         put(thumb, 20 + i * 20, 110, 4, 24)
-    put("machine/warning_tab", 351, 20, 56, 20)
     put("machine/slot_dialog", 80, 100, 110, 50)
     put("widget/slider", 200, 130, 90, 20)
     put("widget/slider_handle", 230, 130, 8, 20)

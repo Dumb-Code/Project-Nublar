@@ -304,7 +304,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected int findIssues() {
-        int issues = usableFilter() ? 0 : 1 << MachineIssue.WRONG_FILTER.bit();
+        int issues = usableFilter() ? 0 : 1 << MachineIssue.NO_FILTER.bit();
         if (!hasInputs(ProcessorInput.matching(getItem(SLOT_INPUT)))) {
             issues |= 1 << MachineIssue.NO_INPUT.bit();
         }

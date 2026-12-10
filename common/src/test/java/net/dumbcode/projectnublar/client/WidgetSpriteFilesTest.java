@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -14,7 +15,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.imageio.ImageIO;
-import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.widget.BorderedButton;
 import net.dumbcode.projectnublar.gui.widget.DropdownSprites;
 import net.dumbcode.projectnublar.gui.widget.EditBox;
@@ -53,7 +53,6 @@ class WidgetSpriteFilesTest {
             ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE,
             EditBox.FRAME_SPRITE,
             EditBox.FRAME_FOCUSED_SPRITE,
-            MachineScreen.WARNING_TAB_SPRITE,
             // No class draws this one yet: F1.4 writes the dialog widget.
             Identifier.fromNamespaceAndPath("projectnublar", "machine/slot_dialog"));
 
@@ -64,7 +63,7 @@ class WidgetSpriteFilesTest {
 
     @Test
     void everySpriteIdHasItsFile() throws IOException {
-        assertEquals(16, WHOLE_SPRITES.size() + FRAME_SPRITES.size());
+        assertEquals(15, WHOLE_SPRITES.size() + FRAME_SPRITES.size());
         List<String> problems = new ArrayList<>();
         for (Identifier id : WHOLE_SPRITES) {
             BufferedImage image = readImage(id, problems);
@@ -79,6 +78,17 @@ class WidgetSpriteFilesTest {
             }
         }
         assertEquals(List.of(), problems);
+    }
+
+    /** No machine screen has a warning tab (D531), so its sprite is gone from the mod. */
+    @Test
+    void theWarningTabSpriteIsGone() throws IOException {
+        for (String suffix : List.of(".png", ".png.mcmeta")) {
+            String path = SPRITE_FOLDER + "machine/warning_tab" + suffix;
+            try (InputStream in = WidgetSpriteFilesTest.class.getResourceAsStream(path)) {
+                assertNull(in, path + " is still in the mod");
+            }
+        }
     }
 
     @Test
