@@ -936,7 +936,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 | `fossils.vein_size.<form>` | blocks per vein: `single_ore` 1, `small_cluster` 4, `skeleton_cluster` 15, `amber` 3 |
 | `worldgen.amber_ore` | true |
 
-- The species share is a rule, not a key: an equal share for every valid species.
+- The species share is a rule, not a key. F1.4b changes it (D542): a try picks a period first, by period rarity, then one of its species with equal chance.
 - Ore rarity and vein size are start values. The M1 playtest tunes them (D444).
 
 #### Produces
@@ -1157,7 +1157,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 #### Numbers
 
 - One run always gives one tube. Results keep decimals.
-  - `processor.rounding` sets NONE, HALF or WHOLE. Default NONE.
+  - `processor.rounding` sets NONE, HALF or WHOLE. Default NONE (F1.4b makes it WHOLE, D545).
 - Run time: 4 minutes by default. Chips: iron 3, gold 2, diamond 1 minute. The config keys are in ticks (20 ticks = 1 second).
 - Tanks: 2 buckets by default, iron 3, gold 4, diamond 8.
   - Video difference: the video shows 4,000 mB for its second upgrade.
@@ -1223,7 +1223,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 
 | Key | Default |
 | --- | --- |
-| `processor.rounding` | NONE |
+| `processor.rounding` | NONE (WHOLE from F1.4b, D545) |
 | `processor.base_run_time_ticks` | 4800 (4 minutes, no chip) |
 | `processor.run_time_ticks.<chip>` | iron 3600, gold 2400, diamond 1200 (3, 2, 1 minutes) |
 | `processor.tank_buckets.<tier>` | 2, 3, 4, 8 |
@@ -1380,7 +1380,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 
 - Drive data: a map of species-or-variant id to percent (capped at 100), plus the biome-group share per species.
   - No capacity limit.
-  - HDD: 10 s per sample. SSD: 5 s.
+  - HDD: 10 s per sample. SSD: 5 s. F1.4b doubles both (D544).
 - Drive data is a compact data component with a `StreamCodec`, not NBT.
 - Size target: test at 1,000 entries. Players have no entry limit.
 - Variants (parrot colours, cat breeds, other vanilla variants) keep separate entries.
@@ -1435,7 +1435,7 @@ F1.4 delivers the Sequencer block, its frame screen and the Sequence tab. F1.5 a
 
 | Key | Default |
 | --- | --- |
-| `sequencer.drive_seconds.<drive>` | 10 (HDD), 5 (SSD) |
+| `sequencer.drive_seconds.<drive>` | 10 (HDD), 5 (SSD); 20 and 10 from F1.4b (D544) |
 | `power.machine_draw.sequencer.sequence` | 20 (Hard Drive), 42 (SSD) FE per tick (F1.11 power numbers) |
 
 #### Produces, recipes, art
@@ -1487,7 +1487,7 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 - **Size:** M
 - **Depends on:** F1.3, F1.4
 - **Runs beside:** F1.2 and F1.5. No package waits for it. The M1 exit gate does.
-- **Touches:** `J/client/machine/MachineScreen`, `J/machine/rule/MachineIssue`, the status chips of the Processor and the Sequencer, `J/registry/ItemInit`, `J/block/entity/SequencerBlockEntity`, `J/block/ElectricFencePostBlock`, the dark textures and the slot glow sprites of the Processor and the Sequencer with their scripts, the ore defaults in `J/config/NublarConfig`, the lang provider. F1.2 and F1.5 also change Sequencer files and the language file: keep these changes small.
+- **Touches:** `J/client/machine/MachineScreen`, `J/machine/rule/MachineIssue`, the status chips of the Processor and the Sequencer, `J/registry/ItemInit`, `J/block/entity/SequencerBlockEntity`, `J/block/ElectricFencePostBlock`, the dark textures and the slot glow sprites of the Processor and the Sequencer with their scripts, the ore defaults in `J/config/NublarConfig`, the fossil placement in `J/worldgen` and the species files, the Processor's sounds and status text, the Sequencer's door, tubes and monitor, the Power Conduit model, the lang provider. F1.2 and F1.5 also change Sequencer files and the language file: keep these changes small.
 
 **In game:** the lead plays a build, and each problem that the lead reports is gone in the next build.
 
@@ -1516,7 +1516,35 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
   - Before and after, for this step and the step above: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png`.
 - [ ] Fossil ore generates 18 % more often, and Amber Ore 5 % more often (D541).
   - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.593, `small_cluster` 0.67 → 0.791, `skeleton_cluster` 0.335 → 0.395, `amber` 0.25 → 0.2625. Vein sizes stay.
-  - Expected count: a desert or badlands about 11 → 13 fossil blocks per chunk, a default world about 2.5 → 3.0, Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
+  - Expected count in the all-desert test world: about 11 → 13 fossil blocks per chunk, of which today about half are Dilophosaurus in deepslate (D542 changes this). A default world: about 2.5 → 3.0. Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
+
+#### From the 0.0.31 test results (2026-12-09)
+
+The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Results.txt`.
+
+- [ ] Fossil tries split by time period first, then equally among the species of each period (D542).
+  - Today each try picks a random height from y −20 to 75, so the Dilophosaurus band (y −20 to 30) takes 53 % of all tries. In the all-desert test world 5.7 of 11.2 fossil blocks per chunk are Dilophosaurus.
+  - New rule: a try first picks a period, with a chance in proportion to `fossils.periods.<name>.rarity` among the periods that have a valid species there. Then it picks one species of that period with equal chance, and then a height inside that species' depth band. Biome share and vein chance stay as today.
+  - The shares follow the species list. No percent is fixed in code or config, so a new species changes them by itself.
+  - Expected with today's six species: Dilophosaurus and Brachiosaurus about 24 % each, each Cretaceous species about 13 %. The total per chunk stays.
+  - Unit test: the period and species shares over many tries. `FossilWorldCountClientGameTest` reports the counts per species before the next test build.
+- [ ] Fossil ore in forest, taiga and swamp generates twice as often (D543). Biome share forest 30 → 60, taiga 30 → 60, swamp 15 → 30, for every species that lists the biome. The other biomes stay.
+- [ ] Fossils that touch air: measure them again in a default world, after the two steps above and D541 (D543).
+  - The 0.0.31 tester saw no fossil touching air. The agent counts were about 1 in 3 chunks in the all-desert test world, but about 1 in 33 chunks in a default world.
+  - Report both numbers per biome group. The lead then sets the target, and this step adds the change that reaches it.
+- [ ] The Processor's results use whole percents: `processor.rounding` default NONE → WHOLE (D545). Two tubes of the same fossil then stack.
+- [ ] The status panel above a working Processor says "Extracting DNA" and the percent. Today it says "Extract DNA".
+- [ ] The Processor Tanks item icon is a little larger in the inventory. Agents scale the existing sprite, and the lead sees a picture before it goes in.
+- [ ] The Processor's working loop fits the machine, and a power-on sound plays. The tester: "The running sound is wrong and doesn't fit the machine. The power on sound is missing." The power-off sound stays.
+  - The lead picks both sounds by ear from a local listening page.
+- [ ] A working Processor costs less frame rate. The tester lost 10 to 20 fps with a running Processor in view, more when close to it.
+  - Find the cause with a profile before any fix. The idle model of the Processor (F1.3 "not to expect") may be part of it.
+  - The hand-back gives the frame rate with and without a working Processor in view, before and after.
+- [ ] Sequencing takes longer: Hard Drive 10 → 20 s per sample, SSD 5 → 10 s (`sequencer.drive_seconds`, D544). The power while sequencing stays.
+- [ ] The Sequencer door eases out when it opens and eases in when it closes. It keeps its half second.
+- [ ] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The lead sees a picture before it goes in.
+- [ ] The Sequencer screen costs at most 5 % of the frame rate of a chest screen. The tester had 75 fps against 85 (88 %). Find the cause with a profile before any fix.
+- [ ] The Power Conduit placeholder is thick enough to meet the Basic Generator with no gap. The tester: "It is indeed too thin."
 
 #### Known bugs in 0.0.31
 
@@ -8412,6 +8440,17 @@ These rows come from the lead's request to dye the other machines and to tint th
 
 ---
 
+### D542 to D545: the 0.0.31 test results, of 2026-12-09
+
+These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Results.txt` and the lead's answers of the same day.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D542 | F1.4b, F1.1 | How do fossil tries share the heights and species? Today 53 % land in the Dilophosaurus band, because each try picks a random height | Answered 2026-12-09 (lead): "period first, these shares are going to change as we add more dinos down the line". A try picks a period by period rarity, then a species of that period with equal chance. No share is fixed: new species change them | Answered |
+| D543 | F1.4b, F1.1 | Are there enough fossils in forest, taiga and swamp, and enough that touch air? | Answered 2026-12-09 (lead): "Double them": forest 60, taiga 60, swamp 15 → 30. Fossils that touch air: measured again in a default world after D541, D542 and the new shares, then the lead sets the target | Answered |
+| D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
+| D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -8556,3 +8595,4 @@ These rows come from the lead's request to dye the other machines and to tint th
 - **2026-12-08 (lead: dye and glass of every machine):** D539. Every lab machine, the Basic Generator and the gestation tank (R02d) take a dye, and their glass takes one of its own. A wet sponge clears a colour. No screen and no vent takes a dye, so the Sequencer dye moves from the black parts to the blue paint. Lights change their shade on a body of their own colour. F1.4b corrects the Sequencer mask, and F1.7 builds the shared code. The Art list gets 8 rows.
 - **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.
 - **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
+- **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.

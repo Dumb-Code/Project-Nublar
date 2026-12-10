@@ -1,0 +1,130 @@
+PN Build 0.0.31 Test Results:
+
+
+## 1. Set-up
+
+- Seems to be in order
+
+
+## 2. Fossil Processor (F1.3)
+
+### Build (survival)
+1. Running the command does give the recipes in the crafting table, works as intended
+2. Works
+3. Works
+4. Keep
+5. Looks fine to me.
+6. I think it's fine, but it could be a tad larger.
+
+### Run
+1. Correct
+2. All correct
+3. Correct
+4. Time and amount of water drawn feels good, yes.
+5. The glow feels good, and the done message is nice.
+6. Correct
+7. The amounts of sand and gravel are good, diamonds are a bit too common. I may have been lucky, but I got 3 in about 70 fossils
+8. Whole numbers work better. The difference in fractions of a percentile aren't enough to warrant having them.
+9. That's good.
+10. Correct
+11. Correct
+12. Correct
+
+### Hoppers, faults, look, sound (turbo off)
+1. Maybe make it "Extracting DNA" and then the percentage instead of "Extract DNA" and then the percentage.
+2. Works
+3. Correct
+4. Yes, it's clear.
+5. It was within 2 seconds, possibly one second, but yes. The machine had a power off noise, went dark and produced particle effect smoke.
+6. Changing the text to "No filter" when it has no filter might be good.
+7. Correct
+8. Clear
+9. No. The running sound is wrong and doesn't fit the machine. The power on sound is missing. The power on and power off sounds are decent.
+10. The running processor in view makes the game run about 10-20fps slower compared to without it. I notice the distance from the processor also matters as the closer I stand to it, the lower the fps is.
+
+## 3. From Processor to Sequencer
+1. Correct
+2. Correct
+3. Correct
+
+## 4. Sequencer (F1.4)
+1. Yes, sequencer base shows only the base item sprite.
+2. Works
+3. Works
+4. Correct
+5. Add in an ease out on opening and ease in on closing.
+6. The tubes do look a bit unnatural. The monitor can be a bit brighter, but otherwise looks good.
+7. Could not replicate
+8. Already edited in newer version
+
+### First samples (turbo off)
+1. Correct
+2. Correct
+3. I think the times can be longer. It feels a bit fast.
+4. Correct
+5. Correct
+6. Correct
+7. Very clear, works well.
+
+### List, card, Isolated view
+1. Done
+2. Works
+3. Correct
+4. Works
+5. Works
+6. Yes, keep it
+
+### Motion and options (turbo off)
+1. Yes
+2. Works, very nice addition
+3. I only noticed some sprites being more visible. If that is the intention, it looks good.
+4. Yes, keep
+5. Yes
+6. In the sequencer screen, I get about 75 fps. I get about 85 fps in the chest screen, so a difference of about 10fps.
+
+### Power, break, sounds, old tabs
+1. Correct
+2. Correct, everything is the same
+3. Correct
+4. No, the sound volume is good.
+5. Correct
+6. Correct
+7. Keep all
+
+## 5. The fixes from your playtest list (0.0.27 notes, fixed in 0.0.28), turbo off
+
+1. Maybe bump it up just a little bit. It's in the right direction.
+2. Yeah, it's too little in taiga, swamp and forests. Bump these up proportionally with the desert and badlands. 
+3. Correct, no fossils generate in jungles.
+4. There's nothing to see on the surface, and whilst I've seen exposed amber ore underground, I haven't spotted exposed fossils underground nor above ground.
+5. It works
+6. Works, it's very nice
+7. Works
+8. It works like intended now
+9. It works now
+10. Correct
+
+
+## 6. Lab power (F1.11), turbo off
+
+### Changes since 0.0.29, then the fixes in 0.0.29
+1. Correct
+2. Yes
+3. Correct
+4. Couldn't replicate (Ran tests on neoforge)
+5. Correct
+
+### Generator, load and fuel
+1. Yes, it works well.
+2. Yes
+3. Works and very clear
+4. Yes, works
+5. Yes
+6. Yes, very easy to understand
+7. Yes
+8. It is indeed too thin. Should be bigger to meet the power conduit
+9. Correct
+
+
+
+

@@ -43,7 +43,8 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - Fossil ore generates in stone, sandstone and deepslate.
 - Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
-- Veins per chunk and blocks per vein start at: single ore 1.35 and 1, small cluster 0.67 and 4, skeleton cluster 0.335 and 15, amber 0.25 and 3. These are config values, tuned in the M1 playtest.
+- Veins per chunk and blocks per vein: single ore 1.593 and 1, small cluster 0.791 and 4, skeleton cluster 0.395 and 15, amber 0.2625 and 3. These are config values, tuned in the M1 playtest (D541).
+- A vein try picks a time period first, by period rarity, then one species of that period with equal chance, then a height in that species' band (D542). New species change the shares.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
@@ -129,11 +130,11 @@ A biome cell gives the share of ore of that species in the biome group, in perce
 
 | Species | Period and age | Depth | Desert | Badlands | Plains | Forest | Taiga | Hills | Swamp | River | Caves |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | Late Cretaceous, 83.6 to 65 Ma | y 40 to 75 | 75 | 75 | 35 | 30 | 30 | 15 | – | – | – |
-| Triceratops | Late Cretaceous, 68 to 65 Ma | y 55 to 75 | 75 | 75 | 35 | 30 | 30 | 15 | – | 15 | 15 |
+| Tyrannosaurus | Late Cretaceous, 83.6 to 65 Ma | y 40 to 75 | 75 | 75 | 35 | 60 | 60 | 15 | – | – | – |
+| Triceratops | Late Cretaceous, 68 to 65 Ma | y 55 to 75 | 75 | 75 | 35 | 60 | 60 | 15 | – | 15 | 15 |
 | Gallimimus | Late Cretaceous, 73 to 68 Ma | y 50 to 72 | 75 | 75 | – | – | – | – | – | 35 | 15 |
-| Velociraptor | Late Cretaceous, 75 to 71 Ma | y 45 to 70 | 75 | 75 | 35 | – | – | 15 | 15 | 15 | 15 |
-| Brachiosaurus | Late Jurassic, 154 to 150 Ma | y 35 to 55 | 35 | 75 | 35 | 30 | – | 15 | 15 | 15 | 15 |
+| Velociraptor | Late Cretaceous, 75 to 71 Ma | y 45 to 70 | 75 | 75 | 35 | – | – | 15 | 30 | 15 | 15 |
+| Brachiosaurus | Late Jurassic, 154 to 150 Ma | y 35 to 55 | 35 | 75 | 35 | 60 | – | 15 | 30 | 15 | 15 |
 | Dilophosaurus | Early Jurassic, 201.3 to 182.7 Ma | y −20 to 30 | 75 | 75 | – | – | – | – | – | 15 | 15 |
 
 - The T. rex band, y 40 to 75, is fixed. The other Cretaceous bands spread around it by age: an older species lies deeper.
@@ -529,8 +530,8 @@ Every machine screen draws on the client only. It must stay cheap on the minimum
 
 | Drive | Time per sample | Power while sequencing |
 | --- | --- | --- |
-| Hard Drive | 10 s | 20 FE/tick |
-| SSD | 5 s | 42 FE/tick |
+| Hard Drive | 20 s | 20 FE/tick |
+| SSD | 10 s | 42 FE/tick |
 
 - It uses power only while it sequences (F1.11).
 
@@ -1440,7 +1441,7 @@ Machine draw in FE per tick, with the run time in brackets. Machines draw only w
 | --- | --- | --- | --- | --- |
 | Fossil Processor | 20 (4 min) | 28 (3 min) | 44 (2 min) | 92 (1 min) |
 | Sequencer: synthesis | 20 (10 min) | 30 (7 min) | 55 (4 min) | 115 (2 min) |
-| Sequencer: sequencing | 20 (Hard Drive, 10 s) | 42 (SSD, 5 s) | – | – |
+| Sequencer: sequencing | 20 (Hard Drive, 20 s) | 42 (SSD, 10 s) | – | – |
 | Egg Printer | 20 (10 min) | 26 (8 min) | 37 (6 min) | 58 (4 min) |
 | Incubator | 20 (30 min) | 25 (25 min) | 33 (20 min) | 46 (15 min) |
 
