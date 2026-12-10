@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.api.util.NublarMath;
@@ -34,7 +35,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -341,11 +341,11 @@ final class LegacyEditPage implements SequencerPage, GeneEditHost {
         geneButtons.forEach(button -> {
             button.active = button.type != null;
             if (button.type != null) {
-                List<EntityType<?>> donors = table.donors(button.type);
-                double completion =
-                        DriveData.fromStack(menu.storageSlot.getItem())
-                                .geneCompletion(button.type, donors);
-                button.active = completion >= button.type.requirement();
+                button.active =
+                        EditRules.isIsolated(
+                                DriveData.fromStack(menu.storageSlot.getItem()),
+                                button.type,
+                                table);
             }
         });
         isAdvanced = true;

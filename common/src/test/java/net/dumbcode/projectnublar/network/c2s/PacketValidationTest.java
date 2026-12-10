@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
@@ -34,7 +36,8 @@ import org.junit.jupiter.api.Test;
  * {@link IncubatorMenu#BED_HEIGHT}).
  */
 class PacketValidationTest {
-    private static final Genes.Gene GENE = new Genes.Gene("aggression");
+    private static final Genes.Gene GENE =
+            new Genes.Gene("aggression", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
     /** Set after the bootstrap: reading {@code EntityTypes.PIG} before it fails. */
     private static DinoData.EntityInfo pig;
 
@@ -126,7 +129,7 @@ class PacketValidationTest {
         data.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), MIN_PERCENTAGE);
         data.setBasePercentage(MAX_PERCENTAGE);
         data.setGeneValue(GENE, MIN_GENE_VALUE);
-        data.setGeneValue(new Genes.Gene("speed"), MAX_GENE_VALUE);
+        data.setGeneValue(new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER), MAX_GENE_VALUE);
         data.getLayerColors().set(0, 0xFF123456);
         assertTrue(UpdateEditInfoPacket.isValid(data));
     }

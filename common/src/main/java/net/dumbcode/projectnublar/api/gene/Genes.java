@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.gene;
 
 import com.mojang.serialization.Codec;
+import java.util.Objects;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.ChatFormatting;
@@ -18,10 +19,31 @@ public class Genes {
         return null;
     }
 
-    public record Gene(String name, double requirement) {
+    /**
+     * A gene: its id, the part of the animal that it changes and the kind of value that it holds.
+     * Two genes are equal when their names are equal. Immutable.
+     *
+     * @param name the gene id in the mod's namespace, such as {@code speed}; frozen once registered
+     * @param group the part of the animal that the gene changes
+     * @param kind the kind of value that the gene holds
+     */
+    public record Gene(String name, GeneGroup group, GeneKind kind) {
+        private static final String STRENGTH = "strength";
+        private static final String DEFENSE = "defense";
 
-        public Gene(String name) {
-            this(name, 1);
+        /** Checks that no component is null. */
+        public Gene {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(group, "group");
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        /**
+         * Returns true for the attack and defense genes, strength and defense: an edit of either
+         * needs more DNA of the base dinosaur than other edits.
+         */
+        public boolean attackOrDefense() {
+            return STRENGTH.equals(this.name) || DEFENSE.equals(this.name);
         }
 
         public Component getTooltip(Double value) {
@@ -40,6 +62,12 @@ public class Genes {
                 return gene.name().equals(name());
             }
             return false;
+        }
+
+        /** Returns the hash code of the name, as {@link #equals} compares the names only. */
+        @Override
+        public int hashCode() {
+            return this.name.hashCode();
         }
     }
 }

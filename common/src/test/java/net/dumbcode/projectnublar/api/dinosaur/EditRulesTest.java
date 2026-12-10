@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.gene.GeneData;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
@@ -27,9 +29,12 @@ import org.junit.jupiter.api.Test;
  */
 class EditRulesTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
-    private static final Genes.Gene IMMUNITY = new Genes.Gene("immunity");
-    private static final Genes.Gene COLOUR = new Genes.Gene("color", 0);
-    private static final Genes.Gene GENDER = new Genes.Gene("gender");
+    private static final Genes.Gene IMMUNITY =
+            new Genes.Gene("immunity", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+    private static final Genes.Gene COLOUR =
+            new Genes.Gene("color", GeneGroup.LOOK, GeneKind.COLOUR);
+    private static final Genes.Gene GENDER =
+            new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER);
     private static final String FOURTEEN_COLOURS =
             "\"white\", \"orange\", \"magenta\", \"light_blue\", \"yellow\", \"lime\", \"pink\","
                     + " \"gray\", \"light_gray\", \"cyan\", \"purple\", \"blue\", \"brown\","

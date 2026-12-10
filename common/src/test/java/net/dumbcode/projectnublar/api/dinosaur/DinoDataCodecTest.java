@@ -10,6 +10,8 @@ import io.netty.buffer.Unpooled;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.RegistryAccess;
@@ -31,9 +33,12 @@ import org.junit.jupiter.api.Test;
  * (ruling P129).
  */
 class DinoDataCodecTest {
-    private static final Genes.Gene AGGRESSION = new Genes.Gene("aggression");
-    private static final Genes.Gene SPEED = new Genes.Gene("speed");
-    private static final Genes.Gene SIZE = new Genes.Gene("size");
+    private static final Genes.Gene AGGRESSION =
+            new Genes.Gene("aggression", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
+    private static final Genes.Gene SPEED =
+            new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER);
+    private static final Genes.Gene SIZE =
+            new Genes.Gene("size", GeneGroup.CORE, GeneKind.NUMBER);
 
     @BeforeAll
     static void bootstrap() {

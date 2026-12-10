@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -25,7 +27,8 @@ import org.junit.jupiter.api.Test;
 class DriveDataTest {
     private static final String COW = "minecraft:cow";
     private static final double TOLERANCE = 1e-9;
-    private static final Genes.Gene COLOUR_GENE = new Genes.Gene("color", 0);
+    private static final Genes.Gene COLOUR_GENE =
+            new Genes.Gene("color", GeneGroup.LOOK, GeneKind.COLOUR);
 
     @BeforeAll
     static void bootstrap() {
@@ -189,7 +192,9 @@ class DriveDataTest {
     void aGeneWithNoDonorIsZeroNotNaN() {
         DriveData drive = DriveData.EMPTY.withSample(sample(EntityTypes.COW, null, 1.0));
 
-        double completion = drive.geneCompletion(new Genes.Gene("gender"), List.of());
+        double completion =
+                drive.geneCompletion(
+                        new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER), List.of());
 
         assertFalse(Double.isNaN(completion));
         assertEquals(0.0, completion, TOLERANCE);
@@ -205,7 +210,7 @@ class DriveDataTest {
 
         double completion =
                 drive.geneCompletion(
-                        new Genes.Gene("strength"),
+                        new Genes.Gene("strength", GeneGroup.CORE, GeneKind.NUMBER),
                         List.of(EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP));
 
         assertEquals(0.5, completion, TOLERANCE);
@@ -221,7 +226,7 @@ class DriveDataTest {
 
         double completion =
                 drive.geneCompletion(
-                        new Genes.Gene("intelligence"),
+                        new Genes.Gene("intelligence", GeneGroup.BEHAVIOUR, GeneKind.NUMBER),
                         List.of(EntityTypes.PARROT, EntityTypes.WOLF));
 
         assertEquals(0.5, completion, TOLERANCE);

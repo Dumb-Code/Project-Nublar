@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
+import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.block.FossilBlock;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
@@ -312,7 +313,7 @@ public class ModLangProvider extends LanguageProvider {
         return REPLACE_LIST.containsKey(string) ? REPLACE_LIST.get(string) : StringUtils.capitalize(string);
     }
 
-    /** The names of the genes, which the Isolated view of the Sequencer shows. */
+    /** The names of the genes and of their groups, which the Sequencer's gene views show. */
     private void addGenes() {
         String gene = "gene." + Constants.MODID + ".";
         add(gene + "aggression", "Aggression");
@@ -336,6 +337,16 @@ public class ModLangProvider extends LanguageProvider {
         add(gene + "underwater_capacity", "Underwater capacity");
         add(gene + "color", "Color");
         add(gene + "gender", "Gender");
+        add(gene + "thirst", "Thirst");
+        add(gene + "energy", "Energy");
+        add(gene + "egg_clutch", "Egg clutch");
+        add(gene + "gestation_time", "Gestation time");
+        add(gene + "stress_tolerance", "Stress tolerance");
+        add(GeneGroup.CORE.translationKey(), "Core stats");
+        add(GeneGroup.NEEDS.translationKey(), "Needs");
+        add(GeneGroup.BEHAVIOUR.translationKey(), "Behavior");
+        add(GeneGroup.BREEDING_SURVIVAL.translationKey(), "Breeding and survival");
+        add(GeneGroup.LOOK.translationKey(), "Look");
     }
 
     /**

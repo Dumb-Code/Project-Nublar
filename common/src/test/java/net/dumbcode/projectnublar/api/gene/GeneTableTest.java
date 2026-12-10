@@ -29,8 +29,10 @@ import org.junit.jupiter.api.Test;
  */
 class GeneTableTest {
     private static final double TOLERANCE = 1e-9;
-    private static final Genes.Gene JUMP = new Genes.Gene("jump");
-    private static final Genes.Gene SPEED = new Genes.Gene("speed");
+    private static final Genes.Gene JUMP =
+            new Genes.Gene("jump", GeneGroup.BREEDING_SURVIVAL, GeneKind.NUMBER);
+    private static final Genes.Gene SPEED =
+            new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER);
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -69,7 +71,10 @@ class GeneTableTest {
 
         assertEquals(Set.of(EntityTypes.HORSE, EntityTypes.RABBIT), Set.copyOf(table.donors(JUMP)));
         assertEquals(List.of(EntityTypes.HORSE), table.donors(SPEED));
-        assertEquals(List.of(), table.donors(new Genes.Gene("gender")), "no animal gives it");
+        assertEquals(
+                List.of(),
+                table.donors(new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER)),
+                "no animal gives it");
         assertEquals(genes(JUMP, 1.5), table.of(EntityTypes.RABBIT));
         assertNull(table.of(EntityTypes.PIG), "the load had no pig");
     }
