@@ -73,9 +73,9 @@ final class SequencerWidgetLooks {
     /** The same chip with a plain text, for a count that does not fit in bold. */
     static final StatusChip.Look CHIP_ISOLATED_PLAIN = isolatedChip(false);
 
-    /** The glow of a 21 px slot box: the sprite is the peak frame with 12 px of halo room. */
+    /** The glow of a 21 px slot box: the sprite is the peak frame with 8 px of halo room (D540). */
     static final NextInputGlow.Look SLOT_GLOW =
-            new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 12, NextInputGlow.PEAK_OPACITY);
+            new NextInputGlow.Look(SequencerSprites.GLOW_SLOT, 8, NextInputGlow.PEAK_OPACITY);
 
     /**
      * The event message: the frame sprite has 8 px of shadow room, and 12 px below; the message is

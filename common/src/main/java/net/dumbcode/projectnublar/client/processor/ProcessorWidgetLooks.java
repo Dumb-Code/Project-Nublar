@@ -25,9 +25,9 @@ final class ProcessorWidgetLooks {
     static final StatusChip.Look OK =
             chip("chip_ok", StatusChip.IconSteps.still(sprite("icon_ok")));
     static final NextInputGlow.Look NEXT_SLOT =
-            new NextInputGlow.Look(sprite("glow_slot_warn"), 4, 1);
+            new NextInputGlow.Look(sprite("glow_slot_warn"), 3, 1);
     static final NextInputGlow.Look DONE_SLOT =
-            new NextInputGlow.Look(sprite("glow_slot_ok"), 4, 1);
+            new NextInputGlow.Look(sprite("glow_slot_ok"), 3, 1);
     static final NextInputGlow.Look ARROW = new NextInputGlow.Look(sprite("glow_arrow"), 3, 1);
     static final Identifier MESSAGE = sprite("message");
     static final Identifier WATER_BAR = sprite("message_bar_water");

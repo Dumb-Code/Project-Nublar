@@ -31,11 +31,13 @@ Made here by code:
   - tab_hover: the same trapezoid's shape in white at 0.09, the mock-up's hov() light (Task 15);
   - slot_well: the slot box of the pop-up, drawPop()'s P.dark fill and 1 px P.bd border, at the
     game's 18 px slot pitch (Task 16);
-  - the list pieces: row, bars, wave strip, gene squares, tick and back arrow.
+  - the list pieces: row, bars, wave strip, gene squares, tick and back arrow;
+  - glow_slot: the job K trial's canvas-blur rule for the slot glow (glowK() at the peak of its
+    pulse), 35 % weaker and smaller (D540).
 
-Copied unchanged from the trial with --trial (glows with canvas blur, the event frame with its
-soft shadow, the outline and the read head): see TRIAL_COPIES. The script always
-writes the .png.mcmeta of each nine-slice (NINE_SLICES).
+Copied unchanged from the trial with --trial (the button and list glows with canvas blur, the
+event frame with its soft shadow, the outline and the read head): see TRIAL_COPIES. The script
+always writes the .png.mcmeta of each nine-slice (NINE_SLICES).
 
 With --context it writes a check sheet for style guide 11.7: the sprites placed on the real screen
 textures at the mock-up positions, beside the approved mock-up states, at GUI scales 1, 2 and 3,
@@ -48,7 +50,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_widget_sprites import cut_mask, paint, ring  # noqa: E402
@@ -141,9 +143,18 @@ NINE_SLICES = {
     "list_panel_high": 1,
 }
 
+# The slot glow: glowP() of the m3e mock-up around the 21 px slot box, at the peak of its pulse
+# (globalAlpha 0.3 + 0.35, shadowBlur 5 + 7). D540 keeps 65 % of the opacity, of the blur and of
+# the halo room (12 px before). The peak is written as the mock-up computes it, so that the old
+# values (room 12, factor 1) give the trial's file byte for byte.
+SLOT_BOX = 21
+SLOT_GLOW_ROOM = 8
+SLOT_GLOW_FACTOR = 0.65
+SLOT_GLOW_OPACITY = (0.3 + 0.35) * SLOT_GLOW_FACTOR
+SLOT_GLOW_BLUR = (5 + 7) * SLOT_GLOW_FACTOR
+
 # Sprite name: the trial file in <trial>/out/sequencer/ that it is a copy of.
 TRIAL_COPIES = {
-    "glow_slot": "glow_slot.png",
     "glow_button": "glow_button.png",
     "glow_panel": "glow_panel.png",
     "message_frame": "event_frame.png",
@@ -296,6 +307,27 @@ def card_bracket():
     return image
 
 
+def slot_glow():
+    """The trial's rule (paint_op): a 1 px stroke, its canvas shadow as a Gaussian blur of sigma
+    shadowBlur / 4 on the mock-up's 2x backing store, the stroke on top, then the opacity."""
+    line = Image.new("RGBA", (SLOT_BOX + 2, SLOT_BOX + 2), CLEAR)
+    ImageDraw.Draw(line).rectangle((1, 1, SLOT_BOX, SLOT_BOX), outline=WARN)
+    sigma = SLOT_GLOW_BLUR / 4
+    pad = math.ceil(3 * sigma) + 2
+    mask = Image.new("L", (line.width + 2 * pad, line.height + 2 * pad))
+    mask.paste(line.getchannel("A"), (pad, pad))
+    glow = Image.new("RGBA", mask.size, WARN)
+    glow.putalpha(mask.filter(ImageFilter.GaussianBlur(sigma)))
+    glow.alpha_composite(line, (pad, pad))
+    glow.putalpha(glow.getchannel("A").point(lambda a: round(min(255, a * SLOT_GLOW_OPACITY))))
+    # The trial composites onto a clear canvas before it crops; keep that step for its rounding.
+    placed = Image.new("RGBA", glow.size, CLEAR)
+    placed.alpha_composite(glow)
+    start = pad + 1 - SLOT_GLOW_ROOM
+    size = SLOT_BOX + 2 * SLOT_GLOW_ROOM
+    return placed.crop((start, start, start + size, start + size))
+
+
 def slot_well():
     """drawPop(): fr(sx, sy, 20, 20, P.dark) and bx(.., P.bd), 18 px for the game's slots."""
     image = solid(18, 18, BORDER)
@@ -310,6 +342,7 @@ def build_sprites():
         "slot_sample": slot_icon("test_tube_full"),
         "slot_leftover": slot_icon("test_tube"),
         "slot_well": slot_well(),
+        "glow_slot": slot_glow(),
         "chip_frame": paint(16, 11, [(cut_mask(16, 11, 1, 1, 1, 1), WHITE)]),
         "chip_alert": bitmap(ICONS["warn"], WARN),
         "chip_tick": bitmap(ICONS["ok"], OK),
@@ -533,7 +566,7 @@ def state_no_drive(level=""):
     tabs(canvas, 139)
     panels(canvas, level)
     chip(canvas, 340, 21, WARN, "chip_alert")
-    put(canvas, load("glow_slot"), 8 - 12, 42 - 12)
+    put(canvas, load("glow_slot"), 8 - SLOT_GLOW_ROOM, 42 - SLOT_GLOW_ROOM)
     faint(canvas, "slot_drive", 11, 45, level)
     faint(canvas, "slot_sample", 27, 153, level)
     faint(canvas, "slot_leftover", 308, 153, level)
@@ -625,7 +658,7 @@ def state_narrow():
     put(canvas, load("card_panel").resize((264, 108), Image.NEAREST), 36, 37)
     put(canvas, tinted(nine_slice("card_bracket", 266, 110), HI), 35, 36)
     put(canvas, load("back_arrow"), 42, 42)
-    put(canvas, load("glow_slot"), 8 - 12, 150 - 12)
+    put(canvas, load("glow_slot"), 8 - SLOT_GLOW_ROOM, 150 - SLOT_GLOW_ROOM)
     faint(canvas, "slot_sample", 11, 153, "")
     faint(canvas, "slot_leftover", 286, 153, "")
     helix(canvas, 36, 0.3, True)

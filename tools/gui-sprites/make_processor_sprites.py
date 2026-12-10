@@ -21,6 +21,12 @@ MOCKUP = Path(__file__).resolve().parents[2] / "docs/mockups/2026-10-29-processo
 WARN, RUN, OK = "#F0B43C", "#5FD3F3", "#6EE36E"
 BORDER = "#5A5C74"
 HALO = (0.60, 0.35, 0.15)
+# The slot glow of D540: its line, then a 2 px halo, from the slot out. 35 % weaker and smaller
+# than the arrow's line and HALO, which stay.
+SLOT_LINE = 0.65
+SLOT_HALO = (0.34, 0.14)
+# The sprite's offset from the item position of its slot: the halo, the line and the slot border.
+SLOT_GLOW_OFFSET = len(SLOT_HALO) + 2
 NINE = {"chip_warn": 3, "chip_run": 3, "chip_ok": 3, "message": 4}
 IC = {
     "warn": "..###..|.#...#.|#..#..#|#..#..#|#.....#|.#.#.#.|..###..",
@@ -91,13 +97,13 @@ def run_ring():
     return image
 
 
-def halo(mask, colour):
-    """Three one-pixel bands outside the source silhouette. Its interior stays clear."""
-    pad = len(HALO)
+def halo(mask, colour, bands=HALO):
+    """One band of one pixel for each opacity, outside the source silhouette; interior clear."""
+    pad = len(bands)
     inner = Image.new("L", (mask.width + 2 * pad, mask.height + 2 * pad))
     inner.paste(mask, (pad, pad))
     image = Image.new("RGBA", inner.size)
-    for opacity in HALO:
+    for opacity in bands:
         outer = inner.filter(ImageFilter.MaxFilter(3))
         image.paste(rgba(colour, opacity), mask=ImageChops.subtract(outer, inner))
         inner = outer
@@ -105,9 +111,9 @@ def halo(mask, colour):
 
 
 def slot_glow(colour):
-    image = halo(Image.new("L", (20, 20), 255), colour)
-    pad = len(HALO)
-    ImageDraw.Draw(image).rectangle((pad, pad, pad + 19, pad + 19), outline=colour)
+    image = halo(Image.new("L", (20, 20), 255), colour, SLOT_HALO)
+    pad = len(SLOT_HALO)
+    ImageDraw.Draw(image).rectangle((pad, pad, pad + 19, pad + 19), outline=rgba(colour, SLOT_LINE))
     return image
 
 
@@ -191,7 +197,7 @@ def context_scene(sprites, screen, font, state):
     if state == "warn":
         # The approved empty-tank state calls for water; the fossil slot is still empty.
         put("slot_fossil", 80, 18)
-        put("glow_slot_warn", 22 - 5, 40 - 5)
+        put("glow_slot_warn", 22 - SLOT_GLOW_OFFSET, 40 - SLOT_GLOW_OFFSET)
         frame.alpha_composite(label(font, "Water", WARN), (43, 44))
     else:
         water_height = round(46 * (750 if state == "ok" else 1000) / 3000)
@@ -207,10 +213,10 @@ def context_scene(sprites, screen, font, state):
         elif state == "ok":
             put("slot_fossil", 80, 18)
             item("test_tube_full", 59, 66)
-            put("glow_slot_ok", 57 - 3, 64 - 3)
+            put("glow_slot_ok", 59 - SLOT_GLOW_OFFSET, 66 - SLOT_GLOW_OFFSET)
         else:
             put("slot_fossil", 80, 18)
-            put("glow_slot_warn", 136 - 5, 40 - 5)
+            put("glow_slot_warn", 136 - SLOT_GLOW_OFFSET, 40 - SLOT_GLOW_OFFSET)
             tube_label = label(font, "Test tube", WARN)
             frame.alpha_composite(tube_label, (145 - tube_label.width // 2, 62))
         if state in ("run", "ok"):
