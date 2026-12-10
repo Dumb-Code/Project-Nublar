@@ -1809,10 +1809,10 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | --- | --- | --- | --- | --- |
 | Edit tab: donor rows with sliders | Preview with a player for scale, donor rows (colour swatch, name, %, slider), "+ Add donor" and locked rows, DNA mix bar, animal list | Missing | F1.5 | The page uses the current frame (sequencer.png) and tab (edit_page.png). The rows and sliders have no art. Each animal's three-colour set is data, not art. Agent makes it (D310). |
 | Edit tab: effect panel | Effect rows with colour bars and two colour swatches | Missing | F1.5 | None. Agent makes it (D310). |
-| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red for selected, a colour strip for each group | Missing | F1.5 | None. Agent makes it (D310). |
+| Edit tab: chromosome grid | Gene bars: dim gene-group colours when locked, purple for isolated, red with a white outline for selected, a white outline under the mouse, a colour strip for each group | Missing | F1.5 | None. Agent makes it (D310). |
 | Edit tab: gender and reset buttons | Gender cycles male, female, random | Missing | F1.5 | None. Agent makes it in the tab shape (D310). |
 | Edit tab: colour wheel with brightness strip | Colour genes | Missing | F1.5 | None. Agent makes it with a script (D310). |
-| Edit tab: layer controls | Per-layer mode with saturation, opacity and tint strength | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
+| Edit tab: layer controls | Pop-out colour window over the gene grid side with a close mark: large wheel, layer list (every editable layer), saturation, opacity, tint strength, "Save preset" and the preset list (D583, D584; picture C5 option B) | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
 | Edit tab: number slider box | Number genes such as Immunity | Missing | F1.5 | None. Agent makes it (D310). |
 | Edit tab: risk panel | Incubation failure chance and stat drops | Missing | F1.5 | None. Not in the video. Agent makes it (D310). |
 | Edit tab: Basic and Advanced switch | Two labels with the Edit page's trapezoid under the chosen one. The trapezoid slides on a click | Missing | F1.5 | edit_page.png has the trapezoid at a fixed place (x 14 to 82). The slide needs the trapezoid as a sprite of its own, and the page texture without it. Agent makes it: a crop of the trapezoid, and edit_page.png without it (D310). |

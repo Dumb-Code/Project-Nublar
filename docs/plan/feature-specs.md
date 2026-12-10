@@ -587,7 +587,7 @@ The player designs the dinosaur: base species, donor animals, gender, colours an
 #### At a glance
 
 - **DNA gates.** At 50% the player can clone, pick donor animals and move their sliders. At 70% the player can edit genes. At 80% the chosen gender is sure. Attack and defense edits need 90%.
-- **Edit slots.** A new drive has 2 edit slots. Each 3 clones hatched from it add one more.
+- **Edit slots.** A new drive has 2 edit slots. Each 3 clones of a species hatched from it add one more for that species.
 - **Live preview.** A turning preview shows size and colour changes at once.
 - **Advanced view.** Isolated genes get a slider or a list.
 - **Risk panel.** It shows the chance of incubation failure and the stat trade-offs before the player commits.
@@ -601,7 +601,7 @@ The player designs the dinosaur: base species, donor animals, gender, colours an
 - Editing needs 70%. The video edits at 50%.
 - At most 3 donors, opening at 50, 75 and 100%. The video shows 3, 5 and 9 rows at 50, 55 and 100%.
 - Below 80%, gender has a 30% chance of a random result. The video says it is always random.
-- Colour has two modes, and each layer has saturation, opacity and tint strength. The video has hue and lightness only.
+- Colour is set per layer, and each layer has saturation, opacity and tint strength. The video has hue and lightness only.
 - The risk panel is new.
 - Attack and defense edits need 90%, and clones hatched unlock more edit slots. The video has no such gates.
 - The square donor toggles in the video are a prototype, "not how it will be in the release". Beta uses a row click and an animal click.
@@ -639,13 +639,13 @@ Same frame, screen style, screen motion and screen cost as F1.4.
 - **Bottom:** a wide panel with two columns of effect rows.
   - Each title is green (plus), red (minus) or white (zero), with its value at the right ("+50%").
   - The bar under each title shows each donor's part of the effect, in that donor's colours.
-  - Two small donor-colour swatches sit on the bar. Click one to send it to the primary or the secondary layer. The swatch swap stays.
+  - Two small donor-colour swatches sit on the bar. Click one to send it to the first or the second listed colour layer. The swatch swap stays.
 
 ##### Advanced view
 
 - **Left:** chromosome grid, 4 columns by about 22 rows of small bars. Hover shows the gene name, and "locked" for a locked gene ("Speed · locked").
   - Locked bars are dim, in the colour of their gene group. A colour strip at the left marks each group.
-  - Purple = isolated, can edit. Red = selected.
+  - Purple = isolated, can edit. Red with a white outline = selected. A white outline marks the bar under the mouse.
   - A key under the grid reads "Purple: editable".
 - **Gene control:** a raised panel at the right. It shows only after a click on a purple gene. With no gene picked, the preview uses the whole right side. A click outside the panel closes it at once.
   - Top line: the gene name, and the edit slots ("Edits") with one mark for each slot. A used slot is filled.
@@ -653,9 +653,10 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
   - Choice gene (skin, special gene, Triceratops horn set, Triceratops horn colour): a list.
-- **Colour:** primary and secondary mode by default, and a mode for each layer.
-  - Each layer has a colour wheel with a brightness strip, plus saturation, opacity and tint strength.
-  - Claws, teeth, nostrils, eyes and mouth are not listed.
+- **Colour:** While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
+  - The window holds a large colour wheel (about 82 GUI px) with a brightness strip, a list of every editable colour layer (it scrolls when needed), and saturation, opacity and tint strength for the selected layer.
+  - Claws, teeth, nostrils, eyes, eyelids and mouth are not listed.
+  - "Save preset" saves the layer colours for the species on the hard drive. The list has no cap and scrolls. A click loads a preset as a try; Apply keeps it.
 
 ##### Risk panel
 
@@ -677,7 +678,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
 
 - Base and donors total 100%. All gates are config values.
 - The player picks one option in each gene category.
-- **Clone-count limit:** a new drive starts with 2 edit slots. Each 3 clones hatched add one edit slot.
+- **Clone-count limit:** a new drive starts with 2 edit slots. Each 3 clones of a species hatched from it add one edit slot for that species. Slots are used by each edited number gene, the colour gene (one for all layers), a sure gender, the horn set, the horn colour and each special gene.
   - The hard drive stores the count, so a shared drive shares its unlocks.
   - The count counts hatches. Each egg remembers its drive. After a hatch, the drive count rises the next time that drive is in a Sequencer.
 
@@ -687,7 +688,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
 - A donor at 50% share gives its full table value. A smaller share scales it down in a line. An unsigned table value is an increase.
 - **Gene slider range by DNA %:** ±10 % of the species base at 70 %, growing in a line to ±30 % at 100 %. Example: ±17 % at 80 %.
 - Every gene group changes the animal: core stats, needs, behaviour, breeding and survival.
-- A strong jump edit can clear the 3-block low-security fence. The jump cap stays below the 8-block high-security fence.
+- A strong jump edit can clear the 3-block low-security fence: jump height = 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. Tyrannosaurus, Triceratops and Brachiosaurus gain no jump.
 - Mob variants change colour only, never genes. Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
 - The cosmetic extras of the older design doc stay: turtle DNA gives a greener skin, and rabbit DNA raises the albino chance. Stat numbers come only from the new donor table.
 

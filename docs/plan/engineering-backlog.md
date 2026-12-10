@@ -1598,7 +1598,8 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Donor slots open at 50, 75 and 100, maximum 3. These override the video's 3, 5 and 9 rows.
 - [ ] From 50 % the player can move the donor sliders. Gene sliders unlock at 70 %.
 - [ ] Attack and defense edits need 90 %.
-- [ ] Clone-count limit: each 3 clones hatched add one edit slot.
+- [ ] Clone-count limit: each 3 clones of a species hatched from a drive add one edit slot for that species. Clones of other species do not count.
+  - Edit slots are used by: each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the horn set; the horn colour; each special gene (as well as its special slot). Random gender and the skin variant use none.
   - The hard drive stores the count, so a shared drive shares its unlocks.
   - A new drive starts with 2 edit slots.
   - The count rises the next time the drive is in a Sequencer.
@@ -1615,7 +1616,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 #### In scope: genes and their effects
 
-- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat and sheep). Keep `immunity`, which acts on Poison. No vision gene: night sight is part of `nocturnal` (D262).
+- [ ] Gene registry additions: `thirst`, `energy`, `egg_clutch`, `gestation_time`, `stress_tolerance` (D173, basic number gene, donors cat +30 % and sheep +20 % at full share). Keep `immunity`: Poison time × (1 − gene %). At +100 % or more the animal is immune. No vision gene: night sight is part of `nocturnal` (D262).
 - [ ] `GenomeEffects` maps every gene to an attribute or a `SpeciesData` modifier. All four groups do something visible:
   - core stats: health, regen, strength, defense, speed, size
   - needs: stomach, eat rate, thirst, energy
@@ -1629,7 +1630,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - It runs at spawn, on a genome change, on a data pack reload and on a growth step.
   - It has a "data not loaded" guard and a version stamp.
   - The growth-step call and the size scaling of the growth end point land with F2.1.
-- [ ] The `jump` gene raises jump height. A strong edit can clear the 3-block low-security post.
+- [ ] The `jump` gene raises jump height: 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit (about 3.1 blocks) clears the 3-block low-security post.
   - The cap stays below the 8-block high-security post.
 - [ ] The `heat_resistance` gene cuts fire and lava damage by its percent.
 
@@ -1637,7 +1638,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 
 - [ ] Risk model: a pure `GenomeRisk` returns three values from donor share and edit count, with TOML coefficients.
   - The values: incubation failure chance, a stat trade-off list, an abnormal-behaviour chance.
-  - s = donor share ÷ 50 %. The donor share is the total share of all donors (proposal, lead decides).
+  - s = donor share ÷ 50 %. The donor share is the total share of all donors. Each donor has at most 50 %. The numbers are config values, tuned in playtest.
   - incubation failure = 25 % × s² + 2 % per edit
   - abnormal behaviour = 10 % × s² + 1 % per edit
   - trade-off strength = min(100 %, 20 % + 60 % × s² + 5 % per edit). It is the share of a stat gain that its paired stat loses.
@@ -1661,7 +1662,7 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
   - Albino or melanistic at `editing.morph_chance` (0.05).
 - [ ] The colour roll at hatch picks a palette by weight, then a hue, saturation and lightness inside its ranges.
   - A palette has hue, saturation and lightness ranges and a weight (default 10).
-  - Each species lists about 6 palettes per colour layer, as a species key ("planned: F1.5").
+  - Each species lists about 6 palettes per colour layer, as a species key. An agent drafts them from the skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship.
   - A morph replaces the roll.
 - [ ] An outline layer may carry an HSL offset from another layer.
 - [ ] A random roll never gives neon: hue 0 to 359, saturation 20 to 35, lightness 26 to 38.
@@ -1671,14 +1672,14 @@ F1.5 is the Edit tab of the Sequencer: the player mixes donor DNA, edits isolate
 - [ ] Regenerate gene data from the reconciliation's donor catalogue. `Vanilla Animal DNA Effects.txt` wins where sources differ.
   - Unsigned values count as plus.
   - Fix 15 values, add 16 missing effects, fill 4 empty entries. Delete the allay entry.
-  - Villager DNA randomises every gene per use.
+  - Villager DNA rolls every number gene at hatch: −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random".
   - Add frog, camel, sniffer, armadillo, nautilus and villager.
 - [ ] Mob variants share the base animal's gene effects and keep their own palette. Wolf variants use the wolf entry.
   - Add the eight wolf variant palettes.
 - [ ] Green parrot DNA gives a raptor a green colour shift. No skin has the name "Delta".
-  - Cosmetic extras stay: a greener skin from turtle DNA, a higher albino chance from rabbit DNA.
+  - Cosmetic extras stay: a greener skin from turtle DNA (F2.7); rabbit DNA adds 0.05 × min(1, share ÷ 50 %) to the albino chance.
   - Stat numbers come only from the new table.
-- [ ] Horse and frog jump effects skip Tyrannosaurus, Triceratops and Brachiosaurus.
+- [ ] Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits.
 - [ ] One gene scale: percent deltas, as the DNA Effects table writes them. A neutral donor adds 0.
   - Fix the turtle, rabbit, spider, cat and chicken entries, which store multipliers.
 - [ ] Donor effect = table value × min(1, share ÷ 0.5).
@@ -1712,15 +1713,14 @@ Matches video 4:50-7:00, with the section 11.6 changes.
   - While it is open, the preview moves left to stay in view. At other times the preview uses its space.
 - [ ] An effect panel in two columns. Each effect has a title ("Speed +3%") in green, red or white and a colour bar.
   - The bar shows each donor's part of the effect, in that donor's colours.
-  - A large edit names the paddock effect, for example "Size +40 %: needs the high fence".
-- [ ] Each donor colour bar has two swatches. A click puts that colour on the primary or the secondary layer.
+- [ ] Each donor colour bar has two swatches. A click puts that colour on the first or the second listed colour layer.
   - By default the first colour is primary and the second secondary. The swatch swap stays.
 
 ##### Advanced view
 
 Matches video 6:35-10:25, with the section 11.6 changes.
 
-- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red. Hover shows the gene name, and "locked" on a locked gene.
+- [ ] A grid of gene bars. Dull bars cannot be edited. Purple bars are isolated and editable. The selected bar is red with a white outline. The bar under the mouse gets a white outline. Hover shows the gene name, and "locked" on a locked gene.
   - A locked bar is dim, in the colour of its gene group. A colour strip at the left marks each group.
 - [ ] The gene control is a raised panel at the right. It shows only after a click on a purple gene, and a click outside closes it at once. With no gene picked, the preview uses the whole right side (D314).
 - [ ] Over the gene control: the gene name and one mark for each edit slot. The mark of a used slot is filled.
@@ -1733,10 +1733,11 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - Gender is a button that cycles Male, Female, Random, with a "Reset Gene" button.
 - [ ] Colour: a colour wheel with a brightness strip and a tinted backdrop.
   - Per layer: saturation, opacity and tint strength.
-  - Primary and secondary mode is the default colour mode.
-  - Fixed layers (claws, teeth, nostrils, eyes, mouth) are not listed.
+  - While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
+  - The window holds a large colour wheel (about 82 GUI px) with a brightness strip, a list of every editable colour layer (it scrolls when needed), saturation, opacity and tint strength for the selected layer, the presets with "Save preset", and Natural, Random, Reset and Apply.
+  - Fixed layers (claws, teeth, nostrils, eyes, eyelids, mouth) are not listed.
 - [ ] The skin variant list unlocks at 100 %. Below that it shows the biome-decided variant, read-only.
-- [ ] The Triceratops horn set and horn colour lists unlock at a DNA share: value open, lead decides.
+- [ ] The Triceratops horn set and horn colour lists unlock at 75 % Triceratops DNA.
 
 ##### Risk panel
 
@@ -1750,8 +1751,8 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - Button presses use the vanilla menu button route, checked on the server.
   - Natural and random rolls use the server random. Reset returns the species default.
   - Only Apply changes the genome, through the checked edit packet.
-- [ ] A player copies colours between items of the same species.
-  - A copy between species, or from an item with no colours, fails with a reason.
+- [ ] "Save preset" saves the layer colours as a preset for the species on the hard drive. A shared drive shares them.
+  - No cap: the preset list scrolls. A click loads a preset as a try, and Apply keeps it.
 - [ ] Widgets live in `nublar-gui`. Menus have no `Minecraft.getInstance()`.
 - [ ] Build the colour-wheel texture once and share it.
 
@@ -1776,7 +1777,7 @@ None. The Edit tab adds no item.
 | `editing.donor_slot_thresholds` | 50, 75, 100 |
 | `editing.attack_defense_threshold` | 90 |
 | `editing.clones_per_edit_slot` | 3 |
-| `editing.variation_percent` | set in the task plan |
+| `editing.variation_percent` | 5 (±5 %, tuned in playtest) |
 | `editing.morph_chance` | 0.05 |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
 | `editing.risk.failure` | 25 % × s² + 2 % per edit |
@@ -1798,7 +1799,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Donor slot count per percent. The gender rule. Risk rises and never falls.
 - `DinoData` NBT round trip with colours and base species.
 - A second rebuild with an unchanged stamp changes nothing.
-- A drive with 3 hatched clones has one more edit slot than a drive with 2. A second player who uses the same drive gets the same edit slots.
+- A drive with 3 hatched clones of a species has one more edit slot for that species than a drive with 2. A second player who uses the same drive gets the same edit slots.
 - A 40 % bee donor with no edits gives 16 % failure, 6 % abnormal behaviour and 58 % trade-off.
 - At 80 % DNA a number gene slider stops at ±17 %.
 - A turtle donor raises health. A neutral donor adds 0. A donor at 25 % gives half its value.
@@ -1825,8 +1826,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Every control round-trips to the server and back after the screen opens again.
 - A reviewer edits speed, gender and a layer colour. The hatched animal shows all three (colour lands with F2.2).
 - Opening the Edit tab again allocates no new colour-wheel texture.
-- A size edit that needs the high fence names it in the effect text.
-- An unapplied colour roll leaves the genome unchanged after the screen closes. A colour copy between species fails with its reason.
+- An unapplied colour roll leaves the genome unchanged after the screen closes.
 - The preview shows the whole adult Brachiosaurus and the whole adult Tyrannosaurus inside its frame. Below 30 % DNA it shows the animal obscured.
 
 #### Today in the code
@@ -8450,6 +8450,23 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D543 | F1.4b, F1.1 | Are there enough fossils in forest, taiga and swamp, and enough that touch air? | Answered 2026-12-09 (lead): "Double them": forest 60, taiga 60, swamp 15 → 30. Fossils that touch air: measured again in a default world after D541, D542 and the new shares, then the lead sets the target | Answered |
 | D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
 | D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
+| D570 | F1.5 | Does the risk's donor share count all donors together? | Answered 2026-12-10 (lead): yes, all donors together. Each donor has at most 50 %. The risk numbers are config values, tuned in playtest | Answered |
+| D571 | F1.5 | At which DNA share do the Triceratops horn set and horn colour lists open? | Answered 2026-12-10 (lead): 75 % Triceratops DNA | Answered |
+| D572 | F1.5 | Who makes the colour palettes (about 6 per colour layer per species)? | Answered 2026-12-10 (lead): an agent drafts them from each species' skin textures, inside the no-neon ranges. The lead approves a sheet of six rolled looks per species before they ship | Answered |
+| D573 | F1.5 | How far do two clones of one genome differ (`editing.variation_percent`)? | Answered 2026-12-10 (lead): 5, so each stat within ±5 %. Tuned in playtest | Answered |
+| D574 | F1.5 | Which Stress Tolerance values do the cat and sheep donors give? | Answered 2026-12-10 (lead): cat +30 %, sheep +20 % at full share. Tuned in playtest | Answered |
+| D575 | F1.5 | How high does the jump gene lift an animal? | Answered 2026-12-10 (lead): 1.25 blocks × (1 + 5 × gene %), at most 4 blocks. A +30 % edit clears the 3-block low-security fence; nothing reaches the 8-block fence. Tyrannosaurus, Triceratops and Brachiosaurus gain no jump from donors or edits. Config values, tuned in playtest | Answered |
+| D576 | F1.5 | What uses an edit slot? | Answered 2026-12-10 (lead): each number gene with an edit; the colour gene (one for all layers); a sure gender (Male or Female at 80 % DNA or more); the Triceratops horn set and the horn colour (one each); each special gene (as well as its special slot). Random gender and the skin variant use none | Answered |
+| D577 | F1.5 | Does the clone count that opens edit slots count all species on the drive? | Answered 2026-12-10 (lead): no, per species. Each 3 clones of a species hatched from a drive add one edit slot for that species | Answered |
+| D578 | F1.5 | When and how far does villager DNA scramble the genes? | Answered 2026-12-10 (lead): at hatch, each number gene −15 % to +15 % × min(1, share ÷ 50 %). The effect row reads "Random". Tuned in playtest | Answered |
+| D579 | F1.5 | How much does rabbit DNA raise the albino chance? | Answered 2026-12-10 (lead): +0.05 × min(1, share ÷ 50 %) to the morph chance, and that morph is albino. The turtle and green-parrot colour shifts land with F2.7 | Answered |
+| D580 | F1.5 | When does an effect row name the high fence? | Answered 2026-12-10 (lead): never. The Edit tab has no fence warning | Answered |
+| D581 | F1.5 | How much shorter is Poison with the immunity gene? | Answered 2026-12-10 (lead): Poison time × (1 − gene %). At +100 % or more the animal is immune. Tuned in playtest | Answered |
+| D582 | F1.5 | Advanced view: where are the edit-slot marks and gender, and how is the picked gene bar drawn? | Answered 2026-12-10 (lead, picture C2): the slot marks beside the gene name in the gene control; gender is a button in the gene control (Male, Female, Random) with "Reset Gene". The picked bar is red with a white outline; the bar under the mouse gets a white outline | Answered |
+| D583 | F1.5 | Where does the colour control go, and which layers does it list? | Answered 2026-12-10 (lead, pictures C1, C1b, C4 and C5): not over the preview, and roomy. While the colour gene is picked, a raised colour window opens over the gene grid side (option B of C5), with a close mark; the preview moves right and stays visible. A large wheel (about 82 GUI px), every editable colour layer of the species, the per-layer sliders and the presets sit in the window | Answered |
+| D584 | F1.5 | How does a player reuse a colour design? | Answered 2026-12-10 (lead): colour presets instead of a copy between items. "Save preset" saves the layer colours for the species on the hard drive, so a shared drive shares them. No cap; the list scrolls | Answered |
+| D585 | F1.5 | Technical: the hatch point, the clone ledger, and the scent and vision values | Taken 2026-12-10 (F1.5 plan): F1.5 adds one hatch-roll call and one ledger call in today's hatch point, which F1.9 keeps; F1.9 writes hatches and failed eggs to the drive's ledger; donor scent and vision values are left out (no scent gene in Beta, D48; no vision gene, D262) | Answered |
+| D586 | F1.5 | Technical: the `editing` config keys | Taken 2026-12-10 (F1.5 plan): the `editing` keys live in the server config file, so the screen and the server read the same tables; the full key list is in the F1.5 task plan, Task 1 | Answered |
 
 ## Change log
 
@@ -8596,3 +8613,4 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 - **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.
 - **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
+- **2026-12-10 (lead: F1.5 open items):** D570 to D586. F1.5: risk counts all donors, horn lists at 75 %, palettes drafted from textures, variation 5 %, stress, jump, villager, rabbit and immunity numbers, slot use, per-species clone count, no fence warning, red picked bar with a white outline, a pop-out colour window over the gene grid with every layer, and drive presets instead of a copy.
