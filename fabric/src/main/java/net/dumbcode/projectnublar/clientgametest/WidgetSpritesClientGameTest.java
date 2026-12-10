@@ -102,8 +102,8 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
  * {@code f14_t17_done} the full helix with the leftover tube.
  * {@code f14_t17_leftover_full} shows a run that waits for room: the glow on the full leftover slot
- * and the "Collect leftover" chip right of "Isolated". {@code f14_t17_chip_cut} shows a longer text
- * on that chip, cut, and its whole text at the pointer.
+ * and the red "Output full" chip right of "Isolated" (D533). {@code f14_t17_chip_cut} shows a
+ * longer text on that chip, cut, and its whole text at the pointer.
  * {@code f14_t17_thirty_half} shows 30 entries, scrolled half way by a drag of the bar.
  * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
  * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
@@ -717,7 +717,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             machine.setItem(SequencerMachine.SLOT_DNA_INPUT,
                     tube(sample(EntityInit.TYRANNOSAURUS_REX.get(), null, 0.04)));
         });
-        context.waitFor(client -> showsText(client, "Collect leftover"), 2 * RUN_TICKS);
+        context.waitFor(client -> showsText(client, "Output full"), 2 * RUN_TICKS);
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(WidgetSpritesClientGameTest::requireChipRightOfLabels);
         context.runOnClient(WidgetSpritesClientGameTest::requireChipTextsFit);
@@ -737,7 +737,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         Language english = context.computeOnClient(client -> Language.getInstance());
         try {
             context.runOnClient(client -> {
-                Language.inject(new OneOtherText(english, CHIP_KEY + "leftover", whole));
+                Language.inject(
+                        new OneOtherText(english, MachineIssue.OUTPUT_FULL.translationKey(), whole));
                 client.resizeGui();
             });
             context.waitTicks(SETTLE_TICKS);

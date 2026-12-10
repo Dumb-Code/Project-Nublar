@@ -47,7 +47,8 @@ final class SequenceTabRules {
      * Returns what the status chip shows. The next input comes first. A sample that gives the drive
      * nothing shows "Already at 100%". With no sample, a leftover item from a finished run shows
      * "Done" (the input slot still glows). With both inputs in, an issue shows its fault text, else
-     * the run shows its progress.
+     * the run shows its progress. A run that waits for room shows its fault too ("No power" before
+     * "Output full", D533), while the leftover slot glows.
      *
      * @param nextInput the result of {@link #nextInput}
      * @param sample what the input slot holds
@@ -66,7 +67,7 @@ final class SequenceTabRules {
             return leftoverHasItem ? Chip.DONE : Chip.INSERT_SAMPLE;
         }
         if (nextInput == SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT) {
-            return Chip.COLLECT_LEFTOVER;
+            return hasIssue ? Chip.FAULT : Chip.COLLECT_LEFTOVER;
         }
         return hasIssue ? Chip.FAULT : Chip.SEQUENCING;
     }
