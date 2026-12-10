@@ -1786,9 +1786,9 @@ Chip look per chip tier:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Done | Sample or synthesis finished | To check in game | F1.2 | REPO machines/sequencer/sounds/computersound_06.ogg at 1.5 times the rate, levelled to the D350 rules (D517). In the mod (F1.2 Task 7, 2026-12-10): sounds/block/sequencer/finished.ogg. Pitch and level are guesses; the lead picks by ear (L5) |
+| Done | Sample or synthesis finished | Done | F1.2 | REPO machines/sequencer/sounds/computersound_06.ogg at 1.5 times the rate, levelled to the D350 rules (D517). In the mod (F1.2 Task 7, 2026-12-10): sounds/block/sequencer/finished.ogg. The lead kept it by ear (D564) |
 | Door open and close | Door swings with the screen | Missing | F1.4 | None. Silent until the artist's sound exists (D517) |
-| Start | Sequencing or synthesis begins | To check in game | F1.2 | REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic, the lead's choice), levelled to the D350 rules (D517). In the mod (F1.2 Task 7, 2026-12-10): sounds/block/sequencer/start.ogg |
+| Start | Sequencing or synthesis begins | Placeholder | F1.2 | Lead 2026-12-10 (D566): obj_light_circuit_on.ogg sounds like a heavy industrial machine, not a computer. A computer-like start sound is picked by ear from a listening page. Until then sounds/block/sequencer/start.ogg keeps obj_light_circuit_on, levelled to the D350 rules |
 | Working loop | Sequencing and synthesis run | To check in game | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/working.ogg |
 | Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/power_down.ogg |
 
