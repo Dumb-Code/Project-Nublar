@@ -87,6 +87,18 @@ public final class EditingConfig {
     }
 
     /**
+     * Returns the most share in percent that one donor can have in the mix ({@code
+     * editing.donor_max_share}): the value of {@link EditGates#donorMaxShare()}, without the list
+     * copies of {@link #gates()}, for a reader that runs every frame or tick.
+     *
+     * @return the share, 1 to 100
+     * @throws IllegalStateException if the server file is not loaded
+     */
+    public int donorMaxShare() {
+        return slots.donorMaxShare.getAsInt();
+    }
+
+    /**
      * Returns the jump height of an animal with no jump gene ({@code editing.jump.base_height}).
      *
      * @return the height in blocks, 0 to 8

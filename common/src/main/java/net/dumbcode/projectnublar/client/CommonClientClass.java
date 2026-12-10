@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client;
 
+import dev.architectury.registry.registries.DeferredSupplier;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -212,7 +213,7 @@ public class CommonClientClass {
 
     public static void registerGeneWidgets() {
         // These 19 genes all use an identical percentage slider; only COLOR differs.
-        List<java.util.function.Supplier<Genes.Gene>> sliderGenes = List.of(
+        List<DeferredSupplier<Genes.Gene>> sliderGenes = List.of(
                 GeneInit.AGGRESSION,
                 GeneInit.DEFENSE,
                 GeneInit.EAT_RATE,
@@ -232,13 +233,21 @@ public class CommonClientClass {
                 GeneInit.STRENGTH,
                 GeneInit.TAMABILITY,
                 GeneInit.UNDERWATER_CAPACITY);
-        for (java.util.function.Supplier<Genes.Gene> geneSupplier : sliderGenes) {
-            registerGeneSliderWidget(geneSupplier.get());
+        for (DeferredSupplier<Genes.Gene> geneSupplier : sliderGenes) {
+            registerGeneSliderWidget(defined(geneSupplier));
         }
-        registerGeneWidget(GeneInit.COLOR.get() , (screen, dinoData)-> {
+        registerGeneWidget(defined(GeneInit.COLOR), (screen, dinoData)-> {
             AdvancedColorWidget widget =new AdvancedColorWidget(screen, screen.leftPos() + 235, screen.topPos() + 40, 100, 100, Component.empty(), CommonClientClass.getDinoLayers(dinoData.getBaseDino()).stream().filter(l->l.getBasicLayer()!=-1).map(DinoLayer::getLayerName).toList());
             return widget;
         });
+    }
+
+    /**
+     * The gene that a register entry holds, found by its id in {@link GeneInit#getList()}: the same
+     * object as the registry's, and found without a built registry, which a unit test lacks.
+     */
+    private static Genes.Gene defined(DeferredSupplier<Genes.Gene> gene) {
+        return Genes.byName(gene.getId().getPath());
     }
 
     /** Factory for the formerly copy-pasted, byte-identical percentage-slider registrations. */

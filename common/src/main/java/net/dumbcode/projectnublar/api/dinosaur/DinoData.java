@@ -315,22 +315,21 @@ public class DinoData {
      * @return the percent delta; 0 for a genome with no donor value and no edit of the gene
      */
     public double getGeneValue(Genes.Gene gene) {
-        return computeInheritedGeneValue(gene) + advancedGenes.getOrDefault(gene, 0D);
+        // get, not getOrDefault(gene, 0D): a size reader calls this every frame, and 0D boxes.
+        Double edit = advancedGenes.get(gene);
+        return computeInheritedGeneValue(gene) + (edit == null ? 0 : edit);
     }
 
     /**
-     * Like {@link #getGeneValue}, but reads through the {@code finalGenes} cache. Note the
-     * computed (non-advanced) value is intentionally not cached here, matching the original code.
+     * Returns the same value as {@link #getGeneValue} (donor value plus edit), through the
+     * {@code finalGenes} cache that {@link #finalizeGenes} fills for the tooltip.
+     *
+     * @param gene the gene
+     * @return the percent delta
      */
     public double getFinalGeneValue(Genes.Gene gene) {
-        if (finalGenes.containsKey(gene)) {
-            return finalGenes.get(gene);
-        }
-        if (advancedGenes.containsKey(gene)) {
-            finalGenes.put(gene, advancedGenes.get(gene));
-            return finalGenes.get(gene);
-        }
-        return computeInheritedGeneValue(gene);
+        Double cached = finalGenes.get(gene);
+        return cached != null ? cached : getGeneValue(gene);
     }
 
     /** Sums what each donor gives the gene; the base dinosaur in the map has no gene data. */
@@ -353,7 +352,7 @@ public class DinoData {
      */
     private static int donorMaxShare() {
         return NublarConfig.SERVER_SPEC.isLoaded()
-                ? NublarConfig.editing().gates().donorMaxShare()
+                ? NublarConfig.editing().donorMaxShare()
                 : EditGates.DEFAULTS.donorMaxShare();
     }
 

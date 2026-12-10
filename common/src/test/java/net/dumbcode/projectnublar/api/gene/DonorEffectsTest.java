@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -18,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.AfterEach;
@@ -127,6 +130,41 @@ class DonorEffectsTest {
         genome.setGeneValue(IMMUNITY, 18);
 
         assertEquals(68, genome.getGeneValue(IMMUNITY), TOLERANCE);
+    }
+
+    /** The item tooltip shows the same value as the animal: donor value plus edit. */
+    @Test
+    void theTooltipValueIsTheDonorValuePlusTheEdit() {
+        GeneTable.publishLoaded(
+                Map.of(EntityTypes.TURTLE, new GeneData(Map.of(IMMUNITY, 50.0), Map.of())));
+        DinoData genome = new DinoData();
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 50);
+        genome.setGeneValue(IMMUNITY, 18);
+
+        assertEquals(68, genome.getFinalGeneValue(IMMUNITY), TOLERANCE);
+
+        genome.finalizeGenes();
+
+        assertEquals(68, genome.getFinalGeneValue(IMMUNITY), TOLERANCE);
+    }
+
+    /** A genome reads {@code editing.donor_max_share} of the loaded server file. */
+    @Test
+    void aGenomeTakesTheMostShareOfTheServerFile() {
+        GeneTable.publishLoaded(Map.of(EntityTypes.TURTLE, TURTLE));
+        DinoData genome = new DinoData();
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 25);
+        CommentedConfig file = CommentedConfig.inMemory();
+        NublarConfig.SERVER_SPEC.correct(file);
+        file.set("editing.donor_max_share", 25);
+
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+        try {
+            assertEquals(75, genome.getGeneValue(HEALTH), TOLERANCE);
+        } finally {
+            NublarConfig.SERVER_SPEC.acceptConfig(null);
+        }
+        assertEquals(37.5, genome.getGeneValue(HEALTH), TOLERANCE, "the default, 50 %");
     }
 
     private static List<String> noDonorJumpTag() throws IOException {

@@ -138,6 +138,7 @@ class EditingConfigTest {
         try {
             assertEquals(EditGates.DEFAULTS, NublarConfig.editing().gates());
             assertEquals(RiskCoefficients.DEFAULTS, NublarConfig.editing().risk());
+            assertEquals(50, NublarConfig.editing().donorMaxShare());
             assertEquals(1.25, NublarConfig.editing().jumpBaseHeight(), TOLERANCE);
             assertEquals(5.0, NublarConfig.editing().jumpPerGene(), TOLERANCE);
             assertEquals(4.0, NublarConfig.editing().jumpMaxHeight(), TOLERANCE);

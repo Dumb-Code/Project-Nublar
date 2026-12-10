@@ -15,9 +15,14 @@ public class GeneSlider extends NGLSlider implements GeneHolder {
         super(x, y, width, height, prefix, suffix, minValue, maxValue, currentValue, drawString, consumer);
     }
 
+    /**
+     * Shows the gene's edit alone, not the donor value plus the edit: the slider writes its value
+     * back as the edit, so a slider that showed the sum would count the donor value twice.
+     */
     @Override
     public void setGene(Genes.Gene gene, DinoData data) {
-        this.setValue(data.getGeneValue(gene));
+        Double edit = data.getAdvancedGenes().get(gene);
+        this.setValue(edit == null ? 0 : edit);
     }
 
 }
