@@ -49,6 +49,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.machine_draw.sequencer.sequence` | `20` | int, 0..10000 | 11.5 | F1.4 |
 | `sequencer.drive_seconds.hard_drive` | `10` | int, 1..3600 | 11.5 | F1.4 |
 | `sequencer.drive_seconds.ssd` | `5` | int, 1..3600 | 11.5 | F1.4 |
+| `sequencer.syringe_damage` | `1.0` | double, 0..1024 | 11.2 | F1.2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
 | `worldgen.amber_ore` | `true` | boolean | 11.1 | F1.1 |
