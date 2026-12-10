@@ -413,6 +413,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("dinosauraliveatdawngetseveryneedtick"),
             speciesTest("severaldueneedtimesgiveonetickeach"),
             speciesTest("deaddinosaurgetsnodueneedtick"),
+            speciesTest("foodsourcetagsholdtheiranimals"),
             speciesTest("thirstydinosaurstaysthirstyaftersaveandload"),
             machineTest("partsplaceonlyinorder", 20),
             machineTest("breakinganypartdropsslotsonceandparts", 20),

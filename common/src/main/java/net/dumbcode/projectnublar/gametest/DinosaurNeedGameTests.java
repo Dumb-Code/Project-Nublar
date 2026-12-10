@@ -4,18 +4,20 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 
 import java.util.List;
 
 /**
  * GameTests for a dinosaur's hunger and thirst ticks: the new day ({@code Dinosaur.processNewDay})
- * and the day's hunger and thirst times. Each runs in an empty environment of its own
+ * and the day's hunger and thirst times, and for the loaded food animal tags. Each runs in an empty environment of its own
  * ({@code ModGameTestProvider}, a species test). Run a test with
  * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  * <ul>
@@ -24,8 +26,10 @@ import java.util.List;
  * <li>{@code dinosauraliveatdawngetseveryneedtick}</li>
  * <li>{@code severaldueneedtimesgiveonetickeach}</li>
  * <li>{@code deaddinosaurgetsnodueneedtick}</li>
+ * <li>{@code foodsourcetagsholdtheiranimals}</li>
  * </ul>
- * Each test sets the world's clock, so each runs only on the GameTest server: with
+ * Each test but {@code foodsourcetagsholdtheiranimals} sets the world's clock, so each runs only
+ * on the GameTest server: with
  * {@code /test run} in a normal world it fails at once and changes nothing
  * ({@code HerdGameTests.requireClockChangeAllowed}).
  */
@@ -422,6 +426,19 @@ public final class DinosaurNeedGameTests {
                     checkSavedTimes(helper, diesOfHungerAtDawn, NO_NEED_TIMES, atDawn);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Checks that the server loaded the mod's food animal tags from
+     * {@code data/projectnublar/tags/entity_type/}: a cow is a land food source and a cod an
+     * aquatic one. A tag in any other folder loads empty.
+     */
+    public static void foodSourceTagsHoldTheirAnimals(GameTestHelper helper) {
+        helper.assertTrue(EntityTypes.COW.builtInRegistryHolder().is(TagInit.LAND_FOOD_SOURCE),
+                "The cow is not in " + TagInit.LAND_FOOD_SOURCE.location());
+        helper.assertTrue(EntityTypes.COD.builtInRegistryHolder().is(TagInit.AQUATIC_FOOD_SOURCE),
+                "The cod is not in " + TagInit.AQUATIC_FOOD_SOURCE.location());
+        helper.succeed();
     }
 
     /**

@@ -314,6 +314,8 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
         TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
+        TEST_FUNCTIONS.register("foodsourcetagsholdtheiranimals",
+                () -> DinosaurNeedGameTests::foodSourceTagsHoldTheirAnimals);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
         TEST_FUNCTIONS.register("everybiomegroupholdsabiome",

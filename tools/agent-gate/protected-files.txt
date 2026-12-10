@@ -14,6 +14,7 @@ common/src/generated/resources/data/projectnublar/test_environment/dinosaurdieso
 common/src/generated/resources/data/projectnublar/test_environment/eatleavesfoodoutsideitsdiet.json
 common/src/generated/resources/data/projectnublar/test_environment/eatstopswithoutadiet.json
 common/src/generated/resources/data/projectnublar/test_environment/fivegallimimusformoneherdledbythestrongest.json
+common/src/generated/resources/data/projectnublar/test_environment/foodsourcetagsholdtheiranimals.json
 common/src/generated/resources/data/projectnublar/test_environment/grazingherdholdshardminimum.json
 common/src/generated/resources/data/projectnublar/test_environment/grazingmembersstayput.json
 common/src/generated/resources/data/projectnublar/test_environment/herdcrossesforest.json
@@ -223,6 +224,7 @@ common/src/generated/resources/data/projectnublar/test_instance/farpoststayspowe
 common/src/generated/resources/data/projectnublar/test_instance/faultbitshowsinthemenu.json
 common/src/generated/resources/data/projectnublar/test_instance/fivegallimimusformoneherdledbythestrongest.json
 common/src/generated/resources/data/projectnublar/test_instance/fluidentersthroughapart.json
+common/src/generated/resources/data/projectnublar/test_instance/foodsourcetagsholdtheiranimals.json
 common/src/generated/resources/data/projectnublar/test_instance/fossildropsfollowtoolandquality.json
 common/src/generated/resources/data/projectnublar/test_instance/fossiloreamountmatchesthetarget.json
 common/src/generated/resources/data/projectnublar/test_instance/fossilsoftwobiomegroupsstayapart.json
