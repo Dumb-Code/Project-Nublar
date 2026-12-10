@@ -553,6 +553,89 @@ def load_textures(bones, tw, th, model_dir):
     return used, rejected
 
 
+SIBLING_MARGIN = 0.05   # a skin stays when its misfit on this model is within 5 % of its best misfit on a sibling
+SIBLING_MIN_GAP = 16    # UV texels; smaller gaps are noise
+
+
+def texel_mask(uvs, tw, th):
+    """UV texels the faces sample, at texel precision (a 1-texel shift counts)."""
+    m = np.zeros((th, tw), bool)
+    for u0, v0, u1, v1 in uvs:
+        x0, x1 = int(math.floor(min(u0, u1) + 1e-6)), int(math.ceil(max(u0, u1) - 1e-6))
+        y0, y1 = int(math.floor(min(v0, v1) + 1e-6)), int(math.ceil(max(v0, v1) - 1e-6))
+        m[max(y0, 0):y1, max(x0, 0):x1] = True
+    return m
+
+
+def skin_texels(png, tw, th):
+    """Painted UV texels of a skin (a texel is painted when most of its pixels are), or None
+    when the image is not a whole multiple of the UV size."""
+    a = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))[:, :, 3] > 8
+    h, w = a.shape
+    if w % tw or h % th or w // tw != h // th:
+        return None
+    k = w // tw
+    return a.reshape(th, k, tw, k).mean((1, 3)) > 0.5
+
+
+def sibling_maps(d, own_names, tw, th):
+    """Texel masks of the other models in the folder: this tool's .bbmodel output where there is
+    one, else the .dcm. Only maps with the same UV size."""
+    files = {f.lower(): f for f in os.listdir(d)}
+    out = {}
+    for low, f in sorted(files.items()):
+        stem = os.path.splitext(low)[0]
+        if low.endswith(".bbmodel"):
+            if stem in own_names:
+                continue
+            try:
+                raw = json.load(open(os.path.join(d, f), encoding="utf-8"))
+            except Exception:
+                continue
+            if not raw.get("meta", {}).get(MARK):
+                continue
+            if raw.get("resolution") != {"width": tw, "height": th}:
+                continue
+            out[f] = texel_mask([fc["uv"] for e in raw.get("elements", []) for fc in (e.get("faces") or {}).values()
+                                 if "uv" in fc and fc.get("texture", 0) is not None], tw, th)
+        elif low.endswith(".dcm"):
+            if stem in own_names or stem + ".bbmodel" in files or stem + "_converted.bbmodel" in files:
+                continue                     # this model, or a sibling read from its output above
+            try:
+                dcm = read_dcm(os.path.join(d, f))
+            except Exception:
+                continue
+            if (dcm["textureWidth"], dcm["textureHeight"]) == (tw, th):
+                out[f] = texel_mask(roots_uvs(build(dcm)), tw, th)
+    return out
+
+
+def drop_foreign_skins(texs, own_uvs, sibs, tw, th):
+    """Lesson of the stegosaurus: the TLW and JWCC models share one texture folder and their UV maps
+    differ by one texel on small faces. The JWCC skins pass the stray-paint test on the TLW model but
+    put the mouth strip on its snout. So a skin stays only when about as little of its paint lies off
+    this model's faces as off any sibling's. Paint off the faces is the sign of a skin laid out for
+    another map; unpainted face texels are not counted, because an overlay (horns, glow) or a model
+    with extra cubes leaves faces unpainted on the right model too."""
+    if not sibs:
+        return texs, []
+    own = texel_mask(own_uvs, tw, th)
+    kept, rejected = [], []
+    for t in texs:
+        p = skin_texels(t["data"], tw, th)
+        if p is None:
+            kept.append(t)
+            continue
+        mine = int((p & ~own).sum())
+        best, where = min((int((p & ~m).sum()), n) for n, m in sibs.items())
+        if mine - best > max(SIBLING_MIN_GAP, SIBLING_MARGIN * best):
+            rejected.append(f"{t['rel']}/{t['name']}: fits {where} better "
+                            f"({best} painted texels off its faces, {mine} off this model's)")
+        else:
+            kept.append(t)
+    return kept, rejected
+
+
 PLANE_PAIRS = (("east", "west", 0), ("up", "down", 1), ("north", "south", 2))
 
 
@@ -799,7 +882,10 @@ def write_bbmodel(path, name, roots, tw, th, texs, default, clips):
                   "allow_mirror_modeling": True, "from": [tidy(v) for v in c["from"]],
                   "to": [tidy(v) for v in c["to"]], "autouv": 0, "color": 1, "origin": [tidy(v) for v in b.origin],
                   "uv_offset": c["uv_offset"], "mirror_uv": c["mirror_uv"],
-                  "faces": {k: {"uv": uv, "texture": default} for k, uv in c["faces"].items()},
+                  # No texture: leave the key out, as Blockbench does. "texture": null means
+                  # "transparent" there, and the whole model draws invisible.
+                  "faces": {k: {"uv": uv} if default is None else {"uv": uv, "texture": default}
+                            for k, uv in c["faces"].items()},
                   "type": "cube", "uuid": c["uuid"]}
             if c["inflate"]:
                 el["inflate"] = tidy(c["inflate"])
@@ -990,6 +1076,9 @@ def convert_one(dcm_path, report):
             row["uv_kept"] = f"dcm UV map kept: shared texels {raw_score['shared']} against {new_score['shared']}"
     row["skin_fit_after"] = round(skin_fit(roots_uvs(roots), masks, tw, th)[0], 3)
     texs, rejected = load_textures(all_bones(roots), tw, th, d)
+    sibs = sibling_maps(d, {stem.lower(), stem.lower() + "_converted"}, tw, th)
+    texs, foreign = drop_foreign_skins(texs, roots_uvs(roots), sibs, tw, th)
+    rejected += foreign
     default = pick_default(texs)
     row["textures"] = len(texs)
     row["layered"] = sum(1 for t in texs if t["kind"] == "layers")
