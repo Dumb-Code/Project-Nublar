@@ -31,7 +31,11 @@ public class Genes {
         private static final String STRENGTH = "strength";
         private static final String DEFENSE = "defense";
 
-        /** Checks that no component is null. */
+        /**
+         * Checks that no component is null.
+         *
+         * @throws NullPointerException if a component is null
+         */
         public Gene {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(group, "group");

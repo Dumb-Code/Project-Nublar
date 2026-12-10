@@ -30,8 +30,8 @@ public class GeneInit {
             ResourceKey.createRegistryKey(Constants.modLoc("gene"));
     public static DeferredRegister<Genes.Gene> GENES = DeferredRegister.create(Constants.MODID, GENE_KEY);
     /** The genes of the fields below, in register order; only their initialisers add to it. */
-    private static final List<Genes.Gene> DEFINED = new ArrayList<>();
-    private static final List<Genes.Gene> DEFINED_VIEW = Collections.unmodifiableList(DEFINED);
+    private static final List<Genes.Gene> definedGenes = new ArrayList<>();
+    private static final List<Genes.Gene> DEFINED_VIEW = Collections.unmodifiableList(definedGenes);
 
     public static final DeferredSupplier<Genes.Gene> AGGRESSION =
             register("aggression", GeneGroup.BEHAVIOUR);
@@ -89,7 +89,7 @@ public class GeneInit {
     private static DeferredSupplier<Genes.Gene> register(
             String name, GeneGroup group, GeneKind kind) {
         Genes.Gene gene = new Genes.Gene(name, group, kind);
-        DEFINED.add(gene);
+        definedGenes.add(gene);
         return GENES.register(name, () -> gene);
     }
 
