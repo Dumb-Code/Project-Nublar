@@ -35,6 +35,9 @@ LEDGER_SHOTS = ".superpowers/sdd/2026-12-10-f1.4b-playtest-fixes/baseline-client
 TANK_SIZES = (1.15, 1.30, 1.45)            # guess G4
 MONITOR_STEPS = (1.10, 1.20, 1.30)         # guess G5
 CONDUIT_TODAY, CONDUIT_NEW = 4, 6          # px; 6 is guess G2
+# Noon world light, measured as sequencer_glow.py's night value was: the housing of baseline screenshot 0150 over the
+# same pixels drawn at light 1.0 (sum ratio 0.884, median 0.906 per channel). The game's noon lightmap is not 1.0.
+DAY_LIGHT = 0.89
 SHADE = {"up": 1.0, "down": 0.5, "north": 0.8, "south": 0.8, "east": 0.6, "west": 0.6}
 
 
@@ -442,6 +445,7 @@ def sequencer_section(files, out, shots):
         m = glow.copy()
         m[screen, :3] = np.minimum(255, np.round(tex[screen] * f))
         mon[f] = m
+    sg.LIGHT["day"] = np.full(3, DAY_LIGHT)    # before any View: View draws its ground with this light
     # Cameras: the client test's front view (check), the monitor close, the open door at the tubes.
     big = (854, 480)
     test_front = sg.View((-0.5, 1.62, -3.7), (-0.5, 0.8, 0.5), 70, big)
@@ -479,7 +483,9 @@ def sequencer_section(files, out, shots):
     pics["tube_texels"] = row([labelled(to_image(tube_face(g)), n.split(":")[0], 14) for n, g in tube_cands])
     pics["monitor_texels"] = row([labelled(to_image(sw(g, 79, 87, 78, 91)), n.replace("Monitor ", "")) for n, g in mon_cands])
     clip = {f: int((np.round(tex[screen] * f) > 255).any(axis=1).sum()) for f in MONITOR_STEPS}
-    facts = dict(tubes=int(tubes.sum()), screen=int(screen.sum()), deeper=deeper, clip=clip)
+    changed = {w: int(np.any(np.asarray(draw("door", w, glow)) != np.asarray(draw("door", w, a)), axis=2).sum())
+               for w in ("day", "night")}   # screen pixels of the tube picture where A differs from Today
+    facts = dict(tubes=int(tubes.sum()), screen=int(screen.sum()), deeper=deeper, clip=clip, a_changed=changed)
     return pics, check, facts
 
 
@@ -535,7 +541,7 @@ def conduit_section(files):
                 qs += quads(files, m, (x, y, z), y=turns[side], uvlock=True, wrap=new)
         return qs
 
-    shade = lambda n, name: SHADE[name]
+    shade = lambda n, name: SHADE[name] * DAY_LIGHT
     pics = {}
     sky = np.array([121, 166, 255.])
     for key, thick, new in (("today", CONDUIT_TODAY, False), ("new", CONDUIT_NEW, True)):
@@ -597,6 +603,8 @@ def main():
         tank_check_html = "<p><b>No check:</b> the baseline screenshots were not found.</p>"
     seq_check_html = (f"<p>Check against the game: the client test's front camera, drawn here, beside its baseline screenshot "
                       f"<code>{seq_check}</code>.</p>" + img("check_sequencer", "Sequencer: game and drawn")) if seq_check else "<p><b>No check</b>: no baseline screenshot.</p>"
+    a_note = (": <b>by day A looks the same as Today</b>" if facts["a_changed"]["day"] == 0
+              else "; by day the change is small, because noon light is near full brightness")
     deeper = ", ".join(f"#{a} to #{b}" for a, b in facts["deeper"].items())
     clip = ", ".join(f"{round((f - 1) * 100)} %: {n} of {facts['screen']} pixels" for f, n in facts["clip"].items())
     html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
@@ -630,12 +638,13 @@ Each candidate is that transform with a larger scale, moved so the icon's middle
 <p>Files: <code>geckolib/models/block/sequencer.geo.json</code>, <code>textures/block/sequencer.png</code>,
 <code>sequencer_glow.png</code> and <code>tools/machine-looks/sequencer_lit_map.png</code>, drawn with the cameras and the
 renderer of <code>tools/concept-render/sequencer_glow.py</code>: the glow mask at full brightness over the texture, the
-world light on all else, each face with its block shade. Powered and idle, undyed. Night uses that script's lightmap colour,
-measured from an in-game capture. The door is open in the tube pictures, as it is while a player uses the screen.</p>
+world light on all else, each face with its block shade. Powered and idle, undyed. The world light is measured from in-game
+captures: noon {DAY_LIGHT} (baseline <code>0150</code>), night that script's lightmap colour. The door is open in the tube pictures, as it is while a player uses the screen.</p>
 <p><b>The candidates are a guess (G5).</b></p>
 <ul><li><b>A</b>: the {facts['tubes']} lit liquid pixels of the tubes leave the glow (the lit map loses them), so the world light
 shades the liquid like the housing. Buildable with the map and the glow file alone. The dark texture then treats those pixels as
-housing, not as an unlit lamp (the look script decides that from the map).</li>
+housing, not as an unlit lamp (the look script decides that from the map). In the tube close-up A differs from Today in
+{facts['a_changed']['day']} screen pixels by day and {facts['a_changed']['night']} by night{a_note}.</li>
 <li><b>B</b>: the liquid stays in the glow, one step deeper in the tube's own palette ({deeper}). Buildable with the glow file
 alone: the look script writes those glow pixels in the deeper colour instead of the texture's colour.</li>
 <li><b>Monitor</b>: the {facts['screen']} monitor face pixels of the glow times 1.1, 1.2 and 1.3, cut at 255 per channel
@@ -655,7 +664,7 @@ alone: the look script writes those glow pixels in the deeper colour instead of 
 <p>Files: <code>models/block/power_conduit_arm.json</code>, <code>power_conduit_core.json</code> and the blockstate (generated),
 <code>models/block/basic_generator.json</code> with <code>textures/block/basic_generator.png</code>, and vanilla
 <code>copper_block.png</code> and <code>smooth_stone.png</code>. A generator facing north, a run of two conduits on its east side and
-two on its north side, at noon, no ambient occlusion. The generator's body ends {gap_e:g} px inside its block on the east and west
+two on its north side, at noon (light {DAY_LIGHT}), no ambient occlusion. The generator's body ends {gap_e:g} px inside its block on the east and west
 sides and {gap_n:g} px inside on the north and south sides, so today's arm, which stops at its own block's face, leaves that gap.</p>
 <p><b>6 px is a guess (G2).</b> The candidate is the same core and arms at 6 px; the arm toward the generator goes on past its
 block by the gap and meets the generator's face. The copper texture is shown continued on that longer arm; how its texture is
