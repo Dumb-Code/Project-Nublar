@@ -70,7 +70,8 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorTanksClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest"
         ]
     },
     "depends": {
