@@ -43,11 +43,13 @@ import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.data.FossilSetReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.FeatureInit;
+import net.dumbcode.projectnublar.worldgen.AirSeek;
 import net.dumbcode.projectnublar.worldgen.FossilConfiguration;
 import net.dumbcode.projectnublar.worldgen.FossilForm;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -92,6 +94,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -102,6 +105,9 @@ import org.jetbrains.annotations.Nullable;
 
 /** Server tests for fossil data and placement. */
 public final class FossilGameTests {
+    /** The exposed-vein chance of a try that must stay where it was picked. */
+    private static final double NO_EXPOSED_VEIN = 0.0;
+
     private FossilGameTests() {
         throw new AssertionError("No instances");
     }
@@ -1203,7 +1209,8 @@ public final class FossilGameTests {
             slab.fill(Blocks.STONE);
             var origin = slab.start.offset(2 + i % 4 * 4, 0, 2 + i / 4 * 3);
             helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, origin,
-                    BiomeGroup.DESERT, table, config), "Expected a populated vein at " + origin);
+                    BiomeGroup.DESERT, table, config, NO_EXPOSED_VEIN),
+                    "Expected a populated vein at " + origin);
             var veinSpecies = new HashSet<Identifier>();
             for (var pos : slab.positions()) {
                 if (level.getBlockState(pos).getBlock() instanceof FossilBlock block) {
@@ -1245,7 +1252,7 @@ public final class FossilGameTests {
         for (int i = 0; i < 200; i++) {
             level.setBlock(vein, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
             if (FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, column,
-                    BiomeGroup.DESERT, table, config)) {
+                    BiomeGroup.DESERT, table, config, NO_EXPOSED_VEIN)) {
                 placed++;
                 var group = level.getBlockState(vein).getValue(FossilBlock.BIOME_GROUP);
                 helper.assertTrue(group == BiomeGroup.BADLANDS,
@@ -1256,6 +1263,83 @@ public final class FossilGameTests {
         helper.assertTrue(placed >= 60 && placed <= 140,
                 "Expected about 100 of 200 veins at the badlands 50 %, got " + placed);
         helper.succeed();
+    }
+
+    /**
+     * Checks D553 on twenty tries, each made twice from one random seed: with the exposed-vein
+     * chance 0 the vein stays at its place and touches no air; with the chance 1 it moves to the
+     * wall of a cave room beside it, touches air, stays inside its band, and holds the same
+     * pieces and qualities as the vein that stayed.
+     */
+    public static void aVeinThatSeeksAirTouchesAirAndKeepsItsSize(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var origin = slab.center();
+        // Two layers in the slab's middle: no vein block reaches the slab's top or bottom face.
+        var band = new Band(origin.getY() - 1, origin.getY());
+        var area = AirSeek.area(origin, band.minY(), band.maxY());
+        var table = new FossilTable(List.of(slab.entry("tyrannosaurus_rex", 100, band)),
+                Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0);
+        for (int seed = 0; seed < 20; seed++) {
+            List<String> stayed = List.of();
+            for (boolean seeksAir : new boolean[] {false, true}) {
+                double chance = seeksAir ? 1.0 : NO_EXPOSED_VEIN;
+                slab.fill(Blocks.STONE);
+                carveCaveRoom(level, origin, area);
+                slab.random.setSeed(seed);
+                helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random,
+                        origin, BiomeGroup.DESERT, table, config, chance),
+                        "Expected a vein for seed " + seed + " at the chance " + chance);
+                var pieces = new ArrayList<String>();
+                int touchingAir = 0;
+                for (var pos : slab.positions()) {
+                    var state = level.getBlockState(pos);
+                    if (state.getBlock() instanceof FossilBlock block) {
+                        helper.assertTrue(pos.getY() >= band.minY() && pos.getY() <= band.maxY(),
+                                "Fossil outside its band at " + pos);
+                        pieces.add(state.getValue(block.piece()) + " "
+                                + state.getValue(FossilBlock.QUALITY));
+                        touchingAir += touchesAir(level, pos) ? 1 : 0;
+                    }
+                }
+                Collections.sort(pieces);
+                if (seeksAir) {
+                    helper.assertTrue(touchingAir > 0 && pieces.equals(stayed), "Expected "
+                            + stayed + " with one touching air, got " + pieces + " and "
+                            + touchingAir + ", seed " + seed);
+                } else {
+                    helper.assertTrue(touchingAir == 0, "A vein that stays touched air, seed "
+                            + seed);
+                    stayed = pieces;
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Cuts a room of air through the search area's layers, on the side of {@code origin} with
+     * the most room and at least 4 blocks from it, so a vein grown at {@code origin} never meets
+     * it. That side holds at least 8 columns, since the area is cut to one 16-block chunk.
+     */
+    private static void carveCaveRoom(ServerLevel level, BlockPos origin, BoundingBox area) {
+        boolean east = area.maxX() - origin.getX() >= origin.getX() - area.minX();
+        int nearX = east ? origin.getX() + 4 : origin.getX() - 4;
+        int farX = east ? area.maxX() : area.minX();
+        for (var pos : BlockPos.betweenClosed(Math.min(nearX, farX), area.minY(), area.minZ(),
+                Math.max(nearX, farX), area.maxY(), area.maxZ())) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static boolean touchesAir(ServerLevel level, BlockPos pos) {
+        for (Direction face : Direction.values()) {
+            if (level.getBlockState(pos.relative(face)).isAir()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Checks missing-piece weight and a set with no available piece. */

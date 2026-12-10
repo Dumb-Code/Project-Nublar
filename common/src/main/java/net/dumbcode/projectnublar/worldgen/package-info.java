@@ -14,6 +14,8 @@
  * draws, and {@link net.dumbcode.projectnublar.worldgen.VeinShape} draws candidate positions
  * with the feature's random source. Both features check that each position is inside the
  * writable region and contains a valid host stone before replacing it.
+ * {@link net.dumbcode.projectnublar.worldgen.AirSeek} moves some fossil veins to a host block
+ * that touches air, inside the vein's own chunk.
  *
  * <p>To place a piece with new overlay art, add its enum value, allow it in
  * {@link net.dumbcode.projectnublar.api.fossil.SpeciesPieces}, add it to the species' fossil set,

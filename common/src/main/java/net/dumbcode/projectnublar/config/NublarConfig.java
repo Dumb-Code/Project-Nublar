@@ -158,6 +158,14 @@ public final class NublarConfig {
         return common.fossilOverMaxChance.getAsDouble();
     }
 
+    /**
+     * The chance that a fossil vein moves to a host block that touches air
+     * ({@code fossils.exposed_vein_chance}, D553), 0 to 1.
+     */
+    public static double fossilExposedVeinChance() {
+        return common.fossilExposedVeinChance.getAsDouble();
+    }
+
     /** Weight for keeping the vein's base quality. */
     public static double qualitySpreadSame() {
         return common.qualitySpreadSame.getAsDouble();
@@ -617,6 +625,7 @@ public final class NublarConfig {
         private final ModConfigSpec.IntValue columnBottomY;
         private final ModConfigSpec.IntValue columnTopY;
         private final ModConfigSpec.DoubleValue fossilOverMaxChance;
+        private final ModConfigSpec.DoubleValue fossilExposedVeinChance;
         private final ModConfigSpec.DoubleValue qualitySpreadSame;
         private final ModConfigSpec.DoubleValue qualitySpreadUp;
         private final ModConfigSpec.DoubleValue qualitySpreadDown;
@@ -665,6 +674,12 @@ public final class NublarConfig {
             fossilOverMaxChance = builder
                     .comment("Chance to exceed a skeleton piece's maximum count.")
                     .defineInRange("over_max_chance", 0.05, 0.0, 1.0);
+            fossilExposedVeinChance = builder
+                    .comment("Chance that a fossil vein moves to a host block that touches",
+                            "air (a cave wall, a ravine or the surface), up to 8 blocks",
+                            "away in its own chunk, depth band and biome group. A vein that",
+                            "finds no such block stays. 0 turns the move off.")
+                    .defineInRange("exposed_vein_chance", 0.55, 0.0, 1.0);
             qualitySpreadSame = builder
                     .comment("Weight for keeping the vein's base quality.")
                     .defineInRange("quality_spread.same", 0.70, 0.0, 1.0);

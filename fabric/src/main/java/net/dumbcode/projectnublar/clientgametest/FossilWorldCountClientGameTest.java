@@ -550,6 +550,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         text.append("  fossils.column_bottom_y / column_top_y = ")
                 .append(NublarConfig.fossilColumnBottomY()).append(" / ")
                 .append(NublarConfig.fossilColumnTopY()).append('\n');
+        text.append("  fossils.exposed_vein_chance = ")
+                .append(NublarConfig.fossilExposedVeinChance()).append('\n');
     }
 
     private static void require(boolean passed, String message) {

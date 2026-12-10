@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -12,6 +13,7 @@ import net.minecraft.util.RandomSource;
 /** Exact-size, face-connected ore blob. Each calling worldgen worker owns its scratch space. */
 public final class VeinShape {
     private static final Direction[] FACES = Direction.values();
+    private static final LongPredicate EVERY_POSITION = packed -> true;
 
     private VeinShape() {
         throw new AssertionError("No instances");
@@ -19,6 +21,20 @@ public final class VeinShape {
 
     /** Grows exactly the requested number of face-connected positions from the origin. */
     public static List<BlockPos> positions(BlockPos origin, int size, RandomSource random) {
+        return positions(origin, size, random, EVERY_POSITION);
+    }
+
+    /**
+     * Grows up to the requested number of face-connected positions from the origin, through
+     * positions that {@code fillable} accepts only. The origin is always the first position; the
+     * caller checks it. The vein grows inside the same cube as an unrestricted one, so it stops
+     * short when that cube holds too few connected fillable positions. It draws from
+     * {@code random} as an unrestricted vein does until it stops.
+     *
+     * @param fillable tests a position packed by {@link BlockPos#asLong()}
+     */
+    public static List<BlockPos> positions(BlockPos origin, int size, RandomSource random,
+                                           LongPredicate fillable) {
         if (size <= 0) {
             return List.of();
         }
@@ -70,11 +86,11 @@ public final class VeinShape {
                 }
             }
         }
-        return grow(origin, size, random, chain);
+        return grow(origin, size, random, chain, fillable);
     }
 
     private static List<BlockPos> grow(BlockPos origin, int size, RandomSource random,
-                                       LongOpenHashSet chain) {
+                                       LongOpenHashSet chain, LongPredicate fillable) {
         // This cube has room for the whole vein even if the spheres contain no block centers.
         int radius = Mth.ceil(size / 16.0 + 0.5);
         var seen = new LongOpenHashSet(size);
@@ -90,15 +106,16 @@ public final class VeinShape {
                 if (!seen.add(neighbor)) {
                     continue;
                 }
-                if (chain.contains(neighbor)) {
-                    inside.add(neighbor);
-                } else if (Math.abs(BlockPos.getX(neighbor) - origin.getX()) <= radius
-                        && Math.abs(BlockPos.getY(neighbor) - origin.getY()) <= radius
-                        && Math.abs(BlockPos.getZ(neighbor) - origin.getZ()) <= radius) {
-                    outside.add(neighbor);
+                boolean inChain = chain.contains(neighbor);
+                // The fillable test may read the world, so it runs last.
+                if ((inChain || isInCube(neighbor, origin, radius)) && fillable.test(neighbor)) {
+                    (inChain ? inside : outside).add(neighbor);
                 }
             }
             var frontier = inside.isEmpty() ? outside : inside;
+            if (frontier.isEmpty()) {
+                break;
+            }
             int index = random.nextInt(frontier.size());
             current = BlockPos.of(frontier.getLong(index));
             frontier.set(index, frontier.getLong(frontier.size() - 1));
@@ -106,6 +123,12 @@ public final class VeinShape {
             result.add(current);
         }
         return result;
+    }
+
+    private static boolean isInCube(long packed, BlockPos center, int radius) {
+        return Math.abs(BlockPos.getX(packed) - center.getX()) <= radius
+                && Math.abs(BlockPos.getY(packed) - center.getY()) <= radius
+                && Math.abs(BlockPos.getZ(packed) - center.getZ()) <= radius;
     }
 
     private static void cullContained(double[] spheres) {
