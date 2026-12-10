@@ -39,9 +39,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Items carry it as the {@link DataComponentInit#DNA_DATA} component, saved through
  * {@link #CODEC}; a storage drive adds its DNA to the drive's {@link DriveData}. Every key name
- * below is a frozen save contract. The tropical-fish colours are not saved (as in 1.20.1), so they
- * take no part in {@link #equals}; the {@code version} read from a save takes no part either
- * (ruling P122). The syringe's embryo flag is a separate flag on the stack, not {@link #isEmbryo()}.
+ * below is a frozen save contract. Missing tropical-fish colours read as black. The saved
+ * {@code version} is excluded from equality (ruling P122). The syringe's embryo flag is a
+ * separate flag on the stack, not {@link #isEmbryo()}.
  */
 public class DNAData {
     /** The key of the entity type id, which {@link DriveData} reads from an old drive too. */
@@ -54,6 +54,8 @@ public class DNAData {
     private static final String BIOME_GROUP_KEY = "biomeGroup";
     private static final String SOURCE_KEY = "source";
     private static final String STATE_KEY = "state";
+    private static final String FISH_PATTERN_COLOR_KEY = "fishPatternColor";
+    private static final String FISH_BASE_COLOR_KEY = "fishBaseColor";
 
     private static final String QUALITY_TRANSLATION_PREFIX = "quality.";
     private static final String TROPICAL_TOOLTIP_KEY = "tooltip." + Constants.MODID + ".tropical";
@@ -87,7 +89,11 @@ public class DNAData {
             Codec.STRING.optionalFieldOf(SOURCE_KEY).forGetter(data ->
                     Optional.ofNullable(data.source).map(DnaSource::getSerializedName)),
             Codec.STRING.optionalFieldOf(STATE_KEY, DnaState.IDENTIFIED.getSerializedName())
-                    .forGetter(data -> data.state.getSerializedName())
+                    .forGetter(data -> data.state.getSerializedName()),
+            DyeColor.CODEC.optionalFieldOf(FISH_PATTERN_COLOR_KEY, DyeColor.BLACK)
+                    .forGetter(DNAData::gettFish1),
+            DyeColor.CODEC.optionalFieldOf(FISH_BASE_COLOR_KEY, DyeColor.BLACK)
+                    .forGetter(DNAData::gettFish2)
     ).apply(instance, DNAData::decoded));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
@@ -115,7 +121,8 @@ public class DNAData {
     private static DNAData decoded(int version, EntityType<?> entityType, double dnaPercentage, Optional<String> variant,
                                    Optional<String> fossilPiece, Optional<String> quality,
                                    boolean isEmbryo, Optional<String> biomeGroup,
-                                   Optional<String> source, String state) {
+                                   Optional<String> source, String state,
+                                   DyeColor patternColor, DyeColor baseColor) {
         DNAData data = new DNAData();
         data.version = version;
         data.entityType = entityType;
@@ -127,6 +134,8 @@ public class DNAData {
         data.biomeGroup = biomeGroup.map(BiomeGroup::byName).orElse(null);
         data.source = source.map(DnaSource::byName).orElse(null);
         data.state = DnaState.byName(state);
+        data.tFish1 = patternColor;
+        data.tFish2 = baseColor;
         return data;
     }
 
@@ -135,10 +144,12 @@ public class DNAData {
         return version;
     }
 
+    /** Returns the fish pattern colour, or black when absent. */
     public DyeColor gettFish1() {
         return tFish1;
     }
 
+    /** Returns the fish base colour, or black when absent. */
     public DyeColor gettFish2() {
         return tFish2;
     }
@@ -269,12 +280,15 @@ public class DNAData {
     /** Adds the tropical-fish colour line when the sample came from a tropical fish. */
     public void addTFishTT(Consumer<Component> tooltip) {
         if (tFish1 != DyeColor.BLACK) {
-            tooltip.accept(
-                    Component.translatable(
-                            TROPICAL_TOOLTIP_KEY,
-                            Component.translatable(COLOR_TRANSLATION_PREFIX + tFish1.getName()),
-                            Component.translatable(COLOR_TRANSLATION_PREFIX + tFish2.getName())));
+            tooltip.accept(getFormattedFishColours());
         }
+    }
+
+    /** Returns the fish's translated pattern and base colours, in that order. */
+    public Component getFormattedFishColours() {
+        return Component.translatable(TROPICAL_TOOLTIP_KEY,
+                Component.translatable(COLOR_TRANSLATION_PREFIX + tFish1.getName()),
+                Component.translatable(COLOR_TRANSLATION_PREFIX + tFish2.getName()));
     }
 
     /** Combines matching samples and keeps the first sample's origin and state. */
@@ -329,6 +343,7 @@ public class DNAData {
         return Component.literal(Mth.floor(getDnaPercentage() * 100) + "%");
     }
 
+    /** Records the drawn fish's pattern and base colours. */
     public void addTFish(TropicalFish tropicalFish) {
         tFish1 = tropicalFish.getPatternColor();
         tFish2 = tropicalFish.getBaseColor();
@@ -373,10 +388,7 @@ public class DNAData {
         return data;
     }
 
-    /**
-     * A copy of every saved field and the version. The tropical-fish colours are not saved, so the
-     * copy has their defaults, as a 1.20.1 save and load did.
-     */
+    /** Returns a separate sample with every saved field and the version. */
     public DNAData copy() {
         DNAData data = new DNAData();
         data.version = version;
@@ -389,6 +401,8 @@ public class DNAData {
         data.biomeGroup = biomeGroup;
         data.source = source;
         data.state = state;
+        data.tFish1 = tFish1;
+        data.tFish2 = tFish2;
         return data;
     }
 
@@ -400,7 +414,7 @@ public class DNAData {
         return new DinoData.EntityInfo(entityType, variant);
     }
 
-    /** Equal when every saved field is equal; the version and the tropical-fish colours are ignored. */
+    /** Compares all saved sample fields except the version. */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -417,12 +431,14 @@ public class DNAData {
                 && biomeGroup == other.biomeGroup
                 && source == other.source
                 && state == other.state
+                && tFish1 == other.tFish1
+                && tFish2 == other.tFish2
                 && isEmbryo == other.isEmbryo;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(entityType, dnaPercentage, variant, fossilPiece, quality, isEmbryo,
-                biomeGroup, source, state);
+                biomeGroup, source, state, tFish1, tFish2);
     }
 }

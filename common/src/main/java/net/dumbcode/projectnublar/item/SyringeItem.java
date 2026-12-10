@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.item;
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.InteractionEvent;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
@@ -12,6 +13,7 @@ import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.syringe.rule.DrawKind;
 import net.dumbcode.projectnublar.syringe.rule.DrawYield;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -19,15 +21,19 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.feline.Cat;
+import net.minecraft.world.entity.animal.fish.TropicalFish;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
 /** Draws a sample from a living mob on the server. */
@@ -100,11 +106,7 @@ public class SyringeItem extends DNADataItem {
                 || !(target.level() instanceof ServerLevel level)) {
             return vanillaMob ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
-        DrawRules rules = drawRules;
-        if (rules == null) {
-            throw new IllegalStateException(
-                    "Syringe draw rules were not installed at loader startup");
-        }
+        DrawRules rules = currentRules();
         EntityType<?> type = target.getType();
         boolean embryo = target instanceof Animal animal && animal.is(TagInit.EMBRYO_ENTITY)
                 && animal.isInLove();
@@ -133,6 +135,8 @@ public class SyringeItem extends DNADataItem {
                 sample.setVariant(parrot.getVariant().getSerializedName());
             } else if (target instanceof Cat cat) {
                 sample.setVariant(cat.getVariant().getRegisteredName());
+            } else if (target instanceof TropicalFish fish) {
+                sample.addTFish(fish);
             }
         } else {
             sample.setEntityType(type);
@@ -165,6 +169,66 @@ public class SyringeItem extends DNADataItem {
         if (pStack.has(DataComponentInit.EMBRYO.get())) {
             return Component.literal("Embryo Filled Syringe");
         }
-        return super.getName(pStack);
+        DNAData sample = pStack.get(DataComponentInit.DNA_DATA.get());
+        return sample == null ? super.getName(pStack) : sampleName(isDonor(sample));
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+            Consumer<Component> tooltips, TooltipFlag flag) {
+        DNAData sample = stack.get(DataComponentInit.DNA_DATA.get());
+        if (sample == null) {
+            super.appendHoverText(stack, context, display, tooltips, flag);
+            return;
+        }
+        appendSampleTooltip(sample, isDonor(sample), tooltips);
+    }
+
+    private static DrawRules currentRules() {
+        DrawRules rules = drawRules;
+        if (rules == null) {
+            throw new IllegalStateException(
+                    "Syringe draw rules were not installed at loader startup");
+        }
+        return rules;
+    }
+
+    private static boolean isDonor(DNAData sample) {
+        return currentRules().donorFor(sample.getEntityType()) != null;
+    }
+
+    static Component sampleName(boolean donor) {
+        return Component.translatable(donor ? "item.projectnublar.syringe.dna"
+                : "item.projectnublar.syringe.no_dna");
+    }
+
+    static void appendSampleTooltip(DNAData sample, boolean donor, Consumer<Component> tooltips) {
+        if (!donor) {
+            tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.no_dna"));
+            tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.not_a_donor",
+                    sample.getEntityType().getDescription()));
+            return;
+        }
+        tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.contains",
+                DNAData.percentText(sample.getDnaPercentage()), donorLabel(sample)));
+        if (sample.getEntityType() == EntityTypes.TROPICAL_FISH) {
+            tooltips.accept(sample.getFormattedFishColours());
+        }
+    }
+
+    private static Component donorLabel(DNAData sample) {
+        EntityType<?> type = sample.getEntityType();
+        Component species = type.getDescription();
+        String variant = sample.getVariant();
+        if (variant == null || (type != EntityTypes.PARROT && type != EntityTypes.CAT)) {
+            return species;
+        }
+        Identifier id = Identifier.tryParse(variant);
+        if (id == null) {
+            return species;
+        }
+        String prefix = type == EntityTypes.PARROT ? "tooltip.projectnublar.syringe.parrot"
+                : "tooltip.projectnublar.syringe.cat";
+        return Component.translatableWithFallback(id.toLanguageKey(prefix), "%s", species);
     }
 }

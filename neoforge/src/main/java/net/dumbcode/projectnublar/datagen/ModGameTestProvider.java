@@ -618,7 +618,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("acatdrawkeepsitsbreed", 40),
             machineTest("aminecartanarmorstandandaplayergivenothing", 40),
             machineTest("adinosaurgivesnothing", 40),
-            machineTest("afullinventorydropsthefilledsyringe", 40));
+            machineTest("afullinventorydropsthefilledsyringe", 40),
+            machineTest("atropicalfishdrawkeepsitstwocolours", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

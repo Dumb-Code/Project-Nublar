@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.netty.buffer.Unpooled;
+import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
@@ -18,6 +19,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +49,45 @@ class DNADataCodecTest {
 
     private static DNAData parse(CompoundTag tag) {
         return DNAData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+    }
+
+    private static CompoundTag fishTag() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("entityType", "minecraft:tropical_fish");
+        tag.putString("fishPatternColor", "orange");
+        tag.putString("fishBaseColor", "white");
+        return tag;
+    }
+
+    @Test
+    void theFishColoursRoundTrip() {
+        DNAData sample = parse(fishTag());
+        assertEquals(DyeColor.ORANGE, sample.gettFish1());
+        assertEquals(DyeColor.WHITE, sample.gettFish2());
+        CompoundTag saved = encode(sample);
+        assertEquals("orange", saved.getStringOr("fishPatternColor", ""));
+        assertEquals("white", saved.getStringOr("fishBaseColor", ""));
+        assertEquals(sample, parse(saved));
+    }
+
+    @Test
+    void aSaveWithoutFishKeysReadsBlack() {
+        DNAData sample = parse(encode(full()));
+        assertEquals(DyeColor.BLACK, sample.gettFish1());
+        assertEquals(DyeColor.BLACK, sample.gettFish2());
+    }
+
+    @Test
+    void blackFishColoursWriteNoKey() {
+        for (String blackKey : List.of("fishPatternColor", "fishBaseColor")) {
+            CompoundTag tag = fishTag();
+            tag.putString(blackKey, "black");
+            CompoundTag saved = encode(parse(tag));
+            assertFalse(saved.contains(blackKey));
+            String other = blackKey.equals("fishPatternColor")
+                    ? "fishBaseColor" : "fishPatternColor";
+            assertEquals(tag.getStringOr(other, ""), saved.getStringOr(other, ""));
+        }
     }
 
     @Test
@@ -181,6 +222,14 @@ class DNADataCodecTest {
         changed = full();
         changed.setState(DnaState.FULL);
         assertNotEquals(full(), changed);
+        DNAData fish = parse(fishTag());
+        for (String field : List.of("fishPatternColor", "fishBaseColor")) {
+            CompoundTag tag = fishTag();
+            tag.remove(field);
+            DNAData other = parse(tag);
+            assertNotEquals(fish, other);
+            assertNotEquals(fish.hashCode(), other.hashCode());
+        }
         assertEquals(full().hashCode(), full().hashCode());
     }
 
@@ -189,7 +238,10 @@ class DNADataCodecTest {
         RegistryFriendlyByteBuf buf = RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY)
                 .apply(new FriendlyByteBuf(Unpooled.buffer()));
         DNAData.STREAM_CODEC.encode(buf, full());
+        DNAData fish = parse(fishTag());
+        DNAData.STREAM_CODEC.encode(buf, fish);
         assertEquals(full(), DNAData.STREAM_CODEC.decode(buf));
+        assertEquals(fish, DNAData.STREAM_CODEC.decode(buf));
         assertEquals(0, buf.readableBytes(), "the decoder must consume every byte the encoder wrote");
     }
 
@@ -228,6 +280,10 @@ class DNADataCodecTest {
         tag.remove(SaveVersion.KEY);
         DNAData original = parse(tag);
         DNAData copy = original.copy();
+        DNAData fish = parse(fishTag());
+        assertEquals(DyeColor.ORANGE, fish.copy().gettFish1());
+        assertEquals(DyeColor.WHITE, fish.copy().gettFish2());
+        assertEquals(fish, fish.copy());
         assertEquals(original, copy, "equals compares every saved field");
         assertEquals(0, copy.getVersion());
         assertEquals(Quality.PRISTINE, copy.getQuality());

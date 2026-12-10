@@ -649,6 +649,8 @@ public final class GameTestInit {
                 () -> SyringeGameTests::aDinosaurGivesNothing);
         TEST_FUNCTIONS.register("afullinventorydropsthefilledsyringe",
                 () -> SyringeGameTests::aFullInventoryDropsTheFilledSyringe);
+        TEST_FUNCTIONS.register("atropicalfishdrawkeepsitstwocolours",
+                () -> SyringeGameTests::aTropicalFishDrawKeepsItsTwoColours);
     }
 
     private GameTestInit() {

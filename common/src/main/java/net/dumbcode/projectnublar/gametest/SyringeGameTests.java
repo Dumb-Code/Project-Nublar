@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
@@ -11,6 +13,7 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -20,8 +23,11 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -119,6 +125,13 @@ public final class SyringeGameTests {
         helper.assertValueEqual(
                 onlySample(helper, player, type).getDnaPercentage(), 0.0, "DNA of " + type);
         helper.assertTrue(mob.getHealth() < before, type + " took no draw damage");
+        assertTooltip(
+                helper,
+                samples(player).getFirst(),
+                "item.projectnublar.syringe.no_dna",
+                Component.translatable("tooltip.projectnublar.syringe.no_dna"),
+                Component.translatable(
+                        "tooltip.projectnublar.syringe.not_a_donor", type.getDescription()));
     }
 
     /** A trader llama contributes to the same DNA entry as a llama. */
@@ -215,6 +228,64 @@ public final class SyringeGameTests {
         helper.assertValueEqual(drops.size(), 1, "dropped items near the player");
         assertSample(helper, drops.getFirst().getItem(), EntityTypes.COW);
         helper.succeed();
+    }
+
+    /** A real draw keeps both fish colours and both draws contribute to the same drive entry. */
+    public static void aTropicalFishDrawKeepsItsTwoColours(GameTestHelper helper) {
+        var fish = helper.spawn(EntityTypes.TROPICAL_FISH, DRAW_POS);
+        fish.setComponent(DataComponents.TROPICAL_FISH_PATTERN_COLOR, DyeColor.ORANGE);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.WHITE);
+        Player player = player(helper, 1);
+        draw(player, fish);
+        DNAData first = onlySample(helper, player, EntityTypes.TROPICAL_FISH);
+        helper.assertValueEqual(first.gettFish1(), DyeColor.ORANGE, "drawn pattern colour");
+        helper.assertValueEqual(first.gettFish2(), DyeColor.WHITE, "drawn base colour");
+        assertTooltip(
+                helper,
+                samples(player).getFirst(),
+                "item.projectnublar.syringe.dna",
+                Component.translatable(
+                        "tooltip.projectnublar.syringe.contains",
+                        DNAData.percentText(first.getDnaPercentage()),
+                        EntityTypes.TROPICAL_FISH.getDescription()),
+                Component.translatable(
+                        "tooltip.projectnublar.tropical",
+                        Component.translatable("color.minecraft.orange"),
+                        Component.translatable("color.minecraft.white")));
+
+        fish.setComponent(DataComponents.TROPICAL_FISH_PATTERN_COLOR, DyeColor.BLACK);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.BLUE);
+        Player secondPlayer = player(helper, 1);
+        draw(secondPlayer, fish);
+        DNAData second = onlySample(helper, secondPlayer, EntityTypes.TROPICAL_FISH);
+        DriveData drive = DriveData.EMPTY.withSample(first).withSample(second);
+        helper.assertValueEqual(
+                drive.ids(), Set.of("minecraft:tropical_fish"), "tropical fish drive entries");
+        helper.assertValueEqual(
+                drive.fishColours(),
+                Set.of(DyeColor.ORANGE, DyeColor.WHITE, DyeColor.BLUE),
+                "recorded colours exclude black");
+        int total =
+                (int)
+                        Math.round(
+                                DriveData.FULL_HUNDREDTHS
+                                        * (first.getDnaPercentage() + second.getDnaPercentage()));
+        helper.assertValueEqual(
+                drive.speciesHundredths(EntityTypes.TROPICAL_FISH),
+                Math.min(DriveData.FULL_HUNDREDTHS, total),
+                "both draws contribute DNA");
+        helper.succeed();
+    }
+
+    private static void assertTooltip(
+            GameTestHelper helper, ItemStack stack, String nameKey, Component... expectedLines) {
+        helper.assertValueEqual(
+                stack.getHoverName(), Component.translatable(nameKey), "filled syringe name");
+        var lines =
+                stack.getTooltipLines(
+                        Item.TooltipContext.of(helper.getLevel()), null, TooltipFlag.NORMAL);
+        helper.assertValueEqual(
+                lines.subList(1, lines.size()), List.of(expectedLines), "filled syringe tooltip");
     }
 
     private static Player player(GameTestHelper helper, int count) {
