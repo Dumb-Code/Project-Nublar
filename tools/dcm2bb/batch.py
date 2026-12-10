@@ -553,8 +553,8 @@ def load_textures(bones, tw, th, model_dir):
     return used, rejected
 
 
-SIBLING_MARGIN = 0.05   # a skin stays when its misfit on this model is within 5 % of its best misfit on a sibling
 SIBLING_MIN_GAP = 16    # UV texels; smaller gaps are noise
+SIBLING_MARGIN = 1.5    # a skin goes when its paint misses this model's faces 1.5 times as often as a sibling's
 
 
 def texel_mask(uvs, tw, th):
@@ -578,9 +578,18 @@ def skin_texels(png, tw, th):
     return a.reshape(th, k, tw, k).mean((1, 3)) > 0.5
 
 
+def cube_uvs_of(elements):
+    """{cube name: [face UVs]} of .bbmodel elements, faces that draw only."""
+    out = {}
+    for e in elements:
+        out.setdefault(e.get("name"), []).extend(
+            f["uv"] for f in (e.get("faces") or {}).values() if "uv" in f and f.get("texture", 0) is not None)
+    return out
+
+
 def sibling_maps(d, own_names, tw, th):
-    """Texel masks of the other models in the folder: this tool's .bbmodel output where there is
-    one, else the .dcm. Only maps with the same UV size."""
+    """{cube name: [face UVs]} of the other models in the folder: this tool's .bbmodel output where
+    there is one, else the .dcm. Only models with the same UV size."""
     files = {f.lower(): f for f in os.listdir(d)}
     out = {}
     for low, f in sorted(files.items()):
@@ -592,12 +601,8 @@ def sibling_maps(d, own_names, tw, th):
                 raw = json.load(open(os.path.join(d, f), encoding="utf-8"))
             except Exception:
                 continue
-            if not raw.get("meta", {}).get(MARK):
-                continue
-            if raw.get("resolution") != {"width": tw, "height": th}:
-                continue
-            out[f] = texel_mask([fc["uv"] for e in raw.get("elements", []) for fc in (e.get("faces") or {}).values()
-                                 if "uv" in fc and fc.get("texture", 0) is not None], tw, th)
+            if raw.get("meta", {}).get(MARK) and raw.get("resolution") == {"width": tw, "height": th}:
+                out[f] = cube_uvs_of(raw.get("elements", []))
         elif low.endswith(".dcm"):
             if stem in own_names or stem + ".bbmodel" in files or stem + "_converted.bbmodel" in files:
                 continue                     # this model, or a sibling read from its output above
@@ -606,33 +611,40 @@ def sibling_maps(d, own_names, tw, th):
             except Exception:
                 continue
             if (dcm["textureWidth"], dcm["textureHeight"]) == (tw, th):
-                out[f] = texel_mask(roots_uvs(build(dcm)), tw, th)
+                out[f] = {c["name"]: list(c["faces"].values()) for b in all_bones(build(dcm)) for c in b.cubes}
     return out
 
 
-def drop_foreign_skins(texs, own_uvs, sibs, tw, th):
+def drop_foreign_skins(texs, own_cubes, sibs, tw, th):
     """Lesson of the stegosaurus: the TLW and JWCC models share one texture folder and their UV maps
     differ by one texel on small faces. The JWCC skins pass the stray-paint test on the TLW model but
-    put the mouth strip on its snout. So a skin stays only when about as little of its paint lies off
-    this model's faces as off any sibling's. Paint off the faces is the sign of a skin laid out for
-    another map; unpainted face texels are not counted, because an overlay (horns, glow) or a model
-    with extra cubes leaves faces unpainted on the right model too."""
-    if not sibs:
-        return texs, []
-    own = texel_mask(own_uvs, tw, th)
+    put the mouth strip on its snout. So against each sibling, only the cubes both models have are
+    compared (a cube one model lacks, or an overlay that leaves faces unpainted, says nothing about
+    the layout): a skin goes when clearly more of its paint on those cubes misses this model's faces
+    than misses the sibling's.
+    Only while the model keeps a skin of its own: a model whose skins were all painted for a sibling
+    (mosasaurus_adult, tyrannosaurus v3) keeps them, as a few off faces beat no skin. Texture maps
+    (UV templates) are never dropped."""
     kept, rejected = [], []
     for t in texs:
-        p = skin_texels(t["data"], tw, th)
-        if p is None:
-            kept.append(t)
-            continue
-        mine = int((p & ~own).sum())
-        best, where = min((int((p & ~m).sum()), n) for n, m in sibs.items())
-        if mine - best > max(SIBLING_MIN_GAP, SIBLING_MARGIN * best):
-            rejected.append(f"{t['rel']}/{t['name']}: fits {where} better "
-                            f"({best} painted texels off its faces, {mine} off this model's)")
+        p = None if "texturemap" in (t["rel"] + t["name"]).lower() else skin_texels(t["data"], tw, th)
+        verdict = None
+        for n, cubes in (sibs.items() if p is not None else ()):
+            shared = own_cubes.keys() & cubes.keys()
+            mine = texel_mask([uv for c in shared for uv in own_cubes[c]], tw, th)
+            theirs = texel_mask([uv for c in shared for uv in cubes[c]], tw, th)
+            miss_here = int((p & theirs & ~mine).sum())     # paint on the sibling's faces, off this model's
+            miss_there = int((p & mine & ~theirs).sum())
+            if miss_here - miss_there > SIBLING_MIN_GAP and miss_here > SIBLING_MARGIN * miss_there:
+                verdict = (f"{t['rel']}/{t['name']}: laid out for {n} ({miss_here} painted texels of shared "
+                           f"cubes miss this model's faces, {miss_there} miss {n}'s)")
+                break
+        if verdict:
+            rejected.append(verdict)
         else:
             kept.append(t)
+    if not any("texturemap" not in (t["rel"] + t["name"]).lower() for t in kept):
+        return texs, []                   # no skin of its own: keep the sibling's skins
     return kept, rejected
 
 
@@ -1077,7 +1089,8 @@ def convert_one(dcm_path, report):
     row["skin_fit_after"] = round(skin_fit(roots_uvs(roots), masks, tw, th)[0], 3)
     texs, rejected = load_textures(all_bones(roots), tw, th, d)
     sibs = sibling_maps(d, {stem.lower(), stem.lower() + "_converted"}, tw, th)
-    texs, foreign = drop_foreign_skins(texs, roots_uvs(roots), sibs, tw, th)
+    own_cubes = {c["name"]: list(c["faces"].values()) for b in all_bones(roots) for c in b.cubes}
+    texs, foreign = drop_foreign_skins(texs, own_cubes, sibs, tw, th)
     rejected += foreign
     default = pick_default(texs)
     row["textures"] = len(texs)

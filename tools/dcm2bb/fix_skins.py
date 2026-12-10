@@ -30,10 +30,9 @@ def repair(path, write):
         tw, th = d["resolution"]["width"], d["resolution"]["height"]
         stem = os.path.splitext(os.path.basename(path))[0].lower()
         sibs = batch.sibling_maps(os.path.dirname(path), {stem}, tw, th)
-        own_uvs = [f["uv"] for f in faces if "uv" in f and f.get("texture", 0) is not None]
         cands = [{"data": base64.b64decode(t["source"].split(",", 1)[1]), "rel": "", "name": t["name"], "i": i}
                  for i, t in enumerate(texs)]
-        kept, foreign = batch.drop_foreign_skins(cands, own_uvs, sibs, tw, th)
+        kept, foreign = batch.drop_foreign_skins(cands, batch.cube_uvs_of(d["elements"]), sibs, tw, th)
         if not foreign:
             return None
         new_index = {c["i"]: n for n, c in enumerate(kept)}
