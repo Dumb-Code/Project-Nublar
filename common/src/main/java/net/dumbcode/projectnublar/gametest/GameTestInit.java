@@ -626,6 +626,29 @@ public final class GameTestInit {
                 () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
         TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
                 () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
+        // Right-click draws with an empty syringe (F1.2).
+        TEST_FUNCTIONS.register("acowdrawgivesonesyringeofcowdna",
+                () -> SyringeGameTests::aCowDrawGivesOneSyringeOfCowDna);
+        TEST_FUNCTIONS.register("tendrawsintentickskillatenhpcow",
+                () -> SyringeGameTests::tenDrawsInTenTicksKillATenHpCow);
+        TEST_FUNCTIONS.register("adamageofzerohurtsnoanimal",
+                () -> SyringeGameTests::aDamageOfZeroHurtsNoAnimal);
+        TEST_FUNCTIONS.register("anallaydrawgivesnousabledna",
+                () -> SyringeGameTests::anAllayDrawGivesNoUsableDna);
+        TEST_FUNCTIONS.register("astrideratadpoleahappyghastandasulfurcubegivenousabledna",
+                () -> SyringeGameTests::aStriderATadpoleAHappyGhastAndASulfurCubeGiveNoUsableDna);
+        TEST_FUNCTIONS.register("atraderllamagivesllamadna",
+                () -> SyringeGameTests::aTraderLlamaGivesLlamaDna);
+        TEST_FUNCTIONS.register("twoparrotcoloursgivesyringesthatdonotstack",
+                () -> SyringeGameTests::twoParrotColoursGiveSyringesThatDoNotStack);
+        TEST_FUNCTIONS.register("acatdrawkeepsitsbreed",
+                () -> SyringeGameTests::aCatDrawKeepsItsBreed);
+        TEST_FUNCTIONS.register("aminecartanarmorstandandaplayergivenothing",
+                () -> SyringeGameTests::aMinecartAnArmorStandAndAPlayerGiveNothing);
+        TEST_FUNCTIONS.register("adinosaurgivesnothing",
+                () -> SyringeGameTests::aDinosaurGivesNothing);
+        TEST_FUNCTIONS.register("afullinventorydropsthefilledsyringe",
+                () -> SyringeGameTests::aFullInventoryDropsTheFilledSyringe);
     }
 
     private GameTestInit() {

@@ -606,7 +606,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // own environment (CONFIG_ENVIRONMENTS): it sets power.basic_buffer_fe to 0.
             machineTest("acreativegeneratornevertrips", 40),
             new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
-                    environment("azerogeneratorbufferstoresandoffersnothing"), true));
+                    environment("azerogeneratorbufferstoresandoffersnothing"), true),
+            // Right-click draws with an empty syringe (F1.2).
+            machineTest("acowdrawgivesonesyringeofcowdna", 40),
+            machineTest("tendrawsintentickskillatenhpcow", 40),
+            machineTest("adamageofzerohurtsnoanimal", 40),
+            machineTest("anallaydrawgivesnousabledna", 40),
+            machineTest("astrideratadpoleahappyghastandasulfurcubegivenousabledna", 40),
+            machineTest("atraderllamagivesllamadna", 40),
+            machineTest("twoparrotcoloursgivesyringesthatdonotstack", 40),
+            machineTest("acatdrawkeepsitsbreed", 40),
+            machineTest("aminecartanarmorstandandaplayergivenothing", 40),
+            machineTest("adinosaurgivesnothing", 40),
+            machineTest("afullinventorydropsthefilledsyringe", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

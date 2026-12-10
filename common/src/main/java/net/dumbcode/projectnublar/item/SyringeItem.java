@@ -1,57 +1,163 @@
 package net.dumbcode.projectnublar.item;
 
+import dev.architectury.event.EventResult;
+import dev.architectury.event.events.common.InteractionEvent;
+import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
-import net.dumbcode.projectnublar.api.util.NublarMath;
-import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
+import net.dumbcode.projectnublar.registry.TagInit;
+import net.dumbcode.projectnublar.syringe.rule.DrawKind;
+import net.dumbcode.projectnublar.syringe.rule.DrawYield;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import org.jetbrains.annotations.Nullable;
 
+/** Draws a sample from a living mob on the server. */
 public class SyringeItem extends DNADataItem {
-    public SyringeItem(Properties $$0) {
-        super($$0);
+    private static final SoundEvent DRAW_SOUND = SoundEvents.BOTTLE_FILL;
+    private static volatile @Nullable DrawRules drawRules;
+
+    /** Creates the syringe with its registered item properties. */
+    public SyringeItem(Properties properties) {
+        super(properties);
+    }
+
+    /**
+     * Supplies the live draw rules and registers the interaction callback on the first install.
+     *
+     * @param rules the donor lookup and damage setting supplied by the loader
+     * @throws NullPointerException if {@code rules} is null
+     */
+    public static synchronized void installDrawRules(DrawRules rules) {
+        Objects.requireNonNull(rules, "rules");
+        if (drawRules == null) {
+            InteractionEvent.INTERACT_ENTITY.register(SyringeItem::beforeEntityInteraction);
+        }
+        drawRules = rules;
+    }
+
+    /** The donor table and configured damage that the syringe reads for each draw. */
+    public interface DrawRules {
+        /**
+         * Looks up the sample species for a syringe draw.
+         *
+         * @param target the entity type clicked with the syringe
+         * @return the sample species, or null if the target has no donor row
+         */
+        @Nullable EntityType<?> donorFor(EntityType<?> target);
+
+        /** Returns the configured damage in hit points. */
+        double damage();
+    }
+
+    private static EventResult beforeEntityInteraction(Player player, Entity target,
+            InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (player.isSpectator() || !(held.getItem() instanceof SyringeItem syringe)
+                || hasSampleData(held) || !(target instanceof LivingEntity living)) {
+            return EventResult.pass();
+        }
+        if (living instanceof ArmorStand) {
+            // Vanilla would equip the empty syringe on the stand.
+            return EventResult.interruptTrue();
+        }
+        if (isVanillaMob(living)) {
+            syringe.interactLivingEntity(held, player, living, hand);
+            return EventResult.interruptTrue();
+        }
+        return EventResult.pass();
+    }
+
+    private static boolean isVanillaMob(LivingEntity target) {
+        return target instanceof Mob && target.isAlive()
+                && !EntityType.getKey(target.getType()).getNamespace().equals(Constants.MODID);
     }
 
     @Override
-    public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand hand) {
-        if (player.getItemInHand(hand).is(this) && !hasSampleData(player.getItemInHand(hand))) {
-            if (target.isAlive()) {
-                if(target.is(TagInit.EMBRYO_ENTITY) && target instanceof Animal mob && mob.isInLove()){
-                    ItemStack embryoStack = player.getItemInHand(hand).copyWithCount(1);
-                    embryoStack.set(DataComponentInit.EMBRYO.get(), true);
-                    player.getInventory().add(embryoStack);
-                } else {
-                    DNAData dnaData = new DNAData();
-                    dnaData.setSource(DnaSource.SYRINGE);
-                    dnaData.setEntityType(target.getType());
-                    dnaData.setDnaPercentage(NublarMath.round(RandomSource.create().nextDouble(), 2));
-                    if (target instanceof Parrot parrot) {
-                        dnaData.setVariant(parrot.getVariant().getSerializedName());
-                    }
-                    if (target instanceof Cat cat) {
-                        dnaData.setVariant(cat.getVariant().getRegisteredName());
-                    }
-                    dnaData.setEmbryo(false);
-                    ItemStack dnaSyringe = new ItemStack(this);
-                    dnaData.saveTo(dnaSyringe);
-                    player.getInventory().add(dnaSyringe);
-                    player.getItemInHand(hand).shrink(1);
-                }
-                return InteractionResult.CONSUME;
-            }
+    public InteractionResult interactLivingEntity(ItemStack stack, Player player,
+            LivingEntity target, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        boolean vanillaMob = isVanillaMob(target);
+        if (!held.is(this) || hasSampleData(held)
+                || !(target.level() instanceof ServerLevel level)) {
+            return vanillaMob ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
-        return InteractionResult.SUCCESS;
+        DrawRules rules = drawRules;
+        if (rules == null) {
+            throw new IllegalStateException(
+                    "Syringe draw rules were not installed at loader startup");
+        }
+        EntityType<?> type = target.getType();
+        boolean embryo = target instanceof Animal animal && animal.is(TagInit.EMBRYO_ENTITY)
+                && animal.isInLove();
+        EntityType<?> donor = rules.donorFor(type);
+        DrawKind kind = DrawKind.of(vanillaMob, embryo, donor != null);
+        if (kind == DrawKind.NONE) {
+            return InteractionResult.PASS;
+        }
+        if (kind == DrawKind.EMBRYO) {
+            ItemStack embryoStack = held.copyWithCount(1);
+            embryoStack.set(DataComponentInit.EMBRYO.get(), true);
+            player.getInventory().add(embryoStack);
+            return InteractionResult.CONSUME;
+        }
+        if (!hurtForDraw(level, player, target, (float) rules.damage())) {
+            return InteractionResult.CONSUME;
+        }
+
+        ItemStack filled = new ItemStack(this);
+        DNAData sample = new DNAData();
+        sample.setSource(DnaSource.SYRINGE);
+        if (kind == DrawKind.DNA) {
+            sample.setEntityType(donor);
+            sample.setDnaPercentage(DrawYield.fraction(level.getRandom().nextDouble()));
+            if (target instanceof Parrot parrot) {
+                sample.setVariant(parrot.getVariant().getSerializedName());
+            } else if (target instanceof Cat cat) {
+                sample.setVariant(cat.getVariant().getRegisteredName());
+            }
+        } else {
+            sample.setEntityType(type);
+            sample.setDnaPercentage(0.0);
+        }
+        sample.saveTo(filled);
+        player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, filled));
+        level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                DRAW_SOUND, target.getSoundSource());
+        return InteractionResult.CONSUME;
+    }
+
+    private static boolean hurtForDraw(ServerLevel level, Player player, LivingEntity target,
+            float damage) {
+        if (damage == 0) {
+            return true;
+        }
+        int previous = target.invulnerableTime;
+        target.invulnerableTime = 0;
+        if (target.hurtServer(level, target.damageSources().playerAttack(player), damage)) {
+            return true;
+        }
+        // An immune target keeps its protection and the syringe stays empty.
+        target.invulnerableTime = previous;
+        return false;
     }
 
     @Override
