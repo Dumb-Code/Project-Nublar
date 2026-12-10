@@ -25,8 +25,6 @@ import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.narration.NarratedElementType;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -386,17 +384,16 @@ public final class ProcessorScreen extends MachineScreen<ProcessorMenu> {
         }
     }
 
+    /** Returns the chip's text, and the event message while one shows. */
     @Override
-    protected void updateNarrationState(NarrationElementOutput output) {
-        super.updateNarrationState(output);
-        if (this.shownKind != null) {
-            Component event = this.message.text();
-            output.add(
-                    NarratedElementType.HINT,
-                    event != null && this.message.isShowing(frameSeconds())
-                            ? CommonComponents.joinForNarration(this.chip.text(), event)
-                            : this.chip.text());
+    protected @Nullable Component stateNarration() {
+        if (this.shownKind == null) {
+            return null;
         }
+        Component event = this.message.text();
+        return event != null && this.message.isShowing(frameSeconds())
+                ? CommonComponents.joinForNarration(this.chip.text(), event)
+                : this.chip.text();
     }
 
     @Override

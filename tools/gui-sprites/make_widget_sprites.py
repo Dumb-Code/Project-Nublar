@@ -350,7 +350,7 @@ def make_sheet(sprites, assets_repo, out_path):
         sheet.alpha_composite(image, (rx, ref_y + label_h))
         rx += image.width + pad
     draw.text((pad, scene_y), "In context, 4x: real use sizes on sequencer.png (buttons 60x20, sliders 120x20, "
-              "text boxes, dropdown boxes, scroll bars, warning tab, slot dialog)",
+              "text boxes, dropdown boxes, scroll bars, slot dialog)",
               fill=(230, 230, 230, 255), font=font)
     sheet.alpha_composite(big_scene, (pad, scene_y + label_h))
     grey_y = scene_y + label_h + big_scene.height + pad

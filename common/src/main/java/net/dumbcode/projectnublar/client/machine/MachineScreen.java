@@ -25,6 +25,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
@@ -360,28 +361,49 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
     }
 
     /**
-     * Adds the top issue's words to the screen's narration as a hint, so a fault reaches the
-     * narration on every page of the screen (D354, D531). A subclass that adds its own hint after
-     * {@code super}, such as the text of its status chip, replaces this one: the narration keeps
-     * one hint per level.
+     * Adds one hint to the screen's narration: the top issue's words and the screen's own state
+     * text ({@link #stateNarration}), so a fault reaches the narration on every page of the screen
+     * (D354, D531). It calls {@link #stateNarration}.
      */
     @Override
-    protected void updateNarrationState(NarrationElementOutput output) {
+    protected final void updateNarrationState(NarrationElementOutput output) {
         super.updateNarrationState(output);
-        narrateFault(output, this.menu.data(MachineMenu.DATA_ISSUES));
+        Component hint = withFault(this.menu.data(MachineMenu.DATA_ISSUES), stateNarration());
+        if (hint != null) {
+            output.add(NarratedElementType.HINT, hint);
+        }
     }
 
     /**
-     * Adds the words of the mask's top issue to the narration as a hint. Adds nothing when the
-     * mask sets no issue.
-     *
-     * @param output    the screen's narration
-     * @param issueMask the machine's issue mask, one bit per {@link MachineIssue}
+     * Returns the screen's own state text for the narration, such as its status chip's text, or
+     * null for none, which is what this method returns. The base adds the top issue's words when
+     * this text does not name them.
      */
-    static void narrateFault(NarrationElementOutput output, int issueMask) {
+    protected @Nullable Component stateNarration() {
+        return null;
+    }
+
+    /**
+     * Returns the narration hint of a screen: the top issue's words, then the state text; only the
+     * state text when it names the issue already, as a fault chip does; only the issue's words
+     * when the state text is empty.
+     *
+     * @param issueMask the machine's issue mask, one bit per {@link MachineIssue}
+     * @param state     the screen's own state text, or null for none
+     * @return the hint, or null when there is neither an issue nor a state text
+     */
+    static @Nullable Component withFault(int issueMask, @Nullable Component state) {
         MachineIssue top = MachineIssue.top(issueMask);
-        if (top != null) {
-            output.add(NarratedElementType.HINT, Component.translatable(top.translationKey()));
+        boolean noState = state == null || state.getString().isEmpty();
+        if (top == null) {
+            return noState ? null : state;
         }
+        Component fault = Component.translatable(top.translationKey());
+        if (noState) {
+            return fault;
+        }
+        return state.getString().contains(fault.getString())
+                ? state
+                : CommonComponents.joinForNarration(fault, state);
     }
 }

@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -144,12 +145,17 @@ public final class ProcessorGameTests {
                             expectedSpecies,
                             "hidden species for this origin");
                     helper.assertTrue(sample.getVariant() == null, "amber has no variant");
+                    // The raw yield lies above 0 and up to the maximum. The tube holds it rounded
+                    // (processor.rounding), so the bounds are rounded the same way.
+                    DnaRounding rounding = NublarConfig.processorRounding();
+                    double min = rounding.apply(0);
                     double max =
-                            NublarConfig.amberMaxYieldPercent()
-                                    / 100
-                                    * (1 + NublarConfig.processorFilterBoost(1));
+                            rounding.apply(
+                                    NublarConfig.amberMaxYieldPercent()
+                                            / 100
+                                            * (1 + NublarConfig.processorFilterBoost(1)));
                     helper.assertTrue(
-                            sample.getDnaPercentage() > 0 && sample.getDnaPercentage() <= max,
+                            sample.getDnaPercentage() >= min && sample.getDnaPercentage() <= max,
                             "yield with a fresh iron filter");
                 });
     }

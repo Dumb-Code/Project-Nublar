@@ -823,24 +823,21 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     }
 
     /**
-     * Adds the shown page's state, such as the status chip's text, and the open pop-up's title to
-     * the narration of the screen.
+     * Returns the open pop-up's title and the shown page's state, such as the status chip's text,
+     * for the narration of the screen.
      */
     @Override
-    protected void updateNarrationState(NarrationElementOutput output) {
-        super.updateNarrationState(output);
+    protected @Nullable Component stateNarration() {
         Component state = this.pages.get(this.currentTab).narration();
         boolean hasState = !state.getString().isEmpty();
         boolean hasTitle = this.popup.isOpen() && !this.popup.title().getString().isEmpty();
         if (hasTitle && hasState) {
-            output.add(
-                    NarratedElementType.HINT,
-                    CommonComponents.joinForNarration(this.popup.title(), state));
-        } else if (hasTitle) {
-            output.add(NarratedElementType.HINT, this.popup.title());
-        } else if (hasState) {
-            output.add(NarratedElementType.HINT, state);
+            return CommonComponents.joinForNarration(this.popup.title(), state);
         }
+        if (hasTitle) {
+            return this.popup.title();
+        }
+        return hasState ? state : null;
     }
 
     private void toggleSlotExclusive(Slot toggled, Slot... others) {
