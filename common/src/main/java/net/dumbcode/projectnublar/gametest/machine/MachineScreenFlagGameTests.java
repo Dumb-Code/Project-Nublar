@@ -64,7 +64,7 @@ public final class MachineScreenFlagGameTests {
     /** The ticks that an open screen is watched for syncs. */
     private static final int OPEN_WATCH_TICKS = 20;
 
-    /** The ticks of a full door swing (backlog "Animation": 10 ticks, linear). */
+    /** The ticks of a full door swing (backlog "Animation": 10 ticks, eased). */
     private static final int SWING_TICKS = 10;
 
     private MachineScreenFlagGameTests() {
