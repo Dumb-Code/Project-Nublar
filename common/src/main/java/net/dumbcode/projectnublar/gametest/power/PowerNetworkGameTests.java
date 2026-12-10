@@ -342,30 +342,30 @@ public final class PowerNetworkGameTests {
     }
 
     /**
-     * The arm of a conduit runs on into a Basic Generator beside it (D555): only the side toward
-     * the Basic Generator gets its generator property, not the sides toward a Creative Generator or
-     * another conduit, and a Basic Generator above gets none (only the four sides have one). When
-     * the Basic Generator goes, the property goes with the arm.
+     * The arm of a conduit runs on into a Basic Generator next to it (D555): only the sides toward
+     * a Basic Generator (west and below here) get their generator property, not the sides toward a
+     * Creative Generator (east and above) or another conduit (north). When the Basic Generator
+     * goes, the property goes with the arm.
      */
     public static void aConduitArmRunsIntoABasicGeneratorOnly(GameTestHelper helper) {
-        BlockPos conduit = new BlockPos(3, FLOOR_Y, 3);
+        BlockPos conduit = new BlockPos(3, FLOOR_Y + 1, 3);
         helper.setBlock(conduit, BlockInit.POWER_CONDUIT.get());
         helper.setBlock(conduit.west(), BlockInit.BASIC_GENERATOR.get());
+        helper.setBlock(conduit.below(), BlockInit.BASIC_GENERATOR.get());
         helper.setBlock(conduit.east(), BlockInit.CREATIVE_GENERATOR.get());
+        helper.setBlock(conduit.above(), BlockInit.CREATIVE_GENERATOR.get());
         helper.setBlock(conduit.north(), BlockInit.POWER_CONDUIT.get());
-        helper.setBlock(conduit.above(), BlockInit.BASIC_GENERATOR.get());
 
         BlockState state = helper.getBlockState(conduit);
-        for (Direction side :
-                List.of(Direction.WEST, Direction.EAST, Direction.NORTH, Direction.UP)) {
-            helper.assertTrue(
+        List<Direction> basic = List.of(Direction.WEST, Direction.DOWN);
+        for (Direction side : Direction.values()) {
+            helper.assertValueEqual(
                     state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side)),
-                    "no arm toward " + side);
-        }
-        for (Direction side : Direction.Plane.HORIZONTAL) {
+                    side != Direction.SOUTH,
+                    "arm toward " + side);
             helper.assertValueEqual(
                     state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side)),
-                    side == Direction.WEST,
+                    basic.contains(side),
                     "generator property toward " + side);
         }
 

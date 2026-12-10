@@ -104,6 +104,17 @@ public class ModModelProvider extends ModelProvider {
      * longer arm stays inside the generator's model. {@code ConduitFilesTest} checks both.
      */
     private static final float GENERATOR_REACH = 3.5F;
+    /**
+     * How far an upward arm runs on into the block of a Basic Generator above it, in pixels: to
+     * the bottom of the generator's base, 0.5 px above its block's floor.
+     */
+    private static final float GENERATOR_REACH_UP = 0.5F;
+    /**
+     * How far a downward arm runs on into the block of a Basic Generator below it, in pixels: to
+     * the top of the generator's base, 9.5 px above its block's floor. The generator's handle
+     * crosses the arm on the way.
+     */
+    private static final float GENERATOR_REACH_DOWN = 6.5F;
     /** The size of a block in model pixels. */
     private static final float BLOCK_PIXELS = 16.0F;
 
@@ -478,7 +489,8 @@ public class ModModelProvider extends ModelProvider {
      * does. The item is the core with a north and a south arm, so it reads as a cable.
      *
      * <p>Toward a Basic Generator an extension, turned like the arm, runs the arm on past the
-     * block face by {@link #GENERATOR_REACH}, so it meets the generator (D555).
+     * block face until it meets the generator (D555): {@link #GENERATOR_REACH} on the four sides,
+     * {@link #GENERATOR_REACH_UP} up and {@link #GENERATOR_REACH_DOWN} down.
      */
     private static void powerConduit(
             BlockModelGenerators blockModels, ItemModelGenerators itemModels) {
@@ -492,8 +504,15 @@ public class ModModelProvider extends ModelProvider {
         blockModels.modelOutput.accept(core, conduitModel(null,
                 List.of(conduitCube(CONDUIT_LOW, CONDUIT_HIGH, EnumSet.noneOf(Direction.class)))));
         blockModels.modelOutput.accept(arm, conduitModel(null, List.of(northArm)));
+        Identifier extensionUp = ModelLocationUtils.getModelLocation(block, "_arm_extension_up");
+        Identifier extensionDown =
+                ModelLocationUtils.getModelLocation(block, "_arm_extension_down");
         blockModels.modelOutput.accept(extension, conduitModel(null,
                 List.of(conduitCube(-GENERATOR_REACH, 0.0F, EnumSet.of(Direction.SOUTH)))));
+        blockModels.modelOutput.accept(extensionUp, conduitModel(null,
+                List.of(conduitCube(-GENERATOR_REACH_UP, 0.0F, EnumSet.of(Direction.SOUTH)))));
+        blockModels.modelOutput.accept(extensionDown, conduitModel(null,
+                List.of(conduitCube(-GENERATOR_REACH_DOWN, 0.0F, EnumSet.of(Direction.SOUTH)))));
 
         MultiVariant arms = BlockModelGenerators.plainVariant(arm);
         MultiVariant lockedArms = arms.with(BlockModelGenerators.UV_LOCK);
@@ -518,7 +537,15 @@ public class ModModelProvider extends ModelProvider {
                 .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_SOUTH, true),
                         lockedExtensions.with(BlockModelGenerators.Y_ROT_180))
                 .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_WEST, true),
-                        lockedExtensions.with(BlockModelGenerators.Y_ROT_270)));
+                        lockedExtensions.with(BlockModelGenerators.Y_ROT_270))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_UP, true),
+                        BlockModelGenerators.plainVariant(extensionUp)
+                                .with(BlockModelGenerators.UV_LOCK)
+                                .with(BlockModelGenerators.X_ROT_270))
+                .with(new ConditionBuilder().term(ConduitBlock.GENERATOR_DOWN, true),
+                        BlockModelGenerators.plainVariant(extensionDown)
+                                .with(BlockModelGenerators.UV_LOCK)
+                                .with(BlockModelGenerators.X_ROT_90)));
 
         Item item = block.asItem();
         Identifier itemModel = ModelLocationUtils.getModelLocation(item);

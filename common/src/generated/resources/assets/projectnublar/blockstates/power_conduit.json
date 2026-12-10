@@ -100,6 +100,26 @@
       "when": {
         "generator_west": "true"
       }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension_up",
+        "uvlock": true,
+        "x": 270
+      },
+      "when": {
+        "generator_up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension_down",
+        "uvlock": true,
+        "x": 90
+      },
+      "when": {
+        "generator_down": "true"
+      }
     }
   ]
 }

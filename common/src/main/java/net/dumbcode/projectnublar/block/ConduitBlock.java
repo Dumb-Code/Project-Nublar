@@ -31,10 +31,10 @@ import org.jetbrains.annotations.Nullable;
  * PowerHooks#connects} names (another conduit, a generator, a machine cell or another energy block
  * of the mod). The network itself follows the blocks in the world, not the arms.
  *
- * <p>The Basic Generator's model ends inside its block, so on each horizontal side one more
- * property, {@link #GENERATOR_BY_DIRECTION}, marks an arm toward a Basic Generator. The model then
- * runs that arm on into the generator's block until it meets the generator (D555); the block's
- * shape stays inside its own block.
+ * <p>The Basic Generator's model ends inside its block, so on each side one more property, {@link
+ * #GENERATOR_BY_DIRECTION}, marks an arm toward a Basic Generator. The model then runs that arm on
+ * into the generator's block until it meets the generator (D555); the block's shape stays inside
+ * its own block.
  *
  * <p>It has no ticker and no storage, and it offers nothing to a loader's energy lookup. Its block
  * entity ({@link ConduitBlockEntity}) only tells the power networks when it loads or leaves. When
@@ -61,17 +61,22 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
     /** True while the west arm points at a Basic Generator. */
     public static final BooleanProperty GENERATOR_WEST = BooleanProperty.create("generator_west");
 
-    /**
-     * The generator property of each horizontal side. Up and down have none: the arm reaches into a
-     * Basic Generator only from its four sides (D555).
-     */
+    /** True while the upward arm points at a Basic Generator. */
+    public static final BooleanProperty GENERATOR_UP = BooleanProperty.create("generator_up");
+
+    /** True while the downward arm points at a Basic Generator. */
+    public static final BooleanProperty GENERATOR_DOWN = BooleanProperty.create("generator_down");
+
+    /** The generator property of each side. */
     public static final Map<Direction, BooleanProperty> GENERATOR_BY_DIRECTION =
             Maps.immutableEnumMap(
                     Map.of(
                             Direction.NORTH, GENERATOR_NORTH,
                             Direction.EAST, GENERATOR_EAST,
                             Direction.SOUTH, GENERATOR_SOUTH,
-                            Direction.WEST, GENERATOR_WEST));
+                            Direction.WEST, GENERATOR_WEST,
+                            Direction.UP, GENERATOR_UP,
+                            Direction.DOWN, GENERATOR_DOWN));
 
     private static final MapCodec<ConduitBlock> CODEC = simpleCodec(ConduitBlock::new);
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -95,7 +100,9 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
                         .setValue(GENERATOR_NORTH, false)
                         .setValue(GENERATOR_EAST, false)
                         .setValue(GENERATOR_SOUTH, false)
-                        .setValue(GENERATOR_WEST, false));
+                        .setValue(GENERATOR_WEST, false)
+                        .setValue(GENERATOR_UP, false)
+                        .setValue(GENERATOR_DOWN, false));
     }
 
     @Override
@@ -106,7 +113,13 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN);
-        builder.add(GENERATOR_NORTH, GENERATOR_EAST, GENERATOR_SOUTH, GENERATOR_WEST);
+        builder.add(
+                GENERATOR_NORTH,
+                GENERATOR_EAST,
+                GENERATOR_SOUTH,
+                GENERATOR_WEST,
+                GENERATOR_UP,
+                GENERATOR_DOWN);
     }
 
     /**
@@ -157,8 +170,7 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
 
     /**
      * Returns the state with the arm toward {@code side} set for this neighbour: an arm when the
-     * neighbour connects, and on a horizontal side the generator property when it is a Basic
-     * Generator.
+     * neighbour connects, and the generator property when it is a Basic Generator.
      */
     private static BlockState withArm(
             BlockState state,
@@ -167,12 +179,10 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
             BlockPos neighbour,
             BlockState neighbourState) {
         boolean connected = PowerHooks.connects(level, neighbour, neighbourState);
-        BlockState updated = state.setValue(PROPERTY_BY_DIRECTION.get(side), connected);
-        BooleanProperty generator = GENERATOR_BY_DIRECTION.get(side);
-        if (generator == null) {
-            return updated;
-        }
-        return updated.setValue(generator, connected && isBasicGenerator(neighbourState));
+        return state.setValue(PROPERTY_BY_DIRECTION.get(side), connected)
+                .setValue(
+                        GENERATOR_BY_DIRECTION.get(side),
+                        connected && isBasicGenerator(neighbourState));
     }
 
     private static boolean isBasicGenerator(BlockState state) {

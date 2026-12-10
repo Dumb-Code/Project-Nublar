@@ -30,6 +30,11 @@ final class ConduitFilesTest {
     private static final String CORE = "projectnublar:block/power_conduit_core";
     private static final String ARM = "projectnublar:block/power_conduit_arm";
     private static final String EXTENSION = "projectnublar:block/power_conduit_arm_extension";
+    private static final String EXTENSION_FILE = "models/block/power_conduit_arm_extension.json";
+    private static final String EXTENSION_UP_FILE =
+            "models/block/power_conduit_arm_extension_up.json";
+    private static final String EXTENSION_DOWN_FILE =
+            "models/block/power_conduit_arm_extension_down.json";
     private static final String ITEM_MODEL = "projectnublar:item/power_conduit";
     private static final String COPPER = "minecraft:block/copper_block";
     private static final List<String> SIDES =
@@ -56,7 +61,7 @@ final class ConduitFilesTest {
     @Test
     void blockStateHasTheCoreAndOneArmPerConnection() throws IOException {
         JsonArray parts = read("blockstates/power_conduit.json").getAsJsonArray("multipart");
-        assertEquals(1 + SIDES.size() + HORIZONTAL_SIDES.size(), parts.size());
+        assertEquals(1 + 2 * SIDES.size(), parts.size());
 
         Map<String, Integer> armsBySide = new HashMap<>();
         Map<String, Integer> extensionsBySide = new HashMap<>();
@@ -74,8 +79,14 @@ final class ConduitFilesTest {
             String property = when.keySet().iterator().next();
             assertEquals("true", when.get(property).getAsString(), property);
             if (property.startsWith(GENERATOR_PREFIX)) {
-                assertEquals(EXTENSION, model, property);
                 String side = property.substring(GENERATOR_PREFIX.length());
+                String expected =
+                        switch (side) {
+                            case "up" -> EXTENSION + "_up";
+                            case "down" -> EXTENSION + "_down";
+                            default -> EXTENSION;
+                        };
+                assertEquals(expected, model, property);
                 assertArmTurn(side, part.getAsJsonObject("apply"));
                 extensionsBySide.merge(side, 1, Integer::sum);
                 continue;
@@ -88,10 +99,10 @@ final class ConduitFilesTest {
         for (String side : SIDES) {
             assertEquals(1, armsBySide.getOrDefault(side, 0), side);
         }
-        for (String side : HORIZONTAL_SIDES) {
+        for (String side : SIDES) {
             assertEquals(1, extensionsBySide.getOrDefault(side, 0), side);
         }
-        assertEquals(HORIZONTAL_SIDES.size(), extensionsBySide.size(), extensionsBySide.toString());
+        assertEquals(SIDES.size(), extensionsBySide.size(), extensionsBySide.toString());
     }
 
     /**
@@ -189,24 +200,12 @@ final class ConduitFilesTest {
      */
     @Test
     void armTowardABasicGeneratorReachesItsFaceOnEachOfItsFourSides() throws IOException {
-        JsonArray cubes =
-                read("models/block/power_conduit_arm_extension.json").getAsJsonArray("elements");
-        assertEquals(1, cubes.size());
-        JsonObject cube = cubes.get(0).getAsJsonObject();
-        double[] from = vector(cube, "from");
-        double[] to = vector(cube, "to");
-        for (int axis = 0; axis < 2; axis++) {
-            assertEquals(LOW_EDGE, from[axis], EPSILON, cube.toString());
-            assertEquals(HIGH_EDGE, to[axis], EPSILON, cube.toString());
-        }
-        assertEquals(0.0, to[2], EPSILON, "the extension starts where the arm ends");
-        double reach = -from[2];
-        assertTrue(reach > 0.0, cube.toString());
-
+        double reach = extensionReach(EXTENSION_FILE);
         List<GeneratorCube> generator = generatorCubes();
+        double centre = BLOCK_SIZE / 2.0;
         double deepestFace = 0.0;
         for (String side : HORIZONTAL_SIDES) {
-            double face = faceDepth(generator, side);
+            double face = firstHit(generator, side, centre, centre);
             assertTrue(face <= reach + EPSILON, side + ": gap of " + (face - reach) + " px");
             assertHiddenPastTheFace(generator, side, face, reach);
             deepestFace = Math.max(deepestFace, face);
@@ -215,17 +214,65 @@ final class ConduitFilesTest {
     }
 
     /**
-     * Depth in pixels, from the block face on this side of the unturned Basic Generator, at which
-     * the conduit's centre line first meets one of the generator's cubes.
+     * Checks D555 above and below the Basic Generator: the arm toward a generator above runs up to
+     * the bottom of its model, and the arm toward a generator below runs down to the top of its
+     * body. Under every point of the arm's end the generator's model starts within the reach, so no
+     * gap shows, and the arm runs no further than the deepest of those points. Parts of the
+     * generator that start nearer (its handle) cross the arm.
      */
-    private static double faceDepth(List<GeneratorCube> generator, String side) {
-        double centre = BLOCK_SIZE / 2.0;
+    @Test
+    void armTowardABasicGeneratorAboveOrBelowMeetsItWithNoGap() throws IOException {
+        List<GeneratorCube> generator = generatorCubes();
+        // The up arm enters a generator above through the generator's bottom face; the down arm
+        // enters a generator below through its top face.
+        assertMeetsUnderTheWholeEnd(generator, "down", extensionReach(EXTENSION_UP_FILE));
+        assertMeetsUnderTheWholeEnd(generator, "up", extensionReach(EXTENSION_DOWN_FILE));
+    }
+
+    private static void assertMeetsUnderTheWholeEnd(
+            List<GeneratorCube> generator, String face, double reach) {
+        double deepest = 0.0;
+        for (double across : samples(LOW_EDGE, HIGH_EDGE)) {
+            for (double along : samples(LOW_EDGE, HIGH_EDGE)) {
+                deepest = Math.max(deepest, firstHit(generator, face, across, along));
+            }
+        }
+        assertEquals(deepest, reach, SAMPLE_STEP, "through the generator's " + face + " face");
+    }
+
+    /**
+     * Returns how far the extension in this model file runs past the block face, after it checks
+     * that it is one 4 px cube that starts at the arm's end.
+     */
+    private static double extensionReach(String file) throws IOException {
+        JsonArray cubes = read(file).getAsJsonArray("elements");
+        assertEquals(1, cubes.size(), file);
+        JsonObject cube = cubes.get(0).getAsJsonObject();
+        double[] from = vector(cube, "from");
+        double[] to = vector(cube, "to");
+        for (int axis = 0; axis < 2; axis++) {
+            assertEquals(LOW_EDGE, from[axis], EPSILON, cube.toString());
+            assertEquals(HIGH_EDGE, to[axis], EPSILON, cube.toString());
+        }
+        assertEquals(0.0, to[2], EPSILON, file + ": the extension starts where the arm ends");
+        assertTrue(from[2] < 0.0, cube.toString());
+        return -from[2];
+    }
+
+    /**
+     * Depth in pixels, from the block face on this side of the unturned Basic Generator, at which
+     * the line into the block at {@code across} and {@code along} first meets one of the
+     * generator's cubes.
+     */
+    private static double firstHit(
+            List<GeneratorCube> generator, String side, double across, double along) {
         for (double depth = 0.0; depth <= BLOCK_SIZE; depth += SAMPLE_STEP) {
-            if (insideAny(generator, pointFromSide(side, depth, centre, centre))) {
+            if (insideAny(generator, pointFromSide(side, depth, across, along))) {
                 return depth;
             }
         }
-        throw new AssertionError("the conduit's centre line never meets the generator: " + side);
+        throw new AssertionError(
+                "the line at " + across + ", " + along + " never meets the generator: " + side);
     }
 
     /** Checks that every point of the arm between the face and the arm's end is in a cube. */
@@ -258,14 +305,17 @@ final class ConduitFilesTest {
 
     /**
      * A point in the unturned generator's model, {@code depth} px into the block from the face on
-     * this side, at {@code across} along that face and at {@code height}.
+     * this side, at {@code across} and {@code along} on that face: on the four sides {@code along}
+     * is the height; on the top and bottom {@code across} is x and {@code along} is z.
      */
-    private static double[] pointFromSide(String side, double depth, double across, double height) {
+    private static double[] pointFromSide(String side, double depth, double across, double along) {
         return switch (side) {
-            case "north" -> new double[] {across, height, depth};
-            case "south" -> new double[] {across, height, BLOCK_SIZE - depth};
-            case "west" -> new double[] {depth, height, across};
-            case "east" -> new double[] {BLOCK_SIZE - depth, height, across};
+            case "north" -> new double[] {across, along, depth};
+            case "south" -> new double[] {across, along, BLOCK_SIZE - depth};
+            case "west" -> new double[] {depth, along, across};
+            case "east" -> new double[] {BLOCK_SIZE - depth, along, across};
+            case "up" -> new double[] {across, BLOCK_SIZE - depth, along};
+            case "down" -> new double[] {across, depth, along};
             default -> throw new AssertionError("not a side of the generator: " + side);
         };
     }
@@ -388,7 +438,9 @@ final class ConduitFilesTest {
 
     private static List<JsonObject> models() throws IOException {
         List<JsonObject> models = new ArrayList<>(modelsInsideTheBlock());
-        models.add(read("models/block/power_conduit_arm_extension.json"));
+        models.add(read(EXTENSION_FILE));
+        models.add(read(EXTENSION_UP_FILE));
+        models.add(read(EXTENSION_DOWN_FILE));
         return models;
     }
 
