@@ -62,6 +62,44 @@
       "when": {
         "down": "true"
       }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension"
+      },
+      "when": {
+        "generator_north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension",
+        "uvlock": true,
+        "y": 90
+      },
+      "when": {
+        "generator_east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension",
+        "uvlock": true,
+        "y": 180
+      },
+      "when": {
+        "generator_south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "projectnublar:block/power_conduit_arm_extension",
+        "uvlock": true,
+        "y": 270
+      },
+      "when": {
+        "generator_west": "true"
+      }
     }
   ]
 }

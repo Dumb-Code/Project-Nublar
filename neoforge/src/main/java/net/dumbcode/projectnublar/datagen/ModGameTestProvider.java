@@ -500,6 +500,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("sixtyidleconduitsrunnotick", HerdGameTests.ARENA, 140,
                     environment("sixtyidleconduitsrunnotick"), true),
             machineTest("amachineorageneratornexttoaconduitisonitsnetwork", 20),
+            machineTest("aconduitarmrunsintoabasicgeneratoronly", 20),
             machineTest("abrokenmemberleavesitsnetwork", 100),
             machineTest("anetworkneverloadsachunk", 300),
             // The 5-second rule (F1.11), registered by GameTestInit.
