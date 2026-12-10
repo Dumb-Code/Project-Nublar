@@ -17,7 +17,13 @@ import org.junit.jupiter.api.Test;
 
 class ProcessorLookFilesTest {
     private static final int SIZE = 128;
-    private static final double BODY_FACTOR = 0.45;
+
+    /**
+     * A housing pixel of the dark texture, times its lit colour (D540): 30 % of the step to the old
+     * 0.45, so 1 - 0.3 * 0.55.
+     */
+    private static final double BODY_FACTOR = 0.835;
+
     private static final float LIGHT_OFF_FACTOR = 0.25F;
     private static final float MIN_SATURATION = 0.5F;
     private static final float MIN_VALUE = 0.3F;

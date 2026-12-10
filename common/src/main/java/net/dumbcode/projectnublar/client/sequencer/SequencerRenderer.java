@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
  * idle block model does ({@code models/block/sequencer_idle.json}). The glow is steady (lead
  * decision L4), so it keeps the framework's default brightness.
  *
- * <p>A dyed Sequencer shows its colour on every black part of the texture: the framework's tint
+ * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
  * SequencerDyeTint#tint}, darker with the dark texture; a Sequencer with no colour draws no tint
  * pass. The idle block models show the same colour through the master block's tint.
@@ -48,7 +48,7 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
                     Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dark.png"),
                     Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_glow.png"));
 
-    /** The dye mask: the black parts of the texture as light greys, every other pixel clear. */
+    /** The dye mask: the blue paint of the texture as light greys, every other pixel clear. */
     public static final Identifier DYE_MASK =
             Constants.modLoc("textures/block/" + SequencerMachine.NAME + "_dye_mask.png");
 

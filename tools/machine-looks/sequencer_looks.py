@@ -1,4 +1,4 @@
-"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, F1.4 lead decision L5).
+"""Make the Sequencer's glow mask, dark texture and dye mask (D474, D483, D539, D540).
 
 Usage, from the repository root:
     python tools/machine-looks/sequencer_looks.py
@@ -10,9 +10,9 @@ Inputs:
 Outputs, next to the texture:
     sequencer_glow.png      the powered look: the map's pixels in their real colour, all else
                             transparent
-    sequencer_dark.png      the no-power look: the texture darker, the map's pixels off
-    sequencer_dye_mask.png  the parts that take a dye: each black pixel of the texture as a light
-                            grey that keeps its shading, all else transparent
+    sequencer_dark.png      the no-power look: the housing a little darker, the map's pixels off
+    sequencer_dye_mask.png  the parts that take a dye: each pixel of the blue paint as a light grey
+                            that keeps its shading, all else transparent
 
 The map is 128 x 128. An opaque pixel is a light: the monitor face, the control marks on the
 computer, the rack indicators, the four indicator cubes, the cyan strip lamp and the tube liquid
@@ -20,16 +20,23 @@ computer, the rack indicators, the four indicator cubes, the cyan strip lamp and
 (0, 255, 255) marks the monitor glass. Painted trim, the PN lettering, the blue casing stripe and
 the yellow labels are not in the map (style guide 12).
 
-Every colour of the dark texture is a colour of the texture itself, so no new colour family comes
-in, and nothing is redrawn. The two factors below are guesses until the lead checks them in game.
+The full no-power step of a housing pixel goes to a darker colour of the texture itself (BODY).
+The dark texture takes only NO_POWER_STEP of that step (D540: the darkening falls by 70 %), so the
+housing keeps about 93 % of its brightness. Lamps and screens take their full unlit colour, as
+before. Nothing is redrawn.
 
-The dye mask takes every opaque pixel that is black: its brightest channel is at most BLACK_LIMIT
-(a guess until the lead's check in game), and it is not a light of the map, because a lamp or a
-screen is not paint. The game multiplies the mask by the dye colour, as a sheep's white wool, so
-the mask is light: the brightest black pixel becomes white, and each other black pixel is as much
-darker as it is in the texture. So the dyed part keeps the shading steps of the artist's black
-parts, and its range (about 190 to 255) is the range of vanilla's sheep wool (212 to 255).
+The dye mask takes the artist's blue paint (D539): every opaque pixel whose hue is in PAINT_HUE and
+whose saturation is at least PAINT_MIN_SATURATION, less the lights of the map (a lamp or a screen
+is not paint) and less the "PN" logo (LOGO). The paint blues of the texture have a saturation of
+0.73 to 0.79, and every grey, vent, frame and screen frame is at most 0.33, so the limit sits in
+the gap between them. The hazard stripes are yellow and black, so no hue limit takes them. The
+game multiplies the mask by the dye colour, as a sheep's white wool, so the mask is light: the
+brightest paint pixel becomes white, and each other paint pixel is as much darker as it is in the
+texture. So the dyed part keeps the shading steps of the artist's paint, and its range (about 209
+to 255) is near the range of vanilla's sheep wool (212 to 255).
 """
+
+from colorsys import rgb_to_hsv
 
 from pathlib import Path
 
@@ -40,10 +47,16 @@ ROOT = Path(__file__).resolve().parents[2]
 BLOCK = ROOT / "common/src/main/resources/assets/projectnublar/textures/block"
 MAP = Path(__file__).resolve().parent / "sequencer_lit_map.png"
 
-BODY = 0.78     # guess: the housing with no power, times its source colour
+BODY = 0.78     # the full no-power step: the housing times its source colour, before D540
+NO_POWER_STEP = 0.3  # D540: the housing takes 30 % of the full step to its dark colour
 LAMP_OFF = 0.28  # guess: an unlit lamp, times the brightest channel of its lit colour
-BLACK_LIMIT = 100  # guess: a pixel is black when its brightest channel is at most this
 SCREEN = (0, 255, 255)
+
+# The blue paint (D539). Guess G7 of the F1.4b plan, set from the texture's palette.
+PAINT_HUE = (190, 230)       # degrees: the paint blues are 199 to 215
+PAINT_MIN_SATURATION = 0.5   # the paint blues are 0.73 to 0.79; greys and frames at most 0.33
+# Inclusive texture coordinates (left, top, right, bottom) of the "PN" logo, in the paint's blue.
+LOGO = (23, 29, 38, 38)
 
 # The two darkest casing blues snap to one swatch at BODY. The darker one takes the dark slate
 # between the rack indicators, so the casing inset keeps its edge (trial job B).
@@ -122,6 +135,13 @@ def make(texture, lit_map):
         raise SystemExit("the casing blue moved; check DEEP_BLUE_AT")
     dest[np.all(rgb == deep_blue, axis=2) & ~lights] = rgb[INSET_SLATE_AT[1], INSET_SLATE_AT[0]]
 
+    # D540: the housing goes only NO_POWER_STEP of the way to its full dark colour. Halves round
+    # up, as Java's Math.round does, so the unit test can check each pixel.
+    housing_area = opaque & ~lights
+    full = dest[housing_area].astype(float)
+    dest[housing_area] = np.floor(rgb[housing_area] + NO_POWER_STEP * (full - rgb[housing_area])
+                                  + 0.5).astype(np.uint8)
+
     # An off screen is one even dark glass: its graphic goes away, so the change is more than
     # a colour (D354). The glass is darker than the darkest pixel of the lit screen.
     if screen.any():
@@ -133,23 +153,36 @@ def make(texture, lit_map):
     return glow, dark
 
 
-def dye_mask(texture, lit_map):
-    """The dye mask: each black pixel that is not a light as a grey, all else transparent.
+def is_paint(colour):
+    """True when the colour is the blue paint: hue in PAINT_HUE, saturation at least the limit."""
+    hue, saturation, _ = rgb_to_hsv(*(channel / 255 for channel in colour))
+    return saturation >= PAINT_MIN_SATURATION and PAINT_HUE[0] <= hue * 360 <= PAINT_HUE[1]
 
-    The grey is 255 less the pixel's brightness gap to the brightest black pixel, so the steps
-    between the black shades stay as the artist drew them.
+
+def dye_mask(texture, lit_map):
+    """The dye mask: each blue paint pixel that is not a light or the logo as a grey, all else
+    transparent.
+
+    The grey is 255 less the pixel's brightness gap to the brightest paint pixel, so the steps
+    between the paint shades stay as the artist drew them.
     """
     rgb = texture[:, :, :3].astype(int)
-    black = (texture[:, :, 3] > 0) & (rgb.max(axis=2) <= BLACK_LIMIT) & (lit_map[:, :, 3] == 0)
-    if not black.any():
-        raise SystemExit("the texture has no black pixel")
+    paint = np.zeros(rgb.shape[:2], dtype=bool)
+    for colour in np.unique(rgb[texture[:, :, 3] > 0], axis=0):
+        if is_paint(colour):
+            paint |= np.all(rgb == colour, axis=2)
+    left, top, right, bottom = LOGO
+    paint[top:bottom + 1, left:right + 1] = False
+    paint &= (texture[:, :, 3] > 0) & (lit_map[:, :, 3] == 0)
+    if not paint.any():
+        raise SystemExit("the texture has no blue paint")
     brightness = luma(rgb)
-    grey = np.rint(255 - (brightness[black].max() - brightness[black])).astype(np.uint8)
+    grey = np.rint(255 - (brightness[paint].max() - brightness[paint])).astype(np.uint8)
     mask = np.zeros_like(texture)
-    mask[black, 0] = grey
-    mask[black, 1] = grey
-    mask[black, 2] = grey
-    mask[black, 3] = 255
+    mask[paint, 0] = grey
+    mask[paint, 1] = grey
+    mask[paint, 2] = grey
+    mask[paint, 3] = 255
     return mask
 
 
@@ -168,7 +201,8 @@ def main():
     Image.fromarray(dye).save(BLOCK / "sequencer_dye_mask.png")
     print(f"{int((lit_map[:, :, 3] > 0).sum())} light pixels, "
           f"{int((dye[:, :, 3] > 0).sum())} dye pixels; "
-          f"BODY {BODY}, LAMP_OFF {LAMP_OFF} and BLACK_LIMIT {BLACK_LIMIT} are guesses")
+          f"BODY {BODY} times NO_POWER_STEP {NO_POWER_STEP}; LAMP_OFF {LAMP_OFF}, PAINT_HUE "
+          f"{PAINT_HUE} and PAINT_MIN_SATURATION {PAINT_MIN_SATURATION} are guesses")
 
 
 if __name__ == "__main__":

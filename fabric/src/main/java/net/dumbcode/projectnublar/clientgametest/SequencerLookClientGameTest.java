@@ -19,7 +19,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * F1.4 Task 7. The Sequencer's three looks, each at noon and at midnight, seen from the front.
  *
  * <p>{@code f14_t7_idle_unpowered_noon}, {@code _midnight}: an idle Sequencer with an empty buffer
- * and no generator, drawn by the unlit idle block model (the dark texture, no glow). {@code
+ * and no generator, drawn by the unlit idle block model (the dark texture, no glow): the housing is
+ * only a little darker than with power, and the lamps and the screens are off (D540). {@code
  * f14_t7_idle_powered_noon}, {@code _midnight}: the same Sequencer with a full buffer, drawn by the
  * lit idle block model (the texture and its glow faces). {@code f14_t7_working_noon}, {@code
  * _midnight}: the same Sequencer rigged and working beside a Creative Generator, drawn by the

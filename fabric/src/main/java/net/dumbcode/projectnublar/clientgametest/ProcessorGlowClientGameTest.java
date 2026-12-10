@@ -42,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f13_p07_working_dim.png}: the same parts still shine, but a little weaker than in
  *       the bright picture.
  *   <li>{@code f13_p07_no_power.png}: the machine stopped its run for a lack of power. Nothing
- *       shines. The screen, the gauges and the tanks are nearly black and the whole machine is
- *       darker than in the other pictures. No smoke is left.
+ *       shines. The screen, the gauges and the tanks are nearly black. The housing is only a little
+ *       darker than in the other pictures (D540). No smoke is left.
  *   <li>{@code f13_p07_idle_unpowered.png}: the idle machine with an empty buffer. It looks the
  *       same as in {@code f13_p07_no_power.png}: a finished machine with no power is dark, also
  *       when it has no run to stop.

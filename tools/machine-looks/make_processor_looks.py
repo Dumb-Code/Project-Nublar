@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 BLOCK = Path(__file__).resolve().parents[2] / "common/src/main/resources/assets/projectnublar/textures/block"
-BODY_FACTOR = 0.45
+BODY_FACTOR = 0.835  # D540: 30 % of the old step to 0.45 (1 - 0.3 * 0.55)
 LIGHT_OFF_FACTOR = 0.25
 MIN_SATURATION = 0.5
 MIN_VALUE = 0.3

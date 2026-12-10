@@ -1,19 +1,25 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import org.junit.jupiter.api.Test;
 
 /**
  * Checks the Sequencer's glow mask and dark texture against the one pixel map that makes both
- * (D474, D483), and its dye mask against the black pixels of the texture (F1.4 Task 9).
+ * (D474, D483), the dark texture's lighter housing (D540), and its dye mask against the blue paint
+ * of the texture (D539).
  */
 class SequencerLookFilesTest {
     private static final Path BLOCK =
@@ -24,12 +30,64 @@ class SequencerLookFilesTest {
     private static final int SIZE = 128;
 
     /**
-     * A texture pixel is black when its brightest channel is at most this: {@code BLACK_LIMIT} of
-     * {@code tools/machine-looks/sequencer_looks.py}, a guess until the lead's check in game.
+     * The hue range of the blue paint, in degrees: {@code PAINT_HUE} of {@code
+     * tools/machine-looks/sequencer_looks.py} (guess G7 of the F1.4b plan).
      */
-    private static final int BLACK_LIMIT = 100;
+    private static final float PAINT_HUE_MIN = 190;
 
-    /** The grey of the brightest black pixel in the dye mask: white, the full dye colour. */
+    private static final float PAINT_HUE_MAX = 230;
+
+    /** The least saturation of the blue paint: {@code PAINT_MIN_SATURATION} of the script. */
+    private static final float PAINT_MIN_SATURATION = 0.5F;
+
+    /** The "PN" logo, painted in the paint's blue; it takes no dye. */
+    private static final Rect LOGO = new Rect(23, 29, 38, 38);
+
+    /** The frames around the monitor glass and the small screen glass. */
+    private static final List<Rect> SCREEN_FRAMES =
+            List.of(new Rect(77, 78, 91, 87), new Rect(32, 54, 41, 58));
+
+    /** The vent slits and the grille under the computer screen. */
+    private static final List<Rect> VENTS =
+            List.of(
+                    new Rect(0, 42, 41, 43),
+                    new Rect(85, 7, 98, 9),
+                    new Rect(64, 36, 77, 36),
+                    new Rect(90, 34, 91, 36),
+                    new Rect(13, 78, 26, 82));
+
+    /** The yellow and black hazard stripes. */
+    private static final List<Rect> HAZARD_STRIPES =
+            List.of(new Rect(84, 2, 98, 3), new Rect(76, 43, 92, 44), new Rect(28, 82, 47, 83));
+
+    /**
+     * The share of the full no-power step that a housing pixel takes (D540: the darkening falls by
+     * 70 %): {@code NO_POWER_STEP} of the script.
+     */
+    private static final double NO_POWER_STEP = 0.3;
+
+    /** The brightness that the housing keeps without power (D540; 76 % before). */
+    private static final double HOUSING_KEEPS = 0.93;
+
+    /** The tolerance of {@link #HOUSING_KEEPS}: one percentage point. */
+    private static final double ONE_POINT = 0.01;
+
+    /**
+     * The largest gap of one channel between the full dark colour that a housing pixel implies and
+     * a texture colour: the dark texture rounds each channel to a whole step, so by half a step,
+     * and the implied colour scales that by {@code 1 / NO_POWER_STEP}.
+     */
+    private static final double IMPLIED_TOLERANCE = 0.5 / NO_POWER_STEP + 1.0E-9;
+
+    /**
+     * CRC-32 of the light pixels of {@code sequencer_dark.png} before D540 (F1.4, at {@code
+     * 24bf637a}): the pixels of the map, row by row, each as its ARGB value in four bytes, high
+     * byte first. D540 changes only the housing, so lamps and screens keep this. A new lit map
+     * renews it.
+     */
+    private static final long LIGHTS_CRC = 0x6ace144fL;
+
+    /** The grey of the brightest paint pixel in the dye mask: white, the full dye colour. */
     private static final int FULL_GREY = 255;
 
     /** {@link #luma} counts in thousandths of a step, so one step of grey is this much luma. */
@@ -109,6 +167,81 @@ class SequencerLookFilesTest {
         }
     }
 
+    /**
+     * Lamps and screens of the dark texture stay as dark as before D540, pixel for pixel: the
+     * lighter housing changes no light.
+     */
+    @Test
+    void theLightsOfTheDarkTextureStayAsTheyWereBeforeTheLighterHousing() throws IOException {
+        BufferedImage dark = read("sequencer_dark");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        CRC32 crc = new CRC32();
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (isOpaque(map, x, y)) {
+                    int argb = dark.getRGB(x, y);
+                    crc.update(argb >>> 24);
+                    crc.update(argb >>> 16);
+                    crc.update(argb >>> 8);
+                    crc.update(argb);
+                }
+            }
+        }
+        assertEquals(LIGHTS_CRC, crc.getValue(), "the lights of the dark texture changed");
+    }
+
+    /**
+     * Each housing pixel is its lit colour plus {@link #NO_POWER_STEP} of its full step to a darker
+     * colour of the texture itself (D540), so the step that it implies ends on such a colour. The
+     * darkest colour of the texture has no darker colour, so it stays as it is.
+     */
+    @Test
+    void eachHousingPixelTakesThirtyPercentOfItsStepToADarkerTextureColour() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage dark = read("sequencer_dark");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        List<Integer> palette = palette(texture);
+        int darkest = Integer.MAX_VALUE;
+        for (int colour : palette) {
+            darkest = Math.min(darkest, luma(colour));
+        }
+
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (!isOpaque(texture, x, y) || isOpaque(map, x, y)) {
+                    continue;
+                }
+                int lit = texture.getRGB(x, y);
+                int unlit = dark.getRGB(x, y);
+                String at = x + "," + y;
+                if (luma(lit) == darkest) {
+                    assertEquals(lit, unlit, "the darkest colour changed at " + at);
+                } else {
+                    assertTrue(endsOnADarkerColour(lit, unlit, palette), "housing step at " + at);
+                }
+            }
+        }
+    }
+
+    /** Without power the housing keeps {@link #HOUSING_KEEPS} of its brightness (D540). */
+    @Test
+    void theHousingKeepsNinetyThreePercentOfItsBrightness() throws IOException {
+        BufferedImage texture = read("sequencer");
+        BufferedImage dark = read("sequencer_dark");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        long lit = 0;
+        long unlit = 0;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (isOpaque(texture, x, y) && !isOpaque(map, x, y)) {
+                    lit += luma(texture.getRGB(x, y));
+                    unlit += luma(dark.getRGB(x, y));
+                }
+            }
+        }
+        assertEquals(HOUSING_KEEPS, unlit / (double) lit, ONE_POINT, "housing brightness kept");
+    }
+
     @Test
     void theDarkTextureKeepsTheAlphaOfTheTexture() throws IOException {
         BufferedImage texture = read("sequencer");
@@ -121,13 +254,14 @@ class SequencerLookFilesTest {
     }
 
     /**
-     * Every black section of the texture takes the dye (backlog F1.4, "Dye"), and nothing else
-     * does: the dye mask is opaque exactly on the opaque pixels whose brightest channel is at most
-     * {@link #BLACK_LIMIT}, less the lights of the map (a lamp or a screen is not paint), and every
-     * mask pixel is a grey with hard alpha, which the game multiplies by the dye colour.
+     * The blue paint takes the dye (D539), and nothing else does: the dye mask is opaque exactly on
+     * the opaque pixels of the blue paint ({@link #PAINT_HUE_MIN} to {@link #PAINT_HUE_MAX},
+     * saturation at least {@link #PAINT_MIN_SATURATION}), less the lights of the map (a lamp or a
+     * screen is not paint) and the logo, and every mask pixel is a grey with hard alpha, which the
+     * game multiplies by the dye colour.
      */
     @Test
-    void theDyeMaskIsEveryBlackPixelThatIsNotALight() throws IOException {
+    void theDyeMaskIsTheBluePaintLessTheLightsAndTheLogo() throws IOException {
         Path file = texturePath("sequencer_dye_mask");
         assertTrue(Files.isRegularFile(file), file.toString());
         BufferedImage texture = read("sequencer");
@@ -139,9 +273,10 @@ class SequencerLookFilesTest {
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 String at = x + "," + y;
-                boolean black = isBlack(texture, x, y) && !isOpaque(map, x, y);
-                assertEquals(black, isOpaque(mask, x, y), "dye mask pixel at " + at);
-                if (black) {
+                boolean paint =
+                        isPaint(texture, x, y) && !isOpaque(map, x, y) && !LOGO.contains(x, y);
+                assertEquals(paint, isOpaque(mask, x, y), "dye mask pixel at " + at);
+                if (paint) {
                     int argb = mask.getRGB(x, y);
                     assertEquals(0xFF, argb >>> 24, "half alpha at " + at);
                     assertEquals(red(argb), green(argb), "not grey at " + at);
@@ -154,12 +289,38 @@ class SequencerLookFilesTest {
     }
 
     /**
-     * The dyed part keeps its shape: the brightest black pixel is white in the mask, and each other
-     * one is as many steps darker as it is in the texture (to the nearest step), so the steps
-     * between the black shades stay as the artist drew them.
+     * No dye falls on a light of the map (lamps and the screen faces), the logo, a screen frame, a
+     * vent or a hazard stripe (D539).
      */
     @Test
-    void theDyeMaskKeepsTheShadingStepsOfTheBlackPixels() throws IOException {
+    void noDyeFallsOnALightTheLogoAScreenFrameAVentOrAHazardStripe() throws IOException {
+        BufferedImage mask = read("sequencer_dye_mask");
+        BufferedImage map = ImageIO.read(MAP.toFile());
+        List<Rect> undyed = new ArrayList<>(SCREEN_FRAMES);
+        undyed.addAll(VENTS);
+        undyed.addAll(HAZARD_STRIPES);
+        undyed.add(LOGO);
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (!isOpaque(mask, x, y)) {
+                    continue;
+                }
+                String at = x + "," + y;
+                assertFalse(isOpaque(map, x, y), "dye on a light at " + at);
+                for (Rect part : undyed) {
+                    assertFalse(part.contains(x, y), "dye on " + part + " at " + at);
+                }
+            }
+        }
+    }
+
+    /**
+     * The dyed part keeps its shape: the brightest paint pixel is white in the mask, and each other
+     * one is as many steps darker as it is in the texture (to the nearest step), so the steps
+     * between the paint shades stay as the artist drew them.
+     */
+    @Test
+    void theDyeMaskKeepsTheShadingStepsOfThePaint() throws IOException {
         BufferedImage texture = read("sequencer");
         BufferedImage mask = read("sequencer_dye_mask");
         int brightest = Integer.MIN_VALUE;
@@ -185,10 +346,58 @@ class SequencerLookFilesTest {
         }
     }
 
-    private static boolean isBlack(BufferedImage image, int x, int y) {
+    private static boolean isPaint(BufferedImage image, int x, int y) {
         int argb = image.getRGB(x, y);
+        float[] hsb = Color.RGBtoHSB(red(argb), green(argb), blue(argb), null);
+        float hue = hsb[0] * 360;
         return isOpaque(image, x, y)
-                && Math.max(red(argb), Math.max(green(argb), blue(argb))) <= BLACK_LIMIT;
+                && hsb[1] >= PAINT_MIN_SATURATION
+                && hue >= PAINT_HUE_MIN
+                && hue <= PAINT_HUE_MAX;
+    }
+
+    /**
+     * Whether the dark pixel is the lit one plus {@link #NO_POWER_STEP} of a step to a texture
+     * colour darker than the lit one, to the nearest whole step of each channel.
+     */
+    private static boolean endsOnADarkerColour(int lit, int unlit, List<Integer> palette) {
+        int[] shifts = {16, 8, 0};
+        double[] implied = new double[shifts.length];
+        for (int channel = 0; channel < shifts.length; channel++) {
+            int from = (lit >> shifts[channel]) & 0xFF;
+            int to = (unlit >> shifts[channel]) & 0xFF;
+            implied[channel] = from + (to - from) / NO_POWER_STEP;
+        }
+        for (int colour : palette) {
+            if (luma(colour) < luma(lit) && isNear(colour, implied, shifts)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isNear(int colour, double[] implied, int[] shifts) {
+        for (int channel = 0; channel < shifts.length; channel++) {
+            int value = (colour >> shifts[channel]) & 0xFF;
+            if (Math.abs(value - implied[channel]) > IMPLIED_TOLERANCE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns the colours of the fully opaque pixels of the image, each once, as ARGB. */
+    private static List<Integer> palette(BufferedImage image) {
+        List<Integer> colours = new ArrayList<>();
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int argb = image.getRGB(x, y);
+                if (argb >>> 24 == 0xFF && !colours.contains(argb)) {
+                    colours.add(argb);
+                }
+            }
+        }
+        return colours;
     }
 
     private static int red(int argb) {
@@ -225,5 +434,12 @@ class SequencerLookFilesTest {
         int green = (argb >> 8) & 0xFF;
         int blue = argb & 0xFF;
         return 299 * red + 587 * green + 114 * blue;
+    }
+
+    /** Inclusive texture coordinates of one part of the texture. */
+    private record Rect(int left, int top, int right, int bottom) {
+        boolean contains(int x, int y) {
+            return x >= left && x <= right && y >= top && y <= bottom;
+        }
     }
 }
