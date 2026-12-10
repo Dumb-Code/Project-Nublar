@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.ProjectNublar;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.genome.EditRules;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
@@ -146,9 +147,12 @@ record GeneProgress(Genes.Gene gene, List<Need> needs) {
         return full;
     }
 
-    /** Returns true when the drive has all that the gene needs, and the gene needs something. */
+    /**
+     * Returns true when the drive has all that the gene needs, and the gene needs something: the
+     * isolation rule that the Edit tab and the server share ({@link EditRules#isIsolated}).
+     */
     boolean isIsolated() {
-        return !this.needs.isEmpty() && fullCount() == this.needs.size();
+        return EditRules.allNeedsMet(this.needs.size(), fullCount());
     }
 
     /** Returns the count of the row, such as "2/4"; empty for a gene that nothing gives. */

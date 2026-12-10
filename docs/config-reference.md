@@ -84,6 +84,37 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `processor.byproduct_weight.iron_nugget` | `13` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
 | `processor.byproduct_weight.gold_nugget` | `12` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
 | `processor.byproduct_weight.diamond` | `1` | int, 0..1000000 (by-product selection weight) | 11.4 | F1.3 |
+| `editing.clone_threshold` | `50` | int, 0..100 (base DNA % to clone) | 11.6 | F1.5 |
+| `editing.edit_threshold` | `70` | int, 0..100 (base DNA % to edit genes) | 11.6 | F1.5 |
+| `editing.gender_sure_threshold` | `80` | int, 0..100 (base DNA % for a sure gender) | 11.6 | F1.5 |
+| `editing.gender_random_chance` | `0.30` | double, 0.0..1.0 (chance that a gender that is not sure is random) | 11.6 | F1.5 |
+| `editing.donor_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per donor slot) | 11.6 | F1.5 |
+| `editing.donor_max_share` | `50` | int, 1..100 (most share of one donor, %) | 11.6 | F1.5 |
+| `editing.attack_defense_threshold` | `90` | int, 0..100 (base DNA % to edit attack and defense) | 11.6 | F1.5 |
+| `editing.clones_per_edit_slot` | `3` | int, 1..1000 (clones of a species per extra edit slot) | 11.6 | F1.5 |
+| `editing.starting_edit_slots` | `2` | int, 0..100 (edit slots of a new drive) | 11.6 | F1.5 |
+| `editing.special_slot_thresholds` | `[50, 75, 100]` | list of 3 ints, 0..100, not falling (base DNA % per special slot) | 11.6 | F1.5 |
+| `editing.variation_percent` | `8.0` | double, 0.0..50.0 (± % of each clone stat; tuned in playtest) | 11.6 | F1.5 |
+| `editing.morph_chance` | `0.05` | double, 0.0..1.0 (albino or melanistic chance) | 11.6 | F1.5 |
+| `editing.slider_range.at_edit_threshold` | `10` | int, 0..100 (gene slider ± % at the edit threshold) | 11.6 | F1.5 |
+| `editing.slider_range.at_full` | `30` | int, 0..100 (gene slider ± % at 100 % DNA) | 11.6 | F1.5 |
+| `editing.preview_censor_below` | `30` | int, 0..100 (base DNA % below which the preview is black) | 11.6 | F1.5 |
+| `editing.horn_list_threshold` | `75` | int, 0..100 (Triceratops DNA % for the horn lists) | 11.6 | F1.5 |
+| `editing.random_gene_range` | `15.0` | double, 0.0..100.0 (± % of a random-gene donor; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.failure.per_share_squared` | `25.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.failure.per_edit` | `2.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.abnormal.per_share_squared` | `10.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.abnormal.per_edit` | `1.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.base` | `20.0` | double, 0.0..100.0 (% points; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.per_share_squared` | `60.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk.tradeoff.per_edit` | `5.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
+| `editing.risk_behaviour.stress_threshold` | `-20` | int, -100..100 (stress threshold change) | 11.6 | F1.5 |
+| `editing.risk_behaviour.loner_group_max` | `1` | int, 1..64 (largest group of a loner) | 11.6 | F1.5 |
+| `editing.risk_behaviour.aggression_percent` | `30` | int, 0..1000 (aggression added, %) | 11.6 | F1.5 |
+| `editing.jump.base_height` | `1.25` | double, 0.0..8.0 (blocks; tuned in playtest) | 11.6 | F1.5 |
+| `editing.jump.per_gene` | `5.0` | double, 0.0..100.0 (height factor per gene fraction; tuned in playtest) | 11.6 | F1.5 |
+| `editing.jump.max_height` | `4.0` | double, 0.0..16.0 (blocks; tuned in playtest) | 11.6 | F1.5 |
+| `editing.immunity_immune_at` | `100` | int, 1..1000 (immunity % with no Poison time; tuned in playtest) | 11.6 | F1.5 |
 
 Notes:
 
