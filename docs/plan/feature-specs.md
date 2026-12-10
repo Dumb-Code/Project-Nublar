@@ -653,6 +653,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
   - Choice gene (skin, special gene, Triceratops horn set, Triceratops horn colour): a list.
+  - **Morphs (D811).** The screen calls each skin set a "morph" (Brachiosaurus: Nublar, Sorna). There is no hybrid mode: a mixed look is the result of the player's layer picks. A "Colours" list takes the place of the gene grid at the left ("‹ Genes" goes back), and the preview fills the right side. Rows: "Morph ‹Nublar›" (the model), then Base and Belly, the patterns, and the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Each body and detail row has a "‹Morph›" button for the morph it comes from; detail layers keep the model's shapes and take only the colour. Each pattern layer of each morph has a tick box, and any number can be on together. A click on a row opens its colour controls. The morph picks open at 100 % DNA once the drive has hatched every morph of the species; until then the Morph row picks a whole morph and the other picks are greyed ("Mix morphs: hatch Sorna first"). A mixed look uses no edit slot and adds no risk.
   - **Named variants (D800).** At 100 % DNA some species offer named variants in the skin list. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
 - **Colour:** primary and secondary mode by default, and a mode for each layer.
   - Each layer has a colour wheel with a brightness strip, plus saturation, opacity and tint strength.
@@ -2342,7 +2343,7 @@ Every abnormal animal still warns before it attacks. The Debug Stick names the a
 | --- | --- | --- |
 | Number genes (aggression, intelligence, herd and pack size, tamability, nocturnal, the need and stat genes) | The middle value of its parents plus the clone variation | Inside the edit limits |
 | Choice genes (special gene, morph, skin, Triceratops horn set, Triceratops horn colour) | Each comes from one parent, picked at random | One parent |
-| Colour layers | One copy per parent. The more common palette shows and the other copy hides. A tie is drawn once at laying. A clashing layer tries the parents' copies before a slight tint shift (D799) | Colours do not blend |
+| Colour layers | One copy per parent. The more common palette shows and the other copy hides. A tie is drawn once at laying. The shown colour blends 0 to 25 % toward the other copy; the copies passed on stay unblended. A clashing layer tries the parents' copies before a slight tint shift (D799) | Small blend, no drift |
 | Quirks | Each parent that has the quirk passes it with a 50 % chance | 50 % per parent |
 | Abnormal behaviour | It can take the abnormal behaviour of one parent | One parent, 50 % |
 
@@ -2518,15 +2519,15 @@ Each set is complete, with every layer, for both genders. "Yes" means that the s
 | Dilophosaurus | JWD (its JW set) | Yes | Yes |
 | Triceratops | JP | Yes | Yes |
 | Triceratops | JP3 Sorna | Yes | Yes |
-| Brachiosaurus | JP | Yes | Yes |
-| Brachiosaurus | JP3 | Yes | Yes |
-| Brachiosaurus | JW | Yes | Yes |
+| Brachiosaurus | Nublar (JP female, JW male) | Yes | Yes |
+| Brachiosaurus | Sorna (JP3) | Yes | Yes |
 | Gallimimus | JP | Yes | Yes |
 | Gallimimus | JW | Yes | Yes |
 
 - **Dilophosaurus JPTG:** one body for both genders. The male tint is fainter and less vibrant than the female tint (proposal, lead decides).
 - **Velociraptor Sorna:** uses its own JP3 model (`velociraptor_adult_JP3.bbmodel`) and the Sorna clip list.
-- **Brachiosaurus JP3:** uses its own JP3 model.
+- **Brachiosaurus Sorna (JP3):** uses its own JP3 model.
+- **Skin sets on other models (D809):** every skin set also draws on the other models of its species. The body layers move onto the other model. The model keeps its own eyes, mouth, nostrils, teeth and claws, in the set's colours. A female set draws only the female look, a male set only the male look.
 - **Size and movement per skin set (D795):** a skin set can make an animal taller or shorter and change its walking, running and turning speeds.
 
 #### Skin set by biome group
@@ -2544,7 +2545,7 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 | Triceratops | JP | JP3 Sorna | JP | JP3 Sorna | JP3 Sorna | JP3 Sorna | – | JP | JP |
 | Velociraptor | Nublar | Sorna | Nublar | – | – | Sorna | Nublar | Nublar | Sorna |
 | Gallimimus | JP | JW | – | – | – | – | – | JP | JW |
-| Brachiosaurus | JP3 | JP | JW | JP3 | – | JP3 | JW | JW | JP |
+| Brachiosaurus | Sorna | Nublar | Nublar | Sorna | – | Sorna | Nublar | Nublar | Nublar |
 | Dilophosaurus | JP | JPTG | – | – | – | – | – | JWD | JP |
 
 - In the game: a player who digs in the obvious place (desert or badlands) gets a classic look. A player who wants a rare look digs in a minor biome on purpose.
@@ -2556,8 +2557,16 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 - **Quills:** both quill sets belong to the Sorna genome. A male Sorna clone rolls at random for "with quills" or "with arm quills".
 - **Mixed looks:** Nublar with quills, Nublar with Sorna crest, Sorna with Nublar crest. They come only from:
   - Nublar × Sorna breeding.
-  - Advanced gene editing after the player unlocks both skin sets.
+  - The Sequencer's morph picks (D811).
 - **Nublar × Sorna young:** takes each look trait from a random parent, one roll per trait: base skin set, crest, quills.
+
+#### Mixed looks of two skin sets
+
+- **Every species with two skin sets (D810):** a young of two parents with different sets takes each body layer group (base, belly, pattern) whole from a random parent.
+- **Details:** eyes, teeth, mouth, nostrils and claws keep the shapes of the young's own model. Only their colour comes from a parent.
+- **Sex:** a female young mixes the female sets of both parents' types, a male young the male sets.
+- **Model:** the young draws the model of the parent whose base it takes (proposal, lead decides).
+- **In the Sequencer (D811):** at 100 % DNA, once every morph of the species has hatched at least once on the drive, the player mixes morphs layer by layer: the model, base, belly, detail colours, and any number of pattern layers together.
 
 #### Triceratops horn sets and horn colours
 
@@ -3139,7 +3148,7 @@ Group feeding, turn order and herd meals: see F2.0, Feeding together. Group mate
 - **Reuse.** The nest blocks stay after the hatch, and the pair uses the nest again.
 - **Guarding.** Eggs count as young. Parents that see a player near their eggs warn and attack. Adults guard nests and young.
 - **Heredity.** Gene mix, egg sample and hatch variation: see F2.0, How genes change behaviour, Heredity of behaviour genes.
-- **Hidden colours.** Each colour layer can carry a hidden second colour. A young takes one colour per layer from each parent: the more common colour shows, and the rarer one hides. So a young can show a colour that neither parent shows. Colours never blend. The Sequencer shows the hidden colours (D799).
+- **Hidden colours.** Each colour layer can carry a hidden second colour. A young takes one colour per layer from each parent: the more common colour shows, and the rarer one hides. So a young can show a colour that neither parent shows. The shown colour blends a little (0 to 25 %) toward the other parent's copy, but the copies the young passes on stay unblended, so colours never drift to one shade. The Sequencer shows the hidden colours (D799).
 
 #### Natural clutches
 

@@ -1761,6 +1761,21 @@ Matches video 6:35-10:25, with the section 11.6 changes.
   - At species load and at each change of `editing.slider_range`, a named variant whose gene the slider range cuts logs one line with the written value, the applied value and its F2.0 effect (BD-35, row G4a).
   - `/projectnublar debug preset <variant id>` (permission level 2) prints, for the animal the operator watches (F2.1 `debug watch`), else the animal the operator looks at, each gene's value now, written and applied, and its F2.0 effects. It changes nothing (BD-35, row G83a).
 - [ ] The Triceratops horn set and horn colour lists unlock at a DNA share: value open, lead decides.
+- [ ] Morphs (D811): the screen calls each skin set a "morph" (Brachiosaurus: Nublar, Sorna). There is no "Hybrid" entry or mode. A mixed look is the result of the player's layer picks.
+  - Where: the Advanced view has a "Colours" list in the left column, in place of the gene grid. "‹ Genes" goes back to the grid. With the list open, the preview uses the whole right side. A click on a row opens that layer's colour controls (colour wheel, saturation, opacity, tint strength).
+  - Rows, top to bottom: "Morph ‹Nublar›" (the model the animal draws), "Body" (Base, Belly), "Patterns", "Detail colour" (eyes, mouth, nostrils, teeth, claws or toes). Each row shows its morph's colour dot.
+  - Base, Belly and each detail row have a "‹Morph›" button that cycles the morph the layer comes from. Detail layers keep the shapes of the picked model; only their colour comes from the morph.
+  - Patterns: each pattern layer of each morph of the animal's sex has a tick box, with its morph's name. Any number can be on together (Brachiosaurus female: Back, Stripes, Red).
+  - The preview shows the result of the picks on the picked model, at once, before Apply.
+  - The morph rows unlock at 100 % DNA once the drive has hatched every morph of the species at least once. The drive stores each morph's hatch count beside the clone count, so a shared drive shares the unlock.
+  - Before the unlock, at 100 % DNA, the Morph row picks a whole morph (the skin set pick of today). The other morph picks are greyed, with "Mix morphs: hatch Sorna first".
+  - Cost: a mixed look counts as one skin-set pick. It uses no edit slot and adds no risk, as named variants do (D800).
+  - Sex stays matched: the rows list the layers of the gender gene's sex (D809). With gender Random, the list shows the female layers, and a pattern layer that the hatched sex does not have stays off (proposal, lead decides).
+  - A named variant (D800) is a whole-morph pick in the Morph row. A change to any layer row clears it, and its gene bars unlock (proposal, lead decides).
+  - `DinoData` saves the morph (model), the morph of each body and detail layer, and the pattern layers that are on.
+  - The server checks the picks on Apply: 100 % DNA read on the server, every morph hatched on this drive, every pick a morph and layer of this species and sex.
+  - Bred young of a mixed-look animal follow F2.2, Mixed looks of two skin sets (D810): the pattern layers that are on come whole from one parent.
+  - Mock-up of the agreed screen: `docs/mockups/2026-12-10-sequencer-mixed-morphs.png`.
 
 ##### Risk panel
 
@@ -1873,7 +1888,7 @@ See Art list → Screens (GUI): Edit tab, colour wheel background and blip, valu
 - Each screen allocates a new 400 × 400 colour-wheel texture (640 KB) in `ColorWheelWidget.java:45,110`.
 - The preview cuts off large animals and does not turn. The player model beside it looks up in one fixed pose (lead playtest 2026-10-24).
 
-**Changed since last review:** Gene sliders unlock at 70 %, donor sliders at 50 %. Attack and defense edits need 90 %. Clone count unlocks edit slots. Jump can clear the low post. Risk curve and slider range set. Donor pick by click. Risk panel position set. Preview fits, turns by itself and by drag, and shows black under censor static below 30 % DNA. Player model looks toward the mouse. Triceratops horn set and horn colour lists. Basic and Advanced switch, donor rows with colour sets, "+ Add donor" and locked rows, DNA mix bar, gene control layout (D300 to D303). The animal picker and the gene control show only on demand (D314). Agility gene (D757). Clone variation ± 8 % (D725). Colour families, a lightness step, no two layers in the same shade with a nudge, and linked layers (D718, D796 to D798). Named variants at 100 % DNA (D800). Size roll from the skin set (D795). Colours save by layer name.
+**Changed since last review:** Morphs: at 100 % DNA, once every morph is hatched on the drive, a Colours list mixes morphs layer by layer (model, base, belly, detail colours, any number of pattern layers), with no edit slot and no risk (D811). Gene sliders unlock at 70 %, donor sliders at 50 %. Attack and defense edits need 90 %. Clone count unlocks edit slots. Jump can clear the low post. Risk curve and slider range set. Donor pick by click. Risk panel position set. Preview fits, turns by itself and by drag, and shows black under censor static below 30 % DNA. Player model looks toward the mouse. Triceratops horn set and horn colour lists. Basic and Advanced switch, donor rows with colour sets, "+ Add donor" and locked rows, DNA mix bar, gene control layout (D300 to D303). The animal picker and the gene control show only on demand (D314). Agility gene (D757). Clone variation ± 8 % (D725). Colour families, a lightness step, no two layers in the same shade with a nudge, and linked layers (D718, D796 to D798). Named variants at 100 % DNA (D800). Size roll from the skin set (D795). Colours save by layer name.
 
 ### F1.6: Sequencer: synthesis
 
@@ -4194,15 +4209,14 @@ Each set is complete with every layer for both genders. A layer shared by both g
 | Dilophosaurus | JWD | both |
 | Triceratops | Nublar (JP) | both |
 | Triceratops | Sorna (JP3) | both |
-| Brachiosaurus | JP | both |
-| Brachiosaurus | JP3 | both |
-| Brachiosaurus | JW | both |
+| Brachiosaurus | Nublar (JP female, JW male) | both |
+| Brachiosaurus | Sorna (JP3) | both |
 | Gallimimus | JP | both |
 | Gallimimus | JW | both |
 
 - The quill sets are male-only variants. Female: n/a.
 - Velociraptor Sorna (JP3) has its own JP3 model `velociraptor_adult_JP3.bbmodel` and the 21-clip Sorna list.
-- JW sets in Beta: Brachiosaurus JW, Gallimimus JW and Dilophosaurus JWD.
+- JW sets in Beta: Gallimimus JW and Dilophosaurus JWD. The Brachiosaurus JP and JW looks are one Nublar set: the female is the JP female, the male is the JW male (D809).
 - Dilophosaurus JPTG: one body for both genders. The male tint is fainter and less vibrant than the female's (proposal, lead decides).
 
 ##### Biome group to skin set
@@ -4216,7 +4230,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - A clone from Nublar biomes is Nublar with the Nublar crest.
 - A clone from Sorna biomes is Sorna with the Sorna crest.
 - A male Sorna clone rolls at random for "with quills" or "with arm quills".
-- Mixed looks come only from Nublar × Sorna breeding, or from advanced gene editing after the player unlocks both sets.
+- Mixed looks come only from Nublar × Sorna breeding, or from the Sequencer's morph picks (F1.5, D811).
 - The mixed looks: Nublar with quills, Nublar with Sorna crest, Sorna with Nublar crest.
 - Breeding: a Nublar × Sorna young takes each look trait from a random parent, one roll per trait. The traits are the base skin set, the crest and the quills.
 
@@ -4228,6 +4242,31 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - Horn set and horn colour are look genes. They are choice genes: the player picks and edits them in the Sequencer Advanced view.
 - Breeding: a young takes the horn set and the horn colour each from a random parent, one roll per trait.
 - The horn set and horn colour of a clone that the player does not edit: value open, lead decides.
+
+##### Skin sets on other models (D809)
+
+- A skin set painted for one model of a species also draws on the other models of that species. A tool moves the set's body layers (base, belly and pattern layers) onto the other model's UV layout:
+  - A cube with the same name gives its paint to the same face. A face that differs in size by 25 % or less stretches to fit.
+  - Every other face takes each texel from the same place on the source model's surface, at the same texel size.
+  - Every body layer file of the set gets the same texel moves, so the set stays layered and the bake and the tints work unchanged.
+- Detail layers (eyes, mouth, nostrils, teeth, claws or toes) never move. The model draws its own detail layer files, tinted to the colour of that layer in the set.
+- Sex stays matched. A female set maps only onto the female look of the other model, a male set onto the male look. A cube that only one sex draws (the Brachiosaurus crests) takes paint only from that sex's cubes. The other sex's cubes stay clear, as in the model's own skin.
+- Each mapped set is an Art list row. The agent makes it with the tool, and the artist accepts it.
+- Species and models in Beta:
+  - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3). Tested on 2026-12-10.
+  - Velociraptor: Nublar model (JP/TLW) and Sorna model (JP3).
+  - Tyrannosaurus: the task plan checks which models (v2, v3, converted, ember) are film looks and which are versions of one model. v2 stays the model in use.
+- Parasaurolophus: R02. Stegosaurus: Unassigned backlog.
+
+##### Mixed looks of two skin sets (D810)
+
+- Every species with two skin sets has mixed looks, as the Velociraptor does. A young of two parents with different sets takes each look trait from a random parent, one roll per trait.
+- The traits are the body layer groups: base, belly and pattern. For the Brachiosaurus the pattern is the Nublar back (and blue on the male) or the Sorna stripes and red.
+- Detail layers (eyes, mouth, nostrils, teeth, claws or toes) keep the shapes of the young's own model. Only their colour comes from a parent, one roll per layer.
+- The young draws the model of the parent whose base it takes (proposal, lead decides).
+- The young's own sex picks the sets: a female young mixes the female sets of both parents' types, a male young the male sets.
+- Colours: F2.5 part B (D799).
+- Mock-ups: `docs/mockups/2026-12-10-brachiosaurus-mixed-morphs-female.png`, `docs/mockups/2026-12-10-brachiosaurus-mixed-morphs-male.png` and `docs/mockups/2026-12-10-brachiosaurus-mixed-morphs-heads.png`.
 
 #### Scope: render cost
 
@@ -4311,7 +4350,7 @@ See Art list → each species: skin layers per set and gender, glow masks. Not d
 - The Velociraptor registry draws `base` only.
 - Each Triceratops draws one horn set in one horn colour, picked at random and fixed for that animal. No gene holds them yet.
 
-**Changed since last review:** Triceratops and Brachiosaurus height targets set. Morphs are tints, with no morph textures. One glow mask per species. JW looks only for Brachiosaurus, Gallimimus and Dilophosaurus. Quill card set in Beta. DNA share picks the skin set. Velociraptor crest, quill and breeding rules. CPU bake, no core shader. Triceratops horn set and horn colour are look genes, one of each per animal. A small-cube cut for far animals and its distance gap wait for the lead (D299, D326). Two controllers: the F2.3 head overlay is a bone updater (D341). No garbage per frame in the render path, apart from GeckoLib's own bone-position objects (D343). Stuck arrows (D764). Skin sets may set size and movement (D795). One drawn-tint function for the bake and the colour checks (D796). Skin files resolve once, with the base set as fallback. The bake cache keeps the bakes in view, and only unedited animals fall back to the untinted skin. Render notices and counts.
+**Changed since last review:** Skin sets draw on every model of their species, with the model's own detail layers and matched sex (D809). Every species with two sets has mixed looks; detail layers keep the model's shapes and mix only their colour (D810). The Brachiosaurus JP and JW looks are one Nublar set. Triceratops and Brachiosaurus height targets set. Morphs are tints, with no morph textures. One glow mask per species. JW looks only for Brachiosaurus, Gallimimus and Dilophosaurus. Quill card set in Beta. DNA share picks the skin set. Velociraptor crest, quill and breeding rules. CPU bake, no core shader. Triceratops horn set and horn colour are look genes, one of each per animal. A small-cube cut for far animals and its distance gap wait for the lead (D299, D326). Two controllers: the F2.3 head overlay is a bone updater (D341). No garbage per frame in the render path, apart from GeckoLib's own bone-position objects (D343). Stuck arrows (D764). Skin sets may set size and movement (D795). One drawn-tint function for the bake and the colour checks (D796). Skin files resolve once, with the base set as fallback. The bake cache keeps the bakes in view, and only unedited animals fall back to the untinted skin. Render notices and counts.
 
 ### F2.3: Animations, sounds and visual effects per species
 
@@ -5798,9 +5837,10 @@ One pure function with tests.
   - The roll runs when the egg is laid, and the egg stores the value, so a syringe can sample it.
   - The per-clone variation rolls at hatch.
   - A parent whose saved data is older than a gene gives the species default for its own half of that gene only; the other parent's half stays. `DinoData` saves a `gene_version`, and each gene of the Java gene registry keeps the version that added it. The young stores every result and the current version (BD-37, row G5a).
-- **Choice traits:** skin, Triceratops horn set, Triceratops horn colour, special gene and morph each come from one parent, plus the normal `editing.morph_chance` roll. The default special gene comes from one parent.
+- **Choice traits:** skin, Triceratops horn set, Triceratops horn colour, special gene and morph each come from one parent, plus the normal `editing.morph_chance` roll. The default special gene comes from one parent. Parents with different skin sets give a mixed look: F2.2, Mixed looks of two skin sets (D810).
 - **Colour layers (D799):** each colour layer holds a shown colour and a hidden colour, or no hidden colour. At laying the young takes one copy per layer from each parent: that parent's shown or hidden copy at 50/50. A parent with no hidden colour gives its shown colour from either draw.
-  - The copy from the heavier palette of that layer shows, and the other hides. Equal weight is one 50/50 draw at laying. The two layers of a link take the same parental copy, and each layer shows its own colour from that copy. Colours never blend.
+  - The copy from the heavier palette of that layer shows, and the other hides. Equal weight is one 50/50 draw at laying. The two layers of a link take the same parental copy, and each layer shows its own colour from that copy.
+  - Small blend: the young's shown colour moves toward the other parent's copy by a random share from 0 to `breeding.colour_blend_max` (0.25, tuned in game). The copies that the young passes on stay unblended, so a line never drifts to one shade. The detail-layer colours of a mixed look blend the same way. The minimum difference (D796) is checked after the blend.
   - When two shown layers of the young are too close (the F2.2 colour difference, D796), a search over the parents' copies picks another mix. With none, a hidden copy may show. With still none, the failing layer shows its inherited colour shifted by the smallest step that reaches the minimum (the F1.5 nudge, D796) and keeps its hidden copy. No palette roll (BD-31).
   - A parent with no saved colour on a layer gives no copy on it, and the young takes the other parent's copy. With both parents unset, one fresh palette roll. The parents' unset layers stay unset (BD-35, row G7a). The named variant is not inherited (D800).
 - **Risk behaviour:** comes from one parent with a 50 % chance.
@@ -7849,6 +7889,7 @@ R02 adds the five Release 1 species.
   - A model and its full clip list (F2.3 rule).
   - Complete skin sets per gender, and its own sounds.
   - Diet, prey preferences and AI particulars.
+- Parasaurolophus: its four skin sets (JP, JP3, JW, TLW) draw on both its models (`parasaurolophus_adult`, `parasaurolophus_adult_jwd`) with the F2.2 tool (D809). Its mixed looks and Sequencer morph picks follow D810 and D811.
 - The Mosasaurus is its own XL package, R02d. Schedule it after the three land species (proposal, lead decides).
   - It needs aquatic movement. The aquatic enclosure rule and the Fish Feeder come from R03 (D264).
   - Fences do not apply underwater.
@@ -8164,6 +8205,7 @@ See Art list → Release 1 (R04 rows: mark overlays and keeper tools), and each 
 These items are not in Beta and not in Release 1. Section 11.13, a register row or a package's "Not in Beta" list puts each one here. The lead assigns each one.
 
 - The DNA server, hybrids, false eggs.
+- Stegosaurus: two models (`stegosaurus_idle_JWCC`, `stegosaurus_idle_TLW`) and three skin sets (CC, JW, TLW). When it gets a package, D809 to D811 apply.
 - The tablet. Decided for when it is built; nothing is in Beta. Designs BD-9, BD-32 (part B) and BD-39 are in `reports/Book of Dragons and FAUNA Engine designs.md`.
   - Field guide (D727): each species has a page that fills in for each player from what that player sees the animals do. An unseen fact shows "?". A complete page is a fourth advancement per species, beside the three of D493 (BD-9).
   - The guide text comes from species data, so a new species needs no guide code.
@@ -8911,7 +8953,7 @@ These rows come from the lead's review of the Sequencer screen mock-ups. The lea
 | D301 | F1.4, F1.5, F1.6, F1.10 | What marks the input needed next, and what shape do the buttons have? | Answered 2026-10-29 (lead). Dashed and moving borders "need to go away" and are "replaced with a subtle pulsating glow effect". Pill-shaped buttons "clash with the existing tab designs". A button takes the 45° tab trapezoid. Small controls, chips and messages take 45° cut corners | Answered |
 | D302 | F1.4, F1.5 | The lists grow with the number of animals and genes sequenced. How does the player reach the rest? | Answered 2026-10-29 (lead): "there will need to be scroll bars to go up and down the lists". The species list, the gene list and the Edit-tab animal list scroll by mouse wheel and by a bar drag | Answered |
 | D303 | F1.4, F1.5, F1.6 | Does the Sequencer screen use Material Design 3 motion, and can motion slow the screen? | Answered 2026-10-29 (lead). The lead asked for M3 motion ("Is it not possible to incorporate them?"). A delay after a click is one "I don't want impacting the actual experience". Motion only decorates. A click shows its result in the same frame, and text never fades | Answered |
-| D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched and Failed. A failed egg counts on its drive the same way as a hatch (F1.5 clone count). Skins joins the row when F2.2 adds variants; the lead sets then what unlocks one | Default taken with the lead's go on the F1.4 plan (2026-12-04) |
+| D304 | F1.4 | Which clone stats does the info card show, and how does the drive count them? | The lead asked for "total individuals cloned successfully and clones that failed and variants unlocked" (2026-10-26). The card shows Hatched and Failed. A failed egg counts on its drive the same way as a hatch (F1.5 clone count). Skins joins the row when F2.2 adds variants. A morph (skin set) counts as cloned on a drive after one hatch of it, and the row reads "Morphs" (D811, lead 2026-12-10) | Default taken with the lead's go on the F1.4 plan (2026-12-04) |
 | D305 | F1.4, F1.10 | How does the screen draw the soft glow? | A glow sprite for each shape (slot, button, panel), and code pulses its opacity. No shader, so both loaders draw it the same way | Default taken: F1.3 and F1.4 build it as a sprite with a pulsing opacity, no shader (D309). The lead checks it in game |
 
 ### D306 and later: Fossil Processor screen mock-up of 2026-10-29
@@ -9441,7 +9483,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D796 | F2.2 | May two marking layers be linked so that their colours are related? | Answered 2026-12-09 (lead): yes, in species data, never as an exact match: no two layers of an animal are the same shade. None of the six species sets a link until an artist asks. A slightly different shade is enough: the minimum is 3.5 ΔE00 on the drawn tint (`colors.min_difference`). A colour that comes too close is shifted by the smallest step, never refused, at the lab hatch, at Apply and at laying | Answered |
 | D797 | F2.2 | How many colour families may a species have? | Answered 2026-12-09 (lead): any number, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none uses the body family if it has a body layer, else it has no family | Answered |
 | D798 | F1.5, F2.2 | Does a matching colour also match in lightness, or in hue only? | Answered 2026-12-09 (lead): hue and lightness. A matching colour lies within one lightness step (± 4 HSL lightness points) of the layer it follows | Answered |
-| D799 | F2.5, F1.5 | Can an animal carry a hidden colour that shows in its young? | Answered 2026-12-09 (lead): yes, on colour layers only. The Sequencer shows it; colours never blend. Follow-ups: of a young's two inherited colours on a layer, the one from the more common palette shows and the rarer one hides, and equal rarity is a coin flip at laying; where inherited colours would come out too close, the young shows its other inherited colour; when no mix of the parents' colours fits, the inherited colour shifts slightly (never a fresh roll) | Answered |
+| D799 | F2.5, F1.5 | Can an animal carry a hidden colour that shows in its young? | Answered 2026-12-09 (lead): yes, on colour layers only. The Sequencer shows it. Changed 2026-12-10 (lead): a small blend shows, 0 to 25 % toward the other parent's copy, and the copies passed on stay unblended. Follow-ups: of a young's two inherited colours on a layer, the one from the more common palette shows and the rarer one hides, and equal rarity is a coin flip at laying; where inherited colours would come out too close, the young shows its other inherited colour; when no mix of the parents' colours fits, the inherited colour shifts slightly (never a fresh roll) | Answered |
 | D800 | F1.5 | May a species file define named variants? | Answered 2026-12-09 (lead): yes: one skin set plus any of the seven behaviour genes (aggression, intelligence, herd or pack size, tamability, nocturnal, stress tolerance, agility), with no limit on how many one variant sets. Chosen only in the Sequencer at 100 % DNA, never rolled. A pick counts as one skin-set pick; its genes use no edit slots and add no risk, and each gene must be isolated first | Answered |
 | D801 | F1.12 | Should a lab recipe work before the recipe book shows it? | Answered 2026-12-09 (lead): keep. A lab recipe works whenever its materials are there; the recipe book only shows it later | Answered |
 | D802 | Unassigned backlog | Should the tablet guide show the looks that a player has seen? | Answered 2026-12-09 (lead): yes. One variant page per species lists the skin sets and morphs that the player has seen. No separate nature page | Answered |
@@ -9458,6 +9500,16 @@ These rows come from the lead's decisions of 2026-12-09 on the taming ledger: wh
 | D806 | F2.5, F2.6, R04 | Which keeper rules that read trust stay in the Beta? | Answered 2026-12-09 (lead): three rules stay in the Beta. The keeper introduction (D750) needs familiarity 60 in place of known 60. The guest touch look (D740) needs familiarity 50 and fear below 10, with no trust clause. The lead length per species (D788) stays as it is. The need cue (D777) moves to R04 | Answered |
 | D807 | R04, F1.9, Unassigned backlog | Which taming items from outside the Beta join R04? | Answered 2026-12-09 (lead): riding and mount storage (D487, D761), an owner on a hatch without sneaking (F1.9 "Not in Beta"), and taming by stun and calming food (D486), still blocked on the guns (D08). The tablet park list and group orders stay in the Unassigned backlog (D728, D746) | Answered |
 | D808 | F2.5, F2.6, R04 | How do the trust terms of the rules that stay in the Beta read without trust? | Answered 2026-12-09 (lead): known (D702) reads familiarity alone, so the known-keeper line is familiarity 60, fear below 10, stress below 20. The startle (D704) spares a player out of view at familiarity above 40 (noticed earlier) and above 70 (never noticed), and its fear is 10 × (1 − knew) × (1 − familiarity ÷ 100). The calm-minute fear relief (D700) is 2 × (1 + 4 × familiarity ÷ 100); in R04 the trust share replaces the familiarity share, as D700 says today. The people prior (D705) has a trust term of 0 in the Beta; R04 adds trust back | Answered |
+
+### D809 to D811: skin sets across models and mixed morphs, of 2026-12-10
+
+These rows come from the lead's test of 2026-12-10: the Brachiosaurus Sorna skins on the Nublar model and back, the mixed-look mock-ups, and the Sequencer review of the same day.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D809 | F2.2, R02, Unassigned backlog, Art list | Can a skin set draw on another model of its species? | Answered 2026-12-10 (lead): yes, for every species with more than one model. A tool moves the body layers; each model keeps its own detail layers, tinted to the set's colours. Sex stays matched, and a one-sex cube (crest) takes paint only from the same sex. The Brachiosaurus JP and JW looks are one Nublar set: JP female, JW male | Answered |
+| D810 | F2.2, F2.5 | How does a young of two parents with different skin sets look? | Answered 2026-12-10 (lead): each body layer group (base, belly, pattern) comes whole from a random parent. Eyes, teeth, mouth, nostrils and claws keep the young's model shapes; only their colours mix. The young's sex picks the sets | Answered |
+| D811 | F1.5, F1.4 | Can a player mix morphs in the Sequencer? | Answered 2026-12-10 (lead): yes, at 100 % DNA once every skin set of the species has been cloned at least once on the drive. The screen calls skin sets "morphs". No hybrid entry or mode: the mixed look is the result of the layer picks. A "Colours" list in the Advanced view's left column (in place of the gene grid): a Morph row for the model, a morph pick for base, belly and each detail colour, and a tick box for each pattern layer of each morph, any number on together. No edit slot and no risk. Bred young keep D810: the pattern layers come whole from one parent | Answered |
 
 ## Change log
 
@@ -9606,3 +9658,4 @@ These rows come from the lead's decisions of 2026-12-09 on the taming ledger: wh
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
 - **2026-12-09 (Book of Dragons and FAUNA Engine research):** D700 and later, from the lead's answers of 2026-12-08 and 2026-12-09. F2.0 to F2.7: fear and familiarity per player, sight and hearing ranges, wounds that slow, herd flight on a shared heading, body mass and knockback, swimming at a waterline, body contact and stuck arrows, new owner orders, rules for food, sleep and stress, colour families and named variants. F4.1: a paleontologist visits after the first fossil. Every distance line gets a 4-block margin (D326). The tablet, riding, prey handling and the Release 1 species get the research pointers. Designs BD-1 to BD-39 are in `reports/Book of Dragons and FAUNA Engine designs.md`.
 - **2026-12-09 (lead: taming after the Beta):** D804 to D808. Taming leaves the Beta and becomes the Release 1 package R04: Taming, which depends on the released Beta. F2.6 keeps detection, warnings, hand-feeding and a keeper memory of fear and familiarity. The keeper introduction and the guest touch look stay and read familiarity. The lead length stays. In the Beta, known, the startle and the calm-minute fear relief read familiarity, and the people prior has no trust term (D808). The owner tools, keeper tag, fetch, the collapse, the BH.2 passive-trust check, the first-tamed advancement and 12 art rows move to R04. Riding, mount storage, an owner on a hatch and taming by stun join R04.
+- **2026-12-10 (lead: skin sets across models, mixed morphs):** D809 to D811, D799 changed. F2.2: skin sets draw on every model of their species; mixed looks for every species with two sets; the Brachiosaurus JP and JW looks are one Nublar set. F1.5: a Colours list mixes morphs layer by layer at 100 % DNA once every morph is hatched on the drive, with no edit slot and no risk. F2.5 part B: a small colour blend shows in the young, and the copies passed on stay unblended. R02: Parasaurolophus. Unassigned backlog: Stegosaurus.

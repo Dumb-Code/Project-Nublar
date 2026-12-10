@@ -106,10 +106,10 @@ Status words:
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tyrannosaurus | 38 | 3 | 3 | 9 | 35 | 2 | 0 |
-| Velociraptor | 31 | 2 | 31 | 24 | 34 | 1 | 1 |
+| Velociraptor | 31 | 2 | 31 | 24 | 38 | 1 | 1 |
 | Dilophosaurus | 34 | 1 | 21 | 5 | 74 | 3 | 0 |
 | Triceratops | 35 | 4 | 33 | 6 | 30 | 2 | 0 |
-| Brachiosaurus | 25 | 3 | 26 | 2 | 38 | 15 | 0 |
+| Brachiosaurus | 25 | 3 | 26 | 2 | 35 | 7 | 0 |
 | Gallimimus | 27 | 1 | 23 | 4 | 36 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **49** | **169** | **71** | **473** | **42** | **1** |
+| **Total (without guns)** | **252** | **49** | **169** | **71** | **474** | **34** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
-- **Counted rows:** 1056 (guns not included).
-- **Work left:** 762 rows (473 to make, 71 to export or convert, 169 to import, 49 to check in game), plus 42 shared files for the artist to confirm.
+- **Counted rows:** 1049 (guns not included).
+- **Work left:** 763 rows (474 to make, 71 to export or convert, 169 to import, 49 to check in game), plus 34 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -365,10 +365,11 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (34)**
+**To make (38)**
 
 - Models (1): Joint fix (seams), agent makes it (D332).
 - Skins, Nublar set (1): Bioluminescence glow mask.
+- Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Skins, crest and quill variants (7): Nublar female with Sorna crest: crest layer; Nublar male with Sorna crest: crest layer; Nublar male with quills: quill layer; Nublar male with arm quills: arm-quill layer; Sorna female with Nublar crest: crest layer; Sorna male with Nublar crest: crest layer; Sorna male with arm quills: arm-quill layer.
 - Skins, Sorna set (JP3) (2): Female: claws, mouth.
 - Animations (11): Call 2; Call 3; Idle 2; Limp; Injured or flinch; Guard nest; Hatch; Yawn; Shake body (extra); Idle 1 (placeholder); Threat display (screech) (placeholder).
@@ -480,6 +481,17 @@ REPO folder: dinosaurs/velociraptor/textures/_skins/sorna/<Female or Male>/. Non
 | Male: mouth | Fixed layer | Ready to import | F2.2 | …_8_mouth.png |
 | Male: eyes | Fixed layer | Ready to import | F2.2 | …_9_eyes.png |
 | Male: eyelids | Fixed layer | Ready to import | F2.2 | …_10_eyelids.png |
+
+### Skins and textures: sets on the other model (D809)
+
+The agent makes each one with the F2.2 mapping tool: the set's body layers moved onto the other model, with that model's own eyes, mouth, nostrils and claws in the set's colours. The artist accepts it.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Nublar female on the Sorna model | Nublar female look on the Sorna (JP3) model | Missing | F2.2 | From the Nublar female body layers. Agent makes it, the artist accepts it |
+| Nublar male on the Sorna model | Nublar male look on the Sorna (JP3) model | Missing | F2.2 | From the Nublar male body layers. Agent makes it, the artist accepts it |
+| Sorna female on the Nublar model | Sorna female look on the Nublar (JP/TLW) model | Missing | F2.2 | From the Sorna female body layers. Agent makes it, the artist accepts it |
+| Sorna male on the Nublar model | Sorna male look on the Nublar (JP/TLW) model | Missing | F2.2 | From the Sorna male body layers. Agent makes it, the artist accepts it |
 
 ### Animations
 
@@ -1033,11 +1045,11 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (38)**
+**To make (35)**
 
 - Models (1): Joint fix (seams), agent makes it (D332).
-- Skins, JP and JP3 sets (6): JP3 female: back; JP3 male: back; Bioluminescence glow mask; JP male: base (placeholder), belly (placeholder), back (placeholder).
-- Skins, JW set (4): JW female: base, belly, back, blue.
+- Skins, JP and JP3 sets (3): JP3 female: back; JP3 male: back; Bioluminescence glow mask.
+- Skins, sets on the other model (4): Nublar female and male on the Sorna model; Sorna female and male on the Nublar model. Agent makes them (D809).
 - Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
@@ -1048,11 +1060,11 @@ Milestone: Dinosaurs.
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
 - Sprites (2): Raw meat; Cooked meat.
 
-**To fix (20)**
+**To fix (12)**
 
 - Models (1): Adult model, JP3 look (export).
-- Skins, JP and JP3 sets (9): JP male: eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared); JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
-- Skins, JW set (6): JW male: mouth (confirm shared), toes (confirm shared); JW female: eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
+- Skins, JP and JP3 sets (5): JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
+- Skins, JW set (2): JW male: mouth (confirm shared), toes (confirm shared).
 - Animations (3): Swim (check in game); Eat (second clip) (check in game); JP3 model clip set (export).
 - Sprites (1): Species icon (egg and DNA) (check in game).
 
@@ -1082,9 +1094,9 @@ Mod folder: MOD/textures/entity/brachiosaurus/<gender>/. The mod male folder is 
 | JP3 female: back | Colour layer | Missing | F2.2 | Possible gap: JP and JW sets have a back layer |
 | JP3 male: back | Colour layer | Missing | F2.2 | Possible gap, as for the female |
 | Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene (Special Genes) | Missing | F2.7 | None. One mask per species. All skin sets of the species use it |
-| JP male: base | Body colour layer | Placeholder | F2.2 | Stand-in: female copy. Start from REPO old/Male/[PN] Brachiosaurus_jp1_adult_male_base.png |
-| JP male: belly | Colour layer | Placeholder | F2.2 | Stand-in: female copy. REPO old/Male …male_belly.png |
-| JP male: back | Colour layer | Placeholder | F2.2 | Stand-in: female copy. REPO old/Male …male_back.png |
+| JP male: base | Body colour layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
+| JP male: belly | Colour layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
+| JP male: back | Colour layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
 | JP3 female: base | Body colour layer | Ready to import | F2.2 | jp3_female/brachiosaurus_adult_female_JP3_1_base.png |
 | JP3 female: red | Colour layer | Ready to import | F2.2 | …_2_red.png |
 | JP3 female: belly | Colour layer | Ready to import | F2.2 | …_3_belly.png |
@@ -1096,10 +1108,10 @@ Mod folder: MOD/textures/entity/brachiosaurus/<gender>/. The mod male folder is 
 | JP3 male: base | Body colour layer | Ready to import | F2.2 | jp3_male/…male_JP3_1_base.png |
 | JP3 male: red | Colour layer | Ready to import | F2.2 | …_2_red.png |
 | JP3 male: stripes | Colour layer | Ready to import | F2.2 | …_4_stripes.png |
-| JP male: eyes | Fixed layer | Shared, artist to confirm | F2.2 | Female copy. No male eyes file anywhere |
-| JP male: mouth | Fixed layer | Shared, artist to confirm | F2.2 | Female copy. The JW male mouth is the same bytes |
-| JP male: nostrils | Fixed layer | Shared, artist to confirm | F2.2 | Female copy |
-| JP male: toes | Fixed layer | Shared, artist to confirm | F2.2 | Female copy. The JW male toes are the same bytes |
+| JP male: eyes | Fixed layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
+| JP male: mouth | Fixed layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
+| JP male: nostrils | Fixed layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
+| JP male: toes | Fixed layer | No art needed | F2.2 | The Nublar male is the JW male set (D809) |
 | JP3 male: belly | Colour layer | Shared, artist to confirm | F2.2 | …_3_belly.png, same bytes as the female |
 | JP3 male: eyes | Fixed layer | Shared, artist to confirm | F2.2 | Same bytes as the female |
 | JP3 male: mouth | Fixed layer | Shared, artist to confirm | F2.2 | Same bytes as the female |
@@ -1115,14 +1127,14 @@ Mod folder: MOD/textures/entity/brachiosaurus/<gender>/. The mod male folder is 
 
 ### Skins and textures: JW set
 
-JW sets are in Beta. REPO folder: textures/_skins/jw_male/ (male only). No JW female art exists.
+The Brachiosaurus JP and JW looks are one Nublar set (D809): the male uses these JW male files, the female uses the JP female files. REPO folder: textures/_skins/jw_male/.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| JW female: base | JW skin | Missing | F2.2 | None |
-| JW female: belly | Colour layer | Missing | F2.2 | None |
-| JW female: back | Colour layer | Missing | F2.2 | None |
-| JW female: blue | Colour layer | Missing | F2.2 | None |
+| JW female: base | JW skin | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: belly | Colour layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: back | Colour layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: blue | Colour layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
 | JW male: base | JW skin | Ready to import | F2.2 | jw_male/brachiosaurus_adult_male_JW_1_base.png |
 | JW male: belly | Colour layer | Ready to import | F2.2 | …_2_belly.png |
 | JW male: back | Colour layer | Ready to import | F2.2 | …_3_back.png |
@@ -1131,10 +1143,21 @@ JW sets are in Beta. REPO folder: textures/_skins/jw_male/ (male only). No JW fe
 | JW male: nostrils | Fixed layer | Ready to import | F2.2 | …_7_nostrils.png |
 | JW male: mouth | Fixed layer | Shared, artist to confirm | F2.2 | …_6_mouth.png, same bytes as the JP female mouth |
 | JW male: toes | Fixed layer | Shared, artist to confirm | F2.2 | …_8_toes.png, same bytes as the JP female toes |
-| JW female: eyes | Fixed layer | Shared, artist to confirm | F2.2 | Could use the JW male eyes |
-| JW female: mouth | Fixed layer | Shared, artist to confirm | F2.2 | Could use the JW male mouth |
-| JW female: nostrils | Fixed layer | Shared, artist to confirm | F2.2 | Could use the JW male nostrils |
-| JW female: toes | Fixed layer | Shared, artist to confirm | F2.2 | Could use the JW male toes |
+| JW female: eyes | Fixed layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: mouth | Fixed layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: nostrils | Fixed layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+| JW female: toes | Fixed layer | No art needed | F2.2 | The Nublar female is the JP female set (D809) |
+
+### Skins and textures: sets on the other model (D809)
+
+The agent makes each one with the F2.2 mapping tool: the set's body layers moved onto the other model, with that model's own eyes, mouth, nostrils and toes in the set's colours. The artist accepts it. Tested on 2026-12-10.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Nublar female on the Sorna model | Nublar female look on the JP3 model | Missing | F2.2 | From the JP female body layers. Agent makes it, the artist accepts it |
+| Nublar male on the Sorna model | Nublar male look on the JP3 model | Missing | F2.2 | From the JW male body layers. Agent makes it, the artist accepts it |
+| Sorna female on the Nublar model | Sorna female look on the JP1 model | Missing | F2.2 | From the JP3 female body layers. Agent makes it, the artist accepts it |
+| Sorna male on the Nublar model | Sorna male look on the JP1 model | Missing | F2.2 | From the JP3 male body layers. Agent makes it, the artist accepts it |
 
 ### Animations
 
