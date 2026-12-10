@@ -118,14 +118,14 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.processor.start",
-    "sounds": []
+    "sounds": ["projectnublar:block/processor/start"]
   },
 
   "block.processor.run":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.processor.run",
-    "sounds": ["projectnublar:block/processor/run_1", "projectnublar:block/processor/run_2"]
+    "sounds": ["projectnublar:block/processor/run"]
   },
 
   "block.processor.finished":
