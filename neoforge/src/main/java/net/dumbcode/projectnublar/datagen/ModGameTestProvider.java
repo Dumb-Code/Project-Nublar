@@ -212,6 +212,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
             fossilTest("aveinholdsonespecies", 20),
+            fossilTest("aveintakesthegroupofitsownheight", 20),
             fossilTest("apiecewithoutablockstaysstone", 20),
             fossilTest("veinblocksstaynearthebasequality", 20),
             fossilTest("askeletonclusterholdsoneanimal", 20),

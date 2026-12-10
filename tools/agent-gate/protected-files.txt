@@ -191,6 +191,7 @@ common/src/generated/resources/data/projectnublar/test_instance/atrippedgenerato
 common/src/generated/resources/data/projectnublar/test_instance/atrippedgeneratorkeepsitsfuel.json
 common/src/generated/resources/data/projectnublar/test_instance/atubeaddsitspercentandtheemptytubecomesback.json
 common/src/generated/resources/data/projectnublar/test_instance/aveinholdsonespecies.json
+common/src/generated/resources/data/projectnublar/test_instance/aveintakesthegroupofitsownheight.json
 common/src/generated/resources/data/projectnublar/test_instance/aveinwritesonlyhoststone.json
 common/src/generated/resources/data/projectnublar/test_instance/azerogeneratorbufferstoresandoffersnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/beginwithaninputmissingrestartssynthesis.json

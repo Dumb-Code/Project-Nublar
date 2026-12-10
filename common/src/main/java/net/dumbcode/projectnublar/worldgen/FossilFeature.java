@@ -40,14 +40,21 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
 
     /**
      * Runs one fossil try with the supplied table, returning true if any host block changed.
-     * {@code group} is the biome group at {@code origin}, the try's column height. The try picks
-     * a period, a species and a height ({@link VeinPick}, D542), then places the vein at that
-     * height in the column of {@code origin}.
+     * {@code group} is the biome group at {@code origin}, the try's column height: the try picks
+     * its period and species there ({@link VeinPick}, D542). The vein goes to the picked height in
+     * the column of {@code origin} and takes the biome group of that height for its vein chance
+     * and its blocks. A height in no fossil group places nothing.
      */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
                            BiomeGroup group, FossilTable table, FossilConfiguration config) {
         var pick = VeinPick.roll(table, group, random);
-        return pick != null && placeVein(level, random, origin.atY(pick.y()), group,
+        if (pick == null) {
+            return false;
+        }
+        var veinOrigin = origin.atY(pick.y());
+        // Biomes are 3D: a cave biome can lie under a desert, so read the vein's own height.
+        var veinGroup = BiomeGroup.of(level.getBiome(veinOrigin));
+        return veinGroup != null && placeVein(level, random, veinOrigin, veinGroup,
                 pick.species(), table.maxPeriodRarity(), config);
     }
 

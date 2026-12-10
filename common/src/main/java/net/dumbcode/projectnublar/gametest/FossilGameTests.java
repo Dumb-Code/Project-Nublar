@@ -1222,6 +1222,42 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
+    /** Checks that a vein takes the biome group of its own height, not of the column height. */
+    public static void aVeinTakesTheGroupOfItsOwnHeight(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var column = slab.start.offset(8, 2, 8);
+        var vein = column.above(16);
+        // A badlands layer above the desert slab, far enough that the biome lookup's blur
+        // cannot mix the two heights.
+        slab.fillBiome(vein.offset(-8, -6, -8), vein.offset(8, 6, 8), Biomes.BADLANDS);
+        helper.assertTrue(BiomeGroup.of(level.getBiome(column)) == BiomeGroup.DESERT
+                        && BiomeGroup.of(level.getBiome(vein)) == BiomeGroup.BADLANDS,
+                "Expected desert at the column height and badlands at the vein height");
+        var rex = slab.entry("tyrannosaurus_rex", 100, new Band(vein.getY(), vein.getY()));
+        // Desert 100 % and badlands 50 %: the vein chance must use the badlands share.
+        var percents = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 100,
+                BiomeGroup.BADLANDS, 50));
+        var table = new FossilTable(List.of(new FossilTable.Entry(rex.species(), rex.period(),
+                rex.depth(), 1, percents, rex.set(), 0)), Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SINGLE_ORE, 0);
+        int placed = 0;
+        for (int i = 0; i < 200; i++) {
+            level.setBlock(vein, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, column,
+                    BiomeGroup.DESERT, table, config)) {
+                placed++;
+                var group = level.getBlockState(vein).getValue(FossilBlock.BIOME_GROUP);
+                helper.assertTrue(group == BiomeGroup.BADLANDS,
+                        "The vein took the group " + group + ", not that of its own height");
+            }
+        }
+        level.setBlock(vein, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.assertTrue(placed >= 60 && placed <= 140,
+                "Expected about 100 of 200 veins at the badlands 50 %, got " + placed);
+        helper.succeed();
+    }
+
     /** Checks missing-piece weight and a set with no available piece. */
     public static void aPieceWithoutABlockStaysStone(GameTestHelper helper) {
         var slab = new Slab(helper);
