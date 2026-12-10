@@ -39,14 +39,19 @@ public record Phenotype(
                             .apply(instance, Phenotype::new));
 
     /**
-     * Checks that no component is null.
+     * Checks the components as the codec does on save, so a built value always saves and syncs. The
+     * own set is an empty {@code variant}, never {@link VariantLayer#OWN_SET} in it.
      *
      * @throws NullPointerException if a component is null
+     * @throws IllegalArgumentException if an id is empty or longer than {@link
+     *     VariantLayer#MAX_ID_LENGTH}
      */
     public Phenotype {
         Objects.requireNonNull(variant, "variant");
         Objects.requireNonNull(namedVariant, "namedVariant");
         Objects.requireNonNull(layers, "layers");
+        variant.ifPresent(id -> VariantLayer.checkId("variant", id));
+        namedVariant.ifPresent(id -> VariantLayer.checkId("namedVariant", id));
     }
 
     /**

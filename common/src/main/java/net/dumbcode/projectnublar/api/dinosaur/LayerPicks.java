@@ -52,10 +52,12 @@ public record LayerPicks(Map<String, String> fixedLayers, List<VariantLayer> ord
                             .apply(instance, LayerPicks::new));
 
     /**
-     * Checks the sizes and copies the map and the list.
+     * Copies the map and the list, then checks them as the codec does on save, so a built value
+     * always saves and syncs.
      *
      * @throws NullPointerException if a component, a name, a variant or an entry is null
-     * @throws IllegalArgumentException if a component is over its bound
+     * @throws IllegalArgumentException if a component is over its bound, or a layer name or variant
+     *     id in {@link #fixedLayers} is one the codec would refuse to save
      */
     public LayerPicks {
         fixedLayers = Map.copyOf(fixedLayers);
@@ -70,6 +72,10 @@ public record LayerPicks(Map<String, String> fixedLayers, List<VariantLayer> ord
                             + fixedLayers.size()
                             + ", "
                             + order.size());
+        }
+        for (Map.Entry<String, String> pick : fixedLayers.entrySet()) {
+            VariantLayer.checkId("fixed layer", pick.getKey());
+            VariantLayer.checkVariantId("fixed layer variant", pick.getValue());
         }
     }
 }

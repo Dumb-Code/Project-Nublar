@@ -79,12 +79,13 @@ public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implemen
 
 
     /**
-     * Puts the picked colour on the named layer of {@code data}, in place, under the variant that the animal draws
-     * (the key that {@link DinoData#colourOf} reads).
+     * Puts the picked colour on the named layer of {@code data}, in place, under the variant that
+     * the animal draws (the key that {@link DinoData#colourOf} reads).
      */
     private static void setLayerColour(DinoData data, String layer, int argb) {
         Map<VariantLayer, LayerColour> colours = new HashMap<>(data.layerColours());
-        colours.put(new VariantLayer(data.lookChoices().phenotype().modelVariant(), layer), LayerColour.of(argb));
+        String variant = data.lookChoices().phenotype().modelVariant();
+        colours.put(new VariantLayer(variant, layer), LayerColour.of(argb));
         data.setLayerColours(colours);
     }
 

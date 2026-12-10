@@ -45,7 +45,8 @@ import org.junit.jupiter.api.Test;
  *
  * <p>The bounds come from the screens: the DNA sliders of {@code SequencerScreen} (0 to 100),
  * the gene sliders of {@code CommonClientClass} (-100 to 100), the layer percents of
- * {@link LayerColour} (0 to 100, checked at decode) and the egg bed {@code IncubatorScreen} draws ({@link IncubatorMenu#BED_OFFSET}, {@link IncubatorMenu#BED_WIDTH},
+ * {@link LayerColour} (0 to 100, checked at decode) and the egg bed {@code IncubatorScreen}
+ * draws ({@link IncubatorMenu#BED_OFFSET}, {@link IncubatorMenu#BED_WIDTH},
  * {@link IncubatorMenu#BED_HEIGHT}).
  */
 class PacketValidationTest {
@@ -105,22 +106,27 @@ class PacketValidationTest {
     }
 
     /**
-     * A layer percent is 0 to 100 ({@link LayerColour}): a packet with one above it fails to decode,
-     * so it never reaches the handler.
+     * A layer percent is 0 to 100 ({@link LayerColour}): a packet with one above it fails to
+     * decode, so it never reaches the handler.
      */
     @Test
     void editInfoWithALayerPercentAbove100FailsToDecode() {
         RegistryFriendlyByteBuf above = editPacketWithLayerOpacity(101);
         assertThrows(DecoderException.class, () -> UpdateEditInfoPacket.STREAM_CODEC.decode(above));
 
-        UpdateEditInfoPacket packet = UpdateEditInfoPacket.STREAM_CODEC.decode(editPacketWithLayerOpacity(100));
+        UpdateEditInfoPacket packet =
+                UpdateEditInfoPacket.STREAM_CODEC.decode(editPacketWithLayerOpacity(100));
         assertEquals(Map.of(BASE, LayerColour.of(0xFF0000)), packet.info().layerColours());
     }
 
-    /** The bytes of an edit packet whose one layer colour has the opacity {@code percent}, written by hand. */
+    /**
+     * The bytes of an edit packet whose one layer colour has the opacity {@code percent}, written
+     * by hand.
+     */
     private static RegistryFriendlyByteBuf editPacketWithLayerOpacity(int percent) {
         DinoData data = new DinoData().withLayerColours(Map.of(BASE, LayerColour.of(0xFF0000)));
-        CompoundTag tag = (CompoundTag) DinoData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        CompoundTag tag =
+                (CompoundTag) DinoData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
         ListTag layers = tag.getListOrEmpty("layerColours");
         layers.getCompoundOrEmpty(0).putInt("opacity", percent);
         tag.put("layerColours", layers);
@@ -164,7 +170,9 @@ class PacketValidationTest {
         data.setBasePercentage(MAX_PERCENTAGE);
         data.setGeneValue(GENE, MIN_GENE_VALUE);
         data.setGeneValue(new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER), MAX_GENE_VALUE);
-        data.setLayerColours(Map.of(BASE, LayerColour.of(0x123456), new VariantLayer("sorna", "stripes"), new LayerColour(0x654321, 50, 50, 50)));
+        data.setLayerColours(Map.of(
+                BASE, LayerColour.of(0x123456),
+                new VariantLayer("sorna", "stripes"), new LayerColour(0x654321, 50, 50, 50)));
         assertTrue(UpdateEditInfoPacket.isValid(data));
     }
 

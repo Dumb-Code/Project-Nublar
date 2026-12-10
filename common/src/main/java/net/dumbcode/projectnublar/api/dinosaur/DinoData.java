@@ -161,11 +161,13 @@ public class DinoData {
             GENES_FIELD.forGetter(data -> data.advancedGenes),
             ENTITY_TYPE_ID.optionalFieldOf(BASE_DINO_KEY).forGetter(data -> Optional.of(savedEntityType(data.baseDino))),
             Codec.DOUBLE.optionalFieldOf(INCUBATION_PROGRESS_KEY, (double) NOT_SET).forGetter(data -> data.incubationProgress),
-            Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET).forGetter(data -> data.incubationTimeLeft),
+            Codec.INT.optionalFieldOf(INCUBATION_TIME_LEFT_KEY, NOT_SET)
+                    .forGetter(data -> data.incubationTimeLeft),
             EditFields.MAP_CODEC.forGetter(data -> data.editFields)
-    ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino, incubationProgress, incubationTimeLeft, editFields) ->
-            new DinoData(version, basePercentage, entityPercentages, genes, baseDino.orElse(null), incubationProgress,
-                    incubationTimeLeft, editFields)));
+    ).apply(instance, (version, basePercentage, entityPercentages, genes, baseDino,
+                       incubationProgress, incubationTimeLeft, editFields) ->
+            new DinoData(version, basePercentage, entityPercentages, genes, baseDino.orElse(null),
+                    incubationProgress, incubationTimeLeft, editFields)));
 
     /** {@link #CODEC} on the network, as an NBT tag. */
     public static final StreamCodec<RegistryFriendlyByteBuf, DinoData> STREAM_CODEC =
@@ -179,8 +181,15 @@ public class DinoData {
     private Map<EntityInfo, Double> entityPercentages = new HashMap<>();
     private Map<Genes.Gene, Double> advancedGenes = new HashMap<>();
     private Map<Genes.Gene, Double> finalGenes = new HashMap<>();
-    /** Immutable; a change sets a new value, so a copy may share it. */
+    /** Immutable; a change sets a new value ({@link #setEditFields}), so a copy may share it. */
     private EditFields editFields = EditFields.NONE;
+    /**
+     * The renderer reads these each frame, so {@link #setEditFields} works them out once per change
+     * of {@link #editFields}: the colour of each layer of the model variant, by layer name, and the
+     * rolled gender or null. They follow from {@link #editFields} and take no part in equals.
+     */
+    private Map<String, LayerColour> modelColours = Map.of();
+    private @Nullable Gender rolledGender;
 
     public DinoData() {
     }
@@ -199,7 +208,7 @@ public class DinoData {
         this.baseDino = baseDino;
         this.incubationProgress = incubationProgress;
         this.incubationTimeLeft = incubationTimeLeft;
-        this.editFields = Objects.requireNonNull(editFields, "editFields");
+        setEditFields(Objects.requireNonNull(editFields, "editFields"));
     }
 
     /**
@@ -242,8 +251,8 @@ public class DinoData {
 
     /**
      * Returns the colour of each layer that the player coloured, under its variant and layer name
-     * (D811): two variants' layers with the same name keep their own colours. An immutable map of at
-     * most {@link #MAX_LAYER_COLOURS}; a layer with no entry is unset.
+     * (D811): two variants' layers with the same name keep their own colours. An immutable map of
+     * at most {@link #MAX_LAYER_COLOURS}; a layer with no entry is unset.
      */
     public Map<VariantLayer, LayerColour> layerColours() {
         return editFields.layerColours();
@@ -262,25 +271,21 @@ public class DinoData {
     /**
      * Returns the colour that today's renderer draws on a layer: the colour of that layer of the
      * Phenotype's Variant pick, else of the animal's own set ({@link Phenotype#modelVariant()}).
-     * Until F2.2 draws mixed looks, an animal draws that variant's whole set.
+     * Until F2.2 draws mixed looks, an animal draws that variant's whole set. The renderer calls it
+     * each frame: one lookup in a map made when the colours or the look change, no allocation.
      *
      * @param layer the layer name; {@code base} for the base pass
      * @return its colour; {@link LayerColour#UNSET} when the player did not colour it
      */
     public LayerColour colourOf(String layer) {
-        Map<VariantLayer, LayerColour> colours = editFields.layerColours();
-        // The renderer asks each frame; most animals have no colour, and then nothing is allocated.
-        if (colours.isEmpty()) {
-            return LayerColour.UNSET;
-        }
-        String variant = editFields.look().phenotype().modelVariant();
-        return colours.getOrDefault(new VariantLayer(variant, layer), LayerColour.UNSET);
+        return modelColours.getOrDefault(layer, LayerColour.UNSET);
     }
 
     /**
      * Returns a copy of this genome with {@code colours} as its layer colours.
      *
-     * @param colours the colour of each layer by its variant and name; copied, unset entries left out
+     * @param colours the colour of each layer by its variant and name; copied, unset entries
+     *     left out
      * @return the new genome; this one does not change
      * @throws IllegalArgumentException if there are more than {@link #MAX_LAYER_COLOURS} colours
      * @throws NullPointerException if {@code colours}, a key or a colour is null
@@ -296,14 +301,37 @@ public class DinoData {
      * it changes the client Sequencer's genome in place, and its preview reads that genome. Other
      * code takes {@link #withLayerColours}.
      *
-     * @param colours the colour of each layer by its variant and name; copied, unset entries left out
+     * @param colours the colour of each layer by its variant and name; copied, unset entries
+     *     left out
      * @throws IllegalArgumentException if there are more than {@link #MAX_LAYER_COLOURS} colours
      * @throws NullPointerException if {@code colours}, a key or a colour is null
      */
     public void setLayerColours(Map<VariantLayer, LayerColour> colours) {
         EditFields fields = editFields;
-        editFields = new EditFields(colours, fields.genderChoice(), fields.genderSure(), fields.look(),
-                fields.variation(), fields.sourceDrive());
+        setEditFields(new EditFields(colours, fields.genderChoice(), fields.genderSure(),
+                fields.look(), fields.variation(), fields.sourceDrive()));
+    }
+
+    /** Sets the F1.5 fields and works out again what the renderer reads from them each frame. */
+    private void setEditFields(EditFields fields) {
+        editFields = fields;
+        modelColours = modelColoursOf(fields);
+        rolledGender = fields.variation().gender().orElse(null);
+    }
+
+    /** The colours of the model variant's layers, by layer name: what {@link #colourOf} reads. */
+    private static Map<String, LayerColour> modelColoursOf(EditFields fields) {
+        if (fields.layerColours().isEmpty()) {
+            return Map.of();
+        }
+        String variant = fields.look().phenotype().modelVariant();
+        Map<String, LayerColour> colours = new HashMap<>();
+        for (Map.Entry<VariantLayer, LayerColour> entry : fields.layerColours().entrySet()) {
+            if (entry.getKey().variant().equals(variant)) {
+                colours.put(entry.getKey().layer(), entry.getValue());
+            }
+        }
+        return Map.copyOf(colours);
     }
 
     /** Returns the gender that the player picked; {@link GenderChoice#RANDOM} when none. */
@@ -389,7 +417,7 @@ public class DinoData {
     /** A copy of this genome with {@code fields} as its F1.5 fields. */
     private DinoData withEditFields(EditFields fields) {
         DinoData data = copy();
-        data.editFields = fields;
+        data.setEditFields(fields);
         return data;
     }
 
@@ -441,15 +469,22 @@ public class DinoData {
 
     /**
      * Returns the animal's gender: the rolled gender, else male for the old gender gene value 2.0,
-     * else female (decision 10). Reads no gene table, as the renderer calls it each frame.
+     * else female (decision 10). The renderer calls it each frame: it reads no gene table and no
+     * {@code Optional}.
      */
     public Gender gender() {
-        Gender rolled = editFields.variation().gender().orElse(null);
-        if (rolled != null) {
-            return rolled;
+        if (rolledGender != null) {
+            return rolledGender;
         }
         Double oldGene = advancedGenes.get(GENDER_GENE);
-        return oldGene != null && oldGene.doubleValue() == OLD_MALE_GENE_VALUE ? Gender.MALE : Gender.FEMALE;
+        return oldGene != null && oldGene.doubleValue() == OLD_MALE_GENE_VALUE
+                ? Gender.MALE
+                : Gender.FEMALE;
+    }
+
+    /** Returns true when the hatch rolled the gender, as {@link #variation()} holds it. */
+    public boolean isGenderRolled() {
+        return rolledGender != null;
     }
 
     /**
@@ -655,7 +690,10 @@ public class DinoData {
         incubationTimeLeft = ticks;
     }
 
-    /** Equal when every saved field is equal, the F1.5 fields too; the version and the gene cache are ignored. */
+    /**
+     * Equal when every saved field is equal, the F1.5 fields too; the version and the gene cache
+     * are ignored.
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -675,8 +713,8 @@ public class DinoData {
 
     @Override
     public int hashCode() {
-        return Objects.hash(basePercentage, incubationProgress, incubationTimeLeft, baseDino, entityPercentages, advancedGenes,
-                editFields);
+        return Objects.hash(basePercentage, incubationProgress, incubationTimeLeft, baseDino,
+                entityPercentages, advancedGenes, editFields);
     }
 
     public record EntityInfo(EntityType<?> type, @Nullable String variant) {
@@ -701,52 +739,64 @@ public class DinoData {
      * @param variation what the hatch rolled
      * @param sourceDrive the drive of the last checked edit
      */
-    private record EditFields(Map<VariantLayer, LayerColour> layerColours, GenderChoice genderChoice,
-                              boolean genderSure, LookChoices look, CloneVariation variation,
-                              Optional<UUID> sourceDrive) {
+    private record EditFields(Map<VariantLayer, LayerColour> layerColours,
+                              GenderChoice genderChoice, boolean genderSure, LookChoices look,
+                              CloneVariation variation, Optional<UUID> sourceDrive) {
         /** Nothing picked, rolled or named: the value of a genome saved before F1.5. */
-        static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false, LookChoices.NONE,
-                CloneVariation.EMPTY, Optional.empty());
+        static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false,
+                LookChoices.NONE, CloneVariation.EMPTY, Optional.empty());
 
         /** The saved order of the colour entries, so a save does not depend on the map's order. */
-        private static final Comparator<Map.Entry<VariantLayer, LayerColour>> ENTRY_ORDER = Map.Entry.comparingByKey(
-                Comparator.comparing(VariantLayer::variant).thenComparing(VariantLayer::layer));
+        private static final Comparator<Map.Entry<VariantLayer, LayerColour>> ENTRY_ORDER =
+                Map.Entry.comparingByKey(Comparator.comparing(VariantLayer::variant)
+                        .thenComparing(VariantLayer::layer));
 
-        /** One colour entry: the keys of {@link VariantLayer} and of {@link LayerColour} in one compound. */
-        private static final Codec<Map.Entry<VariantLayer, LayerColour>> COLOUR_ENTRY = RecordCodecBuilder.create(
-                instance -> instance.group(
+        /** One colour entry: the keys of {@link VariantLayer} and {@link LayerColour} together. */
+        private static final Codec<Map.Entry<VariantLayer, LayerColour>> COLOUR_ENTRY =
+                RecordCodecBuilder.create(instance -> instance.group(
                         VariantLayer.MAP_CODEC.forGetter(Map.Entry::getKey),
                         LayerColour.MAP_CODEC.forGetter(Map.Entry::getValue)
                 ).apply(instance, Map::entry));
 
-        /** The colours as a list of entries; more than {@link #MAX_LAYER_COLOURS} or a key twice fails the decode. */
+        /**
+         * The colours as a list of entries; more than {@link #MAX_LAYER_COLOURS} or a key twice
+         * fails the decode.
+         */
         private static final Codec<Map<VariantLayer, LayerColour>> COLOURS = COLOUR_ENTRY
                 .sizeLimitedListOf(MAX_LAYER_COLOURS)
-                .flatXmap(EditFields::toColourMap, colours -> DataResult.success(toSavedEntries(colours)));
+                .flatXmap(EditFields::toColourMap,
+                        colours -> DataResult.success(toSavedEntries(colours)));
 
         /**
-         * The F1.5 keys, each optional. Too many layer colours, a key twice or a percent outside 0 to
-         * 100 fails the decode; an unknown gender choice reads as Random.
+         * The F1.5 keys, each optional. Too many layer colours, a key twice or a percent outside 0
+         * to 100 fails the decode; an unknown gender choice reads as Random.
          */
-        static final MapCodec<EditFields> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                COLOURS.optionalFieldOf(LAYER_COLOURS_KEY, Map.of()).forGetter(EditFields::layerColours),
-                GenderChoice.CODEC.lenientOptionalFieldOf(GENDER_CHOICE_KEY, GenderChoice.RANDOM)
-                        .forGetter(EditFields::genderChoice),
-                Codec.BOOL.optionalFieldOf(GENDER_SURE_KEY, false).forGetter(EditFields::genderSure),
-                LookChoices.CODEC.optionalFieldOf(LOOK_KEY, LookChoices.NONE).forGetter(EditFields::look),
-                CloneVariation.CODEC.optionalFieldOf(VARIATION_KEY, CloneVariation.EMPTY).forGetter(EditFields::variation),
-                UUIDUtil.CODEC.optionalFieldOf(SOURCE_DRIVE_KEY).forGetter(EditFields::sourceDrive)
-        ).apply(instance, EditFields::new));
+        static final MapCodec<EditFields> MAP_CODEC = RecordCodecBuilder.mapCodec(
+                instance -> instance.group(
+                        COLOURS.optionalFieldOf(LAYER_COLOURS_KEY, Map.of())
+                                .forGetter(EditFields::layerColours),
+                        GenderChoice.CODEC
+                                .lenientOptionalFieldOf(GENDER_CHOICE_KEY, GenderChoice.RANDOM)
+                                .forGetter(EditFields::genderChoice),
+                        Codec.BOOL.optionalFieldOf(GENDER_SURE_KEY, false)
+                                .forGetter(EditFields::genderSure),
+                        LookChoices.CODEC.optionalFieldOf(LOOK_KEY, LookChoices.NONE)
+                                .forGetter(EditFields::look),
+                        CloneVariation.CODEC.optionalFieldOf(VARIATION_KEY, CloneVariation.EMPTY)
+                                .forGetter(EditFields::variation),
+                        UUIDUtil.CODEC.optionalFieldOf(SOURCE_DRIVE_KEY)
+                                .forGetter(EditFields::sourceDrive)
+                ).apply(instance, EditFields::new));
 
         /**
-         * Checks the components and copies the colours, leaving out unset ones: an unset colour is the
-         * same as no entry.
+         * Checks the components and copies the colours, leaving out unset ones: an unset colour is
+         * the same as no entry.
          */
         EditFields {
             layerColours = withoutUnset(layerColours);
             if (layerColours.size() > MAX_LAYER_COLOURS) {
-                throw new IllegalArgumentException(
-                        "At most " + MAX_LAYER_COLOURS + " layer colours: " + layerColours.size());
+                throw new IllegalArgumentException("At most " + MAX_LAYER_COLOURS
+                        + " layer colours: " + layerColours.size());
             }
             Objects.requireNonNull(genderChoice, "genderChoice");
             Objects.requireNonNull(look, "look");
@@ -754,7 +804,8 @@ public class DinoData {
             Objects.requireNonNull(sourceDrive, "sourceDrive");
         }
 
-        private static Map<VariantLayer, LayerColour> withoutUnset(Map<VariantLayer, LayerColour> colours) {
+        private static Map<VariantLayer, LayerColour> withoutUnset(
+                Map<VariantLayer, LayerColour> colours) {
             Map<VariantLayer, LayerColour> kept = new HashMap<>();
             for (Map.Entry<VariantLayer, LayerColour> entry : colours.entrySet()) {
                 if (!entry.getValue().isUnset()) {
@@ -769,7 +820,8 @@ public class DinoData {
             Map<VariantLayer, LayerColour> colours = new HashMap<>();
             for (Map.Entry<VariantLayer, LayerColour> entry : entries) {
                 if (colours.put(entry.getKey(), entry.getValue()) != null) {
-                    return DataResult.error(() -> "A layer colour is saved twice: " + entry.getKey());
+                    return DataResult.error(
+                            () -> "A layer colour is saved twice: " + entry.getKey());
                 }
             }
             return DataResult.success(colours);
@@ -777,7 +829,8 @@ public class DinoData {
 
         private static List<Map.Entry<VariantLayer, LayerColour>> toSavedEntries(
                 Map<VariantLayer, LayerColour> colours) {
-            List<Map.Entry<VariantLayer, LayerColour>> entries = new ArrayList<>(colours.entrySet());
+            List<Map.Entry<VariantLayer, LayerColour>> entries =
+                    new ArrayList<>(colours.entrySet());
             entries.sort(ENTRY_ORDER);
             return entries;
         }

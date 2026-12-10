@@ -55,16 +55,41 @@ public record VariantLayer(String variant, String layer) {
      *     #MAX_ID_LENGTH}
      */
     public VariantLayer {
-        Objects.requireNonNull(variant, "variant");
-        Objects.requireNonNull(layer, "layer");
-        if (layer.isEmpty() || layer.length() > MAX_ID_LENGTH || variant.length() > MAX_ID_LENGTH) {
+        checkVariantId("variant", variant);
+        checkId("layer", layer);
+    }
+
+    /**
+     * Checks a look id as {@link #ID} does on save: 1 to {@link #MAX_ID_LENGTH} characters. The
+     * look records call it, so no value that they build fails to save or sync.
+     *
+     * @param what the id's name, for the message
+     * @param id the id
+     * @throws NullPointerException if {@code id} is null
+     * @throws IllegalArgumentException if {@code id} is empty or too long
+     */
+    static void checkId(String what, String id) {
+        Objects.requireNonNull(id, what);
+        if (id.isEmpty() || id.length() > MAX_ID_LENGTH) {
             throw new IllegalArgumentException(
-                    "Ids must be at most "
-                            + MAX_ID_LENGTH
-                            + " characters: "
-                            + variant
-                            + ", "
-                            + layer);
+                    what + " must be 1 to " + MAX_ID_LENGTH + " characters: " + id);
+        }
+    }
+
+    /**
+     * Checks a variant id as {@link #VARIANT_ID} does on save: 0 to {@link #MAX_ID_LENGTH}
+     * characters, where "" is {@link #OWN_SET}.
+     *
+     * @param what the id's name, for the message
+     * @param id the id
+     * @throws NullPointerException if {@code id} is null
+     * @throws IllegalArgumentException if {@code id} is too long
+     */
+    static void checkVariantId(String what, String id) {
+        Objects.requireNonNull(id, what);
+        if (id.length() > MAX_ID_LENGTH) {
+            throw new IllegalArgumentException(
+                    what + " must be at most " + MAX_ID_LENGTH + " characters: " + id);
         }
     }
 

@@ -138,7 +138,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final int JUVENILE_MAX_AGE = -12000;
     public static final int SUB_ADULT_MAX_AGE = -6000;
 
-    /** The old gender gene's numbers, which {@link #getDinoGender()} gives: 2.0 male, 1.0 female. */
+    /** The old gender gene's numbers, given by {@link #getDinoGender()}: 2.0 male, 1.0 female. */
     private static final double MALE_GENE_VALUE = 2.0;
     private static final double FEMALE_GENE_VALUE = 1.0;
     /** The name of the base pass's colour layer. */
@@ -1684,7 +1684,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (data.gender() == Gender.MALE) {
             return MALE_GENE_VALUE;
         }
-        if (data.variation().gender().isPresent()) {
+        if (data.isGenderRolled()) {
             return FEMALE_GENE_VALUE;
         }
         return data.getGeneValue(GeneInit.GENDER.get());
@@ -2009,13 +2009,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SKIN SETTER
     /**
-     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class): the {@link LayerColour#argb()} of
-     * the layer's colour by its name ({@link DinoData#colourOf}), which is {@code 0x00FFFFFF} for a layer with no
-     * colour, as before. White for a layer with no basic colour. Each layer has its own colour, so no layer borrows
-     * its basic layer's colour any more: no genome saved before F1.5 holds a colour.
+     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class): the
+     * {@link LayerColour#argb()} of the layer's colour by its name ({@link DinoData#colourOf}),
+     * which is {@code 0x00FFFFFF} for a layer with no colour, as before. White for a layer with
+     * no basic colour. Each layer has its own colour, so no layer borrows its basic layer's
+     * colour any more: no genome saved before F1.5 holds a colour.
      *
      * @param layer     the layer's draw index; the colour no longer depends on it
-     * @param dinoLayer the layer, or null for the base pass, whose colour is the one of {@code base}
+     * @param dinoLayer the layer, or null for the base pass, whose colour is the one of
+     *                  {@code base}
      */
     public int layerColor(int layer, DinoLayer dinoLayer) {
         if (dinoLayer != null && dinoLayer.getBasicLayer() == -1) {

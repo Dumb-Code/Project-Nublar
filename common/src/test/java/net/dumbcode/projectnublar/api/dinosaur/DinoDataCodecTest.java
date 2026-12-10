@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,12 +54,15 @@ class DinoDataCodecTest {
             new Genes.Gene("gender", GeneGroup.LOOK, GeneKind.GENDER);
     private static final UUID DRIVE = UUID.fromString("3f0c1d52-8a7e-4b6f-9c2d-5e1a7b3c9d04");
     private static final VariantLayer OWN_BASE = VariantLayer.ownSet("base");
-    /** A two-variant fixture (no species has two variants until F2.2): both have a layer "stripes". */
+    /**
+     * A two-variant fixture (no species has two variants until F2.2): both have a layer
+     * "stripes".
+     */
     private static final VariantLayer NUBLAR_STRIPES = new VariantLayer("nublar", "stripes");
     private static final VariantLayer SORNA_STRIPES = new VariantLayer("sorna", "stripes");
     /** The keys that F1.5 adds; every one is optional. */
-    private static final Set<String> NEW_KEYS =
-            Set.of("layerColours", "genderChoice", "genderSure", "look", "variation", "sourceDrive");
+    private static final Set<String> NEW_KEYS = Set.of(
+            "layerColours", "genderChoice", "genderSure", "look", "variation", "sourceDrive");
 
     @BeforeAll
     static void bootstrap() {
@@ -102,9 +106,10 @@ class DinoDataCodecTest {
      * Sorna eyes, and the Nublar belly under both stripes layers.
      */
     private static Phenotype mixedLook() {
-        return new Phenotype(Optional.of("sorna"), Optional.of("sorna_alpha"), Optional.of(new LayerPicks(
+        LayerPicks picks = new LayerPicks(
                 Map.of("base", "nublar", "eyes", "sorna"),
-                List.of(new VariantLayer("nublar", "belly"), SORNA_STRIPES, NUBLAR_STRIPES))));
+                List.of(new VariantLayer("nublar", "belly"), SORNA_STRIPES, NUBLAR_STRIPES));
+        return new Phenotype(Optional.of("sorna"), Optional.of("sorna_alpha"), Optional.of(picks));
     }
 
     /** What a hatch could roll, with the given gender. */
@@ -113,7 +118,9 @@ class DinoDataCodecTest {
                 RiskBehaviour.LONER, Map.of(AGGRESSION, -7.5));
     }
 
-    /** The saved form of {@code count} colours of the own set's layers {@code layer0, layer1, ...}. */
+    /**
+     * The saved form of {@code count} colours of the own set's layers {@code layer0, layer1, ...}.
+     */
     private static ListTag savedColours(int count) {
         ListTag colours = new ListTag();
         for (int i = 0; i < count; i++) {
@@ -124,8 +131,10 @@ class DinoDataCodecTest {
 
     /** The saved form of one colour entry under {@code key}. */
     private static CompoundTag savedColour(VariantLayer key) {
-        CompoundTag entry = (CompoundTag) VariantLayer.CODEC.encodeStart(NbtOps.INSTANCE, key).getOrThrow();
-        CompoundTag colour = (CompoundTag) LayerColour.CODEC.encodeStart(NbtOps.INSTANCE, LayerColour.of(0x123456))
+        CompoundTag entry =
+                (CompoundTag) VariantLayer.CODEC.encodeStart(NbtOps.INSTANCE, key).getOrThrow();
+        CompoundTag colour = (CompoundTag) LayerColour.CODEC
+                .encodeStart(NbtOps.INSTANCE, LayerColour.of(0x123456))
                 .getOrThrow();
         return entry.merge(colour);
     }
@@ -357,8 +366,9 @@ class DinoDataCodecTest {
 
     @Test
     void theSaveRoundTripsWithColoursAndTheBaseSpecies() {
-        Map<VariantLayer, LayerColour> colours =
-                Map.of(OWN_BASE, LayerColour.of(0x123456), SORNA_STRIPES, new LayerColour(0xABCDEF, 40, 60, 80));
+        Map<VariantLayer, LayerColour> colours = Map.of(
+                OWN_BASE, LayerColour.of(0x123456),
+                SORNA_STRIPES, new LayerColour(0xABCDEF, 40, 60, 80));
         DinoData data = full().withLayerColours(colours);
         DinoData decoded = parse(encode(data));
         assertEquals(data, decoded);
@@ -375,19 +385,79 @@ class DinoDataCodecTest {
         LayerColour own = LayerColour.of(0x00FF00);
         LayerColour nublar = LayerColour.of(0xFF0000);
         LayerColour sorna = LayerColour.of(0x0000FF);
-        DinoData data = full().withLayerColours(
-                Map.of(VariantLayer.ownSet("stripes"), own, NUBLAR_STRIPES, nublar, SORNA_STRIPES, sorna));
+        DinoData data = full().withLayerColours(Map.of(
+                VariantLayer.ownSet("stripes"), own, NUBLAR_STRIPES, nublar, SORNA_STRIPES, sorna));
         assertEquals(own, data.colourOf("stripes"), "no Phenotype pick: the own set");
         assertEquals(LayerColour.UNSET, data.colourOf("belly"));
 
-        DinoData sornaLook = data.withLookChoices(new LookChoices(mixedLook(), Optional.empty(), Optional.empty(),
-                List.of()));
+        DinoData sornaLook = data.withLookChoices(
+                new LookChoices(mixedLook(), Optional.empty(), Optional.empty(), List.of()));
         assertEquals(sorna, sornaLook.colourOf("stripes"), "the Variant pick is Sorna");
         assertEquals(nublar, sornaLook.layerColour(NUBLAR_STRIPES));
         DinoData decoded = parse(encode(sornaLook));
         assertEquals(sornaLook, decoded);
         assertEquals(sorna, decoded.colourOf("stripes"));
         assertEquals(nublar, decoded.layerColour(NUBLAR_STRIPES));
+    }
+
+    /**
+     * The renderer's read ({@code colourOf}) comes from a map made when the colours or the look
+     * change, so two reads give the same object and every change shows at once.
+     */
+    @Test
+    void theRenderersColourReadFollowsEachChangeOfTheColoursAndTheLook() {
+        LayerColour green = LayerColour.of(0x00FF00);
+        LayerColour blue = LayerColour.of(0x0000FF);
+        LayerColour red = LayerColour.of(0xFF0000);
+        DinoData data = full().withLayerColours(
+                Map.of(VariantLayer.ownSet("stripes"), green, SORNA_STRIPES, blue));
+        assertSame(data.colourOf("stripes"), data.colourOf("stripes"));
+        assertEquals(green, data.colourOf("stripes"));
+
+        DinoData sorna = data.withLookChoices(
+                new LookChoices(mixedLook(), Optional.empty(), Optional.empty(), List.of()));
+        assertEquals(blue, sorna.colourOf("stripes"), "a new look");
+        assertEquals(blue, parse(encode(sorna)).colourOf("stripes"), "after a load");
+        assertEquals(LayerColour.UNSET, sorna.withLayerColours(Map.of()).colourOf("stripes"));
+
+        data.setLayerColours(Map.of(VariantLayer.ownSet("stripes"), red));
+        assertEquals(red, data.colourOf("stripes"), "an in-place change");
+        assertEquals(red, data.copy().colourOf("stripes"), "a copy");
+        assertEquals(green, data.withLayerColours(Map.of(VariantLayer.ownSet("stripes"), green))
+                .colourOf("stripes"), "new colours");
+    }
+
+    /**
+     * A built look value is one that the codec saves: the constructors refuse each id that the
+     * codec refuses, an empty one and one of 65 characters.
+     */
+    @Test
+    void aLookIdThatTheCodecRefusesIsRefusedWhenBuilt() {
+        String longId = "x".repeat(VariantLayer.MAX_ID_LENGTH + 1);
+        for (String bad : List.of("", longId)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new Phenotype(Optional.of(bad), Optional.empty(), Optional.empty()));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new Phenotype(Optional.empty(), Optional.of(bad), Optional.empty()));
+            assertThrows(IllegalArgumentException.class, () -> new LookChoices(
+                    Phenotype.NONE, Optional.of(bad), Optional.empty(), List.of()));
+            assertThrows(IllegalArgumentException.class, () -> new LookChoices(
+                    Phenotype.NONE, Optional.empty(), Optional.of(bad), List.of()));
+            assertThrows(IllegalArgumentException.class, () -> new LookChoices(
+                    Phenotype.NONE, Optional.empty(), Optional.empty(), List.of(bad)));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new LayerPicks(Map.of(bad, "sorna"), List.of()));
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> new LayerPicks(Map.of("base", longId), List.of()));
+
+        String longest = "x".repeat(VariantLayer.MAX_ID_LENGTH);
+        LayerPicks picks = new LayerPicks(Map.of(longest, VariantLayer.OWN_SET), List.of());
+        Phenotype phenotype =
+                new Phenotype(Optional.of(longest), Optional.of(longest), Optional.of(picks));
+        DinoData edge = full().withLookChoices(new LookChoices(
+                phenotype, Optional.of(longest), Optional.of(longest), List.of(longest)));
+        assertEquals(edge, parse(encode(edge)), "the longest ids and the own set save");
     }
 
     /** D811 and D800: a named variant and the layer picks of a mixed look are saved together. */
@@ -400,8 +470,8 @@ class DinoDataCodecTest {
         assertEquals("sorna", phenotype.modelVariant());
         LayerPicks picks = phenotype.layers().orElseThrow();
         assertEquals(Map.of("base", "nublar", "eyes", "sorna"), picks.fixedLayers());
-        assertEquals(List.of(new VariantLayer("nublar", "belly"), SORNA_STRIPES, NUBLAR_STRIPES), picks.order(),
-                "the order is kept");
+        assertEquals(List.of(new VariantLayer("nublar", "belly"), SORNA_STRIPES, NUBLAR_STRIPES),
+                picks.order(), "the order is kept");
         assertEquals(VariantLayer.OWN_SET, Phenotype.NONE.modelVariant());
     }
 
@@ -412,7 +482,8 @@ class DinoDataCodecTest {
                 .apply(new FriendlyByteBuf(Unpooled.buffer()));
         DinoData.STREAM_CODEC.encode(buf, data);
         DinoData decoded = DinoData.STREAM_CODEC.decode(buf);
-        assertEquals(0, buf.readableBytes(), "the decoder must consume every byte the encoder wrote");
+        assertEquals(0, buf.readableBytes(),
+                "the decoder must consume every byte the encoder wrote");
         assertEquals(data, decoded);
         assertEquals(data.layerColours(), decoded.layerColours());
         assertEquals(GenderChoice.MALE, decoded.genderChoice());
@@ -422,7 +493,10 @@ class DinoDataCodecTest {
         assertEquals(Optional.of(DRIVE), decoded.sourceDrive());
     }
 
-    /** A genome saved before F1.5 (the 1.20.1 shape) loads with the new defaults and equals itself after a save. */
+    /**
+     * A genome saved before F1.5 (the 1.20.1 shape) loads with the new defaults and equals itself
+     * after a save.
+     */
     @Test
     void aSaveFromBeforeTheseKeysLoadsWithDefaults() {
         CompoundTag tag = encode(full());
@@ -453,7 +527,8 @@ class DinoDataCodecTest {
                 assertEquals(old.get(key), withNew.get(key), key);
             }
         }
-        assertEquals(Set.of("entity_0", "entity_1"), withNew.getCompoundOrEmpty("entityPercentages").keySet());
+        assertEquals(Set.of("entity_0", "entity_1"),
+                withNew.getCompoundOrEmpty("entityPercentages").keySet());
         assertEquals(entityEntries(old), entityEntries(withNew));
     }
 
@@ -480,11 +555,14 @@ class DinoDataCodecTest {
         assertNotEquals(base, base.withGenderChoice(GenderChoice.FEMALE, true));
         assertNotEquals(base, base.withGenderChoice(GenderChoice.MALE, false));
         assertNotEquals(base, base.withLookChoices(LookChoices.NONE));
-        Phenotype wholeSorna = new Phenotype(Optional.of("sorna"), Optional.empty(), Optional.empty());
-        assertNotEquals(base, base.withLookChoices(new LookChoices(wholeSorna, Optional.of("long_brow"),
-                Optional.of("ivory"), List.of("glow", "fins"))), "the Phenotype alone");
+        Phenotype wholeSorna =
+                new Phenotype(Optional.of("sorna"), Optional.empty(), Optional.empty());
+        assertNotEquals(base, base.withLookChoices(new LookChoices(wholeSorna,
+                Optional.of("long_brow"), Optional.of("ivory"), List.of("glow", "fins"))),
+                "the Phenotype alone");
         assertNotEquals(base, base.withVariation(rolled(Gender.MALE)));
-        assertNotEquals(base, base.withSourceDrive(UUID.fromString("00000000-0000-0000-0000-000000000001")));
+        assertNotEquals(base,
+                base.withSourceDrive(UUID.fromString("00000000-0000-0000-0000-000000000001")));
     }
 
     /** A with method gives a new genome and leaves the one it was called on as it was. */
@@ -502,17 +580,24 @@ class DinoDataCodecTest {
      */
     @Test
     void theLayerColoursAreTheGenomesOwn() {
-        Map<VariantLayer, LayerColour> colours = new HashMap<>(Map.of(OWN_BASE, LayerColour.of(0x123456)));
+        Map<VariantLayer, LayerColour> colours =
+                new HashMap<>(Map.of(OWN_BASE, LayerColour.of(0x123456)));
         DinoData data = new DinoData();
         data.setLayerColours(colours);
         colours.put(SORNA_STRIPES, LayerColour.of(0x654321));
         assertEquals(Map.of(OWN_BASE, LayerColour.of(0x123456)), data.layerColours());
-        assertThrows(UnsupportedOperationException.class, () -> data.layerColours().put(SORNA_STRIPES, LayerColour.UNSET));
-        assertEquals(LayerColour.UNSET, data.layerColour(SORNA_STRIPES), "a layer with no colour is unset");
-        assertEquals(new DinoData(), new DinoData().withLayerColours(Map.of(OWN_BASE, LayerColour.UNSET)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> data.layerColours().put(SORNA_STRIPES, LayerColour.UNSET));
+        assertEquals(LayerColour.UNSET, data.layerColour(SORNA_STRIPES),
+                "a layer with no colour is unset");
+        assertEquals(new DinoData(),
+                new DinoData().withLayerColours(Map.of(OWN_BASE, LayerColour.UNSET)));
     }
 
-    /** An egg's genome is what the Sequencer made: the hatch rolls the variation, so the egg has none. */
+    /**
+     * An egg's genome is what the Sequencer made: the hatch rolls the variation, so the egg has
+     * none.
+     */
     @Test
     void anEggGenomeHasNoVariation() {
         DinoData egg = new DinoData();
@@ -534,7 +619,8 @@ class DinoDataCodecTest {
         for (int i = 0; i <= DinoData.MAX_LAYER_COLOURS; i++) {
             tooMany.put(VariantLayer.ownSet("layer" + i), LayerColour.of(i));
         }
-        assertThrows(IllegalArgumentException.class, () -> new DinoData().withLayerColours(tooMany));
+        assertThrows(IllegalArgumentException.class,
+                () -> new DinoData().withLayerColours(tooMany));
     }
 
     /** Each variant and layer holds one colour: a save that names one twice is refused. */
@@ -551,7 +637,10 @@ class DinoDataCodecTest {
         assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, tag).isError());
     }
 
-    /** The Phenotype's lists and ids have bounds, so a forged packet cannot make the server allocate much. */
+    /**
+     * The Phenotype's lists and ids have bounds, so a forged packet cannot make the server
+     * allocate much.
+     */
     @Test
     void phenotypeListsAndIdsOverTheirBoundsAreRefused() {
         List<VariantLayer> order = new ArrayList<>();
@@ -588,7 +677,8 @@ class DinoDataCodecTest {
         longPhenotype.putString("variant", longId);
         longLook.put("phenotype", longPhenotype);
         longVariant.put("look", longLook);
-        assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, longVariant).isError(), "a 65-character id");
+        assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, longVariant).isError(),
+                "a 65-character id");
     }
 
     @Test
@@ -603,8 +693,8 @@ class DinoDataCodecTest {
         look.put("specialGenes", specials);
         tag.put("look", look);
         assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, tag).isError());
-        assertThrows(IllegalArgumentException.class, () -> new LookChoices(Phenotype.NONE, Optional.empty(),
-                Optional.empty(), List.of("a", "b", "c", "d")));
+        assertThrows(IllegalArgumentException.class, () -> new LookChoices(Phenotype.NONE,
+                Optional.empty(), Optional.empty(), List.of("a", "b", "c", "d")));
     }
 
     @Test
@@ -615,7 +705,8 @@ class DinoDataCodecTest {
                 ListTag colours = savedColours(1);
                 colours.getCompoundOrEmpty(0).putInt(key, percent);
                 tag.put("layerColours", colours);
-                assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, tag).isError(), key + " " + percent);
+                assertTrue(DinoData.CODEC.parse(NbtOps.INSTANCE, tag).isError(),
+                        key + " " + percent);
             }
         }
     }
@@ -631,7 +722,8 @@ class DinoDataCodecTest {
         DinoData decoded = parse(tag);
         assertEquals(GenderChoice.RANDOM, decoded.genderChoice());
         assertEquals(Morph.NONE, decoded.variation().morph());
-        assertEquals(Optional.of(Gender.FEMALE), decoded.variation().gender(), "the other values stay");
+        assertEquals(Optional.of(Gender.FEMALE), decoded.variation().gender(),
+                "the other values stay");
     }
 
     /** D576: what uses an edit slot. */
@@ -642,23 +734,28 @@ class DinoDataCodecTest {
         data.setGeneValue(SPEED, 12);
         data.setGeneValue(AGGRESSION, 0);
         data.setGeneValue(GENDER, 2);
-        assertEquals(1, data.editCount(), "a number gene with an edit; an edit of 0 and the gender gene count none");
+        assertEquals(1, data.editCount(),
+                "a number gene with an edit; an edit of 0 and the gender gene count none");
 
         assertEquals(1, data.withLayerColours(Map.of(OWN_BASE, LayerColour.UNSET)).editCount());
-        data = data.withLayerColours(Map.of(OWN_BASE, LayerColour.of(0x123456), SORNA_STRIPES, LayerColour.of(0x654321)));
+        data = data.withLayerColours(Map.of(
+                OWN_BASE, LayerColour.of(0x123456), SORNA_STRIPES, LayerColour.of(0x654321)));
         assertEquals(2, data.editCount(), "the colour gene: one for all layers");
 
         assertEquals(3, data.withGenderChoice(GenderChoice.MALE, true).editCount());
         assertEquals(3, data.withGenderChoice(GenderChoice.FEMALE, true).editCount());
-        assertEquals(2, data.withGenderChoice(GenderChoice.MALE, false).editCount(), "a choice below 80 %");
+        assertEquals(2, data.withGenderChoice(GenderChoice.MALE, false).editCount(),
+                "a choice below 80 %");
         assertEquals(2, data.withGenderChoice(GenderChoice.RANDOM, true).editCount(), "random");
 
         assertEquals(2, data.withLookChoices(new LookChoices(mixedLook(), Optional.empty(),
-                Optional.empty(), List.of())).editCount(), "the Phenotype gene and a named variant count none");
+                Optional.empty(), List.of())).editCount(),
+                "the Phenotype gene and a named variant count none");
         assertEquals(6, data.withLookChoices(new LookChoices(mixedLook(), Optional.of("long_brow"),
                 Optional.of("ivory"), List.of("glow", "fins"))).editCount(),
                 "the horn set, the horn colour and each special gene");
-        assertEquals(0, new DinoData().withLayerColours(Map.of(OWN_BASE, LayerColour.UNSET)).editCount());
+        assertEquals(0,
+                new DinoData().withLayerColours(Map.of(OWN_BASE, LayerColour.UNSET)).editCount());
     }
 
     /** Decision 10: the rolled gender, else male for the old gene value 2.0, else female. */
@@ -666,16 +763,24 @@ class DinoDataCodecTest {
     void anOldMaleGeneValueStillReadsAsMale() {
         DinoData data = new DinoData();
         assertEquals(Gender.FEMALE, data.gender());
+        assertFalse(data.isGenderRolled());
         data.setGeneValue(GENDER, 2.0);
         assertEquals(Gender.MALE, data.gender());
-        assertEquals(Gender.FEMALE, data.withVariation(rolled(Gender.FEMALE)).gender(), "a rolled gender wins");
+        assertEquals(Gender.FEMALE, data.withVariation(rolled(Gender.FEMALE)).gender(),
+                "a rolled gender wins");
+        assertTrue(data.withVariation(rolled(Gender.FEMALE)).isGenderRolled());
+        assertTrue(data.withVariation(rolled(Gender.FEMALE)).copy().isGenderRolled(), "a copy");
         data.setGeneValue(GENDER, 1.0);
         assertEquals(Gender.FEMALE, data.gender());
         assertEquals(Gender.MALE, data.withVariation(rolled(Gender.MALE)).gender());
-        assertEquals(Gender.MALE, parse(encode(new DinoData().withVariation(rolled(Gender.MALE)))).gender());
+        assertEquals(Gender.MALE,
+                parse(encode(new DinoData().withVariation(rolled(Gender.MALE)))).gender());
     }
 
-    /** Decision 8: a genome of the legacy page holds the base species in its donor map; it is not a donor. */
+    /**
+     * Decision 8: a genome of the legacy page holds the base species in its donor map; it is not
+     * a donor.
+     */
     @Test
     void theDonorShareLeavesOutTheBaseSpecies() {
         DinoData data = new DinoData();

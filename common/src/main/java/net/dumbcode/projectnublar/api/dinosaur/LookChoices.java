@@ -56,7 +56,8 @@ public record LookChoices(
      *
      * @throws NullPointerException if a component or a special gene is null
      * @throws IllegalArgumentException if there are more than {@link #MAX_SPECIAL_GENES} special
-     *     genes
+     *     genes, or an id is empty or longer than {@link VariantLayer#MAX_ID_LENGTH}, which the
+     *     codec would refuse to save
      */
     public LookChoices {
         Objects.requireNonNull(phenotype, "phenotype");
@@ -66,6 +67,11 @@ public record LookChoices(
         if (specialGenes.size() > MAX_SPECIAL_GENES) {
             throw new IllegalArgumentException(
                     "At most " + MAX_SPECIAL_GENES + " special genes: " + specialGenes);
+        }
+        hornSet.ifPresent(id -> VariantLayer.checkId("hornSet", id));
+        hornColour.ifPresent(id -> VariantLayer.checkId("hornColour", id));
+        for (String gene : specialGenes) {
+            VariantLayer.checkId("specialGene", gene);
         }
     }
 }
