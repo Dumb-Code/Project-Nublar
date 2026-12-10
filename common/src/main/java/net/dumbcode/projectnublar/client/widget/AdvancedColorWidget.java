@@ -5,6 +5,8 @@ package net.dumbcode.projectnublar.client.widget;
 
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -18,7 +20,9 @@ import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implements GeneHolder{
 
@@ -58,11 +62,11 @@ public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implemen
     public void init(boolean rebuild) {
         this.colorWidget = new FilteredSelectionWidget<>(this.getX(), this.getY(), this.getWidth(), Component.empty(), (selection) -> {
             currentLayer = entries.indexOf(selection);
-            colorWheelWidget.setFromRBG(host.dinoData().getLayerColors().get(currentLayer));
+            colorWheelWidget.setFromRBG(host.dinoData().colourOf(selection).argb());
             this.host.sendUpdate(host.dinoData());
         });
         colorWheelWidget = new DinoColorPickerWidget<>(this,this.getX(), this.getY() + 20, 80, 80, Component.empty(), (color) -> {
-            host.dinoData().getLayerColors().set(currentLayer, color);
+            setLayerColour(host.dinoData(), entries.get(currentLayer), color);
             this.host.sendUpdate(host.dinoData());
 
         });
@@ -73,6 +77,16 @@ public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implemen
 
     }
 
+
+    /**
+     * Puts the picked colour on the named layer of {@code data}, in place, under the variant that the animal draws
+     * (the key that {@link DinoData#colourOf} reads).
+     */
+    private static void setLayerColour(DinoData data, String layer, int argb) {
+        Map<VariantLayer, LayerColour> colours = new HashMap<>(data.layerColours());
+        colours.put(new VariantLayer(data.lookChoices().phenotype().modelVariant(), layer), LayerColour.of(argb));
+        data.setLayerColours(colours);
+    }
 
     @Override
     protected void renderBackground(GuiGraphicsExtractor pGuiGraphics, int pMouseX, int pMouseY, float pPartialTick) {
@@ -89,7 +103,7 @@ public class AdvancedColorWidget extends ParentWidget<GuiEventListener> implemen
         List<String> blah = new ArrayList<>(List.of("base"));
         blah.addAll(CommonClientClass.getDinoLayers(data.getBaseDino()).stream().filter(l->l.getBasicLayer()!=-1).map(DinoLayer::getLayerName).toList());
         setEntries(blah);
-        colorWheelWidget.setFromRBG(data.getLayerColors().get(0));
+        colorWheelWidget.setFromRBG(data.colourOf(entries.get(0)).argb());
         entries.stream().map((s) -> new FilteredSelectionWidget.SelectionEntry<>(s, Component.literal(s))).forEach(colorWidget::addEntry);
 
     }

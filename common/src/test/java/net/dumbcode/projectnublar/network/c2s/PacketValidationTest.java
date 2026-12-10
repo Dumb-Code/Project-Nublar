@@ -11,15 +11,28 @@ import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.F
 import static net.dumbcode.projectnublar.network.c2s.UpdateIncubatorSlotPacket.LAST_EGG_MENU_INDEX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneGroup;
 import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.menutypes.IncubatorMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,13 +44,15 @@ import org.junit.jupiter.api.Test;
  * Each test puts a value one step outside a bound and one step inside it.
  *
  * <p>The bounds come from the screens: the DNA sliders of {@code SequencerScreen} (0 to 100),
- * the gene sliders of {@code CommonClientClass} (-100 to 100), the colour pickers (opaque ARGB)
- * and the egg bed {@code IncubatorScreen} draws ({@link IncubatorMenu#BED_OFFSET}, {@link IncubatorMenu#BED_WIDTH},
+ * the gene sliders of {@code CommonClientClass} (-100 to 100), the layer percents of
+ * {@link LayerColour} (0 to 100, checked at decode) and the egg bed {@code IncubatorScreen} draws ({@link IncubatorMenu#BED_OFFSET}, {@link IncubatorMenu#BED_WIDTH},
  * {@link IncubatorMenu#BED_HEIGHT}).
  */
 class PacketValidationTest {
     private static final Genes.Gene GENE =
             new Genes.Gene("aggression", GeneGroup.BEHAVIOUR, GeneKind.NUMBER);
+    /** The base layer of the animal's own set. */
+    private static final VariantLayer BASE = VariantLayer.ownSet("base");
     /** Set after the bootstrap: reading {@code EntityTypes.PIG} before it fails. */
     private static DinoData.EntityInfo pig;
 
@@ -89,12 +104,31 @@ class PacketValidationTest {
         assertFalse(UpdateEditInfoPacket.isValid(data));
     }
 
-    /** The pickers send opaque colours (alpha 0xFF); the default layer colour has alpha 0. */
+    /**
+     * A layer percent is 0 to 100 ({@link LayerColour}): a packet with one above it fails to decode,
+     * so it never reaches the handler.
+     */
     @Test
-    void editInfoWithTranslucentLayerColourIsRejected() {
-        DinoData data = new DinoData();
-        data.getLayerColors().set(0, 0x80FF0000);
-        assertFalse(UpdateEditInfoPacket.isValid(data));
+    void editInfoWithALayerPercentAbove100FailsToDecode() {
+        RegistryFriendlyByteBuf above = editPacketWithLayerOpacity(101);
+        assertThrows(DecoderException.class, () -> UpdateEditInfoPacket.STREAM_CODEC.decode(above));
+
+        UpdateEditInfoPacket packet = UpdateEditInfoPacket.STREAM_CODEC.decode(editPacketWithLayerOpacity(100));
+        assertEquals(Map.of(BASE, LayerColour.of(0xFF0000)), packet.info().layerColours());
+    }
+
+    /** The bytes of an edit packet whose one layer colour has the opacity {@code percent}, written by hand. */
+    private static RegistryFriendlyByteBuf editPacketWithLayerOpacity(int percent) {
+        DinoData data = new DinoData().withLayerColours(Map.of(BASE, LayerColour.of(0xFF0000)));
+        CompoundTag tag = (CompoundTag) DinoData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        ListTag layers = tag.getListOrEmpty("layerColours");
+        layers.getCompoundOrEmpty(0).putInt("opacity", percent);
+        tag.put("layerColours", layers);
+        RegistryFriendlyByteBuf buf = RegistryFriendlyByteBuf.decorator(RegistryAccess.EMPTY)
+                .apply(new FriendlyByteBuf(Unpooled.buffer()));
+        buf.writeNbt(tag);
+        BlockPos.STREAM_CODEC.encode(buf, BlockPos.ZERO);
+        return buf;
     }
 
     /** An incubated egg casts its base species to {@code Dinosaur}; a cow there would throw on the server. */
@@ -130,7 +164,7 @@ class PacketValidationTest {
         data.setBasePercentage(MAX_PERCENTAGE);
         data.setGeneValue(GENE, MIN_GENE_VALUE);
         data.setGeneValue(new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER), MAX_GENE_VALUE);
-        data.getLayerColors().set(0, 0xFF123456);
+        data.setLayerColours(Map.of(BASE, LayerColour.of(0x123456), new VariantLayer("sorna", "stripes"), new LayerColour(0x654321, 50, 50, 50)));
         assertTrue(UpdateEditInfoPacket.isValid(data));
     }
 

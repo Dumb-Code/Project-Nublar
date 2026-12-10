@@ -4,6 +4,7 @@ import dev.architectury.registry.registries.RegistrySupplier;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -20,7 +21,8 @@ import net.minecraft.world.entity.EntityType;
 /**
  * Client-to-server: pushes the edit-tab {@link DinoData} into the sequencer. Field order on the
  * wire: the DinoData ({@link DinoData#STREAM_CODEC}), then the BlockPos (as on 1.20.1). The layer
- * colours are not part of the codec, so they do not reach the server, as on 1.20.1 (ruling P128).
+ * colours travel in the codec since F1.5; a layer percent outside 0 to 100 fails the decode
+ * ({@link LayerColour}), so such a packet never reaches {@link #handle}.
  *
  * <p>The server checks that the sender has this sequencer's menu open, that the block is a
  * sequencer, and that every value is one the sequencer screen can produce ({@link #isValid}).
@@ -85,8 +87,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
      *   <li>Each explicit gene value: {@link #MIN_GENE_VALUE} to {@link #MAX_GENE_VALUE} (the gene
      *       slider's range), and the gene must be known; an unknown gene name decodes to
      *       {@code null}, which would crash the sequencer's save.</li>
-     *   <li>Each layer colour: alpha 0 (the default {@code 0xFFFFFF}) or alpha 0xFF (every colour
-     *       the colour wheel and the dye-colour picker send). Any RGB value is allowed.</li>
+     *   <li>The layer colours need no check here: {@link LayerColour} holds only values in range,
+     *       and the decode refuses the others.</li>
      * </ul>
      *
      * <p>{@code NaN} fails every range check, so it is refused too.
@@ -106,12 +108,6 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
         }
         for (Map.Entry<Genes.Gene, Double> gene : info.getAdvancedGenes().entrySet()) {
             if (gene.getKey() == null || !inRange(gene.getValue(), MIN_GENE_VALUE, MAX_GENE_VALUE)) {
-                return false;
-            }
-        }
-        for (int colour : info.getLayerColors()) {
-            int alpha = colour >>> 24;
-            if (alpha != 0 && alpha != 0xFF) {
                 return false;
             }
         }

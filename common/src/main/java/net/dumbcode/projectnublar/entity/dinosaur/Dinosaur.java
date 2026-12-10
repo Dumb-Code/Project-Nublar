@@ -5,6 +5,8 @@ import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
@@ -135,6 +137,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final int BABY_MAX_AGE = -18000;
     public static final int JUVENILE_MAX_AGE = -12000;
     public static final int SUB_ADULT_MAX_AGE = -6000;
+
+    /** The old gender gene's numbers, which {@link #getDinoGender()} gives: 2.0 male, 1.0 female. */
+    private static final double MALE_GENE_VALUE = 2.0;
+    private static final double FEMALE_GENE_VALUE = 1.0;
+    /** The name of the base pass's colour layer. */
+    private static final String BASE_LAYER = "base";
 
     // Breeding cooldown starts at 500, retries above a 50% roll, resets at 2000.
     private static final int INITIAL_BREEDING_COOLDOWN = 500;
@@ -1650,24 +1658,36 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public boolean isIdle(){return !this.isDrinking() && !this.isEating() && !this.isResting() && !this.isRoaring() && !this.isAttacking();}
 
     /**
-     * Gets the gender; if none has been set, returns female.
+     * Gets the gender, {@code "male"} or {@code "female"}, by {@link DinoData#gender()}: the rolled
+     * gender, else the old gene value 2.0 for male; with neither it is female.
      *
-     * <p>TODO(BUG): gender encoding is inconsistent across the codebase: here 2.0 = male, the
-     * breeding initiator checks {@code == 1.0F}, mother selection checks {@code == 1}, T-Rex
-     * male layers check {@code == 2D}, and offspring can only ever roll gender 1.
+     * <p>TODO(BUG): gender encoding is inconsistent across the codebase: the breeding initiator
+     * checks {@link #getDinoGender()} {@code == 1.0F}, mother selection checks {@code == 1}, and
+     * offspring can only ever roll gender 1 (the breeding lines are F2.5's).
      */
     public String getStringDinoGender() {
-        double geneGender = this.getDinoData().getGeneValue(GeneInit.GENDER.get());
-        if(geneGender == 2.0D){
-            return "male";
-        } else return "female";
+        return isMale() ? "male" : "female";
     }
-    /** Same rule as {@link #getStringDinoGender()}: gene value 2.0 is male, anything else female. */
+
+    /** Same rule as {@link #getStringDinoGender()}: true when {@link DinoData#gender()} is male. */
     public boolean isMale() {
-        return this.getDinoGender() == 2.0D;
+        return this.getDinoData().gender() == Gender.MALE;
     }
-    public double getDinoGender(){
-      return this.getDinoData().getGeneValue(GeneInit.GENDER.get());
+
+    /**
+     * The gender as the old gene number, for the breeding lines and the T-Rex male layers: 2.0 for
+     * a male ({@link DinoData#gender()}), 1.0 for a female that the hatch rolled, else the old gene
+     * value, so an animal saved before F1.5 gives the number it gave before.
+     */
+    public double getDinoGender() {
+        DinoData data = this.getDinoData();
+        if (data.gender() == Gender.MALE) {
+            return MALE_GENE_VALUE;
+        }
+        if (data.variation().gender().isPresent()) {
+            return FEMALE_GENE_VALUE;
+        }
+        return data.getGeneValue(GeneInit.GENDER.get());
     }
     // TODO(BUG): nothing ever populates the PLAYER_REPUTATION memory, and the mutators below
     // return early when the player is *not* in the map - so reputation is permanently inert.
@@ -1989,17 +2009,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     //SKIN SETTER
     /**
-     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class). White for a layer with no basic
-     * colour; a layer past the stored colours uses its basic layer's colour.
+     * The colour of a skin layer as an ARGB int (GeckoLib 5 has no colour class): the {@link LayerColour#argb()} of
+     * the layer's colour by its name ({@link DinoData#colourOf}), which is {@code 0x00FFFFFF} for a layer with no
+     * colour, as before. White for a layer with no basic colour. Each layer has its own colour, so no layer borrows
+     * its basic layer's colour any more: no genome saved before F1.5 holds a colour.
+     *
+     * @param layer     the layer's draw index; the colour no longer depends on it
+     * @param dinoLayer the layer, or null for the base pass, whose colour is the one of {@code base}
      */
     public int layerColor(int layer, DinoLayer dinoLayer) {
         if (dinoLayer != null && dinoLayer.getBasicLayer() == -1) {
             return 0xFFFFFFFF;
         }
-        if (layer >= this.getDinoData().getLayerColors().stream().count()) {
-            return Mth.floor(this.getDinoData().getLayerColor(dinoLayer.getBasicLayer()));
-        }
-        return Mth.floor(this.getDinoData().getLayerColor(layer));
+        String name = dinoLayer == null ? BASE_LAYER : dinoLayer.getLayerName();
+        return this.getDinoData().colourOf(name).argb();
     }
 
     public @Nullable SoundEvent getRoarSound(){
