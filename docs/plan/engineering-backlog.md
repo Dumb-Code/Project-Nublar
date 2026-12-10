@@ -831,11 +831,12 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
   - No lazy cache in a feature config. Keep features as data with codecs.
 - Placement reads one immutable table (`FossilTable`), built at each data pack load.
 - Fabric `BiomeModifications` and NeoForge biome modifiers both place the features.
-- One fossil pocket holds one species, stable across reloads.
-  - Seed a random source from the world seed and the cell `(x >> 3, y >> 3, z >> 3)`.
-  - Pick from the species valid at that depth and biome group, weighted by `FossilRarity`.
+- Each fossil try picks its period first, then a species, then a height (D542). The same world seed gives the same fossils.
+  - The try picks a period, with a chance in proportion to `fossils.periods.<name>.rarity` among the periods that have a valid species at that place.
+  - Then it picks one species of that period with equal chance, and then a height inside that species' depth band.
+  - The vein takes the biome group of its own height for its vein chance and its blocks. One vein holds one species.
   - No block entity stores the pick.
-- A cell with no valid species places no fossil ore.
+- A try with no valid species, or a vein at a height in no fossil group, places no fossil ore.
 
 ##### Depth per species
 
@@ -964,7 +965,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Region test, with no other mod: a unit test proves that every vein position lies within 16 blocks of its origin, and a 200-chunk run on the dedicated server of each loader logs no far-chunk warning (D423).
 - Before the M1 playtest, an agent reports the fossil blocks per chunk of a test world (D444).
 - Visual check on both loaders: tint, opacity and rotation change per block, and the overlay shows the quality.
-- Unit tests: the same seed and cell give the same species. The cell pick never returns an invalid species.
+- Unit tests: over many tries the period shares follow the period rarities, and the species of one period have equal shares. The pick never returns an invalid species, and each height lies in its species' depth band (D542).
 - Unit test: a vein block whose rolled piece has no block for the vein's species stays stone. No vein places a block of another species.
 - Each of the six species has a fossil block for every piece in the spec F1.1 table, and for no other piece.
 - GameTest: over 200 breaks per quality, with no enchantment, Fortune III and Silk Touch, the drops match the expected distribution.
@@ -1163,7 +1164,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
   - Video difference: the video shows 4,000 mB for its second upgrade.
 - Water per run: 250 mB (`processor.water_per_run_mb`). Playtests tune it.
 - Filters add a boost on top of the fossil yield: iron ×1.15, gold ×1.20, diamond ×1.25. Each better filter adds less.
-  - A worn filter keeps a quarter of its boost: multiplier = 1 + boost × (0.25 + 0.75 × remaining durability).
+  - Wear only shortens a filter's life. The boost depends only on the filter type, so the same fossil on the same filter type always gives the same percent, and the tubes stack (D556).
   - Fix NaN for `dev_filter`.
   - Durability in config: iron 150, gold 250, diamond 500 runs.
 - By-products: sand, gravel, iron nugget, gold nugget, rarely diamond. Weights in TOML.
@@ -1256,7 +1257,7 @@ F1.3 delivers the whole Fossil Processor: the machine that turns one fossil or a
 - Each tank tier shows its model and holds 2, 3, 4 or 8 buckets. Each chip tier shows its texture swap.
 - Filters:
   - A diamond filter gives about 1.09 × the DNA of an iron filter (×1.25 against ×1.15, D257).
-  - A worn filter keeps a quarter of its boost. A worn iron filter gives ×1.0375.
+  - A worn filter gives the boost of a new filter of its type. Two tubes of the same fossil on the same filter type stack.
   - An iron filter lasts 150 runs, gold 250, diamond 500.
 - The energy meter falls only while a run makes progress. A gold chip draws more than an iron chip.
 - With no power, the run pauses, and the machine smokes and goes dark. With no filter, the chip says "Insert a filter". The fault texts of the chip are in F1.4b.
@@ -1526,7 +1527,7 @@ The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Resu
   - Today each try picks a random height from y −20 to 75, so the Dilophosaurus band (y −20 to 30) takes 53 % of all tries. In the all-desert test world 5.7 of 11.2 fossil blocks per chunk are Dilophosaurus.
   - New rule: a try first picks a period, with a chance in proportion to `fossils.periods.<name>.rarity` among the periods that have a valid species there. Then it picks one species of that period with equal chance, and then a height inside that species' depth band. Biome share and vein chance stay as today.
   - The shares follow the species list. No percent is fixed in code or config, so a new species changes them by itself.
-  - Expected with today's six species: Dilophosaurus and Brachiosaurus about 24 % each, each Cretaceous species about 13 %. The total per chunk stays.
+  - Expected with today's six species: Dilophosaurus and Brachiosaurus about 24 % each, each Cretaceous species about 13 %. The total per chunk rises: a default world about 2.5 → 5.8 fossil blocks per chunk (D557). The lead sets the target after the count.
   - Unit test: the period and species shares over many tries. `FossilWorldCountClientGameTest` reports the counts per species before the next test build.
 - [ ] Fossil ore in forest, taiga and swamp generates twice as often (D543). Biome share forest 30 → 60, taiga 30 → 60, swamp 15 → 30, for every species that lists the biome. The other biomes stay.
 - [ ] Fossils that touch air: measure them again in a default world, after the two steps above and D541 (D543).
@@ -7945,7 +7946,7 @@ The lead answered D249, D250, D252 to D255 and the rest of D112 later on 2026-10
 | D254 | F1.1 | The lead calls the Dilophosaurus Triassic. Board #4 dates it 201.3 to 182.7 Ma, the earliest Jurassic. Which period rarity applies? | Answered 2026-10-13 (lead, Z-8): the Jurassic period rarity, 2.8. Depth stays y −20 to 30 | Answered |
 | D255 | F2.5, F1.9 | What does a failed natural egg leave? Most nest eggs fail. | Answered 2026-10-13 (lead, Z-8): the egg cracks open, drops tissue (a DNA source for the Fossil Processor), then vanishes. No broken egg stays in the nest | Answered |
 | D256 | F1.12, F1.3, F1.4, F1.7, F1.8 | Lab part recipes and the quartz gate. Z-8 left 11 machine-part grids re-costed by Claude, and the lead had not approved them. | Answered 2026-10-13 (lead): the 17 machine-part grids of "Recipes and progression gates". No lab part uses a stone material, because the parts are machines and computers smaller than a player. Quartz slabs replace smooth stone. The Incubator nest is an empty iron tray until the player adds plant matter, with no wool and no hay. The Processor lid has no nugget and no glass pane. The Sequencer door takes an iron trapdoor. The four machines cost about 50 iron value, 4 gold ingots and 14 quartz slabs. The first lab needs nether quartz, so a Nether trip, and the lead accepted this gate. This replaces the Z-8 text (about 45 iron value, grids re-costed by Claude). Answered 2026-12-02 (lead): the nest grid is `I.I` / `INI`, with an iron nugget, because `I.I` / `III` is the vanilla minecart | Answered |
-| D257 | F1.3, F1.1, BH.2 | How do the fossil DNA yield and the filter combine? The code multiplied them (iron 25 %, gold 50 %, diamond 100 %), so a pristine fossil "yielding 30 %" gave 7.5 % on iron. | Answered 2026-10-13 (lead): the filter tops up, not cuts. Tube DNA = fossil yield × filter multiplier: iron ×1.15, gold ×1.20, diamond ×1.25, so each better filter adds less. The card yields stay (pristine 30 %), so about 6 fossils reach 50 % DNA on iron. A worn filter keeps a quarter of its boost. This replaces the 25/50/100 % efficiency rule and the "25 to 30 fossils on iron" pacing | Answered |
+| D257 | F1.3, F1.1, BH.2 | How do the fossil DNA yield and the filter combine? The code multiplied them (iron 25 %, gold 50 %, diamond 100 %), so a pristine fossil "yielding 30 %" gave 7.5 % on iron. | Answered 2026-10-13 (lead): the filter tops up, not cuts. Tube DNA = fossil yield × filter multiplier: iron ×1.15, gold ×1.20, diamond ×1.25, so each better filter adds less. The card yields stay (pristine 30 %), so about 6 fossils reach 50 % DNA on iron. Wear only shortens a filter's life: the boost depends only on the filter type (D556). This replaces the 25/50/100 % efficiency rule and the "25 to 30 fossils on iron" pacing | Answered |
 
 ### D258 and later: final review of 2026-10-19
 
@@ -8454,9 +8455,9 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 
 ---
 
-### D550 to D555: the F1.4b picks, of 2026-12-10
+### D550 to D557: the F1.4b picks and build answers, of 2026-12-10
 
-These rows come from the lead's answers to the look pictures and the listening page of F1.4b. D553 and D554 stay open until the lead answers.
+These rows come from the lead's answers to the look pictures, the listening page and the build of F1.4b. D553 and D554 stay open until the lead answers.
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
@@ -8464,6 +8465,8 @@ These rows come from the lead's answers to the look pictures and the listening p
 | D551 | F1.4b, F1.2, Art list | How do the lit tubes and the monitor of the Sequencer look? | Answered 2026-12-10 (lead): "B" and "30%". The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter, cut at white. No other glow pixel changes | Answered |
 | D552 | F1.4b, Art list | Which working loop and which power-on sound does the Processor play? | Answered 2026-12-10 (lead, by ear): "combo of F and G" and "A", then "tone down the working loops a bit, maybe G more so than F", then "sound is good". The working loop mixes the magnet hum `obj_magnet_hum_02` (F) and the generator loop `layer_gen_loop` (G), with F 2 dB and G 5 dB under the first mix. The power-on sound is `hydraulic_08` (A). The power-off sound stays | Answered |
 | D555 | F1.4b, F1.11 | How thick is the Power Conduit, and how does it meet the Basic Generator? | Answered 2026-12-10 (lead): "4px but have it just extend into the machine??". The conduit stays 4 px across, and its arm reaches into the Basic Generator's block up to the generator's face, so no gap shows | Answered |
+| D556 | F1.4b, F1.3 | Does a worn filter lower the DNA bonus? Two tubes of the same fossil did not stack, because wear changed the percent | Answered 2026-12-10 (lead): "A". Filter wear only shortens a filter's life and no longer lowers its DNA bonus. The bonus depends only on the filter type (iron ×1.15, gold ×1.20, diamond ×1.25), so the same fossil on the same filter type always gives the same percent, and the tubes stack | Answered |
+| D557 | F1.4b, F1.1 | With D542 each try is a vein of its own species, so the fossils per chunk rise. Build D542 as written, or keep the total? | Answered 2026-12-10 (lead): "A". D542 is built as written, and the total fossils per chunk rise (a default world about 2.5 → 5.8). The lead sets the target after the count. The period-first pick replaces F1.1's rule that one species fills each 8-block cell | Answered |
 
 ## Change log
 
@@ -8611,3 +8614,4 @@ These rows come from the lead's answers to the look pictures and the listening p
 - **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
 - **2026-12-10 (lead: F1.4b picks):** D550 to D552, D555. F1.4b: the Processor Tanks item gets a flat sprite, the Sequencer's lit tubes are deeper and its monitor 30 % brighter, the Processor gets a new working loop and a power-on sound, and the Power Conduit stays 4 px with its arm reaching into the Basic Generator.
+- **2026-12-10 (lead: F1.4b build answers):** D556, D557. F1.3: filter wear only shortens a filter's life and no longer lowers its DNA bonus, so tubes of the same fossil stack. F1.1: the period-first pick replaces the one-species cell, and the fossils per chunk rise (a default world about 2.5 → 5.8); the lead sets the target after the count.

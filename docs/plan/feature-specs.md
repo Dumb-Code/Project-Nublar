@@ -45,6 +45,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 - Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
 - Veins per chunk and blocks per vein: single ore 1.593 and 1, small cluster 0.791 and 4, skeleton cluster 0.395 and 15, amber 0.2625 and 3. These are config values, tuned in the M1 playtest (D541).
 - A vein try picks a time period first, by period rarity, then one species of that period with equal chance, then a height in that species' band (D542). New species change the shares.
+- Each try is a vein of its own species, so the fossils per chunk rise with the period-first pick: a default world about 2.5 → 5.8 fossil blocks per chunk (D557). The lead sets the target after the count. A vein takes the biome group of its own height.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
 - A skeleton cluster holds a piece above the card's "quantity max" in about 1 of 20 clusters.
 - The ore shows the bone piece and its quality as an overlay, before the player mines it.
@@ -174,7 +175,7 @@ See Art list → Fossils and amber (ore overlays, fossil and amber sprites, pelv
 
 **Engineering:** backlog F1.1.
 
-**Changed since last review:** The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece, with the T. rex art as a placeholder for the other five. No tooth in the T. rex set. An agent makes the Poor look by code. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Amber weight 0.05 for all. Pouch: bundle-style click, stacks by biome group, agent-made sprite. A right click on the pouch takes one stack out. Start values for veins per chunk and blocks per vein. Biomes with no Beta fossils stay out when a common tag lists them.
+**Changed since last review:** The fossils per chunk rise with the period-first pick (D557). The pouch takes amber by hand and empties into the Processor on use. No hopper reaches the pouch. Ore overlay uses four fixed opacity levels. Every species has a pelvis piece, with the T. rex art as a placeholder for the other five. No tooth in the T. rex set. An agent makes the Poor look by code. No Identification Tag: sequencing alone identifies amber. Fortune tier-up is +7.5 % per level. Per-species biome and depth table added. Fossil blocks for all six species, one for each piece with a sprite in the assets repo. A vein block with no block for its piece stays stone. No species stands in for another in fossil ore. Amber ore shows its host stone with an amber layer that an agent cuts from the assets-repo ore texture. Amber weight 0.05 for all. Pouch: bundle-style click, stacks by biome group, agent-made sprite. A right click on the pouch takes one stack out. Start values for veins per chunk and blocks per vein. Biomes with no Beta fossils stay out when a common tag lists them.
 
 ---
 
@@ -312,7 +313,7 @@ The Fossil Processor is the first machine. It turns a fossil or an amber into on
 
 - The fossil's DNA yield (F1.1) is the base. The filter adds a boost on top. Each better filter adds less than the one before.
 - Tube DNA = fossil yield × filter multiplier: iron ×1.15, gold ×1.20, diamond ×1.25.
-- As a filter wears, its boost shrinks to a quarter. A worn diamond filter gives ×1.0625.
+- Wear only shortens a filter's life. The boost depends only on the filter type, so the same fossil on the same filter type always gives the same percent, and its tubes stack.
 
 | Fossil | Yield | Iron filter | Gold filter | Diamond filter |
 | --- | --- | --- | --- | --- |
@@ -333,7 +334,7 @@ The Fossil Processor is the first machine. It turns a fossil or an amber into on
 | Gold | 4 buckets | 2 min | 44 FE/tick | +20% | 250 runs |
 | Diamond | 8 buckets | 1 min | 92 FE/tick | +25% | 500 runs |
 
-- A filter's boost wears down to a quarter of its starting boost. Boosts and durability are config values.
+- Wear never lowers a filter's boost. Boosts and durability are config values.
 - **Tank tiers** change the model. Each tier shows its own bone: `base_tanks` (default), `iron_tanks`, `gold_tanks`, `diamond_tanks`.
 - **Chips** are the 3 shared chips (iron, gold, diamond, F1.10). Each chip tier changes the look by a texture swap on an existing bone. No new part.
 
@@ -371,7 +372,7 @@ See Art list → Fossil Processor (models, tank looks, chip texture swap, sounds
 
 **Engineering:** backlog F1.3.
 
-**Changed since last review:** The player can dye it (D539). No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, in red for "No power" and "Output full" (D533), and no warning tab (D531).
+**Changed since last review:** Filter wear only shortens a filter's life and no longer lowers its DNA bonus (D556). The player can dye it (D539). No Processor animation. Power per chip tier set. Water per run is a config value. Screen style of F1.4. The status chip shows the time left, and the arrow has no tooltip. One glow in input order, a one-run notch on the gauge, tank and chip slots. The status chip names a fault, in red for "No power" and "Output full" (D533), and no warning tab (D531).
 
 ---
 

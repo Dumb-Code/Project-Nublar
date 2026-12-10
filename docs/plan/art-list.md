@@ -114,8 +114,8 @@ Status words:
 | Dinosaur effects | 0 | 1 | 0 | 0 | 34 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
-| Fossil Processor | 8 | 7 | 0 | 0 | 7 | 2 | 0 |
-| Sequencer | 8 | 8 | 1 | 0 | 19 | 1 | 0 |
+| Fossil Processor | 8 | 8 | 0 | 0 | 6 | 2 | 0 |
+| Sequencer | 8 | 9 | 1 | 0 | 18 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **52** | **169** | **71** | **468** | **41** | **1** |
+| **Total (without guns)** | **252** | **54** | **169** | **71** | **466** | **41** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1053 (guns not included).
-- **Work left:** 760 rows (468 to make, 71 to export or convert, 169 to import, 52 to check in game), plus 41 shared files for the artist to confirm.
+- **Work left:** 760 rows (466 to make, 71 to export or convert, 169 to import, 54 to check in game), plus 41 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1633,21 +1633,21 @@ Milestone: Fossil to egg.
 - **No moving parts:** no part moves, and none will. The video and the original show no Processor animation.
 - **Older state:** REPO machines/fossil_processor/models/Fossil_Processor.bbmodel has one group of 36 cubes and no tank bones.
 
-**To make (7)**
+**To make (6)**
 
 - Skins (2): Chip texture swap per chip tier; Dye mask.
 - Sounds (1): Fault: no water or worn filter.
-- Sprites (4): Processor base; Processor body; Processor lid; Processor tanks.
+- Sprites (3): Processor base; Processor body; Processor lid.
 
 **To import (0)**
 
 - Nothing.
 
-**To fix (9)**
+**To fix (10)**
 
 - Skins (2): Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game).
 - Sounds (4): Power-on sound (check in game); Working loop (check in game); Done (confirm shared); Fault: no power (confirm shared).
-- Sprites (1): Processor (whole machine) (check in game).
+- Sprites (2): Processor tanks (check in game); Processor (whole machine) (check in game).
 - GUI (2): Processor screen (check in game); Empty-slot icon: fossil (check in game).
 
 ### Models
@@ -1697,7 +1697,7 @@ None. The video (0:36-2:15) and the original show no Processor animation.
 | Processor base | Build the processor | Missing | F1.3 | None |
 | Processor body | Same | Missing | F1.3 | None |
 | Processor lid | Same | Missing | F1.3 | None |
-| Processor tanks | Same | Missing | F1.4b | None in the mod. The lead picked a flat 16 × 16 sprite (D550): the two tanks from the front, a short spout on each tank. Agent makes it with tools/concept-render/f14b_part_sprites.py (candidate A); F1.4b Task 18 puts it in, in place of the 3D model icon |
+| Processor tanks | Same | To check in game | F1.4b | MOD/textures/item/processor_tanks.png, the lead's pick A (D550): a flat 16 × 16 sprite of the two tanks from the front, a short spout on each tank, made by tools/concept-render/f14b_part_sprites.py. In the mod (F1.4b Task 18, 2026-12-10): the item shows the flat sprite only in the GUI (MOD/models/item/processor_tanks_gui.json); in hand and on the ground it stays the 3D model. Approved picture: docs/mockups/2026-12-10-processor-tanks-sprite-a-approved.png. The lead checks it in game |
 | Processor (whole machine) | Creative item | To check in game | F1.3 | MOD/models/item/processor_assembled.json and processor_max_upgraded.json, converted from the machine model with MOD/textures/block/processor.png |
 
 ### GUI
@@ -1712,7 +1712,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 Processor screen parts: filter slot, bucket slot, water gauge, fossil slot, progress arrow, 3x3 output, test tube slot, tank slot, chip slot.
 
-**Changed since last review:** A new working loop and a power-on sound, picked by ear, are in the mod (D552). The Tanks item gets a flat sprite (D550). Dye mask row added (D539). The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation. Glow mask regions set. Empty fossil-slot icon row added. The tank and chip slots of the screen texture are real upgrade slots.
+**Changed since last review:** A new working loop and a power-on sound, picked by ear, are in the mod (D552). The Tanks item's flat sprite is in the mod, in the GUI only, to check in game (D550). Dye mask row added (D539). The art target is the current mod model and texture, not the 2022 video look. The Processor has no animation. Glow mask regions set. Empty fossil-slot icon row added. The tank and chip slots of the screen texture are real upgrade slots.
 
 ---
 
@@ -1734,22 +1734,22 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (19)**
+**To make (18)**
 
 - Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
 - Sounds (2): Done; Door open and close.
-- GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
+- GUI (14): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
 - Sounds (1): Start.
 
-**To fix (9)**
+**To fix (10)**
 
 - Skins (3): Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
-- GUI (3): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
+- GUI (4): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
 
 ### Models
 
@@ -1819,7 +1819,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 | Edit-tab censor static overlay (preview below 30 % DNA) | A light static over the solid black animal in the preview while the DNA is below 30 % | Missing | F1.5 | None. Agent makes it: a few noise frames from a script (D310). |
 | Empty-slot icons | A faint icon in each empty slot: drive, sample, leftover, water, sugar, bone matter, plant matter, bird-embryo syringe, dinosaur-embryo syringe | Missing | F1.4, F1.6 | None. Vanilla draws its empty armour slots the same way (style reference). Agent makes each icon from its item texture. The dinosaur-embryo syringe icon waits for that item sprite (D310). F1.4's drive, sample and leftover icons are in the mod (F1.4 Task 14, 2026-12-04), to check in game; the other six stay Missing for F1.5 and F1.6. The dark slot well of the Sequencer's pop-ups (slot_well) is in the mod (F1.4 Task 16, 2026-12-06), to check in game. |
 | Soft glow on the next input | A soft pulsing glow around the slot, button or list that the player must use next | Missing | F1.3, F1.4 | None. A glow sprite for each shape: slot, button, panel (proposal, lead decides, D305). Agent makes it (D310). The Processor set (glow_slot_warn, glow_slot_ok, glow_arrow in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (glow_slot, glow_button, glow_panel) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. F1.4b makes the slot glows 35 % weaker and smaller (D540). |
-| Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | Missing | F1.3, F1.4, F1.6 | None. Agent makes it (D310). Still to make: the red look for "No power" and "Output full" (D533), from the same frame and alert icon. The Processor set (chip_warn, chip_run, chip_ok, icon_warn, icon_ok, icon_run_ring, message, message_bar_ok, message_bar_water in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
+| Status chip and event message | The machine state chip and the short message after an event: cut-corner frames, and the icons alert, tick, turning ring and dot | To check in game | F1.3, F1.4, F1.6 | Agent makes it (D310). The red look for "No power" and "Output full" (D533), the same frame and alert icon in #DC2828, is in the mod (F1.4b Task 9, 2026-12-10): chip_fault and icon_fault in MOD/textures/gui/sprites/processor/ and chip_alert_fault in MOD/textures/gui/sprites/sequencer/. The Processor set (chip_warn, chip_run, chip_ok, icon_warn, icon_ok, icon_run_ring, message, message_bar_ok, message_bar_water in MOD/textures/gui/sprites/processor/) is in the mod, to check in game. The Sequencer set (chip frame and icons, message frame and accents, isolated and locked badges, contrast variants) is in the mod (F1.4 Task 14, 2026-12-04), to check in game. |
 | Upgrade slots: chip and tank | Slot frames with empty-slot icons for the chip and the tank, on the Synthesis tab | Missing | F1.6 | None. synth_page.png has no upgrade slots. A Synthesis-tab mock-up sets where they go (D308). Agent makes it, with icons from the item textures (D310). |
 | Motion sprites | The light strip, read head and rung flash of the DNA helix. The run icon frames: square, circle and diamond. The pop-up outline frame. The shadow under the animal picker and the gene control | Missing | F1.4, F1.5 | None. Agent makes it. The helix light is a white recolour of dna_spiral.png (D310, D312, D316). F1.4's part (helix light, read head, rung flash, run icons, pop-up outline) is in the mod (F1.4 Task 14, 2026-12-04), to check in game; the F1.5 shadows stay Missing. |
 | Screen frame with turning ring logo | All tabs: frame, three tab shapes, "PN" logo with ring arcs that turn | To check in game | F1.4 | MOD/textures/gui/sequencer.png (frame, tabs) and center_pieces.png (5 ring arcs, PN logo). REPO guis/sequencer is another set. Check in game that the rings turn |
@@ -1830,7 +1830,7 @@ Screen contents follow the video. Screen art is the current GUI texture in the m
 
 Sequence tab parts: drive slot, Regular and Isolated toggle, species list, Isolated gene and animal lists, input and leftover slots, DNA track.
 
-**Changed since last review:** The dye mask follows the blue paint (D539), the housing of the dark texture is lighter (D540), and the lit tubes are deeper and the monitor brighter (D551); all are in the mod, to check in game. The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
+**Changed since last review:** The red status chip for "No power" and "Output full" is in the mod, to check in game (D533). The dye mask follows the blue paint (D539), the housing of the dark texture is lighter (D540), and the lit tubes are deeper and the monitor brighter (D551); all are in the mod, to check in game. The monitor glows whenever the Sequencer has power and animates while it works. Each upgrade changes the look with a texture swap, except the chip cubes. Glow mask row added. Edit-tab censor static row added. Rows added for empty-slot icons, the soft glow on the next input, and the status chip and event message. The Basic and Advanced button is now a switch with a sliding trapezoid. Upgrade slot row added for the chip and the tank. Motion sprites row added.
 
 ---
 

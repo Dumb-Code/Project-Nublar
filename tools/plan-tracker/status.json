@@ -12,7 +12,7 @@
     "F1.3": {"Acceptance": "In progress", "note": "Resumed 2026-12-06 (the lead's go); 15 of 15 tasks done; verify, final reviews with one fix pass and the agent playtest (13 client GameTests, 32 golden pictures) done; handed back 2026-12-06 with jars 0.0.30 and merged into m1/fossil-to-egg the same day (merge c941d2e8, lead's go); also in the 0.0.31 jars; built, waits for the in-game check; playtest feedback is in F1.4b (D537) (Tasks 17 and 18 are built by F1.4; Task 15 dropped by the lead); not pushed"},
     "F1.4": {"Acceptance": "In progress", "note": "21 of 21 tasks done; verify and final reviews done; agent playtest skipped by the lead (2026-12-07); merged into m1/fossil-to-egg 2026-12-07 (merge bc048672, lead's go); built, waits for the in-game check with the 0.0.31 jars; playtest feedback and the three known bugs are in F1.4b (D537); working glow, start and finished sounds move to F1.2 (D517); not pushed"},
     "F1.2": {"note": "Task plan written 2026-12-10 (docs/superpowers/plans/2026-12-09-f1.2-dna-from-animals.md): 13 tasks and a gate after F1.4b's Sequencer looks; 0 of 13 done; waits for the lead's go; the build holds until the Codex reset; not pushed"},
-    "F1.4b": {"note": "In work on m1/f1.4b (D537): 6 of 21 tasks done (look candidates page, listening page, lighter no-power housing and Sequencer dye on the blue paint D539 D540, smaller slot glow D540, deeper lit tubes and brighter monitor D551, Processor working loop and power-on sound D552); lead picks 2026-12-10: Tanks item sprite picked, waits to be wired in (D550), conduit stays 4 px with its arm into the generator (D555); not pushed"},
+    "F1.4b": {"note": "Paused by the lead on 2026-12-10 after Tasks 7 and 9, on m1/f1.4b (D537): 12 of 21 tasks done (look candidates page, listening page, lighter no-power housing and Sequencer dye D539 D540, smaller slot glow D540, fossil count report, defaults and text lines D541 D543 to D545, filter wear keeps the DNA bonus D556, fossil tries by period first D542 D557, red status chips D531 D533, deeper lit tubes and brighter monitor D551, Tanks item sprite in the GUI D550, Processor working loop and power-on sound D552); the fossil count after ran once (default world 2.47 to 5.81 per chunk) and runs again after the Task 7 fix, then the lead sets D553; open: Tasks 10 to 16, 20 (waits on D553), 21; not pushed"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
   },
@@ -37,7 +37,7 @@
     {"package": "F1.4", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.4-sequencer.md", "default": "To do",
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F1.4b", "label": "T", "path": "docs/superpowers/plans/2026-12-10-f1.4b-playtest-fixes.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 4, "status": "Done"}, {"from": 17, "to": 17, "status": "Done"}, {"from": 18, "to": 18, "status": "In progress"}, {"from": 19, "to": 19, "status": "Done"}]},
+     "ranges": [{"from": 1, "to": 9, "status": "Done"}, {"from": 10, "to": 16, "status": "Paused"}, {"from": 17, "to": 19, "status": "Done"}, {"from": 20, "to": 21, "status": "Paused"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
@@ -50,6 +50,7 @@
     "F1.3-T15": {"status": "Done", "note": "Dropped: the lead ruled Accept cable power (2026-12-04); nothing to build in F1.3"},
     "F1.3-T17": {"status": "Done", "note": "Built by F1.4 (its Task 7, overlap O1); taken with the merge"},
     "F1.3-T18": {"status": "Done", "note": "Built by F1.4 (its Tasks 13 and 16, overlap O2); taken with the merge"},
-    "F1.1-T02": {"status": "Done", "note": "Done (63bda5f). The Poor look stays as built; the later variants were dropped"}
+    "F1.1-T02": {"status": "Done", "note": "Done (63bda5f). The Poor look stays as built; the later variants were dropped"},
+    "F1.4b-T08": {"status": "Done", "note": "Run once: default world 2.47 to 5.81 fossil blocks per chunk, air-touching chunks 1 to 3 of 100, Brachiosaurus 0.42 to 3.09. Runs again after the Task 7 fix, then the lead sets D553"}
   }
 }
