@@ -631,6 +631,7 @@ net.dumbcode.projectnublar.data.SpeciesReloadTest#renamingASetAndItsReferencePub
 net.dumbcode.projectnublar.data.SpeciesReloadTest#replaceKeepsItsOwnCopy
 net.dumbcode.projectnublar.data.SpeciesReloadTest#replaceRaisesTheGeneration
 net.dumbcode.projectnublar.data.SpeciesReloadTest#theShippedBuiltInFileIsFound
+net.dumbcode.projectnublar.data.SyringeRecipeTest#theSyringeRowHasItsFile
 net.dumbcode.projectnublar.entity.dinosaur.DinoScaleTest#adultFactorIsGeneOverHundredPlusOffset
 net.dumbcode.projectnublar.entity.dinosaur.DinoScaleTest#babyIsAQuarterOfAdult
 net.dumbcode.projectnublar.entity.dinosaur.DinoScaleTest#juvenileIsHalf

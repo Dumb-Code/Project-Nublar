@@ -34,6 +34,16 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_leather", this.has(Items.LEATHER))
                 .save(this.output);
 
+        this.shaped(RecipeCategory.MISC, ItemInit.SYRINGE.get())
+                .pattern("I")
+                .pattern("L")
+                .pattern("N")
+                .define('I', Tags.Items.INGOTS_IRON)
+                .define('L', Tags.Items.GLASS_BLOCKS_COLORLESS)
+                .define('N', Tags.Items.NUGGETS_IRON)
+                .unlockedBy("has_iron_ingot", this.has(Tags.Items.INGOTS_IRON))
+                .save(this.output);
+
         UnincubatedEggRecipeBuilder.shapeless(this.items, RecipeCategory.MISC, ItemInit.UNINCUBATED_EGG.get())
                 .requires(ItemInit.ARTIFICIAL_EGG.get())
                 .requires(ItemInit.TEST_TUBE_ITEM.get())
