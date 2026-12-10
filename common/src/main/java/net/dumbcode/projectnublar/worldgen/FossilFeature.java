@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import net.dumbcode.projectnublar.api.fossil.Band;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilBase;
@@ -54,11 +53,12 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
      *
      * <p>With the chance {@code exposedVeinChance}, the vein then moves to a block that touches
      * air (D553): a host block of its biome group, inside its species' depth band, that
-     * {@link AirSeek} finds near the vein. The vein places there the blocks it would have placed
-     * at its own place, with the same pieces and qualities, grown through host blocks of its band.
-     * So the move changes no block count, species, piece, quality or biome group. The move draws
-     * from its own random source, made from the world seed and the vein's place, so every later
-     * roll of {@code random} is the same as with no move. At 0 no vein moves.
+     * {@link AirSeek} finds near the vein. The vein places there the blocks it rolled at its own
+     * place, with the same pieces and qualities, grown through host blocks of its band and checked
+     * as at its own place. A block that finds no room there, or lands in a biome group its species
+     * does not list, is lost. The move draws from its own random source, made from the world seed
+     * and the vein's place, so every later roll of {@code random} is the same as with no move. At
+     * 0 no vein moves.
      */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
                            BiomeGroup group, FossilTable table, FossilConfiguration config,
@@ -133,8 +133,8 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
 
     private record Vein(Site site, FossilTable.Entry species, int size, VeinQuality quality) {}
 
-    /** One block that a vein places: its place, piece, quality and state at that place. */
-    private record VeinBlock(BlockPos pos, String piece, Quality quality, BlockState state) {}
+    /** One block that a vein rolled at its own place: that place, its piece and its quality. */
+    private record BlockRoll(BlockPos pos, String piece, Quality quality) {}
 
     /** A start that touches air for a vein that moves, and the move's own random source. */
     private record Exposure(BlockPos start, RandomSource random) {}
@@ -155,63 +155,100 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
 
     /**
      * Rolls the vein's blocks at its own place, as with no move, then places them there or, if
-     * the vein moves, at its start that touches air.
+     * the vein moves, in order on host blocks of its band grown from its start that touches air.
      */
     private static boolean placeBlocks(WorldGenLevel level, RandomSource random,
             FossilConfiguration config, Vein vein) {
-        var form = config.form();
+        var rolls = rollBlocks(level, random, config.form(), vein);
+        if (rolls.isEmpty()) {
+            return false;
+        }
+        var species = vein.species();
+        var exposure = findExposure(level, vein.site(), species.depth(), config.form());
+        List<BlockPos> targets = exposure == null ? rolls.stream().map(BlockRoll::pos).toList()
+                : VeinShape.positions(exposure.start(), rolls.size(), exposure.random(),
+                        packed -> isFillable(level, species.depth(), packed));
+        boolean placed = false;
+        for (int i = 0; i < targets.size(); i++) {
+            placed |= placeBlock(level, random, config, vein, targets.get(i), rolls.get(i));
+        }
+        return placed;
+    }
+
+    /**
+     * Returns the blocks that the vein places at its own place, in order: each position that can
+     * hold a fossil of the species and gets a piece with a block. A skeleton cluster's positions
+     * past its plan stay host stone.
+     */
+    private static List<BlockRoll> rollBlocks(WorldGenLevel level, RandomSource random,
+                                              FossilForm form, Vein vein) {
         var species = vein.species();
         var set = species.set();
         int total = set.totalWeight();
         if (total <= 0) {
-            return false;
+            return List.of();
         }
-        var site = vein.site();
-        var positions = VeinShape.positions(site.origin(), vein.size(), random);
+        var positions = VeinShape.positions(vein.site().origin(), vein.size(), random);
         var plan = form.skeleton() ? SkeletonPieces.plan(set, vein.size(),
                 NublarConfig.fossilOverMaxChance(), random) : List.<FossilSet.Entry>of();
         int limit = form.skeleton() ? plan.size() : positions.size();
-        float discard = config.discardChanceOnAirExposure();
-        Function<BlockPos, BlockState> adjacent = discard > 0 ? level::getBlockState : null;
-        var blocks = new ArrayList<VeinBlock>(limit);
+        var rolls = new ArrayList<BlockRoll>(limit);
         for (int i = 0; i < limit; i++) {
             var pos = positions.get(i);
-            if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)
-                    || pos.getY() < species.depth().minY() || pos.getY() > species.depth().maxY()) {
-                continue;
-            }
-            var host = FossilBase.hostOf(level.getBlockState(pos));
+            var host = hostAt(level, species, pos);
             if (host == null) {
-                continue;
-            }
-            var destination = BiomeGroup.of(level.getBiome(pos));
-            if (destination == null || species.biomePercent().getInt(destination) <= 0) {
                 continue;
             }
             var piece = form.skeleton() ? plan.get(i) : FossilRolls.pickWeighted(
                     random.nextInt(total), set.pieces(), FossilSet.Entry::weight);
-            var blockQuality = vein.quality().forBlock(form, random);
-            var state = FossilBlocks.state(species.species(), host, piece.piece(), blockQuality,
-                    site.group());
-            if (state != null && (adjacent == null || random.nextFloat() >= discard
-                    || !isAdjacentToAir(adjacent, pos))) {
-                blocks.add(new VeinBlock(pos, piece.piece(), blockQuality, state));
+            var quality = vein.quality().forBlock(form, random);
+            if (FossilBlocks.state(species.species(), host, piece.piece(), quality,
+                    vein.site().group()) != null) {
+                rolls.add(new BlockRoll(pos, piece.piece(), quality));
             }
         }
-        if (blocks.isEmpty()) {
-            return false;
-        }
-        var exposure = findExposure(level, site, species.depth(), form);
-        return exposure == null ? setBlocks(level, blocks)
-                : moveBlocks(level, vein, blocks, exposure);
+        return rolls;
     }
 
-    private static boolean setBlocks(WorldGenLevel level, List<VeinBlock> blocks) {
-        boolean placed = false;
-        for (var block : blocks) {
-            placed |= level.setBlock(block.pos(), block.state(), Block.UPDATE_CLIENTS);
+    /**
+     * Places one rolled block at {@code pos}, the same check for a vein that stays and one that
+     * moved: the position must hold a fossil of the species, and a block that touches air is
+     * thrown away with the configured discard chance.
+     */
+    private static boolean placeBlock(WorldGenLevel level, RandomSource random,
+            FossilConfiguration config, Vein vein, BlockPos pos, BlockRoll roll) {
+        var species = vein.species();
+        var host = hostAt(level, species, pos);
+        if (host == null) {
+            return false;
         }
-        return placed;
+        var state = FossilBlocks.state(species.species(), host, roll.piece(), roll.quality(),
+                vein.site().group());
+        float discard = config.discardChanceOnAirExposure();
+        if (state == null || (discard > 0 && random.nextFloat() < discard
+                && isAdjacentToAir(level::getBlockState, pos))) {
+            return false;
+        }
+        return level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * The host stone at {@code pos}, or null when the position cannot hold a fossil of the
+     * species: outside the build height or the writable region, outside the species' depth
+     * band, not host stone, or in a biome group that the species does not list.
+     */
+    private static @Nullable FossilBase hostAt(WorldGenLevel level, FossilTable.Entry species,
+                                               BlockPos pos) {
+        if (level.isOutsideBuildHeight(pos) || !level.ensureCanWrite(pos)
+                || pos.getY() < species.depth().minY() || pos.getY() > species.depth().maxY()) {
+            return null;
+        }
+        var host = FossilBase.hostOf(level.getBlockState(pos));
+        if (host == null) {
+            return null;
+        }
+        var group = BiomeGroup.of(level.getBiome(pos));
+        return group == null || species.biomePercent().getInt(group) <= 0 ? null : host;
     }
 
     /**
@@ -234,38 +271,6 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
         var start = AirSeek.find(new LevelGround(level, site.group()),
                 AirSeek.area(site.origin(), minY, maxY), random);
         return start == null ? null : new Exposure(start, random);
-    }
-
-    /**
-     * Places the vein's blocks, in order, on host blocks of its band grown from the start: the
-     * same pieces and qualities, each with the host it lands on. A block that finds no room there
-     * is dropped.
-     */
-    private static boolean moveBlocks(WorldGenLevel level, Vein vein, List<VeinBlock> blocks,
-                                      Exposure exposure) {
-        var species = vein.species();
-        var positions = VeinShape.positions(exposure.start(), blocks.size(), exposure.random(),
-                packed -> isFillable(level, species.depth(), packed));
-        boolean placed = false;
-        for (int i = 0; i < positions.size(); i++) {
-            var pos = positions.get(i);
-            if (!level.ensureCanWrite(pos)) {
-                continue;
-            }
-            var host = FossilBase.hostOf(level.getBlockState(pos));
-            var destination = BiomeGroup.of(level.getBiome(pos));
-            if (host == null || destination == null
-                    || species.biomePercent().getInt(destination) <= 0) {
-                continue;
-            }
-            var block = blocks.get(i);
-            var state = FossilBlocks.state(species.species(), host, block.piece(),
-                    block.quality(), vein.site().group());
-            if (state != null) {
-                placed |= level.setBlock(pos, state, Block.UPDATE_CLIENTS);
-            }
-        }
-        return placed;
     }
 
     /**

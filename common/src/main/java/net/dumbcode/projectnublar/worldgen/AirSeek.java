@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class AirSeek {
     /** How far the vein may move on x and z, in blocks: half a chunk. */
-    public static final int RADIUS_BLOCKS = 8;
+    static final int RADIUS_BLOCKS = 8;
 
     /**
      * The random positions that one search reads. A probe that misses air costs one block read;
@@ -38,7 +38,7 @@ public final class AirSeek {
     }
 
     /** The blocks that the search reads. */
-    public interface Ground {
+    interface Ground {
         /** Whether the position holds air. */
         boolean isAir(BlockPos pos);
 
@@ -47,10 +47,13 @@ public final class AirSeek {
     }
 
     /**
-     * Returns the area of a search for a vein that starts at {@code origin}: the columns within
-     * {@value #RADIUS_BLOCKS} blocks of it on x and z, inside its chunk, and the layers {@code
-     * minY} to {@code maxY}, both included.
+     * Returns the area of a search for a vein that starts at {@code origin}.
      *
+     * @param origin the vein's first block
+     * @param minY the lowest layer of the area
+     * @param maxY the highest layer of the area
+     * @return the columns within {@value #RADIUS_BLOCKS} blocks of {@code origin} on x and z,
+     *     inside its chunk, through the layers {@code minY} to {@code maxY}, both included
      * @throws IllegalArgumentException if {@code minY} is above {@code maxY}
      */
     public static BoundingBox area(BlockPos origin, int minY, int maxY) {
@@ -74,7 +77,7 @@ public final class AirSeek {
      * Returns a site inside {@code area} that touches air, or null when no probe finds one. The air
      * may lie outside the area. The same random state gives the same answer.
      */
-    public static @Nullable BlockPos find(Ground ground, BoundingBox area, RandomSource random) {
+    static @Nullable BlockPos find(Ground ground, BoundingBox area, RandomSource random) {
         var probes = area.inflatedBy(1);
         for (int i = 0; i < PROBES; i++) {
             var probe =
