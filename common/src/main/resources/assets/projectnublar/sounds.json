@@ -169,6 +169,15 @@
     ]
   },
 
+  "block.sequencer.synthesis_finished":
+  {
+    "category": "block",
+    "subtitle": "subtitles.projectnublar.block.sequencer.synthesis_finished",
+    "sounds": [
+      { "name": "projectnublar:block/sequencer/synthesis_finished" }
+    ]
+  },
+
   "block.sequencer.power_down":
   {
     "category": "block",

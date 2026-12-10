@@ -303,6 +303,7 @@
   "subtitles.projectnublar.block.sequencer.finished": "Sequencer finishes",
   "subtitles.projectnublar.block.sequencer.power_down": "Sequencer powers down",
   "subtitles.projectnublar.block.sequencer.start": "Sequencer starts",
+  "subtitles.projectnublar.block.sequencer.synthesis_finished": "Sequencer finishes synthesis",
   "subtitles.projectnublar.block.sequencer.working": "Sequencer works",
   "task.projectnublar.gametest_machine.stone": "Make stone",
   "task.projectnublar.processor.extract": "Extract DNA",

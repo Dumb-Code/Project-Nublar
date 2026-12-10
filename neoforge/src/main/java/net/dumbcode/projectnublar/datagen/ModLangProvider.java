@@ -453,6 +453,8 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerSounds.subtitleKey(SequencerSounds.START_ID), "Sequencer starts");
         add(SequencerSounds.subtitleKey(SequencerSounds.WORKING_ID), "Sequencer works");
         add(SequencerSounds.subtitleKey(SequencerSounds.FINISHED_ID), "Sequencer finishes");
+        add(SequencerSounds.subtitleKey(SequencerSounds.SYNTHESIS_FINISHED_ID),
+                "Sequencer finishes synthesis");
         add(SequencerSounds.subtitleKey(SequencerSounds.POWER_DOWN_ID), "Sequencer powers down");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_OPEN_ID), "Sequencer door opens");
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");

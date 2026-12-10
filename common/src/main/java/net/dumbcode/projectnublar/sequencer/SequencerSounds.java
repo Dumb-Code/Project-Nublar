@@ -4,15 +4,9 @@ import net.dumbcode.projectnublar.Constants;
 import net.minecraft.resources.Identifier;
 
 /**
- * The ids of the Sequencer's six sound events (lead decision L7) and their subtitle keys. The
- * framework plays the first four from the Sequencer's {@code MachineSounds}: {@link #START_ID} when
- * it starts to work, the {@link #WORKING_ID} loop on the client while it works, {@link
- * #FINISHED_ID} when a run ends with a result, and {@link #POWER_DOWN_ID} when it loses power. The
- * server plays {@link #DOOR_OPEN_ID} and {@link #DOOR_CLOSE_ID} at the master when the screen-open
- * flag flips.
- *
- * <p>Only the working loop and the power-down have a file. The other four have an empty {@code
- * sounds} list in {@code sounds.json}, so they play nothing until the lead picks their files.
+ * The Sequencer's sound event ids and subtitle keys. The working loop plays on the client. The
+ * server plays the start, job completion and power-down sounds and triggers the two silent door
+ * events when the screen-open flag flips.
  *
  * <p>This class names no registry, so the sound registry can read it with no package cycle.
  */
@@ -23,8 +17,11 @@ public final class SequencerSounds {
     /** The loop that plays on the client while the Sequencer works. */
     public static final Identifier WORKING_ID = id("block.sequencer.working");
 
-    /** A run ends with a result. */
+    /** A sequencing run ends with a result. */
     public static final Identifier FINISHED_ID = id("block.sequencer.finished");
+
+    /** A synthesis job finishes. */
+    public static final Identifier SYNTHESIS_FINISHED_ID = id("block.sequencer.synthesis_finished");
 
     /** The Sequencer loses its power. */
     public static final Identifier POWER_DOWN_ID = id("block.sequencer.power_down");

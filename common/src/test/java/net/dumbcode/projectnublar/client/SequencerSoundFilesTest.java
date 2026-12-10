@@ -39,23 +39,26 @@ final class SequencerSoundFilesTest {
             RepositoryFiles.resolve(
                     Path.of("common/src/main/resources/assets/projectnublar/sounds"));
 
-    /** The six events of lead decision L7. */
+    /** The Sequencer events of L7 and D567. */
     private static final List<Identifier> EVENTS =
             List.of(
                     SequencerSounds.START_ID,
                     SequencerSounds.WORKING_ID,
                     SequencerSounds.FINISHED_ID,
+                    SequencerSounds.SYNTHESIS_FINISHED_ID,
                     SequencerSounds.POWER_DOWN_ID,
                     SequencerSounds.DOOR_OPEN_ID,
                     SequencerSounds.DOOR_CLOSE_ID);
 
-    /** The four work sounds, with their file names. */
+    /** The work sounds with their file names. */
     private static final Map<Identifier, String> FILES =
             Map.of(
                     SequencerSounds.WORKING_ID, "projectnublar:block/sequencer/working",
                     SequencerSounds.POWER_DOWN_ID, "projectnublar:block/sequencer/power_down",
                     SequencerSounds.START_ID, "projectnublar:block/sequencer/start",
-                    SequencerSounds.FINISHED_ID, "projectnublar:block/sequencer/finished");
+                    SequencerSounds.FINISHED_ID, "projectnublar:block/sequencer/finished",
+                    SequencerSounds.SYNTHESIS_FINISHED_ID,
+                            "projectnublar:block/sequencer/synthesis_finished");
 
     /** The bytes at the start of an Ogg page. */
     private static final byte[] OGG_CAPTURE = "OggS".getBytes(StandardCharsets.US_ASCII);
@@ -86,12 +89,17 @@ final class SequencerSoundFilesTest {
     private static final String WORKING_SOURCE_SHA256 =
             "6942338a2d4263ce8b764ddd2ead045454816220bca72a64c38d902c4d4155d7";
 
-    /**
-     * The SHA-256 of the shared {@code obj_light_circuit_on.ogg}, the source of the start sound;
-     * the mod holds it as the Processor's finished sound.
-     */
-    private static final String START_SOURCE_SHA256 =
-            "14d9ffa7bb19c7fda15d3e04bd1fdf40d829ab4d762a7263b375cf20c9e846a7";
+    /** SHA-256 of the lead's start sound, lib-09.ogg (D566). */
+    private static final String START_SHA256 =
+            "d9f808a49aa9ff793df3a440979fb7c40a287d8223b9c61fa1b55aeb0bafe81b";
+
+    /** SHA-256 of the lead's sequencing-complete sound, lib-12.ogg (D567). */
+    private static final String FINISHED_SHA256 =
+            "f9e505a4c004efe0b55d4c6862c2195335c267f6f7b46c6521d26a8fc16fb08b";
+
+    /** SHA-256 of the lead's synthesis-complete sound, lib-14.ogg (D567). */
+    private static final String SYNTHESIS_FINISHED_SHA256 =
+            "e7b34fe808b683e16f330cc84870620883a191039e822480fb0338515ee8993b";
 
     @Test
     void theEventIdsAreThePlannedOnes() {
@@ -100,6 +108,7 @@ final class SequencerSoundFilesTest {
                         "projectnublar:block.sequencer.start",
                         "projectnublar:block.sequencer.working",
                         "projectnublar:block.sequencer.finished",
+                        "projectnublar:block.sequencer.synthesis_finished",
                         "projectnublar:block.sequencer.power_down",
                         "projectnublar:block.sequencer.door_open",
                         "projectnublar:block.sequencer.door_close"),
@@ -134,6 +143,7 @@ final class SequencerSoundFilesTest {
         JsonObject sounds = read(SOUNDS);
         assertSoundFile(sounds, SequencerSounds.START_ID);
         assertSoundFile(sounds, SequencerSounds.FINISHED_ID);
+        assertSoundFile(sounds, SequencerSounds.SYNTHESIS_FINISHED_ID);
     }
 
     @Test
@@ -184,11 +194,18 @@ final class SequencerSoundFilesTest {
 
     @Test
     void theStartSourceCopyInTheModIsTheNamedOne() throws IOException {
-        Path startSource = SOUND_FOLDER.resolve("block/processor/finished.ogg");
-        assertEquals(
-                START_SOURCE_SHA256,
-                sha256(Files.readAllBytes(startSource)),
-                startSource.toString());
+        assertPickedFile("start.ogg", START_SHA256);
+    }
+
+    @Test
+    void theJobCompletionFilesAreTheLeadsPicks() throws IOException {
+        assertPickedFile("finished.ogg", FINISHED_SHA256);
+        assertPickedFile("synthesis_finished.ogg", SYNTHESIS_FINISHED_SHA256);
+    }
+
+    private static void assertPickedFile(String name, String expectedHash) throws IOException {
+        Path file = SOUND_FOLDER.resolve("block/sequencer").resolve(name);
+        assertEquals(expectedHash, sha256(Files.readAllBytes(file)), name);
     }
 
     @Test

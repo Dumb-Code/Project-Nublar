@@ -171,7 +171,7 @@ public final class SequencerMachine {
     public static final UpgradeSlot TANK_SLOT =
             new UpgradeSlot("tank", SLOT_TANK, UpgradeKind.TANK);
 
-    // The six sounds (lead decision L7). Each is its own supplier, so the Sequencer counts them
+    // Each sound has its own supplier, so the Sequencer counts them
     // apart by identity (SequencerBlockEntity.soundsPlayed). A supplier reads its event only when
     // it plays, after registration, so this class loads no registry.
 
@@ -182,9 +182,13 @@ public final class SequencerMachine {
     public static final Supplier<SoundEvent> WORKING_SOUND =
             () -> SoundInit.SEQUENCER_WORKING.get();
 
-    /** The sound of a run that ends with a result. */
+    /** The sound of a sequencing run that ends with a result. */
     public static final Supplier<SoundEvent> FINISHED_SOUND =
             () -> SoundInit.SEQUENCER_FINISHED.get();
+
+    /** The sound of a finished synthesis job. */
+    public static final Supplier<SoundEvent> SYNTHESIS_FINISHED_SOUND =
+            () -> SoundInit.SEQUENCER_SYNTHESIS_FINISHED.get();
 
     /** The sound of the loss of power. */
     public static final Supplier<SoundEvent> POWER_DOWN_SOUND =

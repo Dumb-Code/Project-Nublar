@@ -139,8 +139,8 @@ import org.jetbrains.annotations.Nullable;
  * definition's {@code powerDown} sound and puffs smoke {@link #POWER_LOSS_PUFFS} times, one each
  * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back, when the machine works
  * again, puffs once. The work edge plays the {@code start} sound, and each run that ends with a
- * result plays {@code finished} (a run end with none, {@code MachineTask.endWithoutResult}, plays
- * nothing). The save keeps the work state and {@code NO_POWER}, so a load replays none of
+ * result plays {@link #finishedSound}. A run that calls {@code MachineTask.endWithoutResult}
+ * plays nothing. The save keeps the work state and {@code NO_POWER}, so a load replays none of
  * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
  * starts from the synced {@code ACTIVE} through the client sync listener
  * ({@link #setClientSyncListener}), so this common class names no client class.
@@ -767,10 +767,21 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     }
 
     /**
+     * Returns the sound for a task that produced a result.
+     * Defaults to the machine's finished sound.
+     *
+     * @param taskIndex index in {@link #createTasks} of the task that finished
+     * @return the completion sound, or null for silence
+     */
+    protected @Nullable Supplier<SoundEvent> finishedSound(int taskIndex) {
+        return this.definition.sounds().finished();
+    }
+
+    /**
      * Plays one of the definition's state sounds ({@link MachineDefinition#sounds}) at the
      * master, to the players near it: one {@code level.playSound(null, ...)} in
      * {@code SoundSource.BLOCKS}. The work loop calls it on the server on an edge only: the
-     * {@code start} sound when the machine starts to work, {@code finished} when a run ends with a
+     * {@code start} sound when the machine starts to work, {@link #finishedSound} when a run ends with a
      * result, and
      * {@code powerDown} when {@code NO_POWER} is set. A subclass may count or add to it and call
      * {@code super}.
@@ -1346,7 +1357,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
                 markRulesDirty();
                 // A run end with no result (a held run, an input gone) is not a finished run.
                 if (task.runHadResult()) {
-                    playStateSound(this.definition.sounds().finished());
+                    playStateSound(finishedSound(i));
                 }
             }
             updateClock(i, task, this.working && task.running(), runEnded, now);
