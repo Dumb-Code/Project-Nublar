@@ -3429,7 +3429,7 @@ The main results:
 | 1 | Each animal remembers each player (D700) | F2.6 | An animal trusts, fears and knows each player apart. A known keeper comes closer before it warns |
 | 2 | A sight score decides when an animal notices a player or another animal (D723, D729) | F2.6, F2.4 | Distance, angle, size, water and darkness count. Animals see through fences but cannot pass them |
 | 3 | Herd size raises the minimum pen size (D774) | F2.1, F2.5 | A bigger herd needs a bigger pen. Crowding itself adds no stress |
-| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.1 | A low or unpowered fence does not hold the two jumpers |
+| 4 | The Velociraptor and the Gallimimus jump unpowered fences of the right height (D754) | F2.1, F3.1 | An unpowered fence that is low enough does not hold the two jumpers |
 | 5 | More orders and tools for the owner of a tame (D735, D782, D784) | F2.6 | A roam-free order, an order wheel and a whistle that calls one animal |
 
 One item is open and has no decision number. Renders of 2026-12-09 show that a colour pick comes out dark on the Brachiosaurus layer textures, and that the colour layers of the Velociraptor do not fit its model. The colour work in F2.2 must decide this.
