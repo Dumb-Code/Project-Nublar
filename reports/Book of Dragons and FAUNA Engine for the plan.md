@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered, and so is every question in the designs. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 67 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32). Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered, and so is every question in the designs. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 71 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32), and the improvements that need no decision are in D33 to D39. Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -8,9 +8,9 @@ Not read: the dragon models, rigs and animation clips, which are encrypted (`boo
 
 Companion files, each the single source for its content:
 - `reports/Book of Dragons and FAUNA Engine systems.md`: the complete catalogue. All 5,092 mechanics in 496 systems, each with a verdict on merit and typed proposals.
-- `reports/Book of Dragons and FAUNA Engine designs.md`: thirty-two implementation-ready designs, D1 to D32. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked every design at least once: D14 to D22 (122 findings), a re-check of D1 to D22 after the lead's answers of 2026-12-09 (110 findings) and the new designs D23 to D32 (135 findings). Every finding was verified and applied, in full or in part. The last two fix rounds are not re-checked.
+- `reports/Book of Dragons and FAUNA Engine designs.md`: thirty-nine implementation-ready designs, D1 to D39. Codex checked D1 to D13 against the lead's answers (54 findings, all fixed; the fix round is not re-checked). Codex checked every design at least once: D14 to D22 (122 findings), a re-check of D1 to D22 after the lead's answers of 2026-12-09 (110 findings), D23 to D32 (135 findings) and the improvement designs D33 to D39 (178 findings). Every finding was verified and applied, in full or in part. The last three fix rounds are not re-checked.
 - `research_notes/Book of Dragons and FAUNA Engine/08_digest_by_topic.md`: how the two mods work, 25 topics, with every number.
-- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12, 16, 17a and 17b (seven Codex reviews of the paper and designs; 16b, 17c and 17d are the fix logs for the last three); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
+- `research_notes/Book of Dragons and FAUNA Engine/`: notes 00 to 07 (baseline, source audits, traces); 09 to 12, 16, 17a, 17b and 18a (eight Codex reviews of the paper and designs; 16b, 17c, 17d and 18b are the fix logs for the last four); 13a to 13c (the ledger, one row per mechanic with its source line); 14a to 14c (the system blocks before merging); 15a to 15c (the check of every block; 15d is the log of what was applied). The ledger corrects 84 claims in notes 01 to 07; where they differ, the ledger is right.
 
 ## 1. Summary
 
@@ -22,7 +22,7 @@ Companion files, each the single source for its content:
 - **On merit, most of their systems do more than Nublar's plan.** Of 496 systems, 290 rate theirs better and 94 are gaps; Nublar is better or equal in 90. In most "theirs better" cases Nublar's rule exists but is narrower, later or has no numbers yet. A verdict is not a proposal: what Nublar takes is in the typed items (section 2).
 - **No dependency, no copied code.** Each item is an idea for Nublar's own code.
 
-Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 70 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
+Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 74 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
 
 ## 2. Coverage
 
@@ -254,6 +254,11 @@ Questions from designs D23 to D32, answered on 2026-12-09:
 - **D31 (N68, N71):** of two inherited colours the one from the more common palette shows and the rarer one hides; equal rarity is a coin flip at laying. Where inherited colours would come out too close, the young shows its other inherited colour on that layer; a fresh colour is rolled only when no mix of the parents' colours fits.
 - **D32 (N72):** picking a named variant counts as one skin pick; its behaviour genes use no edit slots and add no risk. Each behaviour gene the variant sets must be isolated in the drive first, like a hand edit.
 
+Questions from the improvement designs D33 to D39, answered on 2026-12-09:
+- **D33 (sleep):** being moved wakes a sleeping or resting animal, scaled on its size: it rouses when something other than its own walk moves it more than a share of its body length within 20 ticks (start: a quarter). A large animal sleeps through small movements.
+- **D34 (foot planting):** a planted foot is pinned fully while the animal walks; the run keeps the decided 30 %. A switch returns the walk to the decided blend if a playtest shows the full pin breaks a walk.
+- **D36 (calls):** a young animal makes a soft contact call when it invites another to play. An animal that sets out to check a noise sometimes calls and sometimes goes silently (start: half the time).
+
 ### 3.3 Improvements that touch no decision
 
 | I | What changes | Package | From the mods | Design |
@@ -267,7 +272,7 @@ Questions from designs D23 to D32, answered on 2026-12-09:
 | I7 | **Young take turns in their chase game (D107).** A touch swaps chaser and chased, and the pair must part before the next catch counts. | F2.5 | `Play.java:185-198, 322-325` | Row |
 | I8 | **Four regression cases** from their faults: a reload in mid-attack cannot repeat a hit (`OmniMeleeAttackHandler.java:528-548`); a config value read before the config loads is the safe one (`ModCommonConfig.java:102-115`); a data or art update never rerolls a living animal's genome or stats (`FaunaBase.java:4004`); a per-player memory caps the entries in view too. | F2.1, F2.6, M0.B00 | As cited | D1 for the last |
 
-The ledger adds 138 more improvements of the same kind (M 33, B 58, G 47). Each has its rule, package and cost in section 4 of the systems file. Each is checked against the plan before it goes in.
+The ledger adds 138 more improvements of the same kind (M 33, B 58, G 47). Each has its rule, package and cost in section 4 of the systems file, and each is worked out in designs D33 to D39, grouped by package: D33 behaviour and needs, D34 species core and movement, D35 appearance, gene editing and eggs, D36 animation, sound and effects, D37 groups, D38 the player and taming, D39 config, data, world and later packages. Each design starts with a table that says, row by row, whether the row needed a design, was already covered by D1 to D32, or is already in the plan or the code.
 
 ### 3.4 Checks added to existing tasks
 
