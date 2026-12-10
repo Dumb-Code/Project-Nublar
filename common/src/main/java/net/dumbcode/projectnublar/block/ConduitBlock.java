@@ -1,24 +1,36 @@
 package net.dumbcode.projectnublar.block;
 
+import static net.minecraft.world.level.block.PipeBlock.DOWN;
+import static net.minecraft.world.level.block.PipeBlock.EAST;
+import static net.minecraft.world.level.block.PipeBlock.NORTH;
+import static net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION;
+import static net.minecraft.world.level.block.PipeBlock.SOUTH;
+import static net.minecraft.world.level.block.PipeBlock.UP;
+import static net.minecraft.world.level.block.PipeBlock.WEST;
+
 import com.google.common.collect.Maps;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import java.util.function.Function;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.power.api.PowerHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -36,13 +48,20 @@ import org.jetbrains.annotations.Nullable;
  * into the generator's block until it meets the generator (D555); the block's shape stays inside
  * its own block.
  *
+ * <p>It uses vanilla's pipe properties ({@code PipeBlock.NORTH} and the others) but not {@code
+ * PipeBlock} itself: that class builds one shape for each of its states, and the generator
+ * properties would make that 4,096 shapes. This block builds the 64 shapes of the six arms once,
+ * through vanilla's shape cache that leaves the generator properties out, as vanilla's walls and
+ * fences leave out {@code waterlogged}. The shapes and the skylight rule are those of {@code
+ * PipeBlock}.
+ *
  * <p>It has no ticker and no storage, and it offers nothing to a loader's energy lookup. Its block
  * entity ({@link ConduitBlockEntity}) only tells the power networks when it loads or leaves. When
  * an arm toward a neighbour that is not a conductor appears or goes on the server, the conduit also
  * notes the neighbour's position at the networks, because a neighbour without a block entity hook
  * (a feeder, a fence post, an old machine) may have come or gone.
  */
-public final class ConduitBlock extends PipeBlock implements EntityBlock {
+public final class ConduitBlock extends Block implements EntityBlock {
     /**
      * The conduit's thickness in pixels (decision 22: a start value that a playtest may change; the
      * F1.4b playtest kept it, D555).
@@ -81,13 +100,16 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
     private static final MapCodec<ConduitBlock> CODEC = simpleCodec(ConduitBlock::new);
     private static final Direction[] DIRECTIONS = Direction.values();
 
+    private final Function<BlockState, VoxelShape> shapes;
+
     /**
      * Makes the conduit block with no arm.
      *
      * @param properties the block properties, with the block's registry key
      */
     public ConduitBlock(Properties properties) {
-        super(THICKNESS_PIXELS, properties);
+        super(properties);
+        this.shapes = makeShapes();
         this.registerDefaultState(
                 this.stateDefinition
                         .any()
@@ -105,9 +127,46 @@ public final class ConduitBlock extends PipeBlock implements EntityBlock {
                         .setValue(GENERATOR_DOWN, false));
     }
 
+    /**
+     * Builds the core and arm shapes as {@code PipeBlock} does, once per set of arms: the generator
+     * properties change only the model.
+     */
+    private Function<BlockState, VoxelShape> makeShapes() {
+        VoxelShape core = Block.cube(THICKNESS_PIXELS);
+        Map<Direction, VoxelShape> arms = Shapes.rotateAll(Block.boxZ(THICKNESS_PIXELS, 0.0, 8.0));
+        return getShapeForEachState(
+                state -> {
+                    VoxelShape shape = core;
+                    for (Map.Entry<Direction, BooleanProperty> arm :
+                            PROPERTY_BY_DIRECTION.entrySet()) {
+                        if (state.getValue(arm.getValue())) {
+                            shape = Shapes.or(arms.get(arm.getKey()), shape);
+                        }
+                    }
+                    return shape;
+                },
+                GENERATOR_NORTH,
+                GENERATOR_EAST,
+                GENERATOR_SOUTH,
+                GENERATOR_WEST,
+                GENERATOR_UP,
+                GENERATOR_DOWN);
+    }
+
     @Override
     protected MapCodec<ConduitBlock> codec() {
         return CODEC;
+    }
+
+    @Override
+    protected VoxelShape getShape(
+            BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return shapes.apply(state);
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state) {
+        return false;
     }
 
     @Override
