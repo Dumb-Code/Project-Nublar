@@ -1786,9 +1786,9 @@ Chip look per chip tier:
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Done | Sample or synthesis finished | Missing | F1.2 | None. Agent makes it from REPO machines/sequencer/sounds/computersound_06.ogg at a higher pitch, levelled to the D350 rules (D517) |
+| Done | Sample or synthesis finished | To check in game | F1.2 | REPO machines/sequencer/sounds/computersound_06.ogg at 1.5 times the rate, levelled to the D350 rules (D517). In the mod (F1.2 Task 7, 2026-12-10): sounds/block/sequencer/finished.ogg. Pitch and level are guesses; the lead picks by ear (L5) |
 | Door open and close | Door swings with the screen | Missing | F1.4 | None. Silent until the artist's sound exists (D517) |
-| Start | Sequencing or synthesis begins | Ready to import | F1.2 | REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic, the lead's choice). Agent makes it ready (D517): imported and levelled to the D350 rules |
+| Start | Sequencing or synthesis begins | To check in game | F1.2 | REPO machines/_common/sounds/obj_light_circuit_on.ogg (generic, the lead's choice), levelled to the D350 rules (D517). In the mod (F1.2 Task 7, 2026-12-10): sounds/block/sequencer/start.ogg |
 | Working loop | Sequencing and synthesis run | To check in game | F1.4 | REPO machines/sequencer/sounds/computersound_06.ogg (sequencer sound). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/working.ogg |
 | Fault: no power | Machine stops | Shared, artist to confirm | F1.4 | REPO machines/_common/sounds/obj_computerpowerdown.ogg (generic). In the mod (F1.4 Task 10, 2026-12-04): sounds/block/sequencer/power_down.ogg |
 
