@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
@@ -60,6 +62,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
@@ -145,12 +148,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier GENE_MARK = Constants.modLoc("sequencer/gene_mark");
     /** The places of some genes in the list, which is sorted by name. */
     private static final int COLOUR_ROW = 1;
-    private static final int GENDER_ROW = 5;
-    private static final int IMMUNITY_ROW = 10;
-    private static final int NOCTURNAL_ROW = 13;
-    private static final int SIZE_ROW = 15;
-    /** The most wheel steps that the gene list can scroll: 21 rows, of which 6 show. */
-    private static final int GENE_SCROLL_STEPS = 15;
+    private static final int GENDER_ROW = 7;
+    private static final int IMMUNITY_ROW = 13;
+    private static final int NOCTURNAL_ROW = 16;
+    private static final int SIZE_ROW = 18;
+    /** The most wheel steps that the gene list can scroll: 26 rows, of which 6 show. */
+    private static final int GENE_SCROLL_STEPS = 20;
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
@@ -203,10 +206,20 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     private static void rigGenome(SequencerBlockEntity machine) {
         var rex = EntityInit.TYRANNOSAURUS_REX.get();
+        machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY));
+        DinoData genome = new DinoData();
+        genome.setBaseDino(rex);
+        genome.addEntity(new DinoData.EntityInfo(rex, null), 100);
+        machine.setDinoData(genome);
+    }
+
+    /** The rig's storage drive: {@code start} with a full sample of each of eight animals. */
+    private static ItemStack rigDrive(DriveData start) {
         // A full hoglin sample unlocks Aggression. Eight distinct rows overflow the sample list.
-        DriveData storage = DriveData.EMPTY;
-        for (EntityType<?> type : List.of(rex, EntityTypes.HOGLIN, EntityTypes.COW, EntityTypes.PIG,
-                EntityTypes.SHEEP, EntityTypes.CHICKEN, EntityTypes.RABBIT, EntityTypes.HORSE)) {
+        DriveData storage = start;
+        for (EntityType<?> type : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.HOGLIN,
+                EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.CHICKEN,
+                EntityTypes.RABBIT, EntityTypes.HORSE)) {
             DNAData sample = new DNAData();
             sample.setEntityType(type);
             sample.setDnaPercentage(1.0);
@@ -214,11 +227,24 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         ItemStack drive = new ItemStack(ItemInit.SSD.get());
         storage.saveTo(drive);
-        machine.setItem(SequencerMachine.SLOT_STORAGE, drive);
-        DinoData genome = new DinoData();
-        genome.setBaseDino(rex);
-        genome.addEntity(new DinoData.EntityInfo(rex, null), 100);
-        machine.setDinoData(genome);
+        return drive;
+    }
+
+    /** A drive with a sample of each of the 15 fish colours that the Color gene needs. */
+    private static DriveData allFishColours() {
+        JsonArray colours = new JsonArray();
+        for (DyeColor colour : DriveData.GENE_COLOURS) {
+            colours.add(colour.getSerializedName());
+        }
+        JsonObject drive = new JsonObject();
+        drive.add("fish_colours", colours);
+        return DriveData.CODEC.parse(JsonOps.INSTANCE, drive).getOrThrow();
+    }
+
+    /** Waits until the client's storage slot shows a drive with {@code count} fish colours. */
+    private static void waitForFishColours(Fixture fixture, int count) {
+        fixture.context.waitFor(client -> DriveData.fromStack(
+                screen(client).getMenu().storageSlot.getItem()).fishColours().size() == count);
     }
 
     private static void checkScrollBox(Fixture fixture) {
@@ -276,7 +302,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 List.of(sprites.trackHighlighted(), sprites.handleHighlighted()));
     }
 
+    /**
+     * The Color gene's dropdown editor. The gene opens only when the drive has a sample of each of
+     * the 15 fish colours, so the step adds them, and takes them away again for the next steps.
+     */
     private static void checkDropdown(Fixture fixture) {
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(allFishColours())));
+        waitForFishColours(fixture, DriveData.GENE_COLOURS.size());
+        // The Advanced view reads the drive when it opens: to Basic, and to Advanced again.
+        click(fixture, atPanel(fixture, 49, 13));
+        click(fixture, atPanel(fixture, 49, 13));
         GuiPoint gene = fixture.context.computeOnClient(client -> center(
                 geneButton(screen(client), true)));
         click(fixture, gene);
@@ -304,6 +340,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f110_p08_dropdown_row", row, List.of(
                 FilteredSelectionWidget.HOVERED_ROW_SPRITE,
                 ScrollingButtonListWidget.SCROLL_THUMB_HIGHLIGHTED_SPRITE));
+        changeSequencer(fixture, machine ->
+                machine.setItem(SequencerMachine.SLOT_STORAGE, rigDrive(DriveData.EMPTY)));
+        waitForFishColours(fixture, 0);
     }
 
     private static FilteredSelectionWidget<?, ?> dropdown(SequencerScreen screen) {
