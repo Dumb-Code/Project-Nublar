@@ -156,6 +156,8 @@ net.dumbcode.projectnublar.api.dinosaur.SpeciesValidationTest#hatchSuccessAboveO
 net.dumbcode.projectnublar.api.dinosaur.SpeciesValidationTest#theDominanceWeightsSumToOne
 net.dumbcode.projectnublar.api.dinosaur.SpeciesValidationTest#theFallbackHasNoBreaks
 net.dumbcode.projectnublar.api.dinosaur.SpeciesValidationTest#theFreeFormMapsTakeAnyKey
+net.dumbcode.projectnublar.api.dinosaur.TradeOffPairsTest#aNanOrInfiniteGainIsRefused
+net.dumbcode.projectnublar.api.dinosaur.TradeOffPairsTest#aStrengthOutsideZeroToOneIsRefused
 net.dumbcode.projectnublar.api.dinosaur.TradeOffPairsTest#onlyAGainHasACost
 net.dumbcode.projectnublar.api.dinosaur.TradeOffPairsTest#theFivePairsAreTheBacklogPairs
 net.dumbcode.projectnublar.api.dinosaur.TradeOffPairsTest#theTableCannotBeChanged

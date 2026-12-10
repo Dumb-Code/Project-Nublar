@@ -62,6 +62,26 @@ class TradeOffPairsTest {
         assertEquals(0.0, raises.cost(0, 0.5), TOLERANCE);
     }
 
+    @Test
+    void aNanOrInfiniteGainIsRefused() {
+        TradeOff lowers = row("speed", "health", Direction.LOWERS);
+
+        assertThrows(IllegalArgumentException.class, () -> lowers.cost(Double.NaN, 0.5));
+        assertThrows(
+                IllegalArgumentException.class, () -> lowers.cost(Double.POSITIVE_INFINITY, 0.5));
+        assertThrows(
+                IllegalArgumentException.class, () -> lowers.cost(Double.NEGATIVE_INFINITY, 0.5));
+    }
+
+    @Test
+    void aStrengthOutsideZeroToOneIsRefused() {
+        TradeOff raises = row("strength", "stomach_capacity", Direction.RAISES);
+
+        assertThrows(IllegalArgumentException.class, () -> raises.cost(30, -0.1));
+        assertThrows(IllegalArgumentException.class, () -> raises.cost(30, 1.1));
+        assertThrows(IllegalArgumentException.class, () -> raises.cost(30, Double.NaN));
+    }
+
     private static TradeOff row(String gain, String cost, Direction direction) {
         return new TradeOff(Genes.byName(gain), Genes.byName(cost), direction);
     }

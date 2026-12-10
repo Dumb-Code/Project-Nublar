@@ -80,8 +80,17 @@ public final class TradeOffPairs {
          * @param gainPercent the gain gene's percent
          * @param tradeOffStrength the trade-off strength of the genome, 0 to 1
          * @return the percent delta of the paired gene; 0 for no gain
+         * @throws IllegalArgumentException if {@code gainPercent} is NaN or infinite, or {@code
+         *     tradeOffStrength} is not from 0 to 1
          */
         public double cost(double gainPercent, double tradeOffStrength) {
+            if (!Double.isFinite(gainPercent)) {
+                throw new IllegalArgumentException("gain " + gainPercent + " is not finite");
+            }
+            if (!(tradeOffStrength >= 0.0 && tradeOffStrength <= 1.0)) {
+                throw new IllegalArgumentException(
+                        "trade-off strength " + tradeOffStrength + " is not from 0 to 1");
+            }
             if (gainPercent <= 0) {
                 return 0;
             }

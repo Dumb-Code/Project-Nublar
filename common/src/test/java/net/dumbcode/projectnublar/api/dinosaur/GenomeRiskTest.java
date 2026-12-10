@@ -84,13 +84,13 @@ class GenomeRiskTest {
 
     @Test
     void theNumbersComeFromTheCoefficients() {
-        RiskCoefficients doubled = new RiskCoefficients(50, 4, 20, 2, 10, 30, 10, -20, 1, 30);
+        RiskCoefficients custom = new RiskCoefficients(50, 4, 20, 2, 10, 30, 7, -20, 1, 30);
 
-        Risk risk = GenomeRisk.evaluate(25, 1, doubled);
+        Risk risk = GenomeRisk.evaluate(25, 2, custom);
 
-        assertEquals(0.165, risk.failureChance(), TOLERANCE);
-        assertEquals(0.07, risk.abnormalChance(), TOLERANCE);
-        assertEquals(0.275, risk.tradeOffStrength(), TOLERANCE);
+        assertEquals(0.205, risk.failureChance(), TOLERANCE);
+        assertEquals(0.09, risk.abnormalChance(), TOLERANCE);
+        assertEquals(0.315, risk.tradeOffStrength(), TOLERANCE);
     }
 
     @Test
