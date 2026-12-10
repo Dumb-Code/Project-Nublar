@@ -60,11 +60,28 @@ public class ElectricFencePostBlock extends BlockConnectableBase implements Enti
     /** Maximum wire run length in blocks. */
     public static final int LIMIT = 15;
 
+    /**
+     * Makes a post block. The top block of a powered post gives the light of its type; every other
+     * state gives none.
+     *
+     * @param properties    the block properties
+     * @param type          the post's type: its height and its light
+     * @param indexProperty the property of the block's height in the column
+     */
     public ElectricFencePostBlock(Properties properties, ConnectionType type, IntegerProperty indexProperty) {
-        super(properties);
+        // The Block constructor reads the light of every state before the fields below are set,
+        // so the light function reads the parameters.
+        super(properties.lightLevel(state -> lightLevel(state, type, indexProperty)));
         this.type = type;
         this.indexProperty = indexProperty;
         this.registerDefaultState(this.stateDefinition.any().setValue(POWERED_PROPERTY, false).setValue(indexProperty,0));
+    }
+
+    /** Returns the type's light for the top block of a powered post, else 0. */
+    private static int lightLevel(
+            BlockState state, ConnectionType type, IntegerProperty indexProperty) {
+        boolean top = state.getValue(indexProperty) == type.getHeight() - 1;
+        return state.getValue(POWERED_PROPERTY) && top ? type.getLightLevel() : 0;
     }
 
     @Override
@@ -410,12 +427,6 @@ public class ElectricFencePostBlock extends BlockConnectableBase implements Enti
     @Override
     public void destroy(LevelAccessor world, BlockPos pos, BlockState state) {
         super.destroy(world, pos, state);
-    }
-
-
-    @Override
-    protected int getLightDampening(BlockState state) {
-        return state.getValue(POWERED_PROPERTY) && state.getValue(indexProperty) == this.type.getHeight() - 1 ? this.type.getLightLevel() : 0;
     }
 
 

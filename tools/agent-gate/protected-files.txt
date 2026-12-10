@@ -123,6 +123,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anemptygenerator
 common/src/generated/resources/data/projectnublar/test_instance/anemptygeneratorpuffsnosmoke.json
 common/src/generated/resources/data/projectnublar/test_instance/anemptygeneratorthatgetsfuelstartsatrippednetwork.json
 common/src/generated/resources/data/projectnublar/test_instance/anentityinthepartsspaceblocksthepart.json
+common/src/generated/resources/data/projectnublar/test_instance/anetheritetankholdsmorethanadiamondone.json
 common/src/generated/resources/data/projectnublar/test_instance/anetworkatitslimitdoesnotflipeverytick.json
 common/src/generated/resources/data/projectnublar/test_instance/anetworkneverloadsachunk.json
 common/src/generated/resources/data/projectnublar/test_instance/anetworkwithanawaygeneratordoesnottrip.json
@@ -158,6 +159,7 @@ common/src/generated/resources/data/projectnublar/test_instance/apickwithdatapla
 common/src/generated/resources/data/projectnublar/test_instance/apiecewithoutablockstaysstone.json
 common/src/generated/resources/data/projectnublar/test_instance/apipethatonlytestschangesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/aplacedconduitjoinsthenetworknexttoit.json
+common/src/generated/resources/data/projectnublar/test_instance/apoweredpostlightstheairbesideitstop.json
 common/src/generated/resources/data/projectnublar/test_instance/apoweredsequencerisnotdarkandanunpoweredoneis.json
 common/src/generated/resources/data/projectnublar/test_instance/arefusedsharestaysinthegenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedchunkrejoinsitsnetworkinonepass.json
@@ -260,6 +262,7 @@ common/src/generated/resources/data/projectnublar/test_instance/offhandpartgoeso
 common/src/generated/resources/data/projectnublar/test_instance/onebasicgeneratorrunsthestarterlab.json
 common/src/generated/resources/data/projectnublar/test_instance/onecoalburnsfor1600ticksat200fepertick.json
 common/src/generated/resources/data/projectnublar/test_instance/onlyatubeorsyringewithdnaisasample.json
+common/src/generated/resources/data/projectnublar/test_instance/onlythepoweredtopofapostgiveslight.json
 common/src/generated/resources/data/projectnublar/test_instance/orphanpartremovesitself.json
 common/src/generated/resources/data/projectnublar/test_instance/otheritemsgototheinventory.json
 common/src/generated/resources/data/projectnublar/test_instance/outputfullstopsthemachine.json

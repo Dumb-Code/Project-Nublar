@@ -291,6 +291,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("adrivetimeofonehourreachestheclient"), true),
             machineTest("asamplewhoseentryisfullsaysso", 40),
             machineTest("therunthatfillsanentrysayssoforthenexttube", 320),
+            machineTest("anetheritetankholdsmorethanadiamondone", 20),
             new TestEntry("withturbothescreenshowsbothrunsuptotheirend", HerdGameTests.ARENA, 40,
                     environment("withturbothescreenshowsbothrunsuptotheirend"), true),
             // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
@@ -487,6 +488,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thelastpartclearsthehint", 20),
             new TestEntry("farpoststayspoweredwhenthebottomrowiscut", HerdGameTests.ARENA, 100,
                     GameTestEnvironments.DEFAULT_KEY, true),
+            machineTest("onlythepoweredtopofapostgiveslight", 20),
+            machineTest("apoweredpostlightstheairbesideitstop", 60),
             // Power networks (F1.11), registered by PowerTestInit. The two that count the
             // manager's rebuild passes have an environment of their own each.
             machineTest("aplacedconduitjoinsthenetworknexttoit", 20),

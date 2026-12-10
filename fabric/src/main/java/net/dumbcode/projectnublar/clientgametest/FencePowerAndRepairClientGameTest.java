@@ -36,8 +36,9 @@ import org.jetbrains.annotations.Nullable;
  * across the middle.</li>
  * <li>{@code m0_fence_powered.png} shows the same six strands and a block placed beside the
  * right post. The Creative Generator shows the 1.12.2 generator cube: screens and keypad
- * on the face to the camera, LED grille on the left face. The code checks prove power. The
- * posts look the same in both states.</li>
+ * on the face to the camera, LED grille on the left face. The code checks prove power. The top
+ * block of each powered post gives light 10, so the posts and the ground near them can look
+ * lighter than in the unpowered picture. The lamp parts do not glow (F3.1).</li>
  * <li>{@code m0_fence_wire_broken.png} shows a one-cell gap through both strands of the bottom
  * row at the horizontal centre of the run. The upper two rows remain continuous.</li>
  * <li>{@code m0_fence_wire_repaired.png} shows both bottom strands filling that same gap and all

@@ -294,6 +294,8 @@ public final class GameTestInit {
                 () -> SequencerMenuGameTests::aSampleWhoseEntryIsFullSaysSo);
         TEST_FUNCTIONS.register("therunthatfillsanentrysayssoforthenexttube",
                 () -> SequencerMenuGameTests::theRunThatFillsAnEntrySaysSoForTheNextTube);
+        TEST_FUNCTIONS.register("anetheritetankholdsmorethanadiamondone",
+                () -> SequencerMenuGameTests::aNetheriteTankHoldsMoreThanADiamondOne);
         TEST_FUNCTIONS.register("withturbothescreenshowsbothrunsuptotheirend",
                 () -> SequencerGameTests::withTurboTheScreenShowsBothRunsUpToTheirEnd);
         TEST_FUNCTIONS.register("machinechainsmoke",
@@ -537,6 +539,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
         TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
                 () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
+        TEST_FUNCTIONS.register("onlythepoweredtopofapostgiveslight",
+                () -> FenceGameTests::onlyThePoweredTopOfAPostGivesLight);
+        TEST_FUNCTIONS.register("apoweredpostlightstheairbesideitstop",
+                () -> FenceGameTests::aPoweredPostLightsTheAirBesideItsTop);
         TEST_FUNCTIONS.register("amachinerunsfivesecondsonitsowncharge",
                 () -> MachineFrameworkGameTests::aMachineRunsFiveSecondsOnItsOwnCharge);
         TEST_FUNCTIONS.register("anyrealfillstartsthefivesecondsagain",
