@@ -279,7 +279,8 @@ public final class SequencerMachine {
 
     /**
      * Returns true when the stack is a sample that the DNA input takes: a test tube or a syringe
-     * with DNA data. A synthesized tube or an embryo syringe has no DNA data and is not one.
+     * with DNA data, including a drawn syringe from a non-donor. That syringe runs and returns
+     * empty without writing to the drive. A synthesized tube or an embryo syringe has no DNA data.
      *
      * @param stack the stack to test
      * @return true for a sample

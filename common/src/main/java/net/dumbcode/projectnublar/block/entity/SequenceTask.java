@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
+import net.dumbcode.projectnublar.item.SyringeItem;
 import net.dumbcode.projectnublar.machine.MachineTask;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.rule.MachineProgress;
@@ -17,9 +18,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The Sequencer's sequencing job (task 0 of {@link SequencerMachine}). One run puts the DNA of one
- * sample from the DNA input onto the drive ({@link DriveData#withSample}), takes the sample and
- * puts its empty tube or syringe, with no data, in the leftover slot.
+ * The Sequencer's sequencing job (task 0 of {@link SequencerMachine}). Each run consumes one DNA
+ * input and puts its empty tube or syringe in the leftover slot. It adds the sample's DNA to the
+ * drive ({@link DriveData#withSample}) unless the input is a no-DNA syringe.
  *
  * <ul>
  *   <li><b>Run time</b>: the drive's ({@code sequencer.drive_seconds}). A Hard Drive is the base
@@ -104,8 +105,8 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
-     * Returns true for a drive, a sample with DNA data whose drive entry is below 100 %, and, while
-     * the run holds at its end, room in the leftover slot.
+     * Returns true for a drive and a sample whose entry is below 100 % or whose item is a no-DNA
+     * syringe. A run held at its end also requires room in the leftover slot.
      */
     @Override
     protected boolean canRun() {
@@ -114,10 +115,10 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
-     * Ends one run in one step, or not at all. With room in the leftover slot: the drive gets the
-     * sample's DNA, the leftover slot gets the empty item, and the sample count falls by 1. With no
-     * room: the run holds at its end and changes no slot. With an input gone since the last check:
-     * nothing. Both ends with no result play no {@code finished} sound ({@link #endWithoutResult}).
+     * Ends one run in one step, or not at all. With room in the leftover slot, the run consumes one
+     * sample, returns its empty item and adds its DNA to the drive unless it is a no-DNA syringe.
+     * If the leftover cannot fit, the run holds at its end. In that case or if an input is missing,
+     * no slot changes and no {@code finished} sound plays ({@link #endWithoutResult}).
      */
     @Override
     protected void finish() {
@@ -133,8 +134,9 @@ final class SequenceTask extends MachineTask {
             return;
         }
         this.held = false;
-        // The drive component is immutable: a new value goes onto the stack in the slot.
-        DriveData.fromStack(drive).withSample(DNAData.fromStack(sample)).saveTo(drive);
+        if (!isNoDnaSyringe(sample)) {
+            DriveData.fromStack(drive).withSample(DNAData.fromStack(sample)).saveTo(drive);
+        }
         this.runDrive = drive.copy();
         ItemStack leftover = this.sequencer.getItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT);
         if (leftover.isEmpty()) {
@@ -177,7 +179,8 @@ final class SequenceTask extends MachineTask {
     /**
      * Returns true while a drive and a sample are in and the drive's entry of the sample is at 100
      * %: no run starts, and the player must take the sample out. It holds for an unidentified
-     * sample too, whose species the client must not work out.
+     * sample too, whose species the client must not work out. A no-DNA syringe is never full: it
+     * always runs and comes back empty.
      */
     boolean sampleIsFull() {
         return this.sampleFull;
@@ -269,7 +272,10 @@ final class SequenceTask extends MachineTask {
         return this.sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT);
     }
 
-    /** Returns true for a drive and a sample whose drive entry is below 100 %. */
+    /**
+     * Returns true for a drive and a sample whose drive entry is below 100 %, or whose sample is a
+     * no-DNA syringe.
+     */
     private static boolean inputsReady(ItemStack drive, ItemStack sample) {
         return hasInputs(drive, sample) && !isFull(drive, sample);
     }
@@ -278,11 +284,12 @@ final class SequenceTask extends MachineTask {
         return drive.getItem() instanceof DiskStorageItem && SequencerMachine.isSample(sample);
     }
 
-    /** Returns true for a drive and a sample whose drive entry is at 100 %. */
+    /** Returns true for a sample whose drive entry is at 100 %, except for a no-DNA syringe. */
     private static boolean isFull(ItemStack drive, ItemStack sample) {
         return hasInputs(drive, sample)
                 && DriveData.fromStack(drive).percentHundredths(sampleId(sample))
-                        >= DriveData.FULL_HUNDREDTHS;
+                        >= DriveData.FULL_HUNDREDTHS
+                && !isNoDnaSyringe(sample);
     }
 
     /** Returns true when the leftover slot can take one more empty item of the sample. */
@@ -319,5 +326,14 @@ final class SequenceTask extends MachineTask {
             return SequenceRun.runTicks(NublarConfig.sequencerDriveSeconds(SSD_KEY));
         }
         return drive.getItem() instanceof DiskStorageItem other ? other.getProcessingTime() : 0;
+    }
+
+    /** Returns true for a drawn syringe whose species has no current donor row. */
+    private static boolean isNoDnaSyringe(ItemStack sample) {
+        if (!(sample.getItem() instanceof SyringeItem)) {
+            return false;
+        }
+        DNAData dna = sample.get(DataComponentInit.DNA_DATA.get());
+        return dna != null && !SyringeItem.isDonor(dna);
     }
 }

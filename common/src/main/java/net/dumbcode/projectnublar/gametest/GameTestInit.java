@@ -667,6 +667,14 @@ public final class GameTestInit {
                 () -> SyringeGameTests::theEggPrinterSlotTakesTheEmbryoSyringe);
         TEST_FUNCTIONS.register("thedonorsurvivesasaveandload",
                 () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
+        TEST_FUNCTIONS.register("asyringedrawnfromacowaddsitsdnaandcomesbackempty",
+                () -> SequencingGameTests::aSyringeDrawnFromACowAddsItsDnaAndComesBackEmpty);
+        TEST_FUNCTIONS.register("anodnasyringeaddsnothingandcomesbackempty",
+                () -> SequencingGameTests::aNoDnaSyringeAddsNothingAndComesBackEmpty);
+        TEST_FUNCTIONS.register("adrawntropicalfishsyringerecordsitscolours",
+                () -> SequencingGameTests::aDrawnTropicalFishSyringeRecordsItsColours);
+        TEST_FUNCTIONS.register("anodnasyringerunsevenwhenthedriveisfull",
+                () -> SequencingGameTests::aNoDnaSyringeRunsEvenWhenTheDriveIsFull);
     }
 
     private GameTestInit() {

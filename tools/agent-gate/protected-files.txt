@@ -75,6 +75,7 @@ common/src/generated/resources/data/projectnublar/test_instance/adamageofzerohur
 common/src/generated/resources/data/projectnublar/test_instance/adesertfossiltubechangesthebiomeshare.json
 common/src/generated/resources/data/projectnublar/test_instance/adinosaurgivesnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/adnatubeneverreachestheemptytubeslot.json
+common/src/generated/resources/data/projectnublar/test_instance/adrawntropicalfishsyringerecordsitscolours.json
 common/src/generated/resources/data/projectnublar/test_instance/adrivetimeofonehourreachestheclient.json
 common/src/generated/resources/data/projectnublar/test_instance/adyesetsthecolourandusesonedye.json
 common/src/generated/resources/data/projectnublar/test_instance/afasterchipdrawsmore.json
@@ -142,6 +143,8 @@ common/src/generated/resources/data/projectnublar/test_instance/anidlegenerators
 common/src/generated/resources/data/projectnublar/test_instance/anidlemachinecountsnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anidlemachineonalivenetworkshowsthepowereddot.json
 common/src/generated/resources/data/projectnublar/test_instance/anidlenetworkcomputesnosums.json
+common/src/generated/resources/data/projectnublar/test_instance/anodnasyringeaddsnothingandcomesbackempty.json
+common/src/generated/resources/data/projectnublar/test_instance/anodnasyringerunsevenwhenthedriveisfull.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffcreativegeneratormakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffgeneratorburnsnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/anoffgeneratorburnsnothingwhileitschunkisaway.json
@@ -199,6 +202,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aswappeddrivesta
 common/src/generated/resources/data/projectnublar/test_instance/aswitchonorarestartburnsnofuelforthetimebefore.json
 common/src/generated/resources/data/projectnublar/test_instance/asyncneverreplacesthegenesofitsownserver.json
 common/src/generated/resources/data/projectnublar/test_instance/asyringeaddsitspercentandtheemptysyringecomesback.json
+common/src/generated/resources/data/projectnublar/test_instance/asyringedrawnfromacowaddsitsdnaandcomesbackempty.json
 common/src/generated/resources/data/projectnublar/test_instance/atraderllamagivesllamadna.json
 common/src/generated/resources/data/projectnublar/test_instance/atripholdsthebufferofanoffgenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/atrippedgeneratorgivesnothingtoacable.json

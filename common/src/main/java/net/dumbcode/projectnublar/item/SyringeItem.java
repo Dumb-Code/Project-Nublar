@@ -199,7 +199,14 @@ public class SyringeItem extends DNADataItem {
         return rules;
     }
 
-    private static boolean isDonor(DNAData sample) {
+    /**
+     * Checks the sample species against the current donor table.
+     *
+     * @param sample the DNA data from a filled syringe
+     * @return true if the species has a donor row, including when the draw yielded zero percent
+     * @throws IllegalStateException if the draw rules have not been installed
+     */
+    public static boolean isDonor(DNAData sample) {
         return currentRules().donorFor(sample.getEntityType()) != null;
     }
 
