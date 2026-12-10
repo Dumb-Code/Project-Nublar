@@ -296,10 +296,10 @@ public final class SequencingGameTests {
     }
 
     /**
-     * The same sample runs on a Hard Drive and on an SSD: the run times are the config times (10 s
-     * and 5 s by default), which the screen shows as the time left at the start. The SSD's drive
-     * holds no DNA a little before its time and holds it a little after; the Hard Drive's holds
-     * none then and holds it a little after its own time.
+     * The same sample runs on a Hard Drive and on an SSD: the run times are the config times (20 s
+     * and 10 s by default, D544), which the screen shows as the time left at the start. The SSD's
+     * drive holds no DNA a little before its time and holds it a little after; the Hard Drive's
+     * holds none then and holds it a little after its own time.
      */
     public static void aHardDriveTakesTenSecondsAndAnSsdFive(GameTestHelper helper) {
         int hardDriveTicks = configRunTicks(HARD_DRIVE_KEY);

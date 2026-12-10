@@ -283,7 +283,7 @@ public final class ProcessorGameTests {
         helper.succeed();
     }
 
-    /** Checks the pristine fossil yield with an unused iron filter. */
+    /** Checks the pristine fossil yield with an unused iron filter, after the config rounding. */
     public static void aPristineBoneOnANewIronFilterGives34Point5Percent(GameTestHelper helper) {
         var machine = ready(helper);
         machine.setItem(SLOT_INPUT, fossil(FossilPiece.NECK));
@@ -292,11 +292,15 @@ public final class ProcessorGameTests {
                 machine,
                 () ->
                         helper.assertTrue(
-                                Math.abs(result(machine).getDnaPercentage() - 0.345) <= 1e-9,
+                                Math.abs(result(machine).getDnaPercentage() - rounded(0.345))
+                                        <= 1e-9,
                                 "tube yield"));
     }
 
-    /** Checks the special-piece bonus for a pristine skull on a fresh iron filter. */
+    /**
+     * Checks the special-piece bonus for a pristine skull on a fresh iron filter, after the config
+     * rounding.
+     */
     public static void aPristineSkullGives51Point75Percent(GameTestHelper helper) {
         var machine = ready(helper);
         machine.setItem(SLOT_INPUT, fossil(FossilPiece.TYRANNOSAURUS_SKULL));
@@ -305,8 +309,29 @@ public final class ProcessorGameTests {
                 machine,
                 () ->
                         helper.assertTrue(
-                                Math.abs(result(machine).getDnaPercentage() - 0.5175) <= 1e-9,
+                                Math.abs(result(machine).getDnaPercentage() - rounded(0.5175))
+                                        <= 1e-9,
                                 "tube yield"));
+    }
+
+    /**
+     * D545: two pristine skulls run on one new iron filter. The filter wears after the first run,
+     * so the exact yields differ (51.75 % and 51.71625 %). With whole percents both tubes hold the
+     * same percent and stack in the first grid slot.
+     */
+    public static void twoRunsOfOneFossilKindGiveWholePercentsThatStack(GameTestHelper helper) {
+        int runs = 2;
+        var machine = ready(helper, MASTER, runs * NublarConfig.processorWaterPerRunMb());
+        machine.setItem(SLOT_INPUT, fossil(FossilPiece.TYRANNOSAURUS_SKULL).copyWithCount(runs));
+        machine.setItem(SLOT_TEST_TUBE, machine.getItem(SLOT_TEST_TUBE).copyWithCount(runs));
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(
+                    machine.getItem(OUTPUT_SLOT_START).getCount(), runs, "tubes in one stack");
+            double percent = result(machine).getDnaPercentage() * 100;
+            helper.assertTrue(
+                    Math.abs(percent - Math.rint(percent)) <= 1e-9,
+                    "whole percent, not " + percent);
+        });
     }
 
     /** Replaces a stack's old maximum with its tier's configured durability. */
@@ -372,7 +397,7 @@ public final class ProcessorGameTests {
                 });
     }
 
-    /** Keeps the dev filter intact and applies the full diamond boost. */
+    /** Keeps the dev filter intact and applies the full diamond boost, before the rounding. */
     public static void theDevFilterNeverWears(GameTestHelper helper) {
         var machine = ready(helper);
         machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.DEV_FILTER.get()));
@@ -385,7 +410,7 @@ public final class ProcessorGameTests {
                             filter.is(ItemInit.DEV_FILTER.get()) && !filter.isDamageableItem(),
                             "dev filter");
                     helper.assertTrue(
-                            Math.abs(result(machine).getDnaPercentage() - 0.375) <= 1e-9,
+                            Math.abs(result(machine).getDnaPercentage() - rounded(0.375)) <= 1e-9,
                             "dev yield");
                 });
     }
@@ -788,6 +813,11 @@ public final class ProcessorGameTests {
     private static ItemStack fossil(FossilPiece piece) {
         return FossilItem.create(
                 EntityInit.TYRANNOSAURUS_REX.getId(), piece, Quality.PRISTINE, BiomeGroup.DESERT);
+    }
+
+    /** Returns an exact yield as the Processor stores it: rounded by {@code processor.rounding}. */
+    private static double rounded(double yield) {
+        return NublarConfig.processorRounding().apply(yield);
     }
 
     private static DNAData result(ProcessorBlockEntity machine) {

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.machine;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,6 +77,20 @@ class MachineLangKeysTest {
             for (String key : FRAMEWORK_KEYS) {
                 assertTranslated(language, key);
             }
+        }
+    }
+
+    /** The status panel above a working Processor names its task "Extracting DNA". */
+    @Test
+    void theProcessorTaskReadsExtractingDna() throws IOException {
+        InputStream stream = MachineLangKeysTest.class.getResourceAsStream(EN_US);
+        assertNotNull(stream, EN_US + " is missing from the test classpath");
+
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            JsonObject language = JsonParser.parseReader(reader).getAsJsonObject();
+            String key = "task.projectnublar.processor.extract";
+            assertTranslated(language, key);
+            assertEquals("Extracting DNA", language.get(key).getAsString());
         }
     }
 

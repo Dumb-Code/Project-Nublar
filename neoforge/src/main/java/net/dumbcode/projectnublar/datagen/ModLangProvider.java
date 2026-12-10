@@ -84,6 +84,7 @@ public class ModLangProvider extends LanguageProvider {
         add("itemGroup." + Constants.MODID +".misc", "Project Nublar: Misc");
         add("itemGroup." + Constants.MODID +".dna", "Project Nublar: DNA");
         add("itemGroup." + Constants.MODID +".egg", "Project Nublar: Eggs");
+        add("itemGroup." + Constants.MODID +".syringe", "Project Nublar: Syringes");
         add("item." + Constants.MODID + ".fossil", "%1$s %2$s %3$s Fossil");
         add("item.projectnublar.fossil_plain", "Fossil");
         add("tooltip.projectnublar.dna_yield", "DNA yield: %s%%");
@@ -128,7 +129,7 @@ public class ModLangProvider extends LanguageProvider {
         addItem(processor.partItems().get(ProcessorMachine.TANKS), "Fossil Processor Tanks");
         addItem(processor.assembledItem(), "Fossil Processor (Assembled)");
         addItem(processor.maxUpgradedItem(), "Fossil Processor (Max Upgraded)");
-        add("task.projectnublar.processor.extract", "Extract DNA");
+        add("task.projectnublar.processor.extract", "Extracting DNA");
         add("gui.projectnublar.processor.water", "%smB / %smB");
         add("gui.projectnublar.processor.chip.filter", "Insert a filter");
         add("gui.projectnublar.processor.chip.water", "Add water");

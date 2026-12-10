@@ -138,6 +138,7 @@ net.dumbcode.projectnublar.api.fossil.FossilTableTest#aSpeciesWithoutASetIsLeftO
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#anUnlistedGroupGivesNothing
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#badlandsColumn
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#depthBands
+net.dumbcode.projectnublar.api.fossil.FossilTableTest#forestTaigaAndSwampSharesAreDoubled
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#maxPeriodRarityIs2Point95
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#missingDepthPairUsesPeriodAndMissingAmberHasZeroWeight
 net.dumbcode.projectnublar.api.fossil.FossilTableTest#sixSpeciesSortedById
@@ -1083,6 +1084,7 @@ net.dumbcode.projectnublar.machine.MachineHoverLinesTest#anUnfinishedMachineName
 net.dumbcode.projectnublar.machine.MachineHoverLinesTest#nothingIsIdle
 net.dumbcode.projectnublar.machine.MachineHoverLinesTest#runningIsWorking
 net.dumbcode.projectnublar.machine.MachineLangKeysTest#everyFrameworkKeyIsInEnUs
+net.dumbcode.projectnublar.machine.MachineLangKeysTest#theProcessorTaskReadsExtractingDna
 net.dumbcode.projectnublar.machine.MachineLookupCacheTest#aNullResultIsCachedToo
 net.dumbcode.projectnublar.machine.MachineLookupCacheTest#clearAllMakesItRunAgain
 net.dumbcode.projectnublar.machine.MachineLookupCacheTest#theLookupRunsOncePerItem
@@ -1261,6 +1263,7 @@ net.dumbcode.projectnublar.processor.rule.ProcessorStatusTest#theTimeCountsDownI
 net.dumbcode.projectnublar.processor.rule.WaterGaugeTest#theFillFollowsTheAmount
 net.dumbcode.projectnublar.processor.rule.WaterGaugeTest#theNotchIsLowBelowOneRun
 net.dumbcode.projectnublar.processor.rule.WaterGaugeTest#theNotchMarksOneRun
+net.dumbcode.projectnublar.registry.CreativeTabNamesTest#everyTabHasItsEnglishName
 net.dumbcode.projectnublar.sequencer.rule.LeftoverRuleTest#aFullSlotHasNoRoom
 net.dumbcode.projectnublar.sequencer.rule.LeftoverRuleTest#anEmptySlotHasRoom
 net.dumbcode.projectnublar.sequencer.rule.LeftoverRuleTest#anotherItemHasNoRoom

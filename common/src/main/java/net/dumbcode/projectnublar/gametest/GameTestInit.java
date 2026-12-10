@@ -158,6 +158,8 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
         TEST_FUNCTIONS.register("apristineskullgives51point75percent",
                 () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("tworunsofonefossilkindgivewholepercentsthatstack",
+                () -> ProcessorGameTests::twoRunsOfOneFossilKindGiveWholePercentsThatStack);
         TEST_FUNCTIONS.register("thefiltertakesitsdurabilityfromtheconfig",
                 () -> ProcessorGameTests::theFilterTakesItsDurabilityFromTheConfig);
         TEST_FUNCTIONS.register("afilteroveritsconfigdurabilitybreaksafteronerun",

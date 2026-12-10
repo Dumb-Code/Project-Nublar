@@ -685,10 +685,10 @@ public final class NublarConfig {
                     definePeriodRarity(builder, "jurassic", 2.8),
                     definePeriodRarity(builder, "cretaceous", 2.95));
             ores = Map.ofEntries(
-                    defineOre(builder, "single_ore", 1.35, 1),
-                    defineOre(builder, "small_cluster", 0.67, 4),
-                    defineOre(builder, "skeleton_cluster", 0.335, 15),
-                    defineOre(builder, "amber", 0.25, 3));
+                    defineOre(builder, "single_ore", 1.593, 1),
+                    defineOre(builder, "small_cluster", 0.791, 4),
+                    defineOre(builder, "skeleton_cluster", 0.395, 15),
+                    defineOre(builder, "amber", 0.2625, 3));
             builder.pop();
 
             builder.push("power");
@@ -743,10 +743,10 @@ public final class NublarConfig {
             sequencerDriveSeconds = Map.of(
                     "hard_drive", builder
                             .comment("The seconds that one sequencing run takes on a Hard Drive.")
-                            .defineInRange("drive_seconds.hard_drive", 10, 1, 3600),
+                            .defineInRange("drive_seconds.hard_drive", 20, 1, 3600),
                     "ssd", builder
                             .comment("The seconds that one sequencing run takes on an SSD.")
-                            .defineInRange("drive_seconds.ssd", 5, 1, 3600));
+                            .defineInRange("drive_seconds.ssd", 10, 1, 3600));
             builder.pop();
 
             builder.push("size");
@@ -879,7 +879,7 @@ public final class NublarConfig {
             rounding = builder
                     .comment("Round extracted DNA to the nearest half or whole percent.",
                             "NONE keeps the exact yield.")
-                    .defineEnum("rounding", DnaRounding.NONE);
+                    .defineEnum("rounding", DnaRounding.WHOLE);
             chipRunTimes = List.of(
                     defineChipTime(builder, "iron", IRON_RUN_TIME_TICKS_DEFAULT),
                     defineChipTime(builder, "gold", GOLD_RUN_TIME_TICKS_DEFAULT),

@@ -116,6 +116,27 @@ class FossilTableTest {
         assertNull(table.depthBandAt(76));
     }
 
+    /** D543: every species that lists forest, taiga or swamp has twice its F1.1 share there. */
+    @Test
+    void forestTaigaAndSwampSharesAreDoubled() throws IOException {
+        Map<String, Map<String, Integer>> doubled = Map.of(
+                "brachiosaurus", Map.of("forest", 60, "swamp", 30),
+                "triceratops", Map.of("forest", 60, "taiga", 60),
+                "tyrannosaurus_rex", Map.of("forest", 60, "taiga", 60),
+                "velociraptor", Map.of("swamp", 30));
+        for (Identifier id : SpeciesPieces.species()) {
+            JsonObject biomes = ShippedFossilSetsTest.file("species", id)
+                    .getAsJsonObject("fossil").getAsJsonObject("biomes");
+            Map<String, Integer> shares = new HashMap<>();
+            for (String group : List.of("forest", "taiga", "swamp")) {
+                if (biomes.has(group)) {
+                    shares.put(group, biomes.get(group).getAsInt());
+                }
+            }
+            assertEquals(doubled.getOrDefault(id.getPath(), Map.of()), shares, id.toString());
+        }
+    }
+
     @Test
     void maxPeriodRarityIs2Point95() {
         assertEquals(2.95, table.maxPeriodRarity(), 1e-9);

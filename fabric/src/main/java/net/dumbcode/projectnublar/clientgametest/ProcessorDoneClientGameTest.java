@@ -41,14 +41,14 @@ import net.minecraft.world.level.material.Fluids;
  * F1.3 P5. Three runs end while the player looks at the screen: a T. rex fossil, a Triceratops
  * fossil and a piece of amber, each with a new iron filter.
  *
- * <p>Code checks: the fossil tubes hold their species, 34.5 % DNA, the fossil's biome group and the
- * source FOSSIL; the amber tube is unidentified with the source AMBER; the first grid slot has the
- * one green glow, the chip reads "Done" and the arrow has no glow and no fill. The message is "Tube
- * ready: ..." when that fits in the panel and "Ready: ..." when it does not. The amber tube's
- * message, its tooltip and the whole screen name no species, and its icon is the plain full tube.
- * In the first run a water bucket waits in its slot, because the tank has no room. The machine
- * takes it right after the run: the message of the tube stays until its end and no water message
- * replaces it or follows it.
+ * <p>Code checks: the fossil tubes hold their species, 35 % DNA (34.5 % rounded to a whole percent,
+ * D545), the fossil's biome group and the source FOSSIL; the amber tube is unidentified with the
+ * source AMBER; the first grid slot has the one green glow, the chip reads "Done" and the arrow has
+ * no glow and no fill. The message is "Tube ready: ..." when that fits in the panel and "Ready:
+ * ..." when it does not. The amber tube's message, its tooltip and the whole screen name no
+ * species, and its icon is the plain full tube. In the first run a water bucket waits in its slot,
+ * because the tank has no room. The machine takes it right after the run: the message of the tube
+ * stays until its end and no water message replaces it or follows it.
  *
  * <p>The two fossil pictures have templates ({@link ScreenTemplate}), with the message as its own
  * part. The amber picture has none: its percent is random.
@@ -61,17 +61,17 @@ import net.minecraft.world.level.material.Fluids;
  *
  * <ul>
  *   <li>{@code f13_p05_done_short_message.png}, mock-up {@code step6_done}: the message reads
- *       "Ready: Tyrannosaurus 34.5%". The tube has a small T. rex mark. The gauge is full and an
+ *       "Ready: Tyrannosaurus 35%". The tube has a small T. rex mark. The gauge is full and an
  *       empty bucket is in the bucket slot, but no text names water.
  *   <li>{@code f13_p05_done_long_message.png}, mock-up {@code step6_done}: the message reads "Tube
- *       ready: Triceratops 34.5%". The tube has a small Triceratops mark.
+ *       ready: Triceratops 35%". The tube has a small Triceratops mark.
  *   <li>{@code f13_p05_done_amber.png}: the message reads "Tube ready: Unidentified" and a percent
  *       (a random one, 0 to 92). The tube is a plain full tube with no animal mark. No species name
  *       is in the picture.
  * </ul>
  */
 public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
-    private static final double PRISTINE_ON_NEW_IRON_FILTER = 0.345;
+    private static final double PRISTINE_ON_NEW_IRON_FILTER = 0.35;
     private static final double TOLERANCE = 1e-9;
 
     /** Leaves room for less than a bucket in the tank of 2000 mB until one run is over. */
@@ -126,7 +126,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
             return menu.waterMb() == FULL_TANK
                     && menu.getSlot(SLOT_WATER).getItem().is(Items.BUCKET);
         });
-        String message = "Ready: Tyrannosaurus 34.5%";
+        String message = "Ready: Tyrannosaurus 35%";
         requireDone(scene, message);
         scene.captureScreen(
                 "f13_p05_done_short_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
@@ -137,7 +137,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         load(scene, ProcessorScene.fossil(EntityInit.TRICERATOPS.getId(), Quality.PRISTINE));
         scene.finishRun();
         requireFossilTube(scene, EntityInit.TRICERATOPS.get());
-        requireDone(scene, "Tube ready: Triceratops 34.5%");
+        requireDone(scene, "Tube ready: Triceratops 35%");
         scene.captureScreen(
                 "f13_p05_done_long_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
     }

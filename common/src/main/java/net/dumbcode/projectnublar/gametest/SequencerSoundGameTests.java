@@ -37,9 +37,9 @@ import net.minecraft.world.level.block.Blocks;
  * template and {@code minecraft:default}. {@code GameTestInit} registers the bodies, and {@code
  * ModGameTestProvider} writes their test instances.
  *
- * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 240 for {@code
- * eachsequencerstateplaysitsownevent} (3 + 100 + 40 + 30 ticks) and 160 for {@code
- * aheldrunplaysthefinishedsoundonlywhenitends} (100 + 10 + 2 ticks).
+ * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 480 for {@code
+ * eachsequencerstateplaysitsownevent} (3 + 200 + 40 + 30 ticks) and 320 for {@code
+ * aheldrunplaysthefinishedsoundonlywhenitends} (200 + 10 + 2 ticks).
  */
 public final class SequencerSoundGameTests {
     /** The ticks with no energy after which the Sequencer has set {@code NO_POWER}. */
