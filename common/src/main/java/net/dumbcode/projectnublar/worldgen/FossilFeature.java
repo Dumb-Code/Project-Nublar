@@ -12,7 +12,7 @@ import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.api.fossil.QualitySpread;
 import net.dumbcode.projectnublar.api.fossil.SkeletonPieces;
-import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
+import net.dumbcode.projectnublar.api.fossil.VeinPick;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.minecraft.core.BlockPos;
@@ -39,34 +39,40 @@ public final class FossilFeature extends Feature<FossilConfiguration> {
     }
 
     /**
-     * Places a vein using the supplied table, returning true if any host block changed.
-     * For a skeleton cluster, positions past the skeleton plan stay host stone.
+     * Runs one fossil try with the supplied table, returning true if any host block changed.
+     * {@code group} is the biome group at {@code origin}, the try's column height. The try picks
+     * a period, a species and a height ({@link VeinPick}, D542), then places the vein at that
+     * height in the column of {@code origin}.
      */
     public boolean tryVein(WorldGenLevel level, RandomSource random, BlockPos origin,
                            BiomeGroup group, FossilTable table, FossilConfiguration config) {
+        var pick = VeinPick.roll(table, group, random);
+        return pick != null && placeVein(level, random, origin.atY(pick.y()), group,
+                pick.species(), table.maxPeriodRarity(), config);
+    }
+
+    /**
+     * Places one vein of {@code species} at {@code origin} if its vein chance passes, returning
+     * true if any host block changed. The vein chance is the species' period rarity over
+     * {@code maxPeriodRarity}, times its percentage in {@code group}. For a skeleton cluster,
+     * positions past the skeleton plan stay host stone.
+     */
+    public boolean placeVein(WorldGenLevel level, RandomSource random, BlockPos origin,
+                             BiomeGroup group, FossilTable.Entry species, double maxPeriodRarity,
+                             FossilConfiguration config) {
         var form = config.form();
         int size = NublarConfig.veinSize(form.configKey());
         if (size <= 0 || level.isOutsideBuildHeight(origin)) {
             return false;
         }
-        var species = pickAccepted(level.getSeed(), origin, group, table, random);
-        if (species == null) {
+        double chance = FossilRarity.veinChance(species.periodRarity(), maxPeriodRarity,
+                species.biomePercent().getInt(group));
+        if (random.nextDouble() >= chance) {
             return false;
         }
         var quality = VeinQuality.pick(random);
         return quality != null && placeBlocks(level, random, config,
                 new Vein(origin, group, species, size, quality));
-    }
-
-    private static @Nullable FossilTable.Entry pickAccepted(long seed, BlockPos origin,
-            BiomeGroup group, FossilTable table, RandomSource random) {
-        var species = SpeciesSelector.pick(seed, origin, group, table);
-        if (species == null) {
-            return null;
-        }
-        double chance = FossilRarity.veinChance(species.periodRarity(), table.maxPeriodRarity(),
-                species.biomePercent().getInt(group));
-        return random.nextDouble() < chance ? species : null;
     }
 
     private record VeinQuality(Quality base, double same, double up, double down) {

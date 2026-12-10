@@ -40,7 +40,6 @@ import net.dumbcode.projectnublar.registry.FossilBlocks;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.api.fossil.FossilSet;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
-import net.dumbcode.projectnublar.api.fossil.SpeciesSelector;
 import net.dumbcode.projectnublar.data.FossilSetReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.registry.FeatureInit;
@@ -1092,7 +1091,8 @@ public final class FossilGameTests {
 
         FossilTable.Entry entry(String name, int percent, Band depth) {
             var id = Constants.modLoc(name);
-            return new FossilTable.Entry(id, depth, 1,
+            // The test species, T. rex and Velociraptor, are both Cretaceous.
+            return new FossilTable.Entry(id, "cretaceous", depth, 1,
                     new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, percent)),
                     FossilSetReloadListener.sets().get(id), 0);
         }
@@ -1101,9 +1101,11 @@ public final class FossilGameTests {
             return new FossilTable(List.of(entry("tyrannosaurus_rex", percent)), Map.of(), 1);
         }
 
+        /** Places a vein of the table's one species at {@code pos}, without the try's pick. */
         boolean place(FossilForm form, BlockPos pos, BiomeGroup group, FossilTable table) {
-            return FeatureInit.FOSSIL_FEATURE.get().tryVein(helper.getLevel(), random, pos, group,
-                    table, new FossilConfiguration(form, 0));
+            return FeatureInit.FOSSIL_FEATURE.get().placeVein(helper.getLevel(), random, pos,
+                    group, table.species().getFirst(), table.maxPeriodRarity(),
+                    new FossilConfiguration(form, 0));
         }
     }
 
@@ -1186,28 +1188,34 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
-    /** Checks twenty populated clusters against the species selected for their origin cells. */
+    /** Checks twenty full tries: each fills its vein with one species, inside its depth band. */
     public static void aVeinHoldsOneSpecies(GameTestHelper helper) {
         var slab = new Slab(helper);
+        var level = helper.getLevel();
         int bottom = slab.start.getY();
-        // Both species compete in the middle. Each end guarantees one species for any world seed.
-        var table = new FossilTable(List.of(
-                slab.entry("tyrannosaurus_rex", 100, new Band(bottom, bottom + 5)),
-                slab.entry("velociraptor", 100, new Band(bottom + 3, bottom + 7))), Map.of(), 1);
+        // One period with two species: each try picks one, then a height in that species' band.
+        var rex = slab.entry("tyrannosaurus_rex", 100, new Band(bottom, bottom + 5));
+        var raptor = slab.entry("velociraptor", 100, new Band(bottom + 3, bottom + 7));
+        var table = new FossilTable(List.of(rex, raptor), Map.of(), 1);
+        var config = new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0);
         var observed = new HashSet<Identifier>();
         for (int i = 0; i < 20; i++) {
             slab.fill(Blocks.STONE);
-            var origin = slab.start.offset(2 + i % 4 * 4, 2 + i / 4, 2 + i / 4 * 3);
-            var expected = SpeciesSelector.pick(helper.getLevel().getSeed(), origin,
-                    BiomeGroup.DESERT, table).species();
-            slab.place(FossilForm.SMALL_CLUSTER, origin, BiomeGroup.DESERT, table);
-            var fossils = slab.fossils();
-            helper.assertTrue(!fossils.isEmpty(), "Expected a populated vein at " + origin);
-            for (var state : fossils) {
-                var species = ((FossilBlock) state.getBlock()).species();
-                helper.assertTrue(species.equals(expected), "Fossil does not belong to its cell");
-                observed.add(species);
+            var origin = slab.start.offset(2 + i % 4 * 4, 0, 2 + i / 4 * 3);
+            helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, origin,
+                    BiomeGroup.DESERT, table, config), "Expected a populated vein at " + origin);
+            var veinSpecies = new HashSet<Identifier>();
+            for (var pos : slab.positions()) {
+                if (level.getBlockState(pos).getBlock() instanceof FossilBlock block) {
+                    var depth = block.species().equals(rex.species()) ? rex.depth()
+                            : raptor.depth();
+                    helper.assertTrue(pos.getY() >= depth.minY() && pos.getY() <= depth.maxY(),
+                            block.species() + " fossil outside its depth band at " + pos);
+                    veinSpecies.add(block.species());
+                }
             }
+            helper.assertTrue(veinSpecies.size() == 1, "Expected one species, got " + veinSpecies);
+            observed.addAll(veinSpecies);
         }
         helper.assertTrue(observed.size() >= 2,
                 "Expected two species across veins, got " + observed);
@@ -1272,8 +1280,8 @@ public final class FossilGameTests {
     }
 
     private static FossilTable withSet(FossilTable.Entry entry, FossilSet set) {
-        return new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(), 1,
-                entry.biomePercent(), set, 0)), Map.of(), 1);
+        return new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                entry.depth(), 1, entry.biomePercent(), set, 0)), Map.of(), 1);
     }
 
     /** Checks the range of qualities in twenty multi-block clusters. */
@@ -1328,9 +1336,9 @@ public final class FossilGameTests {
     public static void aVeinWritesOnlyHostStone(GameTestHelper helper) {
         var slab = new Slab(helper, Biomes.RIVER);
         var entry = slab.entry("tyrannosaurus_rex", 100);
-        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.depth(),
-                1, new Object2IntArrayMap<>(Map.of(BiomeGroup.RIVER, 100)), entry.set(), 0)),
-                Map.of(), 1);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                entry.depth(), 1, new Object2IntArrayMap<>(Map.of(BiomeGroup.RIVER, 100)),
+                entry.set(), 0)), Map.of(), 1);
         var level = helper.getLevel();
         for (FossilBase base : FossilBase.values()) {
             slab.fill(base.getBlock());
@@ -1355,13 +1363,13 @@ public final class FossilGameTests {
         helper.succeed();
     }
 
-    /** Checks that a cell outside its species' depth band stays stone. */
+    /** Checks that a vein places nothing outside its species' depth band. */
     public static void aCellWithNoValidSpeciesPlacesNothing(GameTestHelper helper) {
         var slab = new Slab(helper);
         var entry = slab.entry("tyrannosaurus_rex", 100);
         var band = new Band(slab.start.getY() - 2, slab.start.getY() - 1);
-        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), band, 1,
-                entry.biomePercent(), entry.set(), 0)), Map.of(), 1);
+        var table = new FossilTable(List.of(new FossilTable.Entry(entry.species(), entry.period(),
+                band, 1, entry.biomePercent(), entry.set(), 0)), Map.of(), 1);
         for (int i = 0; i < 200; i++) {
             slab.place(FossilForm.SINGLE_ORE, slab.position(i), BiomeGroup.DESERT, table);
         }

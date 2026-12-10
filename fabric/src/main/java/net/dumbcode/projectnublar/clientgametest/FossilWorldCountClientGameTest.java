@@ -769,7 +769,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                 }
                 case BADLANDS -> {
                     // GUESS: at least one Dilophosaurus in 100 badlands chunks. N6 puts about 2
-                    // fossil blocks per desert chunk; its layers hold about half the column.
+                    // fossil blocks per desert chunk; D542 gives it about a quarter of the tries.
                     if (dilophosaurus == 0) {
                         violation("No Dilophosaurus fossil in 100 badlands chunks");
                     }

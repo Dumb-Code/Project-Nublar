@@ -10,7 +10,11 @@ import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 
-/** Stateless uniform placement inside the inclusive configured fossil column. */
+/**
+ * Stateless uniform placement inside the inclusive configured fossil column. Amber ore generates
+ * at this height. A fossil vein try reads its biome group here, then picks its own height in its
+ * species' depth band (D542).
+ */
 public final class FossilColumnPlacement extends PlacementModifier {
     public static final FossilColumnPlacement INSTANCE = new FossilColumnPlacement();
     public static final MapCodec<FossilColumnPlacement> CODEC = MapCodec.unit(INSTANCE);

@@ -1,37 +1,14 @@
 package net.dumbcode.projectnublar.api.fossil;
 
 import java.util.List;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.levelgen.RandomSupport;
 import org.jetbrains.annotations.Nullable;
 
-/** Stateless species selection from an immutable fossil table. */
+/** Stateless amber species selection from an immutable fossil table. */
 public final class SpeciesSelector {
-    private static final int CELL_SHIFT = 3;
-
     private SpeciesSelector() {
         throw new AssertionError("No instances");
-    }
-
-    /** Mixes the world seed and the three cell coordinates into a deterministic 64-bit seed. */
-    public static long cellSeed(long worldSeed, int cellX, int cellY, int cellZ) {
-        long seed = RandomSupport.mixStafford13(worldSeed ^ cellX);
-        seed = RandomSupport.mixStafford13(seed ^ cellY);
-        return RandomSupport.mixStafford13(seed ^ cellZ);
-    }
-
-    /** Selects among the species valid at the origin, using the seed of its eight-block cell. */
-    public static @Nullable FossilTable.Entry pick(long worldSeed, BlockPos origin,
-                                                  BiomeGroup group, FossilTable table) {
-        var candidates = table.validAt(origin.getY(), group);
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        long seed = cellSeed(worldSeed, origin.getX() >> CELL_SHIFT, origin.getY() >> CELL_SHIFT,
-                origin.getZ() >> CELL_SHIFT);
-        return candidates.get(Math.floorMod(seed, candidates.size()));
     }
 
     /** Rolls the amber species against the currently published server table. */
