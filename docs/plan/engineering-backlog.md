@@ -1534,17 +1534,18 @@ The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Resu
   - Report both numbers per biome group. The lead then sets the target, and this step adds the change that reaches it.
 - [ ] The Processor's results use whole percents: `processor.rounding` default NONE → WHOLE (D545). Two tubes of the same fossil then stack.
 - [ ] The status panel above a working Processor says "Extracting DNA" and the percent. Today it says "Extract DNA".
-- [ ] The Processor Tanks item icon is a little larger in the inventory. Agents scale the existing sprite, and the lead sees a picture before it goes in.
+- [ ] The Processor Tanks item has a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank (D550). Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons.
 - [ ] The Processor's working loop fits the machine, and a power-on sound plays. The tester: "The running sound is wrong and doesn't fit the machine. The power on sound is missing." The power-off sound stays.
-  - The lead picks both sounds by ear from a local listening page.
+  - Working loop: a mix of the magnet hum `obj_magnet_hum_02` (assets repo) and the generator loop `layer_gen_loop` (sound work folder), the hum 2 dB and the generator 5 dB under the first mix (D552).
+  - Power-on sound: `hydraulic_08` from the assets repo (D552).
 - [ ] A working Processor costs less frame rate. The tester lost 10 to 20 fps with a running Processor in view, more when close to it.
   - Find the cause with a profile before any fix. The idle model of the Processor (F1.3 "not to expect") may be part of it.
   - The hand-back gives the frame rate with and without a working Processor in view, before and after.
 - [ ] Sequencing takes longer: Hard Drive 10 → 20 s per sample, SSD 5 → 10 s (`sequencer.drive_seconds`, D544). The power while sequencing stays.
 - [ ] The Sequencer door eases out when it opens and eases in when it closes. It keeps its half second.
-- [ ] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The lead sees a picture before it goes in.
+- [ ] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter (D551).
 - [ ] The Sequencer screen costs at most 5 % of the frame rate of a chest screen. The tester had 75 fps against 85 (88 %). Find the cause with a profile before any fix.
-- [ ] The Power Conduit placeholder is thick enough to meet the Basic Generator with no gap. The tester: "It is indeed too thin."
+- [ ] The Power Conduit placeholder meets the Basic Generator with no gap. The tester: "It is indeed too thin." The conduit stays 4 px, and its arm reaches into the Basic Generator's block up to the generator's face (D555).
 
 #### Known bugs in 0.0.31
 
@@ -8451,6 +8452,19 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D544 | F1.4b, F1.4 | How long does sequencing take? | Answered 2026-12-09 (lead): 20 s on a Hard Drive, 10 s on the SSD (twice today) | Answered |
 | D545 | F1.4b, F1.3 | Whole or decimal percents from the Processor, and how rare is a Diamond by-product? | Answered 2026-12-09 (lead and tester): whole percents ("Whole numbers work better"). The Diamond stays at 1 in about 96 runs: "keep it but double check the code". The code makes one roll per run, with weights in the right order, so 3 in 70 was luck (about 1 chance in 26) | Answered |
 
+---
+
+### D550 to D555: the F1.4b picks, of 2026-12-10
+
+These rows come from the lead's answers to the look pictures and the listening page of F1.4b. D553 and D554 stay open until the lead answers.
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D550 | F1.4b, Art list | How large is the Processor Tanks item icon in the inventory? | Answered 2026-12-10 (lead): "Actually create real sprites for them", then "I meant the tanks", then "A". The Tanks item gets a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank. Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons | Answered |
+| D551 | F1.4b, F1.2, Art list | How do the lit tubes and the monitor of the Sequencer look? | Answered 2026-12-10 (lead): "B" and "30%". The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter, cut at white. No other glow pixel changes | Answered |
+| D552 | F1.4b, Art list | Which working loop and which power-on sound does the Processor play? | Answered 2026-12-10 (lead, by ear): "combo of F and G" and "A", then "tone down the working loops a bit, maybe G more so than F", then "sound is good". The working loop mixes the magnet hum `obj_magnet_hum_02` (F) and the generator loop `layer_gen_loop` (G), with F 2 dB and G 5 dB under the first mix. The power-on sound is `hydraulic_08` (A). The power-off sound stays | Answered |
+| D555 | F1.4b, F1.11 | How thick is the Power Conduit, and how does it meet the Basic Generator? | Answered 2026-12-10 (lead): "4px but have it just extend into the machine??". The conduit stays 4 px across, and its arm reaches into the Basic Generator's block up to the generator's face, so no gap shows | Answered |
+
 ## Change log
 
 - **2026-10-05:** first plan, against section 11.
@@ -8596,3 +8610,4 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 - **2026-12-08 (lead: lighter no-power tint, smaller slot glow):** D540. F1.4b: the housing of a machine with no power loses 70 % of its darkening, and the glow of the empty slot is 35 % weaker and smaller. F1.7 and F1.8 take the new value for their dark textures.
 - **2026-12-08 (lead: more fossils):** D541. F1.4b: fossil ore generates 18 % more often and Amber Ore 5 % more often.
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
+- **2026-12-10 (lead: F1.4b picks):** D550 to D552, D555. F1.4b: the Processor Tanks item gets a flat sprite, the Sequencer's lit tubes are deeper and its monitor 30 % brighter, the Processor gets a new working loop and a power-on sound, and the Power Conduit stays 4 px with its arm reaching into the Basic Generator.
