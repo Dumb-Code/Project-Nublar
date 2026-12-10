@@ -50,8 +50,9 @@ import net.minecraft.world.phys.Vec3;
  * burns 1,600 ticks. The tests run with the default config.
  *
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 200 for
- * {@code eachgeneratorstateplaysitsownsoundevent} (10 + a stick's 100 + 10 + 2 ticks), 140 for
- * {@code anoffgeneratorburnsnothing} (10 + 100 + 10 ticks), 130 for
+ * {@code eachgeneratorstateplaysitsownsoundevent} (10 + a stick's 100 + 10 + 2 ticks), 1200 for
+ * {@code anoffgeneratorburnsnothing} (10 + 100 + 10 ticks, and the wait for the light engine,
+ * which in a full suite can fall more than 100 ticks behind), 130 for
  * {@code anidlegeneratorsendsnoblockupdate} (5 + 100 ticks), 120 for
  * {@code aburninggeneratorpuffssmokeevery40ticks} and {@code anemptygeneratorpuffsnosmoke}
  * (100 ticks), 60 for
@@ -348,8 +349,8 @@ public final class GeneratorGameTests {
 
     /**
      * A generator switched off in the middle of a coal burns nothing for 100 ticks: its burn ticks
-     * left and its fuel stay, it is not lit and gives no light. Switched on again, the same coal
-     * burns on.
+     * left and its fuel stay, it is not lit and gives no light, and the block beside it goes dark.
+     * Switched on again, the same coal burns on.
      */
     public static void anOffGeneratorBurnsNothing(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeBasic(helper, GENERATOR);
@@ -368,9 +369,12 @@ public final class GeneratorGameTests {
                             "the burn ticks left of an off generator");
                     helper.assertValueEqual(generator.getItem(0).getCount(), atSwitchOff[1],
                             "the fuel of an off generator");
-                    assertDark(helper, GENERATOR, "switched off");
-                    generator.setSwitchedOn(true);
+                    assertNotLit(helper, GENERATOR, "switched off");
                 })
+                // The light engine works off the server thread. In a full suite it can put out
+                // the light beside the generator more than 100 ticks after the state goes dark.
+                .thenWaitUntil(() -> assertDarkBeside(helper, GENERATOR, "switched off"))
+                .thenExecute(() -> generator.setSwitchedOn(true))
                 .thenExecuteAfter(LIGHT_UP_TICKS, () -> {
                     helper.assertTrue(generator.burnTicksLeft() < atSwitchOff[0],
                             "the coal did not burn on after the switch on");
@@ -571,9 +575,19 @@ public final class GeneratorGameTests {
 
     /** Checks that the generator at {@code pos} is not lit, gives no light and has a dark side. */
     private static void assertDark(GameTestHelper helper, BlockPos pos, String what) {
+        assertNotLit(helper, pos, what);
+        assertDarkBeside(helper, pos, what);
+    }
+
+    /** Checks that the generator at {@code pos} is not lit and that its state gives no light. */
+    private static void assertNotLit(GameTestHelper helper, BlockPos pos, String what) {
         helper.assertTrue(!isLit(helper, pos), "the " + what + " generator is lit");
         helper.assertValueEqual(lightEmission(helper, pos), 0,
                 "the light of the " + what + " generator");
+    }
+
+    /** Checks that the block east of the generator at {@code pos} has no block light. */
+    private static void assertDarkBeside(GameTestHelper helper, BlockPos pos, String what) {
         helper.assertValueEqual(blockLight(helper, pos.east()), 0,
                 "the block light beside the " + what + " generator");
     }
