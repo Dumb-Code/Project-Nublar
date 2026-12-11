@@ -2128,6 +2128,7 @@ Matches video 11:44-11:55.
   - The client computes progress from game time plus the partial tick. It counts no frames.
 - [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
+- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the printer's `ModShapes` shape at 2.5 to 3.2 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer: drop tiny boxes and sub-pixel offsets so the shape has fewer distinct planes, with a test of the grid size.
 - [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
 #### In scope: sounds
@@ -2297,6 +2298,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
   - Colours: warm white for the base lamp, yellow warm, orange warmer, red-orange hot. These are placeholders. The artist sets the final colours.
   - Vanilla block light has no colour, so the colour shows only in the emissive lamp texture.
 - [ ] The screen and the LEDs on the body move as the Sequencer screens do (F1.2 renderer; lead, 2026-12-10). While an egg incubates, the screen shows its real progress and the LEDs blink. At idle with power they are lit and still. With no power they are dark. Only the parts painted in the current `incubator.png`. Speeds and times are guesses, set in playtest.
+- [ ] The block outline under the crosshair costs at most +1.31 ms per frame (the lab-in-view line on an 85 fps frame). F1.4b Task 16 measured vanilla's outline edge walk of the Incubator's `ModShapes` shape at 2.9 to 3.0 ms. Fix it as F1.4b Tasks 15 and 16 fixed the Processor and Sequencer, with a test of the grid size.
 
 #### The arm
 
@@ -8629,3 +8631,4 @@ These rows come from the lead's answers to the look pictures, the listening page
 - **2026-12-10 (lead: F1.4b build answers, 2):** D553, D558. F1.4b: about 2 in 10 chunks hold a fossil that touches air, and the Processor's outline skips its sticker shapes for frame rate.
 - **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
 - **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
+- **2026-12-10 (outline cost):** F1.7 and F1.8 get a step to make the block outline of the Egg Printer and the Incubator cheaper, found by F1.4b Task 16.
