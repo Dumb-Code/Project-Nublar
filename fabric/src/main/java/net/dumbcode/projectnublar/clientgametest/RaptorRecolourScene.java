@@ -56,6 +56,14 @@ final class RaptorRecolourScene {
     private static final int MIN_CHROMA = 16;
 
     /**
+     * A body pixel whose brightest channel is below this, of 255, in the unedited picture is too
+     * dark to measure a change: a new colour moves it by fewer than {@link #MIN_CHANNEL_DIFFERENCE}
+     * levels. Under the MakeUp pack the shaded side went from 12 to 23 of 255 and did not count.
+     * Only brighter body pixels count towards the share of changed pixels and the hue checks.
+     */
+    private static final int MIN_MEASURABLE_BRIGHTNESS = 32;
+
+    /**
      * The raptor's outline in {@link #RAPTOR}, drawn without a shader pack: white where {@code
      * f15_raptor_unedited} differs from {@code f15_raptor_removed} by 16 levels or more.
      */
@@ -319,6 +327,7 @@ final class RaptorRecolourScene {
             BitSet body, Path unedited, Path coloured, float hueDegrees, float tolerance) {
         try (NativeImage before = read(unedited);
                 NativeImage after = read(coloured)) {
+            int measurable = 0;
             int changed = 0;
             int withHue = 0;
             int onHue = 0;
@@ -331,6 +340,10 @@ final class RaptorRecolourScene {
                 int old = before.getPixel(x, y);
                 lightBefore.add(old);
                 lightAfter.add(pixel);
+                if (brightest(old) < MIN_MEASURABLE_BRIGHTNESS) {
+                    continue;
+                }
+                measurable++;
                 if (!differs(pixel, old)) {
                     continue;
                 }
@@ -345,6 +358,7 @@ final class RaptorRecolourScene {
             }
             return new Counts(
                     body.cardinality(),
+                    measurable,
                     changed,
                     withHue,
                     onHue,
@@ -384,6 +398,10 @@ final class RaptorRecolourScene {
         return Math.abs(ARGB.red(first) - ARGB.red(second)) >= MIN_CHANNEL_DIFFERENCE
                 || Math.abs(ARGB.green(first) - ARGB.green(second)) >= MIN_CHANNEL_DIFFERENCE
                 || Math.abs(ARGB.blue(first) - ARGB.blue(second)) >= MIN_CHANNEL_DIFFERENCE;
+    }
+
+    private static int brightest(int pixel) {
+        return Math.max(ARGB.red(pixel), Math.max(ARGB.green(pixel), ARGB.blue(pixel)));
     }
 
     private static int chroma(int pixel) {
@@ -448,7 +466,9 @@ final class RaptorRecolourScene {
      * What {@link #compare} counted and measured.
      *
      * @param raptorPixels the raptor's body pixels ({@link #body})
-     * @param changed the raptor's pixels that the colour changed
+     * @param measurable the body pixels bright enough to measure a change ({@link
+     *     #MIN_MEASURABLE_BRIGHTNESS} in the unedited picture)
+     * @param changed the measurable pixels that the colour changed
      * @param withHue the changed pixels with enough chroma to read a hue
      * @param onHue the changed pixels with a hue within the tolerance
      * @param lightnessBefore the mean lightness of the raptor's pixels in the unedited picture
@@ -459,6 +479,7 @@ final class RaptorRecolourScene {
      */
     record Counts(
             int raptorPixels,
+            int measurable,
             int changed,
             int withHue,
             int onHue,
@@ -466,10 +487,13 @@ final class RaptorRecolourScene {
             double lightnessAfter,
             double spreadBefore,
             double spreadAfter) {
-        /** Whether at least {@code changedShare} of the raptor and {@code hueShare} of the rest. */
+        /**
+         * Whether at least {@code changedShare} of the measurable pixels changed and {@code
+         * hueShare} of those with a hue carry the hue.
+         */
         boolean shows(double changedShare, double hueShare) {
-            return raptorPixels > 0
-                    && changed >= raptorPixels * changedShare
+            return measurable > 0
+                    && changed >= measurable * changedShare
                     && withHue > 0
                     && onHue >= withHue * hueShare;
         }
@@ -482,6 +506,11 @@ final class RaptorRecolourScene {
             return changed > 0 && onHue >= changed * share;
         }
 
+        /** Whether at least {@code share} of the body is bright enough to measure a change. */
+        boolean bright(double share) {
+            return raptorPixels > 0 && measurable >= raptorPixels * share;
+        }
+
         /** Whether the coloured picture keeps at least {@code share} of the lightness spread. */
         boolean keepsDetail(double share) {
             return spreadAfter >= spreadBefore * share;
@@ -491,9 +520,10 @@ final class RaptorRecolourScene {
         public String toString() {
             return String.format(
                     Locale.ROOT,
-                    "%d raptor pixels, %d changed, %d with a hue, %d on the hue; lightness %.3f to"
-                            + " %.3f, spread %.3f to %.3f",
+                    "%d raptor pixels, %d measurable, %d changed, %d with a hue, %d on the hue;"
+                            + " lightness %.3f to %.3f, spread %.3f to %.3f",
                     raptorPixels,
+                    measurable,
                     changed,
                     withHue,
                     onHue,

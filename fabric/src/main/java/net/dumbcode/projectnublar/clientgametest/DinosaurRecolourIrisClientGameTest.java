@@ -43,7 +43,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *
  * <p>The checks count only the raptor's body pixels ({@link RaptorRecolourScene#body}): the pack's
  * cast shadow on the grass and its edge light are not the raptor and do not change with its colour.
- * The log names how many pixels differ outside the body.
+ * The log names how many pixels differ outside the body. The share of changed pixels and the hue
+ * checks count only the body pixels bright enough to measure a change (brightest channel 32 of 255
+ * or more in the unedited picture); a pack that leaves under a quarter of the body that bright
+ * fails as too dark to judge.
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
@@ -63,8 +66,14 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
 
     private static final float ROLLED_HUE_DEGREES = 19F;
 
-    /** The share of the raptor's pixels that the dark rolled brown must change under the pack. */
+    /** The share of the measurable pixels that the dark rolled brown must change under the pack. */
     private static final double MIN_ROLLED_CHANGED_SHARE = 0.3;
+
+    /**
+     * The share of the body that must be bright enough to measure a change; a darker scene fails as
+     * too dark to judge, never passes unseen.
+     */
+    private static final double MIN_MEASURABLE_SHARE = 0.25;
 
     /** How much darker, in HSL lightness (0 to 1), the dark rolled brown must draw at least. */
     private static final double MIN_ROLLED_DARKENING = 0.03;
@@ -157,8 +166,16 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                 rolledCounts,
                 farCounts,
                 RaptorRecolourScene.outsideBody(body, unedited, empty));
+        if (!rolledCounts.bright(MIN_MEASURABLE_SHARE)) {
+            throw new IllegalStateException(
+                    "Under the pack the scene is too dark to judge: only "
+                            + rolledCounts.measurable()
+                            + " of "
+                            + rolledCounts.raptorPixels()
+                            + " body pixels are bright enough to measure a change");
+        }
         boolean rolledShows =
-                rolledCounts.changed() >= rolledCounts.raptorPixels() * MIN_ROLLED_CHANGED_SHARE
+                rolledCounts.changed() >= rolledCounts.measurable() * MIN_ROLLED_CHANGED_SHARE
                         && rolledCounts.lightnessAfter()
                                 <= rolledCounts.lightnessBefore() - MIN_ROLLED_DARKENING
                         && rolledCounts.keepsDetail(MIN_ROLLED_DETAIL_SHARE);
@@ -166,7 +183,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                 farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                         && farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)
                         && farCounts.keepsDetail(MIN_DETAIL_SHARE);
-        if (rolledCounts.raptorPixels() == 0 || !rolledShows || !farShows) {
+        if (!rolledShows || !farShows) {
             throw new IllegalStateException(
                     "Under the pack the colours do not show: rolled "
                             + rolledCounts

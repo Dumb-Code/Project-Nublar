@@ -56,6 +56,9 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     /** The share of the far blue's changed pixels that must carry the blue. */
     private static final double MIN_FAR_ON_HUE_OF_CHANGED = 0.8;
 
+    /** The share of the body that must be bright enough to measure a change. */
+    private static final double MIN_MEASURABLE_SHARE = 0.25;
+
     private static final float HUE_TOLERANCE_DEGREES = 10F;
 
     /** The share of the raptor's pixels that the rolled colour must change. */
@@ -107,6 +110,9 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                     RaptorRecolourScene.compare(
                             body, unedited, far, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
             Constants.LOG.info("Rolled colour check: {}; far hue check: {}", counts, farCounts);
+            if (!counts.bright(MIN_MEASURABLE_SHARE)) {
+                throw new IllegalStateException("The scene is too dark to judge: " + counts);
+            }
             if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                     || !counts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The rolled colour does not show: " + counts);
