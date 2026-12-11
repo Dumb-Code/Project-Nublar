@@ -70,7 +70,7 @@ class SpeciesPalettesTest {
                     "frillswhite",
                     "frillsred");
 
-    private static final int SHEET_ROLLS = 6;
+    private static final int SHEET_ROLLS = 10;
     private static final long SHEET_SEED = 1;
     private static final int MIN_PALETTES = 5;
     private static final int MAX_PALETTES = 7;
@@ -122,6 +122,20 @@ class SpeciesPalettesTest {
      * the median of the whole numbers of {@link Palette#hslOf}. The two may differ by up to 1.
      */
     private static final double MEDIAN_TOLERANCE = 1;
+
+    /**
+     * The tiers of {@code draft_palettes.py} (Task 8b round 2, a controller default tuned in
+     * playtest): two common palettes of weight 40, two uncommon of 8, a rare dark one of 3 and a
+     * rare light one of 1.
+     */
+    private static final List<Integer> TIER_WEIGHTS = List.of(1, 3, 8, 8, 40, 40);
+
+    private static final int COMMON_WEIGHT = 40;
+
+    /** How far a common palette reaches: this share of the way from the median to each limit. */
+    private static final double COMMON_SHARE = 0.15;
+
+    private static final int MAX_PERCENT = 100;
 
     @Test
     void everyEditableLayerOfEachSpeciesHasFiveToSevenPalettes() throws IOException {
@@ -254,6 +268,78 @@ class SpeciesPalettesTest {
     }
 
     @Test
+    void eachLayerHasTwoCommonTwoUncommonAndTwoRarePalettes() throws IOException {
+        for (String species : SPECIES) {
+            for (Palette.Layer layer : palettes(species)) {
+                List<Integer> weights =
+                        layer.palettes().stream().map(Palette::weight).sorted().toList();
+                assertEquals(TIER_WEIGHTS, weights, name(species, layer) + " weights");
+            }
+        }
+    }
+
+    /**
+     * Most rolls stay near the normal look (the lead, round 2): every channel of a common palette
+     * lies within {@link #COMMON_SHARE} of the way from the layer's median to that channel's limit,
+     * so a re-draft cannot widen the common palettes unseen. The hue limits are the measured spread
+     * plus the margin; the saturation limits the same, or the spread alone for a near-grey layer.
+     */
+    @Test
+    void theCommonPalettesStayInTheInnerBandAroundTheMedian() throws IOException {
+        for (String species : SPECIES) {
+            for (Palette.Layer layer : palettes(species)) {
+                Spread spread = measure(species, layer);
+                Palette.Median median = layer.median().orElseThrow();
+                boolean grey = spread.medianSaturation() < GREY_SATURATION;
+                double[] hueLimits = {
+                    spread.turnedHue()[0] - HUE_MARGIN, spread.turnedHue()[1] + HUE_MARGIN
+                };
+                double[] saturationLimits =
+                        grey ? spread.saturation() : withMargin(spread.saturation());
+                double[] lightnessLimits = withMargin(spread.lightness());
+                double hueCentre = Math.floorMod(spread.medianHue() - spread.hueStart(), HUE_TURN);
+                for (Palette palette : layer.palettes()) {
+                    if (palette.weight() != COMMON_WEIGHT) {
+                        continue;
+                    }
+                    String where = name(species, layer) + " " + palette;
+                    for (int hue = palette.hue().minInclusive();
+                            hue <= palette.hue().maxInclusive();
+                            hue++) {
+                        int turned = Math.floorMod(hue - spread.hueStart(), HUE_TURN);
+                        if (turned > hueLimits[1] + ROUNDING) {
+                            turned -= HUE_TURN;
+                        }
+                        assertTrue(
+                                inInnerBand(turned, hueCentre, hueLimits),
+                                where + " hue " + hue + " outside the inner band");
+                    }
+                    assertTrue(
+                            inInnerBand(
+                                            palette.saturation().minInclusive(),
+                                            median.saturation(),
+                                            saturationLimits)
+                                    && inInnerBand(
+                                            palette.saturation().maxInclusive(),
+                                            median.saturation(),
+                                            saturationLimits),
+                            where + " saturation outside the inner band");
+                    assertTrue(
+                            inInnerBand(
+                                            palette.lightness().minInclusive(),
+                                            median.lightness(),
+                                            lightnessLimits)
+                                    && inInnerBand(
+                                            palette.lightness().maxInclusive(),
+                                            median.lightness(),
+                                            lightnessLimits),
+                            where + " lightness outside the inner band");
+                }
+            }
+        }
+    }
+
+    @Test
     void theFixedLayersHaveNoPalette() throws IOException {
         for (String species : SPECIES) {
             for (Palette.Layer layer : palettes(species)) {
@@ -276,14 +362,14 @@ class SpeciesPalettesTest {
     }
 
     /**
-     * The rolls of the lead's palette sheet ({@code tools/palettes/palette_sheet.py}): six {@link
-     * CloneRoll#rollNatural} rolls per species and sex, written to {@code
+     * The rolls of the lead's palette sheet ({@code tools/palettes/palette_sheet.py}): {@link
+     * #SHEET_ROLLS} {@link CloneRoll#rollNatural} rolls per species and sex, written to {@code
      * build/concept/f1.5/palette-rolls.json} as each layer's HSL and the weight of the palette it
      * rolled from. One random of seed 1 gives each roll a seed of its own, so no two rolls of the
      * sheet share draws, and the sheet is the same on each run. No shipped class writes them.
      */
     @Test
-    void sixNaturalRollsPerSpeciesAndSexAreWrittenForTheSheet() throws IOException {
+    void naturalRollsPerSpeciesAndSexAreWrittenForTheSheet() throws IOException {
         RandomSource seeds = RandomSource.create(SHEET_SEED);
         JsonObject all = new JsonObject();
         for (String species : SPECIES) {
@@ -373,6 +459,24 @@ class SpeciesPalettesTest {
                 + layer.sex().map(Gender::name).orElse("both")
                 + " "
                 + layer.key().layer();
+    }
+
+    /** A measured spread plus the percent margin, inside 0 to 100. */
+    private static double[] withMargin(double[] spread) {
+        return new double[] {
+            Math.max(0, spread[0] - PERCENT_MARGIN),
+            Math.min(MAX_PERCENT, spread[1] + PERCENT_MARGIN)
+        };
+    }
+
+    /**
+     * Whether a value lies within {@link #COMMON_SHARE} of the way from the centre to each limit,
+     * give or take {@link #ROUNDING}; the centre is held inside the limits, as the script holds it.
+     */
+    private static boolean inInnerBand(double value, double centre, double[] limits) {
+        double held = Math.clamp(centre, limits[0], limits[1]);
+        return value >= held - COMMON_SHARE * (held - limits[0]) - ROUNDING
+                && value <= held + COMMON_SHARE * (limits[1] - held) + ROUNDING;
     }
 
     private static boolean inside(int value, double[] range, int margin) {

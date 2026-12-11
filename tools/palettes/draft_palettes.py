@@ -11,11 +11,16 @@ What it does:
   that no face uses never draw). The layer's range is its 10th to 90th percentile
   spread of hue, saturation and lightness (D587) plus a small margin (HUE_MARGIN, PERCENT_MARGIN),
   saturation and lightness clamped to 0-100. Every palette sits inside that range.
-- It drafts 6 palettes per layer and sex, by lightness distance from the layer's median lightness:
-  2 common palettes in the median band (one per hue half), 2 uncommon ones just below and just above
-  it, 1 rare palette at the dark end and 1 at the light end of the range. The weights make a common
-  roll the usual one and an extreme one rare, but possible. The hue and saturation of each palette are
-  the 10th to 90th percentile of the texels in its band, plus the margin, inside the layer's range.
+- It drafts 6 palettes per layer and sex in three tiers. A roll's distance from the layer's median grows
+  with its rarity, in all three channels (round 2, the lead: "most rolled colours should not deviate too
+  much"; the extremes stay possible):
+  - 2 common palettes: hue, saturation and lightness each within COMMON_SHARE of the way from the median
+    to that channel's limit on each side; the two split the hue band at the median.
+  - 2 uncommon palettes: lightness from COMMON_SHARE to UNCOMMON_SHARE of the way to the low end (one)
+    and to the high end (the other); hue and saturation within UNCOMMON_SHARE of the way.
+  - 2 rare palettes: lightness from UNCOMMON_SHARE of the way to the low limit (dark) and to the high
+    limit (light); hue and saturation up to their limits.
+  The saturation and lightness centre is the entry's "median" (below), the hue centre the median hue.
   A layer with no texels gets no palette and is printed.
 - Each layer is drafted from its own texture only, and each sex gets its own entries ("sex": "male" /
   "female", D587). It writes look.palettes only.
@@ -44,29 +49,28 @@ SEXES = ("male", "female")
 LOW, HIGH = 10, 90
 MIN_ALPHA = 0.1
 
-# The margin around a layer's measured spread, and the palette weights and lightness bands below, are the
-# controller's default of Task 8b fix round 1 (2026-12-11): a guess, to be tuned in playtest.
-# SpeciesPalettesTest checks the palettes against the same two margins.
+# The margin around a layer's measured spread (the outer limit of every palette), and the tiers below, are
+# the controller's default (Task 8b fix rounds 1 and 2, 2026-12-11): guesses, to be tuned in playtest.
+# SpeciesPalettesTest checks the palettes against the same numbers.
 HUE_MARGIN = 6  # degrees on each side of the hue spread
 PERCENT_MARGIN = 4  # saturation and lightness points on each side of their spread, then clamped to 0-100
-COMMON_WEIGHT = 30  # each of the 2 palettes in the median band
-UNCOMMON_WEIGHT = 15  # each of the 2 palettes just below and just above the median band
-RARE_DARK_WEIGHT = 6  # the palette at the dark end of the range
-RARE_LIGHT_WEIGHT = 4  # the palette at the light end: the lead wants pale rarer than dark
-# The edges of the lightness bands, as a share of the way from the median to each end of the layer's range:
-# the median band reaches COMMON_BAND of that way, the uncommon bands UNCOMMON_BAND, the rare bands the rest.
-# These two are the builder's guess, not the controller's (also to be tuned in playtest).
-COMMON_BAND = 0.2
-UNCOMMON_BAND = 0.5
+COMMON_WEIGHT = 40  # each of the 2 common palettes: 80 % of the rolls
+UNCOMMON_WEIGHT = 8  # each of the 2 uncommon palettes: 16 %
+RARE_DARK_WEIGHT = 3  # the rare palette at the dark end
+RARE_LIGHT_WEIGHT = 1  # the rare palette at the light end: the lead wants pale rarer than dark
+# A tier's reach, as a share of the way from the median to a channel's limit on each side.
+COMMON_SHARE = 0.15
+UNCOMMON_SHARE = 0.45
 # A layer whose median saturation is below this is near-grey (the lead, 2026-12-11: "Grey layers keep own hue"):
 # its hue there is noise, so each of its palettes keeps the layer's median hue as one value, and its saturation
-# is the measured 10th to 90th percentile spread with no margin. Only the lightness rolls, in the usual bands.
+# limits are the measured 10th to 90th percentile spread with no margin; the tiers apply inside them.
 # Controller default, tuned in playtest; SpeciesPalettesTest uses the same number.
 GREY_SATURATION = 12
 BASIS = ("palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range"
          " inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights"
-         " 30 near the median lightness, 15 just beside it, 6 and 4 at the dark and light ends; a near-grey layer"
-         " (median saturation below 12) keeps its median hue and its measured saturation (F1.5 Task 8b, D572, D587).")
+         " 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8"
+         " within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12)"
+         " keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).")
 
 
 def layer_lists():
@@ -183,22 +187,19 @@ def layer_range(turned, sat, light):
             (max(0, whole(l0 - PERCENT_MARGIN)), min(100, whole(l1 + PERCENT_MARGIN)))]
 
 
-def part_range(values, part, margin, bounds):
-    """The 10th to 90th percentile of the part plus the margin, inside bounds; bounds for an empty part."""
-    if not part.any():
-        return bounds
-    lo, hi = spread(values[part])
-    return max(bounds[0], whole(lo - margin)), min(bounds[1], whole(hi + margin))
+def around(median, low, high, share):
+    """The whole values within share of the way from the median to each limit (the median held inside them)."""
+    median = min(max(median, low), high)
+    return whole(median - share * (median - low)), whole(median + share * (high - median))
 
 
 def lightness_bands(median, low, high):
-    """The 5 lightness bands, dark to light: rare, uncommon, the median band, uncommon, rare.
+    """The 5 lightness bands, dark to light: rare, uncommon, common, uncommon, rare.
 
-    The edges sit COMMON_BAND and UNCOMMON_BAND of the way from the median to each end. A band too narrow
+    The edges sit COMMON_SHARE and UNCOMMON_SHARE of the way from the median to each end. A band too narrow
     to hold a value becomes one value next to its neighbour (it may then overlap it)."""
-    common_lo, common_hi = whole(median - COMMON_BAND * (median - low)), whole(median + COMMON_BAND * (high - median))
-    uncommon_lo = whole(median - UNCOMMON_BAND * (median - low))
-    uncommon_hi = whole(median + UNCOMMON_BAND * (high - median))
+    common_lo, common_hi = around(median, low, high, COMMON_SHARE)
+    uncommon_lo, uncommon_hi = around(median, low, high, UNCOMMON_SHARE)
 
     def band(lo, hi):
         if lo <= hi:
@@ -220,34 +221,27 @@ def draft(path, species, sex):
         return None
     hue, sat, light = hsl(rgb)
     turned, start = unwrap(hue)
-    median = float(np.median(light))
-    grey = (whole(np.median(turned)), tuple(whole(v) for v in spread(sat))) if np.median(sat) < GREY_SATURATION else None
+    medians = median_sl(rgb)
+    hue_mid, sat_mid, light_mid = whole(np.median(turned)), medians["saturation"], medians["lightness"]
+    grey = np.median(sat) < GREY_SATURATION
     hue_range, sat_range, light_range = ranges = layer_range(turned, sat, light)
-    keep = np.ones(len(hue), bool)
-    for values, (lo, hi) in zip((turned, sat, light), ranges):
-        keep &= (values >= lo) & (values <= hi)
-    turned, sat, light = turned[keep], sat[keep], light[keep]
-    dark, below, common, above, pale = lightness_bands(median, *light_range)
-
-    def palette(band, weight, part=None, hue_bounds=hue_range):
-        in_band = (light >= band[0]) & (light <= band[1])
-        part = in_band if part is None else part
-        return ([part_range(turned, part, HUE_MARGIN, hue_bounds), part_range(sat, part, PERCENT_MARGIN, sat_range),
-                 band], weight)
-
-    in_common = (light >= common[0]) & (light <= common[1])
-    split = min(max(whole(np.median(turned[in_common] if in_common.any() else turned)), hue_range[0]), hue_range[1])
+    if grey:
+        sat_range = tuple(whole(v) for v in spread(sat))
+    dark, below, common, above, pale = lightness_bands(light_mid, *light_range)
+    hue_common, sat_common = around(hue_mid, *hue_range, COMMON_SHARE), around(sat_mid, *sat_range, COMMON_SHARE)
+    hue_uncommon = around(hue_mid, *hue_range, UNCOMMON_SHARE)
+    sat_uncommon = around(sat_mid, *sat_range, UNCOMMON_SHARE)
     palettes = [
-        palette(common, COMMON_WEIGHT, in_common & (turned <= split), (hue_range[0], split)),
-        palette(common, COMMON_WEIGHT, in_common & (turned >= split), (split, hue_range[1])),
-        palette(below, UNCOMMON_WEIGHT),
-        palette(above, UNCOMMON_WEIGHT),
-        palette(dark, RARE_DARK_WEIGHT),
-        palette(pale, RARE_LIGHT_WEIGHT),
+        ([(hue_common[0], hue_mid), sat_common, common], COMMON_WEIGHT),
+        ([(hue_mid, hue_common[1]), sat_common, common], COMMON_WEIGHT),
+        ([hue_uncommon, sat_uncommon, below], UNCOMMON_WEIGHT),
+        ([hue_uncommon, sat_uncommon, above], UNCOMMON_WEIGHT),
+        ([hue_range, sat_range, dark], RARE_DARK_WEIGHT),
+        ([hue_range, sat_range, pale], RARE_LIGHT_WEIGHT),
     ]
     if grey:
-        palettes = [([(grey[0], grey[0]), grey[1], light_band], weight) for (_, _, light_band), weight in palettes]
-    return start, ranges, median, palettes, median_sl(rgb)
+        palettes = [([(hue_mid, hue_mid), s, l], weight) for (_, s, l), weight in palettes]
+    return start, ranges, light_mid, palettes, medians
 
 
 def to_hue(turned_range, start):

@@ -1,5 +1,5 @@
 """The lead's palette sheet for F1.5 Task 8b (D572, D587): each species drawn from its shipped geo and layer
-textures by code, unedited and with six natural rolls per sex.
+textures by code, unedited and with the natural rolls of SpeciesPalettesTest per sex (ten since round 2).
 
 Run from the worktree root, after SpeciesPalettesTest wrote build/concept/f1.5/palette-rolls.json
 (gradlew :common:test --tests "*SpeciesPalettesTest"):  python -I tools/palettes/palette_sheet.py .
@@ -265,6 +265,11 @@ def labels(roll):
     return [f"{n} H{h} S{s} L{l} {TIER.get(w, f'weight {w}')}" for n, (h, s, l, w) in roll.items()]
 
 
+def all_common(rolls):
+    """How many rolls have every layer from a common palette."""
+    return sum(all(w == drafter.COMMON_WEIGHT for *_, w in roll.values()) for roll in rolls)
+
+
 def species_sheet(species, orders):
     gap, left = 10, 90
     cells = []
@@ -283,12 +288,13 @@ def species_sheet(species, orders):
         cells.append((sex, row))
     label_lines = max(len(labels(r)) for _, row in cells for r, _ in row)
     cell_h = TH + 6 + 14 * label_lines + 12
-    width = left + 7 * (TW + gap)
-    page = Image.new("RGB", (width, 40 + 22 + len(cells) * cell_h), "white")
+    count = len(cells[0][1]) - 1
+    width = left + (count + 1) * (TW + gap)
+    page = Image.new("RGB", (width, 40 + 22 + len(cells) * cell_h + 30), "white")
     d = ImageDraw.Draw(page)
-    d.text((10, 8), f"{species}: unedited, then six natural rolls per sex (CloneRoll.rollNatural, seeded), recolour as D587",
-           font=BIG, fill="black")
-    for c, title in enumerate(["Unedited"] + [f"Roll {i}" for i in range(1, 7)]):
+    d.text((10, 8), f"{species}: unedited, then {count} natural rolls per sex (CloneRoll.rollNatural, seeded), "
+           "recolour as D587", font=BIG, fill="black")
+    for c, title in enumerate(["Unedited"] + [f"Roll {i}" for i in range(1, count + 1)]):
         d.text((left + c * (TW + gap), 40), title, font=BOLD, fill="black")
     for r, (sex, row) in enumerate(cells):
         y = 62 + r * cell_h
@@ -297,6 +303,8 @@ def species_sheet(species, orders):
             x = left + c * (TW + gap)
             page.paste(picture, (x, y))
             d.multiline_text((x + 2, y + TH + 4), "\n".join(labels(roll)), font=FONT, fill=(30, 30, 30), spacing=2)
+    shares = ", ".join(f"{sex} {all_common(ROLLS[species][sex])} of {len(ROLLS[species][sex])}" for sex, _ in cells)
+    d.text((10, 62 + len(cells) * cell_h + 4), f"Rolls whose every layer is common: {shares}", font=BOLD, fill="black")
     return page
 
 
@@ -315,9 +323,12 @@ def main():
             "<style>body{font-family:Arial;margin:16px}img{max-width:100%;border:1px solid #ccc}</style>"
             "<h1>F1.5 Task 8b: natural colour palettes (D572, D587)</h1>"
             "<p>Real geo and layer textures, rest pose, side view, drawn by code. Labels: the rolled HSL of each "
-            "colour layer and the tier of the palette it rolled from (common 30, uncommon 15, rare dark 6, rare light "
-            "4 of 100). Each layer rolls on its own. Recolour: the layer takes the rolled hue; saturation and "
-            "lightness move by the roll minus the layer's own median.</p>" + "".join(parts))
+            f"colour layer and the tier of the palette it rolled from (common {2 * drafter.COMMON_WEIGHT}, uncommon "
+            f"{2 * drafter.UNCOMMON_WEIGHT}, rare dark {drafter.RARE_DARK_WEIGHT}, rare light {drafter.RARE_LIGHT_WEIGHT}"
+            f" of 100; a common roll stays within {drafter.COMMON_SHARE} of the way from the median to the limits in hue, saturation and"
+            " lightness). Each layer rolls on its own. Recolour: the layer takes the rolled hue; saturation and "
+            "lightness move by the roll minus the layer's own median. Under each species: how many rolls have every "
+            "layer common.</p>" + "".join(parts))
     (OUT / "palette-sheet.html").write_text(html, encoding="utf-8")
     print(OUT / "palette-sheet.html")
 

@@ -95,23 +95,23 @@
     "immunity": 10.0
   },
   "look": {
-    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights 30 near the median lightness, 15 just beside it, 6 and 4 at the dark and light ends; a near-grey layer (median saturation below 12) keeps its median hue and its measured saturation (F1.5 Task 8b, D572, D587).",
+    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps its median hue and its measured saturation spread (F1.5 Task 8b, D572, D587).",
     "palettes": [
       {"layer": "base", "sex": "male", "median": {"saturation": 47.6, "lightness": 53.9}, "palettes": [
-        {"hue": [13, 28], "saturation": [42, 54], "lightness": [45, 61], "weight": 30},
-        {"hue": [28, 42], "saturation": [43, 57], "lightness": [45, 61], "weight": 30},
-        {"hue": [13, 25], "saturation": [52, 69], "lightness": [32, 44], "weight": 15},
-        {"hue": [23, 42], "saturation": [34, 55], "lightness": [62, 71], "weight": 15},
-        {"hue": [13, 35], "saturation": [42, 67], "lightness": [9, 31], "weight": 6},
-        {"hue": [27, 41], "saturation": [33, 49], "lightness": [72, 87], "weight": 4}
+        {"hue": [27, 29], "saturation": [45, 51], "lightness": [47, 59], "weight": 40},
+        {"hue": [29, 31], "saturation": [45, 51], "lightness": [47, 59], "weight": 40},
+        {"hue": [22, 35], "saturation": [41, 57], "lightness": [34, 46], "weight": 8},
+        {"hue": [22, 35], "saturation": [41, 57], "lightness": [60, 69], "weight": 8},
+        {"hue": [13, 42], "saturation": [33, 69], "lightness": [9, 33], "weight": 3},
+        {"hue": [13, 42], "saturation": [33, 69], "lightness": [70, 87], "weight": 1}
       ]},
       {"layer": "base", "sex": "female", "median": {"saturation": 29.9, "lightness": 37.8}, "palettes": [
-        {"hue": [21, 32], "saturation": [35, 53], "lightness": [34, 47], "weight": 30},
-        {"hue": [32, 40], "saturation": [38, 53], "lightness": [34, 47], "weight": 30},
-        {"hue": [19, 37], "saturation": [29, 51], "lightness": [27, 33], "weight": 15},
-        {"hue": [27, 41], "saturation": [25, 47], "lightness": [48, 60], "weight": 15},
-        {"hue": [19, 34], "saturation": [20, 37], "lightness": [16, 26], "weight": 6},
-        {"hue": [30, 43], "saturation": [24, 36], "lightness": [61, 82], "weight": 4}
+        {"hue": [29, 31], "saturation": [28, 33], "lightness": [35, 44], "weight": 40},
+        {"hue": [31, 33], "saturation": [28, 33], "lightness": [35, 44], "weight": 40},
+        {"hue": [26, 36], "saturation": [25, 40], "lightness": [28, 34], "weight": 8},
+        {"hue": [26, 36], "saturation": [25, 40], "lightness": [45, 58], "weight": 8},
+        {"hue": [19, 43], "saturation": [20, 53], "lightness": [16, 27], "weight": 3},
+        {"hue": [19, 43], "saturation": [20, 53], "lightness": [59, 82], "weight": 1}
       ]}
     ]
   }
