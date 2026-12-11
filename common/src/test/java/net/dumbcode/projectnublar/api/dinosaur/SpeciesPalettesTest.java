@@ -34,6 +34,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
@@ -288,54 +289,86 @@ class SpeciesPalettesTest {
     void theCommonPalettesStayInTheInnerBandAroundTheMedian() throws IOException {
         for (String species : SPECIES) {
             for (Palette.Layer layer : palettes(species)) {
-                Spread spread = measure(species, layer);
-                Palette.Median median = layer.median().orElseThrow();
-                boolean grey = spread.medianSaturation() < GREY_SATURATION;
-                double[] hueLimits = {
-                    spread.turnedHue()[0] - HUE_MARGIN, spread.turnedHue()[1] + HUE_MARGIN
-                };
-                double[] saturationLimits =
-                        grey ? spread.saturation() : withMargin(spread.saturation());
-                double[] lightnessLimits = withMargin(spread.lightness());
-                double hueCentre = Math.floorMod(spread.medianHue() - spread.hueStart(), HUE_TURN);
+                InnerBands bands = InnerBands.of(measure(species, layer), layer);
                 for (Palette palette : layer.palettes()) {
-                    if (palette.weight() != COMMON_WEIGHT) {
-                        continue;
+                    if (palette.weight() == COMMON_WEIGHT) {
+                        assertCommonPaletteInside(
+                                name(species, layer) + " " + palette, palette, bands);
                     }
-                    String where = name(species, layer) + " " + palette;
-                    for (int hue = palette.hue().minInclusive();
-                            hue <= palette.hue().maxInclusive();
-                            hue++) {
-                        int turned = Math.floorMod(hue - spread.hueStart(), HUE_TURN);
-                        if (turned > hueLimits[1] + ROUNDING) {
-                            turned -= HUE_TURN;
-                        }
-                        assertTrue(
-                                inInnerBand(turned, hueCentre, hueLimits),
-                                where + " hue " + hue + " outside the inner band");
-                    }
-                    assertTrue(
-                            inInnerBand(
-                                            palette.saturation().minInclusive(),
-                                            median.saturation(),
-                                            saturationLimits)
-                                    && inInnerBand(
-                                            palette.saturation().maxInclusive(),
-                                            median.saturation(),
-                                            saturationLimits),
-                            where + " saturation outside the inner band");
-                    assertTrue(
-                            inInnerBand(
-                                            palette.lightness().minInclusive(),
-                                            median.lightness(),
-                                            lightnessLimits)
-                                    && inInnerBand(
-                                            palette.lightness().maxInclusive(),
-                                            median.lightness(),
-                                            lightnessLimits),
-                            where + " lightness outside the inner band");
                 }
             }
+        }
+    }
+
+    /** Every hue degree and both ends of the saturation and lightness of one common palette. */
+    private static void assertCommonPaletteInside(String where, Palette palette, InnerBands bands) {
+        assertHueInside(where, palette.hue(), bands);
+        assertRangeInside(
+                where + " saturation",
+                palette.saturation(),
+                bands.saturationCentre(),
+                bands.saturationLimits());
+        assertRangeInside(
+                where + " lightness",
+                palette.lightness(),
+                bands.lightnessCentre(),
+                bands.lightnessLimits());
+    }
+
+    /**
+     * Walks a hue range degree by degree, upward from its start to its end and across 360 if the
+     * end is below the start. A file range never wraps ({@link InclusiveRange} refuses a start
+     * above its end), so the walk is the plain one; it still checks every degree if that changes.
+     */
+    private static void assertHueInside(
+            String where, InclusiveRange<Integer> hue, InnerBands bands) {
+        int degrees = Math.floorMod(hue.maxInclusive() - hue.minInclusive(), HUE_TURN);
+        for (int step = 0; step <= degrees; step++) {
+            int degree = (hue.minInclusive() + step) % HUE_TURN;
+            int turned = Math.floorMod(degree - bands.hueStart(), HUE_TURN);
+            if (turned > bands.hueLimits()[1] + ROUNDING) {
+                turned -= HUE_TURN;
+            }
+            assertTrue(
+                    inInnerBand(turned, bands.hueCentre(), bands.hueLimits()),
+                    where + " hue " + degree + " outside the inner band");
+        }
+    }
+
+    private static void assertRangeInside(
+            String where, InclusiveRange<Integer> range, double centre, double[] limits) {
+        assertTrue(
+                inInnerBand(range.minInclusive(), centre, limits)
+                        && inInnerBand(range.maxInclusive(), centre, limits),
+                where + " outside the inner band");
+    }
+
+    /**
+     * A layer's centres and limits for the inner band of its common palettes. The hue is turned to
+     * start at {@code hueStart}; its limits are the measured spread plus the margin. The saturation
+     * limits are the same, or the spread alone for a near-grey layer.
+     */
+    private record InnerBands(
+            int hueStart,
+            double hueCentre,
+            double[] hueLimits,
+            double saturationCentre,
+            double[] saturationLimits,
+            double lightnessCentre,
+            double[] lightnessLimits) {
+        static InnerBands of(Spread spread, Palette.Layer layer) {
+            Palette.Median median = layer.median().orElseThrow();
+            boolean grey = spread.medianSaturation() < GREY_SATURATION;
+            return new InnerBands(
+                    spread.hueStart(),
+                    Math.floorMod(spread.medianHue() - spread.hueStart(), HUE_TURN),
+                    new double[] {
+                        spread.turnedHue()[0] - HUE_MARGIN, spread.turnedHue()[1] + HUE_MARGIN
+                    },
+                    median.saturation(),
+                    grey ? spread.saturation() : withMargin(spread.saturation()),
+                    median.lightness(),
+                    withMargin(spread.lightness()));
         }
     }
 
