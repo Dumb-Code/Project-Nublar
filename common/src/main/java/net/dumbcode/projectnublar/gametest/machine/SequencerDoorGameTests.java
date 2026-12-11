@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,8 +31,8 @@ import net.minecraft.world.level.storage.TagValueInput;
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 40 for {@code
  * thedoorisopententicksafteraplayeropensthescreen} (10 ticks), 20 for {@code
  * acloseinthemiddlestartsfromthecurrentangle} (4 ticks) and 80 for {@code
- * anopensequencerisanimatedandanidleclosedoneisnot} (5 + 5 + 20 + 5 + 10 ticks), and 20 for {@code
- * thedoorplaysitsownopenandcloseevents} (no tick).
+ * anopensequencerisanimatedandanidleclosedoneisnot} (power-up + 5 + 5 + 20 + 5 + 10 ticks), and 20
+ * for {@code thedoorplaysitsownopenandcloseevents} (no tick).
  */
 public final class SequencerDoorGameTests {
     /** The master cell of the Sequencer. */
@@ -164,12 +165,11 @@ public final class SequencerDoorGameTests {
     }
 
     /**
-     * An open Sequencer is {@code ANIMATED} and an idle closed one is not (decision 11). An idle
-     * Sequencer with a full buffer and its screen closed is not {@code ANIMATED}, so its block
-     * model draws it. A player opens its screen: within 5 ticks it is {@code ANIMATED}, and 20
-     * ticks later, with the door at rest, it still is. The player closes the screen: 5 ticks later
-     * it still is, while the door swings shut; 10 ticks after that the swing has ended and it is
-     * not.
+     * Waits for the newly placed Sequencer to finish its power-up before checking that the block
+     * model draws it with the screen closed (decision 11). Opening the screen sets {@code ANIMATED}
+     * within 5 ticks. It stays set after 20 more ticks with the door open and for the first 5 ticks
+     * after closing the screen. Ten ticks later the swing has ended and the block model draws it
+     * again.
      */
     public static void anOpenSequencerIsAnimatedAndAnIdleClosedOneIsNot(GameTestHelper helper) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
@@ -177,7 +177,7 @@ public final class SequencerDoorGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        LOOK_SETTLE_TICKS,
+                        ScreenTimes.POWER_UP + LOOK_SETTLE_TICKS,
                         () -> {
                             MachineFrameworkGameTests.assertAnimated(
                                     helper, MASTER, false, "of an idle closed Sequencer");

@@ -208,6 +208,11 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         return new SequencerMenu(containerId, inventory, this);
     }
 
+    @Override
+    protected boolean hasScreens() {
+        return true;
+    }
+
     /** Returns the sequencing task, then the synthesis task. */
     @Override
     protected List<MachineTask> createTasks() {

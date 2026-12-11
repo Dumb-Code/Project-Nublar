@@ -693,6 +693,18 @@ public final class GameTestInit {
                 () -> SequencingGameTests::aDrawnTropicalFishSyringeRecordsItsColours);
         TEST_FUNCTIONS.register("anodnasyringerunsevenwhenthedriveisfull",
                 () -> SequencingGameTests::aNoDnaSyringeRunsEvenWhenTheDriveIsFull);
+        TEST_FUNCTIONS.register("apoweredsequencerwithheldprogressstaysanimated",
+                () -> SequencerLookGameTests::aPoweredSequencerWithHeldProgressStaysAnimated);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel",
+                () -> SequencerLookGameTests::anIdleSequencerThatLosesPowerIsAnimatedForTheTurnOffThenShowsTheUnlitModel);
+        TEST_FUNCTIONS.register("powerbackkeepsthesequenceranimatedforthepowerup",
+                () -> SequencerLookGameTests::powerBackKeepsTheSequencerAnimatedForThePowerUp);
+        TEST_FUNCTIONS.register("thepowerfliptimeisintheupdatetagandnotinthesave",
+                () -> SequencerLookGameTests::thePowerFlipTimeIsInTheUpdateTagAndNotInTheSave);
+        TEST_FUNCTIONS.register("asequencerwithheldprogresssendsnoupdatepertick",
+                () -> SequencerLookGameTests::aSequencerWithHeldProgressSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("astoppedjobkeepsitsprogressinitsclock",
+                () -> SequencerLookGameTests::aStoppedJobKeepsItsProgressInItsClock);
     }
 
     private GameTestInit() {

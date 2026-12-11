@@ -648,7 +648,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("asyringedrawnfromacowaddsitsdnaandcomesbackempty", 320),
             machineTest("anodnasyringeaddsnothingandcomesbackempty", 320),
             machineTest("adrawntropicalfishsyringerecordsitscolours", 320),
-            machineTest("anodnasyringerunsevenwhenthedriveisfull", 320));
+            machineTest("anodnasyringerunsevenwhenthedriveisfull", 320),
+            machineTest("apoweredsequencerwithheldprogressstaysanimated", 160),
+            machineTest("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel", 80),
+            machineTest("powerbackkeepsthesequenceranimatedforthepowerup", 80),
+            machineTest("thepowerfliptimeisintheupdatetagandnotinthesave", 80),
+            machineTest("asequencerwithheldprogresssendsnoupdatepertick", 160),
+            machineTest("astoppedjobkeepsitsprogressinitsclock", 80));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
