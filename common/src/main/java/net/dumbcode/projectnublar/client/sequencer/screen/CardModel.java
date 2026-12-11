@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import java.util.List;
+import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,7 +15,6 @@ import net.minecraft.world.entity.animal.feline.Cat;
 import net.minecraft.world.entity.animal.parrot.Parrot;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 /**
  * The turning animal of the info card: the game's own entity with the variant of the drive entry,
@@ -22,6 +23,10 @@ import org.joml.Vector3f;
  *
  * <p>The card makes one entity for each animal that it shows and keeps only the last one. Client
  * thread only.
+ *
+ * <p>A still animal is drawn once (F1.4b Task 16): while it neither turns nor slides, the card
+ * names its picture ({@link #stillPicture}), and the group renderer shows the texture of an earlier
+ * frame again. A turning or sliding animal is drawn in each frame, as before.
  */
 final class CardModel {
     /** The free room above the animal, and beside it at both sides together. */
@@ -57,6 +62,9 @@ final class CardModel {
     private float pixelsPerBlock;
     private double shownSince;
 
+    /** Names the still picture of the shown animal in the current area; new at each change. */
+    private Object pictureKey = new Object();
+
     /**
      * Makes a model area with no animal.
      *
@@ -70,6 +78,7 @@ final class CardModel {
     /** Sets the model area. Call it when the screen places its parts, on open and on resize. */
     void setArea(Area area) {
         this.area = area;
+        this.pictureKey = new Object();
         if (this.animal != null) {
             this.pixelsPerBlock = fit(this.animal);
         }
@@ -96,6 +105,7 @@ final class CardModel {
     void show(@Nullable SpeciesRow row, double nowSeconds) {
         this.shownSince = nowSeconds;
         this.animal = null;
+        this.pictureKey = new Object();
         if (row == null
                 || !(this.previews.createPreview(row.species()) instanceof LivingEntity living)) {
             return;
@@ -182,16 +192,37 @@ final class CardModel {
         float belowMiddle = this.area.floorY + slid - this.area.height / 2F;
         // The game draws an entity in a texture of its own, which does not follow the page's slide.
         int x = areaX + Math.round(graphics.pose().m20());
-        graphics.entity(
-                this.previews.renderState(living),
-                this.pixelsPerBlock,
-                new Vector3f(0, belowMiddle / this.pixelsPerBlock, 0),
-                pose,
-                null,
-                x,
-                areaY,
-                x + this.area.width,
-                areaY + this.area.height);
+        // The feet where vanilla's graphics.entity put them: belowMiddle below the area's middle.
+        GuiEntityGroupRenderState.Entry entry =
+                new GuiEntityGroupRenderState.Entry(
+                        this.previews.renderState(living),
+                        x + this.area.width / 2F,
+                        areaY + this.area.height / 2F + belowMiddle,
+                        0,
+                        pose);
+        this.previews.extractEntityGroup(
+                new GuiEntityGroupRenderState(
+                        List.of(entry),
+                        x,
+                        areaY,
+                        x + this.area.width,
+                        areaY + this.area.height,
+                        this.pixelsPerBlock,
+                        stillPicture(this.pictureKey, turned, slid)));
+    }
+
+    /**
+     * Returns the name of the animal's picture while it stays the same from frame to frame: {@code
+     * pictureKey} while the animal neither turns nor slides, else null, which draws it again in
+     * each frame. The entity of a card is not ticked, so its pose does not move by itself.
+     *
+     * @param pictureKey names the still picture of the shown animal in the current area
+     * @param turnedDegrees how far the animal has turned since it was shown
+     * @param slid how far below its place the animal is in GUI pixels
+     * @return {@code pictureKey}, or null
+     */
+    static @Nullable Object stillPicture(Object pictureKey, double turnedDegrees, float slid) {
+        return turnedDegrees == 0 && slid == 0 ? pictureKey : null;
     }
 
     /** Draws the ring around the origin of the pose: two short runs in each pixel row. */

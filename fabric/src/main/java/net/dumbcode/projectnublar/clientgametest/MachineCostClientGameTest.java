@@ -75,7 +75,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * <p>Scene B, screens: a second camera place 64 blocks east with the same empty view, and a chest
  * and a working Sequencer behind the camera. Cases: the chest screen, the Sequencer screen on the
  * Sequence tab (a drive of 30 entries, a run in work), and the same with reduced motion on. No
- * machine is in view there, so the test checks that the frame draws none.
+ * machine is in view there, so the test checks that the frame draws none. Last, the working
+ * Sequencer seen 3 blocks in front of its door with the crosshair on it, so the game draws its
+ * block outline (F1.4b Task 16); its base case is the empty view of scene A at 3 blocks.
  *
  * <p>Each case settles for 5 s, then runs five windows of 20 s (the controller's method for the
  * gates of Tasks 15 and 16; Task 14 ran three, guess G6). A frame clock on the client times every
@@ -138,6 +140,16 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
 
         private static final BlockPos SEQUENCER = new BlockPos(68, -60, -7);
         private static final BlockPos CHEST = new BlockPos(66, -60, -5);
+
+        /**
+         * The middle of the front of the Sequencer's door. The Sequencer faces north; its door
+         * stands in the cell west of the master, a quarter block behind the cell's north face.
+         */
+        private static final Vec3 SEQUENCER_DOOR =
+                new Vec3(
+                        SEQUENCER.getX() - 0.5,
+                        SEQUENCER.getY() + 0.84375,
+                        SEQUENCER.getZ() + 0.25);
 
         final ProcessorScene scene;
 
@@ -351,14 +363,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
         private String processorNotes(Minecraft client) {
             Vec3 camera = client.gameRenderer.mainCamera().position();
             double distanceSqr = camera.distanceToSqr(Vec3.atCenterOf(MASTER));
-            String target = "nothing";
-            if (client.hitResult instanceof BlockHitResult hit
-                    && hit.getType() == HitResult.Type.BLOCK) {
-                target =
-                        BuiltInRegistries.BLOCK
-                                .getKey(client.level.getBlockState(hit.getBlockPos()).getBlock())
-                                .toString();
-            }
+            String target = crosshairBlock(client);
             String machine = "no Processor";
             if (client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity processor) {
                 boolean panel =
@@ -383,7 +388,18 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     machine);
         }
 
-        // --- Scene B, the screens ---------------------------------------------------------------
+        /** Returns the id of the block under the crosshair, or "nothing". */
+        private static String crosshairBlock(Minecraft client) {
+            if (client.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK) {
+                return BuiltInRegistries.BLOCK
+                        .getKey(client.level.getBlockState(hit.getBlockPos()).getBlock())
+                        .toString();
+            }
+            return "nothing";
+        }
+
+        // --- Scene B, the screens and the Sequencer in view -------------------------------------
 
         void measureScreens() {
             this.world
@@ -421,8 +437,50 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                         "sequencer_reduced_motion",
                         "Sequencer screen, Sequence tab, reduced motion",
                         CostRun::screenNotes);
+                // The card's animal stands still here, so the pictures of two runs compare.
+                this.context.takeScreenshot("cost_sequencer_reduced_motion");
                 this.scene.close();
             }
+
+            view(SEQUENCER_DOOR.x, SEQUENCER.getZ() - NEAR_BLOCKS, SEQUENCER_DOOR);
+            this.context.runOnClient(client ->
+                    require(
+                            onSequencer(client),
+                            "The crosshair is not on the Sequencer: " + crosshairBlock(client)));
+            measure(
+                    "sequencer_3",
+                    "Working Sequencer, 3 blocks, crosshair on it",
+                    CostRun::sequencerNotes);
+            this.context.takeScreenshot("cost_sequencer_outline");
+        }
+
+        /** Returns true when the crosshair is on one of the Sequencer's eight cells. */
+        private static boolean onSequencer(Minecraft client) {
+            if (!(client.hitResult instanceof BlockHitResult hit)
+                    || hit.getType() != HitResult.Type.BLOCK) {
+                return false;
+            }
+            BlockPos pos = hit.getBlockPos();
+            return pos.getX() >= SEQUENCER.getX() - 1
+                    && pos.getX() <= SEQUENCER.getX()
+                    && pos.getY() >= SEQUENCER.getY()
+                    && pos.getY() <= SEQUENCER.getY() + 1
+                    && pos.getZ() >= SEQUENCER.getZ()
+                    && pos.getZ() <= SEQUENCER.getZ() + 1;
+        }
+
+        private static String sequencerNotes(Minecraft client) {
+            Vec3 camera = client.gameRenderer.mainCamera().position();
+            boolean works =
+                    client.level.getBlockEntity(SEQUENCER) instanceof SequencerBlockEntity machine
+                            && machine.isActive();
+            return String.format(
+                    Locale.ROOT,
+                    "camera %.2f blocks from the door's middle; crosshair on %s; Sequencer"
+                            + " working %s",
+                    camera.distanceTo(SEQUENCER_DOOR),
+                    crosshairBlock(client),
+                    works);
         }
 
         /** Gives the Sequencer a Hard Drive of 30 entries and a 4 % sample to sequence. */
@@ -586,7 +644,9 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
 
     /** The report file: the settings, one block per case, then the result lines. */
     private static final class CostReport {
-        private static final double PROCESSOR_GATE_PERCENT = 90.0;
+        /** D282: a lab machine in view keeps at least this percent. */
+        private static final double LAB_GATE_PERCENT = 90.0;
+
         private static final double SCREEN_GATE_PERCENT = 95.0;
         private static final double SPREAD_LIMIT_PERCENT = 5.0;
         private static final double NO_GATE = 0.0;
@@ -600,31 +660,37 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                                 "Working Processor, 3 blocks",
                                 "work_3",
                                 "none_3",
-                                PROCESSOR_GATE_PERCENT,
+                                LAB_GATE_PERCENT,
                                 "D282"),
                         new Ratio(
                                 "Working Processor, 12 blocks",
                                 "work_12",
                                 "none_12",
-                                PROCESSOR_GATE_PERCENT,
+                                LAB_GATE_PERCENT,
                                 "D282"),
                         new Ratio(
                                 "Working Processor, 3 blocks, status display off",
                                 "work_3_no_panel",
                                 "none_3",
-                                PROCESSOR_GATE_PERCENT,
+                                LAB_GATE_PERCENT,
                                 "D282"),
                         new Ratio(
                                 "Idle Processor, 3 blocks",
                                 "idle_3",
                                 "none_3",
-                                PROCESSOR_GATE_PERCENT,
+                                LAB_GATE_PERCENT,
                                 "D282"),
                         new Ratio(
                                 "Idle Processor, 12 blocks",
                                 "idle_12",
                                 "none_12",
-                                PROCESSOR_GATE_PERCENT,
+                                LAB_GATE_PERCENT,
+                                "D282"),
+                        new Ratio(
+                                "Working Sequencer, 3 blocks, crosshair on it",
+                                "sequencer_3",
+                                "none_3",
+                                LAB_GATE_PERCENT,
                                 "D282"),
                         new Ratio(
                                 "Working against idle Processor, 3 blocks",

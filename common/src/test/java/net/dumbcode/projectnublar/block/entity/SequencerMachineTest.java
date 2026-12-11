@@ -4,21 +4,36 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.List;
+import java.util.Locale;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.dumbcode.projectnublar.machine.MachineShapes;
 import net.dumbcode.projectnublar.machine.UpgradeKind;
 import net.dumbcode.projectnublar.machine.UpgradeSlot;
 import net.dumbcode.projectnublar.machine.layout.SlotEntry;
 import net.dumbcode.projectnublar.machine.layout.SlotRole;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** The Sequencer's framework definition: footprint, parts and their order, slots and upgrades. */
 class SequencerMachineTest {
     private static final MachineDefinition DEFINITION = SequencerMachine.DEFINITION;
+
+    /** A tenth of a texture pixel, in blocks. */
+    private static final double TENTH_PIXEL = 1.0 / 160.0;
+
+    /**
+     * The grid points that the assembled Sequencer's outline may have. It was 34 x 33 x 26 = 29,172
+     * before Task 16 (5.0 ms of walk per frame on the test PC) and is 14 x 19 x 13 = 3,458 after it
+     * (0.6 ms), below the Processor's 4,046.
+     */
+    private static final int MAX_GRID_POINTS = 3_500;
 
     @BeforeAll
     static void bootstrap() {
@@ -133,6 +148,57 @@ class SequencerMachineTest {
         }
         assertTrue(slots.get(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).role().extractOnly());
         assertTrue(slots.get(SequencerMachine.SLOT_DNA_TEST_TUBE_OUTPUT).role().extractOnly());
+    }
+
+    /**
+     * The outline of the whole Sequencer stays cheap to draw (F1.4b Task 16), as the Processor's
+     * does ({@code ProcessorMachineTest}): vanilla walks every point of the outlined shape's grid
+     * in each frame while the crosshair is on the machine, and each cell's shape is the whole
+     * machine.
+     */
+    @Test
+    void theOutlineGridStaysWithinItsBudget() {
+        VoxelShape shape = wholeMachine();
+        int x = shape.getCoords(Direction.Axis.X).size();
+        int y = shape.getCoords(Direction.Axis.Y).size();
+        int z = shape.getCoords(Direction.Axis.Z).size();
+        int points = x * y * z;
+        assertTrue(
+                points <= MAX_GRID_POINTS,
+                String.format(
+                        Locale.ROOT,
+                        "the outline grid is %d x %d x %d = %d points, more than %d",
+                        x,
+                        y,
+                        z,
+                        points,
+                        MAX_GRID_POINTS));
+    }
+
+    /** Two planes closer than a tenth of a pixel draw as one line, so they only add cost. */
+    @Test
+    void noTwoOutlinePlanesAreCloserThanATenthOfAPixel() {
+        VoxelShape shape = wholeMachine();
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            DoubleList coords = shape.getCoords(axis);
+            for (int i = 1; i < coords.size(); i++) {
+                double gap = coords.getDouble(i) - coords.getDouble(i - 1);
+                assertTrue(
+                        gap >= TENTH_PIXEL,
+                        String.format(
+                                Locale.ROOT,
+                                "the %s planes %s and %s are %.3f px apart",
+                                axis,
+                                coords.getDouble(i - 1),
+                                coords.getDouble(i),
+                                gap * 16.0));
+            }
+        }
+    }
+
+    private static VoxelShape wholeMachine() {
+        return new MachineShapes(DEFINITION)
+                .cellShape(DEFINITION.fullPartsMask(), Direction.NORTH, 0);
     }
 
     private static void assertPart(MachinePart part, String name, String bone) {
