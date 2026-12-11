@@ -7,6 +7,7 @@ Usage:
 from pathlib import Path
 
 from PIL import Image
+from sequencer_looks import MONITOR_GAIN
 
 BLOCK = Path(__file__).resolve().parents[2] / "common/src/main/resources/assets/projectnublar/textures/block"
 
@@ -44,6 +45,9 @@ def main():
         for x, mark in enumerate(row):
             if mark != ".":
                 strip.putpixel((x, y), INK[mark])
+    # D551, as in sequencer_looks.glow_mask: round ties to even and clip at white.
+    gain = [min(255, round(value * MONITOR_GAIN)) for value in range(256)]
+    strip = strip.point(gain * 3 + list(range(256)))
     strip.save(BLOCK / "sequencer_readout.png")
 
 

@@ -17,8 +17,14 @@ class SequencerReadoutFilesTest {
     private static final Path BLOCK =
             RepositoryFiles.resolve(
                     Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
+    // D551, the three source inks after the mask's gain, ties to even and clipped at white.
+    private static final Map<Integer, Integer> GAINED =
+            Map.of(0xFF429ED7, 0xFF56CDFF, 0xFF3780C5, 0xFF48A6FF, 0xFF4DC3E3, 0xFF64FEFF);
     private static final Map<Character, Integer> INKS =
-            Map.of('M', 0xFF429ED7, 'D', 0xFF3780C5, 'L', 0xFF4DC3E3);
+            Map.of(
+                    'M', GAINED.get(0xFF429ED7),
+                    'D', GAINED.get(0xFF3780C5),
+                    'L', GAINED.get(0xFF4DC3E3));
 
     /** Left edge of the artist's monitor readout (the maker's SX). */
     private static final int MONITOR_LEFT = 78;
@@ -65,7 +71,7 @@ class SequencerReadoutFilesTest {
             for (int x = 0; x < STRIP_WIDTH; x++) {
                 int source = texture.getRGB(MONITOR_LEFT + x, MONITOR_TOP + y);
                 assertEquals(
-                        INKS.containsValue(source) ? source : 0, strip.getRGB(x, y), x + "," + y);
+                        GAINED.getOrDefault(source, 0).intValue(), strip.getRGB(x, y), x + "," + y);
             }
         }
     }

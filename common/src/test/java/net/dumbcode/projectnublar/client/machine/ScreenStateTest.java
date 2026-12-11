@@ -10,6 +10,84 @@ class ScreenStateTest {
     private static final double TOLERANCE = 1e-6;
 
     @Test
+    void aFullMeterHoldsThenDrainsAfterTheClockResets() {
+        ScreenState state = new ScreenState(1);
+        state.step(0, true, true, -1);
+        state.progress(0, 0, 1, true);
+        state.step(1, false, true, -1);
+        state.progress(0, 0, 0, false);
+        assertEquals(1, state.fill(0), TOLERANCE);
+        state.step(1.4, false, true, -1);
+        state.progress(0, 0, 0, false);
+        assertEquals(1, state.fill(0), TOLERANCE);
+        state.step(1.65, false, true, -1);
+        state.progress(0, 0, 0, false);
+        assertEquals(1 - Easing.STANDARD.apply(.5), state.fill(0), TOLERANCE);
+        state.step(1.9, false, true, -1);
+        state.progress(0, 0, 0, false);
+        assertEquals(0, state.fill(0), TOLERANCE);
+    }
+
+    @Test
+    void theMonitorMovesToAnotherJobInHalfASecond() {
+        ScreenState state = new ScreenState(1);
+        state.step(0, true, true, -1);
+        state.progress(0, 0, .7, true);
+        state.step(1, true, true, -1);
+        state.progress(0, 1, .2, true);
+        assertEquals(.7, state.fill(0), TOLERANCE);
+        state.step(1.25, true, true, -1);
+        state.progress(0, 1, .25, true);
+        assertEquals(.7 - .45 * Easing.STANDARD.apply(.5), state.fill(0), TOLERANCE);
+        state.step(1.5, true, true, -1);
+        state.progress(0, 1, .3, true);
+        assertEquals(.3, state.fill(0), TOLERANCE);
+    }
+
+    @Test
+    void aPowerCutDuringTheLoadClosesFromTheVisibleFill() {
+        ScreenState state = new ScreenState(1);
+        state.step(.75, true, true, 15);
+        state.progress(0, 0, .6, true);
+        assertEquals(0, state.fill(0), TOLERANCE);
+        state.step(1.35, true, true, 27);
+        state.progress(0, 0, .6, true);
+        double visible = .6 * Easing.STANDARD.apply(.5);
+        assertEquals(visible, state.fill(0), TOLERANCE);
+        assertEquals(1, state.glowBrightness(), TOLERANCE);
+        assertEquals(0, state.lightShare(0), TOLERANCE);
+        state.step(1.35, false, false, 0);
+        state.progress(0, 0, .7, false);
+        assertEquals(visible, state.fill(0), TOLERANCE);
+        assertEquals(1, state.height(), TOLERANCE);
+        state.step(1.6, false, false, 5);
+        state.progress(0, 0, .7, false);
+        assertEquals(visible, state.fill(0), TOLERANCE);
+        assertTrue(state.height() > 0 && state.height() < 1);
+        state.step(2.05, false, false, 14);
+        assertEquals(0, state.pictureLight(), TOLERANCE);
+    }
+
+    @Test
+    void anIdleMachineShowsTheWholeStillPictureAndAlsoCloses() {
+        ScreenState state = new ScreenState(3);
+        state.step(10, false, true, -1);
+        assertEquals(1, state.width(), TOLERANCE);
+        assertEquals(1, state.height(), TOLERANCE);
+        assertEquals(1, state.pictureLight(), TOLERANCE);
+        for (int i = 0; i < 3; i++) {
+            state.progress(i, i, 0, false);
+            assertEquals(0, state.fill(i), TOLERANCE);
+            assertEquals(0, state.lightShare(i), TOLERANCE);
+        }
+        state.step(10.35, false, false, 7);
+        assertEquals(0, state.height(), TOLERANCE);
+        assertTrue(state.width() > 0);
+        state.step(10.6, false, false, 12);
+        assertEquals(0, state.width(), TOLERANCE);
+    }
+
+    @Test
     void workStartsAtFullBrightnessAndSettlesBackToFullInThreeTenthsOfASecond() {
         ScreenState state = new ScreenState();
         state.step(8, false, true, -1);

@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.client.machine.MachineLook;
 import net.dumbcode.projectnublar.client.machine.MachineRenderer;
 import net.dumbcode.projectnublar.client.machine.ScreenState;
 import net.dumbcode.projectnublar.machine.rule.DoorSwing;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.resources.Identifier;
@@ -24,7 +25,7 @@ import net.minecraft.world.level.Level;
  * glow mask lights the monitor face, the lamps, the rack indicators and the tube liquid, as its
  * idle block model does ({@code models/block/sequencer_idle.json}). The glow pulses over unlit
  * lamps during work and settles to full brightness at idle. A power flip fades the housing, lamps
- * and dye together.
+ * and dye together. The two glass faces carry the readout, run ring and job meters.
  *
  * <p>A dyed Sequencer shows its colour on the texture's blue paint (D539): the framework's tint
  * pass draws the dye mask ({@link #DYE_MASK}) over the model in the colour of {@link
@@ -94,13 +95,22 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
         return SequencerDyeTint.tint(machine.dyeColor(), darkTexture);
     }
 
-    /** Stores the door's angle of this frame in the machine's reusable screen state. */
+    /** Extracts the door angle and the two synced run clocks within the pose view distance. */
     @Override
     protected void addPoseData(
             SequencerBlockEntity machine, BlockEntityRenderState renderState, float partialTick) {
         Level level = machine.getLevel();
         SequencerScreenState screens =
                 (SequencerScreenState) renderState.getGeckolibData(SCREEN_STATE);
+        long gameTime = level == null ? 0 : level.getGameTime();
+        var sequence = machine.clock(SequencerMachine.SEQUENCE_TASK);
+        var synthesis = machine.clock(SequencerMachine.SYNTHESIS_TASK);
+        screens.clocks(sequence, synthesis);
+        screens.sample(
+                machine.progressFraction(SequencerMachine.SEQUENCE_TASK, gameTime, partialTick),
+                sequence.running(),
+                machine.progressFraction(SequencerMachine.SYNTHESIS_TASK, gameTime, partialTick),
+                synthesis.running());
         screens.doorAngle =
                 level == null
                         ? DoorSwing.CLOSED_ANGLE
@@ -108,8 +118,16 @@ public final class SequencerRenderer extends MachineRenderer<SequencerBlockEntit
                                 machine.screenOpen(),
                                 machine.screenFlipGameTime(),
                                 machine.doorAngleAtFlip(),
-                                level.getGameTime(),
+                                gameTime,
                                 partialTick);
+    }
+
+    @Override
+    protected void submitScreenLayer(
+            RenderPassInfo<BlockEntityRenderState> pass,
+            SubmitNodeCollector tasks,
+            ScreenState screens) {
+        ((SequencerScreenState) screens).pictures.submit(pass, tasks, SCREEN_ORDER);
     }
 
     /** Turns the {@code Door} bone about Y at its pivot by the stored angle. */
