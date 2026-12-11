@@ -56,6 +56,7 @@ class EditingConfigTest {
                                 "editing.preview_censor_below",
                                 "editing.horn_list_threshold",
                                 "editing.random_gene_range",
+                                "editing.rabbit_albino_chance",
                                 "editing.risk.failure.per_share_squared",
                                 "editing.risk.failure.per_edit",
                                 "editing.risk.abnormal.per_share_squared",
@@ -92,6 +93,7 @@ class EditingConfigTest {
         assertInt("preview_censor_below", 30, 0, 100);
         assertInt("horn_list_threshold", 75, 0, 100);
         assertDouble("random_gene_range", 15.0, 0.0, 100.0);
+        assertDouble("rabbit_albino_chance", 0.05, 0.0, 1.0);
     }
 
     @Test
@@ -185,7 +187,8 @@ class EditingConfigTest {
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
                 d.hornListThreshold(),
-                d.randomGeneRange());
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance());
     }
 
     private static void assertInt(String key, int expected, int min, int max) {

@@ -3,6 +3,8 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
@@ -1807,11 +1809,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(mate instanceof Dinosaur) {
             if (dinosaur != null) {
                 // The baby gets its own copy: synced data must not be changed in place (P121).
-                DinoData babyData = mother.getDinoData().copy();
+                // The mother's rolled values are hers: the baby rolls its own, as at a hatch
+                // (decision 16).
+                DinoData babyData = mother.getDinoData().withVariation(CloneVariation.EMPTY);
                 // TODO(BUG): nextInt(1, 2) can only ever return 1, so every offspring gets the
                 // same gender value.
                 babyData.setGeneValue(GeneInit.GENDER.get(), random.nextInt(1,2));
-                dinosaur.setDinoData(babyData);
+                dinosaur.setDinoData(
+                        CloneRoll.roll(babyData, dinosaur.getSpeciesData(), level.getRandom()));
                 // Its first server tick applies the species record and fills its need bars.
                 dinosaur.setBaby(true);
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());

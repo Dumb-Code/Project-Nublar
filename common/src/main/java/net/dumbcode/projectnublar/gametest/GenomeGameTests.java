@@ -8,31 +8,25 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
-import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
-import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -41,19 +35,16 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * GameTests of the genes (F1.5 Tasks 6 to 8): an animal gets its stats from its genome in {@link
- * GenomeEffects#apply}, once per change, each gene group reaches the value its reader uses, and the
- * hatch rolls each clone's own values. Each test spawns an animal as an egg hatch does, or hatches
- * it from an incubated egg, gives it a genome and checks it after its first ticks. Each runs in an
- * empty environment of its own ({@code ModGameTestProvider}, a species test). Run a test with
- * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
+ * GameTests of the genes (F1.5 Tasks 6 and 7): an animal gets its stats from its genome in {@link
+ * GenomeEffects#apply}, once per change, and each gene group reaches the value its reader uses.
+ * Each test spawns an animal as an egg hatch does, gives it a genome and checks it after its first
+ * ticks. Each runs in an empty environment of its own ({@code ModGameTestProvider}, a species
+ * test). {@link GenomeHatchGameTests} holds the hatch roll's tests and uses the helpers here. Run a
+ * test with {@code /test run projectnublar:<name>}, where the name is the method name in lower
+ * case:
  *
  * <ul>
  *   <li>{@code athirtypercentspeededitchangesthemovementspeedattribute}
@@ -73,24 +64,20 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *   <li>{@code alargespeciesgainsnojump}
  *   <li>{@code thehighestjumplandswithnofalldamage}
  *   <li>{@code theaggressionintelligencetrustandoxygeneditsreachtheirattributes}
- *   <li>{@code twoeggsofonegenomehatchanimalswithdifferentvalues}
- *   <li>{@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance}
- *   <li>{@code thedebugsticknamestheriskbehaviour}
- *   <li>{@code aneggitemcarriesnorolledvalue}
+ *   <li>{@code apacksizeeditchangesavelociraptorpackcapacity}
  * </ul>
  *
  * {@code areloadrebuildsonce} replaces the species records, so it runs only on the GameTest server
- * ({@link SpeciesRecordSwap}). {@code ahighriskgenomehatchesariskbehaviourattheconfiguredchance}
- * sets one risk number of the server file for its run and puts it back at the end.
+ * ({@link SpeciesRecordSwap}).
  */
 public final class GenomeGameTests {
     /** First walkable layer of the herd arena ({@code HerdGameTests.FLOOR_Y}). */
     private static final int FLOOR_Y = 1;
 
-    private static final BlockPos ANIMAL_POS = new BlockPos(12, FLOOR_Y, 12);
+    static final BlockPos ANIMAL_POS = new BlockPos(12, FLOOR_Y, 12);
 
     /** Ticks for the first server tick and the stat rebuild to run. */
-    private static final int SETTLE_TICKS = 2;
+    static final int SETTLE_TICKS = 2;
 
     /** Ticks after a rebuild in which no second one may run. */
     private static final int WATCH_TICKS = 3;
@@ -136,7 +123,7 @@ public final class GenomeGameTests {
     private static final double DONOR_SHARE = 50D;
 
     /** A need bar's full scale in {@code DinoNeedsUtils.tickHunger} and {@code tickThirst}. */
-    private static final double FULL_BAR = 100D;
+    static final double FULL_BAR = 100D;
 
     /** One hit of burning ({@code DamageSources.onFire}); it passes through armour. */
     private static final float FIRE_HIT = 4F;
@@ -162,12 +149,13 @@ public final class GenomeGameTests {
     /** An adult: growth stage 4. */
     private static final int ADULT_STAGE = 4;
 
-    /** The risky eggs of the risk behaviour test: each must hatch with a risk behaviour. */
-    private static final int RISKY_EGGS = 4;
+    /** The Velociraptors of the pack size test: one more than the pack's room. */
+    private static final int PACK_RAPTORS = 5;
 
-    /** The server file key of the abnormal behaviour chance per s² ({@code EditingConfig}). */
-    private static final String ABNORMAL_PER_SHARE_SQUARED =
-            "editing.risk.abnormal.per_share_squared";
+    /** The pack's room: Velociraptor {@code group_size_max} 6 × the pack size factor 0.7, 4.2. */
+    private static final int PACK_ROOM = 4;
+
+    private static final int PACK_STEP_X = 3;
 
     private GenomeGameTests() {
         throw new AssertionError("No GenomeGameTests instances");
@@ -485,6 +473,58 @@ public final class GenomeGameTests {
     }
 
     /**
+     * Behaviour, the founder's reader: a carnivore starts a pack and reads its pack size gene
+     * (reconciliation G21). Five Velociraptors with a -30 % pack size edit and a +30 % herd size
+     * edit give a pack room for 4 ({@code group_size_max} 6 × 0.7 = 4.2). Each runs the pack's own
+     * join step ({@link JoinGroup}) once, in a row, before any tick, so four end in one pack and
+     * the fifth stays out. The herd size gene would give room for 8, and a reader that ignores the
+     * gene room for 6, so the fifth would join.
+     */
+    public static void aPackSizeEditChangesAVelociraptorPackCapacity(GameTestHelper helper) {
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        List<Dinosaur> raptors = new ArrayList<>();
+        for (int i = 0; i < PACK_RAPTORS; i++) {
+            raptors.add(hatchPackMember(helper, ANIMAL_POS.offset(PACK_STEP_X * (i - 2), 0, 0)));
+        }
+        assertNear(
+                helper,
+                raptors.get(0).geneFactors().factor(GeneInit.PACK_SIZE.get()),
+                1 + HERD_EDIT / FULL_BAR,
+                "the pack size factor");
+
+        ServerLevel level = helper.getLevel();
+        for (Dinosaur raptor : raptors) {
+            new JoinGroup<Dinosaur>().tryStart(level, raptor, level.getGameTime());
+        }
+
+        DinoGroup pack = GroupManager.groupOf(raptors.get(0));
+        helper.assertValueEqual(pack == null ? 0 : pack.size(), PACK_ROOM, "the pack's members");
+        helper.assertTrue(
+                GroupManager.groupOf(raptors.get(PACK_RAPTORS - 1)) == null,
+                "a fifth raptor joined a pack whose room is " + PACK_ROOM);
+        helper.succeed();
+    }
+
+    /**
+     * Spawns a Velociraptor of the pack size test as {@link #hatchHerdMember} spawns a herd member,
+     * with a -30 % pack size edit, a +30 % herd size edit and no roll.
+     */
+    private static Dinosaur hatchPackMember(GameTestHelper helper, BlockPos pos) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur dinosaur = helper.spawn(type, pos);
+        DinoData genome = new DinoData();
+        genome.setBaseDino(type);
+        genome.setBasePercentage(FULL_BAR);
+        genome.setGeneValue(GeneInit.GENDER.get(), 1D);
+        genome.setGeneValue(GeneInit.PACK_SIZE.get(), HERD_EDIT);
+        genome.setGeneValue(GeneInit.HERD_SIZE.get(), -HERD_EDIT);
+        dinosaur.setDinoData(genome);
+        float energy = (float) dinosaur.getSpeciesData().stats().energy();
+        dinosaur.setStartingNeeds((float) FULL_BAR, (float) FULL_BAR, energy);
+        return dinosaur;
+    }
+
+    /**
      * Survival: a +50 % heat resistance edit halves the damage of burning, which passes through
      * armour, so the health falls by half the hit.
      */
@@ -717,171 +757,11 @@ public final class GenomeGameTests {
     }
 
     /**
-     * The hatch roll (Task 8): two incubated eggs of one genome, a +30 % speed edit, hatch two
-     * Velociraptors with different rolled values. Each one's movement speed is the base speed × 1.3
-     * × its own rolled speed factor, so the two run at different speeds.
-     */
-    public static void twoEggsOfOneGenomeHatchAnimalsWithDifferentValues(GameTestHelper helper) {
-        DinoData genome = raptorGenome();
-        editSpeed(genome);
-        List<Dinosaur> twins = hatchFromEggs(helper, genome, 2);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        SETTLE_TICKS,
-                        () -> {
-                            CloneVariation first = twins.get(0).getDinoData().variation();
-                            CloneVariation second = twins.get(1).getDinoData().variation();
-                            helper.assertTrue(
-                                    !first.isEmpty() && !second.isEmpty(),
-                                    "an animal hatched with no rolled values");
-                            helper.assertTrue(
-                                    !first.equals(second),
-                                    "two eggs of one genome hatched the same values");
-                            checkRolledSpeed(helper, twins.get(0));
-                            checkRolledSpeed(helper, twins.get(1));
-                            helper.assertTrue(
-                                    speedOf(twins.get(0)) != speedOf(twins.get(1)),
-                                    "the two animals run at the same speed");
-                        })
-                .thenSucceed();
-    }
-
-    /**
-     * The risk behaviour (Task 8): with the abnormal behaviour chance set to 100 % per s² in the
-     * server file for this test, an egg with a donor at the most share (s = 1) always hatches one
-     * of the four risk behaviours, and an egg with no donor and no edit (a chance of 0) never does.
-     * The hatch reads the loaded file, not the defaults (10 %).
-     */
-    public static void aHighRiskGenomeHatchesARiskBehaviourAtTheConfiguredChance(
-            GameTestHelper helper) {
-        helper.assertTrue(NublarConfig.SERVER_SPEC.isLoaded(), "the server file is not loaded");
-        ModConfigSpec.DoubleValue perShareSquared =
-                NublarConfig.SERVER_SPEC.getValues().get(ABNORMAL_PER_SHARE_SQUARED);
-        double before = perShareSquared.getAsDouble();
-        helper.runBeforeTestEnd(() -> perShareSquared.set(before));
-        perShareSquared.set(FULL_BAR);
-
-        DinoData risky = raptorGenome();
-        addDonor(risky, EntityTypes.SHEEP);
-        List<Dinosaur> riskyAnimals = hatchFromEggs(helper, risky, RISKY_EGGS);
-        Dinosaur plain = hatchFromEggs(helper, raptorGenome(), 1).get(0);
-        for (Dinosaur animal : riskyAnimals) {
-            helper.assertTrue(
-                    animal.riskBehaviour() != RiskBehaviour.NONE,
-                    "a genome with a risk behaviour chance of 1 hatched none");
-        }
-        helper.assertTrue(
-                plain.riskBehaviour() == RiskBehaviour.NONE,
-                "a genome with a chance of 0 hatched " + plain.riskBehaviour());
-        helper.succeed();
-    }
-
-    /** The Debug Stick's info dump names the risk behaviour that an animal hatched with. */
-    public static void theDebugStickNamesTheRiskBehaviour(GameTestHelper helper) {
-        Dinosaur loner = hatch(helper, EntityInit.VELOCIRAPTOR.get(), genome -> {});
-        CloneVariation rolled =
-                new CloneVariation(
-                        Map.of(),
-                        1,
-                        Morph.NONE,
-                        Optional.of(Gender.FEMALE),
-                        RiskBehaviour.LONER,
-                        Map.of());
-        loner.setDinoData(loner.getDinoData().withVariation(rolled));
-        Dinosaur calm = hatch(helper, EntityInit.VELOCIRAPTOR.get(), genome -> {});
-        helper.assertValueEqual(
-                DebugStick.riskBehaviourLine(loner), "Risk behaviour: loner", "the loner's line");
-        helper.assertValueEqual(
-                DebugStick.riskBehaviourLine(calm), "Risk behaviour: none", "a calm animal's line");
-        helper.succeed();
-    }
-
-    /**
-     * An egg carries no rolled value: the incubated egg's genome has none before its hatch and
-     * after it, and only the hatched animal has its values.
-     */
-    public static void anEggItemCarriesNoRolledValue(GameTestHelper helper) {
-        DinoData genome = raptorGenome();
-        editSpeed(genome);
-        ItemStack eggs = eggsOf(genome, 2);
-        DinoData before = eggs.get(DataComponentInit.DINO_DATA.get());
-        helper.assertTrue(
-                before != null && before.variation().isEmpty(), "the egg holds rolled values");
-
-        Dinosaur hatched = useEgg(helper, eggs);
-
-        DinoData after = eggs.get(DataComponentInit.DINO_DATA.get());
-        helper.assertValueEqual(eggs.getCount(), 1, "the eggs left");
-        helper.assertValueEqual(after, before, "the egg's genome after a hatch");
-        helper.assertTrue(
-                !hatched.getDinoData().variation().isEmpty(),
-                "the hatched animal has no rolled values");
-        helper.assertTrue(
-                hatched.getDinoData().isGenderRolled(), "the hatched animal has no rolled gender");
-        helper.succeed();
-    }
-
-    /** A Velociraptor genome at 100 %, as the Sequencer makes it. */
-    private static DinoData raptorGenome() {
-        DinoData genome = new DinoData();
-        genome.setBaseDino(EntityInit.VELOCIRAPTOR.get());
-        genome.setBasePercentage(FULL_BAR);
-        return genome;
-    }
-
-    /** A stack of incubated eggs of one genome. */
-    private static ItemStack eggsOf(DinoData genome, int count) {
-        ItemStack eggs = new ItemStack(ItemInit.INCUBATED_EGG.get(), count);
-        genome.saveTo(eggs);
-        return eggs;
-    }
-
-    /** Hatches each egg of a stack of {@code count} eggs of one genome, as a player does. */
-    private static List<Dinosaur> hatchFromEggs(GameTestHelper helper, DinoData genome, int count) {
-        ItemStack eggs = eggsOf(genome, count);
-        List<Dinosaur> hatched = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            hatched.add(useEgg(helper, eggs));
-        }
-        return hatched;
-    }
-
-    /**
-     * Uses one egg of a stack on the floor below {@link #ANIMAL_POS}, as a player does, and returns
-     * the animal that hatched ({@code IncubatedEggItem.useOn}).
-     */
-    private static Dinosaur useEgg(GameTestHelper helper, ItemStack eggs) {
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Set<Dinosaur> before = Set.copyOf(helper.getEntities(type));
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.MAIN_HAND, eggs);
-        helper.useBlock(ANIMAL_POS.below(), player);
-        List<Dinosaur> hatched = new ArrayList<>(helper.getEntities(type));
-        hatched.removeAll(before);
-        helper.assertValueEqual(hatched.size(), 1, "the animals that one egg hatched");
-        return hatched.get(0);
-    }
-
-    /** The movement speed of a +30 % speed edit and the animal's own rolled speed factor. */
-    private static void checkRolledSpeed(GameTestHelper helper, Dinosaur animal) {
-        double rolled = animal.getDinoData().variation().statFactors().get(GeneInit.SPEED.get());
-        assertNear(
-                helper,
-                speedOf(animal),
-                Dinosaur.BASE_MOVEMENT_SPEED * 1.3 * rolled,
-                "the rolled movement speed");
-    }
-
-    private static double speedOf(Dinosaur animal) {
-        return animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
-    }
-
-    /**
      * Spawns an adult the way {@code IncubatedEggItem} hatches one: a genome of its own species at
      * 100 % with the given edits, set after the spawn. Its first server tick fixes its size mode
      * and rebuilds its stats.
      */
-    private static Dinosaur hatch(
+    static Dinosaur hatch(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, Consumer<DinoData> edits) {
         Dinosaur dinosaur = helper.spawn(type, ANIMAL_POS);
         DinoData genome = new DinoData();
@@ -913,6 +793,7 @@ public final class GenomeGameTests {
                         Morph.NONE,
                         Optional.empty(),
                         RiskBehaviour.NONE,
+                        Map.of(),
                         Map.of());
         dinosaur.setDinoData(genome.withVariation(roll));
         float energy = (float) dinosaur.getSpeciesData().stats().energy();
@@ -926,12 +807,12 @@ public final class GenomeGameTests {
     }
 
     /** The +30 % speed edit. */
-    private static void editSpeed(DinoData genome) {
+    static void editSpeed(DinoData genome) {
         genome.setGeneValue(GeneInit.SPEED.get(), SPEED_EDIT);
     }
 
     /** Makes a donor's share {@link #DONOR_SHARE} and the base species' share the rest. */
-    private static void addDonor(DinoData genome, EntityType<?> donor) {
+    static void addDonor(DinoData genome, EntityType<?> donor) {
         genome.setBasePercentage(FULL_BAR - DONOR_SHARE);
         genome.addEntity(new DinoData.EntityInfo(donor, null), DONOR_SHARE);
     }
@@ -999,8 +880,7 @@ public final class GenomeGameTests {
                 "the scale attribute");
     }
 
-    private static void assertNear(
-            GameTestHelper helper, double actual, double expected, String what) {
+    static void assertNear(GameTestHelper helper, double actual, double expected, String what) {
         assertWithin(helper, actual, expected, TOLERANCE, what);
     }
 

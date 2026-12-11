@@ -101,6 +101,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `editing.preview_censor_below` | `30` | int, 0..100 (base DNA % below which the preview is black) | 11.6 | F1.5 |
 | `editing.horn_list_threshold` | `75` | int, 0..100 (Triceratops DNA % for the horn lists) | 11.6 | F1.5 |
 | `editing.random_gene_range` | `15.0` | double, 0.0..100.0 (± % of a random-gene donor; tuned in playtest) | 11.6 | F1.5 |
+| `editing.rabbit_albino_chance` | `0.05` | double, 0.0..1.0 (albino chance of rabbit DNA at a full donor share; tuned in playtest) | 11.6 | F1.5 |
 | `editing.risk.failure.per_share_squared` | `25.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |
 | `editing.risk.failure.per_edit` | `2.0` | double, 0.0..100.0 (% points per edit; tuned in playtest) | 11.6 | F1.5 |
 | `editing.risk.abnormal.per_share_squared` | `10.0` | double, 0.0..100.0 (% points × s²; tuned in playtest) | 11.6 | F1.5 |

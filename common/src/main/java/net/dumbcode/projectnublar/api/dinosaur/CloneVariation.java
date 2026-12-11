@@ -20,6 +20,9 @@ import net.dumbcode.projectnublar.api.gene.Genes;
  * @param gender the rolled gender; empty before the hatch
  * @param riskBehaviour the odd behaviour of a risky genome, or {@link RiskBehaviour#NONE}
  * @param randomGenePercents the percent that a random-gene donor gave each number gene (D578)
+ * @param layerColours the natural colour that the palette roll gave each layer that the player did
+ *     not colour, by its variant and name (D811); the player's colours lie over them, and they use
+ *     no edit slot
  */
 public record CloneVariation(
         Map<Genes.Gene, Double> statFactors,
@@ -27,11 +30,18 @@ public record CloneVariation(
         Morph morph,
         Optional<Gender> gender,
         RiskBehaviour riskBehaviour,
-        Map<Genes.Gene, Double> randomGenePercents) {
+        Map<Genes.Gene, Double> randomGenePercents,
+        Map<VariantLayer, LayerColour> layerColours) {
     /** Nothing rolled: the value of an egg's genome, and of an animal saved before F1.5. */
     public static final CloneVariation EMPTY =
             new CloneVariation(
-                    Map.of(), 1, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of());
+                    Map.of(),
+                    1,
+                    Morph.NONE,
+                    Optional.empty(),
+                    RiskBehaviour.NONE,
+                    Map.of(),
+                    Map.of());
 
     /**
      * Gene name to value. A name passes through {@link IdRedirects#gene}, then resolves through
@@ -43,7 +53,8 @@ public record CloneVariation(
 
     /**
      * The saved form; every key is optional and a missing key reads as the value of {@link #EMPTY}.
-     * An unknown morph, gender or risk behaviour name reads as its default.
+     * An unknown morph, gender or risk behaviour name reads as its default. More than {@link
+     * DinoData#MAX_LAYER_COLOURS} layer colours, or a layer twice, fails the decode.
      */
     public static final Codec<CloneVariation> CODEC =
             RecordCodecBuilder.create(instance ->
@@ -66,12 +77,17 @@ public record CloneVariation(
                                             .forGetter(CloneVariation::riskBehaviour),
                                     GENE_VALUES
                                             .optionalFieldOf("randomGenePercents", Map.of())
-                                            .forGetter(CloneVariation::randomGenePercents))
+                                            .forGetter(CloneVariation::randomGenePercents),
+                                    LayerColours.CODEC
+                                            .optionalFieldOf("layerColours", Map.of())
+                                            .forGetter(CloneVariation::layerColours))
                             .apply(instance, CloneVariation::new));
 
     /**
-     * Checks the components and copies the maps.
+     * Checks the components and copies the maps, leaving out unset layer colours.
      *
+     * @throws IllegalArgumentException if there are more than {@link DinoData#MAX_LAYER_COLOURS}
+     *     layer colours
      * @throws NullPointerException if a component, a map key or a map value is null
      */
     public CloneVariation {
@@ -80,6 +96,7 @@ public record CloneVariation(
         Objects.requireNonNull(gender, "gender");
         Objects.requireNonNull(riskBehaviour, "riskBehaviour");
         randomGenePercents = Map.copyOf(randomGenePercents);
+        layerColours = LayerColours.checked(layerColours);
     }
 
     /** Returns true when nothing was rolled: the genome has not hatched. */

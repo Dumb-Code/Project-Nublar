@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.gene.DonorEffects;
@@ -33,23 +35,19 @@ import net.minecraft.world.entity.EntityTypes;
  *       value of the rolled gender (decision 24);
  *   <li>the gender, by {@link EditRules#genderOutcome};
  *   <li>the morph: albino or melanistic at {@code editing.morph_chance}, and rabbit DNA adds an
- *       albino chance (D579);
+ *       albino chance of up to {@code editing.rabbit_albino_chance} (D579);
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
- *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578).
+ *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578);
+ *   <li>a natural colour for each layer that the player did not colour, from the species' palettes
+ *       (an offset layer follows its source); a morph replaces that palette roll. The colours sit
+ *       in the variation, apart from the player's, so they use no edit slot.
  * </ul>
  *
- * <p>It also colours each layer that the player did not colour from the species' palettes (an
- * offset layer follows its source); a morph replaces that palette roll. The colour buttons of the
- * Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every method returns a new value and
- * changes none of its arguments. Pure but for the random: the numbers come from the arguments.
+ * <p>The colour buttons of the Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every
+ * method returns a new value and changes none of its arguments. Pure but for the random: the
+ * numbers come from the arguments.
  */
 public final class CloneRoll {
-    /**
-     * The albino chance that rabbit DNA adds at the most share that one donor can have (D579):
-     * 0.05, times min(1, share ÷ {@code editing.donor_max_share}). Tuned in playtest.
-     */
-    private static final double RABBIT_ALBINO_CHANCE = 0.05;
-
     private static final double PERCENT = 100.0;
 
     private static final double NO_CHANGE = 1.0;
@@ -96,7 +94,7 @@ public final class CloneRoll {
      *
      * @param genome the egg's genome; it does not change
      * @param species the hatching animal's species record: its gender size weights and palettes
-     * @param gates the variation percent, the morph chance, the gender rule, the donor share and
+     * @param gates the variation percent, the morph chances, the gender rule, the donor share and
      *     the random-gene range
      * @param coefficients the risk numbers, for the abnormal behaviour chance
      * @param random the random source
@@ -134,20 +132,24 @@ public final class CloneRoll {
         double sizeFactor =
                 rollFactor(gates.variationPercent(), random) * genderSizeWeight(species, gender);
         Morph morph = rollMorph(genome, gates, random);
-        CloneVariation variation =
+        Map<Genes.Gene, Double> statFactors = rollStatFactors(gates.variationPercent(), random);
+        RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, coefficients, random);
+        Map<Genes.Gene, Double> randomGenes =
+                rollRandomGenes(genome, gates, randomGeneDonor, random);
+        // A morph replaces the palette roll.
+        Map<VariantLayer, LayerColour> colours =
+                morph == Morph.NONE
+                        ? naturalColours(species.look().palettes(), genome.layerColours(), random)
+                        : Map.of();
+        return genome.withVariation(
                 new CloneVariation(
-                        rollStatFactors(gates.variationPercent(), random),
+                        statFactors,
                         sizeFactor,
                         morph,
                         Optional.of(gender),
-                        rollRiskBehaviour(genome, coefficients, random),
-                        rollRandomGenes(genome, gates, randomGeneDonor, random));
-        DinoData hatched = genome.withVariation(variation);
-        if (morph != Morph.NONE) {
-            return hatched;
-        }
-        return hatched.withLayerColours(
-                naturalColours(species.look().palettes(), genome.layerColours(), random));
+                        riskBehaviour,
+                        randomGenes,
+                        colours));
     }
 
     /**
@@ -233,12 +235,14 @@ public final class CloneRoll {
     }
 
     /**
-     * The morph. Rabbit DNA's albino chance comes first, then {@code editing.morph_chance} of
-     * albino or melanistic, half each.
+     * The morph. Rabbit DNA's albino chance comes first: {@code editing.rabbit_albino_chance} ×
+     * min(1, share ÷ {@code editing.donor_max_share}). Then {@code editing.morph_chance} of albino
+     * or melanistic, half each.
      */
     private static Morph rollMorph(DinoData genome, EditGates gates, RandomSource random) {
         double rabbit =
-                RABBIT_ALBINO_CHANCE * shareFactor(donorShare(genome, EntityTypes.RABBIT), gates);
+                gates.rabbitAlbinoChance()
+                        * shareFactor(donorShare(genome, EntityTypes.RABBIT), gates);
         double roll = random.nextDouble();
         if (roll < rabbit) {
             return Morph.ALBINO;
@@ -277,9 +281,10 @@ public final class CloneRoll {
     }
 
     /**
-     * The percent of each number gene that the random-gene donors give: for each such donor, a
-     * value from −range to +range, with range = {@code editing.random_gene_range} × min(1, share ÷
-     * the most share). Empty for a genome with no such donor.
+     * The percent of each number gene that the random-gene donors give: for each such donor animal,
+     * one value from −range to +range, with range = {@code editing.random_gene_range} × min(1,
+     * share ÷ the most share). The share is that of all the animal's entries, so one animal never
+     * gives more than the range (D578). Empty for a genome with no such donor.
      */
     private static Map<Genes.Gene, Double> rollRandomGenes(
             DinoData genome,
@@ -287,13 +292,11 @@ public final class CloneRoll {
             Predicate<EntityType<?>> randomGeneDonor,
             RandomSource random) {
         Map<Genes.Gene, Double> percents = new HashMap<>();
-        for (Map.Entry<DinoData.EntityInfo, Double> donor :
-                genome.getEntityPercentages().entrySet()) {
-            EntityType<?> type = donor.getKey().type();
-            if (!isDonor(genome, type) || !randomGeneDonor.test(type)) {
+        for (EntityType<?> type : donorTypes(genome)) {
+            if (!randomGeneDonor.test(type)) {
                 continue;
             }
-            double range = gates.randomGeneRange() * shareFactor(donor.getValue(), gates);
+            double range = gates.randomGeneRange() * shareFactor(donorShare(genome, type), gates);
             for (Genes.Gene gene : GeneInit.getList()) {
                 if (gene.kind() == GeneKind.NUMBER) {
                     percents.merge(gene, range * (2 * random.nextDouble() - 1), Double::sum);
@@ -301,6 +304,17 @@ public final class CloneRoll {
             }
         }
         return percents;
+    }
+
+    /** The donor animals of a genome, each once, however many entries it has. */
+    private static Set<EntityType<?>> donorTypes(DinoData genome) {
+        Set<EntityType<?>> types = new LinkedHashSet<>();
+        for (DinoData.EntityInfo donor : genome.getEntityPercentages().keySet()) {
+            if (isDonor(genome, donor.type())) {
+                types.add(donor.type());
+            }
+        }
+        return types;
     }
 
     /** The share of all entries of one donor animal, in percent. */
@@ -330,9 +344,10 @@ public final class CloneRoll {
     }
 
     /**
-     * The colours after the palette roll: {@code kept} (the player's colours), and a rolled colour
-     * for each other layer that has palettes, then for each offset layer whose source has a colour.
-     * It adds no colour past {@link DinoData#MAX_LAYER_COLOURS}.
+     * The palette roll: a colour for each layer that has palettes and is not in {@code kept} (the
+     * player's colours), then for each offset layer not in {@code kept} whose source has a colour,
+     * the player's or a rolled one. It returns the rolled colours only, and none past {@link
+     * DinoData#MAX_LAYER_COLOURS} with {@code kept}.
      */
     private static Map<VariantLayer, LayerColour> naturalColours(
             List<Palette.Layer> layers, Map<VariantLayer, LayerColour> kept, RandomSource random) {
@@ -354,6 +369,7 @@ public final class CloneRoll {
                 colours.put(layer.key(), offset.apply(source));
             }
         }
+        colours.keySet().removeAll(kept.keySet());
         return colours;
     }
 

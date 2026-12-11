@@ -64,7 +64,8 @@ public final class EditingConfig {
                 rolls.sliderRangeAtFull.getAsInt(),
                 rolls.previewCensorBelow.getAsInt(),
                 rolls.hornListThreshold.getAsInt(),
-                rolls.randomGeneRange.getAsDouble());
+                rolls.randomGeneRange.getAsDouble(),
+                rolls.rabbitAlbinoChance.getAsDouble());
     }
 
     /**
@@ -263,6 +264,7 @@ public final class EditingConfig {
         private final ModConfigSpec.IntValue previewCensorBelow;
         private final ModConfigSpec.IntValue hornListThreshold;
         private final ModConfigSpec.DoubleValue randomGeneRange;
+        private final ModConfigSpec.DoubleValue rabbitAlbinoChance;
 
         private RollKeys(ModConfigSpec.Builder builder, EditGates gates) {
             variationPercent =
@@ -311,6 +313,13 @@ public final class EditingConfig {
                                     "or more. Tuned in playtest.")
                             .defineInRange(
                                     "random_gene_range", gates.randomGeneRange(), 0.0, 100.0);
+            rabbitAlbinoChance =
+                    defineChance(
+                            builder,
+                            "rabbit_albino_chance",
+                            gates.rabbitAlbinoChance(),
+                            "The albino chance, 0 to 1, that rabbit DNA adds at hatch at a share of",
+                            "donor_max_share or more; less at a lower share. Tuned in playtest.");
         }
     }
 

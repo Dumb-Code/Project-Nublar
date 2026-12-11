@@ -115,7 +115,8 @@ class DinoDataCodecTest {
     /** What a hatch could roll, with the given gender. */
     private static CloneVariation rolled(Gender gender) {
         return new CloneVariation(Map.of(SPEED, 1.05), 0.97, Morph.ALBINO, Optional.of(gender),
-                RiskBehaviour.LONER, Map.of(AGGRESSION, -7.5));
+                RiskBehaviour.LONER, Map.of(AGGRESSION, -7.5),
+                Map.of(VariantLayer.ownSet("belly"), LayerColour.of(0x8A6F4D)));
     }
 
     /**
@@ -425,6 +426,31 @@ class DinoDataCodecTest {
         assertEquals(red, data.copy().colourOf("stripes"), "a copy");
         assertEquals(green, data.withLayerColours(Map.of(VariantLayer.ownSet("stripes"), green))
                 .colourOf("stripes"), "new colours");
+    }
+
+    /**
+     * The hatch's rolled colours sit in the variation: the renderer's read lays the player's
+     * colour over a rolled one, and the rolled colours use no edit slot.
+     */
+    @Test
+    void thePlayersColourLiesOverTheRolledColour() {
+        LayerColour rolledStripes = LayerColour.of(0xFF0000);
+        LayerColour rolledBelly = LayerColour.of(0x00FF00);
+        LayerColour picked = LayerColour.of(0x0000FF);
+        VariantLayer stripes = VariantLayer.ownSet("stripes");
+        CloneVariation rolled = new CloneVariation(Map.of(), 1, Morph.NONE, Optional.empty(),
+                RiskBehaviour.NONE, Map.of(),
+                Map.of(stripes, rolledStripes, VariantLayer.ownSet("belly"), rolledBelly));
+        DinoData hatched = full().withVariation(rolled);
+        assertEquals(rolledStripes, hatched.colourOf("stripes"), "a rolled colour");
+        assertEquals(full().editCount(), hatched.editCount(), "the rolled colours use no slot");
+
+        DinoData coloured = hatched.withLayerColours(Map.of(stripes, picked));
+        assertEquals(picked, coloured.colourOf("stripes"), "the player's colour lies over it");
+        assertEquals(rolledBelly, coloured.colourOf("belly"), "a layer the player did not colour");
+        assertEquals(picked, parse(encode(coloured)).colourOf("stripes"), "after a load");
+        assertEquals(rolledBelly, parse(encode(coloured)).colourOf("belly"), "after a load");
+        assertEquals(full().editCount() + 1, coloured.editCount(), "the player's colours use one");
     }
 
     /**

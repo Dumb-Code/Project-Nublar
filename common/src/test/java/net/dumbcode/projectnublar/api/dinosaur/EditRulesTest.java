@@ -225,6 +225,7 @@ class EditRulesTest {
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
                 d.hornListThreshold(),
-                d.randomGeneRange());
+                d.randomGeneRange(),
+                d.rabbitAlbinoChance());
     }
 }

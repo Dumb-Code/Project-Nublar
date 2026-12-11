@@ -38,7 +38,8 @@ class CloneVariationTest {
                 Morph.ALBINO,
                 Optional.of(Gender.FEMALE),
                 RiskBehaviour.LONER,
-                Map.of(AGGRESSION, -7.5));
+                Map.of(AGGRESSION, -7.5),
+                Map.of(VariantLayer.ownSet("body"), LayerColour.of(0x6B8E23)));
     }
 
     private static CompoundTag encode(CloneVariation variation) {
@@ -56,6 +57,7 @@ class CloneVariationTest {
         assertEquals(Optional.empty(), empty.gender());
         assertEquals(RiskBehaviour.NONE, empty.riskBehaviour());
         assertTrue(empty.randomGenePercents().isEmpty());
+        assertTrue(empty.layerColours().isEmpty());
         assertFalse(rolled().isEmpty());
         assertTrue(encode(empty).isEmpty(), "the empty value writes no key");
     }
@@ -67,6 +69,7 @@ class CloneVariationTest {
         assertEquals("albino", tag.getStringOr("morph", ""));
         assertEquals("female", tag.getStringOr("gender", ""));
         assertEquals("loner", tag.getStringOr("riskBehaviour", ""));
+        assertEquals(1, tag.getListOrEmpty("layerColours").size(), "the rolled colours");
     }
 
     /**
@@ -95,7 +98,13 @@ class CloneVariationTest {
         Map<Genes.Gene, Double> factors = new HashMap<>(Map.of(SPEED, 1.02));
         CloneVariation variation =
                 new CloneVariation(
-                        factors, 1.0, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of());
+                        factors,
+                        1.0,
+                        Morph.NONE,
+                        Optional.empty(),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of());
         factors.put(AGGRESSION, 1.08);
         assertEquals(Map.of(SPEED, 1.02), variation.statFactors());
     }

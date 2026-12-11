@@ -664,13 +664,19 @@ public final class GameTestInit {
                         ::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
         // The hatch roll (F1.5 Task 8).
         TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
-                () -> GenomeGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
+                () -> GenomeHatchGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
         TEST_FUNCTIONS.register("ahighriskgenomehatchesariskbehaviourattheconfiguredchance",
-                () -> GenomeGameTests::aHighRiskGenomeHatchesARiskBehaviourAtTheConfiguredChance);
+                () -> GenomeHatchGameTests
+                        ::aHighRiskGenomeHatchesARiskBehaviourAtTheConfiguredChance);
         TEST_FUNCTIONS.register("thedebugsticknamestheriskbehaviour",
-                () -> GenomeGameTests::theDebugStickNamesTheRiskBehaviour);
+                () -> GenomeHatchGameTests::theDebugStickNamesTheRiskBehaviour);
         TEST_FUNCTIONS.register("aneggitemcarriesnorolledvalue",
-                () -> GenomeGameTests::anEggItemCarriesNoRolledValue);
+                () -> GenomeHatchGameTests::anEggItemCarriesNoRolledValue);
+        // Task 8, fix round 1: a carnivore's pack size reader, and a bred young's own roll.
+        TEST_FUNCTIONS.register("apacksizeeditchangesavelociraptorpackcapacity",
+                () -> GenomeGameTests::aPackSizeEditChangesAVelociraptorPackCapacity);
+        TEST_FUNCTIONS.register("abredyoungrollsitsownvalues",
+                () -> GenomeHatchGameTests::aBredYoungRollsItsOwnValues);
     }
 
     private GameTestInit() {

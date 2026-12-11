@@ -1,3 +1,4 @@
+common/src/generated/resources/data/projectnublar/test_environment/abredyoungrollsitsownvalues.json
 common/src/generated/resources/data/projectnublar/test_environment/adrivetimeofonehourreachestheclient.json
 common/src/generated/resources/data/projectnublar/test_environment/afertilityeditchangesthefertilityattribute.json
 common/src/generated/resources/data/projectnublar/test_environment/afullbufferneverstopsafedmachine.json
@@ -13,6 +14,7 @@ common/src/generated/resources/data/projectnublar/test_environment/anemptygeneta
 common/src/generated/resources/data/projectnublar/test_environment/anenergyeditchangesthestaminamaximum.json
 common/src/generated/resources/data/projectnublar/test_environment/animmunityeditshortenspoison.json
 common/src/generated/resources/data/projectnublar/test_environment/anuneditedanimalkeepstodaysstatsandsize.json
+common/src/generated/resources/data/projectnublar/test_environment/apacksizeeditchangesavelociraptorpackcapacity.json
 common/src/generated/resources/data/projectnublar/test_environment/areloadrebuildsonce.json
 common/src/generated/resources/data/projectnublar/test_environment/areloadwakesanidlemachineonce.json
 common/src/generated/resources/data/projectnublar/test_environment/asecondrebuildwithanunchangedstampwritesnothing.json
@@ -72,6 +74,7 @@ common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachine
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoenergy.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnofluid.json
 common/src/generated/resources/data/projectnublar/test_instance/abaseonlymachinetakesnoitems.json
+common/src/generated/resources/data/projectnublar/test_instance/abredyoungrollsitsownvalues.json
 common/src/generated/resources/data/projectnublar/test_instance/abrokengeneratordropsitsfuel.json
 common/src/generated/resources/data/projectnublar/test_instance/abrokenmemberleavesitsnetwork.json
 common/src/generated/resources/data/projectnublar/test_instance/abrokensequencerdropseveryitemanditsparts.json
@@ -182,6 +185,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anuneditedanimal
 common/src/generated/resources/data/projectnublar/test_instance/anunmodifiableslotconsumesbothpouchclicks.json
 common/src/generated/resources/data/projectnublar/test_instance/anyfurnacefuelburnsandotheritemsdonot.json
 common/src/generated/resources/data/projectnublar/test_instance/anyrealfillstartsthefivesecondsagain.json
+common/src/generated/resources/data/projectnublar/test_instance/apacksizeeditchangesavelociraptorpackcapacity.json
 common/src/generated/resources/data/projectnublar/test_instance/apartcelloutsidethefootprintisafullcube.json
 common/src/generated/resources/data/projectnublar/test_instance/apartcellwithnomasterpicksnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/apartwithnomasteroffersnothing.json
@@ -410,6 +414,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/FenceGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/FossilGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/GameTestInit.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/GenomeGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/GenomeHatchGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/HerdGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/LeftoverDinosaurCleanup.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/MachineGameTests.java

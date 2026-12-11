@@ -4,11 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -252,7 +249,8 @@ public class DinoData {
     /**
      * Returns the colour of each layer that the player coloured, under its variant and layer name
      * (D811): two variants' layers with the same name keep their own colours. An immutable map of
-     * at most {@link #MAX_LAYER_COLOURS}; a layer with no entry is unset.
+     * at most {@link #MAX_LAYER_COLOURS}; a layer with no entry is unset. The hatch's rolled
+     * colours are apart, in {@link CloneVariation#layerColours()}.
      */
     public Map<VariantLayer, LayerColour> layerColours() {
         return editFields.layerColours();
@@ -271,11 +269,13 @@ public class DinoData {
     /**
      * Returns the colour that today's renderer draws on a layer: the colour of that layer of the
      * Phenotype's Variant pick, else of the animal's own set ({@link Phenotype#modelVariant()}).
-     * Until F2.2 draws mixed looks, an animal draws that variant's whole set. The renderer calls it
-     * each frame: one lookup in a map made when the colours or the look change, no allocation.
+     * Until F2.2 draws mixed looks, an animal draws that variant's whole set. The player's colour
+     * lies over the hatch's rolled colour. The renderer calls it each frame: one lookup in a map
+     * made when the colours, the rolled values or the look change, no allocation.
      *
      * @param layer the layer name; {@code base} for the base pass
-     * @return its colour; {@link LayerColour#UNSET} when the player did not colour it
+     * @return its colour; {@link LayerColour#UNSET} when neither the player nor the hatch coloured
+     *     it
      */
     public LayerColour colourOf(String layer) {
         return modelColours.getOrDefault(layer, LayerColour.UNSET);
@@ -319,19 +319,30 @@ public class DinoData {
         rolledGender = fields.variation().gender().orElse(null);
     }
 
-    /** The colours of the model variant's layers, by layer name: what {@link #colourOf} reads. */
+    /**
+     * The colours of the model variant's layers, by layer name: what {@link #colourOf} reads. The
+     * player's colours lie over the hatch's rolled ones.
+     */
     private static Map<String, LayerColour> modelColoursOf(EditFields fields) {
-        if (fields.layerColours().isEmpty()) {
+        Map<VariantLayer, LayerColour> rolled = fields.variation().layerColours();
+        if (fields.layerColours().isEmpty() && rolled.isEmpty()) {
             return Map.of();
         }
         String variant = fields.look().phenotype().modelVariant();
         Map<String, LayerColour> colours = new HashMap<>();
-        for (Map.Entry<VariantLayer, LayerColour> entry : fields.layerColours().entrySet()) {
+        putVariantColours(colours, rolled, variant);
+        putVariantColours(colours, fields.layerColours(), variant);
+        return Map.copyOf(colours);
+    }
+
+    /** Puts the colours of one variant's layers into {@code colours}, by layer name. */
+    private static void putVariantColours(Map<String, LayerColour> colours,
+                                          Map<VariantLayer, LayerColour> layers, String variant) {
+        for (Map.Entry<VariantLayer, LayerColour> entry : layers.entrySet()) {
             if (entry.getKey().variant().equals(variant)) {
                 colours.put(entry.getKey().layer(), entry.getValue());
             }
         }
-        return Map.copyOf(colours);
     }
 
     /** Returns the gender that the player picked; {@link GenderChoice#RANDOM} when none. */
@@ -437,10 +448,10 @@ public class DinoData {
 
     /**
      * Returns the edit slots that the genome uses (D576): one for each number gene with an edit
-     * that is not 0; one for the colour gene when any layer is coloured (all layers together); one
-     * for a sure Male or Female pick (a pick that is not sure, and Random, use none); one for the
-     * horn set; one for the horn colour; one for each special gene. The Phenotype gene and a named
-     * variant use none (D811, D800).
+     * that is not 0; one for the colour gene when the player coloured any layer (all layers
+     * together; the hatch's rolled colours use none); one for a sure Male or Female pick (a pick
+     * that is not sure, and Random, use none); one for the horn set; one for the horn colour; one
+     * for each special gene. The Phenotype gene and a named variant use none (D811, D800).
      */
     public int editCount() {
         int edits = 0;
@@ -746,34 +757,13 @@ public class DinoData {
         static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false,
                 LookChoices.NONE, CloneVariation.EMPTY, Optional.empty());
 
-        /** The saved order of the colour entries, so a save does not depend on the map's order. */
-        private static final Comparator<Map.Entry<VariantLayer, LayerColour>> ENTRY_ORDER =
-                Map.Entry.comparingByKey(Comparator.comparing(VariantLayer::variant)
-                        .thenComparing(VariantLayer::layer));
-
-        /** One colour entry: the keys of {@link VariantLayer} and {@link LayerColour} together. */
-        private static final Codec<Map.Entry<VariantLayer, LayerColour>> COLOUR_ENTRY =
-                RecordCodecBuilder.create(instance -> instance.group(
-                        VariantLayer.MAP_CODEC.forGetter(Map.Entry::getKey),
-                        LayerColour.MAP_CODEC.forGetter(Map.Entry::getValue)
-                ).apply(instance, Map::entry));
-
-        /**
-         * The colours as a list of entries; more than {@link #MAX_LAYER_COLOURS} or a key twice
-         * fails the decode.
-         */
-        private static final Codec<Map<VariantLayer, LayerColour>> COLOURS = COLOUR_ENTRY
-                .sizeLimitedListOf(MAX_LAYER_COLOURS)
-                .flatXmap(EditFields::toColourMap,
-                        colours -> DataResult.success(toSavedEntries(colours)));
-
         /**
          * The F1.5 keys, each optional. Too many layer colours, a key twice or a percent outside 0
          * to 100 fails the decode; an unknown gender choice reads as Random.
          */
         static final MapCodec<EditFields> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
-                        COLOURS.optionalFieldOf(LAYER_COLOURS_KEY, Map.of())
+                        LayerColours.CODEC.optionalFieldOf(LAYER_COLOURS_KEY, Map.of())
                                 .forGetter(EditFields::layerColours),
                         GenderChoice.CODEC
                                 .lenientOptionalFieldOf(GENDER_CHOICE_KEY, GenderChoice.RANDOM)
@@ -793,46 +783,11 @@ public class DinoData {
          * the same as no entry.
          */
         EditFields {
-            layerColours = withoutUnset(layerColours);
-            if (layerColours.size() > MAX_LAYER_COLOURS) {
-                throw new IllegalArgumentException("At most " + MAX_LAYER_COLOURS
-                        + " layer colours: " + layerColours.size());
-            }
+            layerColours = LayerColours.checked(layerColours);
             Objects.requireNonNull(genderChoice, "genderChoice");
             Objects.requireNonNull(look, "look");
             Objects.requireNonNull(variation, "variation");
             Objects.requireNonNull(sourceDrive, "sourceDrive");
-        }
-
-        private static Map<VariantLayer, LayerColour> withoutUnset(
-                Map<VariantLayer, LayerColour> colours) {
-            Map<VariantLayer, LayerColour> kept = new HashMap<>();
-            for (Map.Entry<VariantLayer, LayerColour> entry : colours.entrySet()) {
-                if (!entry.getValue().isUnset()) {
-                    kept.put(entry.getKey(), entry.getValue());
-                }
-            }
-            return Map.copyOf(kept);
-        }
-
-        private static DataResult<Map<VariantLayer, LayerColour>> toColourMap(
-                List<Map.Entry<VariantLayer, LayerColour>> entries) {
-            Map<VariantLayer, LayerColour> colours = new HashMap<>();
-            for (Map.Entry<VariantLayer, LayerColour> entry : entries) {
-                if (colours.put(entry.getKey(), entry.getValue()) != null) {
-                    return DataResult.error(
-                            () -> "A layer colour is saved twice: " + entry.getKey());
-                }
-            }
-            return DataResult.success(colours);
-        }
-
-        private static List<Map.Entry<VariantLayer, LayerColour>> toSavedEntries(
-                Map<VariantLayer, LayerColour> colours) {
-            List<Map.Entry<VariantLayer, LayerColour>> entries =
-                    new ArrayList<>(colours.entrySet());
-            entries.sort(ENTRY_ORDER);
-            return entries;
         }
     }
 }

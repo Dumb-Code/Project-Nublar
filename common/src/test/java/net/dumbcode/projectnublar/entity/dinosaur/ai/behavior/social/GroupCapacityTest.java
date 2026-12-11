@@ -89,7 +89,7 @@ class GroupCapacityTest {
 
     private static CloneVariation statFactors(Map<Genes.Gene, Double> factors) {
         return new CloneVariation(
-                factors, 1, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of());
+                factors, 1, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of(), Map.of());
     }
 
     private static GeneFactors factorsOf(DinoData genome) {

@@ -25,6 +25,8 @@ import java.util.List;
  * @param previewCensorBelow the base DNA percent below which the preview shows a black animal
  * @param hornListThreshold the Triceratops DNA percent that opens the horn set and colour lists
  * @param randomGeneRange the most percent, up or down, that a random-gene donor gives each gene
+ * @param rabbitAlbinoChance the albino chance, 0 to 1, that rabbit DNA adds at a share of {@code
+ *     donorMaxShare} or more; a lower share adds less (D579)
  */
 public record EditGates(
         int cloneThreshold,
@@ -43,7 +45,8 @@ public record EditGates(
         int sliderRangeAtFull,
         int previewCensorBelow,
         int hornListThreshold,
-        double randomGeneRange) {
+        double randomGeneRange,
+        double rabbitAlbinoChance) {
 
     /** How many thresholds each slot list has: one per slot. */
     static final int SLOTS = 3;
@@ -71,7 +74,8 @@ public record EditGates(
                     30,
                     30,
                     75,
-                    15.0);
+                    15.0,
+                    0.05);
 
     /**
      * Copies the two slot lists, then checks the copies and the values that the rules divide by or

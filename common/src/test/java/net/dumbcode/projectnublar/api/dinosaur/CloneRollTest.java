@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 class CloneRollTest {
     private static final int ROLLS = 1000;
 
-    /** Enough rolls for a 5 % chance to land near 500. */
+    /** Enough rolls for a 20 % chance to land near 2,000. */
     private static final int MANY_ROLLS = 10_000;
 
     private static final VariantLayer BODY = VariantLayer.ownSet("body");
@@ -99,8 +99,9 @@ class CloneRollTest {
         for (int i = 0; i < ROLLS; i++) {
             DinoData hatched = roll(egg, species, alwaysMorph, RiskCoefficients.DEFAULTS, random);
             assertNotEquals(Morph.NONE, hatched.variation().morph());
-            assertTrue(hatched.layerColour(BODY).isUnset(), "a morph rolled a palette colour");
-            assertEquals(picked, hatched.layerColour(BELLY), "a morph lost the player's colour");
+            assertEquals(Map.of(), hatched.variation().layerColours(), "a morph rolled colours");
+            assertTrue(hatched.colourOf("body").isUnset(), "a morph rolled a palette colour");
+            assertEquals(picked, hatched.colourOf("belly"), "a morph lost the player's colour");
         }
     }
 
@@ -141,8 +142,8 @@ class CloneRollTest {
         LayerColour picked = LayerColour.of(rgbOf(300, 60, 50));
         DinoData hatched =
                 rollWithoutMorph(egg().withLayerColours(Map.of(BODY, picked)), species, 6);
-        assertEquals(picked, hatched.layerColour(BODY));
-        assertHsl(hatched.layerColour(OUTLINE), 320, 50, 42);
+        assertEquals(picked, hatched.colourOf("body"));
+        assertHsl(hatched.colourOf("outline"), 320, 50, 42);
     }
 
     @Test
@@ -154,8 +155,10 @@ class CloneRollTest {
 
         for (int i = 0; i < ROLLS; i++) {
             DinoData hatched = rollWithoutMorph(egg, species, random);
-            assertEquals(picked, hatched.layerColour(BELLY));
-            assertFalse(hatched.layerColour(BODY).isUnset(), "the body got no natural colour");
+            assertEquals(Map.of(BELLY, picked), hatched.layerColours(), "the player's colours");
+            assertEquals(Set.of(BODY), hatched.variation().layerColours().keySet());
+            assertEquals(picked, hatched.colourOf("belly"));
+            assertFalse(hatched.colourOf("body").isUnset(), "the body got no natural colour");
         }
     }
 
@@ -165,10 +168,32 @@ class CloneRollTest {
 
         DinoData hatched = rollWithoutMorph(egg(), species, 8);
 
-        assertFalse(hatched.layerColour(BODY).isUnset());
-        assertTrue(hatched.layerColour(BELLY).isUnset(), "a layer with no palette got a colour");
-        assertEquals(Set.of(BODY), hatched.layerColours().keySet());
-        assertEquals(Map.of(), roll(egg(), SpeciesData.FALLBACK, 9).layerColours());
+        assertFalse(hatched.colourOf("body").isUnset());
+        assertTrue(hatched.colourOf("belly").isUnset(), "a layer with no palette got a colour");
+        assertEquals(Set.of(BODY), hatched.variation().layerColours().keySet());
+        assertEquals(Map.of(), roll(egg(), SpeciesData.FALLBACK, 9).variation().layerColours());
+    }
+
+    /**
+     * The rolled colours sit apart from the player's: a hatch whose player coloured nothing keeps
+     * the egg's edit count, so the roll adds no trade-off.
+     */
+    @Test
+    void aHatchWithNoPlayerColourKeepsTheEggsEditCountAndTradeOff() {
+        SpeciesData species = species(layer(BODY, WIDE));
+        DinoData egg = egg();
+        egg.setGeneValue(SPEED, 20);
+        egg.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 25);
+
+        DinoData hatched = rollWithoutMorph(egg, species, 21);
+
+        assertFalse(hatched.colourOf("body").isUnset(), "the body got no natural colour");
+        assertEquals(egg.editCount(), hatched.editCount(), "the edit count");
+        assertEquals(
+                GenomeRisk.evaluate(egg, RiskCoefficients.DEFAULTS).tradeOffStrength(),
+                GenomeRisk.evaluate(hatched, RiskCoefficients.DEFAULTS).tradeOffStrength(),
+                1.0E-9,
+                "the trade-off strength");
     }
 
     // Stats, size and gender
@@ -357,9 +382,46 @@ class CloneRollTest {
         assertEquals(Map.of(), plain.randomGenePercents(), "a donor outside the tag");
     }
 
+    /**
+     * D578 caps one donor type at ±15 × min(1, share ÷ 50 %): two villager entries of 50 % each are
+     * one donor at 100 %, which rolls once and stays inside ±15.
+     */
     @Test
-    void fullRabbitDnaAddsFivePointsOfAlbinoChance() {
-        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
+    void twoVillagerEntriesStayInsideFifteenPercent() {
+        DinoData egg = egg();
+        egg.setBasePercentage(0);
+        egg.addEntity(new DinoData.EntityInfo(EntityTypes.VILLAGER, null), 50);
+        egg.addEntity(new DinoData.EntityInfo(EntityTypes.VILLAGER, "minecraft:plains"), 50);
+        Predicate<EntityType<?>> villager = type -> type == EntityTypes.VILLAGER;
+        RandomSource random = RandomSource.create(19);
+        double furthest = 0;
+
+        for (int i = 0; i < ROLLS; i++) {
+            Map<Genes.Gene, Double> percents =
+                    CloneRoll.roll(
+                                    egg,
+                                    species(),
+                                    EditGates.DEFAULTS,
+                                    RiskCoefficients.DEFAULTS,
+                                    villager,
+                                    random)
+                            .variation()
+                            .randomGenePercents();
+            for (double percent : percents.values()) {
+                assertTrue(Math.abs(percent) <= 15, "two villager entries gave " + percent);
+                furthest = Math.max(furthest, Math.abs(percent));
+            }
+        }
+        assertTrue(furthest > 14, "the rolls never came near ±15: " + furthest);
+    }
+
+    /**
+     * Rabbit DNA at the most share adds {@code editing.rabbit_albino_chance}, here 0.2, and only
+     * albino (D579).
+     */
+    @Test
+    void fullRabbitDnaAddsTheConfiguredAlbinoChance() {
+        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0, 0.2);
         DinoData rabbit = egg();
         rabbit.addEntity(new DinoData.EntityInfo(EntityTypes.RABBIT, null), 50);
         RandomSource random = RandomSource.create(20);
@@ -381,8 +443,8 @@ class CloneRollTest {
                             .morph(),
                     "a morph with a morph chance of 0 and no rabbit");
         }
-        // 5 % of 10,000 is 500; ±100 is more than four standard deviations.
-        assertTrue(albino >= 400 && albino <= 600, "albino " + albino + " in " + MANY_ROLLS);
+        // 20 % of 10,000 is 2,000; ±200 is five standard deviations.
+        assertTrue(albino >= 1800 && albino <= 2200, "albino " + albino + " in " + MANY_ROLLS);
     }
 
     // Helpers
@@ -482,6 +544,15 @@ class CloneRollTest {
 
     /** {@link EditGates#DEFAULTS} with another variation percent and morph chance. */
     private static EditGates gates(double variationPercent, double morphChance) {
+        return gates(variationPercent, morphChance, EditGates.DEFAULTS.rabbitAlbinoChance());
+    }
+
+    /**
+     * {@link EditGates#DEFAULTS} with another variation percent, morph chance and rabbit albino
+     * chance.
+     */
+    private static EditGates gates(
+            double variationPercent, double morphChance, double rabbitAlbinoChance) {
         EditGates d = EditGates.DEFAULTS;
         return new EditGates(
                 d.cloneThreshold(),
@@ -500,7 +571,8 @@ class CloneRollTest {
                 d.sliderRangeAtFull(),
                 d.previewCensorBelow(),
                 d.hornListThreshold(),
-                d.randomGeneRange());
+                d.randomGeneRange(),
+                rabbitAlbinoChance);
     }
 
     /** {@link RiskCoefficients#DEFAULTS} with other abnormal behaviour numbers. */

@@ -104,7 +104,13 @@ class GeneFactorsTest {
 
     private static CloneVariation statFactors(Map<Genes.Gene, Double> factors, double size) {
         return new CloneVariation(
-                factors, size, Morph.NONE, Optional.empty(), RiskBehaviour.NONE, Map.of());
+                factors,
+                size,
+                Morph.NONE,
+                Optional.empty(),
+                RiskBehaviour.NONE,
+                Map.of(),
+                Map.of());
     }
 
     private static GeneFactors factorsOf(DinoData genome) {
