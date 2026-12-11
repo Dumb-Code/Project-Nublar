@@ -46,7 +46,7 @@ import org.jetbrains.annotations.Nullable;
  * six strands continuous between the posts.</li>
  * <li>{@code f14b_p06_fence_night_powered.png} shows light around the tops of the powered posts
  * at midnight. {@code f14b_p06_fence_night_unpowered.png} shows the same fence without that
- * light after the generator is removed.</li>
+ * light after the generator is switched off and its buffer is emptied.</li>
  * </ul>
  *
  * <p>M0 repairs the run by linking the posts again with a fresh spool. Single-strand cutting
@@ -62,6 +62,8 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final double STRAND_HEIGHT_TOLERANCE = 1E-6D;
     private static final int POST_HEIGHT = 3;
     private static final int LOW_POST_LIGHT = 10;
+    private static final int MIDNIGHT_CLOCK_TICKS = 18_000;
+    private static final int FULL_NIGHT_SKY_DARKEN = 11;
     private static final int STRANDS_PER_LAYER = 2;
     private static final int AIM_SETTLE_TICKS = 2;
     private static final int POWER_SETTLE_TICKS = 20;
@@ -108,10 +110,15 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static void captureNightLighting(ClientGameTestContext context,
                                              TestSingleplayerContext world) {
         var server = world.getServer();
-        server.runCommand("time set midnight");
-        server.waitFor(game -> game.overworld().isDarkOutside());
+        server.runCommand("gamerule minecraft:advance_time false");
+        server.runCommand("time set " + MIDNIGHT_CLOCK_TICKS);
         captureNight(context, world, Power.POWERED, "f14b_p06_fence_night_powered");
-        server.runCommand("setblock -1 -60 0 minecraft:air");
+        server.runOnServer(game -> {
+            var generator = GeneratorLookClientGameTest.generator(
+                    game.overworld(), SOURCE_POST.west());
+            generator.setSwitchedOn(false);
+            generator.getEnergyStorage().setEnergy(0);
+        });
         captureNight(context, world, Power.UNPOWERED, "f14b_p06_fence_night_unpowered");
     }
 
@@ -129,7 +136,8 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
                     && level.getBrightness(LightLayer.BLOCK, top.north())
                             == Math.max(0, emission - 1);
         }, 120);
-        context.waitFor(client -> client.level.isDarkOutside()
+        context.waitFor(client -> client.level.getOverworldClockTime() == MIDNIGHT_CLOCK_TICKS
+                && client.level.getSkyDarken() >= FULL_NIGHT_SKY_DARKEN
                 && client.level.getBrightness(LightLayer.BLOCK, top.north())
                         == Math.max(0, emission - 1), 120);
         world.getConnection().waitForChunksRender();

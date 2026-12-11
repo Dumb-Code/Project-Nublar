@@ -31,8 +31,8 @@ import net.minecraft.world.level.block.PipeBlock;
  * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out. The
  * part {@code generator_joint} shows the arm running into the generator with no gap (D555).
  *
- * <p>{@code f14b_p11_generator_north}, {@code _east}, {@code _south} and {@code _west} each
- * show the join from the named side, with the copper arm meeting the generator's casing.
+ * <p>{@code f14b_p11_generator_north}, {@code _east}, {@code _south} and {@code _west} each show
+ * the join from the named side, with the copper arm meeting the generator's casing.
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
@@ -99,13 +99,14 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
                 requireArms(client, conduit, Set.of(side.getOpposite()));
                 var state = client.level.getBlockState(conduit);
                 for (Direction arm : Direction.values()) {
-                    require(state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm))
+                    require(
+                            state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm))
                                     == (arm == side.getOpposite()),
                             "Wrong Basic Generator arm toward " + arm + " at " + conduit);
                 }
             });
-            ClientGameTestScreenshots.capture(scene.context,
-                    "f14b_p11_generator_" + side.getName());
+            ClientGameTestScreenshots.capture(
+                    scene.context, "f14b_p11_generator_" + side.getName());
         }
     }
 

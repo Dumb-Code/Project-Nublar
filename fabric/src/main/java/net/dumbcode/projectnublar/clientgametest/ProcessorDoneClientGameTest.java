@@ -115,40 +115,59 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
 
     private static void stackTwoTubes(ProcessorScene scene) {
         try (Restore _ = scene.frozenTicks()) {
-            scene.world.getServer().runOnServer(server -> {
-                var level = server.overworld();
-                var machine = ProcessorScene.machine(level, MASTER);
-                for (int slot = 0; slot < OUTPUT_SLOT_COUNT; slot++) {
-                    machine.setItem(OUTPUT_SLOT_START + slot, ItemStack.EMPTY);
-                }
-                machine.getFluidTank().fill(0, Fluids.WATER, FULL_TANK, false);
-                machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
-                machine.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), 2));
-                machine.setItem(SLOT_INPUT, FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
-                        FossilPiece.NECK, Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(2));
-                require(machine.getItem(SLOT_INPUT).getCount() == 2
-                                && machine.getItem(OUTPUT_SLOT_START).isEmpty(),
-                        "The stacking test requires two fossils and an empty grid");
-                boolean turbo = MachineTurbo.isOn();
-                try {
-                    MachineTurbo.set(true);
-                    ProcessorScene.charge(machine);
-                    ProcessorFixtures.runTurboCycle(level, machine);
-                    require(machine.getItem(SLOT_INPUT).getCount() == 1
-                                    && machine.getItem(OUTPUT_SLOT_START).getCount() == 1,
-                            "The first run did not produce one tube and leave one fossil");
-                    ProcessorScene.charge(machine);
-                    ProcessorFixtures.runTurboCycle(level, machine);
-                    require(machine.getItem(SLOT_INPUT).isEmpty()
-                                    && machine.getItem(SLOT_FILTER).getDamageValue() == 2,
-                            "Both fossils must run through the same filter");
-                    requireStackedTubes(machine.getItem(OUTPUT_SLOT_START));
-                } finally {
-                    MachineTurbo.set(turbo);
-                }
-            });
-            scene.context.waitFor(client -> ProcessorFrame.screen(client).getMenu()
-                    .getSlot(OUTPUT_SLOT_START).getItem().getCount() == 2, 80);
+            scene.world
+                    .getServer()
+                    .runOnServer(server -> {
+                        var level = server.overworld();
+                        var machine = ProcessorScene.machine(level, MASTER);
+                        for (int slot = 0; slot < OUTPUT_SLOT_COUNT; slot++) {
+                            machine.setItem(OUTPUT_SLOT_START + slot, ItemStack.EMPTY);
+                        }
+                        machine.getFluidTank().fill(0, Fluids.WATER, FULL_TANK, false);
+                        machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+                        machine.setItem(
+                                SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), 2));
+                        machine.setItem(
+                                SLOT_INPUT,
+                                FossilItem.create(
+                                                EntityInit.TYRANNOSAURUS_REX.getId(),
+                                                FossilPiece.NECK,
+                                                Quality.PRISTINE,
+                                                BiomeGroup.DESERT)
+                                        .copyWithCount(2));
+                        require(
+                                machine.getItem(SLOT_INPUT).getCount() == 2
+                                        && machine.getItem(OUTPUT_SLOT_START).isEmpty(),
+                                "The stacking test requires two fossils and an empty grid");
+                        boolean turbo = MachineTurbo.isOn();
+                        try {
+                            MachineTurbo.set(true);
+                            ProcessorScene.charge(machine);
+                            ProcessorFixtures.runTurboCycle(level, machine);
+                            require(
+                                    machine.getItem(SLOT_INPUT).getCount() == 1
+                                            && machine.getItem(OUTPUT_SLOT_START).getCount() == 1,
+                                    "The first run did not produce one tube and leave one fossil");
+                            ProcessorScene.charge(machine);
+                            ProcessorFixtures.runTurboCycle(level, machine);
+                            require(
+                                    machine.getItem(SLOT_INPUT).isEmpty()
+                                            && machine.getItem(SLOT_FILTER).getDamageValue() == 2,
+                                    "Both fossils must run through the same filter");
+                            requireStackedTubes(machine.getItem(OUTPUT_SLOT_START));
+                        } finally {
+                            MachineTurbo.set(turbo);
+                        }
+                    });
+            scene.context.waitFor(
+                    client ->
+                            ProcessorFrame.screen(client)
+                                            .getMenu()
+                                            .getSlot(OUTPUT_SLOT_START)
+                                            .getItem()
+                                            .getCount()
+                                    == 2,
+                    80);
             scene.checkFrame(frame ->
                     requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
             scene.parkMouse();
@@ -157,11 +176,14 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
     }
 
     private static void requireStackedTubes(ItemStack output) {
-        require(output.is(ItemInit.TEST_TUBE_ITEM.get()) && output.getCount() == 2
+        require(
+                output.is(ItemInit.TEST_TUBE_ITEM.get())
+                        && output.getCount() == 2
                         && output.has(DataComponentInit.DNA_DATA.get()),
                 "Expected both DNA tubes in the same grid slot, found " + output);
         DNAData sample = DNAData.fromStack(output);
-        require(sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+        require(
+                sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
                         && Math.abs(sample.getDnaPercentage() - PRISTINE_ON_NEW_IRON_FILTER)
                                 <= TOLERANCE,
                 "The stacked tubes do not both hold 35% Tyrannosaurus DNA");

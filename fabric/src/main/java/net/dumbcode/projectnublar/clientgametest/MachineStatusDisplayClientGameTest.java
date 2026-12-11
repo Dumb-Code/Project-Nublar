@@ -80,8 +80,9 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                 KeyMapping.resetMapping();
             });
             exercisePanel(fixture);
-            context.runOnClient(client -> enabled.set(true));
+            // F8 saves to disk, and the file watcher reloads that value asynchronously.
             checkProcessorPanel(context, fixture.world);
+            checkToggleOff(fixture);
         } finally {
             context.runOnClient(client -> {
                 key.setKey(oldKey);
@@ -116,6 +117,8 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                     && machine.progressFraction(0, client.level.getGameTime(), 0F) >= 0.01F;
         }, 160);
         context.runOnClient(client -> {
+            require(NublarConfig.statusDisplayEnabled(),
+                    "The status display must be enabled for the Processor check");
             ProcessorScene.requireInView(client, master);
             var machine = ProcessorScene.machine(client.level, master);
             var dispatcher = client.getBlockEntityRenderDispatcher();
@@ -154,6 +157,9 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         view(fixture, 12);
         fixture.context.runOnClient(MachineStatusDisplayClientGameTest::checkHidden);
         fixture.capture("f110_p07_far");
+    }
+
+    private static void checkToggleOff(Fixture fixture) {
         view(fixture, 6);
         awaitPanel(fixture, false);
         fixture.context.getInput().pressKey(GLFW.GLFW_KEY_F8);

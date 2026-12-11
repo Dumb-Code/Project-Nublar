@@ -48,8 +48,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f13_p07_idle_unpowered.png}: the idle machine with an empty buffer. It looks the
  *       same as in {@code f13_p07_no_power.png}: the housing uses the unpowered look and the
  *       screen, gauges and tanks stay off.
- *   <li>{@code f14b_p04_processor_slot_glow.png}: the empty filter slot has a small amber halo
- *       and the chip asks for a filter.
+ *   <li>{@code f14b_p04_processor_slot_glow.png}: the empty filter slot has a small amber halo and
+ *       the chip asks for a filter.
  * </ul>
  */
 public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
@@ -95,7 +95,8 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
             scene.open(MASTER, Direction.NORTH);
             scene.checkFrame(frame -> {
                 var filter = frame.menu().getSlot(SLOT_FILTER);
-                require(!filter.hasItem() && frame.chip().text().equals("Insert a filter"),
+                require(
+                        !filter.hasItem() && frame.chip().text().equals("Insert a filter"),
                         "The Processor must be waiting for a filter");
                 frame.requireOnlyGlow("glow_slot_warn", filter.x, filter.y);
             });

@@ -152,16 +152,22 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
         scene.change(machine -> {
             machine.setItem(SLOT_FILTER, ItemStack.EMPTY);
             machine.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
-            machine.setItem(SLOT_INPUT,
+            machine.setItem(
+                    SLOT_INPUT,
                     ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
         });
-        scene.world.getServer().waitFor(server ->
-                ProcessorScene.machine(server.overworld(), MASTER).issueMask()
-                        == 1 << MachineIssue.NO_FILTER.bit(), 80);
+        scene.world
+                .getServer()
+                .waitFor(
+                        server ->
+                                ProcessorScene.machine(server.overworld(), MASTER).issueMask()
+                                        == 1 << MachineIssue.NO_FILTER.bit(),
+                        80);
         scene.open(MASTER, Direction.NORTH);
         scene.close();
-        ModConfigSpec.BooleanValue setting = scene.context.computeOnClient(
-                client -> MachineHoverBoxClientGameTest.configValue("hover_box", "enabled"));
+        ModConfigSpec.BooleanValue setting =
+                scene.context.computeOnClient(client ->
+                        MachineHoverBoxClientGameTest.configValue("hover_box", "enabled"));
         boolean before = scene.context.computeOnClient(client -> setting.get());
         try {
             scene.context.runOnClient(client -> setting.set(true));
@@ -174,8 +180,8 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
 
     private static boolean showsNoFilterHover(Minecraft client) {
         GuiRenderState state = new GuiRenderState();
-        HoverBoxOverlay.extract(new GuiGraphicsExtractor(client, state, 0, 0),
-                client.getDeltaTracker());
+        HoverBoxOverlay.extract(
+                new GuiGraphicsExtractor(client, state, 0, 0), client.getDeltaTracker());
         return GuiProbe.hasSprite(client, state, MachineSprites.HOVER_BOX)
                 && GuiProbe.text(state).stream().anyMatch(line -> line.value().equals("No filter"));
     }

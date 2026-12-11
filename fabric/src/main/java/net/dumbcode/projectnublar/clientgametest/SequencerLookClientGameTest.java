@@ -34,9 +34,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *
  * <p>{@code f14b_p04_sequencer_slot_glow}: the empty drive slot has a compact glow and the chip
  * asks for a drive. {@code f14b_p04_sequencer_dark}: the work has lost power, the lights and
- * screens are off, and the housing is only a little darker. {@code f14b_p12_door_tick_3} and
- * {@code f14b_p12_door_tick_8}: the cabinet door has swung partly open at tick 3 and is almost
- * fully open at tick 8.
+ * screens are off, and the housing is only a little darker. {@code f14b_p12_door_tick_3} and {@code
+ * f14b_p12_door_tick_8}: the cabinet door has swung partly open at tick 3 and is almost fully open
+ * at tick 8.
  */
 public final class SequencerLookClientGameTest implements FabricClientGameTest {
     /** The master cell; the cells reach west, south and up, so the front faces north. */
@@ -45,8 +45,10 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
     /** The camera command: in front of the Sequencer, looking at its middle. */
     private static final String FRONT_VIEW =
             "execute anchored eyes run tp @p 4.0 -60 -3.2 facing 4.0 -59.2 1.0";
+
     private static final int SLOT_GLOW_PIXELS = 37;
     private static final float ANGLE_TOLERANCE = 0.01F;
+    private static final float FROZEN_PARTIAL_TICK = 1.0F;
     private static final DataTicket<Float> DOOR_ANGLE =
             DataTicket.create("projectnublar_sequencer_door_angle", Float.class);
 
@@ -91,7 +93,16 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                     });
             context.waitFor(client -> {
                 SequencerBlockEntity sequencer = sequencer(client.level);
-                return sequencer.isActive()
+                float doorAngle =
+                        DoorSwing.angle(
+                                sequencer.screenOpen(),
+                                sequencer.screenFlipGameTime(),
+                                sequencer.doorAngleAtFlip(),
+                                client.level.getGameTime(),
+                                0.0F);
+                return !sequencer.screenOpen()
+                        && doorAngle == DoorSwing.CLOSED_ANGLE
+                        && sequencer.isActive()
                         && sequencer.isPowered()
                         && !sequencer.isDark()
                         && sequencer.getBlockState().getValue(MachineBlock.ANIMATED);
@@ -105,17 +116,26 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
         ProcessorScene scene = new ProcessorScene(fixture.context, fixture.world);
         fixture.view(4.5, -60, -3.5, 0.7);
         SequencerFaultChipClientGameTest.open(fixture);
-        long flip = fixture.world.getServer().computeOnServer(server -> {
-            SequencerBlockEntity machine = sequencer(server.overworld());
-            require(machine.screenOpen() && machine.doorAngleAtFlip() == DoorSwing.CLOSED_ANGLE,
-                    "The first screen open must flip a fully closed Sequencer door");
-            return machine.screenFlipGameTime();
-        });
-        fixture.context.waitFor(client -> {
-            var machine = sequencer(client.level);
-            return machine.screenOpen() && machine.screenFlipGameTime() == flip
-                    && machine.getBlockState().getValue(MachineBlock.ANIMATED);
-        }, 80);
+        long flip =
+                fixture.world
+                        .getServer()
+                        .computeOnServer(server -> {
+                            SequencerBlockEntity machine = sequencer(server.overworld());
+                            require(
+                                    machine.screenOpen()
+                                            && machine.doorAngleAtFlip() == DoorSwing.CLOSED_ANGLE,
+                                    "The first screen open must flip a fully closed Sequencer"
+                                            + " door");
+                            return machine.screenFlipGameTime();
+                        });
+        fixture.context.waitFor(
+                client -> {
+                    var machine = sequencer(client.level);
+                    return machine.screenOpen()
+                            && machine.screenFlipGameTime() == flip
+                            && machine.getBlockState().getValue(MachineBlock.ANIMATED);
+                },
+                80);
         try (Restore _ = scene.reducedMotion()) {
             fixture.context.runOnClient(SequencerLookClientGameTest::checkGlow);
             fixture.capture("f14b_p04_sequencer_slot_glow");
@@ -125,16 +145,19 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
 
     private static void checkGlow(Minecraft client) {
         var screen = SequencerFaultChipClientGameTest.screen(client);
-        require(screen.getMenu().storageSlot.getItem().isEmpty(),
+        require(
+                screen.getMenu().storageSlot.getItem().isEmpty(),
                 "The Sequencer must be waiting for a drive");
         var state = GuiProbe.screen(client, screen, 2, 2);
-        require(GuiProbe.text(state).stream()
+        require(
+                GuiProbe.text(state).stream()
                         .anyMatch(line -> line.value().equals("Insert a drive")),
                 "The empty drive slot must be the next input");
         var glows = GuiProbe.blits(client, state, Constants.modLoc("sequencer/glow_slot"));
         require(glows.size() == 1, "Expected one drive glow, found " + glows.size());
         var glow = glows.getFirst();
-        require(glow.x1() - glow.x0() == SLOT_GLOW_PIXELS
+        require(
+                glow.x1() - glow.x0() == SLOT_GLOW_PIXELS
                         && glow.y1() - glow.y0() == SLOT_GLOW_PIXELS
                         && (glow.color() >>> 24) > 0,
                 "The Sequencer drive glow must measure 37 by 37 GUI pixels");
@@ -144,7 +167,10 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
         var openScreen = fixture.context.computeOnClient(SequencerFaultChipClientGameTest::screen);
         try (Restore _ = scene.frozenTicks()) {
             fixture.world.getConnection().waitForClientboundPackets();
-            fixture.context.waitFor(client -> client.level.tickRateManager().isFrozen());
+            fixture.context.waitFor(client ->
+                    client.level.tickRateManager().isFrozen()
+                            && client.getDeltaTracker().getGameTimeDeltaPartialTick(false)
+                                    == FROZEN_PARTIAL_TICK);
             long time = fixture.context.computeOnClient(client -> client.level.getGameTime());
             // Hide the screen locally without closing the live menu that opened the door.
             fixture.context.runOnClient(client -> client.gui.setScreen(null));
@@ -162,38 +188,53 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkDoorAt(Fixture fixture, long flip, int age, float quadraticAngle) {
+        // A frozen frame draws the end of its tick, which is the requested whole-tick age.
+        long frameTime = flip + age - 1;
         fixture.context.runOnClient(client -> {
             var machine = sequencer(client.level);
-            require(machine.screenOpen() && machine.screenFlipGameTime() == flip
+            require(
+                    machine.screenOpen()
+                            && machine.screenFlipGameTime() == flip
                             && machine.doorAngleAtFlip() == DoorSwing.CLOSED_ANGLE,
                     "The opening flip did not reach the world view");
-            client.level.setTimeFromServer(flip + age);
+            client.level.setTimeFromServer(frameTime);
             GeneratorLookClientGameTest.requireInView(client, MASTER);
-            var state = client.getBlockEntityRenderDispatcher()
-                    .tryExtractRenderState(machine, 0F, null, true);
+            var state =
+                    client.getBlockEntityRenderDispatcher()
+                            .tryExtractRenderState(machine, FROZEN_PARTIAL_TICK, null, true);
             Float actual = state == null ? null : state.getGeckolibData(DOOR_ANGLE);
-            float rule = DoorSwing.angle(true, flip, machine.doorAngleAtFlip(), flip + age, 0F);
-            require(actual != null && Math.abs(actual - rule) <= ANGLE_TOLERANCE
+            float rule =
+                    DoorSwing.angle(
+                            true, flip, machine.doorAngleAtFlip(), frameTime, FROZEN_PARTIAL_TICK);
+            require(
+                    actual != null
+                            && Math.abs(actual - rule) <= ANGLE_TOLERANCE
                             && Math.abs(actual - quadraticAngle) <= ANGLE_TOLERANCE,
                     "Expected " + quadraticAngle + " degrees at tick " + age + ", found " + actual);
         });
         fixture.capture("f14b_p12_door_tick_" + age);
         fixture.context.runOnClient(client ->
-                require(client.level.getGameTime() == flip + age, "Door snapshot clock advanced"));
+                require(client.level.getGameTime() == frameTime, "Door snapshot clock advanced"));
     }
 
     private static void checkPowerLoss(Fixture fixture) {
-        fixture.world.getServer().runOnServer(server -> {
-            var level = server.overworld();
-            var machine = sequencer(level);
-            require(machine.isActive(), "The Sequencer must be working before the power loss");
-            level.setBlockAndUpdate(MASTER.east(), Blocks.AIR.defaultBlockState());
-            machine.getEnergyStorage().setEnergy(0);
-        });
-        fixture.context.waitFor(client -> {
-            var machine = sequencer(client.level);
-            return machine.isDark() && !machine.isPowered() && !machine.isActive();
-        }, 80);
+        fixture.world
+                .getServer()
+                .runOnServer(server -> {
+                    var level = server.overworld();
+                    var machine = sequencer(level);
+                    require(
+                            machine.isActive(),
+                            "The Sequencer must be working before the power loss");
+                    level.setBlockAndUpdate(MASTER.east(), Blocks.AIR.defaultBlockState());
+                    machine.getEnergyStorage().setEnergy(0);
+                });
+        fixture.context.waitFor(
+                client -> {
+                    var machine = sequencer(client.level);
+                    return machine.isDark() && !machine.isPowered() && !machine.isActive();
+                },
+                80);
         captureAt(fixture, "noon", "f14b_p04_sequencer_dark");
     }
 
@@ -227,8 +268,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
         fixture.world.getConnection().waitForClientboundPackets();
         fixture.world.getConnection().waitForChunksRender();
         fixture.context.waitTicks(2);
-        fixture.context.runOnClient(client ->
-                GeneratorLookClientGameTest.requireInView(client, MASTER));
+        fixture.context.runOnClient(
+                client -> GeneratorLookClientGameTest.requireInView(client, MASTER));
         ClientGameTestScreenshots.capture(fixture.context, screenshot);
     }
 

@@ -217,16 +217,21 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             require(!machine.getItem(SLOT_INPUT).isEmpty(), "The paused fossil is missing");
             machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
             for (int index = 0; index < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; index++) {
-                machine.setItem(ProcessorBlockEntity.OUTPUT_SLOT_START + index,
+                machine.setItem(
+                        ProcessorBlockEntity.OUTPUT_SLOT_START + index,
                         new ItemStack(Items.COBBLESTONE, 64));
             }
             ProcessorScene.charge(machine);
         });
         try (Restore _ = scene.reducedMotion()) {
-            scene.context.waitFor(client -> ProcessorFrame.screen(client).getMenu()
-                    .data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.OUTPUT_FULL.bit(), 80);
+            scene.context.waitFor(
+                    client ->
+                            ProcessorFrame.screen(client).getMenu().data(MachineMenu.DATA_ISSUES)
+                                    == 1 << MachineIssue.OUTPUT_FULL.bit(),
+                    80);
             scene.checkFrame(frame -> {
-                require(frame.status() == Kind.OUTPUT_FULL
+                require(
+                        frame.status() == Kind.OUTPUT_FULL
                                 && frame.chip().text().equals("Output full")
                                 && frame.chip().look().equals("chip_fault"),
                         "The blocked Processor shows " + frame.chip());

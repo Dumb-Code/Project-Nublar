@@ -33,10 +33,10 @@ import org.jetbrains.annotations.Nullable;
  * f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the unlit idle block
  * model, the dye only a little darker, as the housing of the dark texture (D540). {@code
  * f14_t9_blue_working}: rigged and working beside a Creative Generator, drawn by the renderer with
- * its tint pass and its glow. Each name ends in {@code _front} or {@code _corner}.
- * The other dyes use the same pair of pictures, named {@code f14_t9_<dye>_idle_powered_front}
- * and {@code _corner}. The roof, stripes and trim take the named dye, and the screens, vents,
- * lamps, logo and hazard stripes keep their colours in both views.
+ * its tint pass and its glow. Each name ends in {@code _front} or {@code _corner}. The other dyes
+ * use the same pair of pictures, named {@code f14_t9_<dye>_idle_powered_front} and {@code _corner}.
+ * The roof, stripes and trim take the named dye, and the screens, vents, lamps, logo and hazard
+ * stripes keep their colours in both views.
  *
  * <p>At each look the test also checks the client's dye cache, which the idle model's block tint
  * reads: it holds the colour of each dye at the master (the client's block entity writes it when

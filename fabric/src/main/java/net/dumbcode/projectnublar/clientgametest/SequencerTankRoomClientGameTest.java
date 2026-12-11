@@ -113,7 +113,7 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
                         require(
                                 machine.canPlaceItem(SequencerMachine.SLOT_TANK, tank),
                                 "Tank slot refused " + tank);
-                        machine.setItem(SequencerMachine.SLOT_TANK, tank);
+                        machine.setItem(SequencerMachine.SLOT_TANK, tank.copy());
                     });
         }
         fixture.context.waitFor(
