@@ -68,4 +68,21 @@ public record EffectStamp(
     public boolean genesLoaded() {
         return !this.genes.animals().isEmpty();
     }
+
+    /**
+     * Returns whether this stamp read the gene table that the code of this side reads now ({@link
+     * GeneTable#current()}). A data pack reload, and on a client of another game a new gene-data
+     * sync, makes another table. One field read and a compare, so a tick may call it.
+     */
+    public boolean hasCurrentGenes() {
+        return this.genes == GeneTable.current();
+    }
+
+    /**
+     * Returns whether the gene table that the code of this side reads now has gene data. One field
+     * read, so a tick may call it.
+     */
+    public static boolean currentGenesLoaded() {
+        return !GeneTable.current().animals().isEmpty();
+    }
 }

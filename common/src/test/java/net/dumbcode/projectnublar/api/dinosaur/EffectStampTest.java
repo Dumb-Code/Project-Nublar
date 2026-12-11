@@ -95,6 +95,21 @@ class EffectStampTest {
         assertEquals(GeneTable.current(), stamp.genes());
     }
 
+    @Test
+    void aSyncedGeneTableOutdatesTheStamp() {
+        GeneTable.publishLoaded(Map.of(EntityTypes.BEE, BEE));
+        EffectStamp stamp = EffectStamp.of(GENERATION, editedGenome(), ADULT, true);
+        assertTrue(stamp.hasCurrentGenes());
+
+        // A dedicated server sends its gene data again after a /reload.
+        GeneTable.acceptSynced(Map.of(EntityTypes.BEE, BEE));
+        assertFalse(stamp.hasCurrentGenes());
+        assertTrue(EffectStamp.currentGenesLoaded());
+
+        GeneTable.acceptSynced(Map.of());
+        assertFalse(EffectStamp.currentGenesLoaded());
+    }
+
     private static GeneTable beeTable() {
         GeneTable.publishLoaded(Map.of(EntityTypes.BEE, BEE));
         return GeneTable.loaded();

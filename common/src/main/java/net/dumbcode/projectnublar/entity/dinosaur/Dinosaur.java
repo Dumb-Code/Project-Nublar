@@ -478,10 +478,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     //SIZE
     /**
      * The size of an animal relative to its model: the species' adult offset times the size factor
-     * ({@code 1 + SIZE gene / 100}, times the rolled size; F1.5), times 0.25, 0.5 or 0.75 for growth stage 1, 2 or 3
-     * (1.0 for an adult, stage 4). At a size factor of 1 this is the 1.20.1 render scale. The renderer applies it by
-     * hand when {@link #SCALE_MODE} is false; {@link #updateScale} puts it in the {@code SCALE} attribute when it is
-     * true.
+     * ({@code 1 + SIZE gene / 100}, times the rolled size; F1.5), times 0.25, 0.5 or 0.75 for
+     * growth stage 1, 2 or 3 (1.0 for an adult, stage 4). At a size factor of 1 this is the 1.20.1
+     * render scale. The renderer applies it by hand when {@link #SCALE_MODE} is false;
+     * {@link #updateScale} puts it in the {@code SCALE} attribute when it is true.
      */
     public static float scaleFactor(double sizeFactor, int growthStage, float adultOffset) {
         float adult = adultOffset * (float) sizeFactor;
@@ -514,18 +514,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public abstract EntityDimensions modelBounds();
 
     /**
-     * This animal's {@link #scaleFactor}, from its size factor ({@link #geneFactors()}), growth stage and species
-     * offset. Both sides may call it every frame: the factor is cached.
+     * This animal's {@link #scaleFactor}, from its size factor ({@link #geneFactors()}), growth
+     * stage and species offset. Both sides may call it every frame: the factor is cached.
      */
     public float scaleFactor() {
-        return scaleFactor(this.geneFactors.factor(GeneInit.SIZE.get()), this.getGrowthStage(), this.adultScaleOffset());
+        return scaleFactor(this.geneFactors.factor(GeneInit.SIZE.get()), this.getGrowthStage(),
+                this.adultScaleOffset());
     }
 
     /**
-     * Returns this animal's gene factors, {@code (1 + gene % / 100)} times the rolled variation of each gene, from
-     * its last stat rebuild ({@link GenomeEffects}). Gene readers take a gene's value from here, never from the
-     * genome: {@code animal.geneFactors().factor(GeneInit.SPEED.get())}. One hash look-up, no allocation, so tick
-     * and render code may call it. All factors are 1 before the first rebuild.
+     * Returns this animal's gene factors, {@code (1 + gene % / 100)} times the rolled variation of
+     * each gene, from its last stat rebuild ({@link GenomeEffects}). Gene readers take a gene's
+     * value from here, never from the genome:
+     * {@code animal.geneFactors().factor(GeneInit.SPEED.get())}. One hash look-up, no allocation,
+     * so tick and render code may call it. All factors are 1 before the first rebuild.
      */
     public GeneFactors geneFactors() {
         return this.geneFactors;
@@ -561,9 +563,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * reads it, {@code getDimensions(Pose)} scales the box by it, {@code onAttributeUpdated} refreshes the
      * dimensions, and the base value is saved and restored with the entity's attributes
      * ({@code AttributeInstance.pack}/{@code apply}), so a loaded animal keeps its size until the next stage change.
-     * {@link GenomeEffects#apply} runs it as part of the stat rebuild: on the first server tick, when the growth
-     * stage changes and when the genetics are set. It does not call {@link #resetParts}: parts follow the parent's
-     * scale themselves, and nothing creates parts before B26/B27.
+     * {@link GenomeEffects#apply} runs it as part of the stat rebuild: on the first server tick,
+     * when the growth stage changes and when the genetics are set. It does not call
+     * {@link #resetParts}: parts follow the parent's scale themselves, and nothing creates parts
+     * before B26/B27.
      */
     void updateScale() {
         if (this.entityData.get(SCALE_MODE)) {
@@ -710,8 +713,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * A new {@link #SCALE_MODE} changes the box: the client refreshes it here, as vanilla {@code AgeableMob} does for
      * its baby flag, because the {@code SCALE} attribute may keep its value (an adult at gene 0 with offset 1.0).
-     * A new genome on a client rebuilds the gene factors ({@link GenomeEffects#refreshFactors}), so the client's
-     * size reads ({@link #scaleFactor()}: the renderer, the gait, the screen previews) match the server's.
+     * A new genome on a client (a {@link DinoData} that is not equal to the one before) rebuilds
+     * the gene factors ({@link GenomeEffects#refreshFactors}), so the client's size reads
+     * ({@link #scaleFactor()}: the renderer, the gait, a preview) match the server's. A genome
+     * changed in place and set again is the same value, and rebuilds nothing.
      */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
@@ -990,8 +995,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
     //MAIN DATA SETTERS
     /**
-     * Sets the genetics; on the server the stats and the size follow the new genome ({@link GenomeEffects#apply}),
-     * and a client rebuilds its gene factors when the genome reaches it ({@link #onSyncedDataUpdated}).
+     * Sets the genetics; on the server the stats and the size follow the new genome
+     * ({@link GenomeEffects#apply}), and a client rebuilds its gene factors when the genome
+     * reaches it ({@link #onSyncedDataUpdated}).
      */
     public void setDinoData(DinoData dinoData) {
         this.entityData.set(DINO_DATA, dinoData);
@@ -1341,6 +1347,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         tickFlinchAnimation();
 
         if (level().isClientSide()) {
+            // A new gene table (a gene-data sync after /reload) rebuilds the client's gene factors
+            // before the gait reads the size; else one table read and a compare.
+            GenomeEffects.followGeneTable(this);
             this.animator.clientTick();
         } else {
             this.oneShots.serverTick();
@@ -1388,8 +1397,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Mirrors the age-derived growth stage into the synched boolean flags; a new stage rebuilds the stats and the
-     * size ({@link GenomeEffects#apply}).
+     * Mirrors the age-derived growth stage into the synched boolean flags; a new stage rebuilds the
+     * stats and the size ({@link GenomeEffects#apply}).
      */
     private void syncGrowthStageFlags() {
         int stage = this.getGrowthStage();

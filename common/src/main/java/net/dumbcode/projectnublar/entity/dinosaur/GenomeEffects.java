@@ -18,8 +18,9 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
  * tick, a new genome ({@code Dinosaur.setDinoData}), a data pack reload and a growth stage change.
  * It keeps an {@link EffectStamp} of what it read; with an equal stamp it does no work and writes
  * no attribute, and the animal keeps the same {@link GeneFactors} object. A rebuild always sets a
- * new one. A client builds only the factors, from the synced genome ({@link #refreshFactors}), so
- * its size reads match the server's.
+ * new one. A client builds only the factors, from the synced genome ({@link #refreshFactors}) and
+ * again when its gene table changes ({@link #followGeneTable}), so its size reads match the
+ * server's.
  *
  * <p>This class names no gene type, so the package gains no dependency on {@code api.gene}: the
  * gene work is in {@link GeneFactors} and {@code GeneValues}. Game-thread only.
@@ -58,7 +59,10 @@ public final class GenomeEffects {
      * in the gene factors.
      *
      * <p>Returns at once, and leaves the stamp unset so the next call tries again, while the
-     * species records or the gene table are not loaded. With an equal stamp it writes nothing.
+     * species records are not loaded. With no gene data (an empty gene table) it still sets the
+     * species stats and the size, as before F1.5, with every gene factor 1: only the gene part
+     * waits, for the data pack reload that brings gene data and a new stamp. With an equal stamp it
+     * writes nothing.
      *
      * @param animal the animal
      * @throws NullPointerException if {@code animal} is null
@@ -74,10 +78,10 @@ public final class GenomeEffects {
             return;
         }
         EffectStamp stamp = stampOf(animal, generation);
-        if (!stamp.genesLoaded() || stamp.equals(animal.effectStamp())) {
+        if (stamp.equals(animal.effectStamp())) {
             return;
         }
-        GeneFactors factors = factorsOf(stamp);
+        GeneFactors factors = stamp.genesLoaded() ? factorsOf(stamp) : GeneFactors.NEUTRAL;
         animal.setGenomeEffects(stamp, factors);
         DinoNeedsUtils.applySpeciesAttributes(
                 animal, animal.getSpeciesData(), factors, growthFactor());
@@ -97,6 +101,25 @@ public final class GenomeEffects {
             return;
         }
         animal.setGenomeEffects(stamp, factorsOf(stamp));
+    }
+
+    /**
+     * Client, each tick: rebuilds the animal's gene factors when the gene table that the client
+     * reads is not the one of its last rebuild: a new gene-data sync from a dedicated server after
+     * a {@code /reload}, or a reload in single player. No genome change follows such a sync, so
+     * {@link #refreshFactors} would not run otherwise. One table read and a compare per tick, and
+     * no allocation while the table is empty.
+     *
+     * @param animal the animal
+     */
+    static void followGeneTable(Dinosaur animal) {
+        if (!EffectStamp.currentGenesLoaded()) {
+            return;
+        }
+        EffectStamp stamp = animal.effectStamp();
+        if (stamp == null || !stamp.hasCurrentGenes()) {
+            refreshFactors(animal);
+        }
     }
 
     private static EffectStamp stampOf(Dinosaur animal, int generation) {

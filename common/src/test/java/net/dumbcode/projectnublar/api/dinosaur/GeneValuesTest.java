@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -164,6 +165,50 @@ class GeneValuesTest {
         genome.setBaseDino(EntityTypes.TURTLE);
 
         assertEquals(0, valuesOf(genome).percent(IMMUNITY), TOLERANCE);
+    }
+
+    @Test
+    void theDonorPartsComeByShareThenById() {
+        // Six donors, so that the hash order of the genome's map cannot pass by chance.
+        DinoData genome = new DinoData();
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.TURTLE, null), 10);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.SHEEP, null), 20);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.CHICKEN, null), 5);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 20);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.PIG, null), 30);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 10);
+        GeneData health = new GeneData(Map.of(HEALTH, 10.0), Map.of());
+        GeneTable table =
+                tableOf(
+                        Map.of(
+                                EntityTypes.TURTLE,
+                                health,
+                                EntityTypes.SHEEP,
+                                health,
+                                EntityTypes.CHICKEN,
+                                health,
+                                EntityTypes.COW,
+                                health,
+                                EntityTypes.PIG,
+                                health,
+                                EntityTypes.BEE,
+                                health));
+
+        // The largest share first; at an equal share, by entity id: cow before sheep, bee before
+        // turtle.
+        List<EntityType<?>> order = new ArrayList<>();
+        for (GeneValues.Part part : valuesOf(genome, table, false).parts(HEALTH)) {
+            order.add(assertInstanceOf(GeneValues.DonorPart.class, part).donor());
+        }
+        assertEquals(
+                List.of(
+                        EntityTypes.PIG,
+                        EntityTypes.COW,
+                        EntityTypes.SHEEP,
+                        EntityTypes.BEE,
+                        EntityTypes.TURTLE,
+                        EntityTypes.CHICKEN),
+                order);
     }
 
     private static Genes.Gene gene(String name) {

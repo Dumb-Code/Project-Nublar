@@ -23,6 +23,10 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "asyncneverreplacesthegenesofitsownserver",
                 () -> GeneDataGameTests::aSyncNeverReplacesTheGenesOfItsOwnServer);
+        // The stat rebuild with no gene data (F1.5 Task 6, fix round 1).
+        TEST_FUNCTIONS.register(
+                "anemptygenetablestillgivesthespeciesstatsandsize",
+                () -> EmptyGeneTableGameTests::anEmptyGeneTableStillGivesTheSpeciesStatsAndSize);
     }
 
     private GeneTestInit() {

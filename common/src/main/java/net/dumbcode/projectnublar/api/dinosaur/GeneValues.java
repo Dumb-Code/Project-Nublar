@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +29,10 @@ public final class GeneValues {
      * The jump gene: a base species in {@link DonorEffects#NO_DONOR_JUMP} takes none from a roll.
      */
     private static final Genes.Gene JUMP = Objects.requireNonNull(Genes.byName("jump"), "jump");
+
+    /** The order of the donor parts: the largest share first, then by entity id. */
+    private static final Comparator<Donor> DONOR_ORDER =
+            Comparator.comparingDouble(Donor::share).reversed().thenComparing(Donor::id);
 
     private final Map<Genes.Gene, GeneValue> values;
 
@@ -60,11 +65,13 @@ public final class GeneValues {
         Objects.requireNonNull(gates, "gates");
         Objects.requireNonNull(coefficients, "coefficients");
 
+        List<Donor> donors = donorsOf(genome);
         Map<Genes.Gene, List<Part>> parts = new LinkedHashMap<>();
         Map<Genes.Gene, Double> gains = new HashMap<>();
         for (Genes.Gene gene : GeneInit.getList()) {
             if (gene.kind() == GeneKind.NUMBER) {
-                List<Part> own = ownParts(gene, genome, table, noDonorJump, gates.donorMaxShare());
+                List<Part> own =
+                        ownParts(gene, donors, genome, table, noDonorJump, gates.donorMaxShare());
                 parts.put(gene, own);
                 gains.put(gene, sum(own));
             }
@@ -85,22 +92,38 @@ public final class GeneValues {
         return new GeneValues(values);
     }
 
+    /**
+     * The donors of a genome in {@link #DONOR_ORDER}. A genome of the legacy Edit page holds its
+     * base species among the donors (decision 8); that entry is no donor.
+     */
+    private static List<Donor> donorsOf(DinoData genome) {
+        List<Donor> donors = new ArrayList<>();
+        for (Map.Entry<DinoData.EntityInfo, Double> entry :
+                genome.getEntityPercentages().entrySet()) {
+            EntityType<?> type = entry.getKey().type();
+            if (type != null && type != genome.getBaseDino()) {
+                donors.add(new Donor(type, entry.getValue(), EntityType.getKey(type).toString()));
+            }
+        }
+        donors.sort(DONOR_ORDER);
+        return donors;
+    }
+
     /** The donor parts, the rolled random part and the edit part of one gene, before costs. */
     private static List<Part> ownParts(
-            Genes.Gene gene, DinoData genome, GeneTable table, boolean noDonorJump, int maxShare) {
+            Genes.Gene gene,
+            List<Donor> donors,
+            DinoData genome,
+            GeneTable table,
+            boolean noDonorJump,
+            int maxShare) {
         List<Part> parts = new ArrayList<>();
-        for (Map.Entry<DinoData.EntityInfo, Double> donor :
-                genome.getEntityPercentages().entrySet()) {
-            EntityType<?> type = donor.getKey().type();
-            // Decision 8: a legacy Edit page genome holds its base species among the donors.
-            if (type == null || type == genome.getBaseDino()) {
-                continue;
-            }
+        for (Donor donor : donors) {
             double percent =
                     DonorEffects.percent(
-                            gene, table.of(type), donor.getValue(), maxShare, noDonorJump);
+                            gene, table.of(donor.type()), donor.share(), maxShare, noDonorJump);
             if (percent != 0) {
-                parts.add(new DonorPart(type, percent));
+                parts.add(new DonorPart(donor.type(), percent));
             }
         }
         Double rolled = genome.variation().randomGenePercents().get(gene);
@@ -134,9 +157,9 @@ public final class GeneValues {
     }
 
     /**
-     * Returns the parts of a gene's percent, for the effect bars: the donors in the genome's order,
-     * then the rolled random part, the edit and the trade-off costs in {@link TradeOffPairs#ALL}
-     * order. A part of 0 is left out.
+     * Returns the parts of a gene's percent, for the effect bars: the donors, the largest share
+     * first and at an equal share by entity id; then the rolled random part, the edit, and the
+     * trade-off costs in {@link TradeOffPairs#ALL} order. A part of 0 is left out.
      *
      * @param gene the gene
      * @return the parts: an immutable list, empty for a gene with none
@@ -204,6 +227,9 @@ public final class GeneValues {
             Objects.requireNonNull(gain, "gain");
         }
     }
+
+    /** One donor of a genome: its animal, its share in percent and its entity id. */
+    private record Donor(EntityType<?> type, double share, String id) {}
 
     /** A gene's percent and its parts. */
     private record GeneValue(double percent, List<Part> parts) {

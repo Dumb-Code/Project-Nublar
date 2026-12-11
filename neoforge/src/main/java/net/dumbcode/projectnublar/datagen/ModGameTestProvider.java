@@ -51,8 +51,9 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The nineteen species tests also each have an environment of their own: three replace the static
- * species records that every dinosaur reads, and the other sixteen check the loaded ones. Two power
+ * The twenty-seven species tests also each have an environment of their own: four replace the static
+ * species records that every dinosaur reads, one empties the static gene table, and the other
+ * twenty-two check the loaded ones. Two power
  * network tests have one too, because they count the rebuild passes of the level's one manager,
  * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
  * network reads.
@@ -614,7 +615,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("asecondrebuildwithanunchangedstampwritesnothing"),
             speciesTest("anuneditedanimalkeepstodaysstatsandsize"),
             speciesTest("areloadrebuildsonce"),
-            speciesTest("asizeeditscalestheanimal"));
+            speciesTest("asizeeditscalestheanimal"),
+            // The stat rebuild with no gene data (F1.5 Task 6, fix round 1), registered by
+            // GeneTestInit; it empties the static gene table, so it runs alone.
+            speciesTest("anemptygenetablestillgivesthespeciesstatsandsize"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
