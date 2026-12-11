@@ -1502,21 +1502,21 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 
 #### Feedback from the 0.0.31 playtest
 
-- [ ] Remove the warning tab from every machine screen, with its sprite and the tests that expect it (D531).
-- [ ] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
-- [ ] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
-- [ ] The Sequencer's status chip says "No power" and "Output full" in red. Today both are amber (D533).
-- [ ] A machine with no power is only a little darker: the darkening of its housing falls by 70 % (D540). Lights and screens stay off, as today.
+- [x] Remove the warning tab from every machine screen, with its sprite and the tests that expect it (D531).
+- [x] The fault text "Wrong filter" becomes "No filter" in the status panel and the hover box, and `WRONG_FILTER` becomes `NO_FILTER` (D531).
+- [x] The Processor's status chip says "No power" or "Output full" in red while that fault holds the run. Today it keeps "Processing" in blue (D531, D533).
+- [x] The Sequencer's status chip says "No power" and "Output full" in red. Today both are amber (D533).
+- [x] A machine with no power is only a little darker: the darkening of its housing falls by 70 % (D540). Lights and screens stay off, as today.
   - Each housing pixel of the dark texture is the lit colour plus 30 % of today's step to the dark colour. Do this in both scripts of `tools/machine-looks`, and make `processor_dark.png` and `sequencer_dark.png` again.
   - The Processor's housing keeps 83.5 % of its brightness (`BODY_FACTOR` 0.45 → 0.835). The Sequencer's keeps about 93 % (today 76 %).
   - The Sequencer's dye follows its housing: `UNLIT_SHADE` 0.78 → 0.934.
   - Change the tests that hold the old values (`ProcessorLookFilesTest`, `SequencerLookFilesTest`) and the golden pictures with no power.
-- [ ] The glow around the empty slot that the player fills next is 35 % weaker and 35 % smaller, on the Processor and the Sequencer (D540).
+- [x] The glow around the empty slot that the player fills next is 35 % weaker and 35 % smaller, on the Processor and the Sequencer (D540).
   - Processor: the halo is 2 px wide (today 3), so the sprite is 24 × 24 px with a clearance of 3. Opacities from the slot out: 0.65, 0.34, 0.14. The green glow of a finished tube uses the same frame and changes with it.
   - Sequencer: the line and the halo get 65 % of their opacity. The halo room is 8 px (today 12), so the sprite is 37 × 37 px, and the blur is 65 % as wide.
   - The change is in the sprites, not in `NextInputGlow`. So the glows of the arrow, the buttons and the lists stay.
   - Before and after, for this step and the step above: `docs/mockups/2026-12-08-no-power-tint-and-slot-glow.png`.
-- [ ] Fossil ore generates 18 % more often, and Amber Ore 5 % more often (D541).
+- [x] Fossil ore generates 18 % more often, and Amber Ore 5 % more often (D541).
   - New defaults of `fossils.ore_rarity.<form>` in `NublarConfig`: `single_ore` 1.35 → 1.593, `small_cluster` 0.67 → 0.791, `skeleton_cluster` 0.335 → 0.395, `amber` 0.25 → 0.2625. Vein sizes stay.
   - Expected count in the all-desert test world: about 11 → 13 fossil blocks per chunk, of which today about half are Dilophosaurus in deepslate (D542 changes this). A default world: about 2.5 → 3.0. Amber Ore about 0.50 → 0.53 blocks per chunk. `FossilWorldCountClientGameTest` reports the new counts before the next test build.
 
@@ -1524,37 +1524,43 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 
 The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Results.txt`.
 
-- [ ] Fossil tries split by time period first, then equally among the species of each period (D542).
+- [x] Fossil tries split by time period first, then equally among the species of each period (D542).
   - Today each try picks a random height from y −20 to 75, so the Dilophosaurus band (y −20 to 30) takes 53 % of all tries. In the all-desert test world 5.7 of 11.2 fossil blocks per chunk are Dilophosaurus.
   - New rule: a try first picks a period, with a chance in proportion to `fossils.periods.<name>.rarity` among the periods that have a valid species there. Then it picks one species of that period with equal chance, and then a height inside that species' depth band. Biome share and vein chance stay as today.
   - The shares follow the species list. No percent is fixed in code or config, so a new species changes them by itself.
   - Expected with today's six species: Dilophosaurus and Brachiosaurus about 24 % each, each Cretaceous species about 13 %. The total per chunk rises: a default world about 2.5 → 5.8 fossil blocks per chunk (D557). The lead sets the target after the count.
   - Unit test: the period and species shares over many tries. `FossilWorldCountClientGameTest` reports the counts per species before the next test build.
-- [ ] Fossil ore in forest, taiga and swamp generates twice as often (D543). Biome share forest 30 → 60, taiga 30 → 60, swamp 15 → 30, for every species that lists the biome. The other biomes stay.
-- [ ] Fossils that touch air: measure them again in a default world, after the two steps above and D541 (D543).
+- [x] Fossil ore in forest, taiga and swamp generates twice as often (D543). Biome share forest 30 → 60, taiga 30 → 60, swamp 15 → 30, for every species that lists the biome. The other biomes stay.
+- [x] Fossils that touch air: measure them again in a default world, after the two steps above and D541 (D543).
   - The 0.0.31 tester saw no fossil touching air. The agent counts were about 1 in 3 chunks in the all-desert test world, but about 1 in 33 chunks in a default world.
   - Report both numbers per biome group. The lead then sets the target, and this step adds the change that reaches it.
-- [ ] The Processor's results use whole percents: `processor.rounding` default NONE → WHOLE (D545). Two tubes of the same fossil then stack.
-- [ ] The status panel above a working Processor says "Extracting DNA" and the percent. Today it says "Extract DNA".
-- [ ] The Processor Tanks item has a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank (D550). Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons.
-- [ ] The Processor's working loop fits the machine, and a power-on sound plays. The tester: "The running sound is wrong and doesn't fit the machine. The power on sound is missing." The power-off sound stays.
+  - Result (D553): about 2 in 10 chunks of a default world hold a fossil block that touches air (before: 1 in 100). A vein near a cave moves to touch the air, with a chance of `fossils.exposed_vein_chance` 0.55. The fossil blocks per chunk stay at 5.79.
+- [x] The Processor's results use whole percents: `processor.rounding` default NONE → WHOLE (D545). Two tubes of the same fossil then stack.
+- [x] The status panel above a working Processor says "Extracting DNA" and the percent. Today it says "Extract DNA".
+- [x] The Processor Tanks item has a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank (D550). Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons.
+- [x] The Processor's working loop fits the machine, and a power-on sound plays. The tester: "The running sound is wrong and doesn't fit the machine. The power on sound is missing." The power-off sound stays.
   - Working loop: a mix of the magnet hum `obj_magnet_hum_02` (assets repo) and the generator loop `layer_gen_loop` (sound work folder), the hum 2 dB and the generator 5 dB under the first mix (D552).
   - Power-on sound: `hydraulic_08` from the assets repo (D552).
-- [ ] A working Processor costs less frame rate. The tester lost 10 to 20 fps with a running Processor in view, more when close to it.
+- [x] A working Processor costs less frame rate. The tester lost 10 to 20 fps with a running Processor in view, more when close to it.
   - Find the cause with a profile before any fix. The idle model of the Processor (F1.3 "not to expect") may be part of it.
   - The hand-back gives the frame rate with and without a working Processor in view, before and after.
-- [ ] Sequencing takes longer: Hard Drive 10 → 20 s per sample, SSD 5 → 10 s (`sequencer.drive_seconds`, D544). The power while sequencing stays.
-- [ ] The Sequencer door eases out when it opens and eases in when it closes. It keeps its half second.
-- [ ] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter (D551).
+  - Result: the outline under the crosshair skips the four small sticker shapes (D558), and Fabric no longer draws a machine out of view. A working Processor at 3 blocks costs about +1.0 ms per frame (before: +1.9 ms).
+- [x] Sequencing takes longer: Hard Drive 10 → 20 s per sample, SSD 5 → 10 s (`sequencer.drive_seconds`, D544). The power while sequencing stays.
+- [x] The Sequencer door eases out when it opens and eases in when it closes. It keeps its half second.
+- [x] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter (D551).
 - [ ] The Sequencer screen costs at most 5 % of the frame rate of a chest screen. The tester had 75 fps against 85 (88 %). Find the cause with a profile before any fix.
-- [ ] The Power Conduit placeholder meets the Basic Generator with no gap. The tester: "It is indeed too thin." The conduit stays 4 px, and its arm reaches into the Basic Generator's block up to the generator's face (D555).
+- [x] The Power Conduit placeholder meets the Basic Generator with no gap. The tester: "It is indeed too thin." The conduit stays 4 px, and its arm reaches into the Basic Generator's block up to the generator's face (D555). This holds on all six sides of the generator.
+
+#### Found during the build
+
+- [x] Entity type tags load from `tags/entity_type/` (found by F1.5). The two food source tags were in `tags/entity_types/`, so they always loaded empty.
 
 #### Known bugs in 0.0.31
 
-- [ ] The creative tab with the syringes has a name. Today it shows the raw text `itemGroup.projectnublar.syringe`, because `ModLangProvider` (lines 81 to 86) names only the other six tabs.
-- [ ] A Netherite Tank Upgrade gives the Sequencer more room than a Diamond one. Today the limits stay at 1 bucket and 16, because `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. F1.6 sets the final tank table.
-- [ ] A powered electric fence post gives light. Today the post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The glowing lamp parts stay in F3.1.
-- [ ] The Sequencer's dye mask follows the blue paint (D539). Today it takes every black pixel, so the dye colours the screen frames, the glass of the small screen, the vents and the black of the hazard stripes.
+- [x] The creative tab with the syringes has a name. Today it shows the raw text `itemGroup.projectnublar.syringe`, because `ModLangProvider` (lines 81 to 86) names only the other six tabs.
+- [x] A Netherite Tank Upgrade gives the Sequencer more room than a Diamond one. Today the limits stay at 1 bucket and 16, because `SequencerBlockEntity.maxWaterLevel` and `maxPlantMatterLevel` read only a `TankItem`, and this item is a `TieredUpgradeItem`. F1.6 sets the final tank table.
+- [x] A powered electric fence post gives light. Today the post puts its light level into `getLightDampening`, so the powered top blocks light (`ElectricFencePostBlock.java:416-419`). The glowing lamp parts stay in F3.1.
+- [x] The Sequencer's dye mask follows the blue paint (D539). Today it takes every black pixel, so the dye colours the screen frames, the glass of the small screen, the vents and the black of the hazard stripes.
   - Change `dye_mask` in `tools/machine-looks/sequencer_looks.py` and make `sequencer_dye_mask.png` again.
   - In the mask: the blue roof, stripes and trim. Not in the mask: the "PN" logo, the lights of `sequencer_lit_map.png` and the faces of the two screens.
   - Change the tests that expect the black rule (`SequencerLookFilesTest`) and the golden pictures of the dye look.
@@ -3950,6 +3956,7 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
 - Dilophosaurus layer cost: collapse the four frill variants into one selected layer. No second white pass when the tint is white.
 - Colour-layer bake: add `docs/superpowers/specs/2026-10-08-dino-layer-baking-design.md` to the scope.
   - Each genome's layers bake into one texture, so each dinosaur draws one model pass.
+  - The bake also serves the turning animal on the Sequencer screen's species card: one model pass per frame there too. F1.4b Task 16 measured 9 or 10 passes per frame (one per colour layer) and +0.67 ms per frame with motion, over the D311 screen limit of +0.62 ms on the tester's 85 fps frame (lead, 2026-12-10).
   - The bake covers the design doc's layer-stitching idea.
   - Priority: next after herd work. It reads only today's layer data, so it can start early.
 - Until the bake lands, cache the layer colour and index per entity. Remove about 40 per-frame `Stream` and `Color` allocations per dinosaur.
@@ -8457,18 +8464,20 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 
 ---
 
-### D550 to D557: the F1.4b picks and build answers, of 2026-12-10
+### D550 to D558: the F1.4b picks and build answers, of 2026-12-10
 
-These rows come from the lead's answers to the look pictures, the listening page and the build of F1.4b. D553 and D554 stay open until the lead answers.
+These rows come from the lead's answers to the look pictures, the listening page and the build of F1.4b. D554 stays open until the lead answers.
 
 | Id | Work package | Question | Default if unanswered | Status |
 | --- | --- | --- | --- | --- |
 | D550 | F1.4b, Art list | How large is the Processor Tanks item icon in the inventory? | Answered 2026-12-10 (lead): "Actually create real sprites for them", then "I meant the tanks", then "A". The Tanks item gets a flat 16 × 16 sprite in place of its 3D model icon: the two tanks from the front, a short spout on each tank. Agents make it by code from the Tanks model and texture. The Base, Body and Lid items keep their 3D icons | Answered |
 | D551 | F1.4b, F1.2, Art list | How do the lit tubes and the monitor of the Sequencer look? | Answered 2026-12-10 (lead): "B" and "30%". The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter, cut at white. No other glow pixel changes | Answered |
 | D552 | F1.4b, Art list | Which working loop and which power-on sound does the Processor play? | Answered 2026-12-10 (lead, by ear): "combo of F and G" and "A", then "tone down the working loops a bit, maybe G more so than F", then "sound is good". The working loop mixes the magnet hum `obj_magnet_hum_02` (F) and the generator loop `layer_gen_loop` (G), with F 2 dB and G 5 dB under the first mix. The power-on sound is `hydraulic_08` (A). The power-off sound stays | Answered |
+| D553 | F1.4b, F1.1 | How many chunks of a default world hold a fossil that touches air? | Answered 2026-12-10 (lead): "2 in 10". About 20 of 100 chunks in a default world hold a fossil block that touches air (before: 3 of 100). A vein near a cave moves to touch the air, with a chance of `fossils.exposed_vein_chance` 0.55. The fossil blocks per chunk stay as they are | Answered |
 | D555 | F1.4b, F1.11 | How thick is the Power Conduit, and how does it meet the Basic Generator? | Answered 2026-12-10 (lead): "4px but have it just extend into the machine??". The conduit stays 4 px across, and its arm reaches into the Basic Generator's block up to the generator's face, so no gap shows | Answered |
 | D556 | F1.4b, F1.3 | Does a worn filter lower the DNA bonus? Two tubes of the same fossil did not stack, because wear changed the percent | Answered 2026-12-10 (lead): "A". Filter wear only shortens a filter's life and no longer lowers its DNA bonus. The bonus depends only on the filter type (iron ×1.15, gold ×1.20, diamond ×1.25), so the same fossil on the same filter type always gives the same percent, and the tubes stack | Answered |
 | D557 | F1.4b, F1.1 | With D542 each try is a vein of its own species, so the fossils per chunk rise. Build D542 as written, or keep the total? | Answered 2026-12-10 (lead): "A". D542 is built as written, and the total fossils per chunk rise (a default world about 2.5 → 5.8). The lead sets the target after the count. The period-first pick replaces F1.1's rule that one species fills each 8-block cell | Answered |
+| D558 | F1.4b, F1.3 | The Processor's outline under the crosshair costs frame rate. May the outline skip the four small sticker shapes? | Answered 2026-12-10 (lead): "Keep". The outline and the collision shape of the Processor skip the four sticker shapes (a change of at most 0.075 px), for frame rate | Answered |
 
 ## Change log
 
@@ -8617,4 +8626,6 @@ These rows come from the lead's answers to the look pictures, the listening page
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
 - **2026-12-10 (lead: F1.4b picks):** D550 to D552, D555. F1.4b: the Processor Tanks item gets a flat sprite, the Sequencer's lit tubes are deeper and its monitor 30 % brighter, the Processor gets a new working loop and a power-on sound, and the Power Conduit stays 4 px with its arm reaching into the Basic Generator.
 - **2026-12-10 (lead: F1.4b build answers):** D556, D557. F1.3: filter wear only shortens a filter's life and no longer lowers its DNA bonus, so tubes of the same fossil stack. F1.1: the period-first pick replaces the one-species cell, and the fossils per chunk rise (a default world about 2.5 → 5.8); the lead sets the target after the count.
+- **2026-12-10 (lead: F1.4b build answers, 2):** D553, D558. F1.4b: about 2 in 10 chunks hold a fossil that touches air, and the Processor's outline skips its sticker shapes for frame rate.
 - **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
+- **2026-12-10 (card cost):** the lead moved the colour-layer cost of the Sequencer card animal to F2.2: the layer bake covers the card too.
