@@ -19,6 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -32,6 +34,9 @@ import org.lwjgl.glfw.GLFW;
  * hotbar.
  * {@code f110_p01_assembled}: a two-cube machine from the same viewpoint.
  * {@code f110_p01_upper_cell}: the Test Machine inventory screen opened from the upper cell.
+ * <p>
+ * Last, a machine placed and used in the same server tick: its menu reaches the client before
+ * the tick's block changes, and the screen still opens with the player in the world.
  */
 public final class MachineAssemblyClientGameTest implements FabricClientGameTest {
     @Override
@@ -71,7 +76,35 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             fixture.closeScreen();
             fixture.click(Fixture.MASTER, Direction.NORTH);
             fixture.awaitOpen();
+            fixture.closeScreen();
+            openPlacedInSameTick(fixture);
         }
+    }
+
+    /**
+     * Takes the machine away, then places it and uses its master in one server task. The server
+     * sends block changes at the end of the tick and the menu at once, so without the master's
+     * block sent first the client menu finds no block entity and the client leaves the world.
+     */
+    private static void openPlacedInSameTick(Fixture fixture) {
+        fixture.world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            level.setBlockAndUpdate(Fixture.MASTER.above(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(Fixture.MASTER, Blocks.AIR.defaultBlockState());
+        });
+        fixture.sync();
+        fixture.context.runOnClient(client -> require(
+                client.level.getBlockEntity(Fixture.MASTER) == null,
+                "The client still holds the removed test machine"));
+        fixture.world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            Fixture.placeAssembled(level, Fixture.MASTER);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(Fixture.MASTER),
+                    Direction.NORTH, Fixture.MASTER, false);
+            level.getBlockState(Fixture.MASTER)
+                    .useWithoutItem(level, fixture.world.getConnection().getServerPlayer(), hit);
+        });
+        fixture.awaitOpen();
     }
 
     static ItemStack partStack(int index) {
@@ -172,15 +205,18 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
         }
 
         void assemble(BlockPos pos) {
-            this.world.getServer().runOnServer(server -> {
-                var level = server.overworld();
-                level.setBlockAndUpdate(pos, TestMachineInit.MACHINE.block().get()
-                        .defaultBlockState().setValue(MachineBlock.PARTS, 3));
-                level.setBlockAndUpdate(pos.above(), TestMachineInit.MACHINE.partBlock().get()
-                        .defaultBlockState().setValue(MachinePartBlock.CELL, 1));
-                machine(level, pos);
-            });
+            this.world.getServer().runOnServer(server ->
+                    placeAssembled(server.overworld(), pos));
             sync();
+        }
+
+        /** Places a finished test machine with its master at {@code pos}, on the server. */
+        static void placeAssembled(Level level, BlockPos pos) {
+            level.setBlockAndUpdate(pos, TestMachineInit.MACHINE.block().get()
+                    .defaultBlockState().setValue(MachineBlock.PARTS, 3));
+            level.setBlockAndUpdate(pos.above(), TestMachineInit.MACHINE.partBlock().get()
+                    .defaultBlockState().setValue(MachinePartBlock.CELL, 1));
+            machine(level, pos);
         }
 
         void requireParts(int mask, boolean assembled) {
