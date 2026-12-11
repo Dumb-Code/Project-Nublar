@@ -68,6 +68,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
             world.getServer()
                     .runOnServer(server ->
                             MachineChainClientGameTest.placeSequencer(server.overworld(), MASTER));
+            SequencerFaultChipClientGameTest.waitForAssembly(fixture);
             waitForIdleLook(fixture, true, null);
             requireCachedColour(context, null);
             captureBothViews(fixture, "f14_t9_undyed_idle_powered");
@@ -103,14 +104,13 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                         SequencerMachine.DEFINITION.rig().accept(sequencer);
                         sequencer.toggleSynth();
                     });
-            context.waitFor(client -> {
-                SequencerBlockEntity sequencer = sequencer(client.level);
-                return sequencer.isActive()
-                        && sequencer.isPowered()
-                        && !sequencer.isDark()
-                        && sequencer.dyeColor() == DyeColor.BLUE
-                        && sequencer.getBlockState().getValue(MachineBlock.ANIMATED);
-            });
+            context.waitFor(client ->
+                    client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
+                            && sequencer.isActive()
+                            && sequencer.isPowered()
+                            && !sequencer.isDark()
+                            && sequencer.dyeColor() == DyeColor.BLUE
+                            && sequencer.getBlockState().getValue(MachineBlock.ANIMATED));
             requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_working");
 
@@ -158,8 +158,8 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
 
     private static boolean showsIdleLook(
             BlockGetter level, boolean powered, @Nullable DyeColor colour) {
-        SequencerBlockEntity sequencer = sequencer(level);
-        return !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
+        return level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
+                && !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
                 && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
                 && sequencer.isPowered() == powered
                 && !sequencer.isDark()

@@ -102,7 +102,8 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
         fixture.pointAtGui(x, y);
         fixture.context.getInput().pressMouse(0);
         fixture.pointAtGui(2, 2);
-        fixture.context.waitFor(client -> screen.getMenu().waterInputDisplaySlot.isActive());
+        fixture.context.waitFor(client ->
+                client.gui.screen() == screen && screen.getMenu().waterInputDisplaySlot.isActive());
     }
 
     private static void checkRoom(
@@ -121,7 +122,10 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
         }
         fixture.context.waitFor(
                 client -> {
-                    var menu = SequencerFaultChipClientGameTest.screen(client).getMenu();
+                    if (!(client.gui.screen() instanceof SequencerScreen screen)) {
+                        return false;
+                    }
+                    var menu = screen.getMenu();
                     return ItemStack.matches(
                                     menu.getSlot(SequencerMachine.SLOT_TANK).getItem(), tank)
                             && menu.getDataSlot(DATA_MAX_WATER_LEVEL) == maxWater

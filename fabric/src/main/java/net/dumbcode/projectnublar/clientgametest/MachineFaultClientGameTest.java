@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineMenu;
@@ -54,13 +56,18 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
                 machine.setItem(TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
                 machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
             });
-            context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER).isActive());
+            context.waitFor(client ->
+                    client.level.getBlockEntity(Fixture.MASTER)
+                                    instanceof TestMachineBlockEntity machine
+                            && machine.isActive());
             fixture.change(machine -> {
                 require(machine.puffs() == 0, "A working machine had already sent fault smoke");
                 machine.getEnergyStorage().setEnergy(0);
             });
             world.getServer().waitFor(server ->
-                    Fixture.machine(server.overworld(), Fixture.MASTER).isDark());
+                    server.overworld().getBlockEntity(Fixture.MASTER)
+                                    instanceof TestMachineBlockEntity machine
+                            && machine.isDark());
             long lostAt = world.getServer().computeOnServer(server ->
                     server.overworld().getGameTime());
             waitForFaultAge(fixture, lostAt, 5);
@@ -83,8 +90,9 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
     private static void checkScreenBounds(Fixture fixture) {
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
         fixture.open(Fixture.MASTER);
-        fixture.context.waitFor(client -> Fixture.screen(client).getMenu()
-                .data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_POWER.bit(), 80);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_POWER.bit(),
+                80);
         fixture.pointAtGui(2, 2);
         fixture.context.runOnClient(client -> {
             var screen = Fixture.screen(client);

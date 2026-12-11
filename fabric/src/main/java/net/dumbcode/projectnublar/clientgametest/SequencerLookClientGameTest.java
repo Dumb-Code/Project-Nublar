@@ -72,6 +72,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                                 .setBlockAndUpdate(MASTER.east(), Blocks.AIR.defaultBlockState());
                         sequencer(server.overworld()).getEnergyStorage().setEnergy(0);
                     });
+            SequencerFaultChipClientGameTest.waitForAssembly(fixture);
             waitForIdleLook(fixture, false);
             captureNoonAndMidnight(fixture, "f14_t7_idle_unpowered");
 
@@ -97,7 +98,10 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                         sequencer.toggleSynth();
                     });
             context.waitFor(client -> {
-                SequencerBlockEntity sequencer = sequencer(client.level);
+                if (!(client.level.getBlockEntity(MASTER)
+                        instanceof SequencerBlockEntity sequencer)) {
+                    return false;
+                }
                 float doorAngle =
                         DoorSwing.angle(
                                 sequencer.screenOpen(),
@@ -134,12 +138,11 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                             return machine.screenFlipGameTime();
                         });
         fixture.context.waitFor(
-                client -> {
-                    var machine = sequencer(client.level);
-                    return machine.screenOpen()
-                            && machine.screenFlipGameTime() == flip
-                            && machine.getBlockState().getValue(MachineBlock.ANIMATED);
-                },
+                client ->
+                        client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity machine
+                                && machine.screenOpen()
+                                && machine.screenFlipGameTime() == flip
+                                && machine.getBlockState().getValue(MachineBlock.ANIMATED),
                 80);
         try (Restore _ = scene.reducedMotion()) {
             fixture.context.runOnClient(SequencerLookClientGameTest::checkGlow);
@@ -243,10 +246,11 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                     machine.getEnergyStorage().setEnergy(0);
                 });
         fixture.context.waitFor(
-                client -> {
-                    var machine = sequencer(client.level);
-                    return machine.isDark() && !machine.isPowered() && !machine.isActive();
-                },
+                client ->
+                        client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity machine
+                                && machine.isDark()
+                                && !machine.isPowered()
+                                && !machine.isActive(),
                 80);
         captureAt(fixture, "noon", FRONT_VIEW_WITH_PANEL, "f14b_p04_sequencer_dark");
     }
@@ -262,8 +266,8 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean showsIdleLook(BlockGetter level, boolean powered) {
-        SequencerBlockEntity sequencer = sequencer(level);
-        return !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
+        return level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
+                && !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
                 && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
                 && sequencer.isPowered() == powered
                 && !sequencer.isDark();

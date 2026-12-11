@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -111,11 +112,11 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                     ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
             machine.getFluidTank().fill(0, Fluids.WATER, 1000, false);
         });
-        context.waitFor(client -> {
-            var machine = ProcessorScene.machine(client.level, master);
-            return machine.isActive()
-                    && machine.progressFraction(0, client.level.getGameTime(), 0F) >= 0.01F;
-        }, 160);
+        context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                        && machine.isActive()
+                        && machine.progressFraction(0, client.level.getGameTime(), 0F) >= 0.01F,
+                160);
         context.runOnClient(client -> {
             require(NublarConfig.statusDisplayEnabled(),
                     "The status display must be enabled for the Processor check");
@@ -142,7 +143,10 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
         });
         fixture.context.waitFor(client -> {
-            var machine = Fixture.machine(client.level, Fixture.MASTER);
+            if (!(client.level.getBlockEntity(Fixture.MASTER)
+                    instanceof TestMachineBlockEntity machine)) {
+                return false;
+            }
             float progress = machine.progressFraction(0, client.level.getGameTime(), 0F);
             return machine.isPowered() && progress > 0.05F && progress < 0.9F;
         });
@@ -150,7 +154,9 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         fixture.capture("f110_p07_powered");
 
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
-        fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER).isDark());
+        fixture.context.waitFor(client ->
+                client.level.getBlockEntity(Fixture.MASTER) instanceof TestMachineBlockEntity machine
+                        && machine.isDark());
         awaitPanel(fixture, false);
         fixture.capture("f110_p07_unpowered");
 

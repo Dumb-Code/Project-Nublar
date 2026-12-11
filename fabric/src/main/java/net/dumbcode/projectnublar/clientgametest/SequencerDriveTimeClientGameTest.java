@@ -12,6 +12,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
@@ -150,7 +151,9 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
         boolean running = words.startsWith("Sequencing");
         fixture.context.waitFor(
                 client -> {
-                    var screen = SequencerFaultChipClientGameTest.screen(client);
+                    if (!(client.gui.screen() instanceof SequencerScreen screen)) {
+                        return false;
+                    }
                     var menu = screen.getMenu();
                     boolean slotsMatch =
                             running
@@ -186,7 +189,10 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
         try {
             fixture.context.waitFor(
                     client -> {
-                        var menu = SequencerFaultChipClientGameTest.screen(client).getMenu();
+                        if (!(client.gui.screen() instanceof SequencerScreen screen)) {
+                            return false;
+                        }
+                        var menu = screen.getMenu();
                         var drive = DriveData.fromStack(menu.storageSlot.getItem());
                         return drive.ids().size() == 1
                                 && WidgetSpritesClientGameTest.showsRow(client, "Tyrannosaurus");

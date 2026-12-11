@@ -20,6 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * F1.3 P7. One Fossil Processor at midnight, from one fixed camera: idle with power, at work, and
@@ -179,9 +180,10 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
      * @param dark whether it stopped for a lack of power
      */
     private record Look(boolean powered, boolean active, boolean dark) {
-        static Look of(Minecraft client) {
-            ProcessorBlockEntity machine = ProcessorScene.machine(client.level, MASTER);
-            return new Look(machine.isPowered(), machine.isActive(), machine.isDark());
+        static @Nullable Look of(Minecraft client) {
+            return client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity machine
+                    ? new Look(machine.isPowered(), machine.isActive(), machine.isDark())
+                    : null;
         }
     }
 }

@@ -91,9 +91,9 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
         try {
             server.waitFor(
                     game ->
-                            ((SequencerBlockEntity) game.overworld().getBlockEntity(MASTER))
-                                            .issueMask()
-                                    == 1 << MachineIssue.OUTPUT_FULL.bit(),
+                            game.overworld().getBlockEntity(MASTER)
+                                            instanceof SequencerBlockEntity machine
+                                    && machine.issueMask() == 1 << MachineIssue.OUTPUT_FULL.bit(),
                     TIMEOUT_TICKS);
         } finally {
             server.runOnServer(game -> MachineTurbo.set(turbo));
@@ -104,7 +104,10 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
             Fixture fixture, MachineIssue issue, String words, String screenshot) {
         fixture.context.waitFor(
                 client -> {
-                    var menu = screen(client).getMenu();
+                    if (!(client.gui.screen() instanceof SequencerScreen screen)) {
+                        return false;
+                    }
+                    var menu = screen.getMenu();
                     return menu.data(MachineMenu.DATA_ISSUES) == 1 << issue.bit()
                             && !menu.storageSlot.getItem().isEmpty()
                             && SequencerMachine.isSample(menu.dnaInputSlot.getItem());
@@ -162,12 +165,20 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     }
 
     static void open(Fixture fixture) {
+        // The menu packet resolves its master immediately on the client.
+        waitForAssembly(fixture);
+        fixture.use(MASTER, Direction.NORTH);
+        fixture.context.waitForScreen(SequencerScreen.class);
+        fixture.context.runOnClient(client -> screen(client));
+        fixture.pointAtGui(2, 2);
+    }
+
+    static void waitForAssembly(Fixture fixture) {
         var definition = SequencerMachine.DEFINITION;
         BlockPos farCorner =
                 MASTER.offset(
                         1 - definition.columns(), definition.rows() - 1, definition.depth() - 1);
         fixture.world.getConnection().waitForClientboundPackets();
-        // The menu packet resolves its master immediately on the client.
         fixture.context.waitFor(
                 client ->
                         client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity machine
@@ -179,10 +190,6 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
                                                         .getBlockState(cell)
                                                         .is(BlockInit.SEQUENCER.partBlock().get())),
                 TIMEOUT_TICKS);
-        fixture.use(MASTER, Direction.NORTH);
-        fixture.context.waitForScreen(SequencerScreen.class);
-        fixture.context.runOnClient(client -> screen(client));
-        fixture.pointAtGui(2, 2);
     }
 
     static SequencerScreen screen(Minecraft client) {

@@ -11,8 +11,10 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Chip;
@@ -161,8 +163,9 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                 .getServer()
                 .waitFor(
                         server ->
-                                ProcessorScene.machine(server.overworld(), MASTER).issueMask()
-                                        == 1 << MachineIssue.NO_FILTER.bit(),
+                                server.overworld().getBlockEntity(MASTER)
+                                                instanceof ProcessorBlockEntity machine
+                                        && machine.issueMask() == 1 << MachineIssue.NO_FILTER.bit(),
                         80);
         scene.open(MASTER, Direction.NORTH);
         scene.close();
@@ -211,12 +214,9 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
 
         scene.moveToMachine(BUCKET_ITEM, SLOT_WATER);
         scene.context.waitFor(client ->
-                ProcessorFrame.screen(client).getMenu().waterMb() == 1000
-                        && ProcessorFrame.screen(client)
-                                .getMenu()
-                                .getSlot(SLOT_WATER)
-                                .getItem()
-                                .is(Items.BUCKET));
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == 1000
+                        && screen.getMenu().getSlot(SLOT_WATER).getItem().is(Items.BUCKET));
         checkStep(
                 scene,
                 new Step(
@@ -233,7 +233,10 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
 
         scene.moveToMachine(TUBE_ITEM, SLOT_TEST_TUBE);
         scene.context.waitFor(
-                client -> new ProcessorFrame(client).message().isEmpty(), MESSAGE_TIMEOUT_TICKS);
+                client ->
+                        client.gui.screen() instanceof ProcessorScreen
+                                && new ProcessorFrame(client).message().isEmpty(),
+                MESSAGE_TIMEOUT_TICKS);
         checkStep(
                 scene,
                 new Step(
@@ -283,13 +286,14 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
         scene.world
                 .getServer()
                 .waitFor(server ->
-                        ProcessorFixtures.progress(
-                                        ProcessorScene.machine(server.overworld(), MASTER))
-                                > 0);
+                        server.overworld().getBlockEntity(MASTER)
+                                        instanceof ProcessorBlockEntity machine
+                                && ProcessorFixtures.progress(machine) > 0);
         try (Restore _ = scene.frozenTicks()) {
             scene.advanceRunTo(PREVIEW_PROGRESS);
             scene.context.waitFor(client ->
-                    ProcessorFrame.screen(client).getMenu().ticksLeft() == PREVIEW_TICKS_LEFT);
+                    client.gui.screen() instanceof ProcessorScreen screen
+                            && screen.getMenu().ticksLeft() == PREVIEW_TICKS_LEFT);
             scene.checkFrame(ProcessorScreenFlowClientGameTest::checkRun);
             scene.captureScreen("f13_p02_step5_running");
             try (Restore _ = scene.window(SMALLEST)) {
@@ -342,9 +346,9 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
     private static void showResult(ProcessorScene scene) {
         scene.finishRun();
         scene.context.waitFor(client ->
-                ProcessorFrame.screen(client).getMenu().waterMb() == 750
-                        && ProcessorFrame.screen(client)
-                                .getMenu()
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == 750
+                        && screen.getMenu()
                                 .getSlot(OUTPUT_SLOT_START + 1)
                                 .getItem()
                                 .is(Items.SAND));

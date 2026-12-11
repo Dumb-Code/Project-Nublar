@@ -7,8 +7,10 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
@@ -98,15 +100,26 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                             "The run moved without power");
                     ProcessorScene.charge(machine);
                 });
+                AtomicInteger observedProgress = new AtomicInteger(LOSS_PROGRESS);
                 world.getServer()
                         .waitFor(server -> {
-                            var machine = ProcessorScene.machine(server.overworld(), MASTER);
+                            if (!(server.overworld().getBlockEntity(MASTER)
+                                    instanceof ProcessorBlockEntity machine)) {
+                                return false;
+                            }
                             int now = ProcessorFixtures.progress(machine);
-                            require(
-                                    now >= LOSS_PROGRESS,
-                                    "The run fell from tick " + LOSS_PROGRESS + " to " + now);
-                            return machine.isActive() && now > LOSS_PROGRESS;
+                            boolean regressed = now < LOSS_PROGRESS;
+                            if (regressed) {
+                                observedProgress.set(now);
+                            }
+                            return regressed || (machine.isActive() && now > LOSS_PROGRESS);
                         });
+                require(
+                        observedProgress.get() == LOSS_PROGRESS,
+                        "The run fell from tick "
+                                + LOSS_PROGRESS
+                                + " to "
+                                + observedProgress.get());
                 takeFilterOut(scene);
                 showOutputFull(scene);
             }
@@ -124,7 +137,9 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             machine.getFluidTank().fill(0, Fluids.WATER, 1000, false);
             ProcessorScene.charge(machine);
         });
-        scene.context.waitFor(client -> clientMachine(client).isActive());
+        scene.context.waitFor(client ->
+                client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity machine
+                        && machine.isActive());
         scene.context.waitTicks(WORK_TICKS);
         try (Restore _ = scene.frozenTicks()) {
             scene.context.runOnClient(client ->
@@ -228,8 +243,9 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
         try (Restore _ = scene.reducedMotion()) {
             scene.context.waitFor(
                     client ->
-                            ProcessorFrame.screen(client).getMenu().data(MachineMenu.DATA_ISSUES)
-                                    == 1 << MachineIssue.OUTPUT_FULL.bit(),
+                            client.gui.screen() instanceof ProcessorScreen screen
+                                    && screen.getMenu().data(MachineMenu.DATA_ISSUES)
+                                            == 1 << MachineIssue.OUTPUT_FULL.bit(),
                     80);
             scene.checkFrame(frame -> {
                 require(
@@ -272,8 +288,9 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             scene.parkMouse();
             scene.change(ProcessorScene::charge);
             scene.context.waitFor(client ->
-                    ProcessorFrame.screen(client).getMenu().data(MachineMenu.DATA_ISSUES)
-                            == 1 << MachineIssue.NO_FILTER.bit());
+                    client.gui.screen() instanceof ProcessorScreen screen
+                            && screen.getMenu().data(MachineMenu.DATA_ISSUES)
+                                    == 1 << MachineIssue.NO_FILTER.bit());
             scene.change(machine ->
                     require(
                             machine.getItem(SLOT_FILTER).isEmpty()

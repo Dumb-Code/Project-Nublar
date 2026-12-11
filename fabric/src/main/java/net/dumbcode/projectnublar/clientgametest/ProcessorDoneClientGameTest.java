@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -162,12 +163,12 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                     });
             scene.context.waitFor(
                     client ->
-                            ProcessorFrame.screen(client)
-                                            .getMenu()
-                                            .getSlot(OUTPUT_SLOT_START)
-                                            .getItem()
-                                            .getCount()
-                                    == 2,
+                            client.gui.screen() instanceof ProcessorScreen screen
+                                    && screen.getMenu()
+                                                    .getSlot(OUTPUT_SLOT_START)
+                                                    .getItem()
+                                                    .getCount()
+                                            == 2,
                     80);
             scene.checkFrame(frame ->
                     requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
@@ -205,11 +206,10 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                                 + " mB"));
         scene.finishRun();
         requireFossilTube(scene, EntityInit.TYRANNOSAURUS_REX.get());
-        scene.context.waitFor(client -> {
-            var menu = ProcessorFrame.screen(client).getMenu();
-            return menu.waterMb() == FULL_TANK
-                    && menu.getSlot(SLOT_WATER).getItem().is(Items.BUCKET);
-        });
+        scene.context.waitFor(client ->
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == FULL_TANK
+                        && screen.getMenu().getSlot(SLOT_WATER).getItem().is(Items.BUCKET));
         String message = "Ready: Tyrannosaurus 35%";
         requireDone(scene, message);
         scene.captureScreen("f13_p05_done_short_message", ScreenTemplate.MESSAGE);
@@ -272,6 +272,9 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         });
         scene.context.waitFor(
                 client -> {
+                    if (!(client.gui.screen() instanceof ProcessorScreen)) {
+                        return false;
+                    }
                     ProcessorFrame frame = new ProcessorFrame(client);
                     return !frame.menu().getSlot(OUTPUT_SLOT_START).hasItem()
                             && frame.message().isEmpty();

@@ -129,7 +129,9 @@ final class ProcessorScene {
     /** Fills the buffer of a finished machine and waits until the client shows it with power. */
     void powerUp(BlockPos master) {
         this.world.getServer().runOnServer(server -> charge(machine(server.overworld(), master)));
-        this.context.waitFor(client -> machine(client.level, master).isPowered());
+        this.context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                        && machine.isPowered());
     }
 
     /** Fills the machine's energy buffer. Server thread only. */
@@ -179,14 +181,20 @@ final class ProcessorScene {
         });
         try {
             server.waitFor(
-                    s -> !machine(s.overworld(), MASTER).getItem(tubeSlot).isEmpty(),
+                    s ->
+                            s.overworld().getBlockEntity(MASTER)
+                                            instanceof ProcessorBlockEntity machine
+                                    && !machine.getItem(tubeSlot).isEmpty(),
                     RUN_END_TIMEOUT_TICKS);
         } finally {
             server.runOnServer(s -> ProcessorFixtures.turbo(false));
         }
         // The tube arrives in the run's last tick. The machine stops in a later one.
         this.context.waitFor(client -> {
-            ProcessorMenu menu = ProcessorFrame.screen(client).getMenu();
+            if (!(client.gui.screen() instanceof ProcessorScreen screen)) {
+                return false;
+            }
+            ProcessorMenu menu = screen.getMenu();
             return menu.getSlot(tubeSlot).hasItem()
                     && (menu.data(MachineMenu.DATA_FLAGS) & MachineBlockEntity.FLAG_ACTIVE) == 0
                     && menu.data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_INPUT.bit();
@@ -210,13 +218,10 @@ final class ProcessorScene {
         this.scene.machines.hold(ItemStack.EMPTY);
         useOn(master, side);
         this.context.waitForScreen(ProcessorScreen.class);
-        this.context.waitFor(client -> {
-            ProcessorMenu menu = ProcessorFrame.screen(client).getMenu();
-            require(
-                    menu.machine().getBlockPos().equals(master),
-                    "The screen opened on another machine than the one at " + master);
-            return menu.tankMb() > 0;
-        });
+        this.context.waitFor(client ->
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().machine().getBlockPos().equals(master)
+                        && screen.getMenu().tankMb() > 0);
         parkMouse();
     }
 
