@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -41,16 +42,22 @@ class MachineGlowTest {
     /** A finished machine with power that is not dark glows, when its look has a mask. */
     @Test
     void aFinishedPoweredMachineWithAMaskGlows() {
-        assertTrue(MachineRenderer.glows(HAS_MASK, ASSEMBLED, POWERED, NOT_DARK));
+        assertTrue(glowsWithoutScreens(HAS_MASK, ASSEMBLED, POWERED, NOT_DARK));
     }
 
     /** No power, the dark state, a missing part or a look with no mask each turn the glow off. */
     @Test
     void noPowerDarkUnfinishedOrNoMaskGivesNoGlow() {
-        assertFalse(MachineRenderer.glows(HAS_MASK, ASSEMBLED, UNPOWERED, NOT_DARK), "no power");
-        assertFalse(MachineRenderer.glows(HAS_MASK, ASSEMBLED, POWERED, DARK), "dark");
-        assertFalse(MachineRenderer.glows(HAS_MASK, UNFINISHED, POWERED, NOT_DARK), "unfinished");
-        assertFalse(MachineRenderer.glows(NO_MASK, ASSEMBLED, POWERED, NOT_DARK), "no mask");
+        assertFalse(glowsWithoutScreens(HAS_MASK, ASSEMBLED, UNPOWERED, NOT_DARK), "no power");
+        assertFalse(glowsWithoutScreens(HAS_MASK, ASSEMBLED, POWERED, DARK), "dark");
+        assertFalse(glowsWithoutScreens(HAS_MASK, UNFINISHED, POWERED, NOT_DARK), "unfinished");
+        assertFalse(glowsWithoutScreens(NO_MASK, ASSEMBLED, POWERED, NOT_DARK), "no mask");
+    }
+
+    private static boolean glowsWithoutScreens(
+            boolean hasMask, boolean assembled, boolean powered, boolean dark) {
+        return MachineRenderer.glows(
+                hasMask, assembled, MachineRenderer.housingLight(assembled, powered, dark, null));
     }
 
     /**
@@ -93,5 +100,46 @@ class MachineGlowTest {
     @Test
     void aBrightnessAboveFullDrawsTheFullGlow() {
         assertEquals(0xFFFFFFFF, MachineRenderer.glowColour(2.0F));
+    }
+
+    @Test
+    void theGlowFadesOverUnlitLightsUntilTheFrameIsFullyDark() {
+        Identifier painted = Identifier.parse("test:painted");
+        Identifier dark = Identifier.parse("test:dark");
+        Identifier lightsOff = Identifier.parse("test:lights_off");
+        MachineLook look = new MachineLook(painted, painted, dark, Identifier.parse("test:glow"));
+        ScreenState screens = new ScreenState();
+        screens.step(0, false, false, 0);
+        for (int age : new int[] {0, 4, 10, 18}) {
+            screens.step(age / 20.0, false, false, age);
+            float light = MachineRenderer.housingLight(ASSEMBLED, UNPOWERED, DARK, screens);
+            assertEquals(
+                    age < 10 ? lightsOff : dark,
+                    MachineRenderer.baseTexture(look, lightsOff, ASSEMBLED, light));
+            assertEquals(age < 10, MachineRenderer.glows(HAS_MASK, ASSEMBLED, light));
+        }
+        screens.step(1, false, true, 0);
+        assertFalse(MachineRenderer.glows(HAS_MASK, ASSEMBLED, screens.housingLight()));
+        screens.step(1.2, false, true, 4);
+        assertTrue(MachineRenderer.glows(HAS_MASK, ASSEMBLED, screens.housingLight()));
+        assertEquals(0.0F, MachineRenderer.housingLight(ASSEMBLED, POWERED, DARK, screens));
+        assertFalse(MachineRenderer.glows(NO_MASK, ASSEMBLED, screens.housingLight()));
+        assertFalse(MachineRenderer.glows(HAS_MASK, UNFINISHED, screens.housingLight()));
+    }
+
+    @Test
+    void anUnfinishedMachineAndALookWithoutScreensKeepTheirPaintedTexture() {
+        Identifier painted = Identifier.parse("test:painted");
+        Identifier dark = Identifier.parse("test:dark");
+        Identifier lightsOff = Identifier.parse("test:lights_off");
+        MachineLook look = new MachineLook(painted, painted, dark, Identifier.parse("test:glow"));
+        ScreenState screens = new ScreenState();
+        screens.step(0, false, false, 10);
+        float unfinished = MachineRenderer.housingLight(UNFINISHED, UNPOWERED, NOT_DARK, screens);
+        assertEquals(painted, MachineRenderer.baseTexture(look, lightsOff, UNFINISHED, unfinished));
+        assertEquals(painted, MachineRenderer.baseTexture(look, null, ASSEMBLED, 1));
+        assertEquals(dark, MachineRenderer.baseTexture(look, null, ASSEMBLED, 0));
+        MachineLook plain = new MachineLook(painted, painted, null, null);
+        assertEquals(painted, MachineRenderer.baseTexture(plain, null, ASSEMBLED, 0));
     }
 }
