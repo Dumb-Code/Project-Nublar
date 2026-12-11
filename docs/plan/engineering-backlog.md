@@ -1779,6 +1779,7 @@ None. The Edit tab adds no item.
 | `editing.clones_per_edit_slot` | 3 |
 | `editing.variation_percent` | 8 (±8 %, D725, tuned in playtest) |
 | `editing.morph_chance` | 0.05 |
+| `editing.rabbit_albino_chance` | 0.05 × min(1, rabbit share ÷ 50 %) added to the albino chance (D579, tuned in playtest) |
 | `editing.slider_range` | ±10 % at 70 % DNA, ±30 % at 100 % DNA, linear |
 | `editing.risk.failure` | 25 % × s² + 2 % per edit |
 | `editing.risk.abnormal` | 10 % × s² + 1 % per edit |
