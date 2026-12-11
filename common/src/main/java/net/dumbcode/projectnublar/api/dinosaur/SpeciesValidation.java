@@ -296,48 +296,67 @@ public final class SpeciesValidation {
 
     /**
      * The hatch roll ({@link CloneRoll}) colours a layer from its palettes, then an offset layer
-     * from its source's colour: an offset from a layer with no palettes, or from another offset
-     * layer, would never get a colour.
+     * from its source's colour: an offset from a layer with no palettes for the same sex, or from
+     * another offset layer, would never get a colour. A layer is listed once for each sex, or once
+     * for both (D587).
      */
     private static void checkPalettes(List<Palette.Layer> layers, Breaks breaks) {
-        Set<VariantLayer> withPalettes = new HashSet<>();
-        Set<VariantLayer> offsetLayers = new HashSet<>();
+        Set<SexLayer> withPalettes = new HashSet<>();
+        Set<SexLayer> offsetLayers = new HashSet<>();
         for (Palette.Layer layer : layers) {
             if (!layer.palettes().isEmpty()) {
-                withPalettes.add(layer.key());
+                withPalettes.add(new SexLayer(layer.key(), layer.sex()));
             } else if (layer.offset().isPresent()) {
-                offsetLayers.add(layer.key());
+                offsetLayers.add(new SexLayer(layer.key(), layer.sex()));
             }
         }
-        Set<VariantLayer> listed = new HashSet<>();
+        List<Palette.Layer> listed = new ArrayList<>();
         for (int i = 0; i < layers.size(); i++) {
             Palette.Layer layer = layers.get(i);
             String field = PALETTES_FIELD + "[" + i + "]";
             String name = nameOf(layer.key());
-            if (!listed.add(layer.key())) {
-                breaks.add(field, name, "each layer listed once");
+            if (listed.stream().anyMatch(earlier -> overlaps(earlier, layer))) {
+                breaks.add(field, name, "each layer listed once for each sex, or once for both");
             }
+            listed.add(layer);
             if (layer.palettes().isEmpty() == layer.offset().isEmpty()) {
                 breaks.add(field, name, "palettes or an offset, not both and not neither");
             } else if (!layer.palettes().isEmpty() && totalWeight(layer.palettes()) == 0) {
                 breaks.add(field + ".palettes", 0, "weights that add up to more than 0");
             }
-            layer.offset().ifPresent(offset -> checkOffset(field, layer.key(), offset,
+            layer.offset().ifPresent(offset -> checkOffset(field, layer, offset,
                     withPalettes, offsetLayers, breaks));
         }
     }
 
-    private static void checkOffset(String field, VariantLayer layer, Palette.Offset offset,
-                                    Set<VariantLayer> withPalettes,
-                                    Set<VariantLayer> offsetLayers, Breaks breaks) {
-        VariantLayer source = offset.source(layer);
-        if (withPalettes.contains(source)) {
+    /** Whether two entries name the same layer for a sex that they share. */
+    private static boolean overlaps(Palette.Layer first, Palette.Layer second) {
+        return first.key().equals(second.key())
+                && (first.sex().isEmpty() || second.sex().isEmpty()
+                        || first.sex().equals(second.sex()));
+    }
+
+    /**
+     * The source of an offset entry has palettes for the entry's sex: an entry of one sex follows
+     * that sex's source or a source for both; an entry for both needs a source for both.
+     */
+    private static void checkOffset(String field, Palette.Layer layer, Palette.Offset offset,
+                                    Set<SexLayer> withPalettes,
+                                    Set<SexLayer> offsetLayers, Breaks breaks) {
+        VariantLayer source = offset.source(layer.key());
+        SexLayer sameSex = new SexLayer(source, layer.sex());
+        SexLayer bothSexes = new SexLayer(source, Optional.empty());
+        if (withPalettes.contains(sameSex) || withPalettes.contains(bothSexes)) {
             return;
         }
-        breaks.add(field + ".offset.from", offset.from(), offsetLayers.contains(source)
+        boolean fromOffset = offsetLayers.contains(sameSex) || offsetLayers.contains(bothSexes);
+        breaks.add(field + ".offset.from", offset.from(), fromOffset
                 ? "a layer with palettes, not another offset layer"
-                : "a layer of the same variant that has palettes");
+                : "a layer of the same variant and sex that has palettes");
     }
+
+    /** A palette entry's layer and sex (empty for both sexes). */
+    private record SexLayer(VariantLayer key, Optional<Gender> sex) {}
 
     private static long totalWeight(List<Palette> palettes) {
         long total = 0;

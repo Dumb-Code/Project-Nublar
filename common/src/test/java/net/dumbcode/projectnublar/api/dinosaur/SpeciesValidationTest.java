@@ -145,6 +145,36 @@ class SpeciesValidationTest {
     }
 
     @Test
+    void aLayerListedOnceForEachSexIsAllowed() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "sex": "male", "palettes": [%1$s]},
+                 {"layer": "body", "sex": "female", "palettes": [%1$s]},
+                 {"layer": "outline", "sex": "male", "offset": {"from": "body", "hue": 0,
+                  "saturation": 0, "lightness": -8}}]""");
+
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+    }
+
+    @Test
+    void aLayerListedForBothSexesAndForOneSexIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "palettes": [%1$s]},
+                 {"layer": "body", "sex": "male", "palettes": [%1$s]}]""");
+
+        assertOneBreak(data, "look.palettes[1]", "body");
+    }
+
+    @Test
+    void anOffsetFromTheOtherSexsLayerIsRefused() {
+        SpeciesData data = withPalettes("""
+                [{"layer": "body", "sex": "female", "palettes": [%s]},
+                 {"layer": "outline", "sex": "male", "offset": {"from": "body", "hue": 0,
+                  "saturation": 0, "lightness": -8}}]""");
+
+        assertOneBreak(data, "look.palettes[1].offset.from", "body");
+    }
+
+    @Test
     void aLayerNeedsPalettesOrAnOffsetButNotBoth() {
         assertOneBreak(withPalettes("[{\"layer\": \"body\"}]"), "look.palettes[0]", "body");
         assertOneBreak(withPalettes("""

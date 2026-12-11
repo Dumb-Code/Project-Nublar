@@ -224,23 +224,34 @@ public record Palette(
      * its palettes or its HSL offset from another layer of the same variant (an outline layer). A
      * layer with no entry keeps the artist's colour. Immutable.
      *
+     * <p>Each sex has its own art, so an entry can be for one sex only (D587): {@code sex} is
+     * {@code male} or {@code female}, and an entry with no {@code sex} is for both. The hatch rolls
+     * the entries of the rolled gender.
+     *
      * <p>A species file gives one of {@code palettes} and {@code offset}, and an offset names a
-     * layer that has palettes. {@link SpeciesValidation} checks both rules. The hatch roll does not
-     * fail on an entry that breaks them: it rolls an entry's palettes first, and gives an offset
-     * layer a colour only when that layer has none yet and its source has one.
+     * layer of the same sex that has palettes. {@link SpeciesValidation} checks both rules. The
+     * hatch roll does not fail on an entry that breaks them: it rolls an entry's palettes first,
+     * and gives an offset layer a colour only when that layer has none yet and its source has one.
      *
      * @param key the variant and layer ({@code variant} left out for the animal's own set)
+     * @param sex the sex whose animals use this entry; empty for both
      * @param palettes the layer's palettes; empty for an offset layer
      * @param offset the layer's offset from another layer; empty for a layer with palettes
      */
-    public record Layer(VariantLayer key, List<Palette> palettes, Optional<Offset> offset) {
+    public record Layer(
+            VariantLayer key,
+            Optional<Gender> sex,
+            List<Palette> palettes,
+            Optional<Offset> offset) {
         /**
-         * The keys of one entry: {@code variant}, {@code layer}, {@code palettes}, {@code offset}.
+         * The keys of one entry: {@code variant}, {@code layer}, {@code sex}, {@code palettes},
+         * {@code offset}.
          */
         public static final MapCodec<Layer> MAP_CODEC =
                 RecordCodecBuilder.mapCodec(instance ->
                         instance.group(
                                         VariantLayer.MAP_CODEC.forGetter(Layer::key),
+                                        Gender.CODEC.optionalFieldOf("sex").forGetter(Layer::sex),
                                         Palette.CODEC
                                                 .listOf()
                                                 .optionalFieldOf("palettes", List.of())
@@ -260,8 +271,28 @@ public record Palette(
          */
         public Layer {
             Objects.requireNonNull(key, "key");
+            Objects.requireNonNull(sex, "sex");
             palettes = List.copyOf(palettes);
             Objects.requireNonNull(offset, "offset");
+        }
+
+        /**
+         * An entry for both sexes.
+         *
+         * @throws NullPointerException if a component or a palette is null
+         */
+        public Layer(VariantLayer key, List<Palette> palettes, Optional<Offset> offset) {
+            this(key, Optional.empty(), palettes, offset);
+        }
+
+        /**
+         * Whether the animals of one sex use this entry.
+         *
+         * @param gender the animal's gender
+         * @return true for an entry of that sex or of both
+         */
+        public boolean isFor(Gender gender) {
+            return sex.map(own -> own == gender).orElse(true);
         }
     }
 

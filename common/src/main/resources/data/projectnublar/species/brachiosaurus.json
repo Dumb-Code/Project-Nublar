@@ -93,5 +93,58 @@
     "intelligence": 10.0,
     "fertility_chance": 100.0,
     "immunity": 10.0
+  },
+  "look": {
+    "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4); weights 30 near the median lightness, 15 just beside it, 6 and 4 at the dark and light ends; a near-grey layer (median saturation below 12) keeps its median hue and its measured saturation (F1.5 Task 8b, D572, D587).",
+    "palettes": [
+      {"layer": "base", "sex": "male", "palettes": [
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [33, 35], "weight": 30},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [33, 35], "weight": 30},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [32, 32], "weight": 15},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [36, 37], "weight": 15},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [30, 31], "weight": 6},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [38, 39], "weight": 4}
+      ]},
+      {"layer": "back", "sex": "male", "palettes": [
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [25, 27], "weight": 30},
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [25, 27], "weight": 30},
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [24, 24], "weight": 15},
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [28, 29], "weight": 15},
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [21, 23], "weight": 6},
+        {"hue": [24, 24], "saturation": [1, 6], "lightness": [30, 31], "weight": 4}
+      ]},
+      {"layer": "belly", "sex": "male", "palettes": [
+        {"hue": [22, 28], "saturation": [13, 22], "lightness": [60, 62], "weight": 30},
+        {"hue": [28, 35], "saturation": [13, 22], "lightness": [60, 62], "weight": 30},
+        {"hue": [22, 37], "saturation": [13, 20], "lightness": [59, 59], "weight": 15},
+        {"hue": [23, 37], "saturation": [14, 22], "lightness": [63, 64], "weight": 15},
+        {"hue": [22, 37], "saturation": [13, 22], "lightness": [56, 58], "weight": 6},
+        {"hue": [22, 37], "saturation": [13, 22], "lightness": [65, 67], "weight": 4}
+      ]},
+      {"layer": "base", "sex": "female", "palettes": [
+        {"hue": [16, 22], "saturation": [15, 24], "lightness": [44, 46], "weight": 30},
+        {"hue": [22, 28], "saturation": [15, 24], "lightness": [44, 46], "weight": 30},
+        {"hue": [16, 28], "saturation": [16, 24], "lightness": [43, 43], "weight": 15},
+        {"hue": [16, 28], "saturation": [15, 24], "lightness": [47, 47], "weight": 15},
+        {"hue": [16, 28], "saturation": [15, 24], "lightness": [40, 42], "weight": 6},
+        {"hue": [16, 28], "saturation": [15, 24], "lightness": [48, 49], "weight": 4}
+      ]},
+      {"layer": "back", "sex": "female", "palettes": [
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [27, 30], "weight": 30},
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [27, 30], "weight": 30},
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [25, 26], "weight": 15},
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [31, 32], "weight": 15},
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [21, 24], "weight": 6},
+        {"hue": [347, 347], "saturation": [4, 23], "lightness": [33, 36], "weight": 4}
+      ]},
+      {"layer": "belly", "sex": "female", "palettes": [
+        {"hue": [35, 41], "saturation": [32, 44], "lightness": [79, 81], "weight": 30},
+        {"hue": [41, 47], "saturation": [32, 44], "lightness": [79, 81], "weight": 30},
+        {"hue": [35, 47], "saturation": [32, 39], "lightness": [78, 78], "weight": 15},
+        {"hue": [35, 47], "saturation": [36, 44], "lightness": [82, 83], "weight": 15},
+        {"hue": [35, 47], "saturation": [32, 44], "lightness": [75, 77], "weight": 6},
+        {"hue": [35, 47], "saturation": [32, 44], "lightness": [84, 86], "weight": 4}
+      ]}
+    ]
   }
 }

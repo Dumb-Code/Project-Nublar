@@ -139,7 +139,8 @@ public final class CloneRoll {
         // A morph replaces the palette roll.
         Map<VariantLayer, LayerColour> colours =
                 morph == Morph.NONE
-                        ? naturalColours(species.look().palettes(), genome.layerColours(), random)
+                        ? naturalColours(
+                                species.look().palettes(), gender, genome.layerColours(), random)
                         : Map.of();
         return genome.withVariation(
                 new CloneVariation(
@@ -154,17 +155,20 @@ public final class CloneRoll {
 
     /**
      * Rolls a natural colour for each layer that the species has palettes for, and for each offset
-     * layer from its source: the Edit tab's Natural button.
+     * layer from its source: the Edit tab's Natural button. Only the entries of {@code gender} and
+     * those for both sexes roll (D587).
      *
      * @param species the species record
+     * @param gender the animal's gender: its palettes roll
      * @param random the random source
      * @return each rolled layer's colour; empty for a species with no palettes
      * @throws NullPointerException if an argument is null
      */
     public static Map<VariantLayer, LayerColour> rollNatural(
-            SpeciesData species, RandomSource random) {
+            SpeciesData species, Gender gender, RandomSource random) {
+        Objects.requireNonNull(gender, "gender");
         Objects.requireNonNull(random, "random");
-        return Map.copyOf(naturalColours(species.look().palettes(), Map.of(), random));
+        return Map.copyOf(naturalColours(species.look().palettes(), gender, Map.of(), random));
     }
 
     /**
@@ -344,13 +348,18 @@ public final class CloneRoll {
     }
 
     /**
-     * The palette roll: a colour for each layer that has palettes and is not in {@code kept} (the
-     * player's colours), then for each offset layer not in {@code kept} whose source has a colour,
-     * the player's or a rolled one. It returns the rolled colours only, and none past {@link
-     * DinoData#MAX_LAYER_COLOURS} with {@code kept}.
+     * The palette roll, over the entries of {@code gender} and of both sexes: a colour for each
+     * layer that has palettes and is not in {@code kept} (the player's colours), then for each
+     * offset layer not in {@code kept} whose source has a colour, the player's or a rolled one. It
+     * returns the rolled colours only, and none past {@link DinoData#MAX_LAYER_COLOURS} with {@code
+     * kept}.
      */
     private static Map<VariantLayer, LayerColour> naturalColours(
-            List<Palette.Layer> layers, Map<VariantLayer, LayerColour> kept, RandomSource random) {
+            List<Palette.Layer> all,
+            Gender gender,
+            Map<VariantLayer, LayerColour> kept,
+            RandomSource random) {
+        List<Palette.Layer> layers = all.stream().filter(layer -> layer.isFor(gender)).toList();
         Map<VariantLayer, LayerColour> colours = new HashMap<>(kept);
         for (Palette.Layer layer : layers) {
             if (layer.palettes().isEmpty() || !hasRoom(colours, layer.key())) {

@@ -94,7 +94,14 @@ class PaletteTest {
                         List.of(),
                         Optional.of(new Palette.Offset("body", -10, 0, -8)));
 
-        for (Palette.Layer layer : List.of(body, outline)) {
+        Palette.Layer maleBody =
+                new Palette.Layer(
+                        VariantLayer.ownSet("body"),
+                        Optional.of(Gender.MALE),
+                        List.of(palette(20, 40, 10)),
+                        Optional.empty());
+
+        for (Palette.Layer layer : List.of(body, outline, maleBody)) {
             JsonObject json =
                     Palette.Layer.CODEC
                             .encodeStart(JsonOps.INSTANCE, layer)

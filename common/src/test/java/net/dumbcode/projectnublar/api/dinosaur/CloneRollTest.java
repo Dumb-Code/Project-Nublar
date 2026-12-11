@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,14 @@ class CloneRollTest {
     private static final double SATURATION_TOLERANCE = 2;
     private static final double LIGHTNESS_TOLERANCE = 1;
 
+    /** Four palettes a quarter turn of hue apart: a rolled hue tells which one was picked. */
+    private static final int FOUR = 4;
+
+    private static final int QUARTER_TURN = 90;
+
+    /** How far a pair count may stray from its expected count, as a share of it (5 sigma). */
+    private static final double PAIR_TOLERANCE = 0.2;
+
     /** A wide, mid-grey palette: enough colour that 8 bits read its hue back closely. */
     private static final Palette WIDE = palette(20, 40, 40, 60, 40, 60, 10);
 
@@ -68,7 +77,7 @@ class CloneRollTest {
         RandomSource random = RandomSource.create(1);
 
         for (int i = 0; i < ROLLS; i++) {
-            LayerColour colour = CloneRoll.rollNatural(species, random).get(BODY);
+            LayerColour colour = CloneRoll.rollNatural(species, Gender.FEMALE, random).get(BODY);
             double[] hsl = hslOf(colour.rgb());
             assertTrue(
                     isInside(hsl, WIDE) || isInside(hsl, narrow),
@@ -83,8 +92,77 @@ class CloneRollTest {
         RandomSource random = RandomSource.create(2);
 
         for (int i = 0; i < ROLLS; i++) {
-            double[] hsl = hslOf(CloneRoll.rollNatural(species, random).get(BODY).rgb());
+            LayerColour colour = CloneRoll.rollNatural(species, Gender.FEMALE, random).get(BODY);
+            double[] hsl = hslOf(colour.rgb());
             assertTrue(isInside(hsl, WIDE), "the weight 0 palette was picked: hue " + hsl[0]);
+        }
+    }
+
+    @Test
+    void eachSexRollsOnlyItsOwnPalettesOfALayer() {
+        Palette male = palette(80, 85, 28, 30, 33, 35, 10);
+        Palette female = palette(30, 35, 27, 28, 38, 40, 10);
+        SpeciesData species =
+                species(sexLayer(BODY, Gender.MALE, male), sexLayer(BODY, Gender.FEMALE, female));
+        RandomSource random = RandomSource.create(6);
+
+        for (int i = 0; i < ROLLS; i++) {
+            double[] maleHsl =
+                    hslOf(CloneRoll.rollNatural(species, Gender.MALE, random).get(BODY).rgb());
+            double[] femaleHsl =
+                    hslOf(CloneRoll.rollNatural(species, Gender.FEMALE, random).get(BODY).rgb());
+            assertTrue(isInside(maleHsl, male), "a male rolled hue " + maleHsl[0]);
+            assertTrue(isInside(femaleHsl, female), "a female rolled hue " + femaleHsl[0]);
+        }
+    }
+
+    @Test
+    void eachLayerOfOneRollPicksItsPaletteApartFromTheOtherLayers() {
+        List<Palette> four = new ArrayList<>();
+        for (int i = 0; i < FOUR; i++) {
+            four.add(palette(i * QUARTER_TURN, i * QUARTER_TURN + 10, 40, 60, 40, 60, 10));
+        }
+        SpeciesData species =
+                species(
+                        new Palette.Layer(BODY, four, Optional.empty()),
+                        new Palette.Layer(BELLY, four, Optional.empty()));
+        RandomSource random = RandomSource.create(8);
+        int[][] pairs = new int[FOUR][FOUR];
+
+        for (int i = 0; i < MANY_ROLLS; i++) {
+            Map<VariantLayer, LayerColour> colours =
+                    CloneRoll.rollNatural(species, Gender.FEMALE, random);
+            pairs[quarterOf(colours.get(BODY))][quarterOf(colours.get(BELLY))]++;
+        }
+
+        // Picks of their own put each of the 16 (body, belly) pairs near 1/16 of the rolls; a
+        // shared pick would fill only the 4 pairs of one palette index.
+        double expected = (double) MANY_ROLLS / (FOUR * FOUR);
+        for (int body = 0; body < FOUR; body++) {
+            for (int belly = 0; belly < FOUR; belly++) {
+                assertEquals(
+                        expected,
+                        pairs[body][belly],
+                        PAIR_TOLERANCE * expected,
+                        "body palette " + body + " with belly palette " + belly);
+            }
+        }
+    }
+
+    @Test
+    void theHatchRollsThePalettesOfTheRolledGender() {
+        Palette male = palette(80, 85, 28, 30, 33, 35, 10);
+        Palette female = palette(30, 35, 27, 28, 38, 40, 10);
+        SpeciesData species =
+                species(sexLayer(BODY, Gender.MALE, male), sexLayer(BODY, Gender.FEMALE, female));
+        RandomSource random = RandomSource.create(7);
+
+        for (int i = 0; i < ROLLS; i++) {
+            DinoData hatched = rollWithoutMorph(egg(), species, random);
+            Palette expected =
+                    hatched.variation().gender().orElseThrow() == Gender.MALE ? male : female;
+            double[] hsl = hslOf(hatched.variation().layerColours().get(BODY).rgb());
+            assertTrue(isInside(hsl, expected), "roll " + i + " gave hue " + hsl[0]);
         }
     }
 
@@ -133,7 +211,7 @@ class CloneRollTest {
         SpeciesData species = species(layer(BODY, fixed), outline);
 
         Map<VariantLayer, LayerColour> colours =
-                CloneRoll.rollNatural(species, RandomSource.create(5));
+                CloneRoll.rollNatural(species, Gender.FEMALE, RandomSource.create(5));
 
         assertHsl(colours.get(BODY), 100, 50, 40);
         assertHsl(colours.get(OUTLINE), 120, 40, 32);
@@ -527,6 +605,10 @@ class CloneRollTest {
         return new Palette.Layer(key, List.of(palettes), Optional.empty());
     }
 
+    private static Palette.Layer sexLayer(VariantLayer key, Gender sex, Palette... palettes) {
+        return new Palette.Layer(key, Optional.of(sex), List.of(palettes), Optional.empty());
+    }
+
     private static Palette palette(
             int hueMin,
             int hueMax,
@@ -589,6 +671,11 @@ class CloneRollTest {
                 d.stressThreshold(),
                 d.lonerGroupMax(),
                 d.aggressionPercent());
+    }
+
+    /** Which of the four palettes a quarter turn apart a colour came from; 359° reads as 0. */
+    private static int quarterOf(LayerColour colour) {
+        return (int) Math.round(hslOf(colour.rgb())[0] / QUARTER_TURN) % FOUR;
     }
 
     private static boolean isInside(double[] hsl, Palette palette) {
