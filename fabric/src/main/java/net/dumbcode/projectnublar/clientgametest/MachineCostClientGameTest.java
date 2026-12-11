@@ -40,6 +40,8 @@ import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
@@ -85,18 +87,26 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * gate line judges the added time per frame on the tester's frame of 85 fps, not this PC's percent.
  * The report {@code cost/frame-cost.txt} and the recordings {@code cost/<case>.jfr} go to the run
  * folder. The report is written again after each case, so its numbers survive a failed check. The
- * test checks the scene, never the frame rate: the gates of D282 and D311 fail it only after the
- * fixes of Tasks 15 and 16.
+ * test checks the scene, never the frame rate: it reports the gate lines and does not fail on them,
+ * because the windows of this PC spread too much for a hard limit (controller ruling, F1.4b).
+ *
+ * <p>Opt-in: the test runs only when {@code nublar.clientgametest.only} names it ({@code
+ * NUBLAR_TESTS=MachineCostClientGameTest}, or {@code -PclientGameTests=MachineCostClientGameTest}),
+ * so a run of every client GameTest skips its 18 minutes.
  */
 public final class MachineCostClientGameTest implements FabricClientGameTest {
     private static final FrameClock CLOCK = new FrameClock();
+    private static final MachineDraws DRAWN = new MachineDraws();
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!ClientGameTestSelection.shouldRun(getClass())) {
+        if (!ClientGameTestSelection.shouldRunOptIn(getClass())) {
             return;
         }
-        context.runOnClient(client -> CLOCK.registerOnce());
+        context.runOnClient(client -> {
+            CLOCK.registerOnce();
+            DRAWN.registerOnce();
+        });
         CostRun.setOptions(context);
         Path folder =
                 context.computeOnClient(client ->
@@ -245,9 +255,9 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             return String.format(
                     Locale.ROOT,
                     "Window %d x %d, GUI scale %d. Render distance %d, simulation distance %d."
-                            + " V-Sync %s. Max frame rate %d (260 = unlimited). Inactivity limit %s."
-                            + " Graphics preset %s, as the client GameTest sets it (clouds %s,"
-                            + " no chunk fade-in). No shader, no other mod.",
+                            + " V-Sync %s. Max frame rate %d (260 = unlimited)."
+                            + " Inactivity limit %s. Graphics preset %s, as the client GameTest"
+                            + " sets it (clouds %s, no chunk fade-in). No shader, no other mod.",
                     window.getWidth(),
                     window.getHeight(),
                     window.getGuiScale(),
@@ -299,6 +309,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     client -> ProcessorScene.machine(client.level, MASTER).isPowered(),
                     START_TIMEOUT_TICKS);
             viewProcessor(NEAR_BLOCKS);
+            requireMachinesDrawn(1, "the Processor in view, 3 blocks");
             measure("idle_3", "Powered idle Processor, 3 blocks", this::processorNotes);
             viewProcessor(FAR_BLOCKS);
             measure("idle_12", "Powered idle Processor, 12 blocks", this::processorNotes);
@@ -422,10 +433,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             this.context.waitTicks(MOVE_WARM_UP_TICKS);
 
             open(CHEST, Direction.UP, ContainerScreen.class);
-            this.context.runOnClient(client ->
-                    require(
-                            machinesDrawn(client) == 0,
-                            "A machine out of view is drawn: " + machinesDrawn(client)));
+            requireMachinesDrawn(0, "scene B, every machine out of view");
             measure("chest", "Chest screen", CostRun::screenNotes);
             this.scene.close();
             openSequencer();
@@ -577,25 +585,23 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     screen.getClass().getSimpleName(),
                     works,
                     NublarConfig.screenReducedMotion(),
-                    machinesDrawn(client));
+                    DRAWN.lastFrame());
         }
 
         /**
-         * Returns how many machines the last frame drew. In scene B every machine is out of view
-         * (the Processor 64 blocks west, the Sequencer behind the camera), so none may draw (F1.4b
-         * Task 15: before it, Fabric drew both).
+         * Requires that the last frame drew this many machines. In scene B every machine is out of
+         * view (the Processor 64 blocks west, the Sequencer behind the camera), so none may draw
+         * (F1.4b Task 15: before it, Fabric drew both). In scene A the Processor in view draws,
+         * which shows that the count sees a machine.
          */
-        private static int machinesDrawn(Minecraft client) {
-            int drawn = 0;
-            for (BlockEntityRenderState state :
-                    client.gameRenderer.gameRenderState()
-                            .levelRenderState
-                            .blockEntityRenderStates) {
-                if (client.level.getBlockEntity(state.blockPos) instanceof MachineBlockEntity) {
-                    drawn++;
-                }
-            }
-            return drawn;
+        private void requireMachinesDrawn(int expected, String where) {
+            this.context.waitTicks(2);
+            this.context.runOnClient(client -> {
+                int drawn = DRAWN.lastFrame();
+                require(
+                        drawn == expected,
+                        where + ": the frame draws " + drawn + " machines, not " + expected);
+            });
         }
 
         // --- Measurement and report -------------------------------------------------------------
@@ -732,9 +738,9 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     .append(" change, clear weather, no mob spawns.\n")
                     .append("Each case: 5 s to settle, then ")
                     .append(CostRun.WINDOWS)
-                    .append(
-                            " windows of 20 s (400 ticks). A frame lasts from the end of one main level render to the end")
-                    .append(" of the next. fps = timed frames / their total time.\n")
+                    .append(" windows of 20 s (400 ticks). A frame lasts from the end of one")
+                    .append(" main level render to the end of the next. fps = timed frames /")
+                    .append(" their total time.\n")
                     .append("Lockstep: in a client GameTest the client waits at each game tick")
                     .append(" for the server's tick and the test thread, so server time shows in")
                     .append(" the client's frame time here. In play the server runs beside it.\n")
@@ -742,8 +748,8 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     .append(" settings) over its windows.\n")
                     .append("Gate: the added time per frame against the base case, on the")
                     .append(" tester's frame of 85 fps (0.0.31 playtest): a gate of p % allows")
-                    .append(
-                            " 1000 / (85 p) - 1000 / 85 ms (controller ruling, F1.4b Task 15).\n\n");
+                    .append(" 1000 / (85 p) - 1000 / 85 ms (controller ruling, F1.4b Task 15).")
+                    .append(" The gate lines are reported; the test does not fail on them.\n\n");
             for (CaseResult result : results.values()) {
                 appendCase(text, result);
             }
@@ -843,6 +849,38 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                                 allowedMillis,
                                 extraMillis <= allowedMillis ? "met" : "below");
             }
+        }
+    }
+
+    /**
+     * Counts the machines that each frame draws: the machine block entity render states at the end
+     * of the frame's extraction, before the level renderer submits them and clears the list. Client
+     * thread only: the listener and every call run there.
+     */
+    private static final class MachineDraws {
+        private boolean registered;
+        private int lastFrame;
+
+        void registerOnce() {
+            if (!this.registered) {
+                LevelExtractionEvents.END_EXTRACTION.register(this::count);
+                this.registered = true;
+            }
+        }
+
+        /** Returns the machines that the last extracted frame draws. */
+        int lastFrame() {
+            return this.lastFrame;
+        }
+
+        private void count(LevelExtractionContext context) {
+            int drawn = 0;
+            for (BlockEntityRenderState state : context.levelState().blockEntityRenderStates) {
+                if (context.level().getBlockEntity(state.blockPos) instanceof MachineBlockEntity) {
+                    drawn++;
+                }
+            }
+            this.lastFrame = drawn;
         }
     }
 

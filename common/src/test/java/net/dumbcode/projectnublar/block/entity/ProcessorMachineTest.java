@@ -28,7 +28,7 @@ class ProcessorMachineTest {
     /**
      * The grid points that the assembled Processor's outline may have. It was 26 x 23 x 17 = 10,166
      * before Task 15 (2.0 ms of walk per frame on the test PC) and is 17 x 17 x 14 = 4,046 after it
-     * (0.8 ms).
+     * (0.72 ms).
      */
     private static final int MAX_GRID_POINTS = 4_100;
 
