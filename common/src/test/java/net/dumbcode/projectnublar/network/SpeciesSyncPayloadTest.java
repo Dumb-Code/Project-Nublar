@@ -105,7 +105,9 @@ class SpeciesSyncPayloadTest {
     /**
      * More than {@link SpeciesSyncPayload#MAX_MEDIANS} layer medians in all are refused on both
      * sides (F1.5 Task 8c): the decode of eleven projections of 96 medians each fails with a
-     * {@link DecoderException}, and the constructor refuses them; ten decode.
+     * {@link DecoderException} at the eleventh, before it reads on (the count here promises 256
+     * projections, so a check after the list would fail on the missing bytes instead), and the
+     * constructor refuses them; ten decode.
      */
     @Test
     void moreThan1024MediansInAllAreRejected() {
@@ -118,9 +120,15 @@ class SpeciesSyncPayloadTest {
         List<SpeciesProjection> fit = tooMany.subList(0, 10);
 
         assertEquals(fit, SpeciesSyncPayload.STREAM_CODEC.decode(wireBytes(fit)).species());
-        RegistryFriendlyByteBuf overLimit = wireBytes(tooMany);
-        assertThrows(DecoderException.class,
+        RegistryFriendlyByteBuf overLimit = newBuffer();
+        overLimit.writeBoolean(true);
+        overLimit.writeVarInt(SpeciesSyncPayload.MAX_SPECIES);
+        for (SpeciesProjection projection : tooMany) {
+            SpeciesProjection.STREAM_CODEC.encode(overLimit, projection);
+        }
+        DecoderException refused = assertThrows(DecoderException.class,
                 () -> SpeciesSyncPayload.STREAM_CODEC.decode(overLimit));
+        assertTrue(refused.getMessage().contains("projection 11 of 256"), refused.getMessage());
         assertThrows(IllegalArgumentException.class,
                 () -> new SpeciesSyncPayload(true, tooMany));
     }

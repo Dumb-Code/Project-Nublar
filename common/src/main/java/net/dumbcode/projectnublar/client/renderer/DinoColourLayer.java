@@ -4,7 +4,6 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -85,9 +84,9 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
         OrderedSubmitNodeCollector collector = renderTasks.order(this.drawRank + 1);
         int colour = renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_COLOURS)[this.index];
         RecolourMode mode = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOUR_MODE);
-        int recolour =
-                mode.vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS)[this.index + 1], colour);
-        if (recolour != LayerRecolour.NONE) {
+        Integer recolour =
+                mode.vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS), this.index + 1);
+        if (recolour != null) {
             RenderType type = mode == RecolourMode.PACK_TINT
                     ? RecolourRenderTypes.translucentMask(this.texture)
                     : this.recolourType;

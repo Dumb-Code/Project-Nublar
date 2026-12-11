@@ -12,11 +12,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * Clones show their rolled colours under Iris with a shader pack (F1.5 Task 8c, lead 2026-12-11:
  * "make sure that we don't fallback and that the clones show the right skin"), in the scene of
- * {@link RaptorRecolourScene}. It runs only when the environment variable {@code NUBLAR_IRIS_DIR}
- * names a folder with the Iris and Sodium jars and one pack zip ({@code fabric/build.gradle}). In a
- * run of all client tests without that variable it logs that it did not run and checks nothing;
- * selected by name without it, it fails, so a run without Iris never counts as a pass. Select it
- * alone ({@code NUBLAR_TESTS}): with the pack on, the other tests' pictures differ.
+ * {@link RaptorRecolourScene}. It is not in {@code fabric.mod.json}: only the local switch {@code
+ * NUBLAR_IRIS_DIR} registers it ({@code fabric/build.gradle}), through a small local mod that the
+ * run loads with Iris, Sodium and the pack that {@code NUBLAR_IRIS_PACK} names. So the normal
+ * client tests never run or count it, and a selection that names it without the switch fails as an
+ * unknown test. With the switch and no selection, it runs alone: with the pack on, the other tests'
+ * pictures differ.
  *
  * <p>The hook must have handed both recolour pipelines to Iris and the pack must be in use: the
  * mode is {@link RecolourMode#PACK_TINT} before and after the pictures, never the fallback.
@@ -33,13 +34,18 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       change and a darker lightness with the detail kept, not for its hue.
  *   <li>{@code f15_iris_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), a
  *       hue far from its own brown: blue all over, with its stripes and belly still darker and
- *       lighter. A plain multiply of the texture by the colour fails this check (45 % on the hue
- *       under BSL); the mask and tint pass it.
+ *       lighter. At least 80 % of its changed pixels must carry the blue. A plain multiply of the
+ *       texture by the colour fails this check (45 % on the hue under BSL); the mask and tint pass
+ *       it.
  *   <li>{@code f15_iris_raptor_removed}: no raptor; it shows which pixels were the raptor's.
  * </ol>
+ *
+ * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
+ * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
+ * where the belly stays lighter than the back.
  */
 public final class DinosaurRecolourIrisClientGameTest implements FabricClientGameTest {
-    /** The pack's file name, which {@code fabric/build.gradle} sets from NUBLAR_IRIS_DIR. */
+    /** The pack's file name, which {@code fabric/build.gradle} sets with the switch. */
     private static final String PACK_PROPERTY = "nublar.clientgametest.iris";
 
     private static final String UNEDITED = "f15_iris_raptor_unedited";
@@ -72,6 +78,9 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     private static final double MIN_CHANGED_SHARE = 0.8;
     private static final double MIN_ON_HUE_SHARE = 0.9;
 
+    /** The share of the far blue's changed pixels that must carry the blue. */
+    private static final double MIN_FAR_ON_HUE_OF_CHANGED = 0.8;
+
     /** Iris compiles the pack when the world first draws: up to a minute. */
     private static final int PACK_LOAD_TICKS = 1200;
 
@@ -82,15 +91,9 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
         }
         String pack = System.getProperty(PACK_PROPERTY, "");
         if (pack.isBlank()) {
-            if (!ClientGameTestSelection.runsAll()) {
-                throw new IllegalStateException(
-                        "DinosaurRecolourIrisClientGameTest was selected, but NUBLAR_IRIS_DIR is"
-                                + " not set: without Iris and a shader pack it cannot pass");
-            }
-            Constants.LOG.warn(
-                    "DinosaurRecolourIrisClientGameTest DID NOT RUN: set NUBLAR_IRIS_DIR "
-                            + "to the folder with the Iris and Sodium jars and a shader pack zip");
-            return;
+            throw new IllegalStateException(
+                    "DinosaurRecolourIrisClientGameTest runs only through NUBLAR_IRIS_DIR, which"
+                            + " also names its shader pack");
         }
         try (TestSingleplayerContext world =
                 context.worldBuilder()
@@ -118,10 +121,13 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     private static void photograph(ClientGameTestContext context, TestSingleplayerContext world) {
         UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, UNEDITED);
         Path unedited = ClientGameTestScreenshots.capture(context, UNEDITED);
+        RaptorRecolourScene.closeUps(context, world, UNEDITED);
         RaptorRecolourScene.colour(context, world, raptor, ROLLED_RGB);
         Path rolled = ClientGameTestScreenshots.capture(context, ROLLED);
+        RaptorRecolourScene.closeUps(context, world, ROLLED);
         RaptorRecolourScene.colour(context, world, raptor, FAR_RGB);
         Path far = ClientGameTestScreenshots.capture(context, FAR_HUE);
+        RaptorRecolourScene.closeUps(context, world, FAR_HUE);
         RaptorRecolourScene.remove(context, world, raptor);
         Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
@@ -140,6 +146,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                         && rolledCounts.keepsDetail(MIN_DETAIL_SHARE);
         boolean farShows =
                 farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+                        && farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)
                         && farCounts.keepsDetail(MIN_DETAIL_SHARE);
         if (rolledCounts.raptorPixels() == 0 || !rolledShows || !farShows) {
             throw new IllegalStateException(

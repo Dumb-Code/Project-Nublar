@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.List;
@@ -16,6 +17,8 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
+import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,7 +26,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Each layer of an animal gets its packed recolour once per change (F1.5 Task 8c, D587): only a
  * coloured, tinted layer gets one; it shifts from the median of the animal's sex, or takes the hue
- * only when the client has no median; and a frame with no change gets the same array.
+ * only when the client has no median; each coloured layer carries its vertex colours, boxed once;
+ * and a frame with no change gets the same object.
  */
 class RecolourCacheTest {
     private static final int BROWN = 0x462C20;
@@ -59,13 +63,30 @@ class RecolourCacheTest {
                                 VariantLayer.ownSet("base"), LayerColour.of(BROWN),
                                 VariantLayer.ownSet("eyes"), LayerColour.of(GREEN)));
 
-        int[] recolours = new RecolourCache().recolours(data, projection(), LAYERS);
+        LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
 
         int base = LayerRecolour.pack(BROWN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness());
         assertArrayEquals(
                 new int[] {base, base, LayerRecolour.NONE, LayerRecolour.NONE},
-                recolours,
+                packed(colours),
                 "base pass, base layer, belly with no colour, fixed eyes");
+    }
+
+    /**
+     * Each coloured index carries its vertex colour for the recolour shader and for a shader pack,
+     * boxed once; an index with no colour carries none.
+     */
+    @Test
+    void eachColouredIndexCarriesItsBoxedShaderAndPackColour() {
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), LayerColour.of(BROWN)));
+
+        LayerVertexColours colours = new RecolourCache().colours(data, projection(), LAYERS);
+
+        assertEquals(colours.packed(0), colours.shaderColour(0));
+        assertEquals(RecolourMask.tint(BROWN), colours.packColour(0));
+        assertSame(colours.shaderColour(0), colours.shaderColour(0));
+        assertNull(colours.shaderColour(2));
+        assertNull(colours.packColour(3));
     }
 
     @Test
@@ -74,30 +95,32 @@ class RecolourCacheTest {
 
         assertEquals(
                 LayerRecolour.packHue(GREEN),
-                new RecolourCache().recolours(data, projection(), LAYERS)[2]);
+                new RecolourCache().colours(data, projection(), LAYERS).packed(2));
         assertEquals(
-                LayerRecolour.packHue(GREEN), new RecolourCache().recolours(data, null, LAYERS)[2]);
+                LayerRecolour.packHue(GREEN),
+                new RecolourCache().colours(data, null, LAYERS).packed(2));
     }
 
     @Test
     void anUneditedAnimalGetsNoRecolour() {
-        int[] recolours = new RecolourCache().recolours(new DinoData(), projection(), LAYERS);
+        LayerVertexColours colours =
+                new RecolourCache().colours(new DinoData(), projection(), LAYERS);
 
-        for (int recolour : recolours) {
+        for (int recolour : packed(colours)) {
             assertEquals(LayerRecolour.NONE, recolour);
         }
     }
 
     @Test
-    void theArrayIsMadeAgainOnlyWhenTheGenomeChanges() {
+    void theColoursAreMadeAgainOnlyWhenTheGenomeChanges() {
         RecolourCache cache = new RecolourCache();
         DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), LayerColour.of(BROWN)));
         SpeciesProjection projection = projection();
 
-        int[] first = cache.recolours(data, projection, LAYERS);
-        int[] again = cache.recolours(data, projection, LAYERS);
-        int[] changed =
-                cache.recolours(
+        LayerVertexColours first = cache.colours(data, projection, LAYERS);
+        LayerVertexColours again = cache.colours(data, projection, LAYERS);
+        LayerVertexColours changed =
+                cache.colours(
                         coloured(Map.of(VariantLayer.ownSet("base"), LayerColour.of(GREEN))),
                         projection,
                         LAYERS);
@@ -106,7 +129,7 @@ class RecolourCacheTest {
         assertNotSame(first, changed);
         assertEquals(
                 LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
-                changed[0]);
+                changed.packed(0));
     }
 
     /** The legacy Edit page changes the Sequencer's genome in place; its preview must follow. */
@@ -115,12 +138,20 @@ class RecolourCacheTest {
         RecolourCache cache = new RecolourCache();
         DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), LayerColour.of(BROWN)));
         SpeciesProjection projection = projection();
-        cache.recolours(data, projection, LAYERS);
+        cache.colours(data, projection, LAYERS);
 
         data.setLayerColours(Map.of(VariantLayer.ownSet("base"), LayerColour.of(GREEN)));
 
         assertEquals(
                 LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
-                cache.recolours(data, projection, LAYERS)[0]);
+                cache.colours(data, projection, LAYERS).packed(0));
+    }
+
+    private static int[] packed(LayerVertexColours colours) {
+        int[] packed = new int[colours.size()];
+        for (int i = 0; i < packed.length; i++) {
+            packed[i] = colours.packed(i);
+        }
+        return packed;
     }
 }

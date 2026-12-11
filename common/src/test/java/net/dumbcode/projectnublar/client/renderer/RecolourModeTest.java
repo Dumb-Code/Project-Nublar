@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 import org.junit.jupiter.api.Test;
 
@@ -41,13 +43,15 @@ class RecolourModeTest {
 
     @Test
     void eachModeGivesItsVertexColourAndALayerWithNoColourAlwaysDrawsAsBefore() {
-        assertEquals(PACKED, RecolourMode.RECOLOUR.vertexColour(PACKED, COLOUR));
-        assertEquals(
-                RecolourMask.tint(COLOUR), RecolourMode.PACK_TINT.vertexColour(PACKED, COLOUR));
-        assertEquals(LayerRecolour.NONE, RecolourMode.VANILLA.vertexColour(PACKED, COLOUR));
+        LayerVertexColours colours =
+                LayerVertexColours.of(
+                        new int[] {PACKED, LayerRecolour.NONE}, new int[] {COLOUR, COLOUR});
+
+        assertEquals(PACKED, RecolourMode.RECOLOUR.vertexColour(colours, 0));
+        assertEquals(RecolourMask.tint(COLOUR), RecolourMode.PACK_TINT.vertexColour(colours, 0));
+        assertNull(RecolourMode.VANILLA.vertexColour(colours, 0));
         for (RecolourMode mode : RecolourMode.values()) {
-            assertEquals(
-                    LayerRecolour.NONE, mode.vertexColour(LayerRecolour.NONE, COLOUR), mode.name());
+            assertNull(mode.vertexColour(colours, 1), mode.name());
         }
     }
 

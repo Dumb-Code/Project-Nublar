@@ -9,10 +9,11 @@ import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The packed recolour ({@link LayerRecolour}) of each layer of one animal (F1.5 Task 8c, D587),
+ * The vertex colours ({@link LayerVertexColours}) of each layer of one animal (F1.5 Task 8c, D587),
  * made again only when the genome's colour map ({@link DinoData#modelColours}), its sex, the
  * species projection or the layer list changes. The colour map is a new object after each change,
  * also when the legacy Edit page changes a genome in place, so it is compared by identity. The
@@ -30,52 +31,58 @@ final class RecolourCache {
     /** The name of the base pass's colour, as {@link Dinosaur#layerColor} reads it. */
     private static final String BASE_LAYER = "base";
 
-    private static final int[] NO_LAYERS = {};
-
     private @Nullable Map<String, LayerColour> colours;
     private @Nullable Gender sex;
     private @Nullable SpeciesProjection projection;
     private @Nullable List<DinoLayer> layers;
-    private int[] recolours = NO_LAYERS;
+    private @Nullable LayerVertexColours colourCache;
 
     /**
-     * Returns the recolour of the base pass at index 0 and of each layer of {@code layers} at its
-     * index plus 1. The array is shared: callers must not change it.
+     * Returns the vertex colours of the base pass at index 0 and of each layer of {@code layers} at
+     * its index plus 1.
      *
      * @param data the animal's genome
      * @param projection the client's projection of the animal's species, or null for none
      * @param layers the animal's layers ({@code Dinosaur.getLayers()})
-     * @return the recolours
+     * @return the vertex colours
      */
-    int[] recolours(DinoData data, @Nullable SpeciesProjection projection, List<DinoLayer> layers) {
+    LayerVertexColours colours(
+            DinoData data, @Nullable SpeciesProjection projection, List<DinoLayer> layers) {
         Map<String, LayerColour> currentColours = data.modelColours();
         Gender currentSex = data.gender();
-        if (currentColours != this.colours
+        LayerVertexColours cached = this.colourCache;
+        if (cached == null
+                || currentColours != this.colours
                 || currentSex != this.sex
                 || projection != this.projection
                 || layers != this.layers) {
-            this.recolours = build(data, projection, layers);
+            cached = build(data, projection, layers);
+            this.colourCache = cached;
             this.colours = currentColours;
             this.sex = currentSex;
             this.projection = projection;
             this.layers = layers;
         }
-        return this.recolours;
+        return cached;
     }
 
-    private static int[] build(
+    private static LayerVertexColours build(
             DinoData data, @Nullable SpeciesProjection projection, List<DinoLayer> layers) {
         Gender sex = data.gender();
-        int[] built = new int[layers.size() + 1];
-        built[0] = recolourOf(data, projection, BASE_LAYER, sex);
+        int[] packed = new int[layers.size() + 1];
+        int[] colours = new int[layers.size() + 1];
+        packed[0] = recolourOf(data, projection, BASE_LAYER, sex);
+        colours[0] = data.colourOf(BASE_LAYER).argb();
         for (int i = 0; i < layers.size(); i++) {
             DinoLayer layer = layers.get(i);
-            built[i + 1] =
-                    layer.getBasicLayer() == -1
-                            ? LayerRecolour.NONE
-                            : recolourOf(data, projection, layer.getLayerName(), sex);
+            if (layer.getBasicLayer() == -1) {
+                packed[i + 1] = LayerRecolour.NONE;
+            } else {
+                packed[i + 1] = recolourOf(data, projection, layer.getLayerName(), sex);
+                colours[i + 1] = data.colourOf(layer.getLayerName()).argb();
+            }
         }
-        return built;
+        return LayerVertexColours.of(packed, colours);
     }
 
     /**

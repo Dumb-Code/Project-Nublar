@@ -20,12 +20,21 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       detail: the spread of its lightness stays near the unedited one. The rolled hue is near the
  *       texture's own brown, so the hue alone cannot tell the recolour from the renderer before it,
  *       which multiplied the texture by the colour and so shrinks that spread about 5 times.
+ *   <li>{@code f15_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), far
+ *       from its own brown: blue all over, its stripes darker and its belly lighter. At least 80 %
+ *       of its changed pixels must carry the blue, and it keeps its detail.
  *   <li>The raptor is removed, so the last picture shows which pixels are the raptor's.
  * </ol>
+ *
+ * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
+ * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
+ * where the belly stays lighter than the back. The same pictures with a shader pack are in {@code
+ * DinosaurRecolourIrisClientGameTest}.
  */
 public final class DinosaurRecolourClientGameTest implements FabricClientGameTest {
     private static final String UNEDITED = "f15_raptor_unedited";
     private static final String ROLLED = "f15_raptor_rolled_colour";
+    private static final String FAR_HUE = "f15_raptor_far_hue";
     private static final String EMPTY = "f15_raptor_removed";
 
     /**
@@ -35,6 +44,15 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     private static final int ROLLED_RGB = 0x462C20;
 
     private static final float ROLLED_HUE_DEGREES = 19F;
+
+    /** HSL 200 degrees, 50 %, 40 %: a blue far from the texture's own brown. */
+    private static final int FAR_RGB = 0x337799;
+
+    private static final float FAR_HUE_DEGREES = 200F;
+
+    /** The share of the far blue's changed pixels that must carry the blue. */
+    private static final double MIN_FAR_ON_HUE_OF_CHANGED = 0.8;
+
     private static final float HUE_TOLERANCE_DEGREES = 10F;
 
     /** The share of the raptor's pixels that the rolled colour must change. */
@@ -67,19 +85,32 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             Path unedited =
                     ClientGameTestScreenshots.captureAndCompare(
                             context, UNEDITED, RaptorRecolourScene.RAPTOR, List.of());
+            RaptorRecolourScene.closeUps(context, world, UNEDITED);
             RaptorRecolourScene.colour(context, world, raptor, ROLLED_RGB);
             Path rolled = ClientGameTestScreenshots.capture(context, ROLLED);
+            RaptorRecolourScene.closeUps(context, world, ROLLED);
+            RaptorRecolourScene.colour(context, world, raptor, FAR_RGB);
+            Path far = ClientGameTestScreenshots.capture(context, FAR_HUE);
+            RaptorRecolourScene.closeUps(context, world, FAR_HUE);
             RaptorRecolourScene.remove(context, world, raptor);
             Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
             RaptorRecolourScene.Counts counts =
                     RaptorRecolourScene.compare(
                             unedited, rolled, empty, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+            RaptorRecolourScene.Counts farCounts =
+                    RaptorRecolourScene.compare(
+                            unedited, far, empty, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+            Constants.LOG.info("Rolled colour check: {}; far hue check: {}", counts, farCounts);
             if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                     || !counts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The rolled colour does not show: " + counts);
             }
-            Constants.LOG.info("Rolled colour check: {}", counts);
+            if (!farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+                    || !farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)
+                    || !farCounts.keepsDetail(MIN_DETAIL_SHARE)) {
+                throw new IllegalStateException("The far blue does not show: " + farCounts);
+            }
         }
     }
 }

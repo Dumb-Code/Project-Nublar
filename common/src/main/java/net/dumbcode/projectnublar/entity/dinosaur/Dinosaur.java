@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.client.CommonClientClass;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.data.DietReloadListener;
@@ -351,8 +352,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private boolean startingNeedsSet;
     /**
-     * Client: the packed recolour of each layer ({@link #layerRecolours}), made the first time the
-     * animal draws. Not saved.
+     * Client: the vertex colours of each layer ({@link #layerVertexColours}), made the first time
+     * the animal draws. Not saved.
      */
     private @Nullable RecolourCache recolourCache;
     /**
@@ -2101,19 +2102,18 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Client: the packed recolour of the base pass at index 0 and of each of {@code layers} at
-     * its index plus 1, or {@code LayerRecolour.NONE} for a layer with no colour (F1.5 Task 8c,
-     * D587). Made again only when the genome, the species projection or the layer list changes,
-     * so the renderer may call it every frame. The array is shared: do not change it.
+     * Client: the vertex colours of the base pass at index 0 and of each of {@code layers} at its
+     * index plus 1 (F1.5 Task 8c, D587). Made again only when the colours, the sex, the species
+     * projection or the layer list changes, so the renderer may call it every frame.
      *
      * @param layers this animal's layers, {@link #getLayers()}
-     * @return the recolours
+     * @return the vertex colours
      */
-    public int[] layerRecolours(List<DinoLayer> layers) {
+    public LayerVertexColours layerVertexColours(List<DinoLayer> layers) {
         if (this.recolourCache == null) {
             this.recolourCache = new RecolourCache();
         }
-        return this.recolourCache.recolours(getDinoData(), SpeciesRegistry.projection(getType()),
+        return this.recolourCache.colours(getDinoData(), SpeciesRegistry.projection(getType()),
                 layers);
     }
 

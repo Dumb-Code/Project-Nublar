@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.network.s2c;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
@@ -16,8 +18,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * switch as one byte, the projection count as a var-int, then each projection.
  *
  * <p>Immutable. The decode refuses a count above {@link #MAX_SPECIES} before it reads or
- * allocates a projection, and more than {@link #MAX_MEDIANS} layer medians in all once it has read
- * them (each projection holds at most {@link SpeciesProjection#MAX_MEDIANS}).
+ * allocates a projection, and stops at the first projection that takes the layer medians past
+ * {@link #MAX_MEDIANS} in all (each projection holds at most {@link SpeciesProjection#MAX_MEDIANS}).
  *
  * @param breedingEnabled the server's {@code features.breeding}
  * @param species         one projection per species record; at most {@link #MAX_SPECIES}, with
@@ -41,13 +43,16 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
     public static final Type<SpeciesSyncPayload> TYPE =
             new Type<>(Constants.modLoc("species_sync"));
 
+    /** The projection count as a var-int, then each projection, within both limits. */
+    private static final StreamCodec<ByteBuf, List<SpeciesProjection>> SPECIES_CODEC =
+            StreamCodec.of(SpeciesSyncPayload::encodeSpecies, SpeciesSyncPayload::decodeSpecies);
+
     /** The switch, then the bounded projection list. */
     public static final StreamCodec<RegistryFriendlyByteBuf, SpeciesSyncPayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.BOOL, SpeciesSyncPayload::breedingEnabled,
-                    SpeciesProjection.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_SPECIES)),
-                    SpeciesSyncPayload::species,
-                    SpeciesSyncPayload::decoded);
+                    SPECIES_CODEC, SpeciesSyncPayload::species,
+                    SpeciesSyncPayload::new);
 
     /**
      * Keeps an unmodifiable copy of the projections.
@@ -83,15 +88,29 @@ public record SpeciesSyncPayload(boolean breedingEnabled, List<SpeciesProjection
         return count;
     }
 
-    /** The decoded payload; more than {@link #MAX_MEDIANS} medians fail the decode. */
-    private static SpeciesSyncPayload decoded(boolean breedingEnabled,
-                                              List<SpeciesProjection> species) {
-        int medians = medianCount(species);
-        if (medians > MAX_MEDIANS) {
-            throw new DecoderException("A species sync carries at most " + MAX_MEDIANS
-                    + " layer medians, not " + medians);
+    private static void encodeSpecies(ByteBuf buf, List<SpeciesProjection> species) {
+        ByteBufCodecs.writeCount(buf, species.size(), MAX_SPECIES);
+        for (SpeciesProjection projection : species) {
+            SpeciesProjection.STREAM_CODEC.encode(buf, projection);
         }
-        return new SpeciesSyncPayload(breedingEnabled, species);
+    }
+
+    /** Reads the projections, and stops at the one that takes the medians past the limit. */
+    private static List<SpeciesProjection> decodeSpecies(ByteBuf buf) {
+        int count = ByteBufCodecs.readCount(buf, MAX_SPECIES);
+        List<SpeciesProjection> species = new ArrayList<>(count);
+        int medians = 0;
+        for (int i = 0; i < count; i++) {
+            SpeciesProjection projection = SpeciesProjection.STREAM_CODEC.decode(buf);
+            medians += projection.medians().size();
+            if (medians > MAX_MEDIANS) {
+                throw new DecoderException("A species sync carries at most " + MAX_MEDIANS
+                        + " layer medians; projection " + (i + 1) + " of " + count
+                        + " takes them to " + medians);
+            }
+            species.add(projection);
+        }
+        return species;
     }
 
     @Override

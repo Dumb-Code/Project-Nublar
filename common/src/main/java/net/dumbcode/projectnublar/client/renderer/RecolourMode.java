@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.client.renderer;
 
-import java.util.function.IntBinaryOperator;
-import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerVertexColours;
 import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * How a dinosaur's coloured layers draw this frame (F1.5 Task 8c): with the recolour shader, with
@@ -13,24 +13,24 @@ import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
  */
 public enum RecolourMode {
     /** The recolour shader draws each coloured layer from its packed vertex colour. */
-    RECOLOUR((recolour, colour) -> recolour),
+    RECOLOUR(LayerVertexColours::shaderColour),
     /**
      * A shader pack is in use and Iris draws the recolour pipelines with the pack's entity
      * programs: each coloured layer draws its grey mask, with the tint of {@link RecolourMask} as
      * its vertex colour.
      */
-    PACK_TINT((recolour, colour) -> RecolourMask.tint(colour)),
+    PACK_TINT(LayerVertexColours::packColour),
     /**
      * Iris is loaded but its hook failed: every layer draws as before Task 8c, so no layer is ever
      * invisible.
      */
-    VANILLA((recolour, colour) -> LayerRecolour.NONE);
+    VANILLA((colours, index) -> null);
 
-    /** The vertex colour of a coloured layer, from its packed recolour and its ARGB colour. */
-    private final IntBinaryOperator colouredLayer;
+    /** Picks the vertex colour of one index in this mode. */
+    private final ColourPick pick;
 
-    RecolourMode(IntBinaryOperator colouredLayer) {
-        this.colouredLayer = colouredLayer;
+    RecolourMode(ColourPick pick) {
+        this.pick = pick;
     }
 
     /**
@@ -53,18 +53,22 @@ public enum RecolourMode {
     }
 
     /**
-     * Returns the vertex colour that a layer draws with in this mode, or {@link LayerRecolour#NONE}
-     * when the layer draws as before Task 8c.
+     * Returns the vertex colour that the base pass or a layer draws with in this mode, or null when
+     * it draws as before Task 8c: it has no colour, or the mode is {@link #VANILLA}.
      *
-     * @param recolour the layer's packed recolour, or {@link LayerRecolour#NONE} for a layer with
-     *     no colour
-     * @param colour the layer's ARGB colour ({@code Dinosaur.layerColor})
-     * @return the vertex colour, or {@link LayerRecolour#NONE}
+     * @param colours the animal's vertex colours ({@code Dinosaur.layerVertexColours})
+     * @param index 0 for the base pass, a layer's index plus 1 for a layer
+     * @return the boxed vertex colour, or null
      */
-    int vertexColour(int recolour, int colour) {
-        if (recolour == LayerRecolour.NONE) {
-            return LayerRecolour.NONE;
-        }
-        return this.colouredLayer.applyAsInt(recolour, colour);
+    @Nullable
+    Integer vertexColour(LayerVertexColours colours, int index) {
+        return this.pick.at(colours, index);
+    }
+
+    /** The vertex colour of one index of an animal's colours, or null. */
+    @FunctionalInterface
+    private interface ColourPick {
+        @Nullable
+        Integer at(LayerVertexColours colours, int index);
     }
 }

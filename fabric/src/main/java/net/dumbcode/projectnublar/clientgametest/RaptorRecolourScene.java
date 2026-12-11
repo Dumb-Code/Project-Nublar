@@ -33,6 +33,9 @@ import net.minecraft.world.entity.Entity;
  * from the player, in a world frozen before the raptor exists, so every run draws the first frame
  * of its idle animation. The hatch's rolled colour goes onto its base layer; at the end the raptor
  * is removed, so a last picture shows which pixels were the raptor's.
+ *
+ * <p>Close-ups ({@link #closeUps}) look at the head, with its fixed eyes and teeth, and at the
+ * flank and belly, from about a block and a half, for a person or an agent to judge.
  */
 final class RaptorRecolourScene {
     /** The raptor and some sky and grass around it, in window pixels. */
@@ -48,7 +51,23 @@ final class RaptorRecolourScene {
     /** A changed pixel with less chroma than this, of 255, has no hue to read. */
     private static final int MIN_CHROMA = 16;
 
-    private RaptorRecolourScene() {}
+    /** The main view: five blocks north of the raptor, looking south at its side. */
+    private static final View MAIN = new View(0.5, -4.5, 12F);
+
+    /** The head: the eyes and teeth, which no colour changes. */
+    private static final View HEAD = new View(-0.6, -0.4, -4F);
+
+    /** The middle of the body: the flank above and the belly below. */
+    private static final View FLANK = new View(0.4, -0.6, 20F);
+
+    /** The ground the player stands on, as the summon puts the raptor. */
+    private static final double STAND_Y = -60;
+
+    private static final double ARRIVED = 0.01;
+
+    private RaptorRecolourScene() {
+        throw new AssertionError("No instances");
+    }
 
     /**
      * Freezes the world at noon, summons the raptor side-on in front of the player and waits until
@@ -61,7 +80,7 @@ final class RaptorRecolourScene {
         world.getConnection().waitForChunksRender();
         world.getServer().runCommand("time set noon");
         world.getServer().runCommand("weather clear");
-        world.getServer().runCommand("tp @p 0.5 -60 -4.5 0 12");
+        world.getServer().runCommand(MAIN.command());
         world.getConnection().waitForChunksDownload();
         // Frozen before the raptor exists, so its animation time stays at its first frame.
         world.getServer().runCommand("tick freeze");
@@ -79,6 +98,37 @@ final class RaptorRecolourScene {
         context.runOnClient(client -> requireSideOn(client, raptor));
         ClientGameTestScreenshots.requireEntityInView(context, raptor, screenshot);
         return raptor;
+    }
+
+    /**
+     * Takes the close-ups {@code <screenshot>_head} and {@code <screenshot>_flank} with the HUD and
+     * hand hidden (vanilla's F1), then returns to the main view with them shown, so the next
+     * picture is taken from exactly where the first one was.
+     */
+    static void closeUps(
+            ClientGameTestContext context, TestSingleplayerContext world, String screenshot) {
+        context.runOnClient(client -> hideHud(client, true));
+        lookFrom(context, world, HEAD);
+        ClientGameTestScreenshots.capture(context, screenshot + "_head");
+        lookFrom(context, world, FLANK);
+        ClientGameTestScreenshots.capture(context, screenshot + "_flank");
+        context.runOnClient(client -> hideHud(client, false));
+        lookFrom(context, world, MAIN);
+    }
+
+    private static void hideHud(Minecraft client, boolean hidden) {
+        if (client.gui.hud.isHidden() != hidden) {
+            client.gui.hud.toggle();
+        }
+    }
+
+    private static void lookFrom(
+            ClientGameTestContext context, TestSingleplayerContext world, View view) {
+        world.getServer().runCommand(view.command());
+        context.waitFor(client ->
+                view.reached(client.player.getX(), client.player.getZ(), client.player.getXRot()));
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(SETTLE_TICKS);
     }
 
     /** Gives the raptor's base layer the hatch's rolled colour {@code rgb} and waits for it. */
@@ -228,6 +278,26 @@ final class RaptorRecolourScene {
         }
     }
 
+    /**
+     * Where the player stands, facing south (yaw 0) at the raptor's side, and how far down it
+     * looks.
+     *
+     * @param x the player's x
+     * @param z the player's z
+     * @param pitch degrees down
+     */
+    private record View(double x, double z, float pitch) {
+        String command() {
+            return String.format(Locale.ROOT, "tp @p %s %s %s 0 %s", x, STAND_Y, z, pitch);
+        }
+
+        boolean reached(double playerX, double playerZ, float playerPitch) {
+            return Math.abs(playerX - x) < ARRIVED
+                    && Math.abs(playerZ - z) < ARRIVED
+                    && Math.abs(playerPitch - pitch) < ARRIVED;
+        }
+    }
+
     /** The mean and the spread of the HSL lightness of some pixels, 0 to 1. */
     private static final class Lightness {
         private int count;
@@ -280,6 +350,14 @@ final class RaptorRecolourScene {
                     && changed >= raptorPixels * changedShare
                     && withHue > 0
                     && onHue >= withHue * hueShare;
+        }
+
+        /**
+         * Whether at least {@code share} of the changed pixels carry the hue, so a few coloured
+         * pixels among grey ones do not pass.
+         */
+        boolean carriesHue(double share) {
+            return changed > 0 && onHue >= changed * share;
         }
 
         /** Whether the coloured picture keeps at least {@code share} of the lightness spread. */
