@@ -292,7 +292,7 @@ public record Palette(
          * @return true for an entry of that sex or of both
          */
         public boolean isFor(Gender gender) {
-            return sex.map(own -> own == gender).orElse(true);
+            return sex.orElse(gender) == gender;
         }
     }
 

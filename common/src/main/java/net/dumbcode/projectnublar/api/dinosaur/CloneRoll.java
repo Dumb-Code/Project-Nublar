@@ -359,17 +359,20 @@ public final class CloneRoll {
             Gender gender,
             Map<VariantLayer, LayerColour> kept,
             RandomSource random) {
-        List<Palette.Layer> layers = all.stream().filter(layer -> layer.isFor(gender)).toList();
         Map<VariantLayer, LayerColour> colours = new HashMap<>(kept);
-        for (Palette.Layer layer : layers) {
-            if (layer.palettes().isEmpty() || !hasRoom(colours, layer.key())) {
+        for (Palette.Layer layer : all) {
+            if (!layer.isFor(gender)
+                    || layer.palettes().isEmpty()
+                    || !hasRoom(colours, layer.key())) {
                 continue;
             }
             Palette.pick(layer.palettes(), random)
                     .ifPresent(palette -> colours.put(layer.key(), palette.roll(random)));
         }
-        for (Palette.Layer layer : layers) {
-            if (layer.offset().isEmpty() || !hasRoom(colours, layer.key())) {
+        for (Palette.Layer layer : all) {
+            if (!layer.isFor(gender)
+                    || layer.offset().isEmpty()
+                    || !hasRoom(colours, layer.key())) {
                 continue;
             }
             Palette.Offset offset = layer.offset().orElseThrow();

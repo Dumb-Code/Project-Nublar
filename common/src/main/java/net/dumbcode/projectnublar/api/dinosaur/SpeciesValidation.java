@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The checks of a species file that its codec does not make (engineering backlog M0.B00
@@ -305,9 +306,9 @@ public final class SpeciesValidation {
         Set<SexLayer> offsetLayers = new HashSet<>();
         for (Palette.Layer layer : layers) {
             if (!layer.palettes().isEmpty()) {
-                withPalettes.add(new SexLayer(layer.key(), layer.sex()));
+                withPalettes.add(SexLayer.of(layer.key(), layer));
             } else if (layer.offset().isPresent()) {
-                offsetLayers.add(new SexLayer(layer.key(), layer.sex()));
+                offsetLayers.add(SexLayer.of(layer.key(), layer));
             }
         }
         List<Palette.Layer> listed = new ArrayList<>();
@@ -344,8 +345,8 @@ public final class SpeciesValidation {
                                     Set<SexLayer> withPalettes,
                                     Set<SexLayer> offsetLayers, Breaks breaks) {
         VariantLayer source = offset.source(layer.key());
-        SexLayer sameSex = new SexLayer(source, layer.sex());
-        SexLayer bothSexes = new SexLayer(source, Optional.empty());
+        SexLayer sameSex = SexLayer.of(source, layer);
+        SexLayer bothSexes = new SexLayer(source, null);
         if (withPalettes.contains(sameSex) || withPalettes.contains(bothSexes)) {
             return;
         }
@@ -355,8 +356,18 @@ public final class SpeciesValidation {
                 : "a layer of the same variant and sex that has palettes");
     }
 
-    /** A palette entry's layer and sex (empty for both sexes). */
-    private record SexLayer(VariantLayer key, Optional<Gender> sex) {}
+    /**
+     * A palette entry's layer and sex.
+     *
+     * @param key the layer
+     * @param sex the sex; null for both sexes
+     */
+    private record SexLayer(VariantLayer key, @Nullable Gender sex) {
+        /** A layer with the sex of a palette entry. */
+        static SexLayer of(VariantLayer key, Palette.Layer entry) {
+            return new SexLayer(key, entry.sex().orElse(null));
+        }
+    }
 
     private static long totalWeight(List<Palette> palettes) {
         long total = 0;

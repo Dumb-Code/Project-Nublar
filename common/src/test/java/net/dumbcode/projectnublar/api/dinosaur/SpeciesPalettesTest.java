@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +28,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import javax.imageio.ImageIO;
 import net.minecraft.util.GsonHelper;
@@ -74,6 +78,19 @@ class SpeciesPalettesTest {
     private static final double HIGH_PERCENTILE = 90;
     private static final int HUE_TURN = 360;
 
+    /** A put into the renderer's layer lists: a male-only list, and the species. */
+    private static final Pattern REGISTRY_PUT =
+            Pattern.compile("(MALE_)?LAYER_REGISTRY\\.put\\(EntityInit\\.(\\w+)\\.get\\(\\)");
+
+    /** One layer of a list: its name and its basic layer, -1 for a fixed layer. */
+    private static final Pattern DINO_LAYER =
+            Pattern.compile("new DinoLayer\\(\"([^\"]+)\",\\s*(-?\\d+)");
+
+    private static final String REGISTRY_END =
+            "private static List<DinoLayer> withTriceratopsHorns";
+
+    private static final String FIXED_BASIC_LAYER = "-1";
+
     /** The other gender's crest bone, which {@code DinosaurRenderer} hides (Brachiosaurus only). */
     private static final Map<String, String> HIDDEN_CREST =
             Map.of("male", "crestFemale1", "female", "crestMale1");
@@ -102,15 +119,25 @@ class SpeciesPalettesTest {
 
     @Test
     void everyEditableLayerOfEachSpeciesHasFiveToSevenPalettes() throws IOException {
+        Map<String, Map<String, Set<String>>> colourLayers = rendererColourLayers();
         for (String species : SPECIES) {
             List<Palette.Layer> layers = palettes(species);
             for (Gender sex : Gender.values()) {
-                assertTrue(
-                        layers.stream()
-                                .anyMatch(layer ->
-                                        layer.sex().equals(Optional.of(sex))
-                                                && layer.key().layer().equals("base")),
-                        species + " has no base palettes for " + sex);
+                String sexName = sex.name().toLowerCase(Locale.ROOT);
+                for (String layerName : colourLayers.get(species).get(sexName)) {
+                    // A layer with no texture for this sex draws nothing, so it has no colour.
+                    if (SpeciesPalettesTest.class.getResource(
+                                    texturePath(species, sexName, layerName))
+                            == null) {
+                        continue;
+                    }
+                    assertTrue(
+                            layers.stream()
+                                    .anyMatch(layer ->
+                                            layer.sex().equals(Optional.of(sex))
+                                                    && layer.key().layer().equals(layerName)),
+                            species + " " + sex + " " + layerName + " has no palettes");
+                }
             }
             for (Palette.Layer layer : layers) {
                 int count = layer.palettes().size();
@@ -322,14 +349,7 @@ class SpeciesPalettesTest {
     /** The layer's spread, measured as the draft script does. */
     private static Spread measure(String species, Palette.Layer layer) throws IOException {
         String sex = layer.sex().orElseThrow().name().toLowerCase(Locale.ROOT);
-        String path =
-                "/assets/projectnublar/textures/entity/"
-                        + species
-                        + "/"
-                        + sex
-                        + "/"
-                        + layer.key().layer()
-                        + ".png";
+        String path = texturePath(species, sex, layer.key().layer());
         BufferedImage image;
         try (InputStream stream = SpeciesPalettesTest.class.getResourceAsStream(path)) {
             assertNotNull(stream, path + " is not on the test class path");
@@ -408,6 +428,50 @@ class SpeciesPalettesTest {
         for (int y = top; y < bottom; y++) {
             Arrays.fill(onModel, y * width + left, y * width + Math.max(left, right), true);
         }
+    }
+
+    /**
+     * Each species' colour layers per sex, from the renderer's lists in {@code
+     * CommonClientClass.java}, as {@code draft_palettes.py} reads them: the list {@code
+     * LAYER_REGISTRY} for both sexes, {@code MALE_LAYER_REGISTRY} for the male where a species has
+     * one; every layer whose basic layer is not -1, and {@code base}.
+     */
+    private static Map<String, Map<String, Set<String>>> rendererColourLayers() throws IOException {
+        String source =
+                Files.readString(
+                        repositoryRoot()
+                                .resolve(
+                                        "common/src/main/java/net/dumbcode/projectnublar/client/"
+                                                + "CommonClientClass.java"));
+        List<MatchResult> puts = REGISTRY_PUT.matcher(source).results().toList();
+        Map<String, Map<String, Set<String>>> lists = new HashMap<>();
+        for (int i = 0; i < puts.size(); i++) {
+            MatchResult put = puts.get(i);
+            int end = i + 1 < puts.size() ? puts.get(i + 1).start() : source.indexOf(REGISTRY_END);
+            Set<String> colour = new TreeSet<>(Set.of("base"));
+            Matcher layer = DINO_LAYER.matcher(source.substring(put.end(), end));
+            while (layer.find()) {
+                if (!FIXED_BASIC_LAYER.equals(layer.group(2))) {
+                    colour.add(layer.group(1));
+                }
+            }
+            String species = put.group(2).toLowerCase(Locale.ROOT);
+            List<String> sexes = put.group(1) != null ? List.of("male") : List.of("male", "female");
+            for (String sex : sexes) {
+                lists.computeIfAbsent(species, key -> new HashMap<>()).put(sex, colour);
+            }
+        }
+        return lists;
+    }
+
+    private static String texturePath(String species, String sex, String layer) {
+        return "/assets/projectnublar/textures/entity/"
+                + species
+                + "/"
+                + sex
+                + "/"
+                + layer
+                + ".png";
     }
 
     /** The sex's geometry: {@code <species>_male.geo.json} for a male when there is one. */
