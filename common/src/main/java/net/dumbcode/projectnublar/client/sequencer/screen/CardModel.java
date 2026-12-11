@@ -63,7 +63,7 @@ final class CardModel {
     private double shownSince;
 
     /** Names the still picture of the shown animal in the current area; new at each change. */
-    private Object pictureKey = new Object();
+    private Object pictureKey;
 
     /**
      * Makes a model area with no animal.
@@ -86,6 +86,11 @@ final class CardModel {
             this.ringHole[pixelRow] = ellipseHalfWidth(pixelRow, -0.5);
             this.ringEdge[pixelRow] = ellipseHalfWidth(pixelRow, 0.5);
         }
+    }
+
+    /** Returns the name of the shown animal's still picture in the current area. */
+    Object pictureKey() {
+        return this.pictureKey;
     }
 
     /** Returns the half width of the ring's ellipse, grown by some pixels, at a pixel row. */
