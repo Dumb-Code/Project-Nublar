@@ -34,9 +34,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  *
  * <p>{@code f14b_p04_sequencer_slot_glow}: the empty drive slot has a compact glow and the chip
  * asks for a drive. {@code f14b_p04_sequencer_dark}: the work has lost power, the lights and
- * screens are off, and the housing is only a little darker. {@code f14b_p12_door_tick_3} and {@code
- * f14b_p12_door_tick_8}: the cabinet door has swung partly open at tick 3 and is almost fully open
- * at tick 8.
+ * screens are off, and the housing is only a little darker. The whole machine and the status panel
+ * above it are in frame. {@code f14b_p12_door_tick_3} and {@code f14b_p12_door_tick_8}: the cabinet
+ * door has swung partly open at tick 3 and is almost fully open at tick 8.
  */
 public final class SequencerLookClientGameTest implements FabricClientGameTest {
     /** The master cell; the cells reach west, south and up, so the front faces north. */
@@ -45,6 +45,9 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
     /** The camera command: in front of the Sequencer, looking at its middle. */
     private static final String FRONT_VIEW =
             "execute anchored eyes run tp @p 4.0 -60 -3.2 facing 4.0 -59.2 1.0";
+
+    private static final String FRONT_VIEW_WITH_PANEL =
+            "execute anchored eyes run tp @p 4.0 -60 -4.2 facing 4.0 -58.4 1.0";
 
     private static final int SLOT_GLOW_PIXELS = 37;
     private static final float ANGLE_TOLERANCE = 0.01F;
@@ -235,7 +238,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                     return machine.isDark() && !machine.isPowered() && !machine.isActive();
                 },
                 80);
-        captureAt(fixture, "noon", "f14b_p04_sequencer_dark");
+        captureAt(fixture, "noon", FRONT_VIEW_WITH_PANEL, "f14b_p04_sequencer_dark");
     }
 
     /**
@@ -258,13 +261,13 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
 
     /** Takes one picture at noon and one at midnight from the front. */
     private static void captureNoonAndMidnight(Fixture fixture, String name) {
-        captureAt(fixture, "noon", name + "_noon");
-        captureAt(fixture, "midnight", name + "_midnight");
+        captureAt(fixture, "noon", FRONT_VIEW, name + "_noon");
+        captureAt(fixture, "midnight", FRONT_VIEW, name + "_midnight");
     }
 
-    private static void captureAt(Fixture fixture, String time, String screenshot) {
+    private static void captureAt(Fixture fixture, String time, String view, String screenshot) {
         fixture.command("time set " + time);
-        fixture.command(FRONT_VIEW);
+        fixture.command(view);
         fixture.world.getConnection().waitForClientboundPackets();
         fixture.world.getConnection().waitForChunksRender();
         fixture.context.waitTicks(2);

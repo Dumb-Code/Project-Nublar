@@ -18,7 +18,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Placeholder copper conduit at its joins and endpoints.
@@ -31,8 +33,12 @@ import net.minecraft.world.level.block.PipeBlock;
  * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out. The
  * part {@code generator_joint} shows the arm running into the generator with no gap (D555).
  *
- * <p>{@code f14b_p11_generator_north}, {@code _east}, {@code _south} and {@code _west} each show
- * the join from the named side, with the copper arm meeting the generator's casing.
+ * <p>{@code f14b_p11_generator_north}: a side-on close-up of the conduit and the north face of the
+ * generator, with the arm entering the casing at the centre of the shot. {@code
+ * f14b_p11_generator_east}: the same close-up at the east face, with the copper core and its arm
+ * visible from the side. {@code f14b_p11_generator_south}: the core and arm next to the south face,
+ * with no gap at the centre of the shot. {@code f14b_p11_generator_west}: the core and arm next to
+ * the west face, with no gap at the centre of the shot.
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
@@ -45,6 +51,10 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
     // The flight that Scene.view turns on widens the field of view by half the remaining step
     // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
     private static final int FOV_SETTLE_TICKS = 10;
+    private static final double JOINT_FROM_GENERATOR_CENTRE = 0.45;
+    private static final double JOINT_SIDE_DISTANCE = 1.55;
+    private static final double CAMERA_TOWARD_CONDUIT = 0.65;
+    private static final double CAMERA_ABOVE_JOINT = 0.32;
     private static final Region CONDUIT_SCENE = new Region(280, 76, 260, 280);
     // The same frame gives the same pixels in each run. A 3 px gap where the arm meets the
     // generator (D555) differs by 0.0011 here, well under a panel's tolerance.
@@ -82,32 +92,50 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
     }
 
     private static void checkGeneratorSides(Scene scene) {
-        BlockPos generator = GENERATOR.east(12);
+        BlockPos generator = GENERATOR.east(12).above();
+        scene.place(generator.below(), Blocks.SMOOTH_STONE);
         scene.place(generator, BlockInit.BASIC_GENERATOR.get());
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            scene.place(generator.relative(side), BlockInit.POWER_CONDUIT.get());
+        boolean hudWasHidden = scene.context.computeOnClient(client -> client.gui.hud.isHidden());
+        if (!hudWasHidden) {
+            scene.context.runOnClient(client -> client.gui.hud.toggle());
         }
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockPos conduit = generator.relative(side);
-            Direction across = side.getClockWise();
-            double x = conduit.getX() + 0.5 + 2.5 * side.getStepX() + 1.6 * across.getStepX();
-            double z = conduit.getZ() + 0.5 + 2.5 * side.getStepZ() + 1.6 * across.getStepZ();
-            scene.view(x, -59, z, conduit.getX() + 0.5, -59.5, conduit.getZ() + 0.5);
-            scene.context.runOnClient(client -> {
-                GeneratorLookClientGameTest.generator(client.level, generator);
-                GeneratorLookClientGameTest.requireInView(client, generator);
-                requireArms(client, conduit, Set.of(side.getOpposite()));
-                var state = client.level.getBlockState(conduit);
-                for (Direction arm : Direction.values()) {
-                    require(
-                            state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm))
-                                    == (arm == side.getOpposite()),
-                            "Wrong Basic Generator arm toward " + arm + " at " + conduit);
-                }
-            });
-            ClientGameTestScreenshots.capture(
-                    scene.context, "f14b_p11_generator_" + side.getName());
+        try {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos conduit = generator.relative(side);
+                scene.place(conduit, BlockInit.POWER_CONDUIT.get());
+                captureJoint(scene, generator, conduit, side);
+                scene.place(conduit, Blocks.AIR);
+            }
+        } finally {
+            if (!hudWasHidden) {
+                scene.context.runOnClient(client -> client.gui.hud.toggle());
+            }
         }
+    }
+
+    private static void captureJoint(
+            Scene scene, BlockPos generator, BlockPos conduit, Direction side) {
+        Vec3 joint = Vec3.atCenterOf(generator).relative(side, JOINT_FROM_GENERATOR_CENTRE);
+        Vec3 eye =
+                joint.relative(side.getClockWise(), JOINT_SIDE_DISTANCE)
+                        .relative(side, CAMERA_TOWARD_CONDUIT)
+                        .add(0, CAMERA_ABOVE_JOINT, 0);
+        float eyeHeight = scene.context.computeOnClient(client -> client.player.getEyeHeight());
+        scene.view(eye.x, eye.y - eyeHeight, eye.z, joint.x, joint.y, joint.z);
+        scene.context.waitTicks(FOV_SETTLE_TICKS);
+        scene.context.runOnClient(client -> {
+            GeneratorLookClientGameTest.generator(client.level, generator);
+            GeneratorLookClientGameTest.requireInView(client, generator);
+            requireArms(client, conduit, Set.of(side.getOpposite()));
+            var state = client.level.getBlockState(conduit);
+            for (Direction arm : Direction.values()) {
+                require(
+                        state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm))
+                                == (arm == side.getOpposite()),
+                        "Wrong Basic Generator arm toward " + arm + " at " + conduit);
+            }
+        });
+        scene.capture("f14b_p11_generator_" + side.getName());
     }
 
     private static void checkScene(Minecraft client) {

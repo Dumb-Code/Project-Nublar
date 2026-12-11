@@ -29,7 +29,7 @@ import net.minecraft.world.level.BlockGetter;
  *
  * <p>{@code f14b_p10_hard_drive_running} and {@code f14b_p10_ssd_running} show "Sequencing 50%"
  * halfway through the run. {@code f14b_p10_hard_drive_done} and {@code f14b_p10_ssd_done} show the
- * green "Done" chip, one empty vial and the sample's DNA on the drive.
+ * green "Done" chip, one empty vial and the Tyrannosaurus DNA row on the left.
  */
 public final class SequencerDriveTimeClientGameTest implements FabricClientGameTest {
     private static final int HARD_DRIVE_TICKS = 400;
@@ -37,6 +37,7 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
     private static final int HALFWAY_PER_MILLE = 500;
     private static final int SAMPLE_PERCENT_HUNDREDTHS = 4_000;
     private static final int SYNC_TIMEOUT_TICKS = 80;
+    private static final int DRIVE_ROW_TIMEOUT_TICKS = 200;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -143,11 +144,11 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
     }
 
     private static void captureChip(Fixture fixture, String words, String screenshot) {
+        boolean running = words.startsWith("Sequencing");
         fixture.context.waitFor(
                 client -> {
                     var screen = SequencerFaultChipClientGameTest.screen(client);
                     var menu = screen.getMenu();
-                    boolean running = words.startsWith("Sequencing");
                     boolean slotsMatch =
                             running
                                     ? menu.getDataSlot(DATA_SEQUENCING_PER_MILLE)
@@ -160,7 +161,26 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
                                     .anyMatch(line -> line.value().equals(words));
                 },
                 SYNC_TIMEOUT_TICKS);
+        if (!running) {
+            waitForDriveRow(fixture, screenshot);
+        }
         fixture.capture(screenshot);
+    }
+
+    private static void waitForDriveRow(Fixture fixture, String screenshot) {
+        try {
+            fixture.context.waitFor(
+                    client -> {
+                        var menu = SequencerFaultChipClientGameTest.screen(client).getMenu();
+                        var drive = DriveData.fromStack(menu.storageSlot.getItem());
+                        return drive.ids().size() == 1
+                                && WidgetSpritesClientGameTest.showsRow(client, "Tyrannosaurus");
+                    },
+                    DRIVE_ROW_TIMEOUT_TICKS);
+        } catch (AssertionError timeout) {
+            throw new IllegalStateException(
+                    screenshot + ": the drive holds 1 entry but the list shows none", timeout);
+        }
     }
 
     private static SequencerBlockEntity sequencer(BlockGetter level) {

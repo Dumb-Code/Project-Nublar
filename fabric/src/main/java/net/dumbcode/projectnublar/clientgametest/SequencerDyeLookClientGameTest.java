@@ -177,6 +177,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
         fixture.world.getConnection().waitForClientboundPackets();
         fixture.world.getConnection().waitForChunksRender();
         fixture.context.waitTicks(2);
+        fixture.context.runOnClient(client -> client.gui.toastManager().clear());
         ClientGameTestScreenshots.capture(fixture.context, screenshot);
     }
 

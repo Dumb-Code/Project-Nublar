@@ -1457,7 +1457,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     }
 
     /** Returns true when a row of the species list shows a name: its text is at (4, 4) there. */
-    private static boolean showsRow(Minecraft client, String name) {
+    static boolean showsRow(Minecraft client, String name) {
         return text(client).stream().anyMatch(
                 line -> line.value().equals(name) && line.x() == 4 && line.y() == 4);
     }
