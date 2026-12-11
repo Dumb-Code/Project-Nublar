@@ -17,11 +17,15 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
+import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -68,6 +72,8 @@ import net.minecraft.world.level.material.Fluids;
  *   <li>{@code f13_p05_done_amber.png}: the message reads "Tube ready: Unidentified" and a percent
  *       (a random one, 0 to 92). The tube is a plain full tube with no animal mark. No species name
  *       is in the picture.
+ *   <li>{@code f14b_p09_stacked_tubes.png}: the first output slot holds a stack of two filled
+ *       Tyrannosaurus DNA tubes after both fossils have run through the same filter.
  * </ul>
  */
 public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
@@ -102,8 +108,63 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                 finishRexWithAWaitingBucket(scene);
                 finishTriceratops(scene);
                 finishAmber(scene);
+                stackTwoTubes(scene);
             }
         }
+    }
+
+    private static void stackTwoTubes(ProcessorScene scene) {
+        try (Restore _ = scene.frozenTicks()) {
+            scene.world.getServer().runOnServer(server -> {
+                var level = server.overworld();
+                var machine = ProcessorScene.machine(level, MASTER);
+                for (int slot = 0; slot < OUTPUT_SLOT_COUNT; slot++) {
+                    machine.setItem(OUTPUT_SLOT_START + slot, ItemStack.EMPTY);
+                }
+                machine.getFluidTank().fill(0, Fluids.WATER, FULL_TANK, false);
+                machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+                machine.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), 2));
+                machine.setItem(SLOT_INPUT, FossilItem.create(EntityInit.TYRANNOSAURUS_REX.getId(),
+                        FossilPiece.NECK, Quality.PRISTINE, BiomeGroup.DESERT).copyWithCount(2));
+                require(machine.getItem(SLOT_INPUT).getCount() == 2
+                                && machine.getItem(OUTPUT_SLOT_START).isEmpty(),
+                        "The stacking test requires two fossils and an empty grid");
+                boolean turbo = MachineTurbo.isOn();
+                try {
+                    MachineTurbo.set(true);
+                    ProcessorScene.charge(machine);
+                    ProcessorFixtures.runTurboCycle(level, machine);
+                    require(machine.getItem(SLOT_INPUT).getCount() == 1
+                                    && machine.getItem(OUTPUT_SLOT_START).getCount() == 1,
+                            "The first run did not produce one tube and leave one fossil");
+                    ProcessorScene.charge(machine);
+                    ProcessorFixtures.runTurboCycle(level, machine);
+                    require(machine.getItem(SLOT_INPUT).isEmpty()
+                                    && machine.getItem(SLOT_FILTER).getDamageValue() == 2,
+                            "Both fossils must run through the same filter");
+                    requireStackedTubes(machine.getItem(OUTPUT_SLOT_START));
+                } finally {
+                    MachineTurbo.set(turbo);
+                }
+            });
+            scene.context.waitFor(client -> ProcessorFrame.screen(client).getMenu()
+                    .getSlot(OUTPUT_SLOT_START).getItem().getCount() == 2, 80);
+            scene.checkFrame(frame ->
+                    requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
+            scene.parkMouse();
+            scene.capture("f14b_p09_stacked_tubes");
+        }
+    }
+
+    private static void requireStackedTubes(ItemStack output) {
+        require(output.is(ItemInit.TEST_TUBE_ITEM.get()) && output.getCount() == 2
+                        && output.has(DataComponentInit.DNA_DATA.get()),
+                "Expected both DNA tubes in the same grid slot, found " + output);
+        DNAData sample = DNAData.fromStack(output);
+        require(sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+                        && Math.abs(sample.getDnaPercentage() - PRISTINE_ON_NEW_IRON_FILTER)
+                                <= TOLERANCE,
+                "The stacked tubes do not both hold 35% Tyrannosaurus DNA");
     }
 
     private static void finishRexWithAWaitingBucket(ProcessorScene scene) {

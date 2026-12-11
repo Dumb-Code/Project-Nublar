@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 
 /**
@@ -43,8 +44,8 @@ import net.minecraft.world.level.material.Fluids;
  *       grey drum on a low base, with a wide dark grey cap, a blue screen with a beige fossil and
  *       small blue tanks at both sides. No smoke.
  *   <li>{@code f13_p06_dark_with_smoke.png}: the same machine from the same camera, a moment after
- *       the power loss. All of it is much darker, and the screen, the gauges and the tanks are dark
- *       grey in place of blue and green. Dark grey smoke hangs just above the cap.
+ *       the power loss. Its housing is slightly darker, and the screen, the gauges and the tanks
+ *       are dark grey in place of blue and green. Dark grey smoke hangs just above the cap.
  *   <li>{@code f13_p06_no_power_screen.png}: the Processor screen, with nothing right of the panel.
  *       The energy bar at the left edge is empty. The chip reads "No power" on a red frame with a
  *       red "!" icon (D533), and no slot glows.
@@ -52,6 +53,8 @@ import net.minecraft.world.level.material.Fluids;
  *       right of the panel. The filter slot at the top left is empty and has an amber glow with the
  *       word "Filter", and the chip reads "Insert a filter". The filter is in the first slot of the
  *       inventory.
+ *   <li>{@code f14b_p02_processor_output_full.png}: the output grid is full, the red chip reads
+ *       "Output full" beside its red alert icon, and nothing lies right of the panel.
  * </ul>
  */
 public final class ProcessorFaultClientGameTest implements FabricClientGameTest {
@@ -103,6 +106,7 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                             return machine.isActive() && now > LOSS_PROGRESS;
                         });
                 takeFilterOut(scene);
+                showOutputFull(scene);
             }
         }
     }
@@ -193,6 +197,7 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                         "The menu has the issues " + frame.menu().data(MachineMenu.DATA_ISSUES));
                 frame.requireNoFaultTab();
                 frame.requireNarration("No power");
+                frame.requireChipIcon("icon_fault");
                 require(
                         frame.chip().text().equals("No power")
                                 && frame.chip().look().equals("chip_fault")
@@ -204,6 +209,45 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
             });
             scene.captureScreen("f13_p06_no_power_screen");
             scene.close();
+        }
+    }
+
+    private static void showOutputFull(ProcessorScene scene) {
+        scene.change(machine -> {
+            require(!machine.getItem(SLOT_INPUT).isEmpty(), "The paused fossil is missing");
+            machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+            for (int index = 0; index < ProcessorBlockEntity.OUTPUT_SLOT_COUNT; index++) {
+                machine.setItem(ProcessorBlockEntity.OUTPUT_SLOT_START + index,
+                        new ItemStack(Items.COBBLESTONE, 64));
+            }
+            ProcessorScene.charge(machine);
+        });
+        try (Restore _ = scene.reducedMotion()) {
+            scene.context.waitFor(client -> ProcessorFrame.screen(client).getMenu()
+                    .data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.OUTPUT_FULL.bit(), 80);
+            scene.checkFrame(frame -> {
+                require(frame.status() == Kind.OUTPUT_FULL
+                                && frame.chip().text().equals("Output full")
+                                && frame.chip().look().equals("chip_fault"),
+                        "The blocked Processor shows " + frame.chip());
+                frame.requireChipIcon("icon_fault");
+                frame.requireNoFaultTab();
+            });
+            scene.capture("f14b_p02_processor_output_full");
+            scene.context.runOnClient(ProcessorFaultClientGameTest::checkAllIssueMasks);
+        }
+    }
+
+    private static void checkAllIssueMasks(Minecraft client) {
+        MachineMenu menu = ProcessorFrame.screen(client).getMenu();
+        int actual = menu.data(MachineMenu.DATA_ISSUES);
+        try {
+            for (int mask = 0; mask < (1 << MachineIssue.values().length); mask++) {
+                menu.setData(MachineMenu.DATA_ISSUES, mask);
+                new ProcessorFrame(client).requireNoFaultTab();
+            }
+        } finally {
+            menu.setData(MachineMenu.DATA_ISSUES, actual);
         }
     }
 

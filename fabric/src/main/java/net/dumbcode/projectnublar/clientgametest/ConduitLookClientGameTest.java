@@ -4,6 +4,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
@@ -29,6 +30,9 @@ import net.minecraft.world.level.block.PipeBlock;
  * <p>Golden template: the picture compares the conduit, its three endpoints and the Test Machine's
  * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out. The
  * part {@code generator_joint} shows the arm running into the generator with no gap (D555).
+ *
+ * <p>{@code f14b_p11_generator_north}, {@code _east}, {@code _south} and {@code _west} each
+ * show the join from the named side, with the copper arm meeting the generator's casing.
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
@@ -73,6 +77,35 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
             context.runOnClient(ConduitLookClientGameTest::checkScene);
             ClientGameTestScreenshots.captureAndCompare(
                     context, "f111_p11_copper_joins", CONDUIT_SCENE, SCENE_PARTS);
+            checkGeneratorSides(scene);
+        }
+    }
+
+    private static void checkGeneratorSides(Scene scene) {
+        BlockPos generator = GENERATOR.east(12);
+        scene.place(generator, BlockInit.BASIC_GENERATOR.get());
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            scene.place(generator.relative(side), BlockInit.POWER_CONDUIT.get());
+        }
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos conduit = generator.relative(side);
+            Direction across = side.getClockWise();
+            double x = conduit.getX() + 0.5 + 2.5 * side.getStepX() + 1.6 * across.getStepX();
+            double z = conduit.getZ() + 0.5 + 2.5 * side.getStepZ() + 1.6 * across.getStepZ();
+            scene.view(x, -59, z, conduit.getX() + 0.5, -59.5, conduit.getZ() + 0.5);
+            scene.context.runOnClient(client -> {
+                GeneratorLookClientGameTest.generator(client.level, generator);
+                GeneratorLookClientGameTest.requireInView(client, generator);
+                requireArms(client, conduit, Set.of(side.getOpposite()));
+                var state = client.level.getBlockState(conduit);
+                for (Direction arm : Direction.values()) {
+                    require(state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(arm))
+                                    == (arm == side.getOpposite()),
+                            "Wrong Basic Generator arm toward " + arm + " at " + conduit);
+                }
+            });
+            ClientGameTestScreenshots.capture(scene.context,
+                    "f14b_p11_generator_" + side.getName());
         }
     }
 

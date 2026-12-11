@@ -299,6 +299,11 @@ final class ProcessorFrame {
                 this.screen, this.state, this.left + Panel.PROCESSOR.width());
     }
 
+    /** Requires the visible icon sprite of the current chip. */
+    void requireChipIcon(String icon) {
+        require(!sprites(icon).isEmpty(), "The status chip is missing its " + icon + " icon");
+    }
+
     /** Requires the screen's narration to name this text, such as the chip's fault. */
     void requireNarration(String text) {
         String narration = GuiProbe.narration(this.screen);

@@ -1,0 +1,66 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
+
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.registry.CreativeTabInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+
+/**
+ * The name of the syringe creative tab.
+ *
+ * <p>{@code f14b_p08_syringe_tab} shows the selected tab, with the title "Project Nublar: Syringes"
+ * above the grid of syringes.
+ */
+public final class CreativeTabNamesClientGameTest implements FabricClientGameTest {
+    private static final String SYRINGE_TITLE = "Project Nublar: Syringes";
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!ClientGameTestSelection.shouldRun(getClass())) {
+            return;
+        }
+        try (TestSingleplayerContext world = ProcessorScene.createWorld(context)) {
+            ProcessorScene scene = new ProcessorScene(context, world);
+            try (Restore _ = scene.window(ProcessorScene.LARGE_ICONS)) {
+                context.runOnClient(client ->
+                        client.gui.setScreen(
+                                new CreativeModeInventoryScreen(
+                                        client.player,
+                                        client.player.connection.enabledFeatures(),
+                                        client.options.operatorItemsTab().get())));
+                context.waitForScreen(CreativeModeInventoryScreen.class);
+                context.runOnClient(client ->
+                        ((CreativeModeInventoryScreen) client.gui.screen())
+                                .setSelectedTab(CreativeTabInit.SYRINGE_TAB.get()));
+                scene.parkMouse();
+                context.runOnClient(CreativeTabNamesClientGameTest::checkTitle);
+                scene.capture("f14b_p08_syringe_tab");
+                context.runOnClient(client -> client.gui.screen().onClose());
+            }
+        }
+    }
+
+    private static void checkTitle(Minecraft client) {
+        require(
+                client.gui.screen() instanceof CreativeModeInventoryScreen,
+                "The creative inventory is closed");
+        var screen = (CreativeModeInventoryScreen) client.gui.screen();
+        var tab = screen.getSelectedTab();
+        require(
+                tab == CreativeTabInit.SYRINGE_TAB.get()
+                        && screen.getMenu().getSlot(0).getItem().is(ItemInit.SYRINGE.get()),
+                "The selected creative page must display the syringe tab's items");
+        require(
+                tab.getDisplayName().getString().equals(SYRINGE_TITLE)
+                        && GuiProbe.text(GuiProbe.screen(client, screen, 2, 2)).stream()
+                                .anyMatch(line -> line.value().equals(SYRINGE_TITLE)),
+                "The syringe tab did not draw its title: " + tab.getDisplayName().getString());
+    }
+}

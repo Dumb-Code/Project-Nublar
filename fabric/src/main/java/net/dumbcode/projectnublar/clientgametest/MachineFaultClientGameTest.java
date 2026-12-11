@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.Gui
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
+import net.dumbcode.projectnublar.machine.MachineMenu;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,6 +22,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -33,6 +35,8 @@ import net.minecraft.world.item.Items;
  * {@code f110_p04_restart}: the resumed machine with one new puff. The status panel and hover
  * box show the running machine with the power warning cleared. The fixture uses the same iron
  * texture in the fault and running states.
+ * <p>{@code f14b_p01_test_machine}: the open Test Machine during a power fault, with the
+ * machine frame and inventory visible and nothing to the right of the frame.
  */
 public final class MachineFaultClientGameTest implements FabricClientGameTest {
     private static final int RESTART_TIMEOUT_TICKS = 10;
@@ -71,7 +75,36 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
             fixture.change(machine -> require(machine.puffs() == 3,
                     "The prolonged power fault should still have exactly three puffs"));
             restart(fixture);
+            checkScreenBounds(fixture);
         }
+    }
+
+    private static void checkScreenBounds(Fixture fixture) {
+        fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
+        fixture.open(Fixture.MASTER);
+        fixture.context.waitFor(client -> Fixture.screen(client).getMenu()
+                .data(MachineMenu.DATA_ISSUES) == 1 << MachineIssue.NO_POWER.bit(), 80);
+        fixture.pointAtGui(2, 2);
+        fixture.context.runOnClient(client -> {
+            var screen = Fixture.screen(client);
+            var menu = screen.getMenu();
+            int actual = menu.data(MachineMenu.DATA_ISSUES);
+            int width = TestMachine.LAYOUT.width();
+            int right = (screen.width - width) / 2 + width;
+            require(GuiProbe.hasSprite(client, GuiProbe.screen(client, screen, 2, 2),
+                            Identifier.withDefaultNamespace("container/slot")),
+                    "The Test Machine must draw its slot frames");
+            try {
+                for (int mask = 0; mask < (1 << MachineIssue.values().length); mask++) {
+                    menu.setData(MachineMenu.DATA_ISSUES, mask);
+                    GuiProbe.requireNothingRightOf(screen, GuiProbe.screen(client, screen, 2, 2),
+                            right);
+                }
+            } finally {
+                menu.setData(MachineMenu.DATA_ISSUES, actual);
+            }
+        });
+        fixture.capture("f14b_p01_test_machine");
     }
 
     private static void waitForFaultAge(Fixture fixture, long lostAt, int age) {

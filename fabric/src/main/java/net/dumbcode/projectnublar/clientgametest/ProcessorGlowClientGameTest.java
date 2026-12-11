@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -45,8 +46,10 @@ import net.minecraft.world.phys.Vec3;
  *       shines. The screen, the gauges and the tanks are nearly black. The housing is only a little
  *       darker than in the other pictures (D540). No smoke is left.
  *   <li>{@code f13_p07_idle_unpowered.png}: the idle machine with an empty buffer. It looks the
- *       same as in {@code f13_p07_no_power.png}: a finished machine with no power is dark, also
- *       when it has no run to stop.
+ *       same as in {@code f13_p07_no_power.png}: the housing uses the unpowered look and the
+ *       screen, gauges and tanks stay off.
+ *   <li>{@code f14b_p04_processor_slot_glow.png}: the empty filter slot has a small amber halo
+ *       and the chip asks for a filter.
  * </ul>
  */
 public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
@@ -81,7 +84,22 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
                                 client -> client.gameRenderer.mainCamera().position());
                 showPowered(scene, camera);
                 showUnpowered(scene, camera);
+                showNextSlotGlow(scene);
             }
+        }
+    }
+
+    private static void showNextSlotGlow(ProcessorScene scene) {
+        scene.change(machine -> machine.setItem(SLOT_FILTER, ItemStack.EMPTY));
+        try (Restore _ = scene.reducedMotion()) {
+            scene.open(MASTER, Direction.NORTH);
+            scene.checkFrame(frame -> {
+                var filter = frame.menu().getSlot(SLOT_FILTER);
+                require(!filter.hasItem() && frame.chip().text().equals("Insert a filter"),
+                        "The Processor must be waiting for a filter");
+                frame.requireOnlyGlow("glow_slot_warn", filter.x, filter.y);
+            });
+            scene.capture("f14b_p04_processor_slot_glow");
         }
     }
 

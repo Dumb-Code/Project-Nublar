@@ -29,11 +29,14 @@ import org.jetbrains.annotations.Nullable;
  * {@code f14_t9_red_idle_powered}: a player has used a red dye on it; the block tint colours the
  * blue paint (D539): the roof, the stripes and the trim take the dye, and the screens, the vents,
  * the lights, the "PN" logo and the hazard stripes keep their colours. {@code
- * f14_t9_blue_idle_powered}: a blue dye over the red, which builds the chunk section again. {@code
+ * f14_t9_blue_idle_powered}: a blue dye over the previous colour, which rebuilds the chunk. {@code
  * f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the unlit idle block
  * model, the dye only a little darker, as the housing of the dark texture (D540). {@code
  * f14_t9_blue_working}: rigged and working beside a Creative Generator, drawn by the renderer with
  * its tint pass and its glow. Each name ends in {@code _front} or {@code _corner}.
+ * The other dyes use the same pair of pictures, named {@code f14_t9_<dye>_idle_powered_front}
+ * and {@code _corner}. The roof, stripes and trim take the named dye, and the screens, vents,
+ * lamps, logo and hazard stripes keep their colours in both views.
  *
  * <p>At each look the test also checks the client's dye cache, which the idle model's block tint
  * reads: it holds the colour of each dye at the master (the client's block entity writes it when
@@ -69,15 +72,16 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
             requireCachedColour(context, null);
             captureBothViews(fixture, "f14_t9_undyed_idle_powered");
 
-            dye(fixture, DyeColor.RED);
-            waitForIdleLook(fixture, true, DyeColor.RED);
-            requireCachedColour(context, DyeColor.RED);
-            captureBothViews(fixture, "f14_t9_red_idle_powered");
+            for (DyeColor colour : DyeColor.values()) {
+                dye(fixture, colour);
+                waitForIdleLook(fixture, true, colour);
+                requireCachedColour(context, colour);
+                captureBothViews(fixture, "f14_t9_" + colour.getName() + "_idle_powered");
+            }
 
             dye(fixture, DyeColor.BLUE);
             waitForIdleLook(fixture, true, DyeColor.BLUE);
             requireCachedColour(context, DyeColor.BLUE);
-            captureBothViews(fixture, "f14_t9_blue_idle_powered");
 
             world.getServer()
                     .runOnServer(server -> {

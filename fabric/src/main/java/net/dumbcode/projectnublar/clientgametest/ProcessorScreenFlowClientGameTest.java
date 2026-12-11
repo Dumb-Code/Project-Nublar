@@ -11,6 +11,9 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
+import net.dumbcode.projectnublar.client.machine.MachineSprites;
+import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Chip;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Label;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
@@ -18,6 +21,7 @@ import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -25,9 +29,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * F1.3 P2. The Processor screen in the six steps of the approved mock-up. The player carries each
@@ -81,6 +88,8 @@ import net.minecraft.world.item.Items;
  *       The message with a green bar reads "Ready: Tyrannosaurus 12%" (11.5 % rounded to a whole
  *       percent, D545; wear does not lower the boost, D556; the mock-up's longer text does not fit
  *       this species name).
+ *   <li>{@code f14b_p03_no_filter_hover.png}: the crosshair targets the Processor and the world
+ *       hover box reads "No filter".
  * </ul>
  */
 public final class ProcessorScreenFlowClientGameTest implements FabricClientGameTest {
@@ -134,7 +143,41 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                 showRun(scene);
                 showResult(scene);
             }
+            checkNoFilterHover(scene);
         }
+    }
+
+    private static void checkNoFilterHover(ProcessorScene scene) {
+        scene.close();
+        scene.change(machine -> {
+            machine.setItem(SLOT_FILTER, ItemStack.EMPTY);
+            machine.setItem(SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+            machine.setItem(SLOT_INPUT,
+                    ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
+        });
+        scene.world.getServer().waitFor(server ->
+                ProcessorScene.machine(server.overworld(), MASTER).issueMask()
+                        == 1 << MachineIssue.NO_FILTER.bit(), 80);
+        scene.open(MASTER, Direction.NORTH);
+        scene.close();
+        ModConfigSpec.BooleanValue setting = scene.context.computeOnClient(
+                client -> MachineHoverBoxClientGameTest.configValue("hover_box", "enabled"));
+        boolean before = scene.context.computeOnClient(client -> setting.get());
+        try {
+            scene.context.runOnClient(client -> setting.set(true));
+            scene.context.waitFor(ProcessorScreenFlowClientGameTest::showsNoFilterHover, 80);
+            scene.capture("f14b_p03_no_filter_hover");
+        } finally {
+            scene.context.runOnClient(client -> setting.set(before));
+        }
+    }
+
+    private static boolean showsNoFilterHover(Minecraft client) {
+        GuiRenderState state = new GuiRenderState();
+        HoverBoxOverlay.extract(new GuiGraphicsExtractor(client, state, 0, 0),
+                client.getDeltaTracker());
+        return GuiProbe.hasSprite(client, state, MachineSprites.HOVER_BOX)
+                && GuiProbe.text(state).stream().anyMatch(line -> line.value().equals("No filter"));
     }
 
     private static void fillInputs(ProcessorScene scene) {
@@ -204,6 +247,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
                     frame.menu().waterMb() == step.waterMb() && frame.menu().tankMb() == 3000,
                     "Wrong tank reading " + frame.menu().waterMb() + " / " + frame.menu().tankMb());
             requireChip(frame, step.chip(), "chip_warn");
+            frame.requireChipIcon("icon_warn");
             var slot = frame.menu().getSlot(step.slot());
             frame.requireOnlyGlow("glow_slot_warn", slot.x, slot.y);
             frame.requireOnlyLabel(step.label());
