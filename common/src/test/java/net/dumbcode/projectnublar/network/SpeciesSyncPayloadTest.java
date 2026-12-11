@@ -9,7 +9,10 @@ import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
@@ -21,7 +24,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The species sync payload must read back exactly what it wrote, the time period of each species
  * included, refuse a list longer than {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates,
- * and stay small for the six Beta species.
+ * and stay small for the six Beta species, with the median of each of their colour layers (F1.5
+ * Task 8c).
  */
 class SpeciesSyncPayloadTest {
 
@@ -77,6 +81,26 @@ class SpeciesSyncPayloadTest {
         assertTrue(bytes < 1024, "six species took " + bytes + " bytes");
     }
 
+    /**
+     * The six Beta species with as many medians as their files name (2 to 15, 56 in all), each
+     * with a layer name of eight characters: the medians add about 1 kilobyte to the join sync.
+     */
+    @Test
+    void sixSpeciesWithTheirMediansStayUnder2Kilobytes() {
+        SpeciesSyncPayload payload = new SpeciesSyncPayload(true, List.of(
+                projection("brachiosaurus", 12.43F, "jurassic", 6),
+                projection("dilophosaurus", 3.01F, "jurassic", 12),
+                projection("gallimimus", 3.3F, "cretaceous", 15),
+                projection("triceratops", 3.0F, "cretaceous", 11),
+                projection("tyrannosaurus_rex", 4.0F, "cretaceous", 10),
+                projection("velociraptor", 2.1F, "cretaceous", 2)));
+        RegistryFriendlyByteBuf buf = newBuffer();
+        SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
+        int bytes = buf.readableBytes();
+        assertTrue(bytes < 2048, "six species with their medians took " + bytes + " bytes");
+        assertEquals(payload, SpeciesSyncPayload.STREAM_CODEC.decode(buf));
+    }
+
     /** The wire format written by hand: the switch, the count, then {@code count} projections. */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
         RegistryFriendlyByteBuf buf = newBuffer();
@@ -100,6 +124,17 @@ class SpeciesSyncPayloadTest {
                                                 String period) {
         return new SpeciesProjection(Identifier.fromNamespaceAndPath("projectnublar", path),
                 baseHeightBlocks, period);
+    }
+
+    private static SpeciesProjection projection(String path, float baseHeightBlocks,
+                                                String period, int medians) {
+        List<SpeciesProjection.LayerMedian> list = new ArrayList<>(medians);
+        for (int i = 0; i < medians; i++) {
+            list.add(new SpeciesProjection.LayerMedian(VariantLayer.ownSet("layer_" + (10 + i)),
+                    i % 2 == 0 ? Gender.MALE : Gender.FEMALE, new Palette.Median(28.7F, 33.5F)));
+        }
+        return new SpeciesProjection(Identifier.fromNamespaceAndPath("projectnublar", path),
+                baseHeightBlocks, period, list);
     }
 
     private static RegistryFriendlyByteBuf newBuffer() {

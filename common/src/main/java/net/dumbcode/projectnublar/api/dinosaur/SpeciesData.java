@@ -139,7 +139,8 @@ public record SpeciesData(
             LOOK_KEY + ".variants", Variant.MAP_CODEC,
             LOOK_KEY + ".palettes", Palette.Layer.MAP_CODEC,
             LOOK_KEY + ".palettes.palettes", Palette.MAP_CODEC,
-            LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC);
+            LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC,
+            LOOK_KEY + ".palettes.median", Palette.Median.MAP_CODEC);
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone

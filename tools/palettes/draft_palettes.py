@@ -19,6 +19,9 @@ What it does:
   A layer with no texels gets no palette and is printed.
 - Each layer is drafted from its own texture only, and each sex gets its own entries ("sex": "male" /
   "female", D587). It writes look.palettes only.
+- Each entry also gets "median": the median saturation and lightness (percent, one decimal) of the
+  same texels, without rounding each texel, as palette_sheet.py's median_sl. The in-game recolour
+  (F1.5 Task 8c, D587) moves each texel by the rolled colour minus this median.
 """
 import json
 import math
@@ -93,6 +96,17 @@ def hsl(rgb):
     hue = np.where(mx == r, ((g - b) / safe) % 6, np.where(mx == g, (b - r) / safe + 2, (r - g) / safe + 4))
     hue = np.where(chroma == 0, 0, hue * 60)
     return np.round(hue) % 360, np.round(np.clip(sat, 0, 1) * 100), np.round(light * 100)
+
+
+def median_sl(rgb):
+    """The median saturation and lightness (percent, one decimal) of an N x 3 array of 0-1 colours, each
+    texel unrounded, as palette_sheet.py's median_sl: the values the recolour shifts from."""
+    mx, mn = rgb.max(1), rgb.min(1)
+    light = (mx + mn) / 2
+    chroma = mx - mn
+    sat = np.where(chroma == 0, 0, chroma / np.maximum(1e-9, 1 - np.abs(2 * light - 1)))
+    return {"saturation": round(float(np.median(np.clip(sat, 0, 1) * 100)), 1),
+            "lightness": round(float(np.median(light * 100)), 1)}
 
 
 def descendants(bones, root):
@@ -197,7 +211,7 @@ def lightness_bands(median, low, high):
 
 
 def draft(path, species, sex):
-    """The layer's range, median lightness and palettes, or None for a layer with no texels.
+    """The layer's range, median lightness, palettes and median_sl, or None for a layer with no texels.
 
     Palettes, in order: common lower hue half, common upper hue half, uncommon below, uncommon above,
     rare dark, rare light."""
@@ -233,7 +247,7 @@ def draft(path, species, sex):
     ]
     if grey:
         palettes = [([(grey[0], grey[0]), grey[1], light_band], weight) for (_, _, light_band), weight in palettes]
-    return start, ranges, median, palettes
+    return start, ranges, median, palettes, median_sl(rgb)
 
 
 def to_hue(turned_range, start):
@@ -267,12 +281,13 @@ def main():
                 if result is None:
                     report.append(f"{species} {sex} {layer}: no texels, no palette")
                     continue
-                start, ranges, median, palettes = result
+                start, ranges, median, palettes, medians = result
                 range_text = " ".join(f"{k}{list(r)}" for k, r in zip("HSL", ranges))
                 bands = " ".join(f"{palettes[i][0][2][0]}-{palettes[i][0][2][1]}" for i in (4, 2, 0, 3, 5))
                 report.append(f"{species} {sex} {layer}: hue start {start}, range {range_text}, median L{median:g},"
                               f" L bands {bands}")
-                entries.append({"layer": layer, "sex": sex, "palettes": [palette_json(p, start) for p in palettes]})
+                entries.append({"layer": layer, "sex": sex, "median": medians,
+                                "palettes": [palette_json(p, start) for p in palettes]})
         if not CHECK:
             write_palettes(species_file, entries)
     print("\n".join(report))
@@ -282,7 +297,8 @@ def palettes_text(entries, nl):
     """The look block as text: one line per palette, so the rest of the file keeps its own layout."""
     lines = []
     for i, entry in enumerate(entries):
-        head = f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}", "palettes": ['
+        head = (f'      {{"layer": {json.dumps(entry["layer"])}, "sex": "{entry["sex"]}",'
+                f' "median": {json.dumps(entry["median"])}, "palettes": [')
         body = [f"        {json.dumps(p)}" for p in entry["palettes"]]
         lines.append(head + nl + ("," + nl).join(body) + nl + "      ]}" + ("," if i < len(entries) - 1 else ""))
     return (f'  "look": {{{nl}    "_basis": {json.dumps(BASIS)},{nl}    "palettes": [{nl}'

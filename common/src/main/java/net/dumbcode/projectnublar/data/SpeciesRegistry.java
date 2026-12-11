@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.fossil.Band;
@@ -266,8 +267,9 @@ public final class SpeciesRegistry {
     /**
      * Returns the payload that tells a client the breeding switch,
      * {@link NublarFeatures#breeding()} at this call, and the projection of each record of the
-     * current load, with its base height and its fossil period. Server side: the loaders call it
-     * when a player joins and after {@code /reload}. A load with more than
+     * current load, with its base height, its fossil period and the median of each colour layer
+     * that names one (the recolour of a clone's layers reads it, F1.5 Task 8c). Server side: the
+     * loaders call it when a player joins and after {@code /reload}. A load with more than
      * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning.
      *
      * @return a new payload
@@ -280,7 +282,7 @@ public final class SpeciesRegistry {
             SpeciesData data = entry.getValue();
             float height = (float) data.growth().baseHeightBlocks();
             species.add(new SpeciesProjection(EntityType.getKey(entry.getKey()), height,
-                    data.fossil().period()));
+                    data.fossil().period(), mediansOf(data)));
         }
         if (species.size() > SpeciesSyncPayload.MAX_SPECIES) {
             Constants.LOG.warn("The species sync sends {} of {} species records; clients get no "
@@ -288,6 +290,20 @@ public final class SpeciesRegistry {
             species = species.subList(0, SpeciesSyncPayload.MAX_SPECIES);
         }
         return new SpeciesSyncPayload(NublarFeatures.breeding(), species);
+    }
+
+    /**
+     * The median of each {@code look.palettes} entry of {@code data} that names one. The codec
+     * keeps at most {@link SpeciesProjection#MAX_MEDIANS} entries, so they all fit.
+     */
+    private static List<SpeciesProjection.LayerMedian> mediansOf(SpeciesData data) {
+        List<SpeciesProjection.LayerMedian> medians = new ArrayList<>();
+        for (Palette.Layer layer : data.look().palettes()) {
+            layer.median().ifPresent(median -> medians.add(
+                    new SpeciesProjection.LayerMedian(layer.key(), layer.sex().orElse(null),
+                            median)));
+        }
+        return medians;
     }
 
     /**

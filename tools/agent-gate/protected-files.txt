@@ -484,6 +484,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitFarTabClie
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitTabsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeGeneratorLookClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurRecolourClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DnaLabelClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FencePowerAndRepairClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilItemsTabClientGameTest.java
@@ -544,6 +545,7 @@ fabric/src/main/resources/templates/f111_p08_power_conduit.png
 fabric/src/main/resources/templates/f111_p08_power_conduit_result.png
 fabric/src/main/resources/templates/f111_p11_copper_joins.png
 fabric/src/main/resources/templates/f111_p11_copper_joins_status_panel.png
+fabric/src/main/resources/templates/f15_raptor_unedited.png
 fabric/src/main/resources/templates/f1_1_fossil_items_tab_panel.png
 fabric/src/main/resources/templates/f1_1_fossil_items_tab_selected_tab.png
 fabric/src/main/resources/templates/f1_1_pouch_screen_inventory.png

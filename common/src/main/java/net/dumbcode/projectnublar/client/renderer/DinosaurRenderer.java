@@ -12,12 +12,14 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.IdleSway;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
@@ -25,6 +27,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Shared renderer for all dinosaur species, on GeckoLib 5 render states ({@link LivingEntityRenderState}: GeckoLib
@@ -53,6 +56,17 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     static final DataTicket<int[]> LAYER_COLOURS = DataTicket.create("projectnublar_dinosaur_layer_colours", int[].class);
     /** Per colour layer, by its position in {@link Dinosaur#getLayers()}: {@link DinoLayer#isVisibleFor}. */
     static final DataTicket<boolean[]> LAYER_VISIBLE = DataTicket.create("projectnublar_dinosaur_layer_visible", boolean[].class);
+    /**
+     * The packed recolour of the base pass at index 0 and of each colour layer at its position in
+     * {@link Dinosaur#getLayers()} plus 1 ({@link Dinosaur#layerRecolours}); shared, never changed.
+     */
+    static final DataTicket<int[]> RECOLOURS = DataTicket.create("projectnublar_dinosaur_recolours", int[].class);
+    /** How the coloured layers draw this frame ({@link IrisHook#mode()}). */
+    static final DataTicket<RecolourMode> RECOLOUR_MODE =
+            DataTicket.create("projectnublar_dinosaur_recolour_mode", RecolourMode.class);
+    /** The base pass draws with the recolour render type: {@link #getRenderColor} gave it a recolour. */
+    private static final DataTicket<Boolean> BASE_RECOLOURED =
+            DataTicket.create("projectnublar_dinosaur_base_recoloured", Boolean.class);
     private static final DataTicket<Boolean> SCALE_MODE = DataTicket.create("projectnublar_dinosaur_scale_mode", Boolean.class);
     private static final DataTicket<Float> MANUAL_SCALE = DataTicket.create("projectnublar_dinosaur_manual_scale", Float.class);
     private static final DataTicket<Boolean> GROUP_LEADER = DataTicket.create("projectnublar_dinosaur_group_leader", Boolean.class);
@@ -97,6 +111,12 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         }
         renderState.addGeckolibData(LAYER_COLOURS, colours);
         renderState.addGeckolibData(LAYER_VISIBLE, visible);
+        RecolourMode mode = IrisHook.mode();
+        int[] recolours = animatable.layerRecolours(layers);
+        renderState.addGeckolibData(RECOLOURS, recolours);
+        renderState.addGeckolibData(RECOLOUR_MODE, mode);
+        renderState.addGeckolibData(BASE_RECOLOURED,
+                baseVertexColour(animatable, mode, recolours) != LayerRecolour.NONE);
 
         // TODO(BUG): writes the {@code DINOSAUR_HEAD_POS} synched entity data from the client
         // render thread.
@@ -226,10 +246,39 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         consumer.addVertex(pose, x, y, 0F).setColor(255, 255, 255, 255).setUv(u, v).setLight(LightCoordsUtil.FULL_BRIGHT);
     }
 
-    /** The base pass colour: the animal's layer 0 colour, as on 1.20.1. */
+    /**
+     * The base pass colour: the packed recolour of the {@code base} colour (F1.5 Task 8c), or with
+     * no recolour the animal's layer 0 colour, as on 1.20.1.
+     */
     @Override
     public int getRenderColor(Dinosaur animatable, Void relatedObject, float partialTick) {
-        return animatable.layerColor(0, null);
+        int recoloured = baseVertexColour(animatable, IrisHook.mode(),
+                animatable.layerRecolours(animatable.getLayers()));
+        return recoloured == LayerRecolour.NONE ? animatable.layerColor(0, null) : recoloured;
+    }
+
+    /**
+     * The base pass draws with the recolour render type when {@link #getRenderColor} gave it a recolour; else as
+     * GeckoLib draws it.
+     */
+    @Override
+    public @Nullable RenderType getRenderType(LivingEntityRenderState renderState, Identifier texture) {
+        if (renderState.getOrDefaultGeckolibData(BASE_RECOLOURED, false)) {
+            return RecolourRenderTypes.cutout(texture);
+        }
+        return super.getRenderType(renderState, texture);
+    }
+
+    /**
+     * The base pass's vertex colour in {@code mode} ({@link RecolourMode#vertexColour}), or {@link LayerRecolour#NONE}
+     * when it draws as before Task 8c: no {@code base} colour, or an invisible animal, which GeckoLib draws with
+     * vanilla's own translucent or outline type.
+     */
+    private static int baseVertexColour(Dinosaur animatable, RecolourMode mode, int[] recolours) {
+        if (animatable.isInvisible()) {
+            return LayerRecolour.NONE;
+        }
+        return mode.vertexColour(recolours[0], animatable.layerColor(0, null));
     }
 
     @Override

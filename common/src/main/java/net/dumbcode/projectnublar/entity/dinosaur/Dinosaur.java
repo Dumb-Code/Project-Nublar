@@ -352,6 +352,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     private boolean startingNeedsSet;
     /**
+     * Client: the packed recolour of each layer ({@link #layerRecolours}), made the first time the
+     * animal draws. Not saved.
+     */
+    private @Nullable RecolourCache recolourCache;
+    /**
      * Server: the loaded data held the hunger, thirst or stamina bar ({@link #HUNGER_BAR_KEY}
      * and the others). The first tick keeps a bar that data gave, as from {@code /summon} with
      * data, and fills the bars it did not give ({@link #fillNeedBars}). The exception is an
@@ -2097,6 +2102,23 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         }
         String name = dinoLayer == null ? BASE_LAYER : dinoLayer.getLayerName();
         return this.getDinoData().colourOf(name).argb();
+    }
+
+    /**
+     * Client: the packed recolour of the base pass at index 0 and of each of {@code layers} at
+     * its index plus 1, or {@code LayerRecolour.NONE} for a layer with no colour (F1.5 Task 8c,
+     * D587). Made again only when the genome, the species projection or the layer list changes,
+     * so the renderer may call it every frame. The array is shared: do not change it.
+     *
+     * @param layers this animal's layers, {@link #getLayers()}
+     * @return the recolours
+     */
+    public int[] layerRecolours(List<DinoLayer> layers) {
+        if (this.recolourCache == null) {
+            this.recolourCache = new RecolourCache();
+        }
+        return this.recolourCache.recolours(getDinoData(), SpeciesRegistry.projection(getType()),
+                layers);
     }
 
     public @Nullable SoundEvent getRoarSound(){

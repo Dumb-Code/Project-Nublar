@@ -30,6 +30,10 @@ class PaletteTest {
         return Palette.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));
     }
 
+    private static DataResult<Palette.Layer> parseLayer(String json) {
+        return Palette.Layer.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));
+    }
+
     @Test
     void aPaletteRoundTripsAndItsWeightDefaultsToTen() {
         Palette palette = palette(20, 40, 7);
@@ -112,6 +116,48 @@ class PaletteTest {
         assertEquals(
                 new VariantLayer("sorna", "body"),
                 outline.offset().orElseThrow().source(outline.key()));
+    }
+
+    @Test
+    void aLayerEntryKeepsItsMedianAndAnEntryWithoutOneStillLoads() {
+        Palette.Layer layer =
+                new Palette.Layer(
+                        VariantLayer.ownSet("body"),
+                        Optional.of(Gender.MALE),
+                        List.of(palette(20, 40, 10)),
+                        Optional.empty(),
+                        Optional.of(new Palette.Median(28.7F, 33.5F)));
+        JsonObject json =
+                Palette.Layer.CODEC
+                        .encodeStart(JsonOps.INSTANCE, layer)
+                        .getOrThrow()
+                        .getAsJsonObject();
+
+        assertEquals(layer, Palette.Layer.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertEquals(28.7F, json.getAsJsonObject("median").get("saturation").getAsFloat());
+        assertEquals(33.5F, json.getAsJsonObject("median").get("lightness").getAsFloat());
+        Palette.Layer saved =
+                parseLayer(
+                                "{\"layer\": \"body\", \"palettes\": [{\"hue\": [20, 40],"
+                                        + " \"saturation\": [20, 30], \"lightness\": [26, 34]}]}")
+                        .getOrThrow();
+        assertEquals(Optional.empty(), saved.median());
+    }
+
+    @Test
+    void aMedianOutside0To100IsRefused() {
+        String entry =
+                "{\"layer\": \"body\", \"palettes\": [{\"hue\": [20, 40], \"saturation\": [20, 30],"
+                        + " \"lightness\": [26, 34]}], \"median\": ";
+
+        assertTrue(
+                parseLayer(entry + "{\"saturation\": 20, \"lightness\": 100.5}}").isError(),
+                "a median lightness above 100 must not load");
+        assertTrue(
+                parseLayer(entry + "{\"saturation\": -1, \"lightness\": 30}}").isError(),
+                "a median saturation below 0 must not load");
+        assertThrows(IllegalArgumentException.class, () -> new Palette.Median(101F, 20F));
+        assertThrows(IllegalArgumentException.class, () -> new Palette.Median(20F, Float.NaN));
     }
 
     @Test

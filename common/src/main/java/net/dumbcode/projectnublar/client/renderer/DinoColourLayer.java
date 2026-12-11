@@ -4,6 +4,7 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -31,6 +32,11 @@ import net.minecraft.util.ARGB;
  * way vanilla keeps equipment and banner layers in sequence: within one order vanilla batches custom geometry by
  * render type, so layers of different textures would otherwise draw in any sequence. Both passes of one layer share
  * a render type and keep their submit order.
+ *
+ * <p>A layer with a rolled or player colour draws recoloured instead (F1.5 Task 8c, D587): twice, as the tint and
+ * white passes did, with {@link RecolourRenderTypes#translucent} and its packed recolour as the colour
+ * ({@link RecolourMode#vertexColour}). A layer with no colour, a fixed layer, and every layer while
+ * {@link RecolourMode#VANILLA} draw exactly as above.
  */
 public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState> {
     private static final int WHITE = 0xFFFFFFFF;
@@ -40,6 +46,7 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
     private final int drawRank;
     private final boolean tinted;
     private final RenderType renderType;
+    private final RenderType recolourType;
 
     /**
      * The layer at {@code index} of the {@link Dinosaur#getLayers()} list of one gender ({@code male}), drawn with
@@ -60,6 +67,7 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
         this.drawRank = drawRank;
         this.tinted = layer.getBasicLayer() != -1;
         this.renderType = RenderTypes.entityTranslucent(texture);
+        this.recolourType = RecolourRenderTypes.translucent(texture);
     }
 
     @Override
@@ -72,11 +80,20 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
         }
         int baseColour = renderPassInfo.renderColor();
         OrderedSubmitNodeCollector collector = renderTasks.order(this.drawRank + 1);
-        state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.opaque(renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_COLOURS)[this.index]));
-        this.renderer.submitRenderTasks(renderPassInfo, collector, this.renderType);
-        if (this.tinted) {
-            state.addGeckolibData(DataTickets.RENDER_COLOR, WHITE);
+        int colour = renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_COLOURS)[this.index];
+        int recolour = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOUR_MODE)
+                .vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS)[this.index + 1], colour);
+        if (recolour != LayerRecolour.NONE) {
+            state.addGeckolibData(DataTickets.RENDER_COLOR, recolour);
+            this.renderer.submitRenderTasks(renderPassInfo, collector, this.recolourType);
+            this.renderer.submitRenderTasks(renderPassInfo, collector, this.recolourType);
+        } else {
+            state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.opaque(colour));
             this.renderer.submitRenderTasks(renderPassInfo, collector, this.renderType);
+            if (this.tinted) {
+                state.addGeckolibData(DataTickets.RENDER_COLOR, WHITE);
+                this.renderer.submitRenderTasks(renderPassInfo, collector, this.renderType);
+            }
         }
         state.addGeckolibData(DataTickets.RENDER_COLOR, baseColour);
     }

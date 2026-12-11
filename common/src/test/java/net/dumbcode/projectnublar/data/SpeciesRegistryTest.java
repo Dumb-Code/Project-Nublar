@@ -7,14 +7,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import org.junit.jupiter.api.BeforeAll;
@@ -93,6 +98,41 @@ class SpeciesRegistryTest {
                         projection.toString());
             }
             assertEquals(Set.of(cow, sheep), types);
+        } finally {
+            SpeciesRegistry.replace(recordsBefore);
+            NublarFeatures.clearServerValue();
+        }
+    }
+
+    /**
+     * A client of a dedicated server has no species record, so the sync carries the median of
+     * each palette entry that names one (F1.5 Task 8c): with its layer and sex, and none for an
+     * entry without one.
+     */
+    @Test
+    void theSyncPayloadCarriesTheMedianOfEachPaletteEntryThatNamesOne() {
+        Palette palette = new Palette(new InclusiveRange<>(20, 40), new InclusiveRange<>(20, 30),
+                new InclusiveRange<>(26, 34), 10);
+        Palette.Median baseMedian = new Palette.Median(28.7F, 33.5F);
+        List<Palette.Layer> palettes = List.of(
+                new Palette.Layer(VariantLayer.ownSet("base"), Optional.of(Gender.MALE),
+                        List.of(palette), Optional.empty(), Optional.of(baseMedian)),
+                new Palette.Layer(VariantLayer.ownSet("belly"), List.of(palette),
+                        Optional.empty()));
+        SpeciesData base = record(1.4, "jurassic");
+        SpeciesData coloured = new SpeciesData(base.entityType(), base.clade(), base.stats(),
+                base.group(), base.breeding(), base.growth(), base.behaviour(), base.diet(),
+                base.fossil(), base.movement(),
+                new SpeciesData.Look(Optional.empty(), List.of(), palettes), base.carriedOver());
+        Map<EntityType<?>, SpeciesData> recordsBefore = SpeciesRegistry.records();
+        NublarFeatures.acceptServerValue(true);
+        try {
+            SpeciesRegistry.replace(Map.of(EntityTypes.COW, coloured));
+
+            SpeciesProjection projection = SpeciesRegistry.syncPayload().species().get(0);
+
+            assertEquals(List.of(new SpeciesProjection.LayerMedian(VariantLayer.ownSet("base"),
+                    Gender.MALE, baseMedian)), projection.medians());
         } finally {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();

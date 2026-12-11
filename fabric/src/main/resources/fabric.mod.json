@@ -25,6 +25,7 @@
         ],
         "fabric-client-gametest": [
             "net.dumbcode.projectnublar.clientgametest.VelociraptorClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FencePowerAndRepairClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GallimimusHerdClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FossilOreLookClientGameTest",

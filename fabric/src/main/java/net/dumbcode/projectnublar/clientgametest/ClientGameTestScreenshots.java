@@ -48,13 +48,15 @@ final class ClientGameTestScreenshots {
         return context.takeScreenshot(name);
     }
 
-    static void captureAndCompare(ClientGameTestContext context, String name, Region region,
+    /** Saves a picture as {@link #capture} does, compares it with its templates; its file. */
+    static Path captureAndCompare(ClientGameTestContext context, String name, Region region,
                                   List<Part> parts) {
-        capture(context, name);
+        Path picture = capture(context, name);
         compare(context, name, region, PANEL_TOLERANCE);
         for (Part part : parts) {
             compare(context, name + "_" + part.suffix(), part.region(), part.tolerance());
         }
+        return picture;
     }
 
     private static void compare(ClientGameTestContext context, String name, Region region,

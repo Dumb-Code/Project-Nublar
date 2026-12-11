@@ -233,19 +233,27 @@ public record Palette(
      * hatch roll does not fail on an entry that breaks them: it rolls an entry's palettes first,
      * and gives an offset layer a colour only when that layer has none yet and its source has one.
      *
+     * <p>The optional {@code median} is the median saturation and lightness of the layer's texture
+     * for the entry's sex (F1.5 Task 8c, D587): the recolour moves each texel of the layer by the
+     * rolled colour minus this median, so the layer keeps its own light and dark detail. {@code
+     * tools/palettes/draft_palettes.py} measures it with the palettes.
+     *
      * @param key the variant and layer ({@code variant} left out for the animal's own set)
      * @param sex the sex whose animals use this entry; empty for both
      * @param palettes the layer's palettes; empty for an offset layer
      * @param offset the layer's offset from another layer; empty for a layer with palettes
+     * @param median the median saturation and lightness of the layer's texture; empty in an entry
+     *     that names none
      */
     public record Layer(
             VariantLayer key,
             Optional<Gender> sex,
             List<Palette> palettes,
-            Optional<Offset> offset) {
+            Optional<Offset> offset,
+            Optional<Median> median) {
         /**
          * The keys of one entry: {@code variant}, {@code layer}, {@code sex}, {@code palettes},
-         * {@code offset}.
+         * {@code offset}, {@code median}.
          */
         public static final MapCodec<Layer> MAP_CODEC =
                 RecordCodecBuilder.mapCodec(instance ->
@@ -258,7 +266,10 @@ public record Palette(
                                                 .forGetter(Layer::palettes),
                                         Offset.CODEC
                                                 .optionalFieldOf("offset")
-                                                .forGetter(Layer::offset))
+                                                .forGetter(Layer::offset),
+                                        Median.CODEC
+                                                .optionalFieldOf("median")
+                                                .forGetter(Layer::median))
                                 .apply(instance, Layer::new));
 
         /** One entry as a JSON object. */
@@ -274,10 +285,24 @@ public record Palette(
             Objects.requireNonNull(sex, "sex");
             palettes = List.copyOf(palettes);
             Objects.requireNonNull(offset, "offset");
+            Objects.requireNonNull(median, "median");
         }
 
         /**
-         * An entry for both sexes.
+         * An entry of one sex, or of both, that names no median.
+         *
+         * @throws NullPointerException if a component or a palette is null
+         */
+        public Layer(
+                VariantLayer key,
+                Optional<Gender> sex,
+                List<Palette> palettes,
+                Optional<Offset> offset) {
+            this(key, sex, palettes, offset, Optional.empty());
+        }
+
+        /**
+         * An entry for both sexes that names no median.
          *
          * @throws NullPointerException if a component or a palette is null
          */
@@ -382,6 +407,51 @@ public record Palette(
                     source.saturationPercent(),
                     source.opacityPercent(),
                     source.tintStrengthPercent());
+        }
+    }
+
+    /**
+     * The median HSL saturation and lightness of a layer's texture, in percent: the texels that
+     * draw (alpha 0.1 and up, on a face of the sex's model), measured without rounding each texel.
+     * Immutable.
+     *
+     * @param saturation the median saturation, percent, 0 to {@link #MAX_PERCENT}
+     * @param lightness the median lightness, percent, 0 to {@link #MAX_PERCENT}
+     */
+    public record Median(float saturation, float lightness) {
+        private static final Codec<Float> PERCENT_VALUE = Codec.floatRange(0F, MAX_PERCENT);
+
+        /** The keys of a median: {@code saturation} and {@code lightness}. */
+        public static final MapCodec<Median> MAP_CODEC =
+                RecordCodecBuilder.mapCodec(instance ->
+                        instance.group(
+                                        PERCENT_VALUE
+                                                .fieldOf("saturation")
+                                                .forGetter(Median::saturation),
+                                        PERCENT_VALUE
+                                                .fieldOf("lightness")
+                                                .forGetter(Median::lightness))
+                                .apply(instance, Median::new));
+
+        /** A median as a JSON object. */
+        public static final Codec<Median> CODEC = MAP_CODEC.codec();
+
+        /**
+         * Checks the ranges.
+         *
+         * @throws IllegalArgumentException if a value is outside 0 to {@link #MAX_PERCENT} or is
+         *     not a number
+         */
+        public Median {
+            checkPercent("saturation", saturation);
+            checkPercent("lightness", lightness);
+        }
+
+        private static void checkPercent(String name, float value) {
+            if (!(value >= 0 && value <= MAX_PERCENT)) {
+                throw new IllegalArgumentException(
+                        name + " must be 0 to " + MAX_PERCENT + ": " + value);
+            }
         }
     }
 }

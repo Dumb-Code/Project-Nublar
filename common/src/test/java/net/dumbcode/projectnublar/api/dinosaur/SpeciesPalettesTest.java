@@ -117,6 +117,12 @@ class SpeciesPalettesTest {
 
     private static final double MEDIAN_PERCENTILE = 50;
 
+    /**
+     * The script writes the median of the unrounded texel values to one decimal; this test takes
+     * the median of the whole numbers of {@link Palette#hslOf}. The two may differ by up to 1.
+     */
+    private static final double MEDIAN_TOLERANCE = 1;
+
     @Test
     void everyEditableLayerOfEachSpeciesHasFiveToSevenPalettes() throws IOException {
         Map<String, Map<String, Set<String>>> colourLayers = rendererColourLayers();
@@ -216,6 +222,33 @@ class SpeciesPalettesTest {
                                             0),
                             where + " saturation outside " + spread);
                 }
+            }
+        }
+    }
+
+    /**
+     * The in-game recolour (F1.5 Task 8c, D587) moves each texel of a layer by the rolled colour
+     * minus the layer's median, so each entry carries the median saturation and lightness of its
+     * own texture for its sex, measured on the texels that draw as the script measures them.
+     */
+    @Test
+    void everyEntryCarriesTheMedianSaturationAndLightnessOfItsTexture() throws IOException {
+        for (String species : SPECIES) {
+            for (Palette.Layer layer : palettes(species)) {
+                String where = name(species, layer);
+                assertTrue(layer.median().isPresent(), where + " has no median");
+                Palette.Median median = layer.median().orElseThrow();
+                Spread spread = measure(species, layer);
+                assertEquals(
+                        spread.medianSaturation(),
+                        median.saturation(),
+                        MEDIAN_TOLERANCE,
+                        where + " median saturation");
+                assertEquals(
+                        spread.medianLightness(),
+                        median.lightness(),
+                        MEDIAN_TOLERANCE,
+                        where + " median lightness");
             }
         }
     }
@@ -382,7 +415,8 @@ class SpeciesPalettesTest {
                 spread(saturation),
                 spread(lightness),
                 medianHue,
-                median(saturation));
+                median(saturation),
+                median(lightness));
     }
 
     /**
@@ -595,7 +629,8 @@ class SpeciesPalettesTest {
             double[] saturation,
             double[] lightness,
             int medianHue,
-            double medianSaturation) {
+            double medianSaturation,
+            double medianLightness) {
         /**
          * Whether a hue is inside the arc plus the margin; the margin may reach below its start.
          */
@@ -619,7 +654,9 @@ class SpeciesPalettesTest {
                     + ", median hue "
                     + medianHue
                     + ", median saturation "
-                    + medianSaturation;
+                    + medianSaturation
+                    + ", median lightness "
+                    + medianLightness;
         }
     }
 }
