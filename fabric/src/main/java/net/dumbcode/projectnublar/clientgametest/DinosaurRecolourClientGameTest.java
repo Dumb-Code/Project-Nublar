@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
@@ -23,7 +24,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *   <li>{@code f15_raptor_far_hue}: the same raptor in a blue (HSL 200 degrees, 50 %, 40 %), far
  *       from its own brown: blue all over, its stripes darker and its belly lighter. At least 80 %
  *       of its changed pixels must carry the blue, and it keeps its detail.
- *   <li>The raptor is removed, so the last picture shows which pixels are the raptor's.
+ *   <li>The raptor is removed. The unedited and removed pictures must still give the outline in
+ *       {@code f15_raptor_silhouette.png}, from which both recolour tests take the raptor's body
+ *       pixels ({@link RaptorRecolourScene#body}).
  * </ol>
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
@@ -95,12 +98,14 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             RaptorRecolourScene.remove(context, world, raptor);
             Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
+            RaptorRecolourScene.requireSilhouette(unedited, empty);
+            BitSet body = RaptorRecolourScene.body();
             RaptorRecolourScene.Counts counts =
                     RaptorRecolourScene.compare(
-                            unedited, rolled, empty, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+                            body, unedited, rolled, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
             RaptorRecolourScene.Counts farCounts =
                     RaptorRecolourScene.compare(
-                            unedited, far, empty, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+                            body, unedited, far, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
             Constants.LOG.info("Rolled colour check: {}; far hue check: {}", counts, farCounts);
             if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                     || !counts.keepsDetail(MIN_DETAIL_SHARE)) {

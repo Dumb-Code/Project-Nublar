@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.clientgametest;
 
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.IrisHook;
@@ -37,8 +38,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *       lighter. At least 80 % of its changed pixels must carry the blue. A plain multiply of the
  *       texture by the colour fails this check (45 % on the hue under BSL); the mask and tint pass
  *       it.
- *   <li>{@code f15_iris_raptor_removed}: no raptor; it shows which pixels were the raptor's.
+ *   <li>{@code f15_iris_raptor_removed}: no raptor; the scene without it.
  * </ol>
+ *
+ * <p>The checks count only the raptor's body pixels ({@link RaptorRecolourScene#body}): the pack's
+ * cast shadow on the grass and its edge light are not the raptor and do not change with its colour.
+ * The log names how many pixels differ outside the body.
  *
  * <p>After each of the first three, two close-ups ({@link RaptorRecolourScene#closeUps}): {@code
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
@@ -64,8 +69,16 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /** How much darker, in HSL lightness (0 to 1), the dark rolled brown must draw at least. */
     private static final double MIN_ROLLED_DARKENING = 0.03;
 
-    /** The share of the unedited lightness spread that a coloured raptor keeps at least. */
+    /** The share of the unedited lightness spread that the far blue keeps at least. */
     private static final double MIN_DETAIL_SHARE = 0.5;
+
+    /**
+     * The share of the unedited lightness spread that the dark rolled brown keeps at least. Under a
+     * pack the multiply cannot draw the pale belly lighter than the dark tint, so the belly goes as
+     * dark as the back (lead, 2026-12-11: accepted). On the body pixels the four packs measured
+     * 0.45 (Complementary) to 0.89 (MakeUp), so the far blue's 0.5 would fail that accepted look.
+     */
+    private static final double MIN_ROLLED_DETAIL_SHARE = 0.4;
 
     /** HSL 200 degrees, 50 %, 40 %. */
     private static final int FAR_RGB = 0x337799;
@@ -131,19 +144,24 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
         RaptorRecolourScene.remove(context, world, raptor);
         Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
+        BitSet body = RaptorRecolourScene.body();
         RaptorRecolourScene.Counts rolledCounts =
                 RaptorRecolourScene.compare(
-                        unedited, rolled, empty, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+                        body, unedited, rolled, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
         RaptorRecolourScene.Counts farCounts =
                 RaptorRecolourScene.compare(
-                        unedited, far, empty, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
+                        body, unedited, far, FAR_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
         Constants.LOG.info(
-                "Iris rolled colour check: {}; far hue check: {}", rolledCounts, farCounts);
+                "Iris rolled colour check: {}; far hue check: {}; {} pixels differ outside the"
+                        + " body (the pack's cast shadow and edge light)",
+                rolledCounts,
+                farCounts,
+                RaptorRecolourScene.outsideBody(body, unedited, empty));
         boolean rolledShows =
                 rolledCounts.changed() >= rolledCounts.raptorPixels() * MIN_ROLLED_CHANGED_SHARE
                         && rolledCounts.lightnessAfter()
                                 <= rolledCounts.lightnessBefore() - MIN_ROLLED_DARKENING
-                        && rolledCounts.keepsDetail(MIN_DETAIL_SHARE);
+                        && rolledCounts.keepsDetail(MIN_ROLLED_DETAIL_SHARE);
         boolean farShows =
                 farCounts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
                         && farCounts.carriesHue(MIN_FAR_ON_HUE_OF_CHANGED)

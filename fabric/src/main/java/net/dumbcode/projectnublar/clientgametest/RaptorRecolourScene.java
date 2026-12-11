@@ -6,11 +6,13 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
@@ -22,6 +24,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ARGB;
@@ -32,7 +35,8 @@ import net.minecraft.world.entity.Entity;
  * The scene of the recolour client GameTests (F1.5 Task 8c): one Velociraptor side-on, five blocks
  * from the player, in a world frozen before the raptor exists, so every run draws the first frame
  * of its idle animation. The hatch's rolled colour goes onto its base layer; at the end the raptor
- * is removed, so a last picture shows which pixels were the raptor's.
+ * is removed, so a last picture shows the scene without it. The checks count only the raptor's body
+ * pixels ({@link #body}).
  *
  * <p>Close-ups ({@link #closeUps}) look at the head, with its fixed eyes and teeth, and at the
  * flank and belly, from about a block and a half, for a person or an agent to judge.
@@ -50,6 +54,17 @@ final class RaptorRecolourScene {
 
     /** A changed pixel with less chroma than this, of 255, has no hue to read. */
     private static final int MIN_CHROMA = 16;
+
+    /**
+     * The raptor's outline in {@link #RAPTOR}, drawn without a shader pack: white where {@code
+     * f15_raptor_unedited} differs from {@code f15_raptor_removed} by 16 levels or more.
+     */
+    private static final String SILHOUETTE = "templates/f15_raptor_silhouette.png";
+
+    /** The share of the outline that a run without a pack may draw otherwise: 1 %. */
+    private static final double MAX_SILHOUETTE_MISMATCH = 0.01;
+
+    private static final int HALF_CHANNEL = 127;
 
     /** The main view: five blocks north of the raptor, looking south at its side. */
     private static final View MAIN = new View(0.5, -4.5, 12F);
@@ -206,48 +221,130 @@ final class RaptorRecolourScene {
     }
 
     /**
-     * Compares a coloured picture with the unedited one, in {@link #RAPTOR}. The raptor's pixels
-     * are those of the unedited picture that differ from the {@code empty} one.
+     * Returns the raptor's body pixels in {@link #RAPTOR}, at {@code y * width + x}: the template
+     * {@code f15_raptor_silhouette.png}, eroded by one pixel. The scene, the camera and the frozen
+     * pose are the same in every run, so the outline that the renderer draws without a shader pack
+     * is the raptor's body under any pack too. A pack casts the raptor's shadow on the grass and
+     * blends its edge pixels with the background; neither is the body, and neither changes with the
+     * colour. The erosion drops the edge pixels; the shadow lies outside the outline.
+     */
+    static BitSet body() {
+        BitSet outline = silhouette();
+        int width = RAPTOR.width();
+        BitSet body = new BitSet(width * RAPTOR.height());
+        for (int y = 1; y < RAPTOR.height() - 1; y++) {
+            for (int x = 1; x < width - 1; x++) {
+                int i = y * width + x;
+                if (outline.get(i)
+                        && outline.get(i - 1)
+                        && outline.get(i + 1)
+                        && outline.get(i - width)
+                        && outline.get(i + width)) {
+                    body.set(i);
+                }
+            }
+        }
+        return body;
+    }
+
+    /**
+     * Checks, in a run without a shader pack, that the silhouette template still is the raptor's
+     * outline: the pixels of {@code unedited} that differ from {@code empty}. A changed model or
+     * pose fails here, with the hint to make the template again from these two pictures.
      *
+     * @throws IllegalStateException if more than 1 % of the outline's pixels disagree
+     */
+    static void requireSilhouette(Path unedited, Path empty) {
+        BitSet outline = silhouette();
+        int disagree = 0;
+        try (NativeImage before = read(unedited);
+                NativeImage scene = read(empty)) {
+            for (int y = 0; y < RAPTOR.height(); y++) {
+                for (int x = 0; x < RAPTOR.width(); x++) {
+                    boolean drawn =
+                            differs(
+                                    before.getPixel(RAPTOR.x() + x, RAPTOR.y() + y),
+                                    scene.getPixel(RAPTOR.x() + x, RAPTOR.y() + y));
+                    if (drawn != outline.get(y * RAPTOR.width() + x)) {
+                        disagree++;
+                    }
+                }
+            }
+        }
+        if (disagree > outline.cardinality() * MAX_SILHOUETTE_MISMATCH) {
+            throw new IllegalStateException(
+                    disagree
+                            + " pixels disagree with "
+                            + SILHOUETTE
+                            + " ("
+                            + outline.cardinality()
+                            + " raptor pixels): make it again from "
+                            + unedited.getFileName()
+                            + " and "
+                            + empty.getFileName()
+                            + " (white where they differ by 16 levels or more)");
+        }
+    }
+
+    /**
+     * Counts the pixels of {@link #RAPTOR} outside the body that differ between {@code unedited}
+     * and {@code empty}: under a shader pack, the raptor's cast shadow and its edge pixels.
+     */
+    static int outsideBody(BitSet body, Path unedited, Path empty) {
+        int count = 0;
+        try (NativeImage before = read(unedited);
+                NativeImage scene = read(empty)) {
+            for (int y = 0; y < RAPTOR.height(); y++) {
+                for (int x = 0; x < RAPTOR.width(); x++) {
+                    if (!body.get(y * RAPTOR.width() + x)
+                            && differs(
+                                    before.getPixel(RAPTOR.x() + x, RAPTOR.y() + y),
+                                    scene.getPixel(RAPTOR.x() + x, RAPTOR.y() + y))) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Compares a coloured picture with the unedited one, on the raptor's body pixels.
+     *
+     * @param body the body pixels, from {@link #body}
      * @param hueDegrees the hue that the changed pixels should carry
      * @param tolerance the largest hue difference that counts as that hue, in degrees
      */
     static Counts compare(
-            Path unedited, Path coloured, Path empty, float hueDegrees, float tolerance) {
+            BitSet body, Path unedited, Path coloured, float hueDegrees, float tolerance) {
         try (NativeImage before = read(unedited);
-                NativeImage after = read(coloured);
-                NativeImage scene = read(empty)) {
-            int raptorPixels = 0;
+                NativeImage after = read(coloured)) {
             int changed = 0;
             int withHue = 0;
             int onHue = 0;
             Lightness lightBefore = new Lightness();
             Lightness lightAfter = new Lightness();
-            for (int y = RAPTOR.y(); y < RAPTOR.y() + RAPTOR.height(); y++) {
-                for (int x = RAPTOR.x(); x < RAPTOR.x() + RAPTOR.width(); x++) {
-                    int pixel = after.getPixel(x, y);
-                    int old = before.getPixel(x, y);
-                    if (!differs(old, scene.getPixel(x, y))) {
-                        continue;
-                    }
-                    raptorPixels++;
-                    lightBefore.add(old);
-                    lightAfter.add(pixel);
-                    if (!differs(pixel, old)) {
-                        continue;
-                    }
-                    changed++;
-                    if (chroma(pixel) >= MIN_CHROMA) {
-                        withHue++;
-                        float hue = LayerRecolour.hueOf(pixel) * FULL_TURN_DEGREES;
-                        if (Mth.degreesDifferenceAbs(hue, hueDegrees) <= tolerance) {
-                            onHue++;
-                        }
+            for (int i = body.nextSetBit(0); i >= 0; i = body.nextSetBit(i + 1)) {
+                int x = RAPTOR.x() + i % RAPTOR.width();
+                int y = RAPTOR.y() + i / RAPTOR.width();
+                int pixel = after.getPixel(x, y);
+                int old = before.getPixel(x, y);
+                lightBefore.add(old);
+                lightAfter.add(pixel);
+                if (!differs(pixel, old)) {
+                    continue;
+                }
+                changed++;
+                if (chroma(pixel) >= MIN_CHROMA) {
+                    withHue++;
+                    float hue = LayerRecolour.hueOf(pixel) * FULL_TURN_DEGREES;
+                    if (Mth.degreesDifferenceAbs(hue, hueDegrees) <= tolerance) {
+                        onHue++;
                     }
                 }
             }
             return new Counts(
-                    raptorPixels,
+                    body.cardinality(),
                     changed,
                     withHue,
                     onHue,
@@ -255,6 +352,31 @@ final class RaptorRecolourScene {
                     lightAfter.mean(),
                     lightBefore.spread(),
                     lightAfter.spread());
+        }
+    }
+
+    /** Reads the silhouette template: white where the raptor is. */
+    private static BitSet silhouette() {
+        Path path =
+                FabricLoader.getInstance()
+                        .getModContainer(Constants.MODID)
+                        .flatMap(mod -> mod.findPath(SILHOUETTE))
+                        .filter(Files::isRegularFile)
+                        .orElseThrow(() -> new IllegalStateException("Missing " + SILHOUETTE));
+        try (NativeImage image = read(path)) {
+            if (image.getWidth() != RAPTOR.width() || image.getHeight() != RAPTOR.height()) {
+                throw new IllegalStateException(
+                        SILHOUETTE + " is not " + RAPTOR.width() + " by " + RAPTOR.height());
+            }
+            BitSet outline = new BitSet(RAPTOR.width() * RAPTOR.height());
+            for (int y = 0; y < RAPTOR.height(); y++) {
+                for (int x = 0; x < RAPTOR.width(); x++) {
+                    if (ARGB.red(image.getPixel(x, y)) > HALF_CHANNEL) {
+                        outline.set(y * RAPTOR.width() + x);
+                    }
+                }
+            }
+            return outline;
         }
     }
 
@@ -325,7 +447,7 @@ final class RaptorRecolourScene {
     /**
      * What {@link #compare} counted and measured.
      *
-     * @param raptorPixels the raptor's pixels
+     * @param raptorPixels the raptor's body pixels ({@link #body})
      * @param changed the raptor's pixels that the colour changed
      * @param withHue the changed pixels with enough chroma to read a hue
      * @param onHue the changed pixels with a hue within the tolerance
