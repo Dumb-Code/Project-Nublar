@@ -10,7 +10,9 @@ Usage (the hook input JSON arrives on stdin):
 
 The gate (GATE_TASKS) compiles common and both loaders, runs the unit tests, and runs every
 module's formatter check (spotlessCheck) and Checkstyle (checkstyleMain, checkstyleTest). The
-last two cover only Java files added after the formatter's baseline commit.
+last two cover only Java files added after the formatter's baseline commit. Check mode first
+runs the formatter (spotlessApply, FORMAT_TASKS) in every module, because the Codex sandbox
+cannot run it.
 
 Shell command matching is best effort, as the Claude Code hook documentation says: a shell can
 build a command in ways a small tokenizer cannot see. Out of scope: eval, backtick and $( )
@@ -65,6 +67,9 @@ GATE_TASKS = ((":common:compileJava", ":common:compileTestJava", ":fabric:compil
               + tuple(f":{module}:spotlessCheck" for module in MODULES)
               + tuple(f":{module}:{task}" for module in MODULES
                       for task in ("checkstyleMain", "checkstyleTest")))
+# Check mode runs these first, so a builder that could not run the formatter (the Codex sandbox)
+# is not failed for format alone. The hook modes do not: a Claude builder formats its own work.
+FORMAT_TASKS = tuple(f":{module}:spotlessApply" for module in MODULES)
 
 CLIENT_GAMETEST_REASON = (
     "Never run the Gradle task runClientGameTest directly: its game window opens on the lead's "
@@ -775,12 +780,12 @@ def kill_tree(process):
         os.killpg(process.pid, signal.SIGKILL)
 
 
-def run_gradle(top, limit):
+def run_gradle(top, limit, tasks=GATE_TASKS):
     """Returns (exit code or None on timeout, output text)."""
     # A daemon makes repeat gates fast, but the project sets org.gradle.daemon=false and the client
     # GameTest launcher relies on --no-daemon so it never shares a daemon on the visible desktop;
     # so a daemon this gate starts stops itself after 10 idle minutes instead of Gradle's 3 hours.
-    args = gradle_command(top) + list(GATE_TASKS) + [
+    args = gradle_command(top) + list(tasks) + [
         "--offline", "--daemon", f"-Dorg.gradle.daemon.idletimeout={DAEMON_IDLE_MS}", "--continue", "--console=plain"]
     extra = {"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}
     process = subprocess.Popen(args, cwd=str(top), env=gradle_environment(), stdin=subprocess.DEVNULL,
@@ -846,6 +851,19 @@ def store_pass_if_unchanged(top, file, stamp):
         return "Sources changed while Gradle ran, so this pass was not stored."
     store_pass(file, stamp)
     return ""
+
+
+def apply_format(top, limit):
+    """Runs FORMAT_TASKS unless these sources passed the gate before. Returns a line to print, or
+    "". A failed or timed-out formatter is only reported: the gate then judges the files as they are."""
+    if source_stamp(top) in load_passes(passes_file(top)):
+        return ""
+    code, _ = run_gradle(top, limit, FORMAT_TASKS)
+    if code is None:
+        return "Formatter timed out; the gate checks the files as they are."
+    if code != 0:
+        return "Formatter failed; the gate checks the files as they are."
+    return "Formatter applied (spotlessApply) before the gate."
 
 
 def run_gate(top, limit, agent_id=None):
@@ -1019,6 +1037,9 @@ def main_check(argv):
             say(f"agent gate: ERROR: {args.dir} is not inside a git checkout.")
             return 1
         limit = float(os.environ.get("AGENT_GATE_TIMEOUT") or CHECK_TIMEOUT_SECONDS)
+        note = apply_format(top, limit)
+        if note:
+            say(f"agent gate: {note}")
         status, message, excerpt = run_gate(top, limit)
         say(f"agent gate: {status.upper()}: {message}")
         if excerpt:

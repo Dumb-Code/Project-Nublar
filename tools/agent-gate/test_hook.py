@@ -522,6 +522,9 @@ class GateTest(unittest.TestCase):
             return []
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
 
+    def gate_calls(self):
+        return [call for call in self.gradle_calls() if ":common:spotlessCheck" in call]
+
     def touch(self, path="common/src/main/java/A.java", text="// changed\n"):
         append(self.repo, path, text)
 
@@ -726,7 +729,34 @@ class GateTest(unittest.TestCase):
         self.assertEqual((code, "PASS" in out), (0, True))
         code, out = self.check_command("fail")
         self.assertEqual((code, "SKIP" in out), (0, True))
-        self.assertEqual(len(self.gradle_calls()), 4)
+        self.assertEqual(len(self.gate_calls()), 4)
+
+    def test_check_formats_before_the_gate_and_not_on_a_skip(self):
+        self.touch()
+        code, out = self.check_command("pass")
+        self.assertEqual(code, 0)
+        self.assertIn("Formatter applied", out)
+        calls = self.gradle_calls()
+        self.assertEqual(len(calls), 2)
+        for module in ("common", "nublar-gui", "fabric", "neoforge"):
+            self.assertIn(f":{module}:spotlessApply", calls[0])
+        self.assertNotIn(":common:spotlessCheck", calls[0])
+        self.assertIn(":common:spotlessCheck", calls[1])
+        code, out = self.check_command("pass")
+        self.assertEqual((code, "SKIP" in out, "Formatter" in out), (0, True, False))
+        self.assertEqual(len(self.gradle_calls()), 2)
+
+    def test_failed_formatter_still_runs_the_gate(self):
+        self.touch()
+        code, out = self.check_command("fail")
+        self.assertEqual(code, 1)
+        self.assertIn("Formatter failed", out)
+        self.assertEqual(len(self.gate_calls()), 1)
+
+    def test_handback_does_not_format(self):
+        self.touch()
+        self.assertIsNone(self.handback())
+        self.assertFalse(any(":common:spotlessApply" in call for call in self.gradle_calls()))
 
     def test_check_prints_any_gradle_text_on_a_narrow_code_page(self):
         self.touch()

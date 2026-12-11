@@ -38,12 +38,12 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 ## Models and efforts
 - Name the model and the effort on every dispatch. Never leave either to the session default, and never ask the lead to set one.
 - Fable and Sonnet: effort high.
-- Opus effort follows the kind of work. The task plan tags each task with one of these:
+- Builder effort follows the kind of work, for Opus and Codex alike. The task plan tags each task with one of these:
   - xhigh: a task that touches game or loader classes, save data, networking or threading.
   - high: every other feature task.
   - medium: a routine task (recipes, language lines, generated data, docs).
-- A task with no tag runs on xhigh.
-- First review of a task: the task's own effort, and never below high.
+- A task with no tag runs on xhigh. A Codex builder gets the tag as its `--effort`, also on a resume (the ledgers of 2026-12-11 showed Astra on high for xhigh tasks).
+- First review of a task, by either vendor: the task's own effort, and never below high.
 - Re-review of a fix round: medium. High when the task is tagged xhigh.
 - Docs and plan-page sync: medium. Every other Opus dispatch: high, unless a line here names another effort.
 - Codex: every run starts through the launcher, never through a bare `codex exec`: `python tools/codex-launch/codex_launch.py --model <model> --effort <effort> --name <name> --prompt-file <file>` (add `--resume <session id>` for a fix round, `--search` for web search, `--network` for network in the sandbox). Wherever this file says `codex exec` or `codex exec resume`, it means this launcher with that line's model and effort. Where a line names none: `gpt-6.3-astra`, effort high.
@@ -59,17 +59,21 @@ Measured on the F1.1 controller of 2026-12-01 (about 340k tokens in one day).
 - Sonnet runs the full suite on the starting commit and files what already fails.
 
 ## Plan
-- Fable writes the task plan. It tags every task with its Opus effort (xhigh, high or medium) by the rule in "Models and efforts". Stop once for the lead's go. For "plan <package>", stop here.
+- Fable writes the task plan, effort high. It tags every task with its builder effort (xhigh, high or medium) by the rule in "Models and efforts". A task that ports old code (from the 1.12 repo, or to a new Minecraft version) is marked as a port task.
+- `codex exec` (GPT-6.3 Astra, effort high) reviews the plan before the lead sees it. Its brief says: read and report, edit nothing. Fixes go back to Fable.
+- Stop once for the lead's go. For "plan <package>", stop here.
 
 ## Build each task
 - Lane 1 package: an Opus subagent builds it.
 - Lane 2 package: run `codex exec "<implementer prompt>"` as a background command and wait for it to exit. Its last message is the implementer's report.
+- Port tasks, in both lanes: `codex exec` (GPT-6.3 Astra) builds them, at the task's tag (it leads Opus 89.6% to 80.5% on code migration, research of 2026-12-11).
+- Every Codex brief opens with this line: "Do only what this task names. Before any edit, file, command or download that the task does not name, stop and report NEEDS_CONTEXT." OpenAI reports that GPT-6.3 Astra goes past what was asked more often than 6.2.
 - Before every `codex` command, set `TEMP` and `TMP` to a small folder outside `AppData\Local\Temp` (on the lead's PC: `%USERPROFILE%\.cache\codex-tmp`), and set `JAVA_HOME` to the JDK 25 root. With a large Temp folder the Codex sandbox setup stalls and no command starts.
 - Codex compiles in its sandbox only with `[windows] sandbox = "unelevated"` and `~/.gradle` as a writable root. Both are in the lead's user Codex config, not in this repository.
-- Routine tasks, tagged medium (recipes, language lines, generated data, docs): `codex exec -m gpt-6.2-sol` in both lanes. Opus on medium builds one only as the fallback. Sonnet never writes a task: it researches and runs suites.
+- Routine tasks, tagged medium (recipes, language lines, generated data, docs): `codex exec -m gpt-6.2-sol`, effort medium, in both lanes. Opus on medium builds one only as the fallback. Sonnet never writes a task: it researches and runs suites.
 - Before writing against a game or loader class, look it up through the minecraft-modding MCP server. Its answers are hints: compile after every task.
-- Agent gate, both lanes: after every builder report and every `codex exec` or `codex exec resume` exit, run `python tools/agent-gate/hook.py check --dir <the builder's folder>`. It compiles and runs the unit tests when Java changed. A failure goes back to the builder like a review finding, and does not count as a review. A Claude builder also meets this gate when it reports.
-- A fresh Opus subagent reviews every task.
+- Agent gate, both lanes: after every builder report and every `codex exec` or `codex exec resume` exit, run `python tools/agent-gate/hook.py check --dir <the builder's folder>`. It first runs the formatter (`spotlessApply`), because the Codex sandbox cannot, then compiles and runs the unit tests when Java changed. The formatted files go into the task's commit. A failure goes back to the builder like a review finding, and does not count as a review. A Claude builder also meets this gate when it reports.
+- The other vendor reviews every task: a task Opus built goes to `codex exec` (GPT-6.3 Astra), whose brief says read and report, edit nothing; a task Codex built (Astra or Sol) goes to a fresh Opus subagent. Every task review also checks for edits outside the task's file list.
 - Fixes go back to the builder. For Codex: `codex exec resume <session id> "<findings>"`. The id is the `session id:` line at the top of that task's Codex log. Never use `--last` while two Codex tasks run: it resumes the newest session of any worktree.
 - Small tasks of the same shape (the same edit across several files) go to one builder in one dispatch and get one review, as Superpowers' `references/batching.md` says. A task that needs its own judgment, tests or review keeps its own dispatch.
 - Five fix rounds at most. Then record a ruling in the ledger and go on.
@@ -97,7 +101,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 - Lines: every acceptance line or gate line that says "in game", "the lead checks" or "a tester", plus every agent-made art row.
 - Write: one Fabric client GameTest per line, in `fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/`, named for the line, listed under `fabric-client-gametest` in `fabric.mod.json`. `VelociraptorClientGameTest` is the pattern.
   - Each test checks the game state in code (counts, values, block states) and saves screenshots. Its Javadoc says, per screenshot, what a correct picture shows.
-  - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec -m gpt-6.2-sol -c model_reasoning_effort="high"`. Lane 2 (Astra built): Opus, effort high.
+  - The writer is the model that did not build the package, so the test does not share the builder's blind spots. Lane 1 (Opus built): `codex exec` (GPT-6.3 Astra), effort high. Lane 2 (Astra built): Opus, effort high.
   - The tests stay in the repo as a regression suite. Never delete one to make a run pass.
 - Review the tests: a fresh Fable, effort high. It checks that each test fails when its feature is broken, and that no test passes on nothing (a spawn that never happened, a screenshot of an empty sky). Fixes go back to the writer.
 - Run: the orchestrator runs the client GameTests on a hidden Windows desktop, as a background command, one run at a time, so the game window never shows or takes focus: set `NUBLAR_DIR` to the repo or worktree folder, then `python tools/client-gametest/run_on_hidden_desktop.py <any folder> <log file> <absolute path of tools/client-gametest/run_client_gametest.cmd>`. The script runs `gradlew :fabric:runClientGameTest --offline --no-daemon`; `--no-daemon` matters, because a running Gradle daemon lives on the visible desktop. Never run `:fabric:runClientGameTest` directly on the lead's desktop. A model is not needed to run it. Copy `fabric/build/run/clientGameTest/screenshots/` to `build/playtest/<package>/round-<n>/`, because the next run deletes the run folder.
@@ -116,7 +120,7 @@ Agents play first, so the lead's time in game goes to what only a person can jud
 
 ## Hand back
 - One decisions list for the lead, one decision per line. Never push or merge.
-- In the ledger, write for each task: its effort tag, the result of its first agent gate (pass or fail), its fix rounds, its count of accepted findings and which review found each (task review, `codex review`, final review, agent playtest), and the commit of the rules it ran under. These numbers show whether a lower effort costs more fix rounds and which review layer finds what.
+- In the ledger, write for each task: its effort tag, its builder and reviewer models, the result of its first agent gate (pass or fail), its fix rounds, its count of accepted findings and which review found each (task review, `codex review`, final review, agent playtest), and the commit of the rules it ran under. These numbers show whether a lower effort costs more fix rounds and which review layer finds what.
 - Run `python tools/agent-usage/session_usage.py` and put its output at the end of the decisions list. It shows where the session's tokens went and how much of the Codex allowance is used.
 
 ## Discord updates
