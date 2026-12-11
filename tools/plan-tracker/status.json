@@ -37,7 +37,7 @@
     {"package": "F1.4", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.4-sequencer.md", "default": "To do",
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F1.5", "label": "T", "path": "docs/superpowers/plans/2026-12-10-f1.5-gene-editing.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 8, "status": "Done"}, {"from": 8.5, "to": 8.5, "status": "In progress"}]},
+     "ranges": [{"from": 1, "to": 8, "status": "Done"}, {"from": 8.2, "to": 8.2, "status": "In progress"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],

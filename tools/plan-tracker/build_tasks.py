@@ -176,11 +176,11 @@ def parse_plan(pkg, ms, rel_path, label):
         t = TASK_RE.match(line)
         if t:
             out.append({
-                # A letter task ("Task 8b") keeps its own id and sorts after its number: 8.5 in ranges.
+                # A letter task keeps its own id and its own range number: 8b = 8.2, 8c = 8.3.
                 "id": f"{pkg}-{label}{int(t.group(1)):02d}{t.group(2)}", "milestone": MS_NAME[ms], "package": pkg,
                 "kind": "Plan task", "section": f"Task {t.group(1)}{t.group(2)}", "task": cap(clean(t.group(3))),
                 "ticked": False, "source": f"{rel_path}:{n}",
-                "num": int(t.group(1)) + (0.5 if t.group(2) else 0),
+                "num": int(t.group(1)) + ((ord(t.group(2)) - ord("a") + 1) / 10 if t.group(2) else 0),
             })
     return out
 
