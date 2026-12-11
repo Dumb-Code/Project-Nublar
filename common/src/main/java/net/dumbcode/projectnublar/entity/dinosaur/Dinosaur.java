@@ -1443,7 +1443,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * ({@link NublarFeatures#breeding()}) is off.
      *
      * <p>TODO(BUG): the initiator check uses {@code getDinoGender() == 1.0F} while other code
-     * treats 2.0 as male and offspring can only roll gender 1.
+     * treats 2.0 as male.
      */
     private void tickBreedingCooldown() {
         if (!NublarFeatures.breeding()) {

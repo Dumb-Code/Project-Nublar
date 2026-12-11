@@ -8,6 +8,7 @@ import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Morph;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -160,12 +161,16 @@ public final class GenomeHatchGameTests {
 
     /**
      * A young that two animals breed rolls its own values, as at a hatch: it does not carry its
-     * mother's. Her genome has no donor and no edit, so a roll of its own gives no risk behaviour
-     * (a chance of 0), and her speed factor would come back only as a copy.
+     * mother's. Her genome has no donor and no gene edit, so a roll of its own gives no risk
+     * behaviour (a chance of 0), and her speed factor would come back only as a copy. Her sure
+     * Female pick and her old gender gene do not pass on either: the young's genome has the pick
+     * Random, not sure, and no gender gene, so its roll gives a gender at even odds.
      */
     public static void aBredYoungRollsItsOwnValues(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur mother = GenomeGameTests.hatch(helper, type, genome -> {});
+        Dinosaur mother =
+                GenomeGameTests.hatch(
+                        helper, type, genome -> genome.setGeneValue(GeneInit.GENDER.get(), 1D));
         CloneVariation mothers =
                 new CloneVariation(
                         Map.of(GeneInit.SPEED.get(), MOTHERS_SPEED_FACTOR),
@@ -175,7 +180,10 @@ public final class GenomeHatchGameTests {
                         RiskBehaviour.LONER,
                         Map.of(),
                         Map.of());
-        mother.setDinoData(mother.getDinoData().withVariation(mothers));
+        mother.setDinoData(
+                mother.getDinoData()
+                        .withGenderChoice(GenderChoice.FEMALE, true)
+                        .withVariation(mothers));
         Dinosaur father = GenomeGameTests.hatch(helper, type, genome -> {});
         father.setDinoData(
                 father.getDinoData().withVariation(rolled(Gender.MALE, RiskBehaviour.NONE)));
@@ -197,6 +205,13 @@ public final class GenomeHatchGameTests {
                 !Double.valueOf(MOTHERS_SPEED_FACTOR)
                         .equals(own.statFactors().get(GeneInit.SPEED.get())),
                 "the young carries its mother's speed factor");
+        DinoData genome = young.get(0).getDinoData();
+        helper.assertTrue(
+                genome.genderChoice() == GenderChoice.RANDOM && !genome.genderSure(),
+                "the young carries its mother's gender pick " + genome.genderChoice());
+        helper.assertTrue(
+                !genome.getAdvancedGenes().containsKey(GeneInit.GENDER.get()),
+                "the young carries its mother's old gender gene");
         helper.succeed();
     }
 

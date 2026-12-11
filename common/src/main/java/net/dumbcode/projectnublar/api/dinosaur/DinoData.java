@@ -428,8 +428,8 @@ public class DinoData {
     /**
      * Returns the genome that a bred young of this animal hatches from: a copy with no rolled
      * values, the gender choice Random (not sure) and no old gender gene. The young's own hatch
-     * roll ({@link CloneRoll}) then gives it a gender at even odds, as for an unedited egg, whatever
-     * gender this genome picked, held or rolled.
+     * roll ({@link CloneRoll}) then gives it a gender at even odds, as for an unedited egg,
+     * whatever gender this genome picked, held or rolled.
      *
      * @return the new genome; this one does not change
      */
@@ -437,7 +437,7 @@ public class DinoData {
         EditFields fields = editFields;
         DinoData young = withEditFields(new EditFields(fields.layerColours(), GenderChoice.RANDOM,
                 false, fields.look(), CloneVariation.EMPTY, fields.sourceDrive()));
-        // The roll keeps the gender of an old gene (a creative-tab egg): with none, it flips a coin.
+        // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
         young.advancedGenes.remove(GENDER_GENE);
         return young;
     }
