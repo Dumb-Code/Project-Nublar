@@ -1053,6 +1053,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
   - **What lies under the pulse.** The glow mask fades over the block texture, and that texture has the lit screens painted in. The old readout then shows through the moving one, and the pulse does not show in full daylight. The lights under the mask must be off while the glow moves.
   - **When the renderer draws.** The idle block model cannot show a progress value or a motion. `ANIMATED` stays true while a powered job holds progress, and during the turn-off and the power-up.
   - An idle Sequencer that loses power also plays the turn-off.
+- **Fossil Processor screens, meters and LEDs** (lead, 2026-12-10). They move as the Sequencer screens do, through the same renderer and with the same power-off and power-on motion. While a run works, the meters show its real progress and the LEDs blink. At idle with power they are lit and still. With no power they are dark. Only the parts painted in the current `processor.png`, with no new clip or model. Speeds and times are guesses, set in playtest.
 - **Sequencer start sound** (from F1.4, D517): an agent imports the shared `obj_light_circuit_on.ogg` for `block.sequencer.start` and levels it to the D350 rules.
 - **Sequencer finished sound** (from F1.4, D517): an agent makes a chirp for `block.sequencer.finished` from the Sequencer's own `computersound_06.ogg` at a higher pitch, and levels it to the D350 rules.
 
@@ -2119,7 +2120,7 @@ Matches video 11:44-11:55.
 - [ ] A failed print plays the egg-break effect on the platform egg.
 - [ ] The server syncs "printing", the job start game time, total time and "output present" on change only.
   - The client computes progress from game time plus the partial tick. It counts no frames.
-- [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints.
+- [ ] Body lamps: the green and red lamps and the 2 by 3 panel of the current texture glow whenever the printer has power. They animate while it prints. The screens, meters and LEDs of the current texture move too, through the Sequencer screen renderer (F1.2): real progress on the meters, LEDs blink while it prints, lit and still at idle, dark with no power (lead, 2026-12-10).
   - The emissive texture is an Art list row.
 - [ ] The fault effect and the idle static model use the F1.10 code. This package supplies the printer's dark texture and glow mask (agent-made from one pixel map, D474, D483) and idle-pose model.
 
@@ -2289,6 +2290,7 @@ F1.8 delivers the whole Incubator: a five-part lab machine that holds printed eg
 - [ ] The lamp texture glows in its bulb colour whenever the Incubator has power, also with no egg.
   - Colours: warm white for the base lamp, yellow warm, orange warmer, red-orange hot. These are placeholders. The artist sets the final colours.
   - Vanilla block light has no colour, so the colour shows only in the emissive lamp texture.
+- [ ] The screen and the LEDs on the body move as the Sequencer screens do (F1.2 renderer; lead, 2026-12-10). While an egg incubates, the screen shows its real progress and the LEDs blink. At idle with power they are lit and still. With no power they are dark. Only the parts painted in the current `incubator.png`. Speeds and times are guesses, set in playtest.
 
 #### The arm
 
@@ -8615,3 +8617,4 @@ These rows come from the lead's answers to the look pictures, the listening page
 - **2026-12-09 (lead: the 0.0.31 test results):** D542 to D545. F1.4b gets 13 steps: fossil tries by period, more fossils in forest, taiga and swamp, a new count of fossils that touch air, whole percents, longer sequencing, and fixes for text, sounds, frame rate, door, tubes and the Power Conduit.
 - **2026-12-10 (lead: F1.4b picks):** D550 to D552, D555. F1.4b: the Processor Tanks item gets a flat sprite, the Sequencer's lit tubes are deeper and its monitor 30 % brighter, the Processor gets a new working loop and a power-on sound, and the Power Conduit stays 4 px with its arm reaching into the Basic Generator.
 - **2026-12-10 (lead: F1.4b build answers):** D556, D557. F1.3: filter wear only shortens a filter's life and no longer lowers its DNA bonus, so tubes of the same fossil stack. F1.1: the period-first pick replaces the one-species cell, and the fossils per chunk rise (a default world about 2.5 → 5.8); the lead sets the target after the count.
+- **2026-12-10 (machine screens):** the lead asked for moving screens, meters and LEDs on the Fossil Processor (F1.2, with the Sequencer screens), the Egg Printer (F1.7) and the Incubator (F1.8).
