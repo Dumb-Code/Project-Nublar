@@ -1,6 +1,6 @@
 # Book of Dragons and FAUNA Engine: proposal for the plan
 
-Date: 2026-12-09. Status: every decision in this paper is answered, and so is every question in the designs. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 71 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32), and the improvements that need no decision are in D33 to D39. Nothing is in the plan yet: no D-number is assigned and no plan document is changed.
+Date: 2026-12-09. Status: every decision in this paper is answered, and so is every question in the designs. The lead answered 26 decisions and 2 backlog rows (section 3.1) and 36 decisions from the full ledger with 3 design questions (section 3.2) on 2026-12-08. On 2026-12-09 he answered 84 further design questions and the 38 decisions that a block-by-block check of the catalogue brought out (N37 to N74). Every answer that needs a design has one (D1 to D32), and the improvements that need no decision are in D33 to D39. It is in the plan since 2026-12-09: the decisions are plan rows D700 to D803 (register section "D700 and later" of `docs/plan/engineering-backlog.md`), and the plan cites the designs as BD-1 to BD-39. Plan numbers by row: P1 = D700, P1a = D701, P1b = D702, P2 = D703, P3 = D704, P4 = D705, P27 = D706, P5 = D707, P6 = D708, P7 = D709, P8 = D710, P9 = D711, P10 = D712, P11 = D713, P12 = D714, P13 = D715, P14 = D716, P15 = D717, P16 = D718, P17 = D719, P18 = D720, P19 = D721, P21 = D722, P22 = D723, P24 = D724, P25 = D725, P26 = D726, B1 = D727, B2 = D728, N1 = D729, N2 = D730, N3 = D731, N4 = D732, N5 = D733, N6 = D734, N7 = D735, N8 = D736, N9 = D737, N10 = D738, N11 = D739, N12 = D740, N13 = D741, N14 = D742, N15 = D743, N16 = D744, N17 = D745, N18 = D746, N19 = D747, N20 = D748, N21 = D749, N22 = D750, N23 = D751, N24 = D752, N25 = D753, N26 = D754, N27 = D755, N28 = D756, N29 = D757, N30 = D758, N31 = D759, N32 = D760, N33 = D761, N34 = D762, N35 = D763, N36 = D764, N37 = D765, N38 = D766, N39 = D767, N40 = D768, N41 = D769, N42 = D770, N43 = D771, N44 = D772, N45 = D773, N46 = D774, N47 = D775, N48 = D776, N49 = D777, N50 = D778, N51 = D779, N52 = D780, N53 = D781, N54 = D782, N55 = D783, N56 = D784, N57 = D785, N58 = D786, N59 = D787, N60 = D788, N61 = D789, N62 = D790, N63 = D791, N64 = D792, N65 = D793, N66 = D794, N67 = D795, N68 = D796, N69 = D797, N70 = D798, N71 = D799, N72 = D800, N73 = D801, N74 = D802, P20 = D803.
 
 Studied: FAUNA Engine 1.3 and Book of Dragons 1.4.2 for Minecraft 1.21.1 (both jars decompiled, 165,000 lines, and all data files), the wiki (26 pages), both mod pages, and the changelogs of Book of Dragons 1.4 to 1.4.2 and FAUNA 1.0, 1.2 and 1.3. Earlier changelog text was not recovered. Nobody ran the mods: every cost figure is arithmetic from code, not a measurement.
 
@@ -22,7 +22,7 @@ Companion files, each the single source for its content:
 - **On merit, most of their systems do more than Nublar's plan.** Of 496 systems, 290 rate theirs better and 94 are gaps; Nublar is better or equal in 90. In most "theirs better" cases Nublar's rule exists but is narrower, later or has no numbers yet. A verdict is not a proposal: what Nublar takes is in the typed items (section 2).
 - **No dependency, no copied code.** Each item is an idea for Nublar's own code.
 
-Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 74 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
+Counts: 26 answered decisions, 2 technical start values and 2 answered backlog rows (3.1); 74 answered decisions and 87 answered design questions (3.2); 8 improvements with a design or row plus 138 from the ledger (3.3); 5 checks (3.4); 5 pointers plus 163 later items (3.5); 134 items not taken, each with its reason (3.6).
 
 ## 2. Coverage
 
@@ -114,7 +114,7 @@ The lead answered every row below on 2026-12-08. "Changes" names the decided rul
 | P21 | **Both new effects.** Stress Tolerance also moves drowsiness (1 in 40 to 1 in 24 per second around 1 in 30) and the retreat ratio (1.5 to 2.5 around 2). | Extends D13 and D112's retreat ratio and D173's gene directions. D523's 20-tick recheck uses the new ratio; its low-health override and three fight-on exceptions stay. F2.4's drowsy roll uses the same gene | F2.0, F2.4, F2.6 | D5 |
 | P22 | **All terms; light replaces the night factor.** Sight score = 1 − distance ÷ sight range − angle penalty − up to 0.3 for a small target − 0.35 in water − 0.8 × (1 − light ÷ 15) at the player's position. Notice chance = activity level (D162) × score. The light term replaces the fixed night range factor: the Nocturnal gene shrinks it (+50 % halves it, +100 % removes it), a cathemeral animal (the three carnivores) takes half of it, a day animal all of it. The separate sneak range factor (× 0.8) is dropped; the 25 % sneak level and the small-target term stay. (`SightSense.java:12-59`, `SenseTuning.java:9-19`) | Fills the unset distance scale; replaces the night range factor (D262) and the sneak range factor. Keeps D112 (+ intelligence points) and hyper intelligence (+15 points), added once to the base chance. The Nocturnal exemption reads the gene, not the activity window; sleep windows (D49, D97) are unchanged | F2.6 | D10 |
 | P24 | **Approved as start values.** Aggression gene on the warning cooldown (× 0.67 at +100 % to × 1.33 at −100 %) and on notice range (+15 % to −15 %); Stress Tolerance on the stress threshold (+15 to −15 points). | Sizes for directions already decided (D173) | F2.0, F2.6 | D5 |
-| P25 | **Clone variation is ± 5 %.** Two unedited clones of one species are nearly alike; visible differences come from edits, donor genes and breeding. | Sets `editing.variation_percent`, which the plan left to the task plan | F1.5, F1.9 | D5 |
+| P25 | **Clone variation is ± 8 %.** (The lead raised it from 5 % in the plan review of 2026-12-09.) Two unedited clones of one species are nearly alike; visible differences come from edits, donor genes and breeding. | Sets `editing.variation_percent`, which the plan left to the task plan | F1.5, F1.9 | D5 |
 | P26 | **Intelligence is the midpoint of the species range, moved by the gene.** No random roll at hatch: an individual's intelligence is fully explained by its genes. | Fills a gap: the plan gave a range and no rule. One rating reader for every D112 user, including detection (D10) | F2.0 | D4, D5, D10 |
 
 Set without a question, as a technical start value in config:
@@ -149,7 +149,7 @@ Each row merges the catalogue items in its last column. The lead answered N1 to 
 | N11 | **Yes.** A cornered animal in a closed pen first runs to the farthest point it can reach; only then does a failed escape count. | Adds to P9 and the D523 count | F2.5, F2.6 | D2 | M88a, B66a |
 | N12 | **A calm look.** An empty-hand touch on a calm animal that knows the player makes it turn and look, at most once per 40 ticks. No trust. | New | F2.6 | D18 | M101a, B82b, G25a |
 | N13 | **Yes, with knockback now.** Each species has an adult mass, scaled with growth. A hit moves a light animal more than a heavy one. Carrying capacity and load slowing use it later. | New species value | F2.1, D532 | D14 | B3a, B14a, G10a, G11a, G12a |
-| N14 | **Yes, per species.** A swimming animal settles at a set waterline (start: half the body under water), tuned per species. | Adds to D382 | F2.1 | D15 | B8b, G118a |
+| N14 | **Yes, per species.** A swimming animal settles at a waterline set for its species from its model; half the body under water is only the value a species starts with until its own is set in a playtest. | Adds to D382 | F2.1 | D15 | B8b, G118a |
 | N15 | **Trial.** A route pays a small toll each time it changes between land and water. | Adds to D384 | F2.1 | D15 | B51c |
 | N16 | **Yes.** A species file may point a named action at another existing clip of that species; a bad name fails the file. | Adds to F2.3 clip selection | F2.3 | D22 | B110a |
 | N17 | **Blink where layers exist; pupils later.** Awake animals near the player blink on rigs that have closed-eye layers. Moving pupils wait for a movable pupil. | New | F2.3 | D22 | B141a, B142a |
@@ -161,7 +161,7 @@ Each row merges the catalogue items in its last column. The lead answered N1 to 
 | N23 | **Faster near an adult or its owner.** A young animal's stress falls twice as fast for about a minute after it rejoins an adult of its herd, or its owner; never with a predator in sight. | Adds to D271 | F2.4, F2.5 | D20 | M45a |
 | N24 | **5-second lock.** For 100 ticks after hitting an animal, that player's care gives no trust. | Adds to P1a | F2.6 | D1 | M94b |
 | N25 | **Yes.** An AI animal may back up a few blocks at one third speed before it turns. | Adds to D346, D525 | F2.1 | D16 | B22b |
-| N26 | **Velociraptor and Gallimimus.** Both can jump a two-block rise of terrain or solid blocks, never a fence or wall block. | The one-block step rule (F2.1) for these two species | F2.1 | D16 | B23b |
+| N26 | **Velociraptor and Gallimimus.** Both can jump a two-block rise of terrain or solid blocks. They also jump onto or over a fence, wall or gate when its top is within their jump height and, for an electric fence, it has no power. A powered fence is never jumped. | The one-block step rule (F2.1) for these two species | F2.1 | D16 | B23b |
 | N27 | **Yes.** An animal that flees or hunts across water swims up to 1.5 times faster, at the sprint stamina cost. | Adds to D383 | F2.1 | D15 | B44a |
 | N28 | **Yes.** Sleep debt slows stamina recovery, down to 30 % at full debt. | D105 (its halving becomes the first step of the debt); D525's two lines stay | F2.4 | D16 | B19c |
 | N29 | **Yes, an agility gene.** A new editable, inherited gene scales turn rate inside a species range. | Adds a gene to F1.5 and F2.0 | F1.5, F2.0, F2.1 | D16 | B16b |
@@ -170,7 +170,7 @@ Each row merges the catalogue items in its last column. The lead answered N1 to 
 | N32 | **Yes, and parents feed young.** An animal that gets no place at the food takes one piece and eats it nearby; a carnivore parent carries a piece to its young. | F2.4 (eat at the source; head contact is needed only for the take) | F2.4, F2.5 | D21 | B76a |
 | N33 | **With riding.** Mount storage is decided there. | None now | D487 | | B79a |
 | N34 | **Yes.** A player can stand on the back of a large animal while it stands still. | F2.1 hit parts (target only) | F2.1 | D17 | B166a |
-| N35 | **Yes.** Each body section gently pushes players and small animals aside, once per creature. | F2.1 collision (main box only) | F2.1 | D17 | B167a |
+| N35 | **Yes.** Each body section gently pushes players and small animals aside, once per creature. The push has no safety guard: it can push into a fence, fire or lava, or off a ledge; that risk is part of the game. | F2.1 collision (main box only) | F2.1 | D17 | B167a |
 | N36 | **Up to 24.** Arrows stay stuck where they hit, move with the body and drop off over time. | Adds to D7, D485 | F2.2 | D17 | B169a |
 
 Design questions answered the same day:
@@ -228,10 +228,10 @@ The check of the catalogue brought these out. Every number is a start value for 
 | N62 | **Yes.** A Dilophosaurus holds its spit when its owner or a herd mate is in the line of fire: the clip ends with no blob and the wait starts. | Adds to the F2.6 spit | F2.6 | D29 | G42c |
 | N63 | **It stops at the surface.** A spit blob that hits water ends there with a splash. | Adds to D499 | F2.6 | D29 | G94b |
 | N64 | **Spit on hunts too.** A Dilophosaurus may open a hunt with a spit and then bite; it also spits at a player or a threat it warns or defends against. (The recommendation was to bite only on a hunt.) | Settles "bite or spit" in D4 | F2.6 | D29 | G151b |
-| N65 | **All of them.** No dinosaur of any age takes damage from sweet berry bushes. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | D30 | G113b |
+| N65 | **All of them.** No dinosaur of any age takes damage from sweet berry bushes, and the bushes do not slow it. No fire or lava immunity. (The recommendation was the three large adults only.) | Vanilla hazard damage for every species | F2.1 | D30 | G113b |
 | N66 | **Yes, three groups.** A shot leaves a puncture or a stuck arrow, a strike a bite or scratch, a spike a scratch. A data pack can extend the groups. | Adds to D485, N36 | F2.3, F2.1 | D30 | G147b |
 | N67 | **Yes, size and movement only.** A skin variant may override size and movement values, each checked; a broken override falls back to the species values. | F2.2 (variants were cosmetic) | F2.2 | D30 | B2c |
-| N68 | **Allowed in species data, never an exact match.** Two marking layers may be linked so that their colours are related, but they never get the same colour: any two layers of an animal must stay clearly different. Set on none of the six species until an artist asks. | F2.2 (each layer alone) | F2.2 | D31 | G1b |
+| N68 | **Allowed in species data, never an exact match.** Two marking layers may be linked so that their colours are related, but they never get the same colour: any two layers of an animal must differ at least slightly, never the same shade. Set on none of the six species until an artist asks. | F2.2 (each layer alone) | F2.2 | D31 | G1b |
 | N69 | **Any number of families.** A species file may sort its colour layers into families, each with its own lead layer and at least two layers. Only a new lab clone's unset layers follow a family; a species that names none behaves as P16 says. | Extends P16 (one family from the body) | F2.2 | D31 | G3b |
 | N70 | **Yes, hue and lightness.** A matching colour must also lie within one lightness step of the layer it follows. | Extends P16 (hue only) | F1.5, F2.2 | D31 | G163b |
 | N71 | **Yes, colour layers only.** An animal can carry a hidden second colour that can show in its young. The Sequencer shows it; colours never blend. | F2.5 (each layer from one parent) | F2.5, F1.5 | D31 | G161b |
@@ -239,14 +239,14 @@ The check of the catalogue brought these out. Every number is a start value for 
 | N73 | **Keep.** A lab recipe works whenever its materials are there; the recipe book only shows it later. | None | |  | G70b |
 | N74 | **Yes.** The tablet guide gets one variant page per species, listing the skin sets and morphs the player has seen. No separate nature page. | Adds to B1 | Tablet | D32 | G78b |
 
-N68 and N70 pull in opposite directions (clearly different, yet close in lightness). Design D31 gives both a measure and shows they hold together: any two layers differ by a colour difference of at least 5 (CIEDE2000), and a matching layer lies within 4 lightness points of the one it follows.
+N68 and N70 pull in opposite directions (never the same shade, yet close in lightness). Design D31 gives both a measure: any two layers differ by a small colour difference (start: 3.5, CIEDE2000; the lead placed it between 2 and 5 after renders on the Tyrannosaurus), and a matching layer lies within 4 lightness points of the one it follows. A colour that comes out too close is not refused: its tint is shifted just enough.
 
 The designs leave no question open.
 
 Questions from designs D23 to D32, answered on 2026-12-09:
 - **D23 (N38, N39):** at a feeder or carcass the feeding queue wins: an animal that holds a spot or a queue place there is not shooed. A predator and its prey never crowd each other; only the hunt and flee rules answer them. A parent never blocks the piece it dropped for its own young.
 - **D24 (N44):** a second meal tops the reserve up to that food's value; meals do not add up.
-- **D25 (N45, N46):** the walk-closer rule runs at night and in rests longer than 400 ticks, not in short journey pauses. Minimum reachable area, one value per species: Tyrannosaurus 3,200 blocks, Brachiosaurus 3,200, Triceratops 2,048, Velociraptor 1,152, Dilophosaurus 1,152, Gallimimus 800 (the lead doubled the proposed values). An area closed only by natural ground counts too.
+- **D25 (N45, N46):** the walk-closer rule runs at night and in rests longer than 400 ticks, not in short journey pauses. Minimum reachable area for one adult: Tyrannosaurus 3,200 blocks, Brachiosaurus 3,200, Triceratops 2,048, Velociraptor 1,152, Dilophosaurus 1,152, Gallimimus 800 (the lead doubled the proposed values). Herd size raises it: each further adult of the herd adds a quarter of the species value, up to 4 times the species value; young do not count. This changes D106 (no crowding stress) for pen size only. An area closed only by natural ground counts too.
 - **D26 (N48, N49, N51):** thrown food credits its thrower whenever the animal eats it, for the item's whole life on the ground. The need cue goes to the owner and to any player the animal has trust in. The defender credit has no daily limit.
 - **D27 (N53 to N56):** a roaming tame uses its owner's sleeping place only when the place lies inside its herd's resting area that night. Setting a sleeping place does not change the animal's order. A tame juvenile with a sleeping place and a companion goes to the sleeping place, and the companion lies beside it there. After a call-off an animal leaves that target alone for 1,200 ticks, unless the target hurts it, its owner or its young. A whistled animal takes the follow order when it arrives, and the whistle wakes a sleeping animal. The Keeper Whistle is crafted from 1 bone and 1 iron nugget and can be dyed.
 - **D28 (N57, N58):** a tame on stay may play keeper tag and fetch near its spot, then walks back to it. A fetcher that is not hungry brings back food of its own diet like any item; a hungry one eats it.
@@ -258,6 +258,20 @@ Questions from the improvement designs D33 to D39, answered on 2026-12-09:
 - **D33 (sleep):** being moved wakes a sleeping or resting animal, scaled on its size: it rouses when something other than its own walk moves it more than a share of its body length within 20 ticks (start: a quarter). A large animal sleeps through small movements.
 - **D34 (foot planting):** a planted foot is pinned fully while the animal walks; the run keeps the decided 30 %. A switch returns the walk to the decided blend if a playtest shows the full pin breaks a walk.
 - **D36 (calls):** a young animal makes a soft contact call when it invites another to play. An animal that sets out to check a noise sometimes calls and sometimes goes silently (start: half the time).
+
+Answers given during the plan review on 2026-12-09:
+- **D25 (N46):** herd size raises the minimum pen size (see the D25 line above).
+- **D17 (N35):** the body push has no safety guard; it can push a player or a small animal into anything.
+- **D15 (N14):** the waterline is set per species from its model; half the body is only the starting value.
+- **D16 (N26):** the two jumpers may jump onto or over a fence, wall or gate of the right height when it is not powered.
+- **D30 (N65):** sweet berry bushes neither hurt nor slow a dinosaur.
+- **D31 (N68):** two colours of one animal only have to differ slightly: not the same shade. A colour that comes out too close to another layer is not refused; the game shifts its tint just enough, in the Sequencer result and in a hatchling.
+- **D5 (P25):** clone variation is 8 %, not 5 %.
+- **Texture cache (F2.2):** only unedited animals may fall back to the untinted skin when the cache is full; an animal with edited colours always shows them.
+- **D2 (P8):** a fleeing herd keeps one shared direction only loosely: each animal runs within a spread around the herd's heading (start: 30 degrees to either side).
+- **D1 (P27):** the distance at which a predator startles an animal depends on size: 6 blocks for a predator as tall as the animal, more for a larger predator and less for a smaller one (start: between 3 and 12 blocks).
+- **D10 (P22):** the sight score also decides when an animal first notices another animal, not only a player: distance, angle, size, water and darkness all count. Once noticed, a target stays noticed while there is a line of sight.
+- **D10 (N1):** animals also see other animals through the see-through blocks. Through such a block an animal watches and may display; it starts a hunt only when a path to the target exists. Bites and spit still need a clear line.
 
 ### 3.3 Improvements that touch no decision
 
