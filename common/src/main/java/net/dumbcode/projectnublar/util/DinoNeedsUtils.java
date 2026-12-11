@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.util;
 
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
@@ -308,29 +309,42 @@ public class DinoNeedsUtils {
     }
 
     /**
-     * Sets the attributes that {@code data} gives, each base value only where it differs:
-     * {@code MAX_HEALTH} from {@code stats.max_health}, {@code ATTACK_DAMAGE} from
-     * {@code attack_damage}, {@code ARMOR} from {@code defense}, the energy need from
-     * {@code energy}, and the social need, trust, vision, aggression, intelligence, fertility and
-     * immunity from the {@code carried_over} block. Hunger, thirst, speed and follow range keep
-     * their values (L6). Then the health and the stamina are cut to their new maximums
-     * ({@link #clampedHealth}; an animal saved before a lower {@code energy} keeps no stamina above
-     * it) and the aggression score follows the aggression attribute, as before.
+     * Sets the attributes that {@code data} and the genome give, each base value only where it
+     * differs. Four are the effective values of {@code GenomeEffects.effective}, the species base
+     * times the gene's cached factor times {@code growthFactor}: {@code MAX_HEALTH} from
+     * {@code stats.max_health} and the health gene, {@code ATTACK_DAMAGE} from
+     * {@code attack_damage} and the strength gene, {@code ARMOR} from {@code defense} and the
+     * defense gene, and {@code MOVEMENT_SPEED} from {@link Dinosaur#BASE_MOVEMENT_SPEED} and the
+     * speed gene (the species {@code speed} key is F2.1's). The others come from the record as
+     * before: the energy need from {@code energy}, and the social need, trust, vision,
+     * aggression, intelligence, fertility and immunity from the {@code carried_over} block.
+     * Hunger, thirst and follow range keep their values (L6). Then the health and the stamina are
+     * cut to their new maximums ({@link #clampedHealth}; an animal saved before a lower
+     * {@code energy} keeps no stamina above it) and the aggression score follows the aggression
+     * attribute, as before.
      *
-     * <p>Server only. The dinosaur calls it on its first server tick and after each data pack
-     * load or reload, not every tick.
+     * <p>Server only. {@code GenomeEffects.apply} calls it when the animal's stats change, not
+     * every tick.
      *
      * @param dino the animal
      * @param data its species record
+     * @param genes the animal's gene factors
+     * @param growthFactor the growth factor of the stats, 1 for an adult
      * @throws IllegalStateException if the animal lacks one of these attributes (its entity type
      *                               was not given {@code Dinosaur.createAttributes()})
      */
-    public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data) {
+    public static void applySpeciesAttributes(Dinosaur dino, SpeciesData data, GeneFactors genes,
+                                              double growthFactor) {
         SpeciesData.Stats stats = data.stats();
         SpeciesData.CarriedOver carriedOver = data.carriedOver();
-        setBaseValue(dino, Attributes.MAX_HEALTH, stats.maxHealth());
-        setBaseValue(dino, Attributes.ATTACK_DAMAGE, stats.attackDamage());
-        setBaseValue(dino, Attributes.ARMOR, stats.defense());
+        setBaseValue(dino, Attributes.MAX_HEALTH,
+                stats.maxHealth() * genes.factor(GeneInit.HEALTH.get()) * growthFactor);
+        setBaseValue(dino, Attributes.ATTACK_DAMAGE,
+                stats.attackDamage() * genes.factor(GeneInit.STRENGTH.get()) * growthFactor);
+        setBaseValue(dino, Attributes.ARMOR,
+                stats.defense() * genes.factor(GeneInit.DEFENSE.get()) * growthFactor);
+        setBaseValue(dino, Attributes.MOVEMENT_SPEED,
+                Dinosaur.BASE_MOVEMENT_SPEED * genes.factor(GeneInit.SPEED.get()) * growthFactor);
         setBaseValue(dino, holder(AttributesInit.DINO_ENERGY_NEED), stats.energy());
         setBaseValue(dino, holder(AttributesInit.DINO_SOCIAL_NEED), carriedOver.maxSocialNeed());
         setBaseValue(dino, holder(AttributesInit.TRUST_SCORE), carriedOver.tamingTrustThreshold());

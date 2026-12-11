@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asizeeditscalestheanimal",
+  "function": "projectnublar:asizeeditscalestheanimal",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

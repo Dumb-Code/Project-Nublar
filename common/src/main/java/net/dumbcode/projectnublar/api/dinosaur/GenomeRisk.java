@@ -73,6 +73,21 @@ public final class GenomeRisk {
                         edits));
     }
 
+    /**
+     * Returns the risk of a genome: its donor share ({@link DinoData#donorSharePercent()}) and its
+     * edit count ({@link DinoData#editCount()}).
+     *
+     * @param genome the genome
+     * @param coefficients the risk numbers
+     * @return the failure chance, the abnormal behaviour chance and the trade-off strength
+     * @throws IllegalArgumentException if the genome's donor share is below 0 or not finite
+     * @throws NullPointerException if an argument is null
+     */
+    public static Risk evaluate(DinoData genome, RiskCoefficients coefficients) {
+        Objects.requireNonNull(genome, "genome");
+        return evaluate(genome.donorSharePercent(), genome.editCount(), coefficients);
+    }
+
     /** Returns base + perShareSquared × s² + perEdit × edits, from percent points to 0 to 1. */
     private static double fraction(
             double basePoints,

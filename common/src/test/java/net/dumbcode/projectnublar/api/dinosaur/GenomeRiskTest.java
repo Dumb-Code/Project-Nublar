@@ -4,7 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,6 +20,12 @@ class GenomeRiskTest {
     private static final double TOLERANCE = 1e-9;
     private static final int MAX_SHARE = 100;
     private static final int MAX_EDITS = 10;
+
+    /** The genome case names an entity type, which needs vanilla's registries. */
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
 
     @Test
     void aFortyPercentBeeDonorWithNoEditsGivesSixteenSixAndFiftyEight() {
@@ -110,5 +120,17 @@ class GenomeRiskTest {
         assertThrows(IllegalArgumentException.class, () -> new Risk(1.5, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new Risk(0, -0.1, 0));
         assertThrows(IllegalArgumentException.class, () -> new Risk(0, 0, Double.NaN));
+    }
+
+    @Test
+    void aGenomeGivesTheRiskOfItsDonorShareAndEditCount() {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.PIG);
+        genome.setBasePercentage(60);
+        genome.addEntity(new DinoData.EntityInfo(EntityTypes.BEE, null), 40);
+        genome.setGeneValue(Genes.byName("speed"), 10);
+        genome.setGeneValue(Genes.byName("health"), 5);
+
+        assertEquals(GenomeRisk.evaluate(40, 2, DEFAULTS), GenomeRisk.evaluate(genome, DEFAULTS));
     }
 }

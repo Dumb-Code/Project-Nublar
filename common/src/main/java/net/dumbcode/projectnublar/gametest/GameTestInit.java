@@ -626,6 +626,18 @@ public final class GameTestInit {
                 () -> SequencerSoundGameTests::aHeldRunPlaysTheFinishedSoundOnlyWhenItEnds);
         TEST_FUNCTIONS.register("thedoorplaysitsownopenandcloseevents",
                 () -> SequencerDoorGameTests::theDoorPlaysItsOwnOpenAndCloseEvents);
+        // The core stat genes (F1.5 Task 6).
+        TEST_FUNCTIONS.register("athirtypercentspeededitchangesthemovementspeedattribute",
+                () -> GenomeGameTests::aThirtyPercentSpeedEditChangesTheMovementSpeedAttribute);
+        TEST_FUNCTIONS.register("ahealtheditchangesmaximumhealth",
+                () -> GenomeGameTests::aHealthEditChangesMaximumHealth);
+        TEST_FUNCTIONS.register("asecondrebuildwithanunchangedstampwritesnothing",
+                () -> GenomeGameTests::aSecondRebuildWithAnUnchangedStampWritesNothing);
+        TEST_FUNCTIONS.register("anuneditedanimalkeepstodaysstatsandsize",
+                () -> GenomeGameTests::anUneditedAnimalKeepsTodaysStatsAndSize);
+        TEST_FUNCTIONS.register("areloadrebuildsonce", () -> GenomeGameTests::aReloadRebuildsOnce);
+        TEST_FUNCTIONS.register("asizeeditscalestheanimal",
+                () -> GenomeGameTests::aSizeEditScalesTheAnimal);
     }
 
     private GameTestInit() {

@@ -290,6 +290,8 @@ public final class HerdGameTests {
     private static final double BOX_TOLERANCE = 1.0E-3D;
     private static final int BABY_STAGE = 1;
     private static final int ADULT_STAGE = 4;
+    /** The size factor of a {@code SIZE} gene of 0 ({@code Dinosaur.scaleFactor}, F1.5). */
+    private static final double GENE_ZERO_SIZE_FACTOR = 1D;
     /** {@code Dinosaur.scaleFactor} of stage 1 relative to the adult: a baby is a quarter of its adult size. */
     private static final float BABY_SIZE_FRACTION = 0.25F;
     /** Vanilla's baby age scale ({@code AgeableMob.getAgeScale}): the switch-off baby factor. */
@@ -1015,7 +1017,8 @@ public final class HerdGameTests {
 
     /** Switch on, adult: the attribute is the stage-4 factor and the box the corrected box times it. */
     private static void checkScaledAdult(GameTestHelper helper, Dinosaur animal) {
-        double factor = Dinosaur.scaleFactor(0D, ADULT_STAGE, animal.adultScaleOffset());
+        double factor =
+                Dinosaur.scaleFactor(GENE_ZERO_SIZE_FACTOR, ADULT_STAGE, animal.adultScaleOffset());
         assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(), factor, SCALE_TOLERANCE,
                 "the adult's scale attribute (switch on)");
         EntityDimensions box = animal.correctedBaseBox();
@@ -1033,8 +1036,8 @@ public final class HerdGameTests {
         assertNear(helper, animal.getBbHeight(), BABY_SIZE_FRACTION * adultHeight, BOX_TOLERANCE,
                 "the baby's height (switch on)");
         assertNear(helper, animal.getAttribute(Attributes.SCALE).getBaseValue(),
-                Dinosaur.scaleFactor(0D, BABY_STAGE, animal.adultScaleOffset()), SCALE_TOLERANCE,
-                "the baby's scale attribute (switch on)");
+                Dinosaur.scaleFactor(GENE_ZERO_SIZE_FACTOR, BABY_STAGE, animal.adultScaleOffset()),
+                SCALE_TOLERANCE, "the baby's scale attribute (switch on)");
     }
 
     /** Switch off: the attribute stays 1 and the box is the type's size times vanilla's age scale. */

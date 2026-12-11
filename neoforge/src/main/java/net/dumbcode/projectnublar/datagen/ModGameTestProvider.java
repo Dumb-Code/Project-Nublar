@@ -606,7 +606,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // own environment (CONFIG_ENVIRONMENTS): it sets power.basic_buffer_fe to 0.
             machineTest("acreativegeneratornevertrips", 40),
             new TestEntry("azerogeneratorbufferstoresandoffersnothing", HerdGameTests.ARENA, 60,
-                    environment("azerogeneratorbufferstoresandoffersnothing"), true));
+                    environment("azerogeneratorbufferstoresandoffersnothing"), true),
+            // The core stat genes (F1.5 Task 6), registered by GameTestInit. Each has a dinosaur,
+            // and areloadrebuildsonce replaces the species records, so each runs alone.
+            speciesTest("athirtypercentspeededitchangesthemovementspeedattribute"),
+            speciesTest("ahealtheditchangesmaximumhealth"),
+            speciesTest("asecondrebuildwithanunchangedstampwritesnothing"),
+            speciesTest("anuneditedanimalkeepstodaysstatsandsize"),
+            speciesTest("areloadrebuildsonce"),
+            speciesTest("asizeeditscalestheanimal"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
