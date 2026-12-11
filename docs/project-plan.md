@@ -27,7 +27,7 @@ flowchart LR
 | M2 Dinosaurs | Raise six species that eat, drink, rest, socialise, breed and react to the player | Behaviour model and contentment, species core, appearance, animations and sounds and effects, needs, herds and packs, the player, special genes | 188 · 13 · 190 · 290 | Not started |
 | M3 Park | Hold dinosaurs in a powered, fenced paddock with feeders | Fences, power grid, feeders, park recipes | 9 · 0 · 23 · 35 | Not started |
 | M4 World and vehicles | Find digsites and traders, build and drive the Jeep, run Ford Explorer tours | Digsites and maps, vehicles, guns (blocked) | 1 · 0 · 8 · 34 | Not started |
-| Beta hardening | Play a fast, stable Beta on both loaders | Performance and cleanup, balance playtest, release | Not applicable | Not started |
+| Beta hardening | Play a fast, stable Beta on both loaders | Performance and cleanup, other-mod compatibility (BH.3, D589), balance playtest, release | Not applicable | Not started |
 | Release 1 | Plant a park, and clone five new species | Plants and wood sets, five species (with the Pteranodon), their fossils | Not counted yet | Not started |
 
 - **To check:** the asset is in the mod, but nobody has checked it in game.

@@ -265,7 +265,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
-| Beta hardening | Performance, cleanup, balance, release | BH.1 (cleanup and performance), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
+| Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 (cleanup and performance), BH.3 (other-mod compatibility), BH.2 (release) | Outside testers play the full loop. The Beta jars ship |
 | Release 1 | Plants and wood, five species (with the Pteranodon), their fossils | R01, R02, R03 | Each R package passes its acceptance |
 
 - M1 gate: each machine also matches the video.
@@ -7130,7 +7130,7 @@ Each fast path has three switches. They apply to the part index, the column cach
   - Each machine screen opens with items in its slots, with a screenshot and no exception.
   - Each species spawns and ticks, with a screenshot. Today only the Velociraptor has such a test.
 - The cleanup pass keeps audit records (D434, IF7): a coverage table with one row per file (tool scan or hand read), one record per fault (trigger, cause, effect in game, steps, fix direction, evidence), and a list of the checks that were not run, in the PR.
-- No optimization-mod test matrix: no agent, tester or lead runs Nublar beside another mod (D472). Prove a third-party interface with a GameTest or a source check.
+- No tester or lead runs Nublar beside another mod (D472). Agent tests beside other mods belong to BH.3 (D589); feature packages start no compat work.
 
 #### Out of scope
 
@@ -7159,12 +7159,31 @@ Each fast path has three switches. They apply to the part index, the column cach
 
 **Changed since last review:** An asset reference test, client checks for items, machine screens and species, and audit records for the cleanup pass. The config screen is Nublar's own, with no config library (D434). An Effects quality preset with cost labels (D356). Three resource-pack mod rows in the test matrix (D363). The dead incubator bed shader goes (D364). A save round-trip command lists fields that a save and reload lose (D391). Machine gate set: the four lab machines add less than 2 ms to the server tick, and the client keeps at least 90 % of its frame rate with the lab in view. Worst-tick readings, distance-band gaps and a particle switch that follows vanilla wait for the lead (D323, D326, D329). Two small faults found near the M0.B00 fixes: the plant matter leaves filter and the `int` cast of the day clock.
 
+### BH.3: Other-mod compatibility
+
+BH.3 proves, with agent tests only, that Nublar works beside popular mods.
+
+- **Size:** L (guess)
+- **Depends on:** BH.1. BH.2 then depends on BH.3.
+
+**In game:** no new gameplay. Nublar's own features work with each listed mod present: dinosaur rendering and colours, machine screens and glows, entities and their AI, world generation, items and recipes.
+
+#### Scope
+
+- [ ] **Shader and render mods:** Iris with free packs (BSL, Super Duper Vanilla) and Sodium. Every Nublar render pipeline is registered with Iris and draws right under a pack. This extends the F1.5 Iris client GameTest.
+- [ ] **Common performance mods:** for example Lithium, FerriteCore, ModernFix, EntityCulling, where they touch entities, rendering or chunks.
+- [ ] **Popular mods by category** (the lead's list): entity, world gen, food, utility, tech, transportation, storage, magic, economy, adventure, game mechanics, optimization, management. The package plan picks the most-downloaded 26.2 mods of each category whose features meet Nublar's (spawns, biomes, items, recipes, energy, storage, entity AI), from public download counts.
+- [ ] Each mod runs as a test-only mod in an agent client or server GameTest run. It is downloaded from its official page with the lead's yes, free version only, and never shipped or declared as a dependency.
+- [ ] A fault found: fix it in Nublar where Nublar is wrong. Otherwise record the mod, its version and what breaks, for the release notes.
+
+**Acceptance:** each listed mod has an agent GameTest run beside Nublar with its result recorded; every Nublar-side fault found is fixed.
+
 ### BH.2: Balance playtest and release
 
 BH.2 tunes the balance with outside players and publishes the Beta.
 
 - **Size:** M
-- **Depends on:** BH.1
+- **Depends on:** BH.1, BH.3
 
 **In game:** no new gameplay. Two players who did not build the mod play the full survival loop on each loader. The Beta jars ship from a tag.
 
@@ -8471,6 +8490,8 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D585 | F1.5 | Technical: the hatch point, the clone ledger, and the scent and vision values | Taken 2026-12-10 (F1.5 plan): F1.5 adds one hatch-roll call and one ledger call in today's hatch point, which F1.9 keeps; F1.9 writes hatches and failed eggs to the drive's ledger; donor scent and vision values are left out (no scent gene in Beta, D48; no vision gene, D262) | Answered |
 | D586 | F1.5 | Technical: the `editing` config keys | Taken 2026-12-10 (F1.5 plan): the `editing` keys live in the server config file, so the screen and the server read the same tables; the full key list is in the F1.5 task plan, Task 1 | Answered |
 | D587 | F1.5 | How do a clone's natural colours look and show (Task 8b, picture palette-question.png)? | Answered 2026-12-11 (lead): each layer's palettes follow its own texture's measured colour spread (10th to 90th percentile), not the no-neon range (that range stays for the Random button only; the no-neon recolour look was rejected); each sex rolls from its own palettes; clones show their rolled colours in game now: F1.5 adds a basic recolour (a layer takes the rolled hue and keeps its own shading), and F2.2 refines it later | Answered |
+| D588 | F1.5 | Can a player move a Phenotype layer row with the keyboard (Task 19)? | Answered 2026-12-11 (lead): yes; Tab to a row, Shift+Up or Shift+Down moves it one place with the same slide motion as a drag, and narration says its new place | Answered |
+| D589 | Beta hardening | Do we test Nublar beside other mods? | Answered 2026-12-11 (lead): a Beta hardening package, BH.3, runs agent tests beside Iris and Sodium, common performance mods and popular mods of the lead's categories, as test-only mods. Feature packages start no compat work; a real issue found earlier may be fixed (Iris in F1.5 Task 8c). Testers and the lead still play Nublar alone (D472) | Answered |
 
 ## Change log
 
