@@ -51,8 +51,9 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The nineteen species tests also each have an environment of their own: three replace the static
- * species records that every dinosaur reads, and the other sixteen check the loaded ones. Two power
+ * The twenty-one species tests also each have an environment of their own: three replace the
+ * static species records that every dinosaur reads, one replaces the static fossil table, and the
+ * other seventeen check the loaded ones. Two power
  * network tests have one too, because they count the rebuild passes of the level's one manager,
  * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
  * network reads.
@@ -214,6 +215,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("aveinholdsonespecies", 20),
             fossilTest("aveintakesthegroupofitsownheight", 20),
             fossilTest("aveinthatseeksairtouchesairandkeepsitssize", 20),
+            fossilTest("aveinseeksaironlyinitsownbiomegroup", 20),
             fossilTest("apiecewithoutablockstaysstone", 20),
             fossilTest("veinblocksstaynearthebasequality", 20),
             fossilTest("askeletonclusterholdsoneanimal", 20),

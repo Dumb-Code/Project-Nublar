@@ -100,7 +100,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *
  * <p>The Processor preview shows the diamond chip. Turbo finishes the
  * fossils, then switches off. The dev chip handles synthesis and printing. The ordinary SSD
- * sequences each vial in 100 ticks. The development bulb advances incubation every two ticks.
+ * sequences each vial in 200 ticks. The development bulb advances incubation every two ticks.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final Region STANDARD_PANEL = new Region(252, 20, 346, 436);
@@ -395,7 +395,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> transferVial(machines));
             int expected = ++sequencedVials;
             world.getServer().waitFor(server -> sequencer.getItem(
-                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
+                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 210);
             world.getServer().runOnServer(
                     server -> checkSequencedVials(sequencer, expected, storageName));
         } while (!world.getServer().computeOnServer(server -> hasFullGenome(

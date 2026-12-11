@@ -358,6 +358,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aVeinTakesTheGroupOfItsOwnHeight);
         TEST_FUNCTIONS.register("aveinthatseeksairtouchesairandkeepsitssize",
                 () -> FossilGameTests::aVeinThatSeeksAirTouchesAirAndKeepsItsSize);
+        TEST_FUNCTIONS.register("aveinseeksaironlyinitsownbiomegroup",
+                () -> FossilGameTests::aVeinSeeksAirOnlyInItsOwnBiomeGroup);
         TEST_FUNCTIONS.register("apiecewithoutablockstaysstone",
                 () -> FossilGameTests::aPieceWithoutABlockStaysStone);
         TEST_FUNCTIONS.register("veinblocksstaynearthebasequality",

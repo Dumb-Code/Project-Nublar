@@ -33,8 +33,8 @@ final class ProcessorFrame {
     private static final int WATER_COLOUR = 0xFF3F76E4;
     private static final int CHIP_TEXT_Y = 5;
     private static final int MESSAGE_TEXT_Y = 130;
-    private static final int SLOT_GLOW_CLEARANCE = 5;
-    private static final int SLOT_GLOW_SIZE = 26;
+    private static final int SLOT_GLOW_CLEARANCE = 4;
+    private static final int SLOT_GLOW_SIZE = 24;
     private static final int GAUGE_X = 21;
     private static final int GAUGE_BOTTOM = 106;
     private static final int ARROW_X = 82;

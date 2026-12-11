@@ -273,7 +273,7 @@ public final class SequencerMachine {
                     .bestUpgrades(
                             List.of(
                                     () -> ItemInit.DIAMOND_COMPUTER_CHIP.get(),
-                                    () -> ItemInit.DIAMOND_TANK_UPGRADE.get()))
+                                    () -> ItemInit.NETHERITE_TANK_UPGRADE.get()))
                     .build();
 
     private SequencerMachine() {

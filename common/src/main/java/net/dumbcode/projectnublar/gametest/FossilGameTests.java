@@ -1319,6 +1319,77 @@ public final class FossilGameTests {
     }
 
     /**
+     * Checks that a vein seeks air only in its own biome group (D553). The only air in reach lies
+     * past a wall of badlands, so a desert vein with the exposed-vein chance 1 stays at its place
+     * and touches no air, though its species is listed in badlands too.
+     */
+    public static void aVeinSeeksAirOnlyInItsOwnBiomeGroup(GameTestHelper helper) {
+        var slab = new Slab(helper);
+        var level = helper.getLevel();
+        var origin = slab.center();
+        var band = new Band(origin.getY() - 1, origin.getY());
+        var area = AirSeek.area(origin, band.minY(), band.maxY());
+        var reach = area.inflatedBy(1);
+        for (var pos : BlockPos.betweenClosed(reach.minX(), reach.minY(), reach.minZ(),
+                reach.maxX(), reach.maxY(), reach.maxZ())) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        // Badlands from 6 blocks out on the side with the most room. A block's biome lookup
+        // reads its own 4-block cell or the next one, so the origin still reads desert.
+        boolean east = area.maxX() - origin.getX() >= origin.getX() - area.minX();
+        int step = east ? 1 : -1;
+        int edge = east ? reach.maxX() : reach.minX();
+        int pad = QuartPos.SIZE;
+        int near = origin.getX() + 6 * step;
+        int far = edge + pad * step;
+        slab.fillBiome(new BlockPos(Math.min(near, far), band.minY() - pad, area.minZ() - pad),
+                new BlockPos(Math.max(near, far), band.maxY() + pad, area.maxZ() + pad),
+                Biomes.BADLANDS);
+        int wall = origin.getX() + 5 * step;
+        while (!readsOnlyBadlands(level, wall, area)) {
+            wall += step;
+            helper.assertTrue(wall != edge, "No layer of the area reads only badlands");
+        }
+        for (int x = wall + step; x != edge + step; x += step) {
+            for (int z = area.minZ(); z <= area.maxZ(); z++) {
+                for (int y = band.minY(); y <= band.maxY(); y++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+        helper.assertTrue(BiomeGroup.of(level.getBiome(origin)) == BiomeGroup.DESERT,
+                "Expected desert at the vein");
+
+        var rex = slab.entry("tyrannosaurus_rex", 100, band);
+        var percents = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 100,
+                BiomeGroup.BADLANDS, 100));
+        var table = new FossilTable(List.of(new FossilTable.Entry(rex.species(), rex.period(),
+                rex.depth(), 1, percents, rex.set(), 0)), Map.of(), 1);
+        helper.assertTrue(FeatureInit.FOSSIL_FEATURE.get().tryVein(level, slab.random, origin,
+                BiomeGroup.DESERT, table, new FossilConfiguration(FossilForm.SMALL_CLUSTER, 0),
+                1.0), "Expected a vein");
+        for (var pos : BlockPos.betweenClosed(reach.minX(), reach.minY(), reach.minZ(),
+                reach.maxX(), reach.maxY(), reach.maxZ())) {
+            helper.assertTrue(!(level.getBlockState(pos).getBlock() instanceof FossilBlock)
+                    || !touchesAir(level, pos), "The vein moved to badlands air at " + pos);
+        }
+        helper.succeed();
+    }
+
+    /** Whether every block of the area's layers at this x reads a badlands biome. */
+    private static boolean readsOnlyBadlands(ServerLevel level, int x, BoundingBox area) {
+        for (int z = area.minZ(); z <= area.maxZ(); z++) {
+            for (int y = area.minY(); y <= area.maxY(); y++) {
+                if (BiomeGroup.of(level.getBiome(new BlockPos(x, y, z))) != BiomeGroup.BADLANDS) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Cuts a room of air through the search area's layers, on the side of {@code origin} with
      * the most room and at least 4 blocks from it, so a vein grown at {@code origin} never meets
      * it. That side holds at least 8 columns, since the area is cut to one 16-block chunk.

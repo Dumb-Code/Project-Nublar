@@ -97,7 +97,7 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_no_drive} shows the Sequence tab with no drive, and {@code f14_t17_species} a drive
  * of 8 entries with the Tyrannosaurus row selected and its card. {@code f14_t17_vanilla_card} and
  * {@code f14_t17_variant_card} show the cards of a cow and of a tabby cat.
- * {@code f14_t17_helix_tip} shows "9s (13%)" at the pointer on the helix, and
+ * {@code f14_t17_helix_tip} shows "18s (13%)" at the pointer on the helix, and
  * {@code f14_t17_run_42} a run at 42 % with the light on the helix and the waving bar.
  * {@code f14_t17_sweep} shows the sweep of light after the end of the run, and
  * {@code f14_t17_done} the full helix with the leftover tube.
@@ -154,8 +154,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier HELIX_LIGHT = Constants.modLoc("sequencer/helix_light");
     private static final Identifier HELIX_READ_HEAD =
             Constants.modLoc("sequencer/helix_read_head");
-    /** The ticks of a Hard Drive run; it is 5 thousandths further at each tick. */
-    private static final int RUN_TICKS = 200;
+    /** The ticks of a Hard Drive run; it is 2.5 thousandths further at each tick. */
+    private static final int RUN_TICKS = 400;
     private static final List<String> VANILLA_WIDGETS = List.of(
             "slider", "slider_highlighted", "slider_handle", "slider_handle_highlighted",
             "button", "button_disabled", "button_highlighted", "scroller", "scroller_background",
@@ -884,8 +884,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> require(GuiProbe.text(
                         GuiProbe.screen(client, screen(client), helix.x(), helix.y())).stream()
-                        .anyMatch(line -> line.value().equals("9s (13%)")),
-                "The helix has no tip with 9s (13%) under the pointer"));
+                        .anyMatch(line -> line.value().equals("18s (13%)")),
+                "The helix has no tip with 18s (13%) under the pointer"));
         fixture.capture("f14_t17_helix_tip");
 
         fixture.command("tick unfreeze");
