@@ -8470,6 +8470,7 @@ These rows come from the lead's file `docs/superpowers/handoffs/2026-12-09-PN_Bu
 | D584 | F1.5 | How does a player reuse a colour design? | Answered 2026-12-10 (lead): colour presets instead of a copy between items. "Save preset" saves the layer colours for the species on the hard drive, so a shared drive shares them. No cap; the list scrolls | Answered |
 | D585 | F1.5 | Technical: the hatch point, the clone ledger, and the scent and vision values | Taken 2026-12-10 (F1.5 plan): F1.5 adds one hatch-roll call and one ledger call in today's hatch point, which F1.9 keeps; F1.9 writes hatches and failed eggs to the drive's ledger; donor scent and vision values are left out (no scent gene in Beta, D48; no vision gene, D262) | Answered |
 | D586 | F1.5 | Technical: the `editing` config keys | Taken 2026-12-10 (F1.5 plan): the `editing` keys live in the server config file, so the screen and the server read the same tables; the full key list is in the F1.5 task plan, Task 1 | Answered |
+| D587 | F1.5 | How do a clone's natural colours look and show (Task 8b, picture palette-question.png)? | Answered 2026-12-11 (lead): each layer's palettes follow its own texture's measured colour spread (10th to 90th percentile), not the no-neon range (that range stays for the Random button only; the no-neon recolour look was rejected); each sex rolls from its own palettes; clones show their rolled colours in game now: F1.5 adds a basic recolour (a layer takes the rolled hue and keeps its own shading), and F2.2 refines it later | Answered |
 
 ## Change log
 
