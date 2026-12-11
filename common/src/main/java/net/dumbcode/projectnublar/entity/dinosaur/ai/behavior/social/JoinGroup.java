@@ -1,8 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
-import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
@@ -95,8 +95,13 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 return;
             }
         }
-        if (partner != null) {
-            manager.create(entity.getUUID(), partner.getUUID(), capacity(entity), roster);
+        if (partner == null) {
+            return;
+        }
+        int capacity = capacity(entity);
+        // A capacity of 1 (a low herd or pack size gene) starts no group: two would be over it.
+        if (capacity > 1) {
+            manager.create(entity.getUUID(), partner.getUUID(), capacity, roster);
         }
     }
 
@@ -124,13 +129,18 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Species {@code group_size_max} (lead decision L3), scaled by the herd or pack size gene
-     * (-100% .. +100%). At least 2.
+     * Returns the most members of a group that this animal starts: the species
+     * {@code group_size_max} (lead decision L3) times its pack size factor for a carnivore, else
+     * its herd size factor, rounded, at least 1 ({@link GenomeEffects#groupCapacity}). An animal
+     * with a capacity of 1 starts no group.
+     *
+     * @param founder the animal that starts the group
+     * @return the capacity, 1 or more
      */
-    private static int capacity(Dinosaur founder) {
-        Genes.Gene gene = founder instanceof CarnivoreDinosaur ? GeneInit.PACK_SIZE.get() : GeneInit.HERD_SIZE.get();
-        double scale = 1D + founder.getDinoData().getGeneValue(gene) / 100D;
-        int groupSizeMax = founder.getSpeciesData().group().groupSizeMax();
-        return Math.max(2, (int) Math.round(groupSizeMax * scale));
+    public static int capacity(Dinosaur founder) {
+        double factor = founder instanceof CarnivoreDinosaur
+                ? founder.geneFactors().factor(GeneInit.PACK_SIZE.get())
+                : founder.geneFactors().factor(GeneInit.HERD_SIZE.get());
+        return GenomeEffects.groupCapacity(founder.getSpeciesData().group().groupSizeMax(), factor);
     }
 }

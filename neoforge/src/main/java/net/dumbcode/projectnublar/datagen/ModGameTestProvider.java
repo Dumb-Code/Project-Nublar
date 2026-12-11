@@ -51,12 +51,12 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The twenty-seven species tests also each have an environment of their own: four replace the static
- * species records that every dinosaur reads, one empties the static gene table, and the other
- * twenty-two check the loaded ones. Two power
- * network tests have one too, because they count the rebuild passes of the level's one manager,
- * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
- * network reads.
+ * The thirty-six species tests (one in the forest template, for a jump's headroom) each have an
+ * environment of their own too: four replace the static species records that every dinosaur
+ * reads, one empties the static gene table, and the other thirty-one check the loaded ones.
+ * Two power network tests have one too, because they count the rebuild passes of the level's
+ * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
+ * that every network reads.
  *
  * <p>The time limits are the 1.20.1 {@code timeoutTicks} values; the tests added on 26.2 explain
  * theirs in their Javadoc. The codec leaves out fields at their default ({@code setup_ticks} 0,
@@ -618,7 +618,21 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("asizeeditscalestheanimal"),
             // The stat rebuild with no gene data (F1.5 Task 6, fix round 1), registered by
             // GeneTestInit; it empties the static gene table, so it runs alone.
-            speciesTest("anemptygenetablestillgivesthespeciesstatsandsize"));
+            speciesTest("anemptygenetablestillgivesthespeciesstatsandsize"),
+            // The need, behaviour, breeding and survival genes (F1.5 Task 7), registered by
+            // GameTestInit. Each has a dinosaur, so each runs alone.
+            speciesTest("anenergyeditchangesthestaminamaximum"),
+            speciesTest("athirstdonorchangesthethirstfall"),
+            speciesTest("astomachdonorchangesthehungerfall"),
+            speciesTest("aherdsizeeditchangesthegroupcapacity"),
+            speciesTest("aheateditcutsfiredamage"),
+            speciesTest("animmunityeditshortenspoison"),
+            speciesTest("afertilityeditchangesthefertilityattribute"),
+            // The jump needs headroom: the forest template is 11 blocks high, the arena 5.
+            new TestEntry("themaximumjumpeditclearsthelowpostandnotthehighpost",
+                    HerdGameTests.FOREST, SPECIES_TEST_TICKS,
+                    environment("themaximumjumpeditclearsthelowpostandnotthehighpost"), true),
+            speciesTest("alargespeciesgainsnojump"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

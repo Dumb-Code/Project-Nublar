@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:athirstdonorchangesthethirstfall",
+  "function": "projectnublar:athirstdonorchangesthethirstfall",
+  "max_ticks": 100,
+  "structure": "projectnublar:herd_arena"
+}

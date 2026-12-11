@@ -638,6 +638,25 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("areloadrebuildsonce", () -> GenomeGameTests::aReloadRebuildsOnce);
         TEST_FUNCTIONS.register("asizeeditscalestheanimal",
                 () -> GenomeGameTests::aSizeEditScalesTheAnimal);
+        // The need, behaviour, breeding and survival genes (F1.5 Task 7).
+        TEST_FUNCTIONS.register("anenergyeditchangesthestaminamaximum",
+                () -> GenomeGameTests::anEnergyEditChangesTheStaminaMaximum);
+        TEST_FUNCTIONS.register("athirstdonorchangesthethirstfall",
+                () -> GenomeGameTests::aThirstDonorChangesTheThirstFall);
+        TEST_FUNCTIONS.register("astomachdonorchangesthehungerfall",
+                () -> GenomeGameTests::aStomachDonorChangesTheHungerFall);
+        TEST_FUNCTIONS.register("aherdsizeeditchangesthegroupcapacity",
+                () -> GenomeGameTests::aHerdSizeEditChangesTheGroupCapacity);
+        TEST_FUNCTIONS.register("aheateditcutsfiredamage",
+                () -> GenomeGameTests::aHeatEditCutsFireDamage);
+        TEST_FUNCTIONS.register("animmunityeditshortenspoison",
+                () -> GenomeGameTests::anImmunityEditShortensPoison);
+        TEST_FUNCTIONS.register("afertilityeditchangesthefertilityattribute",
+                () -> GenomeGameTests::aFertilityEditChangesTheFertilityAttribute);
+        TEST_FUNCTIONS.register("themaximumjumpeditclearsthelowpostandnotthehighpost",
+                () -> GenomeGameTests::theMaximumJumpEditClearsTheLowPostAndNotTheHighPost);
+        TEST_FUNCTIONS.register("alargespeciesgainsnojump",
+                () -> GenomeGameTests::aLargeSpeciesGainsNoJump);
     }
 
     private GameTestInit() {

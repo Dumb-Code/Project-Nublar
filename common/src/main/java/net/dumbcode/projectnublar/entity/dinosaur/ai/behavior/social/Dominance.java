@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social;
 
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.util.Mth;
 
@@ -29,12 +30,16 @@ public final class Dominance {
     private Dominance() {
     }
 
-    /** The dominance of a living animal. Server side only: the client does not know the real age. */
+    /**
+     * The dominance of a living animal. Server side only: the client does not know the real age.
+     * The size and aggression inputs are the percents of the animal's gene factors
+     * ({@link Dinosaur#geneFactors()}), which hold the rolled variation too.
+     */
     public static float of(Dinosaur dinosaur) {
         float growth = 1F - Mth.clamp(dinosaur.getAge() / HATCHLING_AGE, 0F, 1F);
         return compute(dinosaur.getSpeciesData().group().dominanceWeights(), growth,
-                dinosaur.getDinoData().getGeneValue(GeneInit.SIZE.get()),
-                dinosaur.getDinoData().getGeneValue(GeneInit.AGGRESSION.get()));
+                GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.SIZE.get())),
+                GenomeEffects.percentOf(dinosaur.geneFactors().factor(GeneInit.AGGRESSION.get())));
     }
 
     /**

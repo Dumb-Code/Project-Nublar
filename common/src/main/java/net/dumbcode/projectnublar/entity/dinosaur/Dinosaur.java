@@ -44,12 +44,15 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -2089,6 +2092,52 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
     public @Nullable SoundEvent getAttackSound(){
         return null;
+    }
+
+    /**
+     * Cuts fire and lava damage ({@code DamageTypeTags.IS_FIRE}) by the heat resistance gene
+     * ({@link GenomeEffects#fireDamage}) before vanilla takes the hit. With no damage left the
+     * animal is not hurt at all, as vanilla's Fire Resistance does in this method. Runs per hit,
+     * never per tick.
+     */
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (!source.is(DamageTypeTags.IS_FIRE)) {
+            return super.hurtServer(level, source, damage);
+        }
+        float taken = GenomeEffects.fireDamage(
+                damage, this.geneFactors.factor(GeneInit.HEAT_RESISTANCE.get()));
+        return taken > 0 && super.hurtServer(level, source, taken);
+    }
+
+    /**
+     * Refuses Poison when the immunity gene leaves it no time
+     * ({@link GenomeEffects#poisonTimeScaleOf}, D581), as vanilla refuses it to an animal in
+     * {@code EntityTypeTags.IGNORES_POISON_AND_REGEN}.
+     */
+    @Override
+    public boolean canBeAffected(MobEffectInstance effect) {
+        if (effect.is(MobEffects.POISON) && GenomeEffects.poisonTimeScaleOf(this) <= 0) {
+            return false;
+        }
+        return super.canBeAffected(effect);
+    }
+
+    /**
+     * Gives a Poison effect its time times the immunity gene's share ({@link
+     * GenomeEffects#poisonTimeScaleOf}, D581) through vanilla's
+     * {@code MobEffectInstance.withScaledDuration}, which keeps an endless effect endless. Runs
+     * when an effect is added, never per tick.
+     */
+    @Override
+    public boolean addEffect(MobEffectInstance effect, @Nullable Entity source) {
+        if (effect.is(MobEffects.POISON)) {
+            double scale = GenomeEffects.poisonTimeScaleOf(this);
+            if (scale > 0 && scale != 1) {
+                return super.addEffect(effect.withScaledDuration((float) scale), source);
+            }
+        }
+        return super.addEffect(effect, source);
     }
 
     @Override
