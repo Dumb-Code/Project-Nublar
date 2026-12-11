@@ -23,6 +23,7 @@ import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachineDefinition;
 import net.dumbcode.projectnublar.machine.MachinePart;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -108,12 +109,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * <b>Render box.</b> One box over the whole machine, from the geo model's visible bounds
  * ({@link MachineRenderBounds}, D413), joined with the status panel's box while the status
- * display is on. On NeoForge, {@link #getRenderBoundingBox} overrides
- * {@code IBlockEntityRendererExtension.getRenderBoundingBox}, and the game tests the box against
- * the view. Fabric has no box: {@link #shouldRenderOffScreen} is true, so the game asks
- * {@link #shouldRender} for each machine each frame wherever it stands, and the {@code ANIMATED}
- * check keeps an idle machine free (T12, ruling D-j) unless it shows its status panel. NeoForge
- * asks the same with the box.
+ * display is on. {@link #shouldRenderOffScreen} is true, so the game asks {@link #shouldRender}
+ * for each machine each frame wherever it stands, and the {@code ANIMATED} check keeps an idle
+ * machine free (T12, ruling D-j) unless it shows its status panel. A machine that draws is drawn
+ * only while its box is in the camera's view: on NeoForge, {@link #getRenderBoundingBox}
+ * overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox} and the game tests the
+ * box; Fabric has no box test, so {@link #shouldRender} tests it too, as vanilla tests an
+ * entity's box against the view (F1.4b Task 15).
  * <p>
  * <b>Hooks.</b> At each frame that draws the model, the game calls {@link #addRenderData}, which
  * also takes the frame's face lights, calls {@link #tintColour} for a renderer with a tint mask
@@ -501,12 +503,27 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
 
     /**
      * Returns true while the machine draws its model ({@link #drawsModel}) or shows its status
-     * panel ({@link StatusDisplay#visible}, measured from the master cell's centre).
+     * panel ({@link StatusDisplay#visible}, measured from the master cell's centre), and its
+     * render box ({@link #getRenderBoundingBox}) is in the camera's view.
      */
     @Override
     public final boolean shouldRender(T machine, Vec3 cameraPosition) {
-        return drawsModel(machine)
-                || showsStatus(machine, machine.getBlockPos().distToCenterSqr(cameraPosition));
+        return (drawsModel(machine)
+                || showsStatus(machine, machine.getBlockPos().distToCenterSqr(cameraPosition)))
+                && isInView(getRenderBoundingBox(machine));
+    }
+
+    /**
+     * Returns true when a render box is in the camera's view. Fabric draws a renderer whose
+     * {@link #shouldRenderOffScreen} is true whatever the camera faces; NeoForge tests the box
+     * before it asks {@link #shouldRender}, so there this test repeats it. The box with no
+     * bounds is always in view, as NeoForge reads it, since vanilla's test is not reliable for
+     * infinite sides.
+     */
+    private static boolean isInView(AABB box) {
+        return box == EVERYWHERE
+                || Minecraft.getInstance().gameRenderer.mainCamera().getCullFrustum()
+                        .isVisible(box);
     }
 
     /**
@@ -604,7 +621,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     /**
      * Returns true: the game asks {@link #shouldRender} for each machine each frame, not only for
      * machines whose master's chunk section is in view, because a machine reaches past its master
-     * cell (T12, ruling D-j).
+     * cell (T12, ruling D-j). {@link #shouldRender} tests the render box against the view.
      */
     @Override
     public final boolean shouldRenderOffScreen() {
@@ -616,9 +633,9 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
      * master's block state changes; while {@code status_display.enabled} is on, the box joined
      * with the status panel's box ({@link StatusDisplay#bounds}), built again also when the
      * panel's size changes. NeoForge calls it each frame to test the box against the view; there
-     * it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric never calls
-     * it. A model with no visible bounds gives a box that is always in view, and one warning in
-     * the log.
+     * it overrides {@code IBlockEntityRendererExtension.getRenderBoundingBox}. Fabric's game never
+     * calls it; {@link #shouldRender} calls it on both loaders. A model with no visible bounds
+     * gives a box that is always in view, and one warning in the log.
      *
      * @param machine the machine
      * @return the box in world coordinates

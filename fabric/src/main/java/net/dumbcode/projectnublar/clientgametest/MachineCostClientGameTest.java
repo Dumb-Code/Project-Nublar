@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.Gui
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -44,6 +45,7 @@ import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -72,14 +74,17 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *
  * <p>Scene B, screens: a second camera place 64 blocks east with the same empty view, and a chest
  * and a working Sequencer behind the camera. Cases: the chest screen, the Sequencer screen on the
- * Sequence tab (a drive of 30 entries, a run in work), and the same with reduced motion on.
+ * Sequence tab (a drive of 30 entries, a run in work), and the same with reduced motion on. No
+ * machine is in view there, so the test checks that the frame draws none.
  *
- * <p>Each case settles for 5 s, then runs three windows of 20 s (guess G6). A frame clock on the
- * client times every frame. A Java Flight Recorder recording with the JDK's "profile" settings
- * covers the three windows. The report {@code cost/frame-cost.txt} and the recordings {@code
- * cost/<case>.jfr} go to the run folder. The report is written again after each case, so its
- * numbers survive a failed check. The test checks the scene, never the frame rate: the gates of
- * D282 and D311 fail it only after the fixes of Tasks 15 and 16.
+ * <p>Each case settles for 5 s, then runs five windows of 20 s (the controller's method for the
+ * gates of Tasks 15 and 16; Task 14 ran three, guess G6). A frame clock on the client times every
+ * frame. A Java Flight Recorder recording with the JDK's "profile" settings covers the windows. A
+ * gate line judges the added time per frame on the tester's frame of 85 fps, not this PC's percent.
+ * The report {@code cost/frame-cost.txt} and the recordings {@code cost/<case>.jfr} go to the run
+ * folder. The report is written again after each case, so its numbers survive a failed check. The
+ * test checks the scene, never the frame rate: the gates of D282 and D311 fail it only after the
+ * fixes of Tasks 15 and 16.
  */
 public final class MachineCostClientGameTest implements FabricClientGameTest {
     private static final FrameClock CLOCK = new FrameClock();
@@ -110,7 +115,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
         static final WindowSize WINDOW = new WindowSize(1920, 1080, 4);
 
         private static final int WINDOW_TICKS = 400;
-        private static final int WINDOWS = 3;
+        private static final int WINDOWS = 5;
         private static final int SETTLE_TICKS = 100;
         private static final int WARM_UP_TICKS = 600;
         private static final int MOVE_WARM_UP_TICKS = 200;
@@ -401,6 +406,10 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
             this.context.waitTicks(MOVE_WARM_UP_TICKS);
 
             open(CHEST, Direction.UP, ContainerScreen.class);
+            this.context.runOnClient(client ->
+                    require(
+                            machinesDrawn(client) == 0,
+                            "A machine out of view is drawn: " + machinesDrawn(client)));
             measure("chest", "Chest screen", CostRun::screenNotes);
             this.scene.close();
             openSequencer();
@@ -506,10 +515,29 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                             && machine.isActive();
             return String.format(
                     Locale.ROOT,
-                    "%s open; Sequencer working %s; reduced motion %s",
+                    "%s open; Sequencer working %s; reduced motion %s; machines drawn %d",
                     screen.getClass().getSimpleName(),
                     works,
-                    NublarConfig.screenReducedMotion());
+                    NublarConfig.screenReducedMotion(),
+                    machinesDrawn(client));
+        }
+
+        /**
+         * Returns how many machines the last frame drew. In scene B every machine is out of view
+         * (the Processor 64 blocks west, the Sequencer behind the camera), so none may draw (F1.4b
+         * Task 15: before it, Fabric drew both).
+         */
+        private static int machinesDrawn(Minecraft client) {
+            int drawn = 0;
+            for (BlockEntityRenderState state :
+                    client.gameRenderer.gameRenderState()
+                            .levelRenderState
+                            .blockEntityRenderStates) {
+                if (client.level.getBlockEntity(state.blockPos) instanceof MachineBlockEntity) {
+                    drawn++;
+                }
+            }
+            return drawn;
         }
 
         // --- Measurement and report -------------------------------------------------------------
@@ -562,6 +590,10 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
         private static final double SCREEN_GATE_PERCENT = 95.0;
         private static final double SPREAD_LIMIT_PERCENT = 5.0;
         private static final double NO_GATE = 0.0;
+
+        /** The tester's frame rate on a chest screen in the 0.0.31 playtest: the gates' frame. */
+        private static final double TESTER_FPS = 85.0;
+
         private static final List<Ratio> RATIOS =
                 List.of(
                         new Ratio(
@@ -632,14 +664,20 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                     .append('\n')
                     .append("World: superflat, creative, time 1000 with no time or weather")
                     .append(" change, clear weather, no mob spawns.\n")
-                    .append("Each case: 5 s to settle, then 3 windows of 20 s (400 ticks, guess")
-                    .append(" G6). A frame lasts from the end of one main level render to the end")
+                    .append("Each case: 5 s to settle, then ")
+                    .append(CostRun.WINDOWS)
+                    .append(
+                            " windows of 20 s (400 ticks). A frame lasts from the end of one main level render to the end")
                     .append(" of the next. fps = timed frames / their total time.\n")
                     .append("Lockstep: in a client GameTest the client waits at each game tick")
                     .append(" for the server's tick and the test thread, so server time shows in")
                     .append(" the client's frame time here. In play the server runs beside it.\n")
                     .append("JFR: one recording per case (<case>.jfr, the JDK's 'profile'")
-                    .append(" settings) over its three windows.\n\n");
+                    .append(" settings) over its windows.\n")
+                    .append("Gate: the added time per frame against the base case, on the")
+                    .append(" tester's frame of 85 fps (0.0.31 playtest): a gate of p % allows")
+                    .append(
+                            " 1000 / (85 p) - 1000 / 85 ms (controller ruling, F1.4b Task 15).\n\n");
             for (CaseResult result : results.values()) {
                 appendCase(text, result);
             }
@@ -699,7 +737,9 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
         }
 
         /**
-         * One result line: the fps of a case as a percent of the fps of its base case.
+         * One result line: the fps of a case as a percent of the fps of its base case, and the time
+         * that it adds to each frame. A gate allows the time that takes the tester's frame of
+         * {@link #TESTER_FPS} down to the gate percent of it.
          *
          * @param label what the line compares
          * @param caseId the measured case
@@ -724,13 +764,18 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                 if (this.gatePercent == NO_GATE) {
                     return line;
                 }
+                double testerMillis = 1000.0 / TESTER_FPS;
+                double allowedMillis = testerMillis / (this.gatePercent / 100.0) - testerMillis;
                 return line
                         + String.format(
                                 Locale.ROOT,
-                                "; gate %.0f %% (%s): %s",
+                                "; gate %.0f %% of the tester's %.0f fps (%s): at most %+.3f ms,"
+                                        + " %s",
                                 this.gatePercent,
+                                TESTER_FPS,
                                 this.gate,
-                                percent >= this.gatePercent ? "met" : "below");
+                                allowedMillis,
+                                extraMillis <= allowedMillis ? "met" : "below");
             }
         }
     }
@@ -806,7 +851,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The three windows of one case.
+     * The windows of one case.
      *
      * @param id the case's name in the report and of its recording
      * @param label what the case shows
