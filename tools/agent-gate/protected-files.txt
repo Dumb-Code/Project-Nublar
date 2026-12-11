@@ -500,6 +500,7 @@ fabric/src/main/resources/templates/f111_p08_basic_generator_result.png
 fabric/src/main/resources/templates/f111_p08_power_conduit.png
 fabric/src/main/resources/templates/f111_p08_power_conduit_result.png
 fabric/src/main/resources/templates/f111_p11_copper_joins.png
+fabric/src/main/resources/templates/f111_p11_copper_joins_generator_joint.png
 fabric/src/main/resources/templates/f111_p11_copper_joins_status_panel.png
 fabric/src/main/resources/templates/f1_1_fossil_items_tab_panel.png
 fabric/src/main/resources/templates/f1_1_fossil_items_tab_selected_tab.png

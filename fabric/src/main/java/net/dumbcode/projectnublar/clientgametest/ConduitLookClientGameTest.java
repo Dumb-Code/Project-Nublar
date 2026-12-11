@@ -27,7 +27,8 @@ import net.minecraft.world.level.block.PipeBlock;
  * Test Machine. The foreground branch runs into the redstone-lamp face of the test consumer.
  *
  * <p>Golden template: the picture compares the conduit, its three endpoints and the Test Machine's
- * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out.
+ * status panel, which stays at "No input" and 0 %, and the panel alone. The hand is left out. The
+ * part {@code generator_joint} shows the arm running into the generator with no gap (D555).
  */
 public final class ConduitLookClientGameTest implements FabricClientGameTest {
     private static final BlockPos STRAIGHT = Fixture.MASTER;
@@ -41,8 +42,13 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
     // each tick. Every compared frame comes some ticks after the capture, so the view must settle.
     private static final int FOV_SETTLE_TICKS = 10;
     private static final Region CONDUIT_SCENE = new Region(280, 76, 260, 280);
+    // The same frame gives the same pixels in each run. A 3 px gap where the arm meets the
+    // generator (D555) differs by 0.0011 here, well under a panel's tolerance.
+    private static final float JOINT_TOLERANCE = 0.0002F;
     private static final List<Part> SCENE_PARTS =
-            List.of(new Part("status_panel", new Region(292, 87, 118, 46)));
+            List.of(
+                    new Part("status_panel", new Region(292, 87, 118, 46)),
+                    new Part("generator_joint", new Region(450, 215, 30, 35), JOINT_TOLERANCE));
 
     @Override
     public void runTest(ClientGameTestContext context) {
