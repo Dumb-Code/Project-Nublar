@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import java.util.List;
+import net.dumbcode.projectnublar.block.ConduitBlock;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -337,6 +339,42 @@ public final class PowerNetworkGameTests {
                                     "the machine's master, by its upper cell");
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * The arm of a conduit runs on into a Basic Generator next to it (D555): only the sides toward
+     * a Basic Generator (west and below here) get their generator property, not the sides toward a
+     * Creative Generator (east and above) or another conduit (north). When the Basic Generator
+     * goes, the property goes with the arm.
+     */
+    public static void aConduitArmRunsIntoABasicGeneratorOnly(GameTestHelper helper) {
+        BlockPos conduit = new BlockPos(3, FLOOR_Y + 1, 3);
+        helper.setBlock(conduit, BlockInit.POWER_CONDUIT.get());
+        helper.setBlock(conduit.west(), BlockInit.BASIC_GENERATOR.get());
+        helper.setBlock(conduit.below(), BlockInit.BASIC_GENERATOR.get());
+        helper.setBlock(conduit.east(), BlockInit.CREATIVE_GENERATOR.get());
+        helper.setBlock(conduit.above(), BlockInit.CREATIVE_GENERATOR.get());
+        helper.setBlock(conduit.north(), BlockInit.POWER_CONDUIT.get());
+
+        BlockState state = helper.getBlockState(conduit);
+        List<Direction> basic = List.of(Direction.WEST, Direction.DOWN);
+        for (Direction side : Direction.values()) {
+            helper.assertValueEqual(
+                    state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(side)),
+                    side != Direction.SOUTH,
+                    "arm toward " + side);
+            helper.assertValueEqual(
+                    state.getValue(ConduitBlock.GENERATOR_BY_DIRECTION.get(side)),
+                    basic.contains(side),
+                    "generator property toward " + side);
+        }
+
+        helper.setBlock(conduit.west(), Blocks.AIR);
+        BlockState after = helper.getBlockState(conduit);
+        helper.assertTrue(
+                !after.getValue(PipeBlock.WEST) && !after.getValue(ConduitBlock.GENERATOR_WEST),
+                "the west arm stays after the Basic Generator went");
+        helper.succeed();
     }
 
     /**

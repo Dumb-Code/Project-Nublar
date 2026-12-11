@@ -24,8 +24,10 @@ final class ProcessorSoundFilesTest {
                     Path.of("common/src/generated/resources/assets/projectnublar/lang/en_us.json"));
     private static final Map<String, List<String>> FILES =
             Map.of(
+                    "start",
+                    List.of("start"),
                     "run",
-                    List.of("run_1", "run_2"),
+                    List.of("run"),
                     "finished",
                     List.of("finished"),
                     "power_down",
@@ -55,12 +57,10 @@ final class ProcessorSoundFilesTest {
             assertTrue(lang.has(key), key);
             assertEquals(subtitle.getValue(), lang.get(key).getAsString(), key);
         }
-        assertTrue(
-                sounds.getAsJsonObject("block.processor.start").getAsJsonArray("sounds").isEmpty());
     }
 
     @Test
-    void theThreeEventsWithFilesNameFilesThatExist() throws IOException {
+    void eachEventNamesItsFilesAndTheyExist() throws IOException {
         var sounds = read(ASSETS.resolve("sounds.json"));
         for (var event : FILES.entrySet()) {
             var entry = sounds.getAsJsonObject("block.processor." + event.getKey());

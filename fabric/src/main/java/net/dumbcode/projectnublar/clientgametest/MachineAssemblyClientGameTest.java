@@ -1,12 +1,16 @@
 package net.dumbcode.projectnublar.clientgametest;
 
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.block.api.multiblock.MultiBlock;
+import net.dumbcode.projectnublar.block.api.multiblock.MultiEntityBlock;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineBlock;
+import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.MachinePartBlock;
+import net.dumbcode.projectnublar.machine.MachineShapes;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -19,7 +23,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +40,9 @@ import org.lwjgl.glfw.GLFW;
  * hotbar.
  * {@code f110_p01_assembled}: a two-cube machine from the same viewpoint.
  * {@code f110_p01_upper_cell}: the Test Machine inventory screen opened from the upper cell.
+ * <p>
+ * Last, a machine placed and used in the same server tick: its menu reaches the client before
+ * the tick's block changes, and the screen still opens with the player in the world.
  */
 public final class MachineAssemblyClientGameTest implements FabricClientGameTest {
     @Override
@@ -71,7 +82,38 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
             fixture.closeScreen();
             fixture.click(Fixture.MASTER, Direction.NORTH);
             fixture.awaitOpen();
+            fixture.closeScreen();
+            openPlacedInSameTick(fixture);
         }
+    }
+
+    /**
+     * Takes the machine away, then places it and uses its master in one server task. The server
+     * sends block changes at the end of the tick and the menu at once, so without the master's
+     * block sent first the client menu finds no block entity and the client leaves the world.
+     */
+    private static void openPlacedInSameTick(Fixture fixture) {
+        fixture.world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            level.setBlockAndUpdate(Fixture.MASTER.above(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(Fixture.MASTER, Blocks.AIR.defaultBlockState());
+        });
+        fixture.sync();
+        fixture.context.runOnClient(client -> require(
+                client.level.getBlockEntity(Fixture.MASTER) == null,
+                "The client still holds the removed test machine"));
+        fixture.world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            Fixture.placeAssembled(level, Fixture.MASTER);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(Fixture.MASTER),
+                    Direction.NORTH, Fixture.MASTER, false);
+            level.getBlockState(Fixture.MASTER)
+                    .useWithoutItem(level, fixture.world.getConnection().getServerPlayer(), hit);
+        });
+        // This case deliberately sends the open before the client has the blocks.
+        Fixture.waitForMachine(
+                fixture.context, Fixture.MASTER, TestMachineInit.MACHINE.block().get());
+        fixture.awaitOpen();
     }
 
     static ItemStack partStack(int index) {
@@ -90,6 +132,7 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
      */
     static final class Fixture {
         static final BlockPos MASTER = new BlockPos(4, -60, 0);
+        private static final int MACHINE_SYNC_TIMEOUT_TICKS = 100;
 
         final ClientGameTestContext context;
         final TestSingleplayerContext world;
@@ -172,20 +215,91 @@ public final class MachineAssemblyClientGameTest implements FabricClientGameTest
         }
 
         void assemble(BlockPos pos) {
-            this.world.getServer().runOnServer(server -> {
-                var level = server.overworld();
-                level.setBlockAndUpdate(pos, TestMachineInit.MACHINE.block().get()
-                        .defaultBlockState().setValue(MachineBlock.PARTS, 3));
-                level.setBlockAndUpdate(pos.above(), TestMachineInit.MACHINE.partBlock().get()
-                        .defaultBlockState().setValue(MachinePartBlock.CELL, 1));
-                machine(level, pos);
-            });
+            this.world.getServer().runOnServer(server ->
+                    placeAssembled(server.overworld(), pos));
             sync();
+            waitForMachine(this.context, pos, TestMachineInit.MACHINE.block().get());
+        }
+
+        /** Waits for the expected client master and its complete footprint. */
+        static void waitForMachine(ClientGameTestContext context, BlockPos master, Block block) {
+            int partsMask = block instanceof MachineBlock machine
+                    ? machine.definition().fullPartsMask() : 0;
+            waitForMachine(context, master, block, partsMask);
+        }
+
+        /** Waits for a footprint at a specific stage of a framework machine's assembly. */
+        static void waitForMachine(ClientGameTestContext context, BlockPos master, Block block,
+                                   int partsMask) {
+            try {
+                context.waitFor(client -> client.level != null
+                        && hasClientMachine(client.level, master, block, partsMask),
+                        MACHINE_SYNC_TIMEOUT_TICKS);
+            } catch (AssertionError timeout) {
+                throw new AssertionError("Timed out waiting for the client to receive the master"
+                        + " block entity and every part of " + block + " at " + master
+                        + " within " + MACHINE_SYNC_TIMEOUT_TICKS + " ticks", timeout);
+            }
+        }
+
+        private static boolean hasClientMachine(BlockGetter level, BlockPos master, Block block,
+                                                int partsMask) {
+            BlockState state = level.getBlockState(master);
+            BlockEntity entity = level.getBlockEntity(master);
+            if (!state.is(block) || entity == null || !entity.getBlockState().is(block)) {
+                return false;
+            }
+            if (block instanceof MachineBlock machine) {
+                return entity instanceof MachineBlockEntity masterEntity
+                        && masterEntity.definition() == machine.definition()
+                        && masterEntity.partsMask() == partsMask
+                        && hasFrameworkParts(level, master, state, machine);
+            }
+            if (block instanceof MultiEntityBlock machine) {
+                var bounds = machine.getFootprint(master, state);
+                BlockPos first = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
+                BlockPos last =
+                        BlockPos.containing(bounds.maxX - 1, bounds.maxY - 1, bounds.maxZ - 1);
+                return BlockPos.betweenClosedStream(first, last).allMatch(pos -> {
+                    BlockState cell = level.getBlockState(pos);
+                    return cell.is(block)
+                            && cell.getValue(MultiBlock.FACING) == state.getValue(MultiBlock.FACING)
+                            && MultiBlock.getCorePos(cell, pos).equals(master);
+                });
+            }
+            return true;
+        }
+
+        private static boolean hasFrameworkParts(BlockGetter level, BlockPos master,
+                                                 BlockState state, MachineBlock machine) {
+            var definition = machine.definition();
+            var shapes = new MachineShapes(definition);
+            Block part = machine.registration().partBlock().get();
+            Direction facing = state.getValue(MachineBlock.FACING);
+            for (int cell = 1; cell < definition.cellCount(); cell++) {
+                BlockState cellState = level.getBlockState(
+                        master.offset(shapes.turnedCellOffset(facing, cell)));
+                if (!cellState.is(part) || cellState.getValue(MachinePartBlock.CELL) != cell
+                        || cellState.getValue(MachinePartBlock.FACING) != facing) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** Places a finished test machine with its master at {@code pos}, on the server. */
+        static void placeAssembled(Level level, BlockPos pos) {
+            level.setBlockAndUpdate(pos, TestMachineInit.MACHINE.block().get()
+                    .defaultBlockState().setValue(MachineBlock.PARTS, 3));
+            level.setBlockAndUpdate(pos.above(), TestMachineInit.MACHINE.partBlock().get()
+                    .defaultBlockState().setValue(MachinePartBlock.CELL, 1));
+            machine(level, pos);
         }
 
         void requireParts(int mask, boolean assembled) {
             this.world.getServer().runOnServer(server ->
                     checkParts(server.overworld(), mask, assembled));
+            waitForMachine(this.context, MASTER, TestMachineInit.MACHINE.block().get(), mask);
             this.context.runOnClient(client -> checkParts(client.level, mask, assembled));
         }
 

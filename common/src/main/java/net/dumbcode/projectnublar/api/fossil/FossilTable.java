@@ -79,8 +79,8 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
                     }
                 }
                 double rarity = periodRarity.applyAsDouble(fossil.period());
-                species.add(new Entry(id, depth, rarity, biomePercent(fossil), set,
-                        fossil.amberWeight().orElse(0.0)));
+                species.add(new Entry(id, fossil.period(), depth, rarity, biomePercent(fossil),
+                        set, fossil.amberWeight().orElse(0.0)));
                 maxRarity = Math.max(maxRarity, rarity);
             }
         }
@@ -96,18 +96,6 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
             }
         });
         return percents;
-    }
-
-    /** Returns a caller-owned list of species with a positive percentage at this depth and group. */
-    public List<Entry> validAt(int y, BiomeGroup group) {
-        List<Entry> matches = new ArrayList<>(species.size());
-        for (int i = 0; i < species.size(); i++) {
-            Entry entry = species.get(i);
-            if (contains(entry.depth(), y) && entry.biomePercent().getOrDefault(group, 0) > 0) {
-                matches.add(entry);
-            }
-        }
-        return matches;
     }
 
     /** Returns the period of this layer, or null outside the configured bands. */
@@ -140,17 +128,19 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
      * One species eligible for fossil generation.
      *
      * @param species the species entity id
+     * @param period the species' period, a key of the {@code fossils.periods} config
      * @param depth the species' inclusive fossil layers
      * @param periodRarity the rarity configured for the species' period
      * @param biomePercent the species' percentage in each listed biome group
      * @param set the pieces drawn for this species
      * @param amberWeight the relative weight for amber selection
      */
-    public record Entry(Identifier species, Band depth, double periodRarity,
+    public record Entry(Identifier species, String period, Band depth, double periodRarity,
                         Object2IntMap<BiomeGroup> biomePercent, FossilSet set, double amberWeight) {
         /** Retains an immutable biome map and requires the joined species data. */
         public Entry {
             Objects.requireNonNull(species);
+            Objects.requireNonNull(period);
             Objects.requireNonNull(depth);
             biomePercent = Object2IntMaps.unmodifiable(new Object2IntArrayMap<>(biomePercent));
             Objects.requireNonNull(set);

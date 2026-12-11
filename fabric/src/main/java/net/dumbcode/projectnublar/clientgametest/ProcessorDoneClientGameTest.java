@@ -17,11 +17,17 @@ import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
 import net.dumbcode.projectnublar.api.dinosaur.DnaState;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.DepthBand;
+import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
+import net.dumbcode.projectnublar.item.FossilItem;
+import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.processor.rule.ProcessorStatus.Kind;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -41,14 +47,14 @@ import net.minecraft.world.level.material.Fluids;
  * F1.3 P5. Three runs end while the player looks at the screen: a T. rex fossil, a Triceratops
  * fossil and a piece of amber, each with a new iron filter.
  *
- * <p>Code checks: the fossil tubes hold their species, 34.5 % DNA, the fossil's biome group and the
- * source FOSSIL; the amber tube is unidentified with the source AMBER; the first grid slot has the
- * one green glow, the chip reads "Done" and the arrow has no glow and no fill. The message is "Tube
- * ready: ..." when that fits in the panel and "Ready: ..." when it does not. The amber tube's
- * message, its tooltip and the whole screen name no species, and its icon is the plain full tube.
- * In the first run a water bucket waits in its slot, because the tank has no room. The machine
- * takes it right after the run: the message of the tube stays until its end and no water message
- * replaces it or follows it.
+ * <p>Code checks: the fossil tubes hold their species, 35 % DNA (34.5 % rounded to a whole percent,
+ * D545), the fossil's biome group and the source FOSSIL; the amber tube is unidentified with the
+ * source AMBER; the first grid slot has the one green glow, the chip reads "Done" and the arrow has
+ * no glow and no fill. The message is "Tube ready: ..." when that fits in the panel and "Ready:
+ * ..." when it does not. The amber tube's message, its tooltip and the whole screen name no
+ * species, and its icon is the plain full tube. In the first run a water bucket waits in its slot,
+ * because the tank has no room. The machine takes it right after the run: the message of the tube
+ * stays until its end and no water message replaces it or follows it.
  *
  * <p>The two fossil pictures have templates ({@link ScreenTemplate}), with the message as its own
  * part. The amber picture has none: its percent is random.
@@ -57,21 +63,23 @@ import net.minecraft.world.level.material.Fluids;
  * glow in the first slot of the 3 x 3 grid, sand in the second one and no amber glow. The fossil
  * slot and the test tube slot are empty, and the arrow is dark with no glow. The message is a dark
  * box with a green bar at its left end, over the bottom edge of the slate panel and inside its
- * width. The blue warning tab "No input" at the right edge is right.
+ * width. Nothing lies right of the panel (D531).
  *
  * <ul>
  *   <li>{@code f13_p05_done_short_message.png}, mock-up {@code step6_done}: the message reads
- *       "Ready: Tyrannosaurus 34.5%". The tube has a small T. rex mark. The gauge is full and an
+ *       "Ready: Tyrannosaurus 35%". The tube has a small T. rex mark. The gauge is full and an
  *       empty bucket is in the bucket slot, but no text names water.
  *   <li>{@code f13_p05_done_long_message.png}, mock-up {@code step6_done}: the message reads "Tube
- *       ready: Triceratops 34.5%". The tube has a small Triceratops mark.
+ *       ready: Triceratops 35%". The tube has a small Triceratops mark.
  *   <li>{@code f13_p05_done_amber.png}: the message reads "Tube ready: Unidentified" and a percent
  *       (a random one, 0 to 92). The tube is a plain full tube with no animal mark. No species name
  *       is in the picture.
+ *   <li>{@code f14b_p09_stacked_tubes.png}: the first output slot holds a stack of two filled
+ *       Tyrannosaurus DNA tubes after both fossils have run through the same filter.
  * </ul>
  */
 public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
-    private static final double PRISTINE_ON_NEW_IRON_FILTER = 0.345;
+    private static final double PRISTINE_ON_NEW_IRON_FILTER = 0.35;
     private static final double TOLERANCE = 1e-9;
 
     /** Leaves room for less than a bucket in the tank of 2000 mB until one run is over. */
@@ -102,8 +110,85 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                 finishRexWithAWaitingBucket(scene);
                 finishTriceratops(scene);
                 finishAmber(scene);
+                stackTwoTubes(scene);
             }
         }
+    }
+
+    private static void stackTwoTubes(ProcessorScene scene) {
+        try (Restore _ = scene.frozenTicks()) {
+            scene.world
+                    .getServer()
+                    .runOnServer(server -> {
+                        var level = server.overworld();
+                        var machine = ProcessorScene.machine(level, MASTER);
+                        for (int slot = 0; slot < OUTPUT_SLOT_COUNT; slot++) {
+                            machine.setItem(OUTPUT_SLOT_START + slot, ItemStack.EMPTY);
+                        }
+                        machine.getFluidTank().fill(0, Fluids.WATER, FULL_TANK, false);
+                        machine.setItem(SLOT_FILTER, new ItemStack(ItemInit.IRON_FILTER.get()));
+                        machine.setItem(
+                                SLOT_TEST_TUBE, new ItemStack(ItemInit.TEST_TUBE_ITEM.get(), 2));
+                        machine.setItem(
+                                SLOT_INPUT,
+                                FossilItem.create(
+                                                EntityInit.TYRANNOSAURUS_REX.getId(),
+                                                FossilPiece.NECK,
+                                                Quality.PRISTINE,
+                                                BiomeGroup.DESERT)
+                                        .copyWithCount(2));
+                        require(
+                                machine.getItem(SLOT_INPUT).getCount() == 2
+                                        && machine.getItem(OUTPUT_SLOT_START).isEmpty(),
+                                "The stacking test requires two fossils and an empty grid");
+                        boolean turbo = MachineTurbo.isOn();
+                        try {
+                            MachineTurbo.set(true);
+                            ProcessorScene.charge(machine);
+                            ProcessorFixtures.runTurboCycle(level, machine);
+                            require(
+                                    machine.getItem(SLOT_INPUT).getCount() == 1
+                                            && machine.getItem(OUTPUT_SLOT_START).getCount() == 1,
+                                    "The first run did not produce one tube and leave one fossil");
+                            ProcessorScene.charge(machine);
+                            ProcessorFixtures.runTurboCycle(level, machine);
+                            require(
+                                    machine.getItem(SLOT_INPUT).isEmpty()
+                                            && machine.getItem(SLOT_FILTER).getDamageValue() == 2,
+                                    "Both fossils must run through the same filter");
+                            requireStackedTubes(machine.getItem(OUTPUT_SLOT_START));
+                        } finally {
+                            MachineTurbo.set(turbo);
+                        }
+                    });
+            scene.context.waitFor(
+                    client ->
+                            client.gui.screen() instanceof ProcessorScreen screen
+                                    && screen.getMenu()
+                                                    .getSlot(OUTPUT_SLOT_START)
+                                                    .getItem()
+                                                    .getCount()
+                                            == 2,
+                    80);
+            scene.checkFrame(frame ->
+                    requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
+            scene.parkMouse();
+            scene.captureAndCompare("f14b_p09_stacked_tubes", new Region(362, 145, 44, 44));
+        }
+    }
+
+    private static void requireStackedTubes(ItemStack output) {
+        require(
+                output.is(ItemInit.TEST_TUBE_ITEM.get())
+                        && output.getCount() == 2
+                        && output.has(DataComponentInit.DNA_DATA.get()),
+                "Expected both DNA tubes in the same grid slot, found " + output);
+        DNAData sample = DNAData.fromStack(output);
+        require(
+                sample.getEntityType() == EntityInit.TYRANNOSAURUS_REX.get()
+                        && Math.abs(sample.getDnaPercentage() - PRISTINE_ON_NEW_IRON_FILTER)
+                                <= TOLERANCE,
+                "The stacked tubes do not both hold 35% Tyrannosaurus DNA");
     }
 
     private static void finishRexWithAWaitingBucket(ProcessorScene scene) {
@@ -121,15 +206,13 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
                                 + " mB"));
         scene.finishRun();
         requireFossilTube(scene, EntityInit.TYRANNOSAURUS_REX.get());
-        scene.context.waitFor(client -> {
-            var menu = ProcessorFrame.screen(client).getMenu();
-            return menu.waterMb() == FULL_TANK
-                    && menu.getSlot(SLOT_WATER).getItem().is(Items.BUCKET);
-        });
-        String message = "Ready: Tyrannosaurus 34.5%";
+        scene.context.waitFor(client ->
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().waterMb() == FULL_TANK
+                        && screen.getMenu().getSlot(SLOT_WATER).getItem().is(Items.BUCKET));
+        String message = "Ready: Tyrannosaurus 35%";
         requireDone(scene, message);
-        scene.captureScreen(
-                "f13_p05_done_short_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        scene.captureScreen("f13_p05_done_short_message", ScreenTemplate.MESSAGE);
         requireNoWaterMessage(scene, message);
     }
 
@@ -137,9 +220,8 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         load(scene, ProcessorScene.fossil(EntityInit.TRICERATOPS.getId(), Quality.PRISTINE));
         scene.finishRun();
         requireFossilTube(scene, EntityInit.TRICERATOPS.get());
-        requireDone(scene, "Tube ready: Triceratops 34.5%");
-        scene.captureScreen(
-                "f13_p05_done_long_message", ScreenTemplate.MESSAGE, ScreenTemplate.NO_INPUT_TAB);
+        requireDone(scene, "Tube ready: Triceratops 35%");
+        scene.captureScreen("f13_p05_done_long_message", ScreenTemplate.MESSAGE);
     }
 
     private static void finishAmber(ProcessorScene scene) {
@@ -190,9 +272,12 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         });
         scene.context.waitFor(
                 client -> {
-                    ProcessorFrame frame = new ProcessorFrame(client);
+                    if (!(client.gui.screen() instanceof ProcessorScreen screen)) {
+                        return false;
+                    }
+                    ProcessorFrame frame = new ProcessorFrame(client, screen);
                     return !frame.menu().getSlot(OUTPUT_SLOT_START).hasItem()
-                            && frame.message().isEmpty();
+                            && frame.hasNoMessage();
                 },
                 MESSAGE_TIMEOUT_TICKS);
         scene.change(machine -> {

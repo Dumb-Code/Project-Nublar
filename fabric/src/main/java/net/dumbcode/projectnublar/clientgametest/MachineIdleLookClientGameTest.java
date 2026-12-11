@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -48,21 +50,27 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
                 machine.setItem(TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
                 machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
             });
-            fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER)
-                    .isActive());
+            fixture.context.waitFor(client ->
+                    client.level.getBlockEntity(Fixture.MASTER)
+                                    instanceof TestMachineBlockEntity machine
+                            && machine.isActive());
             fixture.world.getServer().waitFor(server ->
-                    Fixture.machine(server.overworld(), Fixture.MASTER)
-                            .getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
+                    server.overworld().getBlockEntity(Fixture.MASTER)
+                                    instanceof TestMachineBlockEntity machine
+                            && machine.getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
             fixture.view(4.5, -60, -3.5, 1.0);
             fixture.context.waitFor(client -> {
-                var machine = Fixture.machine(client.level, Fixture.MASTER);
-                return !machine.isActive()
+                return client.level.getBlockEntity(Fixture.MASTER)
+                                instanceof TestMachineBlockEntity machine
+                        && !machine.isActive()
                         && machine.getBlockState().getValue(MachineBlock.ANIMATED)
                         && machine.progressFraction(0, client.level.getGameTime(), 0F) == 0F;
             }, 30);
             fixture.capture("f110_p09_animated_at_rest");
-            fixture.context.waitFor(client -> !Fixture.machine(client.level, Fixture.MASTER)
-                    .getBlockState().getValue(MachineBlock.ANIMATED), 100);
+            fixture.context.waitFor(client ->
+                    client.level.getBlockEntity(Fixture.MASTER)
+                                    instanceof TestMachineBlockEntity machine
+                            && !machine.getBlockState().getValue(MachineBlock.ANIMATED), 100);
             fixture.requireParts(3, true);
             fixture.view(4.5, -60, -3.5, 1.0);
             fixture.context.runOnClient(MachineIdleLookClientGameTest::checkStaticModel);
@@ -93,20 +101,26 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
         fixture.open(Fixture.MASTER);
         fixture.hold(new ItemStack(ItemInit.GOLD_COMPUTER_CHIP.get()));
         swapChipWithSelectedHotbarSlot(fixture);
-        fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER)
-                .shownChipTier() == 2);
+        fixture.context.waitFor(client ->
+                client.level.getBlockEntity(Fixture.MASTER)
+                                instanceof TestMachineBlockEntity machine
+                        && machine.shownChipTier() == 2);
         checkChip(fixture, "f110_p09_slot_upgrade");
 
         swapChipWithSelectedHotbarSlot(fixture);
-        fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER)
-                .shownChipTier() == 0);
+        fixture.context.waitFor(client ->
+                client.level.getBlockEntity(Fixture.MASTER)
+                                instanceof TestMachineBlockEntity machine
+                        && machine.shownChipTier() == 0);
         fixture.closeScreen();
         fixture.context.runOnClient(client -> require(client.player.getMainHandItem()
                 .is(ItemInit.GOLD_COMPUTER_CHIP.get()),
                 "Slot removal did not return the gold chip"));
         fixture.click(Fixture.MASTER.above(), Direction.NORTH);
-        fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER)
-                .shownChipTier() == 2);
+        fixture.context.waitFor(client ->
+                client.level.getBlockEntity(Fixture.MASTER)
+                                instanceof TestMachineBlockEntity machine
+                        && machine.shownChipTier() == 2);
         fixture.context.runOnClient(client -> require(client.gui.screen() == null,
                 "Right-click installation unexpectedly opened the menu"));
         fixture.hold(ItemStack.EMPTY);
@@ -128,7 +142,10 @@ public final class MachineIdleLookClientGameTest implements FabricClientGameTest
                                 .is(ItemInit.GOLD_COMPUTER_CHIP.get()),
                 "The installed chip or its tier differs on the server"));
         fixture.context.waitFor(client -> {
-            var stack = Fixture.screen(client).getMenu().getSlot(TestMachine.SLOT_CHIP).getItem();
+            if (!(client.gui.screen() instanceof TestMachineScreen screen)) {
+                return false;
+            }
+            var stack = screen.getMenu().getSlot(TestMachine.SLOT_CHIP).getItem();
             return stack.is(ItemInit.GOLD_COMPUTER_CHIP.get()) && stack.getCount() == 1;
         });
         fixture.capture(screenshot);

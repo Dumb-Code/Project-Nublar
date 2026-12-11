@@ -23,6 +23,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.qualities.common.weight` | `15` | int, 0..2147483647 | 11.1 | M0.P0 |
 | `fossils.qualities.pristine.weight` | `4` | int, 0..2147483647 | 11.1 | M0.P0 |
 | `fossils.over_max_chance` | `0.05` | double, 0..1 | 11.1 | F1.1 |
+| `fossils.exposed_vein_chance` | `0.55` | double, 0..1 | 11.1 | F1.4b |
 | `fossils.quality_spread.same` | `0.70` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.quality_spread.up` | `0.15` | double, 0..1 | 11.1 | F1.1 |
 | `fossils.quality_spread.down` | `0.15` | double, 0..1 | 11.1 | F1.1 |
@@ -31,10 +32,10 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.periods.cretaceous.rarity` | `2.95` | double, 0..100 | 11.1 | F1.1 |
 | `fossils.periods.jurassic.rarity` | `2.8` | double, 0..100 | 11.1 | F1.1 |
 | `fossils.periods.carboniferous.rarity` | `0.5` | double, 0..100 | 11.1 | F1.1 |
-| `fossils.ore_rarity.single_ore` | `1.35` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.small_cluster` | `0.67` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.skeleton_cluster` | `0.335` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
-| `fossils.ore_rarity.amber` | `0.25` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.single_ore` | `1.593` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.small_cluster` | `0.791` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.skeleton_cluster` | `0.395` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
+| `fossils.ore_rarity.amber` | `0.2625` | double, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.single_ore` | `1` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.small_cluster` | `4` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
 | `fossils.vein_size.skeleton_cluster` | `15` | int, 0..64 (starting value, tuned in the M1 playtest) | 11.1 | F1.1 |
@@ -47,8 +48,8 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `power.overload_trips` | `true` | boolean | 11.11 | F1.11 |
 | `power.unpowered_run_ticks` | `100` | int, 0..1200 | 11.11 | F1.11 |
 | `power.machine_draw.sequencer.sequence` | `20` | int, 0..10000 | 11.5 | F1.4 |
-| `sequencer.drive_seconds.hard_drive` | `10` | int, 1..3600 | 11.5 | F1.4 |
-| `sequencer.drive_seconds.ssd` | `5` | int, 1..3600 | 11.5 | F1.4 |
+| `sequencer.drive_seconds.hard_drive` | `20` | int, 1..3600 | 11.5 | F1.4 |
+| `sequencer.drive_seconds.ssd` | `10` | int, 1..3600 | 11.5 | F1.4 |
 | `sequencer.syringe_damage` | `1.0` | double, 0..1024 | 11.2 | F1.2 |
 | `size.use_scale_attribute` | `true` | boolean | 11.9 | M0.P2 |
 | `worldgen.fossil_ore` | `true` | boolean | 11.1 | M0.B00 |
@@ -65,7 +66,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `fossils.special_piece_yield_multiplier` | `1.5` | double, 0..10 | 11.1 | F1.1 |
 | `scan.fence_sensor_interval_ticks` | `20` | int, 1..200 | 11.11 | M0.B00 |
 | `processor.base_run_time_ticks` | `4800` | int, 1..32767 | 11.4 | M0.B00 |
-| `processor.rounding` | `NONE` | enum, NONE / HALF / WHOLE (DNA yield rounding) | 11.4 | F1.3 |
+| `processor.rounding` | `WHOLE` | enum, NONE / HALF / WHOLE (DNA yield rounding) | 11.4 | F1.3 |
 | `processor.run_time_ticks.iron` | `3600` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
 | `processor.run_time_ticks.gold` | `2400` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
 | `processor.run_time_ticks.diamond` | `1200` | int, 1..32767 (ticks per run) | 11.4 | F1.3 |
@@ -73,9 +74,9 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `processor.tank_buckets.iron` | `3` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.gold` | `4` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
 | `processor.tank_buckets.diamond` | `8` | int, 1..32 (tank capacity in buckets) | 11.4 | F1.3 |
-| `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
-| `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
-| `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (fresh filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.iron` | `0.15` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.gold` | `0.20` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
+| `processor.filter_boost.diamond` | `0.25` | double, 0.0..10.0 (filter yield boost) | 11.4 | F1.3 |
 | `processor.filter_durability.iron` | `150` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
 | `processor.filter_durability.gold` | `250` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
 | `processor.filter_durability.diamond` | `500` | int, 1..100000 (runs per filter) | 11.4 | F1.3 |
@@ -100,8 +101,8 @@ Notes:
 - `processor.rounding` sets the DNA percentage stored on the finished tube. `NONE` keeps the calculated value. `HALF` rounds to the nearest 0.5 percentage point and `WHOLE` rounds to the nearest percentage point. Both round ties up. The result can be 0% and is capped at 100%.
 - `processor.tank_buckets.<tier>` sets how much water the tank can accept, from 1 to 32 buckets at each tier. A smaller tank keeps water already stored above its new capacity. It accepts more only when there is room.
 - `processor.water_per_run_mb` sets the water required to start and the amount charged at the end. At 0 the Processor can run dry. A cost above the current capacity prevents new runs once the stored water falls below that cost.
-- `processor.filter_boost.<tier>` adds a fraction of the input yield with a fresh filter. At 0 the filter adds no DNA, but the machine still needs a filter. At 10 a fresh filter gives eleven times the input yield before the cap. Wear reduces the bonus towards a quarter of the fresh bonus. The dev filter uses the diamond bonus and keeps its full boost.
-- `processor.filter_durability.<tier>` sets how many completed runs wear out a fresh filter. At 1 the first run breaks it. At 100000 it lasts 100000 runs. A filter already at or above a lowered limit adds no bonus and breaks on the next completed run.
+- `processor.filter_boost.<tier>` adds a fraction of the input yield with a filter of that tier. At 0 the filter adds no DNA, but the machine still needs a filter. At 10 the filter gives eleven times the input yield before the cap. Wear does not lower the bonus (D556). The dev filter uses the diamond bonus.
+- `processor.filter_durability.<tier>` sets how many completed runs wear out a fresh filter. At 1 the first run breaks it. At 100000 it lasts 100000 runs. A filter already at or above a lowered limit keeps its bonus and breaks on the next completed run.
 - `processor.byproduct_weight.<item>` sets the chance of one extra item per run. Each chance is that item's weight divided by the total. A weight of 0 removes the item from the roll and the space check. If all weights are 0, the run gives only the tube. At the maximum weight of 1000000, the item's chance still depends on the other weights.
 - In M0.B00, `processor.base_run_time_ticks` was in the common file. The game ignores it there now. At the next start, the game removes the `processor` section from the common file and logs the key once. Set a changed value in the server file by hand.
 - `scan.fence_sensor_interval_ticks` is the time between two scans of a dinosaur's electric fence sensor. The sensor finds electric fences within 10 blocks while the animal is starving. The game reads the value at each scan.
@@ -110,11 +111,12 @@ Notes:
 - `fossils.column_bottom_y`, `fossils.column_top_y` and `fossils.periods.<name>.length_my` make the fossil column. The game splits the column into one depth band per period, by period length, with the youngest period on top. Each period gets at least 1 layer. With the defaults, the bands are Carboniferous y -20 to 8, Jurassic y 9 to 36 and Cretaceous y 37 to 75. A species file with no `depth_min` and `depth_max` of its own takes the band of its `period`. If that `period` is not one of the three periods here, the species has no band. The game makes the split again at each data pack load (`/reload`). If the column has fewer layers than there are periods, the server log shows an error and no period has a band. Placement reads the column bounds live. After editing either bound, period length or period rarity in the common TOML, run `/reload` so worldgen uses the updated depth bands and rarity.
 - `worldgen.amber_ore` applies to new chunks only. The amber placed feature checks this switch before it tries to place a vein.
 - `fossils.ore_rarity` sets the base vein attempts per chunk. Period rarity and biome percentage apply to fossil veins. Amber uses its own rate in eligible biomes. `fossils.vein_size` sets the number of candidate block positions per vein. A rarity or size of 0 places nothing for that form.
+- `fossils.exposed_vein_chance` is the chance that a fossil vein moves to a host block that touches air: a cave wall, a ravine or the surface (D553). The vein looks up to 8 blocks away on x and z, in its own chunk, inside its species' depth band and its own biome group. A vein that finds such a block places there, through host blocks of its band, the blocks that it rolled at its own place, with the same pieces and qualities, and with the same checks as at its own place (`discard_chance_on_air_exposure` included). A block that finds no room there, or lands in a biome group that its species does not list, is lost. A vein that finds none stays at its place. The move keeps the species, the pieces, the qualities and the biome group. At 0 no vein moves. The default gives about 20 of 100 chunks in a default world a fossil block that touches air. The key applies to new chunks only.
 - `fossils.qualities.<quality>.weight` selects the base quality for a fossil vein. `fossils.quality_spread.same`, `.up` and `.down` weight each block's quality relative to that base. A zero total for either roll disables fossil vein placement.
 - Before M0.B00 the keys were in `config/projectnublar-fossils.toml`. The game ignores that old file now. Move a changed value to its new key by hand.
 - `power.run_cost_factor` and `power.machine_base_draw_fe_per_tick` are in the common file and set the power draw of the lab machines on the shared machine framework. A machine draws `machine_base_draw_fe_per_tick` FE per working tick at its base tier, unless the machine sets its own draw. The Processor uses this base draw. The Sequencer's sequencing job uses `power.machine_draw.sequencer.sequence`, and an SSD counts as tier 1. Its synthesis job has a fixed draw and uses none of these keys. An upgraded tier draws base draw × speed × factor, rounded to whole FE, where speed is the base run time divided by the tier's run time. The three factors are for tiers 1, 2 and 3, so each run costs 5, 10 or 15 % more energy with the defaults. A list that does not have exactly 3 numbers from 1.0 to 2.0 takes the default. A draw above a machine's energy buffer size is cut to that size, because the machine pays each tick from its buffer. An idle machine draws nothing.
 - `power.machine_draw.sequencer.sequence` sets the FE per working tick for sequencing on a hard drive. An SSD draws the hard drive value × (hard drive seconds ÷ SSD seconds) × the tier 1 factor in `power.run_cost_factor`. The default draw is 20 FE per tick on a hard drive and 42 FE per tick on an SSD.
-- `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 10 s and 5 s.
+- `sequencer.drive_seconds.hard_drive` and `sequencer.drive_seconds.ssd` set the seconds per sample on each drive. The defaults are 20 s and 10 s.
 - `power.basic_output_fe_per_tick` sets the Basic Generator's rated output and the FE that one burning tick makes. At the default of 200 FE per tick, one coal burns for 1,600 ticks (80 s) and makes 320,000 FE before buffer limits. The fuel keeps its furnace burn time when this key changes.
 - `power.basic_buffer_fe` sets how much energy each Basic Generator can store. The game reads the value when it creates the storage and limits saved energy to that capacity on load. The default 20,000 FE lasts 100 ticks (5 s) at full default output. At 0, the generator burns fuel but stores and supplies no energy.
 - `power.overload_trips` lets a fully present network trip its generators when rated demand exceeds the rated output of generators that are on and have fuel. When `false`, a short supply is shared in the normal split order (section 11.11). Buffer room does not count as demand.

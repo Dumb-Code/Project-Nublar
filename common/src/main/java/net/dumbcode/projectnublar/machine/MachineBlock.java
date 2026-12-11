@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
-import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -273,7 +272,8 @@ public class MachineBlock extends BaseEntityBlock {
     /**
      * Opens the machine's menu for the player, after an empty-hand use on any cell of a finished
      * machine (D461: an unfinished machine opens nothing). The server opens it through
-     * {@code Services.PLATFORM.openMenu} with the master's position, which the client menu reads.
+     * {@link MachineMenu#open}, which sends the master's block and then the menu with the master's
+     * position, which the client menu reads.
      *
      * @param masterState the master's block state
      * @param level       the level
@@ -288,7 +288,7 @@ public class MachineBlock extends BaseEntityBlock {
         }
         if (player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(masterPos) instanceof MachineBlockEntity machine) {
-            Services.PLATFORM.openMenu(serverPlayer, machine, masterPos);
+            MachineMenu.open(serverPlayer, machine);
         }
         return InteractionResult.SUCCESS;
     }

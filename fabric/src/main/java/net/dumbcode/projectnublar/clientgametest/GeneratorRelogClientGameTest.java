@@ -4,10 +4,13 @@ import static net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameT
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import java.util.List;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineInit;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -84,7 +87,9 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
             machine.fill(TestMachine.ENERGY_CAPACITY_FE);
             machine.setItem(TestMachine.SLOT_INPUT, new ItemStack(Items.COBBLESTONE));
         });
-        server.waitFor(s -> unfedTicks(s.overworld()) > 0);
+        server.waitFor(s ->
+                s.overworld().getBlockEntity(MACHINE) instanceof TestMachineBlockEntity machine
+                        && unfedTicks(s.overworld(), machine) > 0);
         // With the input removed, the disconnected machine keeps both its charge and count.
         server.runOnServer(s ->
                 Fixture.machine(s.overworld(), MACHINE)
@@ -92,8 +97,9 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
     }
 
     private static boolean storedAndBurning(ServerLevel level) {
-        var generator = generator(level, GENERATOR);
-        return generator.burnTicksLeft() > 0 && generator.getEnergyStorage().getEnergy() > 0;
+        return level.getBlockEntity(GENERATOR) instanceof GeneratorBlockEntity generator
+                && generator.burnTicksLeft() > 0
+                && generator.getEnergyStorage().getEnergy() > 0;
     }
 
     private static Snapshot read(TestSingleplayerContext world) {
@@ -112,14 +118,12 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
                             generator.getEnergyStorage().getEnergy(),
                             machine.getEnergyStorage().getEnergy(),
                             generator.burnTicksLeft(),
-                            unfedTicks(level));
+                            unfedTicks(level, machine));
                 });
     }
 
-    private static int unfedTicks(ServerLevel level) {
-        return Fixture.machine(level, MACHINE)
-                .saveWithoutMetadata(level.registryAccess())
-                .getIntOr(UNFED_TICKS, -1);
+    private static int unfedTicks(ServerLevel level, TestMachineBlockEntity machine) {
+        return machine.saveWithoutMetadata(level.registryAccess()).getIntOr(UNFED_TICKS, -1);
     }
 
     private static void capture(
@@ -142,7 +146,9 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
                             + " and "
                             + issues);
         });
-        context.waitFor(client -> Fixture.machine(client.level, MACHINE).issueMask() == NO_INPUT);
+        context.waitFor(client ->
+                client.level.getBlockEntity(MACHINE) instanceof TestMachineBlockEntity machine
+                        && machine.issueMask() == NO_INPUT);
         // StatusDisplay can already have drawn the previous mask at this client game time.
         context.waitTick();
         ClientGameTestScreenshots.capture(context, name);
@@ -151,16 +157,20 @@ public final class GeneratorRelogClientGameTest implements FabricClientGameTest 
     private static List<String> awaitHover(
             ClientGameTestContext context, TestSingleplayerContext world) {
         world.getConnection().waitForClientboundPackets();
+        Fixture.waitForMachine(context, GENERATOR, BlockInit.BASIC_GENERATOR.get());
+        Fixture.waitForMachine(context, MACHINE, TestMachineInit.MACHINE.block().get());
         context.getInput().lookAt(GENERATOR);
         context.waitFor(client -> {
-            if (!GeneratorLookClientGameTest.targets(client, GENERATOR)) {
+            if (!GeneratorLookClientGameTest.targets(client, GENERATOR)
+                    || !(client.level.getBlockEntity(GENERATOR)
+                            instanceof GeneratorBlockEntity generator)) {
                 return false;
             }
             List<String> lines = GeneratorHoverClientGameTest.hudText(client);
             if (!lines.contains("Off") || !lines.contains("Load: 0 / 0 FE/t")) {
                 return false;
             }
-            var sync = GeneratorHoverClientGameTest.syncTag(client, GENERATOR);
+            var sync = generator.getUpdateTag(client.level.registryAccess());
             return sync.getIntOr("synced_load_supply", -1) == 0
                     && sync.getIntOr("synced_energy", 0) > 0
                     && sync.getLongOr(GeneratorHoverClientGameTest.FUEL_HELD, 0) > 0;

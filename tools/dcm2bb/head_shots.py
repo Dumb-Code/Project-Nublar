@@ -12,7 +12,7 @@ def find(nodes, depth, path):
     for n in nodes:
         if isinstance(n, str):
             continue
-        if re.match(r"^head$", names.get(n["uuid"], ""), re.I) and (best is None or depth < best[0]):
+        if re.match(r"^head[A-Z]?$", names.get(n["uuid"], "")) and (best is None or depth < best[0]):
             best = (depth, n, path + [n])
         find(n["children"], depth + 1, path + [n])
 find(m["outliner"], 0, [])

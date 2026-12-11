@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequenceTabRules.Chip;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequenceTabRules.Sample;
+import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -86,7 +88,26 @@ class NextInputTest {
         assertEquals(
                 Chip.COLLECT_LEFTOVER,
                 SequenceTabRules.chip(
-                        SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, Sample.USABLE, true, true));
+                        SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, Sample.USABLE, true, false));
+    }
+
+    @Test
+    void aFullOutputShowsOutputFullOnTheRedChip() {
+        int issues = MachineIssue.maskOf(MachineIssue.OUTPUT_FULL);
+        int next = SequenceTabRules.nextInput(true, Sample.USABLE, true);
+        assertEquals(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, next);
+        assertEquals(Chip.FAULT, SequenceTabRules.chip(next, Sample.USABLE, true, issues != 0));
+        assertEquals(MachineIssue.OUTPUT_FULL, MachineIssue.top(issues));
+        assertSame(SequencerWidgetLooks.CHIP_FAULT, SequencerWidgetLooks.faultChip(issues));
+    }
+
+    @Test
+    void noPowerWithAFullOutputShowsNoPowerOnTheRedChip() {
+        int issues = MachineIssue.maskOf(MachineIssue.OUTPUT_FULL, MachineIssue.NO_POWER);
+        int next = SequenceTabRules.nextInput(true, Sample.USABLE, true);
+        assertEquals(Chip.FAULT, SequenceTabRules.chip(next, Sample.USABLE, true, issues != 0));
+        assertEquals(MachineIssue.NO_POWER, MachineIssue.top(issues));
+        assertSame(SequencerWidgetLooks.CHIP_FAULT, SequencerWidgetLooks.faultChip(issues));
     }
 
     @Test

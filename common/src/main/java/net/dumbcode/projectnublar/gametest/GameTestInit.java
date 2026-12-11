@@ -154,10 +154,14 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
         TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",
                 () -> ProcessorGameTests::theTubeSlotTakesOnlyAPlainTestTube);
-        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives34point5percent",
-                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
-        TEST_FUNCTIONS.register("apristineskullgives51point75percent",
-                () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives35percent",
+                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives35Percent);
+        TEST_FUNCTIONS.register("apristineskullgives52percent",
+                () -> ProcessorGameTests::aPristineSkullGives52Percent);
+        TEST_FUNCTIONS.register("tworunsofonefossilkindgivewholepercentsthatstack",
+                () -> ProcessorGameTests::twoRunsOfOneFossilKindGiveWholePercentsThatStack);
+        TEST_FUNCTIONS.register("twopristineneckbonesonanewironfilterstack",
+                () -> ProcessorGameTests::twoPristineNeckBonesOnANewIronFilterStack);
         TEST_FUNCTIONS.register("thefiltertakesitsdurabilityfromtheconfig",
                 () -> ProcessorGameTests::theFilterTakesItsDurabilityFromTheConfig);
         TEST_FUNCTIONS.register("afilteroveritsconfigdurabilitybreaksafteronerun",
@@ -255,8 +259,8 @@ public final class GameTestInit {
                 () -> SequencingGameTests::aDesertFossilTubeChangesTheBiomeShare);
         TEST_FUNCTIONS.register("anambertubeaddstoitsspeciesandtheentrynamesit",
                 () -> SequencingGameTests::anAmberTubeAddsToItsSpeciesAndTheEntryNamesIt);
-        TEST_FUNCTIONS.register("aharddrivetakestensecondsandanssdfive",
-                () -> SequencingGameTests::aHardDriveTakesTenSecondsAndAnSsdFive);
+        TEST_FUNCTIONS.register("aharddrivetakestwentysecondsandanssdten",
+                () -> SequencingGameTests::aHardDriveTakesTwentySecondsAndAnSsdTen);
         TEST_FUNCTIONS.register("themeterfallsonlywhileasampleruns",
                 () -> SequencingGameTests::theMeterFallsOnlyWhileASampleRuns);
         TEST_FUNCTIONS.register("thedevssddrawslikeanssdandtakestenticks",
@@ -290,6 +294,8 @@ public final class GameTestInit {
                 () -> SequencerMenuGameTests::aSampleWhoseEntryIsFullSaysSo);
         TEST_FUNCTIONS.register("therunthatfillsanentrysayssoforthenexttube",
                 () -> SequencerMenuGameTests::theRunThatFillsAnEntrySaysSoForTheNextTube);
+        TEST_FUNCTIONS.register("anetheritetankholdsmorethanadiamondone",
+                () -> SequencerMenuGameTests::aNetheriteTankHoldsMoreThanADiamondOne);
         TEST_FUNCTIONS.register("withturbothescreenshowsbothrunsuptotheirend",
                 () -> SequencerGameTests::withTurboTheScreenShowsBothRunsUpToTheirEnd);
         TEST_FUNCTIONS.register("machinechainsmoke",
@@ -308,6 +314,8 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::severalDueNeedTimesGiveOneTickEach);
         TEST_FUNCTIONS.register("deaddinosaurgetsnodueneedtick",
                 () -> DinosaurNeedGameTests::deadDinosaurGetsNoDueNeedTick);
+        TEST_FUNCTIONS.register("foodsourcetagsholdtheiranimals",
+                () -> DinosaurNeedGameTests::foodSourceTagsHoldTheirAnimals);
         TEST_FUNCTIONS.register("thirstydinosaurstaysthirstyaftersaveandload",
                 () -> DinosaurSaveGameTests::thirstyDinosaurStaysThirstyAfterSaveAndLoad);
         TEST_FUNCTIONS.register("everybiomegroupholdsabiome",
@@ -346,6 +354,12 @@ public final class GameTestInit {
                 () -> FossilGameTests::noFossilOreInAnUnlistedBiome);
         TEST_FUNCTIONS.register("aveinholdsonespecies",
                 () -> FossilGameTests::aVeinHoldsOneSpecies);
+        TEST_FUNCTIONS.register("aveintakesthegroupofitsownheight",
+                () -> FossilGameTests::aVeinTakesTheGroupOfItsOwnHeight);
+        TEST_FUNCTIONS.register("aveinthatseeksairtouchesairandkeepsitssize",
+                () -> FossilGameTests::aVeinThatSeeksAirTouchesAirAndKeepsItsSize);
+        TEST_FUNCTIONS.register("aveinseeksaironlyinitsownbiomegroup",
+                () -> FossilGameTests::aVeinSeeksAirOnlyInItsOwnBiomeGroup);
         TEST_FUNCTIONS.register("apiecewithoutablockstaysstone",
                 () -> FossilGameTests::aPieceWithoutABlockStaysStone);
         TEST_FUNCTIONS.register("veinblocksstaynearthebasequality",
@@ -354,8 +368,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aSkeletonClusterHoldsOneAnimal);
         TEST_FUNCTIONS.register("aveinwritesonlyhoststone",
                 () -> FossilGameTests::aVeinWritesOnlyHostStone);
-        TEST_FUNCTIONS.register("acellwithnovalidspeciesplacesnothing",
-                () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
+        TEST_FUNCTIONS.register("aveinstaysinsideitsspeciesdepthband",
+                () -> FossilGameTests::aVeinStaysInsideItsSpeciesDepthBand);
         TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
                 () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
         TEST_FUNCTIONS.register("thepouchrefusesotheritems",
@@ -529,6 +543,10 @@ public final class GameTestInit {
                 () -> MachineFrameworkGameTests::theLastPartClearsTheHint);
         TEST_FUNCTIONS.register("farpoststayspoweredwhenthebottomrowiscut",
                 () -> FenceGameTests::farPostStaysPoweredWhenTheBottomRowIsCut);
+        TEST_FUNCTIONS.register("onlythepoweredtopofapostgiveslight",
+                () -> FenceGameTests::onlyThePoweredTopOfAPostGivesLight);
+        TEST_FUNCTIONS.register("apoweredpostlightstheairbesideitstop",
+                () -> FenceGameTests::aPoweredPostLightsTheAirBesideItsTop);
         TEST_FUNCTIONS.register("amachinerunsfivesecondsonitsowncharge",
                 () -> MachineFrameworkGameTests::aMachineRunsFiveSecondsOnItsOwnCharge);
         TEST_FUNCTIONS.register("anyrealfillstartsthefivesecondsagain",

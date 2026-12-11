@@ -69,9 +69,10 @@ public final class ProcessorGateClientGameTest implements FabricClientGameTest {
             world.getServer()
                     .waitFor(server ->
                             MASTERS.stream()
-                                    .map(master ->
-                                            ProcessorScene.machine(server.overworld(), master))
-                                    .allMatch(ProcessorBlockEntity::isActive));
+                                    .allMatch(master ->
+                                            server.overworld().getBlockEntity(master)
+                                                            instanceof ProcessorBlockEntity machine
+                                                    && machine.isActive()));
             float with = median(scene, MASTERS);
 
             float added = with - without;

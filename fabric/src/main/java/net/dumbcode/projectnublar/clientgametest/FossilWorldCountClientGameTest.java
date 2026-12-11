@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +49,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
@@ -58,9 +60,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Generates four worlds with one fixed seed (default, single-biome desert, single-biome badlands
- * and single-biome jungle), counts every fossil and amber ore in the same 100 chunks of each
- * (chunks 0 to 9 on x and z), and writes the ore amount report (lead answer G1). Lines: "100
+ * Generates seven worlds with one fixed seed (default, then single-biome desert, badlands,
+ * jungle, forest, taiga and swamp), counts every fossil and amber ore in the same 100 chunks of
+ * each (chunks 0 to 9 on x and z), and writes the ore amount report (lead answer G1). The default
+ * world's 100 chunks hold only plains and hills chunks, so the forest, taiga and swamp worlds
+ * give those biome groups (backlog D543). Lines: "100
  * chunks in a listed biome at the right depth ... an unlisted biome gives zero" and "A debug count
  * over a badlands column: Dilophosaurus only from y -20 to 30, no fossil from y 31 to 34".
  *
@@ -69,13 +73,19 @@ import org.jetbrains.annotations.Nullable;
  * period of its layer. Desert: more than zero fossil ores, all of the desert group. Badlands:
  * from y -20 to 30 only Dilophosaurus, Dilophosaurus only there, none from y 31 to 34, and at
  * least one Dilophosaurus. Jungle: zero fossil and zero amber ores, in chunks that hold stone.
+ * Forest, taiga and swamp: every ore carries that world's group.
  * The report is written before the checks fail, so its numbers survive a failed run.
  *
  * <p>Report: {@code build/playtest/F1.1/ore-amount.txt} in the repository (found from the run
- * folder {@code fabric/build/run/clientGameTest}): per world the fossil ores per chunk (mean over
- * the 100 chunks) by species, the amber ores per chunk, and the config values of the run.
- * The log and {@code screenshots/fossil-counts.txt} in the run folder give each world's total
- * and air-exposed blocks per chunk for both ores.
+ * folder {@code fabric/build/run/clientGameTest}). Its first line says that only the default world
+ * shows what a player sees. Per world, default first, with the world's name on every line, in
+ * all, per species and per biome group (with the chunks of each group), and for amber ore: the
+ * blocks per chunk (mean over the 100 chunks), the chunks that hold at least one such block that
+ * touches air ("N of M chunks (1 in K)"), and the blocks that touch air per chunk; then the config
+ * values of the run (backlog D541, D542, D543). A chunk's biome group is the fossil group of the
+ * biome at the surface of its centre column, the biome a player sees there. The log and
+ * {@code screenshots/fossil-counts.txt} in the run folder give each world's total and air-exposed
+ * blocks per chunk for both ores.
  *
  * <ul>
  * <li>{@code f1_1_desert_exposed_vein.png} shows an underground pocket in a desert world, lit as
@@ -205,12 +215,24 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     tally.violation("Chunk " + chunkX + ", " + chunkZ + " is not loaded");
                     continue;
                 }
-                tally.chunks++;
+                tally.startChunk(surfaceGroup(level, chunk));
                 scanChunk(level, chunk, tally);
+                tally.finishChunk();
             }
         }
         tally.finish();
         return tally.result();
+    }
+
+    /**
+     * The fossil group of the biome at the surface of the chunk's centre column, or null for a
+     * biome in no group. This is the biome a player sees above the chunk's fossils.
+     */
+    private static @Nullable BiomeGroup surfaceGroup(ServerLevel level, LevelChunk chunk) {
+        int x = chunk.getPos().getMiddleBlockX();
+        int z = chunk.getPos().getMiddleBlockZ();
+        int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        return BiomeGroup.of(level.getBiome(new BlockPos(x, y, z)));
     }
 
     private static void scanChunk(ServerLevel level, LevelChunk chunk, Tally tally) {
@@ -383,10 +405,21 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
 
     private static void writeReport(Path file, List<WorldCount> counts) {
         StringBuilder text = new StringBuilder();
-        text.append("F1.1 ore amount report (FossilWorldCountClientGameTest, Fabric client)\n");
+        text.append("Only the default world shows what a player sees. Every world named")
+                .append(" \"test world\" has one biome only and does not.\n");
+        text.append("Fossil count report (FossilWorldCountClientGameTest, Fabric client)\n");
         text.append("Seed ").append(SEED).append("; chunks 0 to 9 on x and z (")
                 .append(CHUNK_COUNT).append(" chunks per world); per chunk = mean over the")
-                .append(" chunks.\n\n");
+                .append(" chunks.\n");
+        text.append("Touches air = one of the six faces meets air or cave air. \"Chunks with a")
+                .append(" block touching air\" counts each chunk once, however many such blocks")
+                .append(" it holds.\n");
+        text.append("A chunk's biome")
+                .append(" group = the fossil group of the biome at the surface of its centre")
+                .append(" column.\n");
+        text.append("The default world's chunks at this seed hold no forest, taiga or swamp")
+                .append(" chunk, so the all-forest, all-taiga and all-swamp test worlds give")
+                .append(" those groups.\n\n");
         for (WorldCount count : counts) {
             appendWorld(text, count);
         }
@@ -402,8 +435,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                     "%s (%d chunks) blocks per chunk: fossil %s, fossil touching air %s, "
                             + "amber %s, amber touching air %s",
                     count.name(), count.chunks(), perChunk(count.fossils(), count),
-                    perChunk(count.exposedFossils(), count), perChunk(count.amber(), count),
-                    perChunk(count.exposedAmber(), count));
+                    perChunk(count.fossilAir().blocks(), count), perChunk(count.amber(), count),
+                    perChunk(count.amberAir().blocks(), count));
             Constants.LOG.info("{}", line);
             text.append(line).append('\n');
         }
@@ -420,28 +453,76 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     }
 
     private static void appendWorld(StringBuilder text, WorldCount count) {
-        text.append("World: ").append(count.name()).append(" (").append(count.chunks())
-                .append(" chunks)\n");
-        text.append("  fossil blocks per chunk: ").append(perChunk(count.fossils(), count))
-                .append(" (").append(count.fossils()).append(" blocks)\n");
+        String world = count.name() + " | ";
+        text.append(world).append(count.chunks()).append(" chunks\n");
+        text.append(world).append("all fossils | ")
+                .append(blocksAndAir(count.fossils(), count.fossilAir(), count.chunks()))
+                .append('\n');
         for (Map.Entry<Identifier, Integer> species : count.bySpecies().entrySet()) {
-            text.append("    ").append(species.getKey().getPath()).append(": ")
-                    .append(perChunk(species.getValue(), count)).append(" (")
-                    .append(species.getValue()).append(")\n");
+            AirCount air = count.airBySpecies().getOrDefault(species.getKey(), AirCount.NONE);
+            text.append(world).append("species ").append(species.getKey().getPath())
+                    .append(" | ").append(blocksAndAir(species.getValue(), air, count.chunks()))
+                    .append('\n');
         }
-        text.append("  amber ores per chunk: ").append(perChunk(count.amber(), count))
-                .append(" (").append(count.amber()).append(" blocks)\n");
-        text.append("  checks: ").append(count.violations().isEmpty() ? "pass"
+        for (BiomeGroup group : BiomeGroup.values()) {
+            appendGroup(text, world, group.getSerializedName(),
+                    count.byGroup().getOrDefault(group, GroupCount.EMPTY));
+        }
+        appendGroup(text, world, "no fossil group (biomes no species lists)",
+                count.noGroup());
+        text.append(world).append("amber ore | ")
+                .append(blocksAndAir(count.amber(), count.amberAir(), count.chunks()))
+                .append('\n');
+        text.append(world).append("checks: ").append(count.violations().isEmpty() ? "pass"
                 : count.violations().size() + " failed").append("\n\n");
     }
 
+    private static void appendGroup(StringBuilder text, String world, String name,
+                                    GroupCount group) {
+        text.append(world).append("biome group ").append(name).append(" | ");
+        if (group.chunks() == 0) {
+            text.append("not in the sample\n");
+            return;
+        }
+        text.append(group.chunks()).append(" chunks | ")
+                .append(blocksAndAir(group.fossils(), group.air(), group.chunks()))
+                .append('\n');
+    }
+
+    /**
+     * "0.77 blocks per chunk (77) | chunks with a block touching air: 3 of 100 chunks (1 in 33)
+     * | blocks touching air: 0.05 per chunk (5)".
+     */
+    private static String blocksAndAir(int blocks, AirCount air, int chunks) {
+        return perChunk(blocks, chunks) + " blocks per chunk (" + blocks
+                + ") | chunks with a block touching air: " + chunksOf(air.chunks(), chunks)
+                + " | blocks touching air: " + perChunk(air.blocks(), chunks) + " per chunk ("
+                + air.blocks() + ")";
+    }
+
     private static String perChunk(int blocks, WorldCount count) {
-        return count.chunks() == 0 ? "n/a"
-                : String.format(Locale.ROOT, "%.2f", (double) blocks / count.chunks());
+        return perChunk(blocks, count.chunks());
+    }
+
+    private static String perChunk(int blocks, int chunks) {
+        return chunks == 0 ? "n/a"
+                : String.format(Locale.ROOT, "%.2f", (double) blocks / chunks);
+    }
+
+    /** "N of M chunks (1 in K)", K rounded, for the reader who thinks in chunks dug. */
+    private static String chunksOf(int hits, int chunks) {
+        String share = hits + " of " + chunks + " chunks";
+        if (hits == 0) {
+            return share;
+        }
+        if (hits == chunks) {
+            return share + " (every chunk)";
+        }
+        return share + " (1 in " + Math.round((double) chunks / hits) + ")";
     }
 
     private static void appendConfig(StringBuilder text) {
-        text.append("Config values of this run\n");
+        text.append("Config values of this run (the same in every world)\n");
         List<String> keys = new ArrayList<>();
         for (FossilForm form : FossilForm.values()) {
             keys.add(form.configKey());
@@ -469,6 +550,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         text.append("  fossils.column_bottom_y / column_top_y = ")
                 .append(NublarConfig.fossilColumnBottomY()).append(" / ")
                 .append(NublarConfig.fossilColumnTopY()).append('\n');
+        text.append("  fossils.exposed_vein_chance = ")
+                .append(NublarConfig.fossilExposedVeinChance()).append('\n');
     }
 
     private static void require(boolean passed, String message) {
@@ -479,12 +562,20 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
 
     // --- Types ---------------------------------------------------------------------------------
 
-    /** The four worlds of playtest row 3, with the group each single-biome world must give. */
+    /**
+     * The four worlds of playtest row 3, then one test world for each biome group of backlog
+     * D543 that the default world's 100 chunks do not hold (forest, taiga, swamp), with the group
+     * each single-biome world must give. The default world comes first: only it shows what a
+     * player sees; the others are test worlds.
+     */
     private enum Scene {
-        DEFAULT("default", null, null),
-        DESERT("single-biome desert", Biomes.DESERT, BiomeGroup.DESERT),
-        BADLANDS("single-biome badlands", Biomes.BADLANDS, BiomeGroup.BADLANDS),
-        JUNGLE("single-biome jungle", Biomes.JUNGLE, null);
+        DEFAULT("default world (what a player sees)", null, null),
+        DESERT("all-desert test world", Biomes.DESERT, BiomeGroup.DESERT),
+        BADLANDS("all-badlands test world", Biomes.BADLANDS, BiomeGroup.BADLANDS),
+        JUNGLE("all-jungle test world", Biomes.JUNGLE, null),
+        FOREST("all-forest test world", Biomes.FOREST, BiomeGroup.FOREST),
+        TAIGA("all-taiga test world", Biomes.TAIGA, BiomeGroup.TAIGA),
+        SWAMP("all-swamp test world", Biomes.SWAMP, BiomeGroup.SWAMP);
 
         private final String label;
         private final @Nullable ResourceKey<Biome> biome;
@@ -498,9 +589,37 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
     }
 
     /** The counts of one world and every failed check. */
-    private record WorldCount(String name, int chunks, int fossils, int exposedFossils,
-                              Map<Identifier, Integer> bySpecies, int amber, int exposedAmber,
-                              List<String> violations, @Nullable BlockPos showcase) {
+    private record WorldCount(String name, int chunks, int fossils, AirCount fossilAir,
+                              Map<Identifier, Integer> bySpecies,
+                              Map<Identifier, AirCount> airBySpecies,
+                              Map<BiomeGroup, GroupCount> byGroup, GroupCount noGroup,
+                              int amber, AirCount amberAir, List<String> violations,
+                              @Nullable BlockPos showcase) {
+    }
+
+    /** Ore blocks that touch air, and the chunks that hold at least one of them. */
+    private record AirCount(int blocks, int chunks) {
+        static final AirCount NONE = new AirCount(0, 0);
+
+        /** The count of one chunk that holds {@code blocks} such blocks. */
+        static AirCount ofChunk(int blocks) {
+            return blocks == 0 ? NONE : new AirCount(blocks, 1);
+        }
+
+        AirCount plus(AirCount other) {
+            return new AirCount(blocks + other.blocks, chunks + other.chunks);
+        }
+    }
+
+    /** The chunks of one biome group in a world, and the fossil blocks in those chunks. */
+    private record GroupCount(int chunks, int fossils, AirCount air) {
+        static final GroupCount EMPTY = new GroupCount(0, 0, AirCount.NONE);
+        static final GroupCount ONE_FOSSIL = new GroupCount(0, 1, AirCount.NONE);
+
+        GroupCount plus(GroupCount other) {
+            return new GroupCount(chunks + other.chunks, fossils + other.fossils,
+                    air.plus(other.air));
+        }
     }
 
     /** Counts and checks the ores of one world while its chunks are scanned. Server thread only. */
@@ -509,14 +628,23 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         private final FossilTable table;
         private final Map<Identifier, FossilTable.Entry> entries;
         private final Map<Identifier, Integer> bySpecies = new LinkedHashMap<>();
+        private final Map<Identifier, AirCount> airBySpecies = new HashMap<>();
+        /** The fossil blocks that touch air in the chunk being scanned, by species. */
+        private final Map<Identifier, Integer> chunkAirBySpecies = new HashMap<>();
+        private final Map<BiomeGroup, GroupCount> byGroup = new EnumMap<>(BiomeGroup.class);
         private final List<BlockPos> fossilPositions = new ArrayList<>();
         private final List<String> violations = new ArrayList<>();
+        private GroupCount noGroup = GroupCount.EMPTY;
+        /** The surface group of the chunk being scanned; null for a biome in no group. */
+        private @Nullable BiomeGroup chunkGroup;
         private int chunks;
         private int stoneSections;
         private int fossils;
-        private int exposedFossils;
+        private AirCount fossilAir = AirCount.NONE;
         private int amber;
-        private int exposedAmber;
+        private AirCount amberAir = AirCount.NONE;
+        private int chunkFossilAir;
+        private int chunkAmberAir;
         private int dilophosaurus;
 
         private Tally(Scene scene, FossilTable table, Map<Identifier, FossilTable.Entry> entries) {
@@ -532,15 +660,46 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
             violations.add(scene.label + ": " + message);
         }
 
+        /** Counts one more chunk; the ores added next lie in it, under its surface group. */
+        void startChunk(@Nullable BiomeGroup group) {
+            chunks++;
+            chunkGroup = group;
+        }
+
+        /** Adds the chunk's blocks that touch air, and whether it holds any, to every count. */
+        void finishChunk() {
+            AirCount air = AirCount.ofChunk(chunkFossilAir);
+            fossilAir = fossilAir.plus(air);
+            addToChunkGroup(new GroupCount(1, 0, air));
+            amberAir = amberAir.plus(AirCount.ofChunk(chunkAmberAir));
+            for (Map.Entry<Identifier, Integer> species : chunkAirBySpecies.entrySet()) {
+                airBySpecies.merge(species.getKey(), AirCount.ofChunk(species.getValue()),
+                        AirCount::plus);
+            }
+            chunkFossilAir = 0;
+            chunkAmberAir = 0;
+            chunkAirBySpecies.clear();
+        }
+
+        private void addToChunkGroup(GroupCount delta) {
+            if (chunkGroup == null) {
+                noGroup = noGroup.plus(delta);
+            } else {
+                byGroup.merge(chunkGroup, delta, GroupCount::plus);
+            }
+        }
+
         void add(BlockPos pos, BlockState state, boolean exposed) {
             if (state.getBlock() instanceof FossilBlock block) {
                 if (exposed) {
-                    exposedFossils++;
+                    chunkFossilAir++;
+                    chunkAirBySpecies.merge(block.species(), 1, Integer::sum);
                 }
+                addToChunkGroup(GroupCount.ONE_FOSSIL);
                 addFossil(pos, state, block);
             } else {
                 if (exposed) {
-                    exposedAmber++;
+                    chunkAmberAir++;
                 }
                 addAmber(pos, state);
             }
@@ -602,8 +761,8 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                 violation("Counted " + chunks + " chunks, not " + CHUNK_COUNT);
             }
             switch (scene) {
-                case DEFAULT -> {
-                    // Mixed biomes: only the per-block checks apply.
+                case DEFAULT, FOREST, TAIGA, SWAMP -> {
+                    // Mixed biomes, or a world for the report only: the per-block checks apply.
                 }
                 case DESERT -> {
                     if (fossils == 0) {
@@ -612,7 +771,7 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
                 }
                 case BADLANDS -> {
                     // GUESS: at least one Dilophosaurus in 100 badlands chunks. N6 puts about 2
-                    // fossil blocks per desert chunk; its layers hold about half the column.
+                    // fossil blocks per desert chunk; D542 gives it about a quarter of the tries.
                     if (dilophosaurus == 0) {
                         violation("No Dilophosaurus fossil in 100 badlands chunks");
                     }
@@ -629,9 +788,11 @@ public final class FossilWorldCountClientGameTest implements FabricClientGameTes
         }
 
         WorldCount result() {
-            return new WorldCount(scene.label, chunks, fossils, exposedFossils,
-                    Collections.unmodifiableMap(new LinkedHashMap<>(bySpecies)), amber,
-                    exposedAmber, List.copyOf(violations),
+            return new WorldCount(scene.label, chunks, fossils, fossilAir,
+                    Collections.unmodifiableMap(new LinkedHashMap<>(bySpecies)),
+                    Map.copyOf(airBySpecies),
+                    Collections.unmodifiableMap(new EnumMap<>(byGroup)), noGroup, amber,
+                    amberAir, List.copyOf(violations),
                     scene == Scene.DESERT ? densestVein() : null);
         }
 

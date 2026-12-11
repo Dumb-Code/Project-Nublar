@@ -8,6 +8,7 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -15,9 +16,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * F1.3 P7. One Fossil Processor at midnight, from one fixed camera: idle with power, at work, and
@@ -42,11 +45,13 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@code f13_p07_working_dim.png}: the same parts still shine, but a little weaker than in
  *       the bright picture.
  *   <li>{@code f13_p07_no_power.png}: the machine stopped its run for a lack of power. Nothing
- *       shines. The screen, the gauges and the tanks are nearly black and the whole machine is
- *       darker than in the other pictures. No smoke is left.
+ *       shines. The screen, the gauges and the tanks are nearly black. The housing is only a little
+ *       darker than in the other pictures (D540). No smoke is left.
  *   <li>{@code f13_p07_idle_unpowered.png}: the idle machine with an empty buffer. It looks the
- *       same as in {@code f13_p07_no_power.png}: a finished machine with no power is dark, also
- *       when it has no run to stop.
+ *       same as in {@code f13_p07_no_power.png}: the housing uses the unpowered look and the
+ *       screen, gauges and tanks stay off.
+ *   <li>{@code f14b_p04_processor_slot_glow.png}: the empty filter slot has a small amber halo and
+ *       the chip asks for a filter.
  * </ul>
  */
 public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
@@ -81,7 +86,23 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
                                 client -> client.gameRenderer.mainCamera().position());
                 showPowered(scene, camera);
                 showUnpowered(scene, camera);
+                showNextSlotGlow(scene);
             }
+        }
+    }
+
+    private static void showNextSlotGlow(ProcessorScene scene) {
+        scene.change(machine -> machine.setItem(SLOT_FILTER, ItemStack.EMPTY));
+        try (Restore _ = scene.reducedMotion()) {
+            scene.open(MASTER, Direction.NORTH);
+            scene.checkFrame(frame -> {
+                var filter = frame.menu().getSlot(SLOT_FILTER);
+                require(
+                        !filter.hasItem() && frame.chip().text().equals("Insert a filter"),
+                        "The Processor must be waiting for a filter");
+                frame.requireOnlyGlow("glow_slot_warn", filter.x, filter.y);
+            });
+            scene.captureAndCompare("f14b_p04_processor_slot_glow", new Region(281, 45, 110, 52));
         }
     }
 
@@ -159,9 +180,10 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
      * @param dark whether it stopped for a lack of power
      */
     private record Look(boolean powered, boolean active, boolean dark) {
-        static Look of(Minecraft client) {
-            ProcessorBlockEntity machine = ProcessorScene.machine(client.level, MASTER);
-            return new Look(machine.isPowered(), machine.isActive(), machine.isDark());
+        static @Nullable Look of(Minecraft client) {
+            return client.level.getBlockEntity(MASTER) instanceof ProcessorBlockEntity machine
+                    ? new Look(machine.isPowered(), machine.isActive(), machine.isDark())
+                    : null;
         }
     }
 }

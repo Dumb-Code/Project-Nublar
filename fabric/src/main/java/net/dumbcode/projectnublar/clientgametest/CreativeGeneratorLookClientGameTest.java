@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Baked Creative Generator cube with the legacy textures.
@@ -79,13 +80,21 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
     private static void placeDrawnCube(Scene scene) {
         scene.world.getConnection().waitForChunksRender();
         SectionMesh before =
-                scene.context.computeOnClient(client -> section(client).getSectionMesh());
+                scene.context.computeOnClient(client -> {
+                    var section = section(client);
+                    require(section != null, "No render section holds " + GENERATOR);
+                    return section.getSectionMesh();
+                });
         scene.place(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
         scene.world.getConnection().waitForClientboundPackets();
         try {
             scene.context.waitFor(
                     client -> {
-                        SectionMesh mesh = section(client).getSectionMesh();
+                        var section = section(client);
+                        if (section == null) {
+                            return false;
+                        }
+                        SectionMesh mesh = section.getSectionMesh();
                         return client.level
                                         .getBlockState(GENERATOR)
                                         .is(BlockInit.CREATIVE_GENERATOR.get())
@@ -105,11 +114,9 @@ public final class CreativeGeneratorLookClientGameTest implements FabricClientGa
         }
     }
 
-    private static SectionRenderDispatcher.RenderSection section(Minecraft client) {
+    private static @Nullable SectionRenderDispatcher.RenderSection section(Minecraft client) {
         var viewArea = client.levelRenderer.viewArea();
-        var section = viewArea == null ? null : viewArea.getRenderSectionAt(GENERATOR);
-        require(section != null, "No render section holds " + GENERATOR);
-        return section;
+        return viewArea == null ? null : viewArea.getRenderSectionAt(GENERATOR);
     }
 
     private static void requireCube(Minecraft client) {

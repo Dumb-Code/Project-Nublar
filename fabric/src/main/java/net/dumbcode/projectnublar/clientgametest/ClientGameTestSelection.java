@@ -41,6 +41,23 @@ final class ClientGameTestSelection {
         return false;
     }
 
+    /**
+     * Returns whether an opt-in test runs: only when the selection names it, so a run of every
+     * client GameTest (an unset or empty property) skips it.
+     *
+     * @throws IllegalArgumentException as {@link #shouldRun} does
+     */
+    static boolean shouldRunOptIn(Class<?> testClass) {
+        String selection = System.getProperty(PROPERTY, "");
+        String name = testClass.getSimpleName();
+        if (!selection.isEmpty() && selectedNames(selection).contains(name)) {
+            return true;
+        }
+        Constants.LOG.info("Skipping opt-in client GameTest {}: {} does not name it", name,
+                PROPERTY);
+        return false;
+    }
+
     /** Returns the non-blank names of {@code selection}, after a check that each is a test. */
     private static List<String> selectedNames(String selection) {
         Set<String> registered = registeredTestNames();

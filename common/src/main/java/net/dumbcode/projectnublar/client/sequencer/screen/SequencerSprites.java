@@ -38,6 +38,9 @@ final class SequencerSprites {
     /** The amber "!" of the chip: an input needed next or a fault. */
     static final Identifier CHIP_ALERT = sprite("chip_alert");
 
+    /** The red "!" of the chip: a fault that holds the run, no power or a full output (D533). */
+    static final Identifier CHIP_ALERT_FAULT = sprite("chip_alert_fault");
+
     /** The green tick of the chip: a finished run. */
     static final Identifier CHIP_TICK = sprite("chip_tick");
 

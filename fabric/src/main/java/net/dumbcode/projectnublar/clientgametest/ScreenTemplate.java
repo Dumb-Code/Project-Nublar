@@ -49,10 +49,6 @@ final class ScreenTemplate {
     /** The event message over the bottom edge of the slate panel. */
     static final ScreenPart MESSAGE = new ScreenPart("message", 2, 125, 172, 17);
 
-    static final ScreenPart NO_INPUT_TAB = new ScreenPart("warning", 176, 22, 52, 16);
-    static final ScreenPart NO_POWER_TAB = new ScreenPart("warning", 176, 22, 57, 16);
-    static final ScreenPart WRONG_FILTER_TAB = new ScreenPart("warning", 176, 22, 72, 16);
-
     /** The parts of every picture of the crafting table. */
     static final List<ScreenPart> CRAFTING =
             List.of(

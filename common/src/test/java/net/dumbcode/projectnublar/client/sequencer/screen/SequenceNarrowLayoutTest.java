@@ -54,11 +54,6 @@ class SequenceNarrowLayoutTest {
 
     private static final int VIEW_LABEL_ROOM = 4;
 
-    /** The smallest warning tab ("!…") in the game's font, and its height. */
-    private static final int WARNING_TAB_WIDTH = 20;
-
-    private static final int WARNING_TAB_HEIGHT = 20;
-
     /** The event message of the longest name of an animal and its variant. */
     private static final String LONGEST_MESSAGE = "+12.5% British Shorthair Cat DNA";
 
@@ -224,7 +219,7 @@ class SequenceNarrowLayoutTest {
         parts.forEach((name, box) -> assertTrue(frame.encompasses(box), name + " " + box));
     }
 
-    /** From the narrowest window to one with room for the bar and the tab beside the frame. */
+    /** From the narrowest window to one with room for the status bar beside the frame. */
     @Test
     void noTwoPartsCrossInAnyWindow() {
         for (int window = 320; window <= 420; window++) {
@@ -232,7 +227,6 @@ class SequenceNarrowLayoutTest {
             SequenceLayout layout = new SequenceLayout(narrow);
             int screenLeft = (window - SequencerFrameLayout.WIDE_WIDTH) / 2;
             int frameLeft = SequencerFrameLayout.frameLeft(screenLeft, window);
-            int frameRight = frameLeft + SequencerFrameLayout.frameWidth(window);
             Map<String, ScreenRectangle> parts = parts(layout);
             parts.putAll(labels(layout, frameLeft));
             parts.put(
@@ -242,16 +236,6 @@ class SequenceNarrowLayoutTest {
                             0,
                             StatusBarWidget.WIDTH,
                             SequencerFrameLayout.HEIGHT));
-            int tabLeft = MachineScreen.warningTabLeft(frameRight, window, WARNING_TAB_WIDTH);
-            if (tabLeft < frameRight) {
-                parts.put(
-                        "warning tab",
-                        new ScreenRectangle(
-                                tabLeft - frameLeft,
-                                SequencerFrameLayout.warningTabTop(narrow),
-                                WARNING_TAB_WIDTH,
-                                WARNING_TAB_HEIGHT));
-            }
 
             assertNoneCross("window " + window + " with the list", parts);
             if (narrow) {

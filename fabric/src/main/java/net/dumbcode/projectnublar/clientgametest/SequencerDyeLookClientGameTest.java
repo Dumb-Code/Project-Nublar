@@ -27,11 +27,16 @@ import org.jetbrains.annotations.Nullable;
  * <p>{@code f14_t9_undyed_idle_powered}: a powered idle Sequencer with no colour, drawn by the lit
  * idle block model; its dye faces must draw nothing, so it looks as {@code f14_t7_idle_powered}.
  * {@code f14_t9_red_idle_powered}: a player has used a red dye on it; the block tint colours the
- * black parts. {@code f14_t9_blue_idle_powered}: a blue dye over the red, which builds the chunk
- * section again. {@code f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the
- * unlit idle block model, the dye darker with the dark texture. {@code f14_t9_blue_working}: rigged
- * and working beside a Creative Generator, drawn by the renderer with its tint pass and its glow.
- * Each name ends in {@code _front} or {@code _corner}.
+ * blue paint (D539): the roof, the stripes and the trim take the dye, and the screens, the vents,
+ * the lights, the "PN" logo and the hazard stripes keep their colours. {@code
+ * f14_t9_blue_idle_powered}: a blue dye over the previous colour, which rebuilds the chunk. {@code
+ * f14_t9_blue_idle_unpowered}: no generator and an empty buffer, drawn by the unlit idle block
+ * model, the dye only a little darker, as the housing of the dark texture (D540). {@code
+ * f14_t9_blue_working}: rigged and working beside a Creative Generator, drawn by the renderer with
+ * its tint pass and its glow. Each name ends in {@code _front} or {@code _corner}. The other dyes
+ * use the same pair of pictures, named {@code f14_t9_<dye>_idle_powered_front} and {@code _corner}.
+ * The roof, stripes and trim take the named dye, and the screens, vents, lamps, logo and hazard
+ * stripes keep their colours in both views.
  *
  * <p>At each look the test also checks the client's dye cache, which the idle model's block tint
  * reads: it holds the colour of each dye at the master (the client's block entity writes it when
@@ -63,19 +68,22 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
             world.getServer()
                     .runOnServer(server ->
                             MachineChainClientGameTest.placeSequencer(server.overworld(), MASTER));
+            Fixture.waitForMachine(context, MASTER, BlockInit.SEQUENCER.block().get());
+            Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             waitForIdleLook(fixture, true, null);
             requireCachedColour(context, null);
             captureBothViews(fixture, "f14_t9_undyed_idle_powered");
 
-            dye(fixture, DyeColor.RED);
-            waitForIdleLook(fixture, true, DyeColor.RED);
-            requireCachedColour(context, DyeColor.RED);
-            captureBothViews(fixture, "f14_t9_red_idle_powered");
+            for (DyeColor colour : DyeColor.values()) {
+                dye(fixture, colour);
+                waitForIdleLook(fixture, true, colour);
+                requireCachedColour(context, colour);
+                captureBothViews(fixture, "f14_t9_" + colour.getName() + "_idle_powered");
+            }
 
             dye(fixture, DyeColor.BLUE);
             waitForIdleLook(fixture, true, DyeColor.BLUE);
             requireCachedColour(context, DyeColor.BLUE);
-            captureBothViews(fixture, "f14_t9_blue_idle_powered");
 
             world.getServer()
                     .runOnServer(server -> {
@@ -97,14 +105,14 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                         SequencerMachine.DEFINITION.rig().accept(sequencer);
                         sequencer.toggleSynth();
                     });
-            context.waitFor(client -> {
-                SequencerBlockEntity sequencer = sequencer(client.level);
-                return sequencer.isActive()
-                        && sequencer.isPowered()
-                        && !sequencer.isDark()
-                        && sequencer.dyeColor() == DyeColor.BLUE
-                        && sequencer.getBlockState().getValue(MachineBlock.ANIMATED);
-            });
+            Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
+            context.waitFor(client ->
+                    client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
+                            && sequencer.isActive()
+                            && sequencer.isPowered()
+                            && !sequencer.isDark()
+                            && sequencer.dyeColor() == DyeColor.BLUE
+                            && sequencer.getBlockState().getValue(MachineBlock.ANIMATED));
             requireCachedColour(context, DyeColor.BLUE);
             captureBothViews(fixture, "f14_t9_blue_working");
 
@@ -152,8 +160,8 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
 
     private static boolean showsIdleLook(
             BlockGetter level, boolean powered, @Nullable DyeColor colour) {
-        SequencerBlockEntity sequencer = sequencer(level);
-        return !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
+        return level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
+                && !sequencer.getBlockState().getValue(MachineBlock.ANIMATED)
                 && sequencer.getBlockState().getValue(MachineBlock.POWERED) == powered
                 && sequencer.isPowered() == powered
                 && !sequencer.isDark()
@@ -171,6 +179,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
         fixture.world.getConnection().waitForClientboundPackets();
         fixture.world.getConnection().waitForChunksRender();
         fixture.context.waitTicks(2);
+        fixture.context.runOnClient(client -> client.gui.toastManager().clear());
         ClientGameTestScreenshots.capture(fixture.context, screenshot);
     }
 

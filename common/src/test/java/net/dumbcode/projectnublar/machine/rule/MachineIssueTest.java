@@ -1,16 +1,25 @@
 package net.dumbcode.projectnublar.machine.rule;
 
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.NO_EGG;
+import static net.dumbcode.projectnublar.machine.rule.MachineIssue.NO_FILTER;
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.NO_INPUT;
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.NO_PLANT_MATTER;
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.NO_POWER;
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.OUTPUT_FULL;
 import static net.dumbcode.projectnublar.machine.rule.MachineIssue.SPECIES_MISSING;
-import static net.dumbcode.projectnublar.machine.rule.MachineIssue.WRONG_FILTER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue.IssueClass;
@@ -18,13 +27,15 @@ import org.junit.jupiter.api.Test;
 
 /** The issue mask bits, the fault order (D414) and the language keys of the issues. */
 class MachineIssueTest {
+    private static final String EN_US = "/assets/projectnublar/lang/en_us.json";
+
     /** The seven issues in bit order, 0 to 6; no {@code NO_BULB}. */
     private static final List<MachineIssue> IN_BIT_ORDER = List.of(NO_POWER, NO_INPUT,
-            OUTPUT_FULL, WRONG_FILTER, NO_PLANT_MATTER, NO_EGG, SPECIES_MISSING);
+            OUTPUT_FULL, NO_FILTER, NO_PLANT_MATTER, NO_EGG, SPECIES_MISSING);
 
     /** G8: power, then setup, then input, then output. */
     private static final List<MachineIssue> FAULT_ORDER = List.of(NO_POWER, SPECIES_MISSING,
-            WRONG_FILTER, NO_INPUT, NO_PLANT_MATTER, NO_EGG, OUTPUT_FULL);
+            NO_FILTER, NO_INPUT, NO_PLANT_MATTER, NO_EGG, OUTPUT_FULL);
 
     @Test
     void bitsAreZeroToSix() {
@@ -68,7 +79,7 @@ class MachineIssueTest {
 
     @Test
     void inOrderFollowsTheFaultOrder() {
-        int every = MachineIssue.maskOf(NO_POWER, NO_INPUT, OUTPUT_FULL, WRONG_FILTER,
+        int every = MachineIssue.maskOf(NO_POWER, NO_INPUT, OUTPUT_FULL, NO_FILTER,
                 NO_PLANT_MATTER, NO_EGG, SPECIES_MISSING);
         assertEquals(FAULT_ORDER, MachineIssue.inOrder(every));
         assertEquals(List.of(NO_INPUT, OUTPUT_FULL),
@@ -84,6 +95,30 @@ class MachineIssueTest {
                 assertTrue(FAULT_ORDER.get(i - 1).priority() < issue.priority(),
                         "a lower priority number wins: " + issue.name());
             }
+        }
+    }
+
+    /** The rename of D531 keeps the saved and synced masks: bit 3, a setup issue, third place. */
+    @Test
+    void noFilterKeepsBitThreeAndItsPlaceInTheFaultOrder() {
+        assertEquals(3, NO_FILTER.bit());
+        assertEquals(IssueClass.SETUP, NO_FILTER.issueClass());
+        assertEquals(2, NO_FILTER.priority());
+        assertEquals(NO_FILTER, MachineIssue.top(0b1000));
+    }
+
+    /** A missing filter reads "No filter" in the status panel and the hover box (D531). */
+    @Test
+    void aMissingFilterReadsNoFilter() throws IOException {
+        assertEquals("issue.projectnublar.no_filter", NO_FILTER.translationKey());
+        InputStream stream = MachineIssueTest.class.getResourceAsStream(EN_US);
+        assertNotNull(stream, EN_US + " is missing from the test classpath");
+
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            JsonObject language = JsonParser.parseReader(reader).getAsJsonObject();
+            assertTrue(language.has(NO_FILTER.translationKey()), "no line for a missing filter");
+            assertEquals("No filter", language.get(NO_FILTER.translationKey()).getAsString());
+            assertFalse(language.has("issue.projectnublar.wrong_filter"), "the old line is left");
         }
     }
 

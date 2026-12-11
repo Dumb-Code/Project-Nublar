@@ -6,14 +6,19 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.MachineKeys;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineRenderer;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -29,6 +34,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.lwjgl.glfw.GLFW;
@@ -41,6 +47,8 @@ import org.lwjgl.glfw.GLFW;
  * {@code f110_p07_unpowered}: at the same distance, a slashed power icon and “No power”.
  * {@code f110_p07_far}: from twelve blocks, the machine has no floating panel.
  * {@code f110_p07_disabled}: back at six blocks, the panel is hidden by the status-display key.
+ * {@code f14b_p09_extracting_dna}: above the working Processor, the panel reads "Extracting DNA"
+ * with a whole percent and a nearly empty progress bar at the start of extraction.
  */
 public final class MachineStatusDisplayClientGameTest implements FabricClientGameTest {
     @Override
@@ -73,6 +81,9 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
                 KeyMapping.resetMapping();
             });
             exercisePanel(fixture);
+            // F8 saves to disk, and the file watcher reloads that value asynchronously.
+            checkProcessorPanel(context, fixture.world);
+            checkToggleOff(fixture);
         } finally {
             context.runOnClient(client -> {
                 key.setKey(oldKey);
@@ -84,6 +95,47 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         }
     }
 
+    private static void checkProcessorPanel(ClientGameTestContext context,
+                                            TestSingleplayerContext world) {
+        ProcessorScene scene = new ProcessorScene(context, world);
+        var master = ProcessorScene.MASTER.east(12);
+        scene.place(master);
+        scene.power(master);
+        scene.scene.view(17.5, -60, -4.6, 16.0, -57.7, 1.0);
+        world.getServer().runOnServer(server -> {
+            var machine = ProcessorScene.machine(server.overworld(), master);
+            machine.setItem(ProcessorBlockEntity.SLOT_FILTER,
+                    new ItemStack(ItemInit.IRON_FILTER.get()));
+            machine.setItem(ProcessorBlockEntity.SLOT_TEST_TUBE,
+                    new ItemStack(ItemInit.TEST_TUBE_ITEM.get()));
+            machine.setItem(ProcessorBlockEntity.SLOT_INPUT,
+                    ProcessorScene.fossil(EntityInit.TYRANNOSAURUS_REX.getId(), Quality.COMMON));
+            machine.getFluidTank().fill(0, Fluids.WATER, 1000, false);
+        });
+        context.waitFor(client ->
+                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                        && machine.isActive()
+                        && machine.progressFraction(0, client.level.getGameTime(), 0F) >= 0.01F,
+                160);
+        context.runOnClient(client -> {
+            require(NublarConfig.statusDisplayEnabled(),
+                    "The status display must be enabled for the Processor check");
+            ProcessorScene.requireInView(client, master);
+            var machine = ProcessorScene.machine(client.level, master);
+            var dispatcher = client.getBlockEntityRenderDispatcher();
+            var state = dispatcher.tryExtractRenderState(machine, 0F, null, true);
+            require(state != null, "The working Processor did not extract a render state");
+            PanelDraw draws = new PanelDraw();
+            var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+            dispatcher.submit(state, new PoseStack(), draws, camera);
+            require(draws.has(MachineSprites.STATUS_PANEL_TEXTURE)
+                            && draws.lines.stream().anyMatch(
+                                    line -> line.matches("Extracting DNA [1-9][0-9]? %")),
+                    "The Processor's status panel reads " + draws.lines);
+        });
+        scene.capture("f14b_p09_extracting_dna");
+    }
+
     private static void exercisePanel(Fixture fixture) {
         view(fixture, 6);
         fixture.change(machine -> {
@@ -91,7 +143,10 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
             machine.getEnergyStorage().setEnergy(TestMachine.ENERGY_CAPACITY_FE);
         });
         fixture.context.waitFor(client -> {
-            var machine = Fixture.machine(client.level, Fixture.MASTER);
+            if (!(client.level.getBlockEntity(Fixture.MASTER)
+                    instanceof TestMachineBlockEntity machine)) {
+                return false;
+            }
             float progress = machine.progressFraction(0, client.level.getGameTime(), 0F);
             return machine.isPowered() && progress > 0.05F && progress < 0.9F;
         });
@@ -99,13 +154,18 @@ public final class MachineStatusDisplayClientGameTest implements FabricClientGam
         fixture.capture("f110_p07_powered");
 
         fixture.change(machine -> machine.getEnergyStorage().setEnergy(0));
-        fixture.context.waitFor(client -> Fixture.machine(client.level, Fixture.MASTER).isDark());
+        fixture.context.waitFor(client ->
+                client.level.getBlockEntity(Fixture.MASTER) instanceof TestMachineBlockEntity machine
+                        && machine.isDark());
         awaitPanel(fixture, false);
         fixture.capture("f110_p07_unpowered");
 
         view(fixture, 12);
         fixture.context.runOnClient(MachineStatusDisplayClientGameTest::checkHidden);
         fixture.capture("f110_p07_far");
+    }
+
+    private static void checkToggleOff(Fixture fixture) {
         view(fixture, 6);
         awaitPanel(fixture, false);
         fixture.context.getInput().pressKey(GLFW.GLFW_KEY_F8);

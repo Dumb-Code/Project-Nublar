@@ -51,8 +51,9 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The nineteen species tests also each have an environment of their own: three replace the static
- * species records that every dinosaur reads, and the other sixteen check the loaded ones. Two power
+ * The twenty-one species tests also each have an environment of their own: three replace the
+ * static species records that every dinosaur reads, one replaces the static fossil table, and the
+ * other seventeen check the loaded ones. Two power
  * network tests have one too, because they count the rebuild passes of the level's one manager,
  * and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch that every
  * network reads.
@@ -100,8 +101,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("eachbyproductindexproducesitsitem"),
                     environment("takinganitemoutstartstherunagain"),
                     environment("thetubekeepsthefossilsbiomegroupandsource"),
-                    environment("apristineboneonanewironfiltergives34point5percent"),
-                    environment("apristineskullgives51point75percent"),
+                    environment("apristineboneonanewironfiltergives35percent"),
+                    environment("apristineskullgives52percent"),
+                    environment("tworunsofonefossilkindgivewholepercentsthatstack"),
+                    environment("twopristineneckbonesonanewironfilterstack"),
                     environment("thefiltertakesitsdurabilityfromtheconfig"),
                     environment("afilteroveritsconfigdurabilitybreaksafteronerun"),
                     environment("thelastrunofafilterbreaksit"),
@@ -210,11 +213,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             fossilTest("fossiloreamountmatchesthetarget", 20),
             fossilTest("nofossiloreinanunlistedbiome", 20),
             fossilTest("aveinholdsonespecies", 20),
+            fossilTest("aveintakesthegroupofitsownheight", 20),
+            fossilTest("aveinthatseeksairtouchesairandkeepsitssize", 20),
+            fossilTest("aveinseeksaironlyinitsownbiomegroup", 20),
             fossilTest("apiecewithoutablockstaysstone", 20),
             fossilTest("veinblocksstaynearthebasequality", 20),
             fossilTest("askeletonclusterholdsoneanimal", 20),
             fossilTest("aveinwritesonlyhoststone", 20),
-            fossilTest("acellwithnovalidspeciesplacesnothing", 20),
+            fossilTest("aveinstaysinsideitsspeciesdepthband", 20),
             fossilTest("amberorestoresdepthbandandbiomegroup", 20),
             fossilTest("thepouchrefusesotheritems", 20),
             fossilTest("fossilsoftwobiomegroupsstayapart", 20),
@@ -259,34 +265,35 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thebasehookbeforethecellcheckchangesnothing", 40),
             // The Sequencer's looks (F1.4 Task 7).
             machineTest("apoweredsequencerisnotdarkandanunpoweredoneis", 80),
-            // The Sequencer's sequencing run (F1.4 Task 4): an SSD run is 100 ticks, a Hard Drive
-            // run 200.
-            machineTest("atubeaddsitspercentandtheemptytubecomesback", 160),
-            machineTest("asyringeaddsitspercentandtheemptysyringecomesback", 160),
-            machineTest("asecondtubeaddsandneverresets", 280),
-            machineTest("twoparrotcoloursgivetwoentries", 280),
-            machineTest("adesertfossiltubechangesthebiomeshare", 160),
-            machineTest("anambertubeaddstoitsspeciesandtheentrynamesit", 160),
-            machineTest("aharddrivetakestensecondsandanssdfive", 260),
+            // The Sequencer's sequencing run (F1.4 Task 4): an SSD run is 200 ticks, a Hard Drive
+            // run 400 (D544).
+            machineTest("atubeaddsitspercentandtheemptytubecomesback", 320),
+            machineTest("asyringeaddsitspercentandtheemptysyringecomesback", 320),
+            machineTest("asecondtubeaddsandneverresets", 560),
+            machineTest("twoparrotcoloursgivetwoentries", 560),
+            machineTest("adesertfossiltubechangesthebiomeshare", 320),
+            machineTest("anambertubeaddstoitsspeciesandtheentrynamesit", 320),
+            machineTest("aharddrivetakestwentysecondsandanssdten", 520),
             machineTest("themeterfallsonlywhileasampleruns", 40),
             machineTest("thedevssddrawslikeanssdandtakestenticks", 40),
-            machineTest("withnopowerthesamplepausesandkeepsitsprogress", 240),
-            machineTest("afullleftoverslotholdstherunatitsend", 160),
-            machineTest("anotheritemintheleftoverslotholdstherun", 160),
-            machineTest("ahopperthattakestheleftoverletstherunend", 200),
-            machineTest("ahopperthatrefillstheleftoverslotneverlosesanitem", 260),
-            machineTest("therunsurvivesasaveandload", 180),
-            machineTest("aswappeddrivestartstherunagain", 280),
+            machineTest("withnopowerthesamplepausesandkeepsitsprogress", 480),
+            machineTest("afullleftoverslotholdstherunatitsend", 320),
+            machineTest("anotheritemintheleftoverslotholdstherun", 320),
+            machineTest("ahopperthattakestheleftoverletstherunend", 400),
+            machineTest("ahopperthatrefillstheleftoverslotneverlosesanitem", 520),
+            machineTest("therunsurvivesasaveandload", 360),
+            machineTest("aswappeddrivestartstherunagain", 560),
             machineTest("nodriveornosampleraisesnoinput", 40),
             machineTest("thedriveslotholdsonedrive", 80),
             machineTest("onlyatubeorsyringewithdnaisasample", 20),
             // The final fixes of F1.4; each loader's entry point registers the first one.
             machineTest("apipethatonlytestschangesnothing", 40),
-            machineTest("aswapinthelastticknevergetstheotherdna", 260),
+            machineTest("aswapinthelastticknevergetstheotherdna", 520),
             new TestEntry("adrivetimeofonehourreachestheclient", HerdGameTests.ARENA, 40,
                     environment("adrivetimeofonehourreachestheclient"), true),
             machineTest("asamplewhoseentryisfullsaysso", 40),
-            machineTest("therunthatfillsanentrysayssoforthenexttube", 160),
+            machineTest("therunthatfillsanentrysayssoforthenexttube", 320),
+            machineTest("anetheritetankholdsmorethanadiamondone", 20),
             new TestEntry("withturbothescreenshowsbothrunsuptotheirend", HerdGameTests.ARENA, 40,
                     environment("withturbothescreenshowsbothrunsuptotheirend"), true),
             // The "screen open" flag on the test machine and the Sequencer's door (F1.4 Task 5).
@@ -309,8 +316,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("alockedsequencertakesnodye", 20),
             machineTest("anadventureplayertakesnodye", 20),
             // The Sequencer's sound events (F1.4 Task 10).
-            machineTest("eachsequencerstateplaysitsownevent", 240),
-            machineTest("aheldrunplaysthefinishedsoundonlywhenitends", 160),
+            machineTest("eachsequencerstateplaysitsownevent", 480),
+            machineTest("aheldrunplaysthefinishedsoundonlywhenitends", 320),
             machineTest("thedoorplaysitsownopenandcloseevents", 20),
             // An environment of its own (F1.10): its first stage turns the static turbo on.
             new TestEntry("machinechainsmoke", HerdGameTests.ARENA, 600,
@@ -333,11 +340,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("thetubekeepsthefossilsbiomegroupandsource", HerdGameTests.ARENA, 40,
                     environment("thetubekeepsthefossilsbiomegroupandsource"), true),
             machineTest("thetubeslottakesonlyaplaintesttube", 20),
-            new TestEntry("apristineboneonanewironfiltergives34point5percent",
+            new TestEntry("apristineboneonanewironfiltergives35percent",
                     HerdGameTests.ARENA, 40,
-                    environment("apristineboneonanewironfiltergives34point5percent"), true),
-            new TestEntry("apristineskullgives51point75percent", HerdGameTests.ARENA, 40,
-                    environment("apristineskullgives51point75percent"), true),
+                    environment("apristineboneonanewironfiltergives35percent"), true),
+            new TestEntry("apristineskullgives52percent", HerdGameTests.ARENA, 40,
+                    environment("apristineskullgives52percent"), true),
+            new TestEntry("tworunsofonefossilkindgivewholepercentsthatstack",
+                    HerdGameTests.ARENA, 100,
+                    environment("tworunsofonefossilkindgivewholepercentsthatstack"), true),
+            new TestEntry("twopristineneckbonesonanewironfilterstack",
+                    HerdGameTests.ARENA, 100,
+                    environment("twopristineneckbonesonanewironfilterstack"), true),
             new TestEntry("thefiltertakesitsdurabilityfromtheconfig", HerdGameTests.ARENA, 40,
                     environment("thefiltertakesitsdurabilityfromtheconfig"), true),
             new TestEntry("afilteroveritsconfigdurabilitybreaksafteronerun",
@@ -402,6 +415,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("dinosauraliveatdawngetseveryneedtick"),
             speciesTest("severaldueneedtimesgiveonetickeach"),
             speciesTest("deaddinosaurgetsnodueneedtick"),
+            speciesTest("foodsourcetagsholdtheiranimals"),
             speciesTest("thirstydinosaurstaysthirstyaftersaveandload"),
             machineTest("partsplaceonlyinorder", 20),
             machineTest("breakinganypartdropsslotsonceandparts", 20),
@@ -477,6 +491,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thelastpartclearsthehint", 20),
             new TestEntry("farpoststayspoweredwhenthebottomrowiscut", HerdGameTests.ARENA, 100,
                     GameTestEnvironments.DEFAULT_KEY, true),
+            machineTest("onlythepoweredtopofapostgiveslight", 20),
+            machineTest("apoweredpostlightstheairbesideitstop", 60),
             // Power networks (F1.11), registered by PowerTestInit. The two that count the
             // manager's rebuild passes have an environment of their own each.
             machineTest("aplacedconduitjoinsthenetworknexttoit", 20),
@@ -487,6 +503,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("sixtyidleconduitsrunnotick", HerdGameTests.ARENA, 140,
                     environment("sixtyidleconduitsrunnotick"), true),
             machineTest("amachineorageneratornexttoaconduitisonitsnetwork", 20),
+            machineTest("aconduitarmrunsintoabasicgeneratoronly", 20),
             machineTest("abrokenmemberleavesitsnetwork", 100),
             machineTest("anetworkneverloadsachunk", 300),
             // The 5-second rule (F1.11), registered by GameTestInit.
@@ -517,7 +534,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("anidlegeneratorsendsnoblockupdate", 130),
             machineTest("ageneratorgivesnocomparatorsignal", 40),
             machineTest("abrokengeneratordropsitsfuel", 20),
-            machineTest("anoffgeneratorburnsnothing", 140),
+            machineTest("anoffgeneratorburnsnothing", 1200),
             machineTest("sneakuseswitchesthegeneratorandplainuseopensthescreen", 20),
             machineTest("theswitchsurvivessaveandload", 20),
             machineTest("asavewithoutthekeyloadsswitchedon", 20),
@@ -562,9 +579,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
             machineTest("memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
             machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
-            machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 100),
+            machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 1200),
             machineTest("aloadedchunkjoinsitsnetworkinonebatch", 1200),
-            machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 360),
+            machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 1200),
             machineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
             machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
             machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
@@ -576,7 +593,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverkeychangesonceasecondatmost", 80),
             machineTest("aconsumerleftonnonetworkgoesunpowered", 100),
             machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
-            machineTest("anetworkwithanawaygeneratordoesnottrip", 240),
+            machineTest("anetworkwithanawaygeneratordoesnottrip", 1200),
             // Generator screen (F1.11 Task 10), registered by PowerTestInit.
             machineTest("thegeneratortitleisitsblockname", 20),
             machineTest("thegeneratormenusyncsburnandenergy", 40),

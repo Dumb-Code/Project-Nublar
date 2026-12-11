@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.api.fence.Connection;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -21,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -36,12 +38,16 @@ import org.jetbrains.annotations.Nullable;
  * across the middle.</li>
  * <li>{@code m0_fence_powered.png} shows the same six strands and a block placed beside the
  * right post. The Creative Generator shows the 1.12.2 generator cube: screens and keypad
- * on the face to the camera, LED grille on the left face. The code checks prove power. The
- * posts look the same in both states.</li>
+ * on the face to the camera, LED grille on the left face. The code checks prove power. The top
+ * block of each powered post gives light 10, so the posts and the ground near them can look
+ * lighter than in the unpowered picture. The lamp parts do not glow (F3.1).</li>
  * <li>{@code m0_fence_wire_broken.png} shows a one-cell gap through both strands of the bottom
  * row at the horizontal centre of the run. The upper two rows remain continuous.</li>
  * <li>{@code m0_fence_wire_repaired.png} shows both bottom strands filling that same gap and all
  * six strands continuous between the posts.</li>
+ * <li>{@code f14b_p06_fence_night_powered.png} shows light around the tops of the powered posts
+ * at midnight. {@code f14b_p06_fence_night_unpowered.png} shows the same fence without that
+ * light after the generator is switched off and its buffer is emptied.</li>
  * </ul>
  *
  * <p>M0 repairs the run by linking the posts again with a fresh spool. Single-strand cutting
@@ -56,6 +62,9 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
     private static final double CUT_STRAND_HEIGHT = 0.25D;
     private static final double STRAND_HEIGHT_TOLERANCE = 1E-6D;
     private static final int POST_HEIGHT = 3;
+    private static final int LOW_POST_LIGHT = 10;
+    private static final int MIDNIGHT_CLOCK_TICKS = 18_000;
+    private static final int FULL_NIGHT_SKY_DARKEN = 11;
     private static final int STRANDS_PER_LAYER = 2;
     private static final int AIM_SETTLE_TICKS = 2;
     private static final int POWER_SETTLE_TICKS = 20;
@@ -83,6 +92,7 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             capture(context, world, Frame.UNPOWERED);
 
             world.getServer().runCommand("setblock -1 -60 0 projectnublar:creative_generator");
+            Fixture.waitForMachine(context, SOURCE_POST.west(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitTicks(POWER_SETTLE_TICKS);
             checkIntact(world, Power.POWERED);
             capture(context, world, Frame.POWERED);
@@ -95,7 +105,50 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             context.waitTicks(POWER_SETTLE_TICKS);
             checkIntact(world, Power.POWERED);
             capture(context, world, Frame.REPAIRED);
+            captureNightLighting(context, world);
         }
+    }
+
+    private static void captureNightLighting(ClientGameTestContext context,
+                                             TestSingleplayerContext world) {
+        var server = world.getServer();
+        server.runCommand("gamerule minecraft:advance_time false");
+        server.runCommand("time set " + MIDNIGHT_CLOCK_TICKS);
+        captureNight(context, world, Power.POWERED, "f14b_p06_fence_night_powered");
+        server.runOnServer(game -> {
+            var generator = GeneratorLookClientGameTest.generator(
+                    game.overworld(), SOURCE_POST.west());
+            generator.setSwitchedOn(false);
+            generator.getEnergyStorage().setEnergy(0);
+        });
+        captureNight(context, world, Power.UNPOWERED, "f14b_p06_fence_night_unpowered");
+    }
+
+    private static void captureNight(ClientGameTestContext context, TestSingleplayerContext world,
+                                     Power power, String screenshot) {
+        BlockPos top = OTHER_POST.above(POST_HEIGHT - 1);
+        int emission = power == Power.POWERED ? LOW_POST_LIGHT : 0;
+        world.getServer().waitFor(server -> {
+            var level = server.overworld();
+            var state = level.getBlockState(top);
+            return state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
+                    && state.getValue(ElectricFencePostBlock.POWERED_PROPERTY)
+                            == (power == Power.POWERED)
+                    && state.getLightEmission() == emission
+                    && level.getBrightness(LightLayer.BLOCK, top.north())
+                            == Math.max(0, emission - 1);
+        }, 120);
+        context.waitFor(client -> client.level.getOverworldClockTime() == MIDNIGHT_CLOCK_TICKS
+                && client.level.getSkyDarken() >= FULL_NIGHT_SKY_DARKEN
+                && client.level.getBrightness(LightLayer.BLOCK, top.north())
+                        == Math.max(0, emission - 1), 120);
+        world.getConnection().waitForChunksRender();
+        context.runOnClient(client -> {
+            checkPost(client.level, top, power);
+            GeneratorLookClientGameTest.requireInView(client, top);
+        });
+        ClientGameTestScreenshots.captureAndCompare(
+                context, screenshot, new Region(260, 293, 61, 45), List.of());
     }
 
     private static void stringFence(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -104,6 +157,11 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
         world.getServer().runCommand("time set 13000");
         world.getServer().runCommand("setblock 0 -60 0 " + LOW_SECURITY_POST);
         world.getServer().runCommand("setblock 6 -60 0 " + LOW_SECURITY_POST);
+        var post = BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get();
+        for (int layer = 0; layer < POST_HEIGHT; layer++) {
+            Fixture.waitForMachine(context, SOURCE_POST.above(layer), post);
+            Fixture.waitForMachine(context, OTHER_POST.above(layer), post);
+        }
         linkPosts(context, world);
     }
 

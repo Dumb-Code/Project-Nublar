@@ -93,6 +93,9 @@ public final class PowerTestInit {
                 "amachineorageneratornexttoaconduitisonitsnetwork",
                 () -> PowerNetworkGameTests::aMachineOrAGeneratorNextToAConduitIsOnItsNetwork);
         TEST_FUNCTIONS.register(
+                "aconduitarmrunsintoabasicgeneratoronly",
+                () -> PowerNetworkGameTests::aConduitArmRunsIntoABasicGeneratorOnly);
+        TEST_FUNCTIONS.register(
                 "abrokenmemberleavesitsnetwork",
                 () -> PowerNetworkGameTests::aBrokenMemberLeavesItsNetwork);
         TEST_FUNCTIONS.register(

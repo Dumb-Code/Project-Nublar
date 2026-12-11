@@ -22,8 +22,11 @@ import org.junit.jupiter.api.Test;
 class SequencerDyeTintTest {
     private static final BlockPos MASTER = new BlockPos(4, -60, 0);
 
-    /** The shade of the housing in the dark texture: {@code BODY} of {@code sequencer_looks.py}. */
-    private static final float HOUSING_SHADE = 0.78F;
+    /**
+     * The shade of the housing in the dark texture (D540): 30 % of the full step of {@code BODY}
+     * 0.78 of {@code sequencer_looks.py}, so 1 - 0.3 * 0.22.
+     */
+    private static final float HOUSING_SHADE = 0.934F;
 
     private static final boolean LIT = false;
     private static final boolean UNLIT = true;

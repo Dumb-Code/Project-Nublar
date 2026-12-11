@@ -103,6 +103,7 @@ class NublarConfigTest {
     @Test
     void fossilKeysHoldTheirDefaults() {
         assertFossilDouble("over_max_chance", 0.05, 1.0);
+        assertFossilDouble("exposed_vein_chance", 0.55, 1.0);
         assertFossilDouble("quality_spread.same", 0.70, 1.0);
         assertFossilDouble("quality_spread.up", 0.15, 1.0);
         assertFossilDouble("quality_spread.down", 0.15, 1.0);
@@ -113,10 +114,10 @@ class NublarConfigTest {
         assertFossilDouble("periods.cretaceous.rarity", 2.95, 100.0);
         assertFossilDouble("periods.jurassic.rarity", 2.8, 100.0);
         assertFossilDouble("periods.carboniferous.rarity", 0.5, 100.0);
-        assertFossilDouble("ore_rarity.single_ore", 1.35, 64.0);
-        assertFossilDouble("ore_rarity.small_cluster", 0.67, 64.0);
-        assertFossilDouble("ore_rarity.skeleton_cluster", 0.335, 64.0);
-        assertFossilDouble("ore_rarity.amber", 0.25, 64.0);
+        assertFossilDouble("ore_rarity.single_ore", 1.593, 64.0);
+        assertFossilDouble("ore_rarity.small_cluster", 0.791, 64.0);
+        assertFossilDouble("ore_rarity.skeleton_cluster", 0.395, 64.0);
+        assertFossilDouble("ore_rarity.amber", 0.2625, 64.0);
 
         for (var entry : Map.of("single_ore", 1, "small_cluster", 4,
                 "skeleton_cluster", 15, "amber", 3).entrySet()) {
@@ -216,9 +217,9 @@ class NublarConfigTest {
             assertEquals(2.95, NublarConfig.periodRarity("cretaceous"), TOLERANCE);
             assertEquals(0.0, NublarConfig.periodRarity("jurassic"), TOLERANCE);
             assertEquals(0.5, NublarConfig.periodRarity("carboniferous"), TOLERANCE);
-            assertEquals(1.35, NublarConfig.oreRarity("single_ore"), TOLERANCE);
-            assertEquals(0.67, NublarConfig.oreRarity("small_cluster"), TOLERANCE);
-            assertEquals(0.335, NublarConfig.oreRarity("skeleton_cluster"), TOLERANCE);
+            assertEquals(1.593, NublarConfig.oreRarity("single_ore"), TOLERANCE);
+            assertEquals(0.791, NublarConfig.oreRarity("small_cluster"), TOLERANCE);
+            assertEquals(0.395, NublarConfig.oreRarity("skeleton_cluster"), TOLERANCE);
             assertEquals(0.0, NublarConfig.oreRarity("amber"), TOLERANCE);
             assertEquals(1, NublarConfig.veinSize("single_ore"));
             assertEquals(4, NublarConfig.veinSize("small_cluster"));
@@ -256,7 +257,7 @@ class NublarConfigTest {
     @Test
     void processorKeysHaveTheirServerDefaultsAndRanges() {
         var rounding = valueSpec(NublarConfig.SERVER_SPEC, "processor.rounding");
-        assertEquals(DnaRounding.NONE, rounding.getDefault());
+        assertEquals(DnaRounding.WHOLE, rounding.getDefault());
         for (String mode : List.of("NONE", "HALF", "WHOLE")) {
             assertTrue(rounding.test(mode), mode);
         }
@@ -304,7 +305,7 @@ class NublarConfigTest {
             assertEquals(boosts[tier - 1], NublarConfig.processorFilterBoost(tier), TOLERANCE);
             assertEquals(runs[tier - 1], NublarConfig.processorFilterDurability(tier));
         }
-        assertEquals(DnaRounding.NONE, NublarConfig.processorRounding());
+        assertEquals(DnaRounding.WHOLE, NublarConfig.processorRounding());
         assertEquals(250, NublarConfig.processorWaterPerRunMb());
     }
 
@@ -550,9 +551,9 @@ class NublarConfigTest {
 
     @Test
     void theSequencerKeysHaveTheirDefaultsAndRanges() {
-        assertEquals(10, commonDefault("sequencer.drive_seconds.hard_drive"));
+        assertEquals(20, commonDefault("sequencer.drive_seconds.hard_drive"));
         assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.hard_drive", 1, 3600);
-        assertEquals(5, commonDefault("sequencer.drive_seconds.ssd"));
+        assertEquals(10, commonDefault("sequencer.drive_seconds.ssd"));
         assertRange(NublarConfig.COMMON_SPEC, "sequencer.drive_seconds.ssd", 1, 3600);
         assertEquals(20, commonDefault("power.machine_draw.sequencer.sequence"));
         assertRange(NublarConfig.COMMON_SPEC, "power.machine_draw.sequencer.sequence", 0, 10_000);

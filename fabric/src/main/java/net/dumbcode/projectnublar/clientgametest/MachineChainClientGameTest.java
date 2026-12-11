@@ -24,6 +24,7 @@ import net.dumbcode.projectnublar.client.screen.IncubatorScreen;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -100,7 +101,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  *
  * <p>The Processor preview shows the diamond chip. Turbo finishes the
  * fossils, then switches off. The dev chip handles synthesis and printing. The ordinary SSD
- * sequences each vial in 100 ticks. The development bulb advances incubation every two ticks.
+ * sequences each vial in 200 ticks. The development bulb advances incubation every two ticks.
  */
 public final class MachineChainClientGameTest implements FabricClientGameTest {
     private static final Region STANDARD_PANEL = new Region(252, 20, 346, 436);
@@ -172,6 +173,10 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill 35 -61 -1 37 -61 1 white_concrete");
             Machines machines = world.getServer().computeOnServer(
                     server -> buildLab(server.overworld()));
+            Fixture.waitForMachine(context, PROCESSOR, BlockInit.PROCESSOR_MACHINE.block().get());
+            Fixture.waitForMachine(context, SEQUENCER, BlockInit.SEQUENCER.block().get());
+            Fixture.waitForMachine(context, PRINTER, BlockInit.EGG_PRINTER.get());
+            Fixture.waitForMachine(context, INCUBATOR, BlockInit.INCUBATOR.get());
 
             DNAData fossil = pristineFossil();
             processFossils(context, world, machines.processor(), fossil);
@@ -395,7 +400,7 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
             world.getServer().runOnServer(server -> transferVial(machines));
             int expected = ++sequencedVials;
             world.getServer().waitFor(server -> sequencer.getItem(
-                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 110);
+                    SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT).getCount() >= expected, 210);
             world.getServer().runOnServer(
                     server -> checkSequencedVials(sequencer, expected, storageName));
         } while (!world.getServer().computeOnServer(server -> hasFullGenome(

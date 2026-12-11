@@ -5,6 +5,8 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -93,8 +95,9 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
                     "Rig did not fill the input and supply power");
         });
         fixture.world.getServer().waitFor(server ->
-                Fixture.machine(server.overworld(), Fixture.MASTER)
-                        .getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
+                server.overworld().getBlockEntity(Fixture.MASTER)
+                                instanceof TestMachineBlockEntity machine
+                        && machine.getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE), 40);
         fixture.world.getServer().runOnServer(server -> {
             var machine = Fixture.machine(server.overworld(), Fixture.MASTER);
             require(server.overworld().getGameTime() - beforeRig <= 40
@@ -105,7 +108,10 @@ public final class MachineTesterToolsClientGameTest implements FabricClientGameT
             machine.getEnergyStorage().setEnergy(0);
         });
         fixture.context.waitFor(client -> {
-            ItemStack output = Fixture.screen(client).getMenu().getSlot(TestMachine.SLOT_OUTPUT)
+            if (!(client.gui.screen() instanceof TestMachineScreen screen)) {
+                return false;
+            }
+            ItemStack output = screen.getMenu().getSlot(TestMachine.SLOT_OUTPUT)
                     .getItem();
             return output.is(Items.STONE) && output.getCount() == 1;
         });

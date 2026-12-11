@@ -9,18 +9,33 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.imageio.ImageIO;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
 final class ProcessorItemFilesTest {
     private static final String PROCESSOR = "projectnublar:block/processor";
     private static final int BLOCK_PIXELS = 16;
+    private static final String TANKS_SPRITE = "projectnublar:item/processor_tanks";
+    private static final String TANKS_ICON_MODEL = "projectnublar:item/processor_tanks_gui";
+    // The colours of the lead's pick A (D550), all taken from the Processor's block texture.
+    private static final int TANKS_SPRITE_COLOURS = 9;
+    // SHA-256 of the ARGB pixels, row by row, of pick A as
+    // tools/concept-render/f14b_part_sprites.py makes it.
+    private static final String TANKS_SPRITE_PIXELS =
+            "29f544b39fb29c9b3cafd030fbf87a3261993e7db057be654c0b9177e5611643";
     private static final Map<String, Integer> CUBES =
             Map.of(
                     "base",
@@ -40,6 +55,9 @@ final class ProcessorItemFilesTest {
     void eachItemHasItsModel() throws IOException {
         for (String part : CUBES.keySet()) {
             JsonObject item = read("items/processor_" + part).getAsJsonObject("model");
+            if (part.equals("tanks")) {
+                item = item.getAsJsonObject("fallback");
+            }
             assertEquals("minecraft:model", item.get("type").getAsString(), part);
             assertEquals("projectnublar:item/processor_" + part, item.get("model").getAsString());
             JsonObject model = model(part);
@@ -48,6 +66,64 @@ final class ProcessorItemFilesTest {
             assertEquals(parent, model.get("parent").getAsString(), part);
             assertFalse(model.get("ambientocclusion").getAsBoolean());
         }
+    }
+
+    @Test
+    void theTanksShowTheirSpriteOnlyInTheInventory() throws IOException {
+        JsonObject item = read("items/processor_tanks").getAsJsonObject("model");
+        assertEquals("minecraft:select", item.get("type").getAsString());
+        assertEquals("minecraft:display_context", item.get("property").getAsString());
+        JsonArray cases = item.getAsJsonArray("cases");
+        assertEquals(1, cases.size());
+        JsonObject gui = cases.get(0).getAsJsonObject();
+        assertEquals("gui", gui.get("when").getAsString());
+        assertEquals(TANKS_ICON_MODEL, gui.getAsJsonObject("model").get("model").getAsString());
+        assertEquals(
+                "projectnublar:item/processor_tanks",
+                item.getAsJsonObject("fallback").get("model").getAsString());
+
+        JsonObject icon = read("models/item/processor_tanks_gui");
+        assertEquals("minecraft:item/generated", icon.get("parent").getAsString());
+        assertEquals(TANKS_SPRITE, icon.getAsJsonObject("textures").get("layer0").getAsString());
+    }
+
+    @Test
+    void theTanksSpriteIsThePickedSprite() throws IOException, NoSuchAlgorithmException {
+        BufferedImage sprite = image("textures/item/processor_tanks.png");
+        assertEquals(BLOCK_PIXELS, sprite.getWidth());
+        assertEquals(BLOCK_PIXELS, sprite.getHeight());
+
+        Set<Integer> textureColours = opaqueColours(image("textures/block/processor.png"));
+        Set<Integer> spriteColours = opaqueColours(sprite);
+        assertEquals(TANKS_SPRITE_COLOURS, spriteColours.size());
+        assertTrue(textureColours.containsAll(spriteColours), "a colour not in processor.png");
+
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        for (int y = 0; y < sprite.getHeight(); y++) {
+            for (int x = 0; x < sprite.getWidth(); x++) {
+                int argb = sprite.getRGB(x, y);
+                int alpha = argb >>> 24;
+                assertTrue(alpha == 0 || alpha == 0xFF, "soft alpha at " + x + ", " + y);
+                digest.update(
+                        new byte[] {
+                            (byte) alpha, (byte) (argb >> 16), (byte) (argb >> 8), (byte) argb
+                        });
+            }
+        }
+        assertEquals(TANKS_SPRITE_PIXELS, HexFormat.of().formatHex(digest.digest()));
+    }
+
+    private static Set<Integer> opaqueColours(BufferedImage image) {
+        Set<Integer> colours = new HashSet<>();
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int argb = image.getRGB(x, y);
+                if (argb >>> 24 == 0xFF) {
+                    colours.add(argb & 0xFFFFFF);
+                }
+            }
+        }
+        return colours;
     }
 
     @Test
@@ -159,6 +235,16 @@ final class ProcessorItemFilesTest {
 
     private static JsonObject model(String part) throws IOException {
         return read("models/item/processor_" + part);
+    }
+
+    private static BufferedImage image(String name) throws IOException {
+        String path = "/assets/projectnublar/" + name;
+        try (InputStream input = ProcessorItemFilesTest.class.getResourceAsStream(path)) {
+            assertNotNull(input, path);
+            BufferedImage image = ImageIO.read(input);
+            assertNotNull(image, path);
+            return image;
+        }
     }
 
     private static JsonObject read(String name) throws IOException {

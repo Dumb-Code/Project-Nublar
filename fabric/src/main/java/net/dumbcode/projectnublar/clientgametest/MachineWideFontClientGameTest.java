@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-import net.dumbcode.projectnublar.client.machine.MachineScreen;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
@@ -32,9 +32,9 @@ import net.minecraft.server.packs.PackType;
 /**
  * P2. Actual label draw bounds with a larger vanilla bitmap font in a 320-pixel GUI.
  * <p>
- * {@code f110_p02_wide_font}: the long title ends in an ellipsis, the Idle progress label (the
- * machine has no input, so the warning tab shows) and the Inventory label fit, and both the
- * status bar and the linked tabs stay inside the viewport.
+ * {@code f110_p02_wide_font}: the long title ends in an ellipsis, the Idle progress label and the
+ * Inventory label fit, both the status bar and the linked tabs stay inside the viewport, and the
+ * machine, which has no input, shows nothing right of its frame (D531).
  */
 public final class MachineWideFontClientGameTest implements FabricClientGameTest {
     private static final String VANILLA_BITMAP_FONT = "font/include/default.json";
@@ -112,7 +112,8 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
                     "The machine cannot supply the long test title");
         });
         fixture.open(Fixture.MASTER);
-        fixture.context.waitFor(client -> Fixture.screen(client).getMenu().tabs().size() == 2);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().tabs().size() == 2);
     }
 
     private static Path writePack(Minecraft client) throws IOException {
@@ -183,9 +184,8 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
         var bar = screen.children().stream().filter(StatusBarWidget.class::isInstance)
                 .map(StatusBarWidget.class::cast).findFirst().orElseThrow();
         var tabs = MachineTabsClientGameTest.row(screen);
-        var warning = GuiProbe.blits(client, state, MachineScreen.WARNING_TAB_SPRITE);
-        require(!warning.isEmpty() && warning.stream().allMatch(blit -> blit.x1() <= 320),
-                "The warning tab is missing or extends past the 320-pixel GUI");
+        int frameWidth = TestMachine.LAYOUT.width();
+        GuiProbe.requireNothingRightOf(screen, state, (screen.width - frameWidth) / 2 + frameWidth);
         require(bar.visible && bar.getX() >= 0 && bar.getY() + bar.getHeight() <= screen.height
                         && tabs.visible && tabs.getY() >= 0 && tabs.getX() + tabs.getWidth() <= 320,
                 "The status bar or linked tab row is outside the 320-pixel GUI");

@@ -59,7 +59,7 @@
     "prey_preferences": {}
   },
   "fossil": {
-    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
+    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md); forest, taiga and swamp are twice the table's value (D543). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
     "fossil_set": "projectnublar:triceratops",
     "amber_weight": 0.05,
     "period": "cretaceous",
@@ -69,8 +69,8 @@
       "desert": 75,
       "badlands": 75,
       "plains": 35,
-      "forest": 30,
-      "taiga": 30,
+      "forest": 60,
+      "taiga": 60,
       "hills": 15,
       "river": 15,
       "caves": 15

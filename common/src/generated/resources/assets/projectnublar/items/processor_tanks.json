@@ -1,6 +1,19 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "projectnublar:item/processor_tanks"
+    "type": "minecraft:select",
+    "cases": [
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/processor_tanks_gui"
+        },
+        "when": "gui"
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "projectnublar:item/processor_tanks"
+    },
+    "property": "minecraft:display_context"
   }
 }

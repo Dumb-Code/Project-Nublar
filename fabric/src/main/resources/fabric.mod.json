@@ -58,6 +58,10 @@
             "net.dumbcode.projectnublar.clientgametest.GeneratorSwitchClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.SequencerDyeLookClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerFaultChipClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerTankRoomClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.CreativeTabNamesClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.SequencerDriveTimeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorBuildClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorScreenFlowClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorChipClientGameTest",
@@ -70,7 +74,8 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorTanksClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest"
+            "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.MachineCostClientGameTest"
         ]
     },
     "depends": {

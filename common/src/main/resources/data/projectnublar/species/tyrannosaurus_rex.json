@@ -80,7 +80,7 @@
     }
   },
   "fossil": {
-    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
+    "_basis": "Period, depth and biome percentages follow the F1.1 species table (docs/plan/feature-specs.md); forest, taiga and swamp are twice the table's value (D543). The species uses its own F1.1 fossil set and the lead's G3 amber weight.",
     "period": "cretaceous",
     "depth_min": 40,
     "depth_max": 75,
@@ -88,8 +88,8 @@
       "desert": 75,
       "badlands": 75,
       "plains": 35,
-      "forest": 30,
-      "taiga": 30,
+      "forest": 60,
+      "taiga": 60,
       "hills": 15
     },
     "fossil_set": "projectnublar:tyrannosaurus_rex",

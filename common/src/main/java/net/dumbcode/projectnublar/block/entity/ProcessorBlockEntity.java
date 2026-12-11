@@ -264,15 +264,10 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     }
 
     private double filteredYield(double inputYield) {
-        ItemStack filter = getItem(SLOT_FILTER);
-        int tier = ((FilterItem) filter.getItem()).tier();
-        int durability = filter.isDamageableItem()
-                ? NublarConfig.processorFilterDurability(tier) : 0;
-        double remaining = FilterBoost.remainingFraction(filter.getDamageValue(), durability);
-        // Lowering the limit can leave an installed filter with one unboosted run.
-        double multiplier = remaining == 0.0 ? 1.0
-                : FilterBoost.multiplier(NublarConfig.processorFilterBoost(tier), remaining);
-        return NublarConfig.processorRounding().apply(Math.min(1.0, inputYield * multiplier));
+        int tier = ((FilterItem) getItem(SLOT_FILTER).getItem()).tier();
+        // Wear never lowers the boost (D556), so tubes of one fossil on one filter type stack.
+        return FilterBoost.tubeYield(inputYield, NublarConfig.processorFilterBoost(tier),
+                NublarConfig.processorRounding());
     }
 
     private ItemStack filteredTube(DNAData sample) {
@@ -298,7 +293,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
             int durability = NublarConfig.processorFilterDurability(tier);
             filter.set(DataComponents.MAX_DAMAGE, durability);
             int damage = filter.getDamageValue();
-            if (damage >= durability - 1) {
+            if (FilterBoost.isLastRun(damage, durability)) {
                 setItem(SLOT_FILTER, ItemStack.EMPTY);
             } else {
                 filter.setDamageValue(damage + 1);
@@ -309,7 +304,7 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
 
     @Override
     protected int findIssues() {
-        int issues = usableFilter() ? 0 : 1 << MachineIssue.WRONG_FILTER.bit();
+        int issues = usableFilter() ? 0 : 1 << MachineIssue.NO_FILTER.bit();
         if (!hasInputs(ProcessorInput.matching(getItem(SLOT_INPUT)))) {
             issues |= 1 << MachineIssue.NO_INPUT.bit();
         }

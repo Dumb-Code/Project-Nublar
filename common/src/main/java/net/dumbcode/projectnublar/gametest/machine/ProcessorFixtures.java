@@ -142,9 +142,9 @@ public final class ProcessorFixtures {
         return machine.tasks().getFirst().progressTicks();
     }
 
-    /** Returns whether the wrong filter issue is set. */
+    /** Returns whether the no filter issue is set. */
     public static boolean wrongFilter(ProcessorBlockEntity machine) {
-        return (machine.issueMask() & (1 << MachineIssue.WRONG_FILTER.bit())) != 0;
+        return (machine.issueMask() & (1 << MachineIssue.NO_FILTER.bit())) != 0;
     }
 
     /** Returns whether the no input issue is set. */

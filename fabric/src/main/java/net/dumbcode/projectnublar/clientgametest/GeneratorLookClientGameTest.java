@@ -58,7 +58,10 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
             scene.fuel(BURNING, 1);
             world.getServer()
                     .waitFor(
-                            server -> generator(server.overworld(), BURNING).smokePuffsSent() > 0,
+                            server ->
+                                    server.overworld().getBlockEntity(BURNING)
+                                                    instanceof GeneratorBlockEntity generator
+                                            && generator.smokePuffsSent() > 0,
                             SMOKE_INTERVAL_TICKS);
             context.waitFor(client ->
                     hasLight(client, BURNING, GeneratorBlock.LIT_LIGHT)
@@ -71,7 +74,10 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
         var server = scene.world.getServer();
         int puffs = server.computeOnServer(s -> generator(s.overworld(), BURNING).smokePuffsSent());
         server.waitFor(
-                s -> generator(s.overworld(), BURNING).smokePuffsSent() > puffs,
+                s ->
+                        s.overworld().getBlockEntity(BURNING)
+                                        instanceof GeneratorBlockEntity generator
+                                && generator.smokePuffsSent() > puffs,
                 2 * SMOKE_INTERVAL_TICKS);
         scene.world.getConnection().waitForClientboundPackets();
         server.runOnServer(s -> {
@@ -186,6 +192,9 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
                                 level.getBlockState(pos).is(block),
                                 "Failed to place " + block + " at " + pos);
                     });
+            if (block instanceof GeneratorBlock) {
+                Fixture.waitForMachine(this.context, pos, block);
+            }
         }
 
         void line(BlockPos first, int length) {

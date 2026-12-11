@@ -2,8 +2,6 @@ package net.dumbcode.projectnublar.api.fossil;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.mojang.serialization.JsonOps;
@@ -15,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -38,49 +35,6 @@ class SpeciesSelectorTest {
                 message -> fail(message));
     }
 
-    @Test
-    void theSameSeedAndCellGiveTheSameSpecies() {
-        var valid = shipped.validAt(56, BiomeGroup.TAIGA);
-        for (long seed = 0; seed < 100; seed++) {
-            int index = Math.floorMod(SpeciesSelector.cellSeed(seed, -1, 7, -2), valid.size());
-            var expected = valid.get(index);
-            assertSame(expected, SpeciesSelector.pick(seed, new BlockPos(-8, 56, -16),
-                    BiomeGroup.TAIGA, shipped));
-            assertSame(expected, SpeciesSelector.pick(seed, new BlockPos(-1, 63, -9),
-                    BiomeGroup.TAIGA, shipped));
-        }
-    }
-
-    @Test
-    void thePickIsNeverInvalid() {
-        RandomSource random = RandomSource.create(6);
-        for (int i = 0; i < 10_000; i++) {
-            int y = -30 + i % 111;
-            var origin = new BlockPos(random.nextInt(), y, random.nextInt());
-            for (BiomeGroup group : BiomeGroup.values()) {
-                var valid = shipped.validAt(y, group);
-                var pick = SpeciesSelector.pick(6, origin, group, shipped);
-                if (valid.isEmpty()) {
-                    assertNull(pick);
-                } else {
-                    assertTrue(valid.contains(pick));
-                }
-            }
-        }
-    }
-
-    @Test
-    void everyValidSpeciesGetsAnEqualShare() {
-        var counts = new HashMap<Identifier, Integer>();
-        for (int cell = -4_500; cell < 4_500; cell++) {
-            var entry = SpeciesSelector.pick(6, new BlockPos(cell * 8, 60, 0),
-                    BiomeGroup.TAIGA, shipped);
-            counts.merge(entry.species(), 1, Integer::sum);
-        }
-        assertEquals(4_500, counts.get(Constants.modLoc("triceratops")), 300);
-        assertEquals(4_500, counts.get(Constants.modLoc("tyrannosaurus_rex")), 300);
-    }
-
     private static FossilTable twoSpecies(double firstWeight, double secondWeight) {
         return twoSpecies(firstWeight, secondWeight, 75);
     }
@@ -90,11 +44,11 @@ class SpeciesSelectorTest {
         Band depth = new Band(0, 8);
         var biomes = new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, 75));
         FossilSet set = shipped.species().getFirst().set();
-        var first = new FossilTable.Entry(Constants.modLoc("brachiosaurus"), depth, 1,
+        var first = new FossilTable.Entry(Constants.modLoc("brachiosaurus"), "jurassic", depth, 1,
                 new Object2IntArrayMap<>(Map.of(BiomeGroup.DESERT, firstBiomePercent)),
                 set, firstWeight);
-        var second = new FossilTable.Entry(Constants.modLoc("triceratops"), depth, 1,
-                biomes, set, secondWeight);
+        var second = new FossilTable.Entry(Constants.modLoc("triceratops"), "cretaceous", depth,
+                1, biomes, set, secondWeight);
         return new FossilTable(List.of(second, first), Map.of(DepthBand.CRETACEOUS, depth), 1);
     }
 

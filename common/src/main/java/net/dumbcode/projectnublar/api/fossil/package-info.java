@@ -10,7 +10,8 @@
  * depth bands, and period rarity for worldgen.
  *
  * <p>{@link net.dumbcode.projectnublar.api.fossil.FossilRarity} calculates placement odds.
- * {@link net.dumbcode.projectnublar.api.fossil.SpeciesSelector} selects species for veins and amber.
+ * {@link net.dumbcode.projectnublar.api.fossil.VeinPick} picks the period, species and height of a
+ * vein try. {@link net.dumbcode.projectnublar.api.fossil.SpeciesSelector} selects amber species.
  * {@link net.dumbcode.projectnublar.api.fossil.SkeletonPieces} plans one skeleton's pieces and
  * {@link net.dumbcode.projectnublar.api.fossil.QualitySpread} rolls quality within a vein.
  * {@link net.dumbcode.projectnublar.api.fossil.FossilYield} and

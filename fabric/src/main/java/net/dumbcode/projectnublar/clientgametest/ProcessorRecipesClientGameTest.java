@@ -128,7 +128,9 @@ public final class ProcessorRecipesClientGameTest implements FabricClientGameTes
             scene.clickSlot(Panel.CRAFTING, gridSlot);
         }
         scene.parkMouse();
-        scene.context.waitFor(client -> menu(client).getResultSlot().hasItem());
+        scene.context.waitFor(client ->
+                client.gui.screen() instanceof CraftingScreen screen
+                        && screen.getMenu().getResultSlot().hasItem());
         scene.context.runOnClient(client -> checkPreview(client, recipe));
         scene.captureStill("f13_p08_" + recipe.name(), Panel.CRAFTING, ScreenTemplate.CRAFTING);
 

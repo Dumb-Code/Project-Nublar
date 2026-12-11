@@ -1638,7 +1638,7 @@ public final class MachineFrameworkGameTests {
     }
 
     /**
-     * The server half of "a fault bit shows its reason in the warning tab". A machine with 64
+     * The server half of "the open screen narrates a fault bit's reason". A machine with 64
      * stone in its output, one cobblestone and a full buffer, with a menu open: the menu's
      * {@code DATA_ISSUES} slot gets the {@code OUTPUT_FULL} bit, and {@code MachineIssue.top} of
      * it is {@code OUTPUT_FULL}.

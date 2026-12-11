@@ -111,7 +111,11 @@ public final class GeneratorHoverClientGameTest implements FabricClientGameTest 
         scene.fuel(GENERATOR, 1);
         scene.context.waitFor(
                 client -> {
-                    CompoundTag sync = syncTag(client, GENERATOR);
+                    if (!(client.level.getBlockEntity(GENERATOR)
+                            instanceof GeneratorBlockEntity generator)) {
+                        return false;
+                    }
+                    CompoundTag sync = generator.getUpdateTag(client.level.registryAccess());
                     long left = sync.getLongOr(FUEL_END, 0) - client.level.getGameTime();
                     return left >= COAL_BURN_TICKS + 8
                             && left < COAL_BURN_TICKS + 16
@@ -148,7 +152,10 @@ public final class GeneratorHoverClientGameTest implements FabricClientGameTest 
         setDraw(scene, OVERLOAD_FE_PER_TICK);
         scene.world
                 .getServer()
-                .waitFor(server -> generator(server.overworld(), GENERATOR).isTripped());
+                .waitFor(server ->
+                        server.overworld().getBlockEntity(GENERATOR)
+                                        instanceof GeneratorBlockEntity generator
+                                && generator.isTripped());
         scene.context.waitFor(client -> hudText(client).contains("Overload"));
         // The state edge may reach the client before the next network load refresh.
         scene.context.waitTicks(2 * PowerNetwork.LOAD_REFRESH_TICKS);
