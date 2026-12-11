@@ -2,10 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.ConduitBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
@@ -29,7 +25,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Burning and empty Basic Generators at night.
@@ -58,7 +60,10 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
             scene.fuel(BURNING, 1);
             world.getServer()
                     .waitFor(
-                            server -> generator(server.overworld(), BURNING).smokePuffsSent() > 0,
+                            server ->
+                                    server.overworld().getBlockEntity(BURNING)
+                                                    instanceof GeneratorBlockEntity generator
+                                            && generator.smokePuffsSent() > 0,
                             SMOKE_INTERVAL_TICKS);
             context.waitFor(client ->
                     hasLight(client, BURNING, GeneratorBlock.LIT_LIGHT)
@@ -71,7 +76,10 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
         var server = scene.world.getServer();
         int puffs = server.computeOnServer(s -> generator(s.overworld(), BURNING).smokePuffsSent());
         server.waitFor(
-                s -> generator(s.overworld(), BURNING).smokePuffsSent() > puffs,
+                s ->
+                        s.overworld().getBlockEntity(BURNING)
+                                        instanceof GeneratorBlockEntity generator
+                                && generator.smokePuffsSent() > puffs,
                 2 * SMOKE_INTERVAL_TICKS);
         scene.world.getConnection().waitForClientboundPackets();
         server.runOnServer(s -> {
@@ -186,6 +194,9 @@ public final class GeneratorLookClientGameTest implements FabricClientGameTest {
                                 level.getBlockState(pos).is(block),
                                 "Failed to place " + block + " at " + pos);
                     });
+            if (block instanceof GeneratorBlock) {
+                Fixture.waitForMachine(this.context, pos, block);
+            }
         }
 
         void line(BlockPos first, int length) {

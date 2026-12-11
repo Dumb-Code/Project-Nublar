@@ -9,8 +9,6 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.util.Optional;
-import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
@@ -42,6 +40,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
+
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * F1.3 P5. Three runs end while the player looks at the screen: a T. rex fossil, a Triceratops
@@ -272,12 +273,12 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
         });
         scene.context.waitFor(
                 client -> {
-                    if (!(client.gui.screen() instanceof ProcessorScreen)) {
+                    if (!(client.gui.screen() instanceof ProcessorScreen screen)) {
                         return false;
                     }
-                    ProcessorFrame frame = new ProcessorFrame(client);
+                    ProcessorFrame frame = new ProcessorFrame(client, screen);
                     return !frame.menu().getSlot(OUTPUT_SLOT_START).hasItem()
-                            && frame.message().isEmpty();
+                            && frame.hasNoMessage();
                 },
                 MESSAGE_TIMEOUT_TICKS);
         scene.change(machine -> {

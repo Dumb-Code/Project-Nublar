@@ -70,7 +70,7 @@ public final class VelociraptorClientGameTest implements FabricClientGameTest {
 
     private static boolean faceSideOn(Level level, UUID id) {
         if (!(level.getEntity(id) instanceof VelociraptorEntity raptor)) {
-            throw new IllegalStateException("Missing velociraptor " + id + " for " + SCREENSHOT);
+            return false;
         }
         raptor.setYRot(SIDE_ON_YAW);
         raptor.setYBodyRot(SIDE_ON_YAW);

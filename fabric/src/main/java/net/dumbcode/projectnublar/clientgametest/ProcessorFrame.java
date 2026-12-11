@@ -2,11 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
@@ -22,6 +17,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.state.gui.ColoredRectangleRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The draw commands of one frame of the open Processor screen, with the mouse where it is. Every
@@ -54,9 +55,13 @@ final class ProcessorFrame {
 
     /** Draws the open Processor screen once, apart from the window. */
     ProcessorFrame(Minecraft client) {
+        this(client, screen(client));
+    }
+
+    ProcessorFrame(Minecraft client, ProcessorScreen screen) {
         this.client = client;
-        this.screen = screen(client);
-        var corner = Panel.PROCESSOR.corner(client);
+        this.screen = screen;
+        var corner = Panel.PROCESSOR.corner(screen);
         this.left = corner.x();
         this.top = corner.y();
         var window = client.getWindow();
@@ -251,13 +256,21 @@ final class ProcessorFrame {
 
     /** Returns the event message at its resting place. Needs reduced motion: no slide. */
     Optional<String> message() {
-        List<DrawnText> found =
-                this.texts.stream().filter(text -> text.y() - this.top == MESSAGE_TEXT_Y).toList();
+        List<DrawnText> found = this.texts.stream().filter(this::isMessageText).toList();
         require(found.size() <= 1, "More than one event message shows: " + found);
         require(
                 found.isEmpty() == sprites("message").isEmpty(),
                 "The event message and its frame do not show together");
         return found.stream().map(DrawnText::value).findFirst();
+    }
+
+    /** Returns true when both the event message text and its frame are absent. */
+    boolean hasNoMessage() {
+        return this.texts.stream().noneMatch(this::isMessageText) && sprites("message").isEmpty();
+    }
+
+    private boolean isMessageText(DrawnText text) {
+        return text.y() - this.top == MESSAGE_TEXT_Y;
     }
 
     /** Requires the event message with the coloured bar of its kind, inside the panel's width. */

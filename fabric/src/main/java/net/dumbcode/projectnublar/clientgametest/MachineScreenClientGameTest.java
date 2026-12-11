@@ -72,8 +72,8 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
     }
 
     private static void expectIssue(Fixture fixture, MachineIssue issue, String screenshot) {
-        fixture.context.waitFor(client -> Fixture.screen(client).getMenu()
-                .data(MachineMenu.DATA_ISSUES) == 1 << issue.bit(), 80);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().data(MachineMenu.DATA_ISSUES) == 1 << issue.bit(), 80);
         fixture.context.runOnClient(client -> checkFault(client, issue));
         fixture.capture(screenshot);
     }
@@ -86,7 +86,9 @@ public final class MachineScreenClientGameTest implements FabricClientGameTest {
         int beforeWidth = context.computeOnClient(client -> Fixture.screen(client).width);
         try {
             context.getInput().resizeWindow(before.width() == 800 ? 900 : 800, 480);
-            context.waitFor(client -> Fixture.screen(client).width != beforeWidth);
+            context.waitFor(client ->
+                    client.gui.screen() instanceof TestMachineScreen screen
+                            && screen.width != beforeWidth);
             int both = MachineIssue.maskOf(MachineIssue.OUTPUT_FULL, MachineIssue.NO_POWER);
             context.runOnClient(client -> {
                 require(Fixture.screen(client) == opened, "Resize replaced the open screen");

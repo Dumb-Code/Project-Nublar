@@ -14,6 +14,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
+import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gui.widget.StatusBarWidget;
@@ -111,7 +112,8 @@ public final class MachineWideFontClientGameTest implements FabricClientGameTest
                     "The machine cannot supply the long test title");
         });
         fixture.open(Fixture.MASTER);
-        fixture.context.waitFor(client -> Fixture.screen(client).getMenu().tabs().size() == 2);
+        fixture.context.waitFor(client -> client.gui.screen() instanceof TestMachineScreen screen
+                && screen.getMenu().tabs().size() == 2);
     }
 
     private static Path writePack(Minecraft client) throws IOException {

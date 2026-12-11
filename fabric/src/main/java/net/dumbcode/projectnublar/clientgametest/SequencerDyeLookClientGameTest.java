@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -68,7 +69,8 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
             world.getServer()
                     .runOnServer(server ->
                             MachineChainClientGameTest.placeSequencer(server.overworld(), MASTER));
-            SequencerFaultChipClientGameTest.waitForAssembly(fixture);
+            Fixture.waitForMachine(context, MASTER, BlockInit.SEQUENCER.block().get());
+            Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             waitForIdleLook(fixture, true, null);
             requireCachedColour(context, null);
             captureBothViews(fixture, "f14_t9_undyed_idle_powered");
@@ -104,6 +106,7 @@ public final class SequencerDyeLookClientGameTest implements FabricClientGameTes
                         SequencerMachine.DEFINITION.rig().accept(sequencer);
                         sequencer.toggleSynth();
                     });
+            Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitFor(client ->
                     client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity sequencer
                             && sequencer.isActive()

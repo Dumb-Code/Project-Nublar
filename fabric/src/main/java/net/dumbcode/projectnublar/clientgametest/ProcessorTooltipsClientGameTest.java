@@ -8,9 +8,9 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.util.List;
-import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
@@ -24,6 +24,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * F1.3 P4. What the mouse shows on the running Processor screen: nothing on the arrow, the amount
@@ -98,16 +101,17 @@ public final class ProcessorTooltipsClientGameTest implements FabricClientGameTe
             });
             world.getServer()
                     .waitFor(server ->
-                            ProcessorFixtures.progress(
-                                            ProcessorScene.machine(server.overworld(), MASTER))
-                                    > 0);
+                            server.overworld().getBlockEntity(MASTER)
+                                            instanceof ProcessorBlockEntity machine
+                                    && ProcessorFixtures.progress(machine) > 0);
             try (Restore _ = scene.hideReadouts();
                     Restore _ = scene.reducedMotion();
                     Restore _ = scene.frozenTicks()) {
                 scene.advanceRunTo(HALF_RUN);
                 scene.open(MASTER, Direction.NORTH);
-                scene.context.waitFor(
-                        client -> ProcessorFrame.screen(client).getMenu().ticksLeft() == HALF_RUN);
+                scene.context.waitFor(client ->
+                        client.gui.screen() instanceof ProcessorScreen screen
+                                && screen.getMenu().ticksLeft() == HALF_RUN);
                 scene.checkFrame(ProcessorTooltipsClientGameTest::checkRun);
                 hoverRunParts(scene);
                 hoverUpgradeSlots(scene);
@@ -190,7 +194,8 @@ public final class ProcessorTooltipsClientGameTest implements FabricClientGameTe
     private static void install(ProcessorScene scene, int slot, Item upgrade) {
         scene.change(machine -> machine.setItem(slot, new ItemStack(upgrade)));
         scene.context.waitFor(client ->
-                ProcessorFrame.screen(client).getMenu().getSlot(slot).getItem().is(upgrade));
+                client.gui.screen() instanceof ProcessorScreen screen
+                        && screen.getMenu().getSlot(slot).getItem().is(upgrade));
     }
 
     private static void hoverSlot(

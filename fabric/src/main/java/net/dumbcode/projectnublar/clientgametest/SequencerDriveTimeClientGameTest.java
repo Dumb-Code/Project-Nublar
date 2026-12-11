@@ -8,7 +8,6 @@ import static net.dumbcode.projectnublar.block.entity.SequencerMachine.SLOT_STOR
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture.MASTER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -27,6 +26,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+
+import java.util.List;
 
 /**
  * The Sequencer's elapsed server ticks with each standard drive and turbo off.
@@ -195,7 +196,8 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
                         var menu = screen.getMenu();
                         var drive = DriveData.fromStack(menu.storageSlot.getItem());
                         return drive.ids().size() == 1
-                                && WidgetSpritesClientGameTest.showsRow(client, "Tyrannosaurus");
+                                && WidgetSpritesClientGameTest.showsRow(
+                                        client, screen, "Tyrannosaurus");
                     },
                     DRIVE_ROW_TIMEOUT_TICKS);
         } catch (AssertionError timeout) {

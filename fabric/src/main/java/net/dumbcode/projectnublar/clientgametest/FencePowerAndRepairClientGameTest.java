@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.api.fence.Connection;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -91,6 +92,7 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             capture(context, world, Frame.UNPOWERED);
 
             world.getServer().runCommand("setblock -1 -60 0 projectnublar:creative_generator");
+            Fixture.waitForMachine(context, SOURCE_POST.west(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitTicks(POWER_SETTLE_TICKS);
             checkIntact(world, Power.POWERED);
             capture(context, world, Frame.POWERED);
@@ -155,6 +157,11 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
         world.getServer().runCommand("time set 13000");
         world.getServer().runCommand("setblock 0 -60 0 " + LOW_SECURITY_POST);
         world.getServer().runCommand("setblock 6 -60 0 " + LOW_SECURITY_POST);
+        var post = BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get();
+        for (int layer = 0; layer < POST_HEIGHT; layer++) {
+            Fixture.waitForMachine(context, SOURCE_POST.above(layer), post);
+            Fixture.waitForMachine(context, OTHER_POST.above(layer), post);
+        }
         linkPosts(context, world);
     }
 

@@ -6,20 +6,9 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.text.ParseException;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.function.Function;
 import jdk.jfr.Configuration;
 import jdk.jfr.Recording;
+
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
@@ -29,6 +18,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.machine.StatusDisplay;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
@@ -63,6 +53,19 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.ParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * F1.4b Task 14: the frame-rate cost of a working Fossil Processor in view and of the Sequencer
@@ -306,7 +309,10 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
 
             this.scene.place(MASTER);
             this.context.waitFor(
-                    client -> ProcessorScene.machine(client.level, MASTER).isPowered(),
+                    client ->
+                            client.level.getBlockEntity(MASTER)
+                                            instanceof ProcessorBlockEntity machine
+                                    && machine.isPowered(),
                     START_TIMEOUT_TICKS);
             viewProcessor(NEAR_BLOCKS);
             requireMachinesDrawn(1, "the Processor in view, 3 blocks");
@@ -345,7 +351,10 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                 machine.getFluidTank().fill(0, Fluids.WATER, 1000, false);
             });
             this.context.waitFor(
-                    client -> ProcessorScene.machine(client.level, MASTER).isActive(),
+                    client ->
+                            client.level.getBlockEntity(MASTER)
+                                            instanceof ProcessorBlockEntity machine
+                                    && machine.isActive(),
                     START_TIMEOUT_TICKS);
         }
 
@@ -420,7 +429,7 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
                         rigSequencer(MachineChainClientGameTest.placeSequencer(level, SEQUENCER));
                         level.setBlockAndUpdate(CHEST, Blocks.CHEST.defaultBlockState());
                     });
-            this.world.getConnection().waitForClientboundPackets();
+            Fixture.waitForMachine(this.context, SEQUENCER, BlockInit.SEQUENCER.block().get());
             this.context.waitFor(
                     client ->
                             client.level.getBlockEntity(SEQUENCER)
@@ -566,8 +575,11 @@ public final class MachineCostClientGameTest implements FabricClientGameTest {
         private void openSequencer() {
             open(SEQUENCER, Direction.NORTH, SequencerScreen.class);
             this.context.waitFor(client -> {
+                if (!(client.gui.screen() instanceof SequencerScreen screen)) {
+                    return false;
+                }
                 List<GuiProbe.DrawnText> text =
-                        GuiProbe.text(GuiProbe.screen(client, client.gui.screen(), 2, 2));
+                        GuiProbe.text(GuiProbe.screen(client, screen, 2, 2));
                 return text.stream().anyMatch(line -> line.value().equals(FIRST_ROW))
                         && text.stream().anyMatch(line -> line.value().startsWith("Sequencing"));
             });

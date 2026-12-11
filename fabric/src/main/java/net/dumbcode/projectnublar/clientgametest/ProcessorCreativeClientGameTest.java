@@ -7,6 +7,7 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -58,6 +59,7 @@ public final class ProcessorCreativeClientGameTest implements FabricClientGameTe
                     Restore _ = scene.reducedMotion()) {
                 scene.scene.machines.placeBase(
                         new ItemStack(BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get()));
+                Fixture.waitForMachine(context, MASTER, BlockInit.PROCESSOR_MACHINE.block().get());
                 scene.scene.machines.hold(ItemStack.EMPTY);
                 scene.change(machine -> {
                     checkMachine(machine.getLevel());

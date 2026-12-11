@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.generator;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.util.List;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
@@ -11,6 +10,7 @@ import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.F
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
+import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.machine.client.TestMachineScreen;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.power.TestConsumerBlockEntity;
@@ -25,6 +25,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Startup, buffer priority and fuel exhaustion with the starter lab's real loads.
@@ -63,16 +66,25 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
             var server = world.getServer();
             // One coal fills the machine buffers. The second lets the generator fill as well.
             scene.fuel(GENERATOR, 2);
-            server.waitFor(s -> machineBuffersLead(s.overworld()), START_TIMEOUT_TICKS);
+            AtomicBoolean storedTooEarly = new AtomicBoolean();
+            server.waitFor(
+                    s -> machineBuffersLead(s.overworld(), storedTooEarly), START_TIMEOUT_TICKS);
+            require(
+                    !storedTooEarly.get(),
+                    "Generator stored FE before all four machine buffers rose");
             long deadline = waitForFullLab(scene, demand);
             showLab(scene, true);
             showFullBar(scene);
-            server.waitFor(
-                    s -> requireShutdownBy(s.overworld(), deadline),
-                    Math.toIntExact(
-                            deadline
-                                    - server.computeOnServer(s -> s.overworld().getGameTime())
-                                    + 1));
+            try {
+                server.waitFor(
+                        s -> s.overworld().getGameTime() <= deadline && hasShutDown(s.overworld()),
+                        Math.toIntExact(
+                                deadline
+                                        - server.computeOnServer(s -> s.overworld().getGameTime())
+                                        + 1));
+            } catch (AssertionError timeout) {
+                throw new AssertionError("Starter lab exceeded its fuel-out deadline", timeout);
+            }
             showLab(scene, false);
         }
     }
@@ -105,8 +117,9 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
                 s ->
                         MACHINES.stream()
                                 .allMatch(pos ->
-                                        Fixture.machine(s.overworld(), pos).ratedDrawFePerTick()
-                                                == machineDraw),
+                                        s.overworld().getBlockEntity(pos)
+                                                        instanceof TestMachineBlockEntity machine
+                                                && machine.ratedDrawFePerTick() == machineDraw),
                 START_TIMEOUT_TICKS);
         int demand =
                 MACHINES.size() * machineDraw
@@ -119,14 +132,19 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
         return demand;
     }
 
-    private static boolean machineBuffersLead(ServerLevel level) {
-        var generator = generator(level, GENERATOR);
-        if (generator.burnTicksLeft() == 0) {
+    private static boolean machineBuffersLead(ServerLevel level, AtomicBoolean storedTooEarly) {
+        if (!(level.getBlockEntity(GENERATOR) instanceof GeneratorBlockEntity generator)
+                || generator.burnTicksLeft() == 0) {
             return false;
         }
-        require(stored(generator) == 0, "Generator stored FE before all four machine buffers rose");
+        if (stored(generator) != 0) {
+            storedTooEarly.set(true);
+            return true;
+        }
         return MACHINES.stream()
-                .allMatch(pos -> Fixture.machine(level, pos).getEnergyStorage().getEnergy() > 0);
+                .allMatch(pos ->
+                        level.getBlockEntity(pos) instanceof TestMachineBlockEntity machine
+                                && machine.getEnergyStorage().getEnergy() > 0);
     }
 
     private static long waitForFullLab(Scene scene, int demand) {
@@ -157,44 +175,43 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean allWorkingAndFull(ServerLevel level, int demand) {
-        var generator = generator(level, GENERATOR);
-        return generator.burnTicksLeft() > 0
+        return level.getBlockEntity(GENERATOR) instanceof GeneratorBlockEntity generator
+                && generator.burnTicksLeft() > 0
                 && !generator.isTripped()
                 && stored(generator) >= NublarConfig.basicBufferFe() - demand
                 && MACHINES.stream()
-                        .allMatch(pos -> {
-                            var machine = Fixture.machine(level, pos);
-                            return machine.isActive()
-                                    && machine.isPowered()
-                                    && machine.roomFe() == 0
-                                    && machine.getItem(TestMachine.SLOT_OUTPUT).is(Items.STONE);
-                        });
+                        .allMatch(pos ->
+                                level.getBlockEntity(pos) instanceof TestMachineBlockEntity machine
+                                        && machine.isActive()
+                                        && machine.isPowered()
+                                        && machine.roomFe() == 0
+                                        && machine.getItem(TestMachine.SLOT_OUTPUT)
+                                                .is(Items.STONE));
     }
 
-    private static boolean requireShutdownBy(ServerLevel level, long deadline) {
-        require(level.getGameTime() <= deadline, "Starter lab exceeded its fuel-out deadline");
-        var generator = generator(level, GENERATOR);
-        return generator.burnTicksLeft() == 0
+    private static boolean hasShutDown(ServerLevel level) {
+        return level.getBlockEntity(GENERATOR) instanceof GeneratorBlockEntity generator
+                && generator.burnTicksLeft() == 0
                 && !generator.hasFuel()
                 && stored(generator) == 0
                 && MACHINES.stream()
-                        .allMatch(pos -> {
-                            var machine = Fixture.machine(level, pos);
-                            return (machine.issueMask() & NO_POWER) != 0
-                                    && !machine.isPowered()
-                                    && machine.getItem(TestMachine.SLOT_INPUT)
-                                            .is(Items.COBBLESTONE);
-                        });
+                        .allMatch(pos ->
+                                level.getBlockEntity(pos) instanceof TestMachineBlockEntity machine
+                                        && (machine.issueMask() & NO_POWER) != 0
+                                        && !machine.isPowered()
+                                        && machine.getItem(TestMachine.SLOT_INPUT)
+                                                .is(Items.COBBLESTONE));
     }
 
     private static void showLab(Scene scene, boolean powered) {
         scene.view(8.5, -59, 7.5, 8.5, -59, 0.5);
         scene.context.waitFor(client ->
                 MACHINES.stream()
-                        .allMatch(pos -> {
-                            var machine = Fixture.machine(client.level, pos);
-                            return machine.isPowered() == powered && machine.isDark() != powered;
-                        }));
+                        .allMatch(pos ->
+                                client.level.getBlockEntity(pos)
+                                                instanceof TestMachineBlockEntity machine
+                                        && machine.isPowered() == powered
+                                        && machine.isDark() != powered));
         // The status panel reads the synced fields once per game tick, at the first frame of the
         // tick. A screenshot renders before the client tick, at the game time of the last frame,
         // so the panel would still show the fields from before the sync. One tick lets it read
@@ -228,7 +245,9 @@ public final class StarterLabClientGameTest implements FabricClientGameTest {
         scene.context.waitForScreen(TestMachineScreen.class);
         scene.machines.pointAtGui(2, 2);
         scene.context.waitFor(client -> {
-            var screen = Fixture.screen(client);
+            if (!(client.gui.screen() instanceof TestMachineScreen screen)) {
+                return false;
+            }
             var state = GuiProbe.screen(client, screen, 0, 0);
             // The fill sprite tiles, so the bar draws it as a tiled blit, not a plain one.
             return screen.getMenu().data(MachineMenu.DATA_ENERGY_PER_MILLE) == FULL_ENERGY_PER_MILLE

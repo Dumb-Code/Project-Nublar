@@ -2,12 +2,6 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.stream.Stream;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.Quality;
@@ -17,6 +11,7 @@ import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
+import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -28,6 +23,7 @@ import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -39,7 +35,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
 import org.lwjgl.glfw.GLFW;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Set-up, mouse input, time and settings for the F1.3 Fossil Processor playtests, on the flat-world
@@ -109,9 +113,7 @@ final class ProcessorScene {
                             machine(server.overworld(), master).isAssembled(),
                             "The placed Processor is not finished at " + master);
                 });
-        this.context.waitFor(client ->
-                client.level.getBlockEntity(master) instanceof ProcessorBlockEntity placed
-                        && placed.isAssembled());
+        Fixture.waitForMachine(this.context, master, BlockInit.PROCESSOR_MACHINE.block().get());
     }
 
     /** Places a Creative Generator against the machine's east side. */
@@ -210,6 +212,7 @@ final class ProcessorScene {
         Vec3 stand = Vec3.atBottomCenterOf(master).relative(side, STAND_OFF_BLOCKS);
         Vec3 target = Vec3.atCenterOf(master);
         this.scene.view(stand.x, stand.y, stand.z, target.x, target.y, target.z);
+        Fixture.waitForMachine(this.context, master, BlockInit.PROCESSOR_MACHINE.block().get());
         this.scene.machines.use(master, side);
     }
 
@@ -511,6 +514,10 @@ final class ProcessorScene {
         Point corner(Minecraft client) {
             var screen = client.gui.screen();
             require(screen != null, "No screen is open");
+            return corner(screen);
+        }
+
+        Point corner(Screen screen) {
             return new Point((screen.width - this.width) / 2, (screen.height - this.height) / 2);
         }
     }

@@ -5,12 +5,14 @@ import static net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameT
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
+
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -119,8 +121,8 @@ public final class GeneratorSwitchClientGameTest implements FabricClientGameTest
         int puffs =
                 server.computeOnServer(s -> generator(s.overworld(), GENERATOR).smokePuffsSent());
         server.waitFor(s ->
-                generator(s.overworld(), GENERATOR).smokePuffsSent()
-                        > Math.max(puffs, previousPuffs));
+                s.overworld().getBlockEntity(GENERATOR) instanceof GeneratorBlockEntity generator
+                        && generator.smokePuffsSent() > Math.max(puffs, previousPuffs));
         scene.world.getConnection().waitForClientboundPackets();
         server.runOnServer(s -> {
             var generator = generator(s.overworld(), GENERATOR);

@@ -9,7 +9,6 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
@@ -38,6 +37,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.ModConfigSpec;
+
+import java.util.Map;
 
 /**
  * F1.3 P2. The Processor screen in the six steps of the approved mock-up. The player carries each
@@ -234,8 +235,8 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
         scene.moveToMachine(TUBE_ITEM, SLOT_TEST_TUBE);
         scene.context.waitFor(
                 client ->
-                        client.gui.screen() instanceof ProcessorScreen
-                                && new ProcessorFrame(client).message().isEmpty(),
+                        client.gui.screen() instanceof ProcessorScreen screen
+                                && new ProcessorFrame(client, screen).hasNoMessage(),
                 MESSAGE_TIMEOUT_TICKS);
         checkStep(
                 scene,

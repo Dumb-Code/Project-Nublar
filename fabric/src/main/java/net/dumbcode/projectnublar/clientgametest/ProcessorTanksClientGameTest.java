@@ -5,10 +5,6 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
-import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
@@ -24,7 +20,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
+
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 /**
  * F1.3 P10. Five Processors in one row. A survival player upgrades machines 2, 3 and 4 with a
@@ -174,8 +176,8 @@ public final class ProcessorTanksClientGameTest implements FabricClientGameTest 
     }
 
     private static boolean hasTier(BlockGetter level, BlockPos master, int tier) {
-        ProcessorBlockEntity machine = ProcessorScene.machine(level, master);
-        return machine.tier(ProcessorMachine.TANK_UPGRADE) == tier
+        return level.getBlockEntity(master) instanceof ProcessorBlockEntity machine
+                && machine.tier(ProcessorMachine.TANK_UPGRADE) == tier
                 && machine.tier(ProcessorMachine.CHIP_UPGRADE) == tier;
     }
 

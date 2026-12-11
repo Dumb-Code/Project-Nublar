@@ -3,7 +3,7 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.geckolib.constant.dataticket.DataTicket;
-import java.util.List;
+
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
@@ -22,6 +22,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+
+import java.util.List;
 
 /**
  * F1.4 Task 7. The Sequencer's three looks, each at noon and at midnight, seen from the front.
@@ -72,7 +74,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                                 .setBlockAndUpdate(MASTER.east(), Blocks.AIR.defaultBlockState());
                         sequencer(server.overworld()).getEnergyStorage().setEnergy(0);
                     });
-            SequencerFaultChipClientGameTest.waitForAssembly(fixture);
+            Fixture.waitForMachine(context, MASTER, BlockInit.SEQUENCER.block().get());
             waitForIdleLook(fixture, false);
             captureNoonAndMidnight(fixture, "f14_t7_idle_unpowered");
 
@@ -97,6 +99,7 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                         SequencerMachine.DEFINITION.rig().accept(sequencer);
                         sequencer.toggleSynth();
                     });
+            Fixture.waitForMachine(context, MASTER.east(), BlockInit.CREATIVE_GENERATOR.get());
             context.waitFor(client -> {
                 if (!(client.level.getBlockEntity(MASTER)
                         instanceof SequencerBlockEntity sequencer)) {

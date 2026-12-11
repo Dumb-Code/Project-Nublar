@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.generator;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
-import java.util.List;
 import net.dumbcode.projectnublar.client.screen.GeneratorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
@@ -20,7 +19,10 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Items;
+
 import org.lwjgl.glfw.GLFW;
+
+import java.util.List;
 
 /**
  * Basic Generator screen, to compare with the approved T2b steel concept (D512).
@@ -77,7 +79,10 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
 
     private static void waitForReadout(Scene scene, int demand, int supply) {
         scene.context.waitFor(client -> {
-            var menu = screen(client).getMenu();
+            if (!(client.gui.screen() instanceof GeneratorScreen screen)) {
+                return false;
+            }
+            var menu = screen.getMenu();
             return menu.value(GeneratorMenu.BURNING) == 1
                     && menu.value(GeneratorMenu.LOAD_DEMAND) == demand
                     && menu.value(GeneratorMenu.LOAD_SUPPLY) == supply;
@@ -158,8 +163,9 @@ public final class GeneratorScreenClientGameTest implements FabricClientGameTest
         scene.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
         scene.machines.sync();
         scene.context.waitFor(client ->
-                screen(client).getMenu().value(GeneratorMenu.SWITCHED_ON) == 0
-                        && screen(client).getMenu().value(GeneratorMenu.BURNING) == 0);
+                client.gui.screen() instanceof GeneratorScreen screen
+                        && screen.getMenu().value(GeneratorMenu.SWITCHED_ON) == 0
+                        && screen.getMenu().value(GeneratorMenu.BURNING) == 0);
         scene.world
                 .getServer()
                 .runOnServer(server ->
