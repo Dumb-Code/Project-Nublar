@@ -33,6 +33,12 @@ Rules:
 
 To run or plan a package, follow .agents/skills/run-package/SKILL.md.
 
+## Codex
+
+- The Codex desktop app and the npm CLI (`codex --version`) update apart: a model the app lists can be refused by an older CLI. Check `npm view @openai/codex version` before switching models.
+- Update the CLI only when no Codex run is active; the launcher passes `approval_policy="never"` because CLI 0.177 made `codex exec` default to on-request.
+- `cd tools/agent-gate && python -m unittest` - the agent gate's tests (fake Gradle, about 2 min).
+
 ## Plans
 
 - Keep plan status current. In the same turn as each task commit:
