@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.item;
 
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -38,7 +39,10 @@ public class IncubatedEggItem extends DNADataItem {
         if (dinoData != null) {
             EntityType<?> entityType = dinoData.getBaseDino();
             Dinosaur dinosaur = (Dinosaur) entityType.spawn((ServerLevel) pContext.getLevel(), pContext.getClickedPos().above(), EntitySpawnReason.EVENT);
-            dinosaur.setDinoData(dinoData);
+            // The hatch roll (F1.5, decision 16): the animal gets its own variation of the egg's
+            // genome; the egg keeps none. F1.9 keeps this call when it rebuilds the hatch.
+            dinosaur.setDinoData(CloneRoll.roll(dinoData, dinosaur.getSpeciesData(),
+                    pContext.getLevel().getRandom()));
             // Its first server tick applies the species record and keeps these bars: a full
             // hunger and thirst bar, and full stamina, the species' energy, which that tick makes
             // the energy maximum.

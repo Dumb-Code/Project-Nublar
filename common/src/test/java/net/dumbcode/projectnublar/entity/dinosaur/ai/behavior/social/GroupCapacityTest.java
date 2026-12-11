@@ -61,25 +61,26 @@ class GroupCapacityTest {
         DinoData genome = new DinoData().withVariation(statFactors(Map.of(HERD_SIZE, 1.08)));
         genome.setGeneValue(HERD_SIZE, 50);
 
-        assertEquals(32, capacity(GALLIMIMUS_MAX, factorsOf(genome), false));
+        assertEquals(
+                32, GroupManager.capacity(GALLIMIMUS_MAX, factorsOf(genome).factor(HERD_SIZE)));
     }
 
+    /**
+     * A low pack size factor gives a pack of 2 a capacity of 1, which starts no pack; the herd size
+     * factor of the same genome gives more. Which gene a founder reads is {@code
+     * JoinGroup.groupSizeFactor}'s, which a unit test cannot load (see the class note); the herd
+     * GameTest covers the herbivore's choice.
+     */
     @Test
-    void aCarnivoreReadsThePackSizeAndAHerbivoreTheHerdSize() {
+    void aLowGroupSizeFactorGivesACapacityOfOne() {
         DinoData genome = new DinoData();
         genome.setGeneValue(PACK_SIZE, -30);
         genome.setGeneValue(HERD_SIZE, 50);
         GeneFactors factors = factorsOf(genome);
 
         // 2 × 0.7 = 1.4: a capacity of 1, which starts no pack (the reader before Task 7 gave 2).
-        assertEquals(1, capacity(TYRANNOSAURUS_MAX, factors, true));
-        assertEquals(3, capacity(TYRANNOSAURUS_MAX, factors, false));
-    }
-
-    /** The capacity from the founder's factors, as {@code JoinGroup} reads them. */
-    private static int capacity(int groupSizeMax, GeneFactors factors, boolean carnivore) {
-        return GroupManager.capacity(
-                groupSizeMax, factors.factor(HERD_SIZE), factors.factor(PACK_SIZE), carnivore);
+        assertEquals(1, GroupManager.capacity(TYRANNOSAURUS_MAX, factors.factor(PACK_SIZE)));
+        assertEquals(3, GroupManager.capacity(TYRANNOSAURUS_MAX, factors.factor(HERD_SIZE)));
     }
 
     private static Genes.Gene gene(String name) {

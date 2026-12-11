@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.block.DinosaurFeederBlock;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
@@ -1729,6 +1730,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Same rule as {@link #getStringDinoGender()}: true when {@link DinoData#gender()} is male. */
     public boolean isMale() {
         return this.getDinoData().gender() == Gender.MALE;
+    }
+
+    /**
+     * Returns the odd behaviour that this animal's hatch rolled from a risky genome ({@code
+     * CloneRoll}); {@link RiskBehaviour#NONE} for an animal with none or one hatched before F1.5.
+     * F1.5 stores and names it; its effects land with F2.4 to F2.6.
+     */
+    public RiskBehaviour riskBehaviour() {
+        return this.getDinoData().variation().riskBehaviour();
     }
 
     /**

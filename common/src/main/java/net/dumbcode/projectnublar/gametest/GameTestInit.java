@@ -660,7 +660,17 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("thehighestjumplandswithnofalldamage",
                 () -> GenomeGameTests::theHighestJumpLandsWithNoFallDamage);
         TEST_FUNCTIONS.register("theaggressionintelligencetrustandoxygeneditsreachtheirattributes",
-                () -> GenomeGameTests::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
+                () -> GenomeGameTests
+                        ::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
+        // The hatch roll (F1.5 Task 8).
+        TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
+                () -> GenomeGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
+        TEST_FUNCTIONS.register("ahighriskgenomehatchesariskbehaviourattheconfiguredchance",
+                () -> GenomeGameTests::aHighRiskGenomeHatchesARiskBehaviourAtTheConfiguredChance);
+        TEST_FUNCTIONS.register("thedebugsticknamestheriskbehaviour",
+                () -> GenomeGameTests::theDebugStickNamesTheRiskBehaviour);
+        TEST_FUNCTIONS.register("aneggitemcarriesnorolledvalue",
+                () -> GenomeGameTests::anEggItemCarriesNoRolledValue);
     }
 
     private GameTestInit() {

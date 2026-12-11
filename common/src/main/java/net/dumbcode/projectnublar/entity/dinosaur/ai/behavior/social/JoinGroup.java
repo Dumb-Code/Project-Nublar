@@ -130,9 +130,19 @@ public class JoinGroup<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** The most members of a group that this animal starts ({@link GroupManager#capacity}). */
     private static int capacity(Dinosaur founder) {
-        GeneFactors factors = founder.geneFactors();
         return GroupManager.capacity(founder.getSpeciesData().group().groupSizeMax(),
-                factors.factor(GeneInit.HERD_SIZE.get()), factors.factor(GeneInit.PACK_SIZE.get()),
-                founder instanceof CarnivoreDinosaur);
+                groupSizeFactor(founder));
+    }
+
+    /**
+     * The factor of the gene that sizes the group an animal starts: a carnivore starts a pack and
+     * reads its pack size gene, any other animal starts a herd and reads its herd size gene
+     * (reconciliation G21).
+     */
+    private static double groupSizeFactor(Dinosaur founder) {
+        GeneFactors factors = founder.geneFactors();
+        return founder instanceof CarnivoreDinosaur
+                ? factors.factor(GeneInit.PACK_SIZE.get())
+                : factors.factor(GeneInit.HERD_SIZE.get());
     }
 }

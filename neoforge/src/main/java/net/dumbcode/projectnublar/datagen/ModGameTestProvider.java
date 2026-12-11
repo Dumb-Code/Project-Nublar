@@ -51,9 +51,10 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The thirty-seven species tests (two in the forest template, for a jump's headroom) each have an
+ * The forty-one species tests (two in the forest template, for a jump's headroom) each have an
  * environment of their own too: four replace the static species records that every dinosaur
- * reads, one empties the static gene table, and the other thirty-two check the loaded ones.
+ * reads, one empties the static gene table, one sets a risk number of the server file, and the
+ * other thirty-five check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
  * that every network reads.
@@ -636,7 +637,13 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("alargespeciesgainsnojump"),
             new TestEntry("thehighestjumplandswithnofalldamage", HerdGameTests.FOREST,
                     SPECIES_TEST_TICKS, environment("thehighestjumplandswithnofalldamage"), true),
-            speciesTest("theaggressionintelligencetrustandoxygeneditsreachtheirattributes"));
+            speciesTest("theaggressionintelligencetrustandoxygeneditsreachtheirattributes"),
+            // The hatch roll (F1.5 Task 8), registered by GameTestInit. Each has a dinosaur, and
+            // the high-risk test sets a risk number of the server file, so each runs alone.
+            speciesTest("twoeggsofonegenomehatchanimalswithdifferentvalues"),
+            speciesTest("ahighriskgenomehatchesariskbehaviourattheconfiguredchance"),
+            speciesTest("thedebugsticknamestheriskbehaviour"),
+            speciesTest("aneggitemcarriesnorolledvalue"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

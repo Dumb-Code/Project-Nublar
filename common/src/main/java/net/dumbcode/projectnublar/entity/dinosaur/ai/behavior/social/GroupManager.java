@@ -46,18 +46,17 @@ public final class GroupManager {
 
     /**
      * Returns the most members of a group that an animal starts ({@link JoinGroup}): the species
-     * {@code group_size_max} (lead decision L3) times its pack size factor for a carnivore, else
-     * its herd size factor, rounded, at least 1 ({@link GenomeEffects#groupCapacity}). An animal
-     * with a capacity of 1 starts no group.
+     * {@code group_size_max} (lead decision L3) times the founder's group size factor, rounded, at
+     * least 1 ({@link GenomeEffects#groupCapacity}). An animal with a capacity of 1 starts no
+     * group.
      *
      * @param groupSizeMax the species {@code group_size_max}
-     * @param herdFactor the founder's herd size factor
-     * @param packFactor the founder's pack size factor
-     * @param carnivore whether the founder is a carnivore
+     * @param groupSizeFactor the founder's factor of the gene that sizes its group: pack size for
+     *     a carnivore, herd size for any other animal ({@code JoinGroup.groupSizeFactor})
      * @return the capacity, 1 or more
      */
-    static int capacity(int groupSizeMax, double herdFactor, double packFactor, boolean carnivore) {
-        return GenomeEffects.groupCapacity(groupSizeMax, carnivore ? packFactor : herdFactor);
+    static int capacity(int groupSizeMax, double groupSizeFactor) {
+        return GenomeEffects.groupCapacity(groupSizeMax, groupSizeFactor);
     }
 
     /** The animal's group, or {@code null}. Always {@code null} on the client. */

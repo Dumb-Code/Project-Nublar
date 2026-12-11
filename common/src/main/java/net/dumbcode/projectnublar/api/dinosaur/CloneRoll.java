@@ -1,0 +1,364 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.gene.DonorEffects;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+
+/**
+ * The hatch roll (F1.5): what makes each clone of one genome differ. An egg carries no rolled
+ * value; the roll runs once per animal, at hatch, on the level's random, and gives the animal's
+ * genome its {@link CloneVariation}:
+ *
+ * <ul>
+ *   <li>a stat factor from 1 − v to 1 + v for each number gene but size, with v = {@code
+ *       editing.variation_percent} (D725). The factor sits apart from the gene values, so gene
+ *       effects, breeding and the hunt-style input read the unvaried genes (BD-4, BD-5);
+ *   <li>the size: a factor inside the same percent, times the species' {@code gender_size_weights}
+ *       value of the rolled gender (decision 24);
+ *   <li>the gender, by {@link EditRules#genderOutcome};
+ *   <li>the morph: albino or melanistic at {@code editing.morph_chance}, and rabbit DNA adds an
+ *       albino chance (D579);
+ *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
+ *   <li>the percent that a random-gene donor (the villager) gives each number gene (D578).
+ * </ul>
+ *
+ * <p>It also colours each layer that the player did not colour from the species' palettes (an
+ * offset layer follows its source); a morph replaces that palette roll. The colour buttons of the
+ * Edit tab call {@link #rollNatural} and {@link #rollRandom}. Every method returns a new value and
+ * changes none of its arguments. Pure but for the random: the numbers come from the arguments.
+ */
+public final class CloneRoll {
+    /**
+     * The albino chance that rabbit DNA adds at the most share that one donor can have (D579):
+     * 0.05, times min(1, share ÷ {@code editing.donor_max_share}). Tuned in playtest.
+     */
+    private static final double RABBIT_ALBINO_CHANCE = 0.05;
+
+    private static final double PERCENT = 100.0;
+
+    private static final double NO_CHANGE = 1.0;
+
+    /** The size gene: its variation is the size factor, not a stat factor. */
+    private static final Genes.Gene SIZE = Objects.requireNonNull(Genes.byName("size"), "size");
+
+    /** The old gender gene: 2.0 is male, any other value female (decision 10). */
+    private static final Genes.Gene GENDER =
+            Objects.requireNonNull(Genes.byName("gender"), "gender");
+
+    /** The four odd behaviours that a risky genome can hatch with. */
+    private static final List<RiskBehaviour> RISK_BEHAVIOURS =
+            List.of(
+                    RiskBehaviour.STRESSES_EASILY,
+                    RiskBehaviour.FLIPPED_DAY_NIGHT,
+                    RiskBehaviour.LONER,
+                    RiskBehaviour.MORE_AGGRESSIVE);
+
+    private CloneRoll() {
+        throw new AssertionError("No CloneRoll instances");
+    }
+
+    /**
+     * Rolls a hatch with the loaded server file's {@code editing} values, or their defaults while
+     * none is loaded, as the animal's stat rebuild reads them. The egg item's hatch calls it.
+     *
+     * @param genome the egg's genome; it does not change
+     * @param species the hatching animal's species record
+     * @param random the level's random
+     * @return the animal's genome: a copy of {@code genome} with its rolled values
+     * @throws NullPointerException if an argument is null
+     */
+    public static DinoData roll(DinoData genome, SpeciesData species, RandomSource random) {
+        boolean loaded = NublarConfig.SERVER_SPEC.isLoaded();
+        EditGates gates = loaded ? NublarConfig.editing().gates() : EditGates.DEFAULTS;
+        RiskCoefficients coefficients =
+                loaded ? NublarConfig.editing().risk() : RiskCoefficients.DEFAULTS;
+        return roll(genome, species, gates, coefficients, random);
+    }
+
+    /**
+     * Rolls a hatch. A random-gene donor is an animal in {@link DonorEffects#RANDOM_GENE_DONOR}.
+     *
+     * @param genome the egg's genome; it does not change
+     * @param species the hatching animal's species record: its gender size weights and palettes
+     * @param gates the variation percent, the morph chance, the gender rule, the donor share and
+     *     the random-gene range
+     * @param coefficients the risk numbers, for the abnormal behaviour chance
+     * @param random the random source
+     * @return the animal's genome: a copy of {@code genome} with its rolled values
+     * @throws NullPointerException if an argument is null
+     */
+    public static DinoData roll(
+            DinoData genome,
+            SpeciesData species,
+            EditGates gates,
+            RiskCoefficients coefficients,
+            RandomSource random) {
+        return roll(genome, species, gates, coefficients, CloneRoll::isRandomGeneDonor, random);
+    }
+
+    /**
+     * {@link #roll(DinoData, SpeciesData, EditGates, RiskCoefficients, RandomSource)} with the test
+     * of a random-gene donor given: a unit test has no bound entity tags.
+     */
+    static DinoData roll(
+            DinoData genome,
+            SpeciesData species,
+            EditGates gates,
+            RiskCoefficients coefficients,
+            Predicate<EntityType<?>> randomGeneDonor,
+            RandomSource random) {
+        Objects.requireNonNull(genome, "genome");
+        Objects.requireNonNull(species, "species");
+        Objects.requireNonNull(gates, "gates");
+        Objects.requireNonNull(coefficients, "coefficients");
+        Objects.requireNonNull(randomGeneDonor, "randomGeneDonor");
+        Objects.requireNonNull(random, "random");
+
+        Gender gender = rollGender(genome, gates, random);
+        double sizeFactor =
+                rollFactor(gates.variationPercent(), random) * genderSizeWeight(species, gender);
+        Morph morph = rollMorph(genome, gates, random);
+        CloneVariation variation =
+                new CloneVariation(
+                        rollStatFactors(gates.variationPercent(), random),
+                        sizeFactor,
+                        morph,
+                        Optional.of(gender),
+                        rollRiskBehaviour(genome, coefficients, random),
+                        rollRandomGenes(genome, gates, randomGeneDonor, random));
+        DinoData hatched = genome.withVariation(variation);
+        if (morph != Morph.NONE) {
+            return hatched;
+        }
+        return hatched.withLayerColours(
+                naturalColours(species.look().palettes(), genome.layerColours(), random));
+    }
+
+    /**
+     * Rolls a natural colour for each layer that the species has palettes for, and for each offset
+     * layer from its source: the Edit tab's Natural button.
+     *
+     * @param species the species record
+     * @param random the random source
+     * @return each rolled layer's colour; empty for a species with no palettes
+     * @throws NullPointerException if an argument is null
+     */
+    public static Map<VariantLayer, LayerColour> rollNatural(
+            SpeciesData species, RandomSource random) {
+        Objects.requireNonNull(random, "random");
+        return Map.copyOf(naturalColours(species.look().palettes(), Map.of(), random));
+    }
+
+    /**
+     * Rolls a random colour for each given layer, inside {@link Palette#NO_NEON}: the Edit tab's
+     * Random button. It never gives neon.
+     *
+     * @param layers the layers to colour
+     * @param random the random source
+     * @return each layer's colour
+     * @throws NullPointerException if an argument or a layer is null
+     */
+    public static Map<VariantLayer, LayerColour> rollRandom(
+            Collection<VariantLayer> layers, RandomSource random) {
+        Objects.requireNonNull(random, "random");
+        Map<VariantLayer, LayerColour> colours = new HashMap<>();
+        for (VariantLayer layer : layers) {
+            colours.put(Objects.requireNonNull(layer, "layer"), Palette.NO_NEON.roll(random));
+        }
+        return Map.copyOf(colours);
+    }
+
+    /** Whether an animal is in {@link DonorEffects#RANDOM_GENE_DONOR}; needs the bound tags. */
+    private static boolean isRandomGeneDonor(EntityType<?> type) {
+        return BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(DonorEffects.RANDOM_GENE_DONOR);
+    }
+
+    /**
+     * The gender: {@link EditRules#genderOutcome} of the genome's choice. An egg of the creative
+     * tab, or one saved before F1.5, has no choice (Random) but the old gender gene: it keeps the
+     * gender that the gene gives, as before F1.5.
+     */
+    private static Gender rollGender(DinoData genome, EditGates gates, RandomSource random) {
+        if (genome.genderChoice() == GenderChoice.RANDOM
+                && genome.getAdvancedGenes().containsKey(GENDER)) {
+            return genome.gender();
+        }
+        return EditRules.genderOutcome(
+                genome.genderChoice(),
+                genome.genderSure(),
+                random.nextDouble(),
+                random.nextBoolean(),
+                gates);
+    }
+
+    /** A factor from 1 − v to 1 + v, with v the variation percent ÷ 100. */
+    private static double rollFactor(double variationPercent, RandomSource random) {
+        return NO_CHANGE + variationPercent / PERCENT * (2 * random.nextDouble() - 1);
+    }
+
+    /** The species' size weight of a gender (decision 24); 1 for a species with none. */
+    private static double genderSizeWeight(SpeciesData species, Gender gender) {
+        return species.growth()
+                .genderSizeWeights()
+                .map(weights -> gender == Gender.MALE ? weights.male() : weights.female())
+                .orElse(NO_CHANGE);
+    }
+
+    /** A stat factor for each number gene but size, in the gene registry's order. */
+    private static Map<Genes.Gene, Double> rollStatFactors(
+            double variationPercent, RandomSource random) {
+        Map<Genes.Gene, Double> factors = new HashMap<>();
+        for (Genes.Gene gene : GeneInit.getList()) {
+            if (gene.kind() == GeneKind.NUMBER && !gene.equals(SIZE)) {
+                factors.put(gene, rollFactor(variationPercent, random));
+            }
+        }
+        return factors;
+    }
+
+    /**
+     * The morph. Rabbit DNA's albino chance comes first, then {@code editing.morph_chance} of
+     * albino or melanistic, half each.
+     */
+    private static Morph rollMorph(DinoData genome, EditGates gates, RandomSource random) {
+        double rabbit =
+                RABBIT_ALBINO_CHANCE * shareFactor(donorShare(genome, EntityTypes.RABBIT), gates);
+        double roll = random.nextDouble();
+        if (roll < rabbit) {
+            return Morph.ALBINO;
+        }
+        if (roll < rabbit + gates.morphChance()) {
+            return random.nextBoolean() ? Morph.ALBINO : Morph.MELANISTIC;
+        }
+        return Morph.NONE;
+    }
+
+    /** The risk behaviour: one of the four at the genome's abnormal behaviour chance. */
+    private static RiskBehaviour rollRiskBehaviour(
+            DinoData genome, RiskCoefficients coefficients, RandomSource random) {
+        if (random.nextDouble() >= abnormalChance(genome, coefficients)) {
+            return RiskBehaviour.NONE;
+        }
+        return RISK_BEHAVIOURS.get(random.nextInt(RISK_BEHAVIOURS.size()));
+    }
+
+    /**
+     * The genome's abnormal behaviour chance. A genome that {@link GenomeRisk} refuses (a donor
+     * share below 0 or not a number, from a broken save) hatches with none, and one warning in the
+     * log, as the stat rebuild treats it.
+     */
+    private static double abnormalChance(DinoData genome, RiskCoefficients coefficients) {
+        try {
+            return GenomeRisk.evaluate(genome, coefficients).abnormalChance();
+        } catch (IllegalArgumentException e) {
+            Constants.LOG.warn(
+                    "A genome of base {} has no valid risk, so it hatches with no risk"
+                            + " behaviour: {}",
+                    genome.getBaseDino(),
+                    e.getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * The percent of each number gene that the random-gene donors give: for each such donor, a
+     * value from −range to +range, with range = {@code editing.random_gene_range} × min(1, share ÷
+     * the most share). Empty for a genome with no such donor.
+     */
+    private static Map<Genes.Gene, Double> rollRandomGenes(
+            DinoData genome,
+            EditGates gates,
+            Predicate<EntityType<?>> randomGeneDonor,
+            RandomSource random) {
+        Map<Genes.Gene, Double> percents = new HashMap<>();
+        for (Map.Entry<DinoData.EntityInfo, Double> donor :
+                genome.getEntityPercentages().entrySet()) {
+            EntityType<?> type = donor.getKey().type();
+            if (!isDonor(genome, type) || !randomGeneDonor.test(type)) {
+                continue;
+            }
+            double range = gates.randomGeneRange() * shareFactor(donor.getValue(), gates);
+            for (Genes.Gene gene : GeneInit.getList()) {
+                if (gene.kind() == GeneKind.NUMBER) {
+                    percents.merge(gene, range * (2 * random.nextDouble() - 1), Double::sum);
+                }
+            }
+        }
+        return percents;
+    }
+
+    /** The share of all entries of one donor animal, in percent. */
+    private static double donorShare(DinoData genome, EntityType<?> donorType) {
+        double share = 0;
+        for (Map.Entry<DinoData.EntityInfo, Double> donor :
+                genome.getEntityPercentages().entrySet()) {
+            EntityType<?> type = donor.getKey().type();
+            if (type == donorType && isDonor(genome, type)) {
+                share += donor.getValue();
+            }
+        }
+        return share;
+    }
+
+    /**
+     * Whether an entry of the donor map is a donor: a genome of the legacy Edit page holds its base
+     * species there too (decision 8).
+     */
+    private static boolean isDonor(DinoData genome, EntityType<?> type) {
+        return type != null && type != genome.getBaseDino();
+    }
+
+    /** min(1, share ÷ the most share that one donor can have), not below 0. */
+    private static double shareFactor(double sharePercent, EditGates gates) {
+        return Math.clamp(sharePercent / gates.donorMaxShare(), 0.0, 1.0);
+    }
+
+    /**
+     * The colours after the palette roll: {@code kept} (the player's colours), and a rolled colour
+     * for each other layer that has palettes, then for each offset layer whose source has a colour.
+     * It adds no colour past {@link DinoData#MAX_LAYER_COLOURS}.
+     */
+    private static Map<VariantLayer, LayerColour> naturalColours(
+            List<Palette.Layer> layers, Map<VariantLayer, LayerColour> kept, RandomSource random) {
+        Map<VariantLayer, LayerColour> colours = new HashMap<>(kept);
+        for (Palette.Layer layer : layers) {
+            if (layer.palettes().isEmpty() || !hasRoom(colours, layer.key())) {
+                continue;
+            }
+            Palette.pick(layer.palettes(), random)
+                    .ifPresent(palette -> colours.put(layer.key(), palette.roll(random)));
+        }
+        for (Palette.Layer layer : layers) {
+            if (layer.offset().isEmpty() || !hasRoom(colours, layer.key())) {
+                continue;
+            }
+            Palette.Offset offset = layer.offset().orElseThrow();
+            LayerColour source = colours.get(offset.source(layer.key()));
+            if (source != null) {
+                colours.put(layer.key(), offset.apply(source));
+            }
+        }
+        return colours;
+    }
+
+    /** Whether a layer still needs a colour and the genome has room for one more. */
+    private static boolean hasRoom(Map<VariantLayer, LayerColour> colours, VariantLayer key) {
+        return !colours.containsKey(key) && colours.size() < DinoData.MAX_LAYER_COLOURS;
+    }
+}

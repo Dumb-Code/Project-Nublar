@@ -1,0 +1,589 @@
+package net.dumbcode.projectnublar.api.dinosaur;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
+import net.dumbcode.projectnublar.registry.GeneInit;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * {@link CloneRoll}: the hatch roll that makes each clone of one genome differ: the stat and size
+ * factors, the gender, the morph, the layer colours, the risk behaviour and a random-gene donor's
+ * percents. The roll never changes the egg's genome.
+ */
+class CloneRollTest {
+    private static final int ROLLS = 1000;
+
+    /** Enough rolls for a 5 % chance to land near 500. */
+    private static final int MANY_ROLLS = 10_000;
+
+    private static final VariantLayer BODY = VariantLayer.ownSet("body");
+    private static final VariantLayer OUTLINE = VariantLayer.ownSet("outline");
+    private static final VariantLayer BELLY = VariantLayer.ownSet("belly");
+
+    /** HSL read back from an 8-bit colour: hue in degrees, saturation and lightness in percent. */
+    private static final double HUE_TOLERANCE = 2;
+
+    private static final double SATURATION_TOLERANCE = 2;
+    private static final double LIGHTNESS_TOLERANCE = 1;
+
+    /** A wide, mid-grey palette: enough colour that 8 bits read its hue back closely. */
+    private static final Palette WIDE = palette(20, 40, 40, 60, 40, 60, 10);
+
+    private static final Genes.Gene SIZE = gene("size");
+    private static final Genes.Gene GENDER = gene("gender");
+    private static final Genes.Gene SPEED = gene("speed");
+
+    @BeforeAll
+    static void bootstrap() {
+        TestBootstrap.ensure();
+    }
+
+    // Colours
+
+    @Test
+    void oneThousandNaturalRollsStayInsideThePaletteRanges() {
+        Palette narrow = palette(200, 220, 30, 45, 35, 50, 10);
+        SpeciesData species = species(layer(BODY, WIDE, narrow));
+        RandomSource random = RandomSource.create(1);
+
+        for (int i = 0; i < ROLLS; i++) {
+            LayerColour colour = CloneRoll.rollNatural(species, random).get(BODY);
+            double[] hsl = hslOf(colour.rgb());
+            assertTrue(
+                    isInside(hsl, WIDE) || isInside(hsl, narrow),
+                    "roll " + i + " gave HSL " + hsl[0] + ", " + hsl[1] + ", " + hsl[2]);
+        }
+    }
+
+    @Test
+    void aPaletteWithWeightZeroIsNeverPicked() {
+        Palette never = palette(200, 220, 40, 60, 40, 60, 0);
+        SpeciesData species = species(layer(BODY, never, WIDE));
+        RandomSource random = RandomSource.create(2);
+
+        for (int i = 0; i < ROLLS; i++) {
+            double[] hsl = hslOf(CloneRoll.rollNatural(species, random).get(BODY).rgb());
+            assertTrue(isInside(hsl, WIDE), "the weight 0 palette was picked: hue " + hsl[0]);
+        }
+    }
+
+    @Test
+    void aMorphReplacesThePaletteResult() {
+        SpeciesData species = species(layer(BODY, WIDE), layer(BELLY, WIDE));
+        LayerColour picked = LayerColour.of(0x336699);
+        DinoData egg = egg().withLayerColours(Map.of(BELLY, picked));
+        EditGates alwaysMorph = gates(EditGates.DEFAULTS.variationPercent(), 1.0);
+        RandomSource random = RandomSource.create(3);
+
+        for (int i = 0; i < ROLLS; i++) {
+            DinoData hatched = roll(egg, species, alwaysMorph, RiskCoefficients.DEFAULTS, random);
+            assertNotEquals(Morph.NONE, hatched.variation().morph());
+            assertTrue(hatched.layerColour(BODY).isUnset(), "a morph rolled a palette colour");
+            assertEquals(picked, hatched.layerColour(BELLY), "a morph lost the player's colour");
+        }
+    }
+
+    @Test
+    void oneThousandRandomRollsNeverGiveNeon() {
+        RandomSource random = RandomSource.create(4);
+        for (int i = 0; i < ROLLS; i++) {
+            Map<VariantLayer, LayerColour> colours =
+                    CloneRoll.rollRandom(List.of(BODY, BELLY), random);
+            assertEquals(Set.of(BODY, BELLY), colours.keySet());
+            for (LayerColour colour : colours.values()) {
+                double[] hsl = hslOf(colour.rgb());
+                assertTrue(
+                        hsl[1] <= 35 + SATURATION_TOLERANCE
+                                && hsl[1] >= 20 - SATURATION_TOLERANCE
+                                && hsl[2] <= 38 + LIGHTNESS_TOLERANCE
+                                && hsl[2] >= 26 - LIGHTNESS_TOLERANCE,
+                        "roll " + i + " gave saturation " + hsl[1] + ", lightness " + hsl[2]);
+            }
+        }
+    }
+
+    @Test
+    void anOutlineLayerFollowsItsSourceLayerByItsOffset() {
+        Palette fixed = palette(100, 100, 50, 50, 40, 40, 10);
+        Palette.Layer outline =
+                new Palette.Layer(
+                        OUTLINE, List.of(), Optional.of(new Palette.Offset("body", 20, -10, -8)));
+        SpeciesData species = species(layer(BODY, fixed), outline);
+
+        Map<VariantLayer, LayerColour> colours =
+                CloneRoll.rollNatural(species, RandomSource.create(5));
+
+        assertHsl(colours.get(BODY), 100, 50, 40);
+        assertHsl(colours.get(OUTLINE), 120, 40, 32);
+
+        // A source that the player coloured: the outline follows the player's colour.
+        LayerColour picked = LayerColour.of(rgbOf(300, 60, 50));
+        DinoData hatched =
+                rollWithoutMorph(egg().withLayerColours(Map.of(BODY, picked)), species, 6);
+        assertEquals(picked, hatched.layerColour(BODY));
+        assertHsl(hatched.layerColour(OUTLINE), 320, 50, 42);
+    }
+
+    @Test
+    void aLayerThatThePlayerColouredKeepsItsColour() {
+        SpeciesData species = species(layer(BODY, WIDE), layer(BELLY, WIDE));
+        LayerColour picked = new LayerColour(0x112233, 80, 90, 70);
+        DinoData egg = egg().withLayerColours(Map.of(BELLY, picked));
+        RandomSource random = RandomSource.create(7);
+
+        for (int i = 0; i < ROLLS; i++) {
+            DinoData hatched = rollWithoutMorph(egg, species, random);
+            assertEquals(picked, hatched.layerColour(BELLY));
+            assertFalse(hatched.layerColour(BODY).isUnset(), "the body got no natural colour");
+        }
+    }
+
+    @Test
+    void aLayerWithNoPaletteStaysUnset() {
+        SpeciesData species = species(layer(BODY, WIDE));
+
+        DinoData hatched = rollWithoutMorph(egg(), species, 8);
+
+        assertFalse(hatched.layerColour(BODY).isUnset());
+        assertTrue(hatched.layerColour(BELLY).isUnset(), "a layer with no palette got a colour");
+        assertEquals(Set.of(BODY), hatched.layerColours().keySet());
+        assertEquals(Map.of(), roll(egg(), SpeciesData.FALLBACK, 9).layerColours());
+    }
+
+    // Stats, size and gender
+
+    @Test
+    void everyStatFactorStaysInsideTheVariationPercent() {
+        assertFactorsInside(EditGates.DEFAULTS, 0.08);
+        assertFactorsInside(gates(20, EditGates.DEFAULTS.morphChance()), 0.20);
+    }
+
+    private static void assertFactorsInside(EditGates gates, double variation) {
+        RandomSource random = RandomSource.create(10);
+        double furthest = 0;
+        for (int i = 0; i < ROLLS; i++) {
+            CloneVariation rolled =
+                    roll(egg(), SpeciesData.FALLBACK, gates, RiskCoefficients.DEFAULTS, random)
+                            .variation();
+            for (Genes.Gene gene : numberGenesButSize()) {
+                double factor = rolled.statFactors().get(gene);
+                assertTrue(
+                        factor >= 1 - variation && factor <= 1 + variation,
+                        gene.name() + " factor " + factor + " is outside ±" + variation);
+                furthest = Math.max(furthest, Math.abs(factor - 1));
+            }
+            assertFalse(rolled.statFactors().containsKey(SIZE), "size has its own factor");
+        }
+        assertTrue(furthest > variation * 0.9, "the rolls never came near ±" + variation);
+    }
+
+    /** Decision 24: a factor inside the variation percent, times the rolled gender's weight. */
+    @Test
+    void theSizeFactorFollowsTheVariationAndTheGenderWeight() {
+        SpeciesData weighted = species(); // male 1.0, female 1.1
+        RandomSource random = RandomSource.create(11);
+        for (int i = 0; i < ROLLS; i++) {
+            double female =
+                    roll(egg().withGenderChoice(GenderChoice.FEMALE, true), weighted, random)
+                            .variation()
+                            .sizeFactor();
+            assertTrue(female >= 0.92 * 1.1 && female <= 1.08 * 1.1, "female size " + female);
+            double male =
+                    roll(egg().withGenderChoice(GenderChoice.MALE, true), weighted, random)
+                            .variation()
+                            .sizeFactor();
+            assertTrue(male >= 0.92 && male <= 1.08, "male size " + male);
+            double plain = roll(egg(), SpeciesData.FALLBACK, random).variation().sizeFactor();
+            assertTrue(plain >= 0.92 && plain <= 1.08, "size with no weights " + plain);
+        }
+    }
+
+    @Test
+    void aSureGenderChoiceHatchesThatGender() {
+        RandomSource random = RandomSource.create(12);
+        for (int i = 0; i < ROLLS; i++) {
+            DinoData hatched =
+                    roll(egg().withGenderChoice(GenderChoice.FEMALE, true), species(), random);
+            assertEquals(Optional.of(Gender.FEMALE), hatched.variation().gender());
+            assertEquals(Gender.FEMALE, hatched.gender());
+        }
+    }
+
+    /**
+     * An egg of the creative tab, or one saved before F1.5, holds the old gender gene and no gender
+     * choice: it keeps the gender that the gene gives (2.0 male, else female).
+     */
+    @Test
+    void anEggWithTheOldGenderGeneKeepsItsGender() {
+        RandomSource random = RandomSource.create(13);
+        DinoData male = egg();
+        male.setGeneValue(GENDER, 2.0);
+        DinoData female = egg();
+        female.setGeneValue(GENDER, 1.0);
+        for (int i = 0; i < ROLLS; i++) {
+            assertEquals(Gender.MALE, roll(male, species(), random).gender());
+            assertEquals(Gender.FEMALE, roll(female, species(), random).gender());
+        }
+    }
+
+    // One roll per animal
+
+    @Test
+    void twoRollsOfOneGenomeDiffer() {
+        DinoData egg = egg();
+        RandomSource random = RandomSource.create(14);
+
+        DinoData first = roll(egg, species(), random);
+        DinoData second = roll(egg, species(), random);
+
+        assertFalse(first.variation().isEmpty());
+        assertNotEquals(first.variation(), second.variation());
+        assertNotEquals(
+                first.variation().statFactors().get(SPEED),
+                second.variation().statFactors().get(SPEED));
+    }
+
+    @Test
+    void theRollNeverChangesTheEggsGenome() {
+        DinoData egg = egg().withLayerColours(Map.of(BELLY, LayerColour.of(0x445566)));
+        egg.setGeneValue(SPEED, 20);
+        egg.addEntity(new DinoData.EntityInfo(EntityTypes.VILLAGER, null), 25);
+        DinoData before = egg.copy();
+
+        DinoData hatched = roll(egg, species(layer(BODY, WIDE)), 15);
+
+        assertEquals(before, egg);
+        assertTrue(egg.variation().isEmpty(), "the egg's genome holds a rolled value");
+        assertNotEquals(egg, hatched);
+        assertEquals(egg.getAdvancedGenes(), hatched.getAdvancedGenes(), "a gene value changed");
+    }
+
+    // Risk behaviour
+
+    @Test
+    void aChanceOfZeroGivesNoRiskBehaviour() {
+        RiskCoefficients never = abnormal(0, 0);
+        DinoData risky = egg();
+        risky.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 50);
+        risky.setGeneValue(SPEED, 30);
+        RandomSource random = RandomSource.create(16);
+
+        for (int i = 0; i < ROLLS; i++) {
+            DinoData hatched = roll(risky, species(), EditGates.DEFAULTS, never, random);
+            assertEquals(RiskBehaviour.NONE, hatched.variation().riskBehaviour());
+        }
+    }
+
+    @Test
+    void aChanceOfOneGivesOneOfTheFour() {
+        RiskCoefficients always = abnormal(0, 100);
+        DinoData oneEdit = egg();
+        oneEdit.setGeneValue(SPEED, 10);
+        RandomSource random = RandomSource.create(17);
+        Set<RiskBehaviour> seen = EnumSet.noneOf(RiskBehaviour.class);
+
+        for (int i = 0; i < ROLLS; i++) {
+            RiskBehaviour behaviour =
+                    roll(oneEdit, species(), EditGates.DEFAULTS, always, random)
+                            .variation()
+                            .riskBehaviour();
+            assertNotEquals(RiskBehaviour.NONE, behaviour);
+            seen.add(behaviour);
+        }
+        assertEquals(EnumSet.complementOf(EnumSet.of(RiskBehaviour.NONE)), seen);
+    }
+
+    // Donors that change the roll
+
+    @Test
+    void aVillagerDonorAtTwentyFivePercentStaysInsideSevenAndAHalfPercent() {
+        DinoData egg = egg();
+        egg.addEntity(new DinoData.EntityInfo(EntityTypes.VILLAGER, null), 25);
+        Predicate<EntityType<?>> villager = type -> type == EntityTypes.VILLAGER;
+        RandomSource random = RandomSource.create(18);
+        double furthest = 0;
+
+        for (int i = 0; i < ROLLS; i++) {
+            Map<Genes.Gene, Double> percents =
+                    CloneRoll.roll(
+                                    egg,
+                                    species(),
+                                    EditGates.DEFAULTS,
+                                    RiskCoefficients.DEFAULTS,
+                                    villager,
+                                    random)
+                            .variation()
+                            .randomGenePercents();
+            assertEquals(Set.copyOf(numberGenes()), percents.keySet());
+            for (double percent : percents.values()) {
+                assertTrue(Math.abs(percent) <= 7.5, "a villager at 25 % gave " + percent);
+                furthest = Math.max(furthest, Math.abs(percent));
+            }
+        }
+        assertTrue(furthest > 7, "the rolls never came near ±7.5: " + furthest);
+
+        DinoData cow = egg();
+        cow.addEntity(new DinoData.EntityInfo(EntityTypes.COW, null), 25);
+        CloneVariation plain =
+                CloneRoll.roll(
+                                cow,
+                                species(),
+                                EditGates.DEFAULTS,
+                                RiskCoefficients.DEFAULTS,
+                                villager,
+                                random)
+                        .variation();
+        assertEquals(Map.of(), plain.randomGenePercents(), "a donor outside the tag");
+    }
+
+    @Test
+    void fullRabbitDnaAddsFivePointsOfAlbinoChance() {
+        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
+        DinoData rabbit = egg();
+        rabbit.addEntity(new DinoData.EntityInfo(EntityTypes.RABBIT, null), 50);
+        RandomSource random = RandomSource.create(20);
+        int albino = 0;
+
+        for (int i = 0; i < MANY_ROLLS; i++) {
+            Morph morph =
+                    roll(rabbit, species(), noMorph, RiskCoefficients.DEFAULTS, random)
+                            .variation()
+                            .morph();
+            assertNotEquals(Morph.MELANISTIC, morph, "rabbit DNA gave a melanistic morph");
+            if (morph == Morph.ALBINO) {
+                albino++;
+            }
+            assertEquals(
+                    Morph.NONE,
+                    roll(egg(), species(), noMorph, RiskCoefficients.DEFAULTS, random)
+                            .variation()
+                            .morph(),
+                    "a morph with a morph chance of 0 and no rabbit");
+        }
+        // 5 % of 10,000 is 500; ±100 is more than four standard deviations.
+        assertTrue(albino >= 400 && albino <= 600, "albino " + albino + " in " + MANY_ROLLS);
+    }
+
+    // Helpers
+
+    private static Genes.Gene gene(String name) {
+        return Objects.requireNonNull(Genes.byName(name), name);
+    }
+
+    private static List<Genes.Gene> numberGenes() {
+        return GeneInit.getList().stream().filter(gene -> gene.kind() == GeneKind.NUMBER).toList();
+    }
+
+    private static List<Genes.Gene> numberGenesButSize() {
+        return numberGenes().stream().filter(gene -> !gene.equals(SIZE)).toList();
+    }
+
+    /**
+     * A genome at 100 %, as a hatch receives it. A pig stands in for the mod's dinosaurs, which a
+     * unit test cannot register.
+     */
+    private static DinoData egg() {
+        DinoData genome = new DinoData();
+        genome.setBaseDino(EntityTypes.PIG);
+        genome.setBasePercentage(100);
+        return genome;
+    }
+
+    private static DinoData roll(DinoData genome, SpeciesData species, long seed) {
+        return roll(genome, species, RandomSource.create(seed));
+    }
+
+    /** A roll with a morph chance of 0: a morph would replace the palette roll. */
+    private static DinoData rollWithoutMorph(DinoData genome, SpeciesData species, long seed) {
+        return rollWithoutMorph(genome, species, RandomSource.create(seed));
+    }
+
+    private static DinoData rollWithoutMorph(
+            DinoData genome, SpeciesData species, RandomSource random) {
+        EditGates noMorph = gates(EditGates.DEFAULTS.variationPercent(), 0);
+        return roll(genome, species, noMorph, RiskCoefficients.DEFAULTS, random);
+    }
+
+    private static DinoData roll(DinoData genome, SpeciesData species, RandomSource random) {
+        return roll(genome, species, EditGates.DEFAULTS, RiskCoefficients.DEFAULTS, random);
+    }
+
+    private static DinoData roll(
+            DinoData genome,
+            SpeciesData species,
+            EditGates gates,
+            RiskCoefficients coefficients,
+            RandomSource random) {
+        return CloneRoll.roll(genome, species, gates, coefficients, random);
+    }
+
+    /**
+     * {@link SpeciesDataCodecTest#full()} with {@code palettes}; its gender weights are 1.0, 1.1.
+     */
+    private static SpeciesData species(Palette.Layer... palettes) {
+        SpeciesData full = SpeciesDataCodecTest.full();
+        SpeciesData.Look look =
+                new SpeciesData.Look(
+                        full.look().eggModel(), full.look().variants(), List.of(palettes));
+        return new SpeciesData(
+                full.entityType(),
+                full.clade(),
+                full.stats(),
+                full.group(),
+                full.breeding(),
+                full.growth(),
+                full.behaviour(),
+                full.diet(),
+                full.fossil(),
+                full.movement(),
+                look,
+                full.carriedOver());
+    }
+
+    private static Palette.Layer layer(VariantLayer key, Palette... palettes) {
+        return new Palette.Layer(key, List.of(palettes), Optional.empty());
+    }
+
+    private static Palette palette(
+            int hueMin,
+            int hueMax,
+            int saturationMin,
+            int saturationMax,
+            int lightnessMin,
+            int lightnessMax,
+            int weight) {
+        return new Palette(
+                new InclusiveRange<>(hueMin, hueMax),
+                new InclusiveRange<>(saturationMin, saturationMax),
+                new InclusiveRange<>(lightnessMin, lightnessMax),
+                weight);
+    }
+
+    /** {@link EditGates#DEFAULTS} with another variation percent and morph chance. */
+    private static EditGates gates(double variationPercent, double morphChance) {
+        EditGates d = EditGates.DEFAULTS;
+        return new EditGates(
+                d.cloneThreshold(),
+                d.editThreshold(),
+                d.genderSureThreshold(),
+                d.genderRandomChance(),
+                d.donorSlotThresholds(),
+                d.donorMaxShare(),
+                d.attackDefenseThreshold(),
+                d.clonesPerEditSlot(),
+                d.startingEditSlots(),
+                d.specialSlotThresholds(),
+                variationPercent,
+                morphChance,
+                d.sliderRangeAtEditThreshold(),
+                d.sliderRangeAtFull(),
+                d.previewCensorBelow(),
+                d.hornListThreshold(),
+                d.randomGeneRange());
+    }
+
+    /** {@link RiskCoefficients#DEFAULTS} with other abnormal behaviour numbers. */
+    private static RiskCoefficients abnormal(double perShareSquared, double perEdit) {
+        RiskCoefficients d = RiskCoefficients.DEFAULTS;
+        return new RiskCoefficients(
+                d.failurePerShareSquared(),
+                d.failurePerEdit(),
+                perShareSquared,
+                perEdit,
+                d.tradeOffBase(),
+                d.tradeOffPerShareSquared(),
+                d.tradeOffPerEdit(),
+                d.stressThreshold(),
+                d.lonerGroupMax(),
+                d.aggressionPercent());
+    }
+
+    private static boolean isInside(double[] hsl, Palette palette) {
+        return hsl[0] >= palette.hue().minInclusive() - HUE_TOLERANCE
+                && hsl[0] <= palette.hue().maxInclusive() + HUE_TOLERANCE
+                && hsl[1] >= palette.saturation().minInclusive() - SATURATION_TOLERANCE
+                && hsl[1] <= palette.saturation().maxInclusive() + SATURATION_TOLERANCE
+                && hsl[2] >= palette.lightness().minInclusive() - LIGHTNESS_TOLERANCE
+                && hsl[2] <= palette.lightness().maxInclusive() + LIGHTNESS_TOLERANCE;
+    }
+
+    private static void assertHsl(LayerColour colour, double hue, double saturation, double light) {
+        double[] hsl = hslOf(colour.rgb());
+        String message = "HSL " + hsl[0] + ", " + hsl[1] + ", " + hsl[2];
+        assertEquals(hue, hsl[0], HUE_TOLERANCE, message);
+        assertEquals(saturation, hsl[1], SATURATION_TOLERANCE, message);
+        assertEquals(light, hsl[2], LIGHTNESS_TOLERANCE, message);
+    }
+
+    /**
+     * Hue in degrees, saturation and lightness in percent, of an RGB colour: the textbook formula,
+     * written apart from the code under test.
+     */
+    private static double[] hslOf(int rgb) {
+        double r = ARGB.red(rgb) / 255.0;
+        double g = ARGB.green(rgb) / 255.0;
+        double b = ARGB.blue(rgb) / 255.0;
+        double max = Math.max(r, Math.max(g, b));
+        double min = Math.min(r, Math.min(g, b));
+        double chroma = max - min;
+        double lightness = (max + min) / 2;
+        double saturation = chroma == 0 ? 0 : chroma / (1 - Math.abs(2 * lightness - 1));
+        double hue;
+        if (chroma == 0) {
+            hue = 0;
+        } else if (max == r) {
+            hue = 60 * (((g - b) / chroma + 6) % 6);
+        } else if (max == g) {
+            hue = 60 * ((b - r) / chroma + 2);
+        } else {
+            hue = 60 * ((r - g) / chroma + 4);
+        }
+        return new double[] {hue, saturation * 100, lightness * 100};
+    }
+
+    /** An RGB colour of an HSL one, the textbook formula, for a player's pick in a test. */
+    private static int rgbOf(double hue, double saturation, double lightness) {
+        double s = saturation / 100;
+        double l = lightness / 100;
+        double chroma = (1 - Math.abs(2 * l - 1)) * s;
+        double x = chroma * (1 - Math.abs((hue / 60) % 2 - 1));
+        double m = l - chroma / 2;
+        double[] rgb;
+        int sector = (int) (hue / 60) % 6;
+        rgb =
+                switch (sector) {
+                    case 0 -> new double[] {chroma, x, 0};
+                    case 1 -> new double[] {x, chroma, 0};
+                    case 2 -> new double[] {0, chroma, x};
+                    case 3 -> new double[] {0, x, chroma};
+                    case 4 -> new double[] {x, 0, chroma};
+                    default -> new double[] {chroma, 0, x};
+                };
+        return ARGB.color(
+                0,
+                (int) Math.round((rgb[0] + m) * 255),
+                (int) Math.round((rgb[1] + m) * 255),
+                (int) Math.round((rgb[2] + m) * 255));
+    }
+}

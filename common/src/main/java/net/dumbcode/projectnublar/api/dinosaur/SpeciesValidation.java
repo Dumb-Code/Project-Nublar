@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 
@@ -36,6 +37,9 @@ public final class SpeciesValidation {
     private static final Set<String> ROOT_KEYS = rootKeys();
     /** The known keys of each block and each nested record, by its path in the file. */
     private static final Map<String, Set<String>> RECORD_KEYS = recordKeys();
+    /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
+    private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
+    private static final String PALETTES_FIELD = "look.palettes";
 
     /** Backlog M0.B00: sizes 0.01 to 15 blocks. */
     private static final double MIN_SIZE_BLOCKS = 0.01;
@@ -100,7 +104,8 @@ public final class SpeciesValidation {
                 unknown.add(keyPath);
                 continue;
             }
-            Set<String> recordKeys = RECORD_KEYS.get(keyPath);
+            // A record inside a list entry is known by its path without the list indices.
+            Set<String> recordKeys = RECORD_KEYS.get(LIST_INDEX.matcher(keyPath).replaceAll(""));
             if (recordKeys != null) {
                 addUnknownInRecord(keyPath, entry.getValue(), recordKeys, unknown);
             }
@@ -136,7 +141,10 @@ public final class SpeciesValidation {
      * {@code speed} 0.05 to 2.0; both hatch rates 0 to 1; a depth pair has both ends or neither;
      * a cathemeral species has {@code sleep_windows}; each dominance weight 0 to 1, and the three
      * sum to 1 (to 0.001); {@code eat_rate_per_day} and {@code drink_rate_per_day} above 0 and at
-     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1.
+     * most 100; {@code max_days_without_food} and {@code max_days_without_water} at least 1; each
+     * {@code look.palettes} layer listed once, with palettes or an offset (not both, not neither),
+     * its palettes weighing more than 0 in all, and an offset from a layer of the same variant
+     * that has palettes (not from a missing layer, not from another offset layer).
      *
      * @param data a decoded species file
      * @return the messages, empty when the record breaks no rule; unmodifiable
@@ -151,6 +159,7 @@ public final class SpeciesValidation {
         checkBehaviour(data.behaviour(), breaks);
         checkFossil(data.fossil(), breaks);
         checkCarriedOver(data.carriedOver(), breaks);
+        checkPalettes(data.look().palettes(), breaks);
         return breaks.messages();
     }
 
@@ -283,6 +292,64 @@ public final class SpeciesValidation {
                 MIN_DAYS_WITHOUT_NEED);
         breaks.atLeast("carried_over.max_days_without_water", carriedOver.maxDaysWithoutWater(),
                 MIN_DAYS_WITHOUT_NEED);
+    }
+
+    /**
+     * The hatch roll ({@link CloneRoll}) colours a layer from its palettes, then an offset layer
+     * from its source's colour: an offset from a layer with no palettes, or from another offset
+     * layer, would never get a colour.
+     */
+    private static void checkPalettes(List<Palette.Layer> layers, Breaks breaks) {
+        Set<VariantLayer> withPalettes = new HashSet<>();
+        Set<VariantLayer> offsetLayers = new HashSet<>();
+        for (Palette.Layer layer : layers) {
+            if (!layer.palettes().isEmpty()) {
+                withPalettes.add(layer.key());
+            } else if (layer.offset().isPresent()) {
+                offsetLayers.add(layer.key());
+            }
+        }
+        Set<VariantLayer> listed = new HashSet<>();
+        for (int i = 0; i < layers.size(); i++) {
+            Palette.Layer layer = layers.get(i);
+            String field = PALETTES_FIELD + "[" + i + "]";
+            String name = nameOf(layer.key());
+            if (!listed.add(layer.key())) {
+                breaks.add(field, name, "each layer listed once");
+            }
+            if (layer.palettes().isEmpty() == layer.offset().isEmpty()) {
+                breaks.add(field, name, "palettes or an offset, not both and not neither");
+            } else if (!layer.palettes().isEmpty() && totalWeight(layer.palettes()) == 0) {
+                breaks.add(field + ".palettes", 0, "weights that add up to more than 0");
+            }
+            layer.offset().ifPresent(offset -> checkOffset(field, layer.key(), offset,
+                    withPalettes, offsetLayers, breaks));
+        }
+    }
+
+    private static void checkOffset(String field, VariantLayer layer, Palette.Offset offset,
+                                    Set<VariantLayer> withPalettes,
+                                    Set<VariantLayer> offsetLayers, Breaks breaks) {
+        VariantLayer source = offset.source(layer);
+        if (withPalettes.contains(source)) {
+            return;
+        }
+        breaks.add(field + ".offset.from", offset.from(), offsetLayers.contains(source)
+                ? "a layer with palettes, not another offset layer"
+                : "a layer of the same variant that has palettes");
+    }
+
+    private static long totalWeight(List<Palette> palettes) {
+        long total = 0;
+        for (Palette palette : palettes) {
+            total += palette.weight();
+        }
+        return total;
+    }
+
+    /** A layer as a message names it: {@code body}, or {@code sorna/body} for a variant's. */
+    private static String nameOf(VariantLayer layer) {
+        return layer.variant().isEmpty() ? layer.layer() : layer.variant() + "/" + layer.layer();
     }
 
     private static Set<String> rootKeys() {

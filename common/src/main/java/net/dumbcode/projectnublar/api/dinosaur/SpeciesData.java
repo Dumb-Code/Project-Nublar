@@ -124,7 +124,8 @@ public record SpeciesData(
 
     /**
      * Each record nested in a block, by its path {@code <block>.<key>}, with the codec of its keys:
-     * an object, or each entry of a list. The one list of nested records:
+     * an object, or each entry of a list. A record inside a nested record adds its own key to the
+     * path, with no list index ({@code look.palettes.offset}). The one list of nested records:
      * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
      * {@code fossil.biomes} and {@code diet.prey_preferences} are not records, so they are not in
      * it. Its iteration order is unspecified.
@@ -135,7 +136,10 @@ public record SpeciesData(
             GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC,
             BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC,
             BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC,
-            LOOK_KEY + ".variants", Variant.MAP_CODEC);
+            LOOK_KEY + ".variants", Variant.MAP_CODEC,
+            LOOK_KEY + ".palettes", Palette.Layer.MAP_CODEC,
+            LOOK_KEY + ".palettes.palettes", Palette.MAP_CODEC,
+            LOOK_KEY + ".palettes.offset", Palette.Offset.MAP_CODEC);
 
     /**
      * The record of a dinosaur whose species has no file: {@code minecraft:pig}, diurnal, alone
@@ -599,30 +603,41 @@ public record SpeciesData(
     }
 
     /**
-     * The {@code look} block, optional: the egg model and the colour variants.
+     * The {@code look} block, optional: the egg model, the colour variants and the natural colour
+     * palettes.
      *
      * @param eggModel {@code egg_model}: the species' egg model
      * @param variants {@code variants}; empty when the key is absent
+     * @param palettes {@code palettes}: the natural colours of each colour layer that the hatch
+     *                 rolls ({@link CloneRoll}), one entry per layer; empty when the key is absent
      */
-    public record Look(Optional<Identifier> eggModel, List<Variant> variants) {
-        /** A file with no {@code look} block: no egg model, no variant. */
-        public static final Look NONE = new Look(Optional.empty(), List.of());
+    public record Look(Optional<Identifier> eggModel, List<Variant> variants,
+                       List<Palette.Layer> palettes) {
+        /** A file with no {@code look} block: no egg model, no variant, no palette. */
+        public static final Look NONE = new Look(Optional.empty(), List.of(), List.of());
 
-        /** The keys of the {@code look} block. */
+        /**
+         * The keys of the {@code look} block. The palette list holds at most one entry per layer
+         * colour that a genome can hold ({@link DinoData#MAX_LAYER_COLOURS}).
+         */
         public static final MapCodec<Look> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Identifier.CODEC.optionalFieldOf("egg_model").forGetter(Look::eggModel),
                         Variant.CODEC.listOf().optionalFieldOf("variants", List.of())
-                                .forGetter(Look::variants)
+                                .forGetter(Look::variants),
+                        Palette.Layer.CODEC.sizeLimitedListOf(DinoData.MAX_LAYER_COLOURS)
+                                .optionalFieldOf("palettes", List.of())
+                                .forGetter(Look::palettes)
                 ).apply(instance, Look::new));
 
         /** The {@code look} block as a JSON object. */
         public static final Codec<Look> CODEC = MAP_CODEC.codec();
 
-        /** Checks the egg model and copies the variant list. */
+        /** Checks the egg model and copies the variant and palette lists. */
         public Look {
             Objects.requireNonNull(eggModel, "eggModel");
             variants = List.copyOf(Objects.requireNonNull(variants, "variants"));
+            palettes = List.copyOf(Objects.requireNonNull(palettes, "palettes"));
         }
     }
 
