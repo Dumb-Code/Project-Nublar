@@ -47,7 +47,7 @@ import org.lwjgl.glfw.GLFW;
  * {@code f110_p07_far}: from twelve blocks, the machine has no floating panel.
  * {@code f110_p07_disabled}: back at six blocks, the panel is hidden by the status-display key.
  * {@code f14b_p09_extracting_dna}: above the working Processor, the panel reads "Extracting DNA"
- * with a whole percent and a partly filled progress bar.
+ * with a whole percent and a nearly empty progress bar at the start of extraction.
  */
 public final class MachineStatusDisplayClientGameTest implements FabricClientGameTest {
     @Override

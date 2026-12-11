@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -153,6 +154,23 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
     }
 
     static void open(Fixture fixture) {
+        var definition = SequencerMachine.DEFINITION;
+        BlockPos farCorner =
+                MASTER.offset(
+                        1 - definition.columns(), definition.rows() - 1, definition.depth() - 1);
+        fixture.world.getConnection().waitForClientboundPackets();
+        // The menu packet resolves its master immediately on the client.
+        fixture.context.waitFor(
+                client ->
+                        client.level.getBlockEntity(MASTER) instanceof SequencerBlockEntity machine
+                                && machine.isAssembled()
+                                && BlockPos.betweenClosedStream(MASTER, farCorner)
+                                        .filter(cell -> !cell.equals(MASTER))
+                                        .allMatch(cell ->
+                                                client.level
+                                                        .getBlockState(cell)
+                                                        .is(BlockInit.SEQUENCER.partBlock().get())),
+                TIMEOUT_TICKS);
         fixture.use(MASTER, Direction.NORTH);
         fixture.context.waitForScreen(SequencerScreen.class);
         fixture.context.runOnClient(client -> screen(client));
