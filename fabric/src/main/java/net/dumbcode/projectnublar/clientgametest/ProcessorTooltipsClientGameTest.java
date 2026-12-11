@@ -8,6 +8,8 @@ import static net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity.SLOT_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
+import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
@@ -24,9 +26,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluids;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * F1.3 P4. What the mouse shows on the running Processor screen: nothing on the arrow, the amount

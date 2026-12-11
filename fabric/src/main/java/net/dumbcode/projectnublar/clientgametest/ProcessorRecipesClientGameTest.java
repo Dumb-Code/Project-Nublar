@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -19,10 +22,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * F1.3 P8. A survival player crafts the eight Processor recipes at a crafting table with the mouse,
