@@ -13,6 +13,7 @@ import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.client.machine.MachineSprites;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Chip;
 import net.dumbcode.projectnublar.clientgametest.ProcessorFrame.Label;
@@ -172,7 +173,7 @@ public final class ProcessorScreenFlowClientGameTest implements FabricClientGame
         try {
             scene.context.runOnClient(client -> setting.set(true));
             scene.context.waitFor(ProcessorScreenFlowClientGameTest::showsNoFilterHover, 80);
-            scene.capture("f14b_p03_no_filter_hover");
+            scene.captureAndCompare("f14b_p03_no_filter_hover", new Region(434, 247, 190, 75));
         } finally {
             scene.context.runOnClient(client -> setting.set(before));
         }

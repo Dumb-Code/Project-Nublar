@@ -9,9 +9,12 @@ import static net.dumbcode.projectnublar.block.entity.SequencerBlockEntity.DATA_
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture.MASTER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -145,7 +148,14 @@ public final class SequencerTankRoomClientGameTest implements FabricClientGameTe
             requireBar(draw, left + 236, top, matterPixels);
             requireBar(draw, left + 236, top + 70, matterPixels);
         });
-        fixture.capture(screenshot);
+        ClientGameTestScreenshots.captureAndCompare(
+                fixture.context,
+                screenshot,
+                new Region(112, 202, 200, 24),
+                List.of(
+                        new Part("sugar", new Region(112, 342, 200, 24)),
+                        new Part("bone", new Region(584, 202, 200, 24)),
+                        new Part("plant", new Region(584, 342, 200, 24))));
     }
 
     private static void requireBar(GuiRenderState draw, int left, int top, int width) {

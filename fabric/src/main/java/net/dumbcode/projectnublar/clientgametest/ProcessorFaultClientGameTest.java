@@ -9,6 +9,8 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 import java.util.Map;
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -238,7 +240,10 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                 frame.requireChipIcon("icon_fault");
                 frame.requireNoFaultTab();
             });
-            scene.capture("f14b_p02_processor_output_full");
+            scene.captureAndCompare(
+                    "f14b_p02_processor_output_full",
+                    new Region(440, 22, 154, 26),
+                    new Part("grid", new Region(361, 144, 130, 128)));
             scene.context.runOnClient(ProcessorFaultClientGameTest::checkAllIssueMasks);
         }
     }

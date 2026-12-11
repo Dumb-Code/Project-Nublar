@@ -145,7 +145,8 @@ public final class FencePowerAndRepairClientGameTest implements FabricClientGame
             checkPost(client.level, top, power);
             GeneratorLookClientGameTest.requireInView(client, top);
         });
-        ClientGameTestScreenshots.capture(context, screenshot);
+        ClientGameTestScreenshots.captureAndCompare(
+                context, screenshot, new Region(260, 293, 61, 45), List.of());
     }
 
     private static void stringFence(ClientGameTestContext context, TestSingleplayerContext world) {

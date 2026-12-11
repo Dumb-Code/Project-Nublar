@@ -3,9 +3,11 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
 import com.geckolib.constant.dataticket.DataTicket;
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -141,7 +143,11 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                 80);
         try (Restore _ = scene.reducedMotion()) {
             fixture.context.runOnClient(SequencerLookClientGameTest::checkGlow);
-            fixture.capture("f14b_p04_sequencer_slot_glow");
+            ClientGameTestScreenshots.captureAndCompare(
+                    fixture.context,
+                    "f14b_p04_sequencer_slot_glow",
+                    new Region(80, 108, 68, 84),
+                    List.of());
         }
         captureOpeningDoor(fixture, scene, flip);
     }
@@ -215,7 +221,11 @@ public final class SequencerLookClientGameTest implements FabricClientGameTest {
                             && Math.abs(actual - quadraticAngle) <= ANGLE_TOLERANCE,
                     "Expected " + quadraticAngle + " degrees at tick " + age + ", found " + actual);
         });
-        fixture.capture("f14b_p12_door_tick_" + age);
+        ClientGameTestScreenshots.captureAndCompare(
+                fixture.context,
+                "f14b_p12_door_tick_" + age,
+                new Region(461, 148, 156, 96),
+                List.of());
         fixture.context.runOnClient(client ->
                 require(client.level.getGameTime() == frameTime, "Door snapshot clock advanced"));
     }

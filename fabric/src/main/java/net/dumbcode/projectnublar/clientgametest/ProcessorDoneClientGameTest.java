@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.api.fossil.DepthBand;
 import net.dumbcode.projectnublar.api.fossil.FossilPiece;
 import net.dumbcode.projectnublar.api.fossil.FossilTable;
 import net.dumbcode.projectnublar.api.fossil.Quality;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Panel;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -171,7 +172,7 @@ public final class ProcessorDoneClientGameTest implements FabricClientGameTest {
             scene.checkFrame(frame ->
                     requireStackedTubes(frame.menu().getSlot(OUTPUT_SLOT_START).getItem()));
             scene.parkMouse();
-            scene.capture("f14b_p09_stacked_tubes");
+            scene.captureAndCompare("f14b_p09_stacked_tubes", new Region(362, 145, 44, 44));
         }
     }
 

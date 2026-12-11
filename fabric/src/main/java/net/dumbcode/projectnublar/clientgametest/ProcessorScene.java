@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorMenu;
 import net.dumbcode.projectnublar.client.processor.ProcessorScreen;
 import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Scene;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -323,8 +324,18 @@ final class ProcessorScene {
 
     /** Saves a picture of this moment with no toast over it, such as the one of a new recipe. */
     Path capture(String name) {
-        this.context.runOnClient(client -> client.gui.toastManager().clear());
+        clearToasts();
         return ClientGameTestScreenshots.capture(this.context, name);
+    }
+
+    /** Saves a toast-free picture and compares the chosen regions in the window. */
+    void captureAndCompare(String name, Region region, Part... parts) {
+        clearToasts();
+        ClientGameTestScreenshots.captureAndCompare(this.context, name, region, List.of(parts));
+    }
+
+    private void clearToasts() {
+        this.context.runOnClient(client -> client.gui.toastManager().clear());
     }
 
     /** Saves a picture of the still Processor screen and compares it with its template. */

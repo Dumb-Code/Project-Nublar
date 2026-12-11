@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.clientgametest;
 
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.CreativeTabInit;
@@ -41,7 +42,7 @@ public final class CreativeTabNamesClientGameTest implements FabricClientGameTes
                                 .setSelectedTab(CreativeTabInit.SYRINGE_TAB.get()));
                 scene.parkMouse();
                 context.runOnClient(CreativeTabNamesClientGameTest::checkTitle);
-                scene.capture("f14b_p08_syringe_tab");
+                scene.captureAndCompare("f14b_p08_syringe_tab", new Region(270, 223, 524, 46));
                 context.runOnClient(client -> client.gui.screen().onClose());
             }
         }

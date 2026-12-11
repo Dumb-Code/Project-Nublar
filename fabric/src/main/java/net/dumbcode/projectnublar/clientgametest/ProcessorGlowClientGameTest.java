@@ -8,6 +8,7 @@ import static net.dumbcode.projectnublar.clientgametest.ProcessorScene.MASTER;
 
 import net.dumbcode.projectnublar.api.fossil.Quality;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -100,7 +101,7 @@ public final class ProcessorGlowClientGameTest implements FabricClientGameTest {
                         "The Processor must be waiting for a filter");
                 frame.requireOnlyGlow("glow_slot_warn", filter.x, filter.y);
             });
-            scene.capture("f14b_p04_processor_slot_glow");
+            scene.captureAndCompare("f14b_p04_processor_slot_glow", new Region(281, 45, 110, 52));
         }
     }
 

@@ -3,10 +3,13 @@ package net.dumbcode.projectnublar.clientgametest;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture.MASTER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.client.sequencer.screen.SequencerScreen;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -130,7 +133,12 @@ public final class SequencerFaultChipClientGameTest implements FabricClientGameT
                     "The Sequencer chip has no red alert icon and tinted frame");
             requireInsideFrame(screen, state);
         });
-        fixture.capture(screenshot);
+        List<Part> parts =
+                issue == MachineIssue.OUTPUT_FULL
+                        ? List.of(new Part("leftover", new Region(684, 336, 50, 54)))
+                        : List.of();
+        ClientGameTestScreenshots.captureAndCompare(
+                fixture.context, screenshot, new Region(610, 80, 148, 26), parts);
     }
 
     private static void checkAllIssueMasks(Minecraft client) {

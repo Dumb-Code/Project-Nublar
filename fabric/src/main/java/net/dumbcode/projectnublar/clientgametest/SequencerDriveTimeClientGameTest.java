@@ -8,9 +8,12 @@ import static net.dumbcode.projectnublar.block.entity.SequencerMachine.SLOT_STOR
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture.MASTER;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Part;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
@@ -164,7 +167,19 @@ public final class SequencerDriveTimeClientGameTest implements FabricClientGameT
         if (!running) {
             waitForDriveRow(fixture, screenshot);
         }
-        fixture.capture(screenshot);
+        if (running) {
+            ClientGameTestScreenshots.captureAndCompare(
+                    fixture.context,
+                    screenshot,
+                    new Region(560, 80, 198, 26),
+                    List.of(new Part("helix", new Region(187, 338, 486, 54))));
+        } else {
+            ClientGameTestScreenshots.captureAndCompare(
+                    fixture.context,
+                    screenshot,
+                    new Region(661, 80, 98, 26),
+                    List.of(new Part("species_row", new Region(148, 126, 289, 36))));
+        }
     }
 
     private static void waitForDriveRow(Fixture fixture, String screenshot) {

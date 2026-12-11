@@ -135,7 +135,11 @@ public final class ConduitLookClientGameTest implements FabricClientGameTest {
                         "Wrong Basic Generator arm toward " + arm + " at " + conduit);
             }
         });
-        scene.capture("f14b_p11_generator_" + side.getName());
+        ClientGameTestScreenshots.captureAndCompare(
+                scene.context,
+                "f14b_p11_generator_" + side.getName(),
+                new Region(260, 199, 298, 148),
+                List.of(new Part("joint", new Region(378, 210, 97, 69), JOINT_TOLERANCE)));
     }
 
     private static void checkScene(Minecraft client) {

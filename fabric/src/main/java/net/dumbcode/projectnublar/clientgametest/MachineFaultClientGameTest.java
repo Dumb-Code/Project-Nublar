@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGam
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
 import net.dumbcode.projectnublar.client.machine.HoverBoxOverlay;
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.MachineScreenClientGameTest.GuiProbe;
@@ -104,7 +105,9 @@ public final class MachineFaultClientGameTest implements FabricClientGameTest {
                 menu.setData(MachineMenu.DATA_ISSUES, actual);
             }
         });
-        fixture.capture("f14b_p01_test_machine");
+        ClientGameTestScreenshots.captureAndCompare(
+                fixture.context, "f14b_p01_test_machine", new Region(468, 78, 154, 132),
+                List.of());
     }
 
     private static void waitForFaultAge(Fixture fixture, long lostAt, int age) {
