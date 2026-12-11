@@ -1021,7 +1021,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
         context.waitFor(client -> showsText(client, "2 of 24 isolated"));
-        context.waitTicks(SETTLE_TICKS);
+        // The card shows two and a half rows of Immunity's four animals; the turtle is the last.
+        GuiPoint animals = atPanel(fixture, 260, 85);
+        fixture.pointAtGui(animals.x(), animals.y());
+        context.getInput().scroll(-2);
+        context.waitTicks(2 * SETTLE_TICKS);
         context.runOnClient(client -> {
             requireChipRightOfLabels(client);
             require(showsText(client, "Locked") && showsText(client, "70%")
