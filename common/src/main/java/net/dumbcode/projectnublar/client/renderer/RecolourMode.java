@@ -1,22 +1,24 @@
 package net.dumbcode.projectnublar.client.renderer;
 
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
-import net.minecraft.util.ARGB;
+import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 
 /**
- * How a dinosaur's coloured layers draw this frame (F1.5 Task 8c): with the recolour shader, with a
- * plain tint for a shader pack, or as before Task 8c. The lead's rule for shader packs is "try
- * Iris's own hook" ({@link IrisHook}): Iris draws a mod's own pipeline only when the mod hands it
- * to one of Iris's programs, and that program reads the vertex colour as a plain tint.
+ * How a dinosaur's coloured layers draw this frame (F1.5 Task 8c): with the recolour shader, with
+ * the grey mask and tint of {@link RecolourMask} for a shader pack, or as before Task 8c (the last
+ * resort only). The lead's rule for shader packs is "try Iris's own hook" ({@link IrisHook}): the
+ * hook hands both recolour pipelines to Iris's entity programs, and a pack's entity program
+ * multiplies the texture by the vertex colour.
  */
-enum RecolourMode {
+public enum RecolourMode {
     /** The recolour shader draws each coloured layer from its packed vertex colour. */
     RECOLOUR,
     /**
-     * A shader pack is in use and Iris draws the recolour pipelines with its own program: each
-     * coloured layer gets the plain colour as its vertex colour.
+     * A shader pack is in use and Iris draws the recolour pipelines with the pack's entity
+     * programs: each coloured layer draws its grey mask, with the tint of {@link RecolourMask} as
+     * its vertex colour.
      */
-    PLAIN_TINT,
+    PACK_TINT,
     /**
      * Iris is loaded but its hook failed: every layer draws as before Task 8c, so no layer is ever
      * invisible.
@@ -39,7 +41,7 @@ enum RecolourMode {
         if (!hookReady) {
             return VANILLA;
         }
-        return packInUse ? PLAIN_TINT : RECOLOUR;
+        return packInUse ? PACK_TINT : RECOLOUR;
     }
 
     /**
@@ -57,7 +59,7 @@ enum RecolourMode {
         }
         return switch (this) {
             case RECOLOUR -> recolour;
-            case PLAIN_TINT -> ARGB.opaque(colour);
+            case PACK_TINT -> RecolourMask.tint(colour);
             case VANILLA -> LayerRecolour.NONE;
         };
     }

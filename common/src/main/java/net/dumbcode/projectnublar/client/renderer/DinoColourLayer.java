@@ -35,8 +35,9 @@ import net.minecraft.util.ARGB;
  *
  * <p>A layer with a rolled or player colour draws recoloured instead (F1.5 Task 8c, D587): twice, as the tint and
  * white passes did, with {@link RecolourRenderTypes#translucent} and its packed recolour as the colour
- * ({@link RecolourMode#vertexColour}). A layer with no colour, a fixed layer, and every layer while
- * {@link RecolourMode#VANILLA} draw exactly as above.
+ * ({@link RecolourMode#vertexColour}). While a shader pack draws ({@link RecolourMode#PACK_TINT}) it draws its
+ * grey mask with a tint instead ({@link RecolourRenderTypes#translucentMask}). A layer with no colour, a fixed
+ * layer, and every layer while {@link RecolourMode#VANILLA} draw exactly as above.
  */
 public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntityRenderState> {
     private static final int WHITE = 0xFFFFFFFF;
@@ -47,6 +48,7 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
     private final boolean tinted;
     private final RenderType renderType;
     private final RenderType recolourType;
+    private final Identifier texture;
 
     /**
      * The layer at {@code index} of the {@link Dinosaur#getLayers()} list of one gender ({@code male}), drawn with
@@ -68,6 +70,7 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
         this.tinted = layer.getBasicLayer() != -1;
         this.renderType = RenderTypes.entityTranslucent(texture);
         this.recolourType = RecolourRenderTypes.translucent(texture);
+        this.texture = texture;
     }
 
     @Override
@@ -81,12 +84,16 @@ public class DinoColourLayer extends GeoRenderLayer<Dinosaur, Void, LivingEntity
         int baseColour = renderPassInfo.renderColor();
         OrderedSubmitNodeCollector collector = renderTasks.order(this.drawRank + 1);
         int colour = renderPassInfo.getGeckolibData(DinosaurRenderer.LAYER_COLOURS)[this.index];
-        int recolour = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOUR_MODE)
-                .vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS)[this.index + 1], colour);
+        RecolourMode mode = renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOUR_MODE);
+        int recolour =
+                mode.vertexColour(renderPassInfo.getGeckolibData(DinosaurRenderer.RECOLOURS)[this.index + 1], colour);
         if (recolour != LayerRecolour.NONE) {
+            RenderType type = mode == RecolourMode.PACK_TINT
+                    ? RecolourRenderTypes.translucentMask(this.texture)
+                    : this.recolourType;
             state.addGeckolibData(DataTickets.RENDER_COLOR, recolour);
-            this.renderer.submitRenderTasks(renderPassInfo, collector, this.recolourType);
-            this.renderer.submitRenderTasks(renderPassInfo, collector, this.recolourType);
+            this.renderer.submitRenderTasks(renderPassInfo, collector, type);
+            this.renderer.submitRenderTasks(renderPassInfo, collector, type);
         } else {
             state.addGeckolibData(DataTickets.RENDER_COLOR, ARGB.opaque(colour));
             this.renderer.submitRenderTasks(renderPassInfo, collector, this.renderType);

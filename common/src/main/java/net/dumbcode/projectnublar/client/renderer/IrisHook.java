@@ -10,14 +10,17 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Iris's own hook for the recolour pipelines (lead decision, F1.5 Task 8c, "try Iris's own hook").
- * With a shader pack in use, Iris draws only the pipelines it knows; a mod hands it one through
- * {@code IrisApi.assignPipeline(RenderPipeline, IrisProgram)}. Iris is no dependency of any kind
- * (lead rule), so this is the one renderer class that uses reflection ({@code
- * docs/java-best-practices.md}: reflection only when it cannot be avoided, kept in one class, its
- * result called through an interface: here a {@link BooleanSupplier}). It looks up the API by name
- * once, on the first frame that draws a dinosaur, and hands Iris both recolour pipelines. Any
- * failed step logs one warning, and {@link #mode()} then answers {@link RecolourMode#VANILLA}
- * whenever Iris is loaded, so no layer is ever drawn by a pipeline that Iris refuses.
+ * With a shader pack in use, Iris draws a mod's pipeline with a pack program only when the mod
+ * hands it one through {@code IrisApi.assignPipeline(RenderPipeline, IrisProgram)} (and {@code
+ * assignPipelineShadow} for the shadow pass); an unassigned pipeline draws with its own shader,
+ * outside the pack's light and shadows. Iris is no dependency of any kind (lead rule), so this is
+ * the one renderer class that uses reflection ({@code docs/java-best-practices.md}: reflection only
+ * when it cannot be avoided, kept in one class, its result called through an interface: here a
+ * {@link BooleanSupplier}). It looks up the API by name once, on the first frame that draws a
+ * dinosaur, and hands Iris both recolour pipelines, once (Iris refuses a second hand-over of the
+ * same pipeline). With a pack in use, {@link #mode()} is {@link RecolourMode#PACK_TINT}. Any failed
+ * step logs one warning, and {@link #mode()} then answers {@link RecolourMode#VANILLA} whenever
+ * Iris is loaded: a last resort only.
  *
  * <p>Iris counts as loaded when its main class or its API class is on the class path: a loader puts
  * a mod's classes there only when it loads the mod. The loader helper {@code
@@ -25,17 +28,22 @@ import org.jetbrains.annotations.Nullable;
  * platform}), which {@code ArchitectureTest} forbids. Either class counts, so a renamed API alone
  * still gives {@link RecolourMode#VANILLA}, not invisible layers.
  *
- * <p>Unverified until someone runs a shader pack: Iris is not on the test class path, and no Iris
- * build for 26.2 was at hand. {@code IrisApi}, {@code getInstance} and {@code isShaderPackInUse}
- * match the Iris 1.7 jar for 1.20.1; {@code assignPipeline}, {@code IrisProgram} and its value
- * names are from Iris's later public API and are not checked against a jar.
+ * <p>The names are checked against Iris 1.11.4 for 26.2 (its class files): {@code
+ * IrisApi.getInstance}, {@code isShaderPackInUse}, {@code assignPipeline(RenderPipeline,
+ * IrisProgram)}, {@code assignPipelineShadow(RenderPipeline, IrisShadowProgram)}, the program
+ * {@code ENTITIES} (Iris matches it to its entity cutout program for the cutout pipeline) and
+ * {@code ENTITIES_TRANSLUCENT}, and the shadow program {@code SHADOW_ENTITIES}. The client GameTest
+ * {@code DinosaurRecolourIrisClientGameTest} runs them with Iris and a pack when {@code
+ * NUBLAR_IRIS_DIR} is set; Iris is not on the unit test class path.
  *
  * <p>Render thread only.
  */
-final class IrisHook {
+public final class IrisHook {
     private static final String MAIN_CLASS = "net.irisshaders.iris.Iris";
     private static final String API_CLASS = "net.irisshaders.iris.api.v0.IrisApi";
     private static final String PROGRAM_CLASS = "net.irisshaders.iris.api.v0.IrisProgram";
+    private static final String SHADOW_PROGRAM_CLASS =
+            "net.irisshaders.iris.api.v0.IrisShadowProgram";
 
     /** The Iris programs that may draw the base pass, best first: an entity one, else textured. */
     static final List<String> CUTOUT_PROGRAMS = List.of("ENTITIES", "ENTITIES_CUTOUT", "TEXTURED");
@@ -43,6 +51,9 @@ final class IrisHook {
     /** The Iris programs that may draw a colour layer, best first. */
     static final List<String> TRANSLUCENT_PROGRAMS =
             List.of("ENTITIES_TRANSLUCENT", "ENTITIES", "TEXTURED");
+
+    /** The Iris shadow programs that may draw both pipelines in the shadow pass, best first. */
+    static final List<String> SHADOW_PROGRAMS = List.of("SHADOW_ENTITIES", "SHADOW");
 
     private static final Object[] NO_ARGUMENTS = {};
 
@@ -66,7 +77,7 @@ final class IrisHook {
      *
      * @return the mode
      */
-    static RecolourMode mode() {
+    public static RecolourMode mode() {
         IrisHook current = hook;
         if (current == null) {
             current =
@@ -121,6 +132,12 @@ final class IrisHook {
                     instance,
                     RecolourRenderTypes.TRANSLUCENT_PIPELINE,
                     program(programs, TRANSLUCENT_PROGRAMS));
+            Class<?> shadowPrograms = Class.forName(SHADOW_PROGRAM_CLASS);
+            Method assignShadow =
+                    api.getMethod("assignPipelineShadow", RenderPipeline.class, shadowPrograms);
+            Object shadowProgram = program(shadowPrograms, SHADOW_PROGRAMS);
+            assignShadow.invoke(instance, RecolourRenderTypes.CUTOUT_PIPELINE, shadowProgram);
+            assignShadow.invoke(instance, RecolourRenderTypes.TRANSLUCENT_PIPELINE, shadowProgram);
             return new IrisHook(true, () -> invokeCheck(inUse, instance));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Constants.LOG.warn(
@@ -143,7 +160,7 @@ final class IrisHook {
     private static Object program(Class<?> programs, List<String> wanted) {
         Object[] constants = programs.getEnumConstants();
         if (constants == null) {
-            throw new IllegalStateException(PROGRAM_CLASS + " is not an enum");
+            throw new IllegalStateException(programs.getName() + " is not an enum");
         }
         String[] names = new String[constants.length];
         for (int i = 0; i < constants.length; i++) {

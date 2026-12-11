@@ -69,6 +69,37 @@ loom {
     }
 }
 
+// Local Iris check (F1.5 Task 8c): with the environment variable NUBLAR_IRIS_DIR set to a folder
+// that holds the Iris and Sodium jars and one shader pack zip, the client GameTest run loads the
+// two jars through Fabric Loader's fabric.addMods and starts with that pack on (the run folder's
+// shaderpacks and config/iris.properties). The files stay outside the repository and are no
+// dependency of any kind. Without the variable this block adds nothing.
+def irisTestDir = providers.environmentVariable('NUBLAR_IRIS_DIR').orNull
+if (irisTestDir != null && !irisTestDir.isBlank()) {
+    def irisFiles = file(irisTestDir).listFiles() ?: new File[0]
+    def irisMods = irisFiles.findAll { it.name.endsWith('.jar') }.sort { it.name }
+    def irisPack = irisFiles.find { it.name.endsWith('.zip') }
+    if (irisMods.isEmpty() || irisPack == null) {
+        throw new GradleException("NUBLAR_IRIS_DIR=${irisTestDir} needs the Iris and Sodium jars and one shader pack zip")
+    }
+    loom.runs.named('clientGameTest') {
+        systemProperties.put('fabric.addMods', irisMods.collect { it.absolutePath }.join(File.pathSeparator))
+        systemProperties.put('nublar.clientgametest.iris', irisPack.name)
+    }
+    def irisRunDir = file(loom.runs.named('clientGameTest').get().runDir)
+    tasks.named('runClientGameTest') {
+        doFirst {
+            def packs = new File(irisRunDir, 'shaderpacks')
+            packs.mkdirs()
+            java.nio.file.Files.copy(irisPack.toPath(), new File(packs, irisPack.name).toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            def config = new File(irisRunDir, 'config/iris.properties')
+            config.parentFile.mkdirs()
+            config.text = "enableShaders=true\nshaderPack=${irisPack.name}\n"
+        }
+    }
+}
+
 // Implement mcgradleconventions loader attribute (MultiLoader Template)
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)
 ['apiElements', 'runtimeElements', 'sourcesElements', 'javadocElements', 'includeInternal', 'modCompileClasspath'].each { variant ->

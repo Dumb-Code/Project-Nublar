@@ -258,13 +258,15 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * The base pass draws with the recolour render type when {@link #getRenderColor} gave it a recolour; else as
-     * GeckoLib draws it.
+     * The base pass draws with the recolour render type when {@link #getRenderColor} gave it a recolour (its grey
+     * mask while a shader pack draws, {@link RecolourMode#PACK_TINT}); else as GeckoLib draws it.
      */
     @Override
     public @Nullable RenderType getRenderType(LivingEntityRenderState renderState, Identifier texture) {
         if (renderState.getOrDefaultGeckolibData(BASE_RECOLOURED, false)) {
-            return RecolourRenderTypes.cutout(texture);
+            return renderState.getGeckolibData(RECOLOUR_MODE) == RecolourMode.PACK_TINT
+                    ? RecolourRenderTypes.cutoutMask(texture)
+                    : RecolourRenderTypes.cutout(texture);
         }
         return super.getRenderType(renderState, texture);
     }

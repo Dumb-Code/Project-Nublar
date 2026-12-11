@@ -41,6 +41,14 @@ final class ClientGameTestSelection {
         return false;
     }
 
+    /**
+     * Returns whether no selection is set, so every test runs: a test that cannot run in this
+     * set-up may then skip, while a test named in the selection must run or fail.
+     */
+    static boolean runsAll() {
+        return System.getProperty(PROPERTY, "").isEmpty();
+    }
+
     /** Returns the non-blank names of {@code selection}, after a check that each is a test. */
     private static List<String> selectedNames(String selection) {
         Set<String> registered = registeredTestNames();

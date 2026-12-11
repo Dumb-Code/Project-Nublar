@@ -21,6 +21,11 @@ import net.minecraft.util.Util;
  * colour as a packed recolour ({@code LayerRecolour}), so these types draw only a layer that has a
  * rolled or player colour.
  *
+ * <p>While a shader pack is in use, Iris draws both pipelines with the pack's own entity programs
+ * ({@link IrisHook}), which multiply the texture by the vertex colour. The mask types then draw the
+ * layer's grey mask ({@link RecolourMaskTexture}) in place of its texture, with the tint of {@code
+ * RecolourMask}.
+ *
  * <p>As GeckoLib 5.5.6's own emissive layer does ({@code AutoGlowingGeoLayer.EmissiveRenderType}):
  * a pipeline made once, and one render type per texture, kept. {@code RenderType.create} is opened
  * by the access transformer and access widener. The pipelines are not in vanilla's static list:
@@ -53,6 +58,16 @@ final class RecolourRenderTypes {
                                     .sortOnUpload()
                                     .createRenderSetup()));
 
+    /** The grey mask of each layer texture, registered the first time a pack draws it. */
+    private static final Function<Identifier, Identifier> MASKS =
+            Util.memoize(RecolourMaskTexture::register);
+
+    private static final Function<Identifier, RenderType> CUTOUT_MASK =
+            Util.memoize(texture -> CUTOUT.apply(MASKS.apply(texture)));
+
+    private static final Function<Identifier, RenderType> TRANSLUCENT_MASK =
+            Util.memoize(texture -> TRANSLUCENT.apply(MASKS.apply(texture)));
+
     private RecolourRenderTypes() {}
 
     /** Returns the recolour render type of the base pass for {@code texture}. */
@@ -63,6 +78,22 @@ final class RecolourRenderTypes {
     /** Returns the recolour render type of a colour layer for {@code texture}. */
     static RenderType translucent(Identifier texture) {
         return TRANSLUCENT.apply(texture);
+    }
+
+    /**
+     * Returns the base pass's render type while a shader pack draws: the grey mask of {@code
+     * texture}. The first call for a texture loads its mask; render thread only.
+     */
+    static RenderType cutoutMask(Identifier texture) {
+        return CUTOUT_MASK.apply(texture);
+    }
+
+    /**
+     * Returns a colour layer's render type while a shader pack draws: the grey mask of {@code
+     * texture}. The first call for a texture loads its mask; render thread only.
+     */
+    static RenderType translucentMask(Identifier texture) {
+        return TRANSLUCENT_MASK.apply(texture);
     }
 
     /** Vanilla's entity snippet and the cutout defines, in vanilla's bind group order. */

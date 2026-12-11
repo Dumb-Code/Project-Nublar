@@ -1,0 +1,306 @@
+package net.dumbcode.projectnublar.clientgametest;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.Morph;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.clientgametest.ClientGameTestScreenshots.Region;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.registry.EntityInit;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+
+/**
+ * The scene of the recolour client GameTests (F1.5 Task 8c): one Velociraptor side-on, five blocks
+ * from the player, in a world frozen before the raptor exists, so every run draws the first frame
+ * of its idle animation. The hatch's rolled colour goes onto its base layer; at the end the raptor
+ * is removed, so a last picture shows which pixels were the raptor's.
+ */
+final class RaptorRecolourScene {
+    /** The raptor and some sky and grass around it, in window pixels. */
+    static final Region RAPTOR = new Region(195, 130, 350, 160);
+
+    private static final float FULL_TURN_DEGREES = 360F;
+    private static final float SIDE_ON_YAW = 90F;
+    private static final int SETTLE_TICKS = 5;
+
+    /** A pixel differs when one channel moved by at least this, of 255. */
+    private static final int MIN_CHANNEL_DIFFERENCE = 16;
+
+    /** A changed pixel with less chroma than this, of 255, has no hue to read. */
+    private static final int MIN_CHROMA = 16;
+
+    private RaptorRecolourScene() {}
+
+    /**
+     * Freezes the world at noon, summons the raptor side-on in front of the player and waits until
+     * the client draws it.
+     *
+     * @return the raptor's id
+     */
+    static UUID frozenRaptor(
+            ClientGameTestContext context, TestSingleplayerContext world, String screenshot) {
+        world.getConnection().waitForChunksRender();
+        world.getServer().runCommand("time set noon");
+        world.getServer().runCommand("weather clear");
+        world.getServer().runCommand("tp @p 0.5 -60 -4.5 0 12");
+        world.getConnection().waitForChunksDownload();
+        // Frozen before the raptor exists, so its animation time stays at its first frame.
+        world.getServer().runCommand("tick freeze");
+        context.waitFor(client -> client.level.tickRateManager().isFrozen());
+        world.getServer()
+                .runCommand(
+                        "summon projectnublar:velociraptor 0.5 -60 0.5 "
+                                + "{NoAI:1b,Rotation:["
+                                + SIDE_ON_YAW
+                                + "f,0f]}");
+        world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
+        UUID raptor = world.getServer().computeOnServer(server -> onlyRaptor(server.overworld()));
+        world.getConnection().waitForChunksRender();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> requireSideOn(client, raptor));
+        ClientGameTestScreenshots.requireEntityInView(context, raptor, screenshot);
+        return raptor;
+    }
+
+    /** Gives the raptor's base layer the hatch's rolled colour {@code rgb} and waits for it. */
+    static void colour(
+            ClientGameTestContext context, TestSingleplayerContext world, UUID raptor, int rgb) {
+        world.getServer().runOnServer(server -> giveRolledColour(server.overworld(), raptor, rgb));
+        context.waitFor(client -> hasColour(client, raptor, rgb));
+        context.waitTicks(SETTLE_TICKS);
+    }
+
+    /**
+     * Removes the raptor (a frozen client moves no entity) and waits until the client has not it.
+     */
+    static void remove(ClientGameTestContext context, TestSingleplayerContext world, UUID raptor) {
+        world.getServer().runOnServer(server -> discard(server.overworld(), raptor));
+        context.waitFor(client -> client.level.getEntity(raptor) == null);
+        context.waitTicks(SETTLE_TICKS);
+    }
+
+    private static UUID onlyRaptor(ServerLevel level) {
+        List<? extends Entity> raptors =
+                level.getEntities(EntityInit.VELOCIRAPTOR.get(), Entity::isAlive);
+        if (raptors.size() != 1) {
+            throw new IllegalStateException("Expected 1 velociraptor, found " + raptors.size());
+        }
+        return raptors.getFirst().getUUID();
+    }
+
+    private static void requireSideOn(Minecraft client, UUID id) {
+        if (!(client.level.getEntity(id) instanceof Dinosaur raptor)) {
+            throw new IllegalStateException("The client has no velociraptor " + id);
+        }
+        float[] yaws = {
+            raptor.getYRot(),
+            raptor.yBodyRot,
+            raptor.yBodyRotO,
+            raptor.getYHeadRot(),
+            raptor.yHeadRotO
+        };
+        for (float yaw : yaws) {
+            if (Mth.degreesDifferenceAbs(yaw, SIDE_ON_YAW) > 1F) {
+                throw new IllegalStateException("The velociraptor is not side-on: yaw " + yaw);
+            }
+        }
+    }
+
+    /** What a hatch rolls onto the egg's genome: here only the base layer's colour. */
+    private static void giveRolledColour(ServerLevel level, UUID id, int rgb) {
+        if (!(level.getEntity(id) instanceof Dinosaur raptor)) {
+            throw new IllegalStateException("The server has no velociraptor " + id);
+        }
+        CloneVariation rolled =
+                new CloneVariation(
+                        Map.of(),
+                        1,
+                        Morph.NONE,
+                        Optional.empty(),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of(VariantLayer.ownSet("base"), LayerColour.of(rgb)));
+        raptor.setDinoData(raptor.getDinoData().withVariation(rolled));
+    }
+
+    private static boolean hasColour(Minecraft client, UUID id, int rgb) {
+        return client.level.getEntity(id) instanceof Dinosaur raptor
+                && raptor.getDinoData().colourOf("base").rgb() == rgb;
+    }
+
+    private static void discard(ServerLevel level, UUID id) {
+        Entity raptor = level.getEntity(id);
+        if (raptor == null) {
+            throw new IllegalStateException("The server has no velociraptor " + id);
+        }
+        raptor.discard();
+    }
+
+    /**
+     * Compares a coloured picture with the unedited one, in {@link #RAPTOR}. The raptor's pixels
+     * are those of the unedited picture that differ from the {@code empty} one.
+     *
+     * @param hueDegrees the hue that the changed pixels should carry
+     * @param tolerance the largest hue difference that counts as that hue, in degrees
+     */
+    static Counts compare(
+            Path unedited, Path coloured, Path empty, float hueDegrees, float tolerance) {
+        try (NativeImage before = read(unedited);
+                NativeImage after = read(coloured);
+                NativeImage scene = read(empty)) {
+            int raptorPixels = 0;
+            int changed = 0;
+            int withHue = 0;
+            int onHue = 0;
+            Lightness lightBefore = new Lightness();
+            Lightness lightAfter = new Lightness();
+            for (int y = RAPTOR.y(); y < RAPTOR.y() + RAPTOR.height(); y++) {
+                for (int x = RAPTOR.x(); x < RAPTOR.x() + RAPTOR.width(); x++) {
+                    int pixel = after.getPixel(x, y);
+                    int old = before.getPixel(x, y);
+                    if (!differs(old, scene.getPixel(x, y))) {
+                        continue;
+                    }
+                    raptorPixels++;
+                    lightBefore.add(old);
+                    lightAfter.add(pixel);
+                    if (!differs(pixel, old)) {
+                        continue;
+                    }
+                    changed++;
+                    if (chroma(pixel) >= MIN_CHROMA) {
+                        withHue++;
+                        float hue = LayerRecolour.hueOf(pixel) * FULL_TURN_DEGREES;
+                        if (Mth.degreesDifferenceAbs(hue, hueDegrees) <= tolerance) {
+                            onHue++;
+                        }
+                    }
+                }
+            }
+            return new Counts(
+                    raptorPixels,
+                    changed,
+                    withHue,
+                    onHue,
+                    lightBefore.mean(),
+                    lightAfter.mean(),
+                    lightBefore.spread(),
+                    lightAfter.spread());
+        }
+    }
+
+    private static boolean differs(int first, int second) {
+        return Math.abs(ARGB.red(first) - ARGB.red(second)) >= MIN_CHANNEL_DIFFERENCE
+                || Math.abs(ARGB.green(first) - ARGB.green(second)) >= MIN_CHANNEL_DIFFERENCE
+                || Math.abs(ARGB.blue(first) - ARGB.blue(second)) >= MIN_CHANNEL_DIFFERENCE;
+    }
+
+    private static int chroma(int pixel) {
+        int high = Math.max(ARGB.red(pixel), Math.max(ARGB.green(pixel), ARGB.blue(pixel)));
+        int low = Math.min(ARGB.red(pixel), Math.min(ARGB.green(pixel), ARGB.blue(pixel)));
+        return high - low;
+    }
+
+    private static NativeImage read(Path file) {
+        try (InputStream stream = Files.newInputStream(file)) {
+            return NativeImage.read(stream);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read " + file, e);
+        }
+    }
+
+    /** The mean and the spread of the HSL lightness of some pixels, 0 to 1. */
+    private static final class Lightness {
+        private int count;
+        private double sum;
+        private double squares;
+
+        void add(int pixel) {
+            int high = Math.max(ARGB.red(pixel), Math.max(ARGB.green(pixel), ARGB.blue(pixel)));
+            int low = Math.min(ARGB.red(pixel), Math.min(ARGB.green(pixel), ARGB.blue(pixel)));
+            double lightness = (high + low) / (2.0 * 255);
+            count++;
+            sum += lightness;
+            squares += lightness * lightness;
+        }
+
+        double mean() {
+            return count == 0 ? 0 : sum / count;
+        }
+
+        double spread() {
+            return count == 0 ? 0 : Math.sqrt(Math.max(0, squares / count - mean() * mean()));
+        }
+    }
+
+    /**
+     * What {@link #compare} counted and measured.
+     *
+     * @param raptorPixels the raptor's pixels
+     * @param changed the raptor's pixels that the colour changed
+     * @param withHue the changed pixels with enough chroma to read a hue
+     * @param onHue the changed pixels with a hue within the tolerance
+     * @param lightnessBefore the mean lightness of the raptor's pixels in the unedited picture
+     * @param lightnessAfter the same in the coloured picture
+     * @param spreadBefore the standard deviation of that lightness in the unedited picture: the
+     *     light and dark detail
+     * @param spreadAfter the same in the coloured picture
+     */
+    record Counts(
+            int raptorPixels,
+            int changed,
+            int withHue,
+            int onHue,
+            double lightnessBefore,
+            double lightnessAfter,
+            double spreadBefore,
+            double spreadAfter) {
+        /** Whether at least {@code changedShare} of the raptor and {@code hueShare} of the rest. */
+        boolean shows(double changedShare, double hueShare) {
+            return raptorPixels > 0
+                    && changed >= raptorPixels * changedShare
+                    && withHue > 0
+                    && onHue >= withHue * hueShare;
+        }
+
+        /** Whether the coloured picture keeps at least {@code share} of the lightness spread. */
+        boolean keepsDetail(double share) {
+            return spreadAfter >= spreadBefore * share;
+        }
+
+        @Override
+        public String toString() {
+            return String.format(
+                    Locale.ROOT,
+                    "%d raptor pixels, %d changed, %d with a hue, %d on the hue; lightness %.3f to"
+                            + " %.3f, spread %.3f to %.3f",
+                    raptorPixels,
+                    changed,
+                    withHue,
+                    onHue,
+                    lightnessBefore,
+                    lightnessAfter,
+                    spreadBefore,
+                    spreadAfter);
+        }
+    }
+}

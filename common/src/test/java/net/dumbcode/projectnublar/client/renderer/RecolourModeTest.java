@@ -4,13 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
+import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 import org.junit.jupiter.api.Test;
 
 /**
  * The lead's rule for shader packs (F1.5 Task 8c, "try Iris's own hook"): with no Iris, or Iris
  * with no pack, the layers draw recoloured; with a pack in use and the pipelines handed to Iris,
- * they draw a plain tint; when any step of the hook failed, every layer draws as before Task 8c,
- * never invisible. Iris itself is not on the test class path: only the choice is tested here.
+ * they draw their grey mask with a tint; when any step of the hook failed, every layer draws as
+ * before Task 8c, never invisible. Iris itself is not on the test class path: only the choice is
+ * tested here.
  */
 class RecolourModeTest {
     private static final int PACKED = 0xFF0D8866;
@@ -27,8 +29,8 @@ class RecolourModeTest {
     }
 
     @Test
-    void withAShaderPackAndThePipelinesHandedToIrisTheLayersDrawAPlainTint() {
-        assertEquals(RecolourMode.PLAIN_TINT, RecolourMode.choose(true, true, true));
+    void withAShaderPackAndThePipelinesHandedToIrisTheLayersDrawTheirMaskWithATint() {
+        assertEquals(RecolourMode.PACK_TINT, RecolourMode.choose(true, true, true));
     }
 
     @Test
@@ -40,7 +42,8 @@ class RecolourModeTest {
     @Test
     void eachModeGivesItsVertexColourAndALayerWithNoColourAlwaysDrawsAsBefore() {
         assertEquals(PACKED, RecolourMode.RECOLOUR.vertexColour(PACKED, COLOUR));
-        assertEquals(0xFF462C20, RecolourMode.PLAIN_TINT.vertexColour(PACKED, COLOUR));
+        assertEquals(
+                RecolourMask.tint(COLOUR), RecolourMode.PACK_TINT.vertexColour(PACKED, COLOUR));
         assertEquals(LayerRecolour.NONE, RecolourMode.VANILLA.vertexColour(PACKED, COLOUR));
         for (RecolourMode mode : RecolourMode.values()) {
             assertEquals(

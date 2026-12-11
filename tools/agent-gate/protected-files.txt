@@ -485,6 +485,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitLookClient
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/ConduitTabsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/CreativeGeneratorLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurRecolourClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DinosaurRecolourIrisClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/DnaLabelClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FencePowerAndRepairClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/FossilItemsTabClientGameTest.java
@@ -509,6 +510,7 @@ fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineTabsClient
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineTesterToolsClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/MachineWideFontClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/PowerRecipesClientGameTest.java
+fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RaptorRecolourScene.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/RelogKeepsDeadAndDayClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerDyeLookClientGameTest.java
 fabric/src/main/java/net/dumbcode/projectnublar/clientgametest/SequencerLookClientGameTest.java
