@@ -149,7 +149,7 @@ Read the species' cube map before you trust any of these for another model.
 ## Codex
 
 - Start every run with `python tools/codex-launch/codex_launch.py --model <model> --effort <effort> --name <name> --prompt-file <file>`. A fix round adds `--resume <session id>` and still names the model and the effort. The launcher sets the temp folder of its child, checks the model line of the log and exits; the job runs on. Its last message lands in `.cache/codex-launch/<name>.last.md`. A name that is used again deletes the earlier log and last message: use a new name per round.
-- Builder: `gpt-6.3-astra`, effort high. One Codex session per clip; fix rounds resume it.
+- Builder: `gpt-6.2-astra`, effort high. One Codex session per clip; fix rounds resume it.
 - A builder works only in the folder its brief names, and does not drive the Blockbench app. Give it: the cube map and joint sheets, the blocked poses (editor values, with the sign rule), the faults of the last attempt with times and sizes, the lead's rulings in the lead's words. Tell it not to stop for a pixel-level measurement.
 - When the lead changes the order (a beat is cut, a look is rejected), write a new brief that says what no longer applies before you resume. A target picture from an earlier brief is otherwise still a target.
 - To stop a run, stop only its own process tree: find the process whose command line holds `<name>.last.md` (every run has it; a resumed run also holds its session id) and stop that tree (`taskkill /T /PID <pid>`). Other sessions use Codex too; never stop Codex by image name.
