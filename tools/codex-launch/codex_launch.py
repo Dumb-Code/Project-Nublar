@@ -23,6 +23,8 @@ def start(a, log, last):
     if a.resume:
         cmd += ["resume", a.resume]
     cmd += ["-m", a.model, "-c", f'model_reasoning_effort="{a.effort}"']
+    cmd += ["-c", 'approval_policy="never"']   # CLI 0.177 made exec default to on-request, which
+                                               # rejects every request in a run with no one to ask
     if a.network:
         cmd += ["-c", "sandbox_workspace_write.network_access=true"]
     cmd += ["-o", str(last), "-"]          # "-" = read the prompt from stdin: a multi-line prompt as an
