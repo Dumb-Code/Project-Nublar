@@ -11,7 +11,7 @@
     "F1.11": {"all": "Done", "note": "17 of 17 tasks done; verify, final reviews with one fix pass and the agent playtest (12 lines, both judges passed, golden templates) done; handed back 2026-12-04 with jars 0.0.29; marked done by the lead 2026-12-07; not pushed"},
     "F1.3": {"Acceptance": "In progress", "note": "Resumed 2026-12-06 (the lead's go); 15 of 15 tasks done; verify, final reviews with one fix pass and the agent playtest (13 client GameTests, 32 golden pictures) done; handed back 2026-12-06 with jars 0.0.30 and merged into m1/fossil-to-egg the same day (merge c941d2e8, lead's go); also in the 0.0.31 jars; built, waits for the in-game check; playtest feedback is in F1.4b (D537) (Tasks 17 and 18 are built by F1.4; Task 15 dropped by the lead); not pushed"},
     "F1.4": {"Acceptance": "In progress", "note": "21 of 21 tasks done; verify and final reviews done; agent playtest skipped by the lead (2026-12-07); merged into m1/fossil-to-egg 2026-12-07 (merge bc048672, lead's go); built, waits for the in-game check with the 0.0.31 jars; playtest feedback and the three known bugs are in F1.4b (D537); working glow, start and finished sounds move to F1.2 (D517); not pushed"},
-    "F1.5": {"note": "In work since 2026-12-10 (the lead's go) on m1/f1.5: 8 of 25 tasks done (editing config keys and the shared edit rules; five new genes, gene groups and the colour lock; donor gene data on one percent scale; the genome's new save fields, with the D811 Phenotype data; hatch risk and the stat trade-off pairs; the genome sets the animal's core stats; need, behaviour, breeding and survival genes reach their readers; the hatch roll); Task 8b in work; not pushed"},
+    "F1.5": {"note": "In work since 2026-12-10 (the lead's go) on m1/f1.5: 9 of 25 tasks done (editing config keys and the shared edit rules; five new genes, gene groups and the colour lock; donor gene data on one percent scale; the genome's new save fields, with the D811 Phenotype data; hatch risk and the stat trade-off pairs; the genome sets the animal's core stats; need, behaviour, breeding and survival genes reach their readers; the hatch roll; natural colour palettes for the six species, each sex its own); Task 8c in work; not pushed"},
     "F1.4b": {"note": "New 2026-12-08 (D537): all playtest feedback and bug fixes; beside F1.2 and F1.5; waits for the rest of the lead's 0.0.31 findings"},
     "F4.3": {"all": "Blocked", "note": "Blocked until the lead decides D08 (guns)"},
     "F2.3": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
@@ -37,7 +37,7 @@
     {"package": "F1.4", "label": "T", "path": "docs/superpowers/plans/2026-12-04-f1.4-sequencer.md", "default": "To do",
      "ranges": [{"from": 1, "to": 21, "status": "Done"}]},
     {"package": "F1.5", "label": "T", "path": "docs/superpowers/plans/2026-12-10-f1.5-gene-editing.md", "default": "To do",
-     "ranges": [{"from": 1, "to": 8, "status": "Done"}, {"from": 8.2, "to": 8.2, "status": "In progress"}]},
+     "ranges": [{"from": 1, "to": 8.2, "status": "Done"}, {"from": 8.3, "to": 8.3, "status": "In progress"}]},
     {"package": "F2.3", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]}
   ],
