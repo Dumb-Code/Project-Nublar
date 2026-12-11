@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
-import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
@@ -1727,8 +1726,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * gender, else the old gene value 2.0 for male; with neither it is female.
      *
      * <p>TODO(BUG): gender encoding is inconsistent across the codebase: the breeding initiator
-     * checks {@link #getDinoGender()} {@code == 1.0F}, mother selection checks {@code == 1}, and
-     * offspring can only ever roll gender 1 (the breeding lines are F2.5's).
+     * checks {@link #getDinoGender()} {@code == 1.0F} and mother selection checks {@code == 1}
+     * (the breeding lines are F2.5's).
      */
     public String getStringDinoGender() {
         return isMale() ? "male" : "female";
@@ -1814,12 +1813,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if(mate instanceof Dinosaur) {
             if (dinosaur != null) {
                 // The baby gets its own copy: synced data must not be changed in place (P121).
-                // The mother's rolled values are hers: the baby rolls its own, as at a hatch
-                // (decision 16).
-                DinoData babyData = mother.getDinoData().withVariation(CloneVariation.EMPTY);
-                // TODO(BUG): nextInt(1, 2) can only ever return 1, so every offspring gets the
-                // same gender value.
-                babyData.setGeneValue(GeneInit.GENDER.get(), random.nextInt(1,2));
+                // The mother's rolled values and gender are hers: the baby rolls its own, as at a
+                // hatch (decision 16), so it is male or female at even odds.
+                DinoData babyData = mother.getDinoData().toBredYoung();
                 dinosaur.setDinoData(
                         CloneRoll.roll(babyData, dinosaur.getSpeciesData(), level.getRandom()));
                 // Its first server tick applies the species record and fills its need bars.

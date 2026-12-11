@@ -56,6 +56,9 @@ class CloneRollTest {
     /** How far a pair count may stray from its expected count, as a share of it (5 sigma). */
     private static final double PAIR_TOLERANCE = 0.2;
 
+    /** How far the males of {@link #MANY_ROLLS} coin rolls may stray from half: 5 sigma of 50. */
+    private static final double EVEN_ODDS_TOLERANCE = 250;
+
     /** A wide, mid-grey palette: enough colour that 8 bits read its hue back closely. */
     private static final Palette WIDE = palette(20, 40, 40, 60, 40, 60, 10);
 
@@ -348,6 +351,60 @@ class CloneRollTest {
             assertEquals(Gender.MALE, roll(male, species(), random).gender());
             assertEquals(Gender.FEMALE, roll(female, species(), random).gender());
         }
+    }
+
+    // Bred young
+
+    /**
+     * A bred young rolls its gender at even odds, as an unedited egg does: its mother's rolled
+     * gender and her old gender gene do not pass on.
+     */
+    @Test
+    void aBredYoungIsMaleOrFemaleAtEvenOdds() {
+        DinoData egg = egg();
+        egg.setGeneValue(GENDER, 1.0);
+        DinoData mother = roll(egg, species(), 22);
+        assertEquals(Gender.FEMALE, mother.gender(), "the mother's gender");
+
+        assertYoungAtEvenOdds(mother, RandomSource.create(23));
+    }
+
+    /**
+     * A mother whose genome has a sure gender pick from the Edit tab does not force it on her
+     * young: they are male or female at even odds.
+     */
+    @Test
+    void aMothersEditedGenderDoesNotPassToHerYoung() {
+        DinoData mother = roll(egg().withGenderChoice(GenderChoice.FEMALE, true), species(), 24);
+        assertEquals(Gender.FEMALE, mother.gender(), "the mother's gender");
+
+        assertYoungAtEvenOdds(mother, RandomSource.create(25));
+    }
+
+    /**
+     * Rolls {@link #MANY_ROLLS} young of one mother, as her breeding does: about half are male, and
+     * each young rolls the palettes and the size weight of its own sex (male 1.0, female 1.1).
+     */
+    private static void assertYoungAtEvenOdds(DinoData mother, RandomSource random) {
+        Palette male = palette(80, 85, 28, 30, 33, 35, 10);
+        Palette female = palette(30, 35, 27, 28, 38, 40, 10);
+        SpeciesData species =
+                species(sexLayer(BODY, Gender.MALE, male), sexLayer(BODY, Gender.FEMALE, female));
+        int males = 0;
+
+        for (int i = 0; i < MANY_ROLLS; i++) {
+            DinoData young = rollWithoutMorph(mother.toBredYoung(), species, random);
+            boolean isMale = young.gender() == Gender.MALE;
+            double[] hsl = hslOf(young.variation().layerColours().get(BODY).rgb());
+            assertTrue(isInside(hsl, isMale ? male : female), "young " + i + " hue " + hsl[0]);
+            double weight = isMale ? 1.0 : 1.1;
+            double size = young.variation().sizeFactor();
+            assertTrue(size >= 0.92 * weight && size <= 1.08 * weight, "young " + i + " " + size);
+            if (isMale) {
+                males++;
+            }
+        }
+        assertEquals(MANY_ROLLS / 2.0, males, EVEN_ODDS_TOLERANCE, "males in " + MANY_ROLLS);
     }
 
     // One roll per animal
