@@ -4,6 +4,7 @@ import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -47,6 +48,9 @@ class GenomeEffectsTest {
     private static final double PEAK_TOLERANCE = 0.003;
 
     private static final int IMMUNE_AT = 100;
+
+    /** Vanilla's safe fall distance, {@code Attributes.SAFE_FALL_DISTANCE}'s default. */
+    private static final double VANILLA_SAFE_FALL = 3;
 
     private static final Genes.Gene SPEED = gene("speed");
     private static final GeneData BEE = new GeneData(Map.of(SPEED, 30.0), Map.of());
@@ -159,6 +163,42 @@ class GenomeEffectsTest {
                     "a jump to " + height + " peaks at " + peak);
         }
         assertEquals(0, GenomeEffects.jumpStrength(0), TOLERANCE);
+    }
+
+    @Test
+    void aRaisedJumpRaisesTheSafeFallByTheHeightItGains() {
+        assertEquals(0, D575.heightGain(1), TOLERANCE);
+        assertEquals(1.875, D575.heightGain(1.3), TOLERANCE);
+        assertEquals(2.75, D575.heightGain(3), TOLERANCE);
+        // A lower jump lowers no safe fall.
+        assertEquals(0, D575.heightGain(0.5), TOLERANCE);
+        assertEquals(
+                VANILLA_SAFE_FALL + 1.875, GenomeEffects.safeFallDistance(D575, 1.3), TOLERANCE);
+        assertEquals(VANILLA_SAFE_FALL, GenomeEffects.safeFallDistance(D575, 1), TOLERANCE);
+    }
+
+    @Test
+    void aLandingFromTheTopOfAnyJumpIsInsideTheSafeFall() {
+        for (double factor : new double[] {1, 1.1, 1.3, 1.44, 3}) {
+            double peak = GenomeEffects.jumpPeak(GenomeEffects.jumpStrength(D575.height(factor)));
+            double safeFall = GenomeEffects.safeFallDistance(D575, factor);
+            assertTrue(
+                    peak < safeFall,
+                    "a jump factor of " + factor + " peaks at " + peak + ", safe fall " + safeFall);
+        }
+    }
+
+    @Test
+    void aJumpRuleRefusesANegativeOrEndlessNumber() {
+        assertThrows(IllegalArgumentException.class, () -> new GenomeEffects.JumpRule(-1, 5, 4));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new GenomeEffects.JumpRule(1.25, Double.NaN, 4));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new GenomeEffects.JumpRule(1.25, 5, Double.POSITIVE_INFINITY));
+        assertThrows(
+                IllegalArgumentException.class, () -> new GenomeEffects.JumpRule(1.25, 5, -0.5));
     }
 
     @Test

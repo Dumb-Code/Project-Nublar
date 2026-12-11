@@ -26,7 +26,8 @@ import net.minecraft.world.entity.EntityType;
  */
 public final class GeneValues {
     /**
-     * The jump gene: a base species in {@link DonorEffects#NO_DONOR_JUMP} takes none from a roll.
+     * The jump gene: a base species in {@link DonorEffects#NO_DONOR_JUMP} gains none from a donor,
+     * a roll or an edit (D575).
      */
     private static final Genes.Gene JUMP = Objects.requireNonNull(Genes.byName("jump"), "jump");
 
@@ -36,8 +37,11 @@ public final class GeneValues {
 
     private final Map<Genes.Gene, GeneValue> values;
 
-    private GeneValues(Map<Genes.Gene, GeneValue> values) {
+    private final boolean noDonorJump;
+
+    private GeneValues(Map<Genes.Gene, GeneValue> values, boolean noDonorJump) {
         this.values = Map.copyOf(values);
+        this.noDonorJump = noDonorJump;
     }
 
     /**
@@ -45,8 +49,8 @@ public final class GeneValues {
      *
      * @param genome the genome; its donors, edits and rolled variation are read
      * @param table the gene data of the donors
-     * @param noDonorJump whether the base species takes no jump from a donor ({@link
-     *     DonorEffects#noDonorJump}); a rolled random-gene jump is a donor's too
+     * @param noDonorJump whether the base species gains no jump ({@link DonorEffects#noDonorJump}):
+     *     its jump gene then has no part, from a donor, a roll or an edit (D575)
      * @param gates the edit gates; the most share that one donor can have is read
      * @param coefficients the risk numbers, for the trade-off strength
      * @return the values
@@ -89,7 +93,7 @@ public final class GeneValues {
         Map<Genes.Gene, GeneValue> values = new HashMap<>();
         parts.forEach(
                 (gene, geneParts) -> values.put(gene, new GeneValue(sum(geneParts), geneParts)));
-        return new GeneValues(values);
+        return new GeneValues(values, noDonorJump);
     }
 
     /**
@@ -109,7 +113,11 @@ public final class GeneValues {
         return donors;
     }
 
-    /** The donor parts, the rolled random part and the edit part of one gene, before costs. */
+    /**
+     * The donor parts, the rolled random part and the edit part of one gene, before costs; none for
+     * a gene that the base species gains nothing in ({@link #gainsNothing(Genes.Gene, boolean)}).
+     * The list is mutable: a trade-off cost may join it.
+     */
     private static List<Part> ownParts(
             Genes.Gene gene,
             List<Donor> donors,
@@ -118,16 +126,18 @@ public final class GeneValues {
             boolean noDonorJump,
             int maxShare) {
         List<Part> parts = new ArrayList<>();
+        if (gainsNothing(gene, noDonorJump)) {
+            return parts;
+        }
         for (Donor donor : donors) {
             double percent =
-                    DonorEffects.percent(
-                            gene, table.of(donor.type()), donor.share(), maxShare, noDonorJump);
+                    DonorEffects.percent(gene, table.of(donor.type()), donor.share(), maxShare);
             if (percent != 0) {
                 parts.add(new DonorPart(donor.type(), percent));
             }
         }
         Double rolled = genome.variation().randomGenePercents().get(gene);
-        if (rolled != null && rolled != 0 && !(noDonorJump && gene.equals(JUMP))) {
+        if (rolled != null && rolled != 0) {
             parts.add(new RandomPart(rolled));
         }
         Double edit = genome.getAdvancedGenes().get(gene);
@@ -135,6 +145,26 @@ public final class GeneValues {
             parts.add(new EditPart(edit));
         }
         return parts;
+    }
+
+    /**
+     * Whether a base species gains nothing in a gene: the jump of a species in {@link
+     * DonorEffects#NO_DONOR_JUMP} (D575).
+     */
+    private static boolean gainsNothing(Genes.Gene gene, boolean noDonorJump) {
+        return noDonorJump && gene.equals(JUMP);
+    }
+
+    /**
+     * Returns whether the genome's base species gains nothing in a gene: the jump of a species in
+     * {@link DonorEffects#NO_DONOR_JUMP} (D575). Such a gene has no part, so its percent is 0, and
+     * {@link GeneFactors} gives it no rolled factor either.
+     *
+     * @param gene the gene
+     * @return true for the jump gene of a base species that gains no jump
+     */
+    boolean gainsNothing(Genes.Gene gene) {
+        return gainsNothing(gene, this.noDonorJump);
     }
 
     private static double sum(List<Part> parts) {

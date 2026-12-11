@@ -159,6 +159,19 @@ class GeneValuesTest {
     }
 
     @Test
+    void aBaseThatTakesNoDonorJumpTakesNoJumpFromAnEdit() {
+        // A Tyrannosaurus with a +30 jump edit shows 0 % jump and no part (D575).
+        DinoData genome = new DinoData();
+        genome.setGeneValue(JUMP, 30);
+        GeneTable table = tableOf(Map.of());
+
+        assertEquals(30, valuesOf(genome, table, false).percent(JUMP), TOLERANCE);
+        GeneValues values = valuesOf(genome, table, true);
+        assertEquals(0, values.percent(JUMP), TOLERANCE);
+        assertTrue(values.parts(JUMP).isEmpty());
+    }
+
+    @Test
     void theBaseSpeciesInTheDonorMapIsNoDonor() {
         // A genome of the legacy Edit page holds its base species among the donors (decision 8).
         DinoData genome = withDonor(EntityTypes.TURTLE, 50);

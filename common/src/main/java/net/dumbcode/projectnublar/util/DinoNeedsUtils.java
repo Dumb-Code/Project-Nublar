@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.util;
 
-import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
@@ -12,8 +11,6 @@ import net.dumbcode.projectnublar.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -55,14 +52,6 @@ public class DinoNeedsUtils {
      * eating the food in reach and a fed animal does not want food again at once.
      */
     public static final double FULL_ABOVE = 0.90D;
-
-    /**
-     * The species that gain no jump from a donor or an edit: Tyrannosaurus, Triceratops and
-     * Brachiosaurus (D575). The same tag as {@code DonorEffects.NO_DONOR_JUMP}: that class is in
-     * {@code api.gene}, which this package may not name (the package rule of ArchitectureTest).
-     */
-    private static final TagKey<EntityType<?>> NO_DONOR_JUMP =
-            TagKey.create(Registries.ENTITY_TYPE, Constants.modLoc("no_donor_jump"));
 
     /** The registered holder of a mod attribute: 26.2 reads and sets attributes by {@code Holder<Attribute>}. */
     private static Holder<Attribute> holder(Supplier<Attribute> attribute) {
@@ -336,10 +325,12 @@ public class DinoNeedsUtils {
      * {@code carried_over} block and their genes. The trust threshold is the {@code carried_over}
      * value divided by the tamability factor, never below a quarter of it
      * ({@code GenomeEffects.trustThreshold}). Vanilla's {@code OXYGEN_BONUS} comes from the
-     * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), and {@code JUMP_STRENGTH}
-     * from the jump gene ({@code GenomeEffects.jumpStrengthOf}); a species in
-     * {@link #NO_DONOR_JUMP} keeps the jump of no jump gene (D575). The social need and vision
-     * come from the record as before. Hunger, thirst and follow range keep their values (L6).
+     * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), {@code JUMP_STRENGTH} from
+     * the jump gene ({@code GenomeEffects.jumpStrengthOf}; the factor is 1 for a species in
+     * {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
+     * height that the jump gains, as vanilla's Jump Boost raises it
+     * ({@code GenomeEffects.safeFallDistanceOf}). The social need and vision come from the record
+     * as before. Hunger, thirst and follow range keep their values (L6).
      * Then the health and the stamina are cut to their new maximums ({@link #clampedHealth}; an
      * animal saved before a lower {@code energy} keeps no stamina above it) and the aggression
      * score follows the aggression attribute, as before.
@@ -384,8 +375,10 @@ public class DinoNeedsUtils {
                 carriedOver.immunity() * genes.factor(GeneInit.IMMUNITY.get()));
         setBaseValue(dino, Attributes.OXYGEN_BONUS,
                 GenomeEffects.oxygenBonus(genes.factor(GeneInit.UNDERWATER_CAPACITY.get())));
-        double jumpFactor = dino.is(NO_DONOR_JUMP) ? 1 : genes.factor(GeneInit.JUMP.get());
+        double jumpFactor = genes.factor(GeneInit.JUMP.get());
         setBaseValue(dino, Attributes.JUMP_STRENGTH, GenomeEffects.jumpStrengthOf(jumpFactor));
+        setBaseValue(dino, Attributes.SAFE_FALL_DISTANCE,
+                GenomeEffects.safeFallDistanceOf(jumpFactor));
         dino.setHealth((float) clampedHealth(dino.getHealth(), dino.getMaxHealth()));
         setCurrentStamina(dino, Math.min(getCurrentStamina(dino), getMaxStamina(dino)));
         setAggressionScoreFromStats(dino);

@@ -53,8 +53,10 @@ public final class GeneFactors {
 
     /**
      * Returns the factors of a genome's gene values and its rolled variation. The size gene takes
-     * the rolled size ({@link CloneVariation#sizeFactor()}); every other number gene takes its stat
-     * factor, 1 when none was rolled.
+     * the rolled size ({@link CloneVariation#sizeFactor()}); a gene that the base species gains
+     * nothing in (the jump of a species in {@code projectnublar:no_donor_jump}, D575: {@link
+     * GeneValues}) takes no rolled factor, so its factor is 1; every other number gene takes its
+     * stat factor, 1 when none was rolled.
      *
      * @param values the genome's gene values
      * @param variation the genome's rolled variation, {@link CloneVariation#EMPTY} before the hatch
@@ -67,16 +69,21 @@ public final class GeneFactors {
         Object2DoubleOpenHashMap<Genes.Gene> factors =
                 new Object2DoubleOpenHashMap<>(GeneInit.getList().size());
         for (Genes.Gene gene : GeneInit.getList()) {
-            if (gene.kind() != GeneKind.NUMBER) {
-                continue;
+            if (gene.kind() == GeneKind.NUMBER) {
+                factors.put(gene, factorOf(values.percent(gene), rolled(gene, values, variation)));
             }
-            double rolled =
-                    gene.equals(SIZE)
-                            ? variation.sizeFactor()
-                            : variation.statFactors().getOrDefault(gene, NO_CHANGE);
-            factors.put(gene, factorOf(values.percent(gene), rolled));
         }
         return new GeneFactors(factors);
+    }
+
+    /** The rolled factor that a gene's percent is multiplied by. */
+    private static double rolled(Genes.Gene gene, GeneValues values, CloneVariation variation) {
+        if (values.gainsNothing(gene)) {
+            return NO_CHANGE;
+        }
+        return gene.equals(SIZE)
+                ? variation.sizeFactor()
+                : variation.statFactors().getOrDefault(gene, NO_CHANGE);
     }
 
     /**

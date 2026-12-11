@@ -1,15 +1,22 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
+import net.dumbcode.projectnublar.api.dinosaur.Morph;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.JoinGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.DinoGroup;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.social.GroupManager;
 import net.dumbcode.projectnublar.registry.AttributesInit;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -20,8 +27,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
@@ -50,6 +59,8 @@ import net.minecraft.world.level.block.Block;
  *   <li>{@code afertilityeditchangesthefertilityattribute}
  *   <li>{@code themaximumjumpeditclearsthelowpostandnotthehighpost}
  *   <li>{@code alargespeciesgainsnojump}
+ *   <li>{@code thehighestjumplandswithnofalldamage}
+ *   <li>{@code theaggressionintelligencetrustandoxygeneditsreachtheirattributes}
  * </ul>
  *
  * {@code areloadrebuildsonce} replaces the species records, so it runs only on the GameTest server
@@ -69,12 +80,37 @@ public final class GenomeGameTests {
 
     private static final double TOLERANCE = 1.0E-4D;
 
+    /**
+     * For a value written from the same rule as the expected one: an attribute left at its default
+     * (vanilla's jump strength 0.42 against 0.41998 at no jump gene) falls outside it.
+     */
+    private static final double WRITE_TOLERANCE = 1.0E-9D;
+
     private static final double SPEED_EDIT = 30D;
     private static final double HEALTH_EDIT = 20D;
     private static final double SIZE_EDIT = 20D;
+    private static final double TEN_PERCENT = 10D;
     private static final double TWENTY_PERCENT = 20D;
+    private static final double TWENTY_FIVE_PERCENT = 25D;
     private static final double FIFTY_PERCENT = 50D;
     private static final double FORTY_PERCENT = 40D;
+
+    /** The herd size edit at the slider's low end at 100 % DNA ({@code editing.slider_range}). */
+    private static final double HERD_EDIT = -30D;
+
+    /** The highest rolled stat factor: 1 + {@code editing.variation_percent} 8 ÷ 100 (D725). */
+    private static final double HIGHEST_ROLL = 1.08D;
+
+    /** The herd of the herd size test: 3 rows of 5, as {@code HerdGameTests} stands its herds. */
+    private static final int HERD_ROWS = 3;
+
+    private static final int HERD_COLUMNS = 5;
+
+    private static final BlockPos HERD_CORNER = new BlockPos(3, FLOOR_Y, 4);
+
+    private static final int HERD_STEP_X = 4;
+
+    private static final int HERD_STEP_Z = 5;
 
     /** The jump edit at the slider's end at 100 % DNA ({@code editing.slider_range.at_full}). */
     private static final double JUMP_EDIT = 30D;
@@ -100,6 +136,11 @@ public final class GenomeGameTests {
 
     /** Ticks after the jump in which the animal passes its peak: a 4-block jump rises for 10. */
     private static final int JUMP_TICKS = 20;
+
+    /**
+     * Ticks after the jump in which the animal lands: a 4-block jump rises and falls for about 20.
+     */
+    private static final int LAND_TICKS = 40;
 
     /** An adult: growth stage 4. */
     private static final int ADULT_STAGE = 4;
@@ -345,26 +386,45 @@ public final class GenomeGameTests {
     }
 
     /**
-     * Behaviour, today's reader: a +50 % herd size edit makes the group that a Gallimimus starts
-     * hold its species {@code group_size_max} times 1.5, rounded.
+     * Behaviour, today's reader: a -30 % herd size edit and the highest rolled herd size factor
+     * give a Gallimimus herd room for 15 ({@code group_size_max} 20 × 0.7 × 1.08 = 15.12), so
+     * fifteen such animals end in one herd. Two wrong readers give room for 14 only: the genome's
+     * gene value alone, which the group capacity read before Task 7, and the pack size factor (a
+     * -30 % pack size edit with no roll), which only a carnivore's group reads. The animals stand
+     * and start as in {@code HerdGameTests.twentyGallimimusFormOneHerdOfTwenty}.
      */
     public static void aHerdSizeEditChangesTheGroupCapacity(GameTestHelper helper) {
-        Dinosaur gallimimus =
-                hatch(
-                        helper,
-                        EntityInit.GALLIMIMUS.get(),
-                        genome -> genome.setGeneValue(GeneInit.HERD_SIZE.get(), FIFTY_PERCENT));
+        HerdGameTests.removeLeftoverDinosaurs(helper);
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int row = 0; row < HERD_ROWS; row++) {
+            for (int column = 0; column < HERD_COLUMNS; column++) {
+                BlockPos pos = HERD_CORNER.offset(HERD_STEP_X * column, 0, HERD_STEP_Z * row);
+                animals.add(hatchHerdMember(helper, pos));
+            }
+        }
+        double expectedFactor = (1 + HERD_EDIT / FULL_BAR) * HIGHEST_ROLL;
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
-                        () -> {
-                            int groupSizeMax = gallimimus.getSpeciesData().group().groupSizeMax();
-                            long expected = Math.round(groupSizeMax * 1.5);
-                            int capacity = JoinGroup.capacity(gallimimus);
-                            helper.assertTrue(
-                                    capacity == expected,
-                                    "the group capacity is " + capacity + ", expected " + expected);
-                        })
+                        () ->
+                                assertNear(
+                                        helper,
+                                        animals.get(0)
+                                                .geneFactors()
+                                                .factor(GeneInit.HERD_SIZE.get()),
+                                        expectedFactor,
+                                        "the herd size factor"))
+                .thenWaitUntil(() -> {
+                    DinoGroup first = GroupManager.groupOf(animals.get(0));
+                    helper.assertTrue(
+                            HerdGameTests.herdOf(animals) != null,
+                            "the "
+                                    + animals.size()
+                                    + " animals are not one herd (the first animal's herd"
+                                    + " has "
+                                    + (first == null ? 0 : first.size())
+                                    + " members)");
+                })
                 .thenSucceed();
     }
 
@@ -492,19 +552,111 @@ public final class GenomeGameTests {
 
     /**
      * Survival: a Tyrannosaurus ({@code projectnublar:no_donor_jump}) gains no jump from a frog
-     * donor or a jump edit (D575): its jump strength is that of no jump gene.
+     * donor or a jump edit (D575): its jump factor is 1, and the rebuild writes the jump strength
+     * of no jump gene. That strength is not vanilla's default of 0.42, which an attribute that the
+     * rebuild does not write keeps.
      */
     public static void aLargeSpeciesGainsNoJump(GameTestHelper helper) {
         Dinosaur rex = hatch(helper, EntityInit.TYRANNOSAURUS_REX.get(), GenomeGameTests::mostJump);
         helper.startSequence()
                 .thenExecuteAfter(
                         SETTLE_TICKS,
-                        () ->
-                                assertNear(
-                                        helper,
-                                        rex.getAttributeBaseValue(Attributes.JUMP_STRENGTH),
-                                        GenomeEffects.jumpStrengthOf(1),
-                                        "the jump strength"))
+                        () -> {
+                            assertWritten(
+                                    helper,
+                                    rex.geneFactors().factor(GeneInit.JUMP.get()),
+                                    1,
+                                    "the jump factor");
+                            assertWritten(
+                                    helper,
+                                    rex.getAttributeBaseValue(Attributes.JUMP_STRENGTH),
+                                    GenomeEffects.jumpStrengthOf(1),
+                                    "the jump strength");
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Survival: the highest jump lifts a Velociraptor's feet more than vanilla's safe fall distance
+     * of 3 blocks, and the landing does not hurt it. Its safe fall distance rises by the height
+     * that the jump gains, as vanilla's Jump Boost raises it. It runs in the forest template, for
+     * the jump's headroom, as {@link #theMaximumJumpEditClearsTheLowPostAndNotTheHighPost} does.
+     */
+    public static void theHighestJumpLandsWithNoFallDamage(GameTestHelper helper) {
+        Dinosaur raptor = hatch(helper, EntityInit.VELOCIRAPTOR.get(), GenomeGameTests::mostJump);
+        double[] rise = {0, Double.NEGATIVE_INFINITY};
+        float[] health = {0, Float.MAX_VALUE};
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            helper.assertTrue(raptor.onGround(), "the animal is not on the floor");
+                            rise[0] = raptor.getY();
+                            health[0] = raptor.getHealth();
+                            raptor.jumpFromGround();
+                        })
+                .thenExecuteFor(
+                        LAND_TICKS,
+                        () -> {
+                            rise[1] = Math.max(rise[1], raptor.getY() - rise[0]);
+                            health[1] = Math.min(health[1], raptor.getHealth());
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            rise[1] > Entity.BASE_SAFE_FALL_DISTANCE && raptor.onGround(),
+                            "the feet rose "
+                                    + rise[1]
+                                    + " blocks and the animal is not back on the floor");
+                    assertNear(helper, health[1], health[0], "the health after the landing");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Behaviour and survival, each attribute from its own gene: +10 % aggression, +20 %
+     * intelligence, +25 % tamability and +40 % underwater capacity make a Velociraptor's aggression
+     * and intelligence 1.1 and 1.2 times their {@code carried_over} values, its trust threshold the
+     * {@code carried_over} value ÷ 1.25, and vanilla's oxygen bonus 0.4. The four edits differ, so
+     * a reader of the wrong gene fails.
+     */
+    public static void theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes(
+            GameTestHelper helper) {
+        Dinosaur raptor =
+                hatch(
+                        helper,
+                        EntityInit.VELOCIRAPTOR.get(),
+                        genome -> {
+                            genome.setGeneValue(GeneInit.AGGRESSION.get(), TEN_PERCENT);
+                            genome.setGeneValue(GeneInit.INTELLIGENCE.get(), TWENTY_PERCENT);
+                            genome.setGeneValue(GeneInit.TAMABILITY.get(), TWENTY_FIVE_PERCENT);
+                            genome.setGeneValue(GeneInit.UNDERWATER_CAPACITY.get(), FORTY_PERCENT);
+                        });
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            SpeciesData.CarriedOver species = raptor.getSpeciesData().carriedOver();
+                            assertNear(
+                                    helper,
+                                    modBase(raptor, AttributesInit.DINO_AGGRESSION.get()),
+                                    species.aggressionLevel() * 1.1,
+                                    "the aggression attribute");
+                            assertNear(
+                                    helper,
+                                    modBase(raptor, AttributesInit.DINO_INTELLIGENCE.get()),
+                                    species.intelligence() * 1.2,
+                                    "the intelligence attribute");
+                            assertNear(
+                                    helper,
+                                    modBase(raptor, AttributesInit.TRUST_SCORE.get()),
+                                    species.tamingTrustThreshold() / 1.25,
+                                    "the trust threshold");
+                            assertNear(
+                                    helper,
+                                    raptor.getAttributeBaseValue(Attributes.OXYGEN_BONUS),
+                                    0.4,
+                                    "the oxygen bonus");
+                        })
                 .thenSucceed();
     }
 
@@ -522,6 +674,39 @@ public final class GenomeGameTests {
         edits.accept(genome);
         dinosaur.setDinoData(genome);
         return dinosaur;
+    }
+
+    /**
+     * Spawns a Gallimimus of the herd size test as {@code HerdGameTests.hatch} spawns a herd member
+     * (gender gene 1, full needs), with the -30 % herd and pack size edits and the highest rolled
+     * herd size factor.
+     */
+    private static Dinosaur hatchHerdMember(GameTestHelper helper, BlockPos pos) {
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur dinosaur = helper.spawn(type, pos);
+        DinoData genome = new DinoData();
+        genome.setBaseDino(type);
+        genome.setBasePercentage(FULL_BAR);
+        genome.setGeneValue(GeneInit.GENDER.get(), 1D);
+        genome.setGeneValue(GeneInit.HERD_SIZE.get(), HERD_EDIT);
+        genome.setGeneValue(GeneInit.PACK_SIZE.get(), HERD_EDIT);
+        CloneVariation roll =
+                new CloneVariation(
+                        Map.of(GeneInit.HERD_SIZE.get(), HIGHEST_ROLL),
+                        1,
+                        Morph.NONE,
+                        Optional.empty(),
+                        RiskBehaviour.NONE,
+                        Map.of());
+        dinosaur.setDinoData(genome.withVariation(roll));
+        float energy = (float) dinosaur.getSpeciesData().stats().energy();
+        dinosaur.setStartingNeeds((float) FULL_BAR, (float) FULL_BAR, energy);
+        return dinosaur;
+    }
+
+    /** The base value of a mod attribute. */
+    private static double modBase(Dinosaur animal, Attribute attribute) {
+        return animal.getAttributeBaseValue(BuiltInRegistries.ATTRIBUTE.wrapAsHolder(attribute));
     }
 
     /** The +30 % speed edit. */
@@ -600,8 +785,19 @@ public final class GenomeGameTests {
 
     private static void assertNear(
             GameTestHelper helper, double actual, double expected, String what) {
+        assertWithin(helper, actual, expected, TOLERANCE, what);
+    }
+
+    /** Checks a value that the rebuild writes from the same rule as {@code expected}. */
+    private static void assertWritten(
+            GameTestHelper helper, double actual, double expected, String what) {
+        assertWithin(helper, actual, expected, WRITE_TOLERANCE, what);
+    }
+
+    private static void assertWithin(
+            GameTestHelper helper, double actual, double expected, double tolerance, String what) {
         helper.assertTrue(
-                Math.abs(actual - expected) <= TOLERANCE,
+                Math.abs(actual - expected) <= tolerance,
                 what + " is " + actual + ", expected " + expected);
     }
 }

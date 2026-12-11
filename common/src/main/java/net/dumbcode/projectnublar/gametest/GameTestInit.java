@@ -657,6 +657,10 @@ public final class GameTestInit {
                 () -> GenomeGameTests::theMaximumJumpEditClearsTheLowPostAndNotTheHighPost);
         TEST_FUNCTIONS.register("alargespeciesgainsnojump",
                 () -> GenomeGameTests::aLargeSpeciesGainsNoJump);
+        TEST_FUNCTIONS.register("thehighestjumplandswithnofalldamage",
+                () -> GenomeGameTests::theHighestJumpLandsWithNoFallDamage);
+        TEST_FUNCTIONS.register("theaggressionintelligencetrustandoxygeneditsreachtheirattributes",
+                () -> GenomeGameTests::theAggressionIntelligenceTrustAndOxygenEditsReachTheirAttributes);
     }
 
     private GameTestInit() {

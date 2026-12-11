@@ -304,6 +304,36 @@ public final class GenomeEffects {
     }
 
     /**
+     * Returns the safe fall distance (vanilla's {@code SAFE_FALL_DISTANCE} attribute) of a jump
+     * factor and the server file's jump numbers ({@link #safeFallDistance}). With no server file
+     * loaded, vanilla's safe fall distance.
+     *
+     * @param jumpFactor the jump factor; 1 for an animal whose jump no gene changes
+     * @return the safe fall distance in blocks
+     */
+    public static double safeFallDistanceOf(double jumpFactor) {
+        if (!NublarConfig.SERVER_SPEC.isLoaded()) {
+            return Attributes.SAFE_FALL_DISTANCE.value().getDefaultValue();
+        }
+        return safeFallDistance(JumpRule.of(NublarConfig.editing()), jumpFactor);
+    }
+
+    /**
+     * Returns vanilla's safe fall distance plus the height that the jump gains ({@link
+     * JumpRule#heightGain}), so a landing from the peak of a raised jump hurts no more than one
+     * from the peak of a jump of no jump gene. Vanilla's Jump Boost raises the same attribute with
+     * the jump (1 block a level). A jump loss lowers nothing.
+     *
+     * @param rule the jump numbers
+     * @param jumpFactor the jump factor
+     * @return the safe fall distance in blocks
+     */
+    static double safeFallDistance(JumpRule rule, double jumpFactor) {
+        return Attributes.SAFE_FALL_DISTANCE.value().getDefaultValue()
+                + rule.heightGain(jumpFactor);
+    }
+
+    /**
      * Returns the jump strength whose jump peaks at {@code heightBlocks}: the least strength that
      * reaches it ({@link #jumpPeak}). Vanilla has no formula for this, so it searches its own
      * motion: halving the range of the attribute until the step is far below a float's.
@@ -366,6 +396,24 @@ public final class GenomeEffects {
     public record JumpRule(double baseHeight, double perGene, double maxHeight) {
 
         /**
+         * Checks the jump numbers. They are plain numbers, so there is nothing to copy.
+         *
+         * @throws IllegalArgumentException if a number is below 0 or not finite
+         */
+        public JumpRule {
+            requireHeight(baseHeight, "baseHeight");
+            requireHeight(perGene, "perGene");
+            requireHeight(maxHeight, "maxHeight");
+        }
+
+        private static void requireHeight(double value, String name) {
+            if (!Double.isFinite(value) || value < 0) {
+                throw new IllegalArgumentException(
+                        name + " must be finite and 0 or more, not " + value);
+            }
+        }
+
+        /**
          * Returns the server file's jump numbers.
          *
          * @param editing the {@code editing} block of the loaded server file
@@ -387,6 +435,17 @@ public final class GenomeEffects {
         public double height(double jumpFactor) {
             double height = this.baseHeight * (1 + this.perGene * percentOf(jumpFactor) / PERCENT);
             return Math.clamp(height, 0, this.maxHeight);
+        }
+
+        /**
+         * Returns how much higher a jump factor jumps than a factor of 1, at least 0: {@code
+         * height(jumpFactor) - height(1)}. A +30 % gene gains 1.875 blocks with the D575 numbers.
+         *
+         * @param jumpFactor the jump factor
+         * @return the height gained in blocks; 0 for a jump that is no higher
+         */
+        public double heightGain(double jumpFactor) {
+            return Math.max(0, height(jumpFactor) - height(1));
         }
     }
 }

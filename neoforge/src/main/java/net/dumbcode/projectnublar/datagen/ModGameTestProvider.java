@@ -51,9 +51,9 @@ import java.util.stream.Collectors;
  * ({@link #NETWORK_LOOKUP_ENVIRONMENTS}) and {@code areloadwakesanidlemachineonce}, whose reload
  * empties the lookup caches of every machine. The scale test has {@link #SCALE_SWITCH}, because
  * it changes a config switch that other tests read.
- * The thirty-six species tests (one in the forest template, for a jump's headroom) each have an
+ * The thirty-seven species tests (two in the forest template, for a jump's headroom) each have an
  * environment of their own too: four replace the static species records that every dinosaur
- * reads, one empties the static gene table, and the other thirty-one check the loaded ones.
+ * reads, one empties the static gene table, and the other thirty-two check the loaded ones.
  * Two power network tests have one too, because they count the rebuild passes of the level's
  * one manager, and so does {@code overloadtripsoffsharesthesupply}, which sets a config switch
  * that every network reads.
@@ -624,7 +624,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("anenergyeditchangesthestaminamaximum"),
             speciesTest("athirstdonorchangesthethirstfall"),
             speciesTest("astomachdonorchangesthehungerfall"),
-            speciesTest("aherdsizeeditchangesthegroupcapacity"),
+            // Fifteen animals form a herd: the time of the twenty-animal herd test.
+            herdTest("aherdsizeeditchangesthegroupcapacity", HerdGameTests.ARENA, 1200),
             speciesTest("aheateditcutsfiredamage"),
             speciesTest("animmunityeditshortenspoison"),
             speciesTest("afertilityeditchangesthefertilityattribute"),
@@ -632,7 +633,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("themaximumjumpeditclearsthelowpostandnotthehighpost",
                     HerdGameTests.FOREST, SPECIES_TEST_TICKS,
                     environment("themaximumjumpeditclearsthelowpostandnotthehighpost"), true),
-            speciesTest("alargespeciesgainsnojump"));
+            speciesTest("alargespeciesgainsnojump"),
+            new TestEntry("thehighestjumplandswithnofalldamage", HerdGameTests.FOREST,
+                    SPECIES_TEST_TICKS, environment("thehighestjumplandswithnofalldamage"), true),
+            speciesTest("theaggressionintelligencetrustandoxygeneditsreachtheirattributes"));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

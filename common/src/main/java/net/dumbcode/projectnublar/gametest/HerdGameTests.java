@@ -526,7 +526,7 @@ public final class HerdGameTests {
      * arena. On any other server it removes nothing ({@link LeftoverDinosaurCleanup}): with
      * {@code /test run} in a normal world the animals near the arena are the players' own.
      */
-    private static void removeLeftoverDinosaurs(GameTestHelper helper) {
+    static void removeLeftoverDinosaurs(GameTestHelper helper) {
         if (!LeftoverDinosaurCleanup.allowedOn(helper.getLevel().getServer().getClass())) {
             return;
         }
@@ -1099,7 +1099,7 @@ public final class HerdGameTests {
      * and the default scale (R 27.4 for 20 Gallimimus, 54.9 across; fix P11) does not fit a 22-wide track. Every test
      * gets the herd through here before it pins, moves or starts a journey, so the scale is set first.
      */
-    private static @Nullable DinoGroup herdOf(List<Dinosaur> animals) {
+    static @Nullable DinoGroup herdOf(List<Dinosaur> animals) {
         DinoGroup group = GroupManager.groupOf(animals.get(0));
         if (group == null || group.size() != animals.size()) {
             return null;

@@ -28,6 +28,7 @@ class GeneFactorsTest {
     private static final Genes.Gene SPEED = gene("speed");
     private static final Genes.Gene SIZE = gene("size");
     private static final Genes.Gene COLOUR = gene("color");
+    private static final Genes.Gene JUMP = gene("jump");
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
 
@@ -81,6 +82,17 @@ class GeneFactorsTest {
     }
 
     @Test
+    void aBaseThatTakesNoDonorJumpHasAJumpFactorOfOne() {
+        // A Tyrannosaurus with a +30 jump edit and a rolled jump factor: no jump (D575).
+        DinoData genome = new DinoData().withVariation(statFactors(Map.of(JUMP, 1.05), 1));
+        genome.setGeneValue(JUMP, 30);
+        GeneTable.publishLoaded(Map.of());
+
+        assertEquals(1.3 * 1.05, factorsOf(genome, false).factor(JUMP), TOLERANCE);
+        assertEquals(1, factorsOf(genome, true).factor(JUMP), TOLERANCE);
+    }
+
+    @Test
     void aFactorNeverFallsBelowZero() {
         assertEquals(0, GeneFactors.factorOf(-150, 1), TOLERANCE);
         assertEquals(0.5 * 0.9, GeneFactors.factorOf(-50, 0.9), TOLERANCE);
@@ -99,5 +111,16 @@ class GeneFactorsTest {
         GeneTable.publishLoaded(Map.of());
         return GeneFactors.of(
                 genome, GeneTable.loaded(), EditGates.DEFAULTS, RiskCoefficients.DEFAULTS);
+    }
+
+    private static GeneFactors factorsOf(DinoData genome, boolean noDonorJump) {
+        GeneValues values =
+                GeneValues.of(
+                        genome,
+                        GeneTable.loaded(),
+                        noDonorJump,
+                        EditGates.DEFAULTS,
+                        RiskCoefficients.DEFAULTS);
+        return GeneFactors.of(values, genome.variation());
     }
 }
