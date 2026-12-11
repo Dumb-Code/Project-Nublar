@@ -111,7 +111,7 @@ import org.lwjgl.glfw.GLFW;
  * {@code f14_t17_edit_scrolled} shows the animal list of the Edit tab after three wheel steps, and
  * {@code f14_t17_edit_rebuilt} the same list with the three dinosaurs of the drive, from the top.
  * {@code f14_t18_no_drive} shows the Isolated view with no drive: what each gene needs.
- * {@code f14_t18_locked} shows a drive with "3 of 19 isolated" and the card of a locked gene with
+ * {@code f14_t18_locked} shows a drive with "2 of 24 isolated" and the card of a locked gene with
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
@@ -215,7 +215,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
 
     /** The rig's storage drive: {@code start} with a full sample of each of eight animals. */
     private static ItemStack rigDrive(DriveData start) {
-        // A full hoglin sample unlocks Aggression. Eight distinct rows overflow the sample list.
+        // A full hoglin sample unlocks Heat resistance. Eight distinct rows overflow the sample list.
         DriveData storage = start;
         for (EntityType<?> type : List.of(EntityInit.TYRANNOSAURUS_REX.get(), EntityTypes.HOGLIN,
                 EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.CHICKEN,
@@ -822,9 +822,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         }
         texts.add(Component.translatable(CHIP_KEY + "done").withStyle(ChatFormatting.BOLD));
         texts.add(Component.translatable(CHIP_KEY + "sequencing", 100));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 4, 19)
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 3, 24)
                 .withStyle(ChatFormatting.BOLD));
-        texts.add(Component.translatable(CHIP_KEY + "isolated", 19, 19));
+        texts.add(Component.translatable(CHIP_KEY + "isolated", 24, 24));
         for (MachineIssue issue : List.of(
                 MachineIssue.NO_POWER, MachineIssue.NO_INPUT, MachineIssue.OUTPUT_FULL)) {
             texts.add(Component.translatable(issue.translationKey()));
@@ -1015,12 +1015,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> showsText(client, "Insert a drive"));
         capture(fixture, "f14_t18_no_drive", AWAY, List.of(GLOW_SLOT));
         context.runOnClient(client -> require(
-                showsText(client, "0/2") && showsText(client, "Next: Pig to 100%"),
+                showsText(client, "0/4") && showsText(client, "Next: Armadillo to 100%"),
                 "The view does not show what a gene needs with no drive"));
 
         changeSequencer(fixture, machine ->
                 machine.setItem(SequencerMachine.SLOT_STORAGE, drive(donors())));
-        context.waitFor(client -> showsText(client, "3 of 19 isolated"));
+        context.waitFor(client -> showsText(client, "2 of 24 isolated"));
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> {
             requireChipRightOfLabels(client);
@@ -1060,7 +1060,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                 && isolatedMessageClipHeight(client) == MESSAGE_CLIP_HEIGHT, RUN_TICKS);
         context.waitTicks(2);
         fixture.capture("f14_t18_message");
-        context.runOnClient(client -> require(showsText(client, "4 of 19 isolated")
+        context.runOnClient(client -> require(showsText(client, "3 of 24 isolated")
                         && showsText(client, "Edit it in the Edit tab \u2192")
                         && !shows(client, ROW_BAR_WAVE) && !shows(client, HELIX_LIGHT),
                 "The end of the run does not show the isolated gene with a flat bar"));
@@ -1082,7 +1082,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         GuiPoint link = atPanel(fixture, 250, 114);
         fixture.pointAtGui(link.x(), link.y());
         context.getInput().pressMouse(0);
-        context.runOnClient(client -> require(!showsText(client, "4 of 19 isolated")
+        context.runOnClient(client -> require(!showsText(client, "3 of 24 isolated")
                         && screen(client).children().stream().anyMatch(child ->
                                 child instanceof GeneButton gene && gene.active
                                         && gene.type == GeneInit.IMMUNITY.get()),
@@ -1101,12 +1101,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         clickGene(fixture, NOCTURNAL_ROW);
         capture(fixture, "f14_t18_dark_animals", AWAY, List.of());
         clickGene(fixture, SIZE_ROW);
-        context.runOnClient(client -> require(showsText(client, "1/13") && showsText(client, "Bat"),
+        context.runOnClient(client -> require(
+                showsText(client, "1/13") && showsText(client, "Axolotl"),
                 "The card of Size does not start at its first animal"));
         GuiPoint animals = atPanel(fixture, 260, 85);
         fixture.pointAtGui(animals.x(), animals.y());
         context.getInput().scroll(-2);
-        context.waitFor(client -> !showsText(client, "Bat"));
+        context.waitFor(client -> !showsText(client, "Axolotl"));
         context.waitTicks(SETTLE_TICKS);
         capture(fixture, "f14_t18_size", AWAY, List.of(
                 ScrollingButtonListWidget.SCROLL_THUMB_SPRITE));
@@ -1191,7 +1192,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, atNarrowFrame(fixture, 180, 25));
         clickGene(fixture, IMMUNITY_ROW);
         context.runOnClient(client -> require(showsText(client, "Genes")
-                        && showsText(client, "Next: Pig to 100%"),
+                        && showsText(client, "Next: Armadillo to 100%"),
                 "A click on a gene does not show its card"));
         context.waitTicks(2 * SETTLE_TICKS);
         capturePartsApart(fixture, "f14_t19_gene_card" + suffix, "card_panel");
@@ -1418,9 +1419,14 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         click(fixture, row(fixture, index - steps));
     }
 
-    /** The animals of the mock-up: Immunity needs 30 % of a turtle, and three genes are isolated. */
+    /**
+     * The animals of the mock-up, and the other two animals that give Immunity in full: Immunity
+     * needs 30 % of a turtle, and two genes are isolated.
+     */
     private static DriveData donors() {
         return DriveData.EMPTY
+                .withSample(sample(EntityTypes.ARMADILLO, null, 1.0))
+                .withSample(sample(EntityTypes.MOOSHROOM, null, 1.0))
                 .withSample(sample(EntityTypes.PIG, null, 1.0))
                 .withSample(sample(EntityTypes.TURTLE, null, 0.7))
                 .withSample(sample(EntityTypes.HORSE, "black", 1.0))
