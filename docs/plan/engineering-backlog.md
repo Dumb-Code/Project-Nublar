@@ -4275,6 +4275,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
 
 - Every species with two skin sets has mixed looks, as the Velociraptor does. A young of two parents with different sets takes each look trait from a random parent, one roll per trait.
 - The traits are the body layer groups: base, belly and pattern. For the Brachiosaurus the pattern is the Nublar back (and blue on the male) or the Sorna stripes and red.
+- Each pattern layer keeps its place against the belly from its own set: a layer the artist painted under the belly (the Stegosaurus 'back', the Brachiosaurus Sorna red) draws under the young's belly, the others over it, each in the artist's order.
 - Detail layers (eyes, mouth, nostrils, teeth, claws or toes) keep the shapes of the young's own model. Only their colour comes from a parent, one roll per layer.
 - The young draws the model of the parent whose base it takes (proposal, lead decides).
 - The young's own sex picks the sets: a female young mixes the female sets of both parents' types, a male young the male sets.

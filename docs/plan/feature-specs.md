@@ -2564,6 +2564,7 @@ A dash means that the species has no ore in that group. Velociraptor cells give 
 #### Mixed looks of two skin sets
 
 - **Every species with two skin sets (D810):** a young of two parents with different sets takes each body layer group (base, belly, pattern) whole from a random parent.
+- **Layer order:** each pattern layer keeps its place against the belly from its own set. A layer the artist painted under the belly (the Stegosaurus 'back', the Brachiosaurus Sorna red) draws under the young's belly, the others over it, each in the artist's order.
 - **Details:** eyes, teeth, mouth, nostrils and claws keep the shapes of the young's own model. Only their colour comes from a parent.
 - **Sex:** a female young mixes the female sets of both parents' types, a male young the male sets.
 - **Model:** the young draws the model of the parent whose base it takes (proposal, lead decides).
