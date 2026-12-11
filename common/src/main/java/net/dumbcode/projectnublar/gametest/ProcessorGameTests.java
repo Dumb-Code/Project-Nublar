@@ -28,7 +28,6 @@ import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.AmberItem;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.platform.Services;
-import net.dumbcode.projectnublar.processor.rule.DnaRounding;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -145,17 +144,16 @@ public final class ProcessorGameTests {
                             expectedSpecies,
                             "hidden species for this origin");
                     helper.assertTrue(sample.getVariant() == null, "amber has no variant");
-                    // The raw yield lies above 0 and up to the maximum. The tube holds it rounded
-                    // (processor.rounding), so the bounds are rounded the same way.
-                    DnaRounding rounding = NublarConfig.processorRounding();
-                    double min = rounding.apply(0);
+                    // The raw yield lies from 0 up to the maximum. The tube holds it rounded
+                    // (processor.rounding) and never below 1 %, so it is above 0.
                     double max =
-                            rounding.apply(
-                                    NublarConfig.amberMaxYieldPercent()
-                                            / 100
-                                            * (1 + NublarConfig.processorFilterBoost(1)));
+                            NublarConfig.processorRounding()
+                                    .apply(
+                                            NublarConfig.amberMaxYieldPercent()
+                                                    / 100
+                                                    * (1 + NublarConfig.processorFilterBoost(1)));
                     helper.assertTrue(
-                            sample.getDnaPercentage() >= min && sample.getDnaPercentage() <= max,
+                            sample.getDnaPercentage() > 0 && sample.getDnaPercentage() <= max,
                             "yield with a fresh iron filter");
                 });
     }
@@ -290,7 +288,7 @@ public final class ProcessorGameTests {
     }
 
     /** Checks the pristine fossil yield with an unused iron filter, after the config rounding. */
-    public static void aPristineBoneOnANewIronFilterGives34Point5Percent(GameTestHelper helper) {
+    public static void aPristineBoneOnANewIronFilterGives35Percent(GameTestHelper helper) {
         var machine = ready(helper);
         machine.setItem(SLOT_INPUT, fossil(FossilPiece.NECK));
         afterRun(
@@ -307,7 +305,7 @@ public final class ProcessorGameTests {
      * Checks the special-piece bonus for a pristine skull on a fresh iron filter, after the config
      * rounding.
      */
-    public static void aPristineSkullGives51Point75Percent(GameTestHelper helper) {
+    public static void aPristineSkullGives52Percent(GameTestHelper helper) {
         var machine = ready(helper);
         machine.setItem(SLOT_INPUT, fossil(FossilPiece.TYRANNOSAURUS_SKULL));
         afterRun(

@@ -1,8 +1,10 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +29,23 @@ class CardModelTest {
     @Test
     void aSlidingAnimalIsDrawnAgainInEachFrame() {
         assertNull(CardModel.stillPicture(ANIMAL, 0.0, 1.5F));
+    }
+
+    @Test
+    void aStillAnimalKeepsItsRenderStateWhileItsPictureStays() {
+        assertTrue(CardModel.keepsRenderState(ANIMAL, ANIMAL));
+    }
+
+    @Test
+    void aNewStillPictureGetsANewRenderState() {
+        assertFalse(CardModel.keepsRenderState(new Object(), ANIMAL));
+        assertFalse(CardModel.keepsRenderState(ANIMAL, null));
+    }
+
+    @Test
+    void aMovingAnimalGetsANewRenderStateInEachFrame() {
+        assertFalse(CardModel.keepsRenderState(null, null));
+        assertFalse(CardModel.keepsRenderState(null, ANIMAL));
     }
 
     @Test

@@ -51,31 +51,6 @@ class FossilTableTest {
     }
 
     @Test
-    void badlandsColumn() {
-        for (int y : List.of(-20, 30)) {
-            assertEquals(List.of("dilophosaurus"), names(table.validAt(y, BiomeGroup.BADLANDS)));
-        }
-        for (int y = 31; y <= 34; y++) {
-            assertEquals(List.of(), table.validAt(y, BiomeGroup.BADLANDS));
-        }
-        assertEquals(List.of("brachiosaurus"), names(table.validAt(35, BiomeGroup.BADLANDS)));
-        assertEquals(List.of("brachiosaurus", "tyrannosaurus_rex"),
-                names(table.validAt(40, BiomeGroup.BADLANDS)));
-        assertEquals(List.of(), table.validAt(76, BiomeGroup.BADLANDS));
-    }
-
-    @Test
-    void taigaHoldsOnlyItsTwoSpecies() {
-        assertEquals(List.of("triceratops", "tyrannosaurus_rex"),
-                names(table.validAt(60, BiomeGroup.TAIGA)));
-    }
-
-    @Test
-    void anUnlistedGroupGivesNothing() {
-        assertEquals(List.of(), table.validAt(10, BiomeGroup.SWAMP));
-    }
-
-    @Test
     void aSpeciesWithoutASetIsLeftOutWithOneLogLine() throws IOException {
         Identifier id = Constants.modLoc("triceratops");
         JsonObject json = ShippedFossilSetsTest.file("species", id);
@@ -102,7 +77,7 @@ class FossilTableTest {
         assertEquals(BANDS.get("cretaceous"), entry.depth());
         assertEquals(0, entry.amberWeight(), 1e-9);
         assertEquals(2.95, entry.periodRarity(), 1e-9);
-        assertEquals(List.of(), result.validAt(60, BiomeGroup.TAIGA));
+        assertEquals(0, entry.biomePercent().getInt(BiomeGroup.TAIGA));
     }
 
     @Test

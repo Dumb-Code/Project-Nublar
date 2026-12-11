@@ -266,8 +266,8 @@ public final class ProcessorBlockEntity extends MachineBlockEntity {
     private double filteredYield(double inputYield) {
         int tier = ((FilterItem) getItem(SLOT_FILTER).getItem()).tier();
         // Wear never lowers the boost (D556), so tubes of one fossil on one filter type stack.
-        double multiplier = FilterBoost.multiplier(NublarConfig.processorFilterBoost(tier));
-        return NublarConfig.processorRounding().apply(Math.min(1.0, inputYield * multiplier));
+        return FilterBoost.tubeYield(inputYield, NublarConfig.processorFilterBoost(tier),
+                NublarConfig.processorRounding());
     }
 
     private ItemStack filteredTube(DNAData sample) {

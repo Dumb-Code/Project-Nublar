@@ -98,18 +98,6 @@ public record FossilTable(List<Entry> species, Map<DepthBand, Band> bands, doubl
         return percents;
     }
 
-    /** Returns a caller-owned list of species with a positive percentage at this depth and group. */
-    public List<Entry> validAt(int y, BiomeGroup group) {
-        List<Entry> matches = new ArrayList<>(species.size());
-        for (int i = 0; i < species.size(); i++) {
-            Entry entry = species.get(i);
-            if (contains(entry.depth(), y) && entry.biomePercent().getOrDefault(group, 0) > 0) {
-                matches.add(entry);
-            }
-        }
-        return matches;
-    }
-
     /** Returns the period of this layer, or null outside the configured bands. */
     public @Nullable DepthBand depthBandAt(int y) {
         for (int i = 0; i < PERIODS.size(); i++) {

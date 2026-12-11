@@ -1555,7 +1555,7 @@ public final class FossilGameTests {
     }
 
     /** Checks that a vein places nothing outside its species' depth band. */
-    public static void aCellWithNoValidSpeciesPlacesNothing(GameTestHelper helper) {
+    public static void aVeinStaysInsideItsSpeciesDepthBand(GameTestHelper helper) {
         var slab = new Slab(helper);
         var entry = slab.entry("tyrannosaurus_rex", 100);
         var band = new Band(slab.start.getY() - 2, slab.start.getY() - 1);

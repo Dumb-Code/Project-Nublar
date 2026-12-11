@@ -43,6 +43,22 @@ class FilterBoostTest {
         assertEquals(durability, runsUsed);
     }
 
+    /** A small amber yield rounds to 0 %; the tube still holds 1 %, in every rounding. */
+    @Test
+    void aTubeHoldsAtLeastOnePercent() {
+        assertEquals(0.01, FilterBoost.tubeYield(0.001, 0.15, DnaRounding.WHOLE), TOLERANCE);
+        assertEquals(0.01, FilterBoost.tubeYield(0.001, 0.15, DnaRounding.HALF), TOLERANCE);
+        assertEquals(0.01, FilterBoost.tubeYield(0.001, 0.15, DnaRounding.NONE), TOLERANCE);
+        assertEquals(0.01, FilterBoost.tubeYield(0.0, 0.15, DnaRounding.WHOLE), TOLERANCE);
+    }
+
+    @Test
+    void aTubeHoldsTheRoundedBoostedYieldUpToTheWholeGenome() {
+        assertEquals(0.35, FilterBoost.tubeYield(0.30, 0.15, DnaRounding.WHOLE), TOLERANCE);
+        assertEquals(0.345, FilterBoost.tubeYield(0.30, 0.15, DnaRounding.NONE), TOLERANCE);
+        assertEquals(1.0, FilterBoost.tubeYield(0.95, 0.25, DnaRounding.WHOLE), TOLERANCE);
+    }
+
     @Test
     void aFilterAtOrPastALoweredLimitHasOneLastRun() {
         assertFalse(FilterBoost.isLastRun(148, 150));

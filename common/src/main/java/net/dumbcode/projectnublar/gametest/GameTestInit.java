@@ -154,10 +154,10 @@ public final class GameTestInit {
                 () -> ProcessorGameTests::theTubeKeepsTheFossilsBiomeGroupAndSource);
         TEST_FUNCTIONS.register("thetubeslottakesonlyaplaintesttube",
                 () -> ProcessorGameTests::theTubeSlotTakesOnlyAPlainTestTube);
-        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives34point5percent",
-                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives34Point5Percent);
-        TEST_FUNCTIONS.register("apristineskullgives51point75percent",
-                () -> ProcessorGameTests::aPristineSkullGives51Point75Percent);
+        TEST_FUNCTIONS.register("apristineboneonanewironfiltergives35percent",
+                () -> ProcessorGameTests::aPristineBoneOnANewIronFilterGives35Percent);
+        TEST_FUNCTIONS.register("apristineskullgives52percent",
+                () -> ProcessorGameTests::aPristineSkullGives52Percent);
         TEST_FUNCTIONS.register("tworunsofonefossilkindgivewholepercentsthatstack",
                 () -> ProcessorGameTests::twoRunsOfOneFossilKindGiveWholePercentsThatStack);
         TEST_FUNCTIONS.register("twopristineneckbonesonanewironfilterstack",
@@ -259,8 +259,8 @@ public final class GameTestInit {
                 () -> SequencingGameTests::aDesertFossilTubeChangesTheBiomeShare);
         TEST_FUNCTIONS.register("anambertubeaddstoitsspeciesandtheentrynamesit",
                 () -> SequencingGameTests::anAmberTubeAddsToItsSpeciesAndTheEntryNamesIt);
-        TEST_FUNCTIONS.register("aharddrivetakestensecondsandanssdfive",
-                () -> SequencingGameTests::aHardDriveTakesTenSecondsAndAnSsdFive);
+        TEST_FUNCTIONS.register("aharddrivetakestwentysecondsandanssdten",
+                () -> SequencingGameTests::aHardDriveTakesTwentySecondsAndAnSsdTen);
         TEST_FUNCTIONS.register("themeterfallsonlywhileasampleruns",
                 () -> SequencingGameTests::theMeterFallsOnlyWhileASampleRuns);
         TEST_FUNCTIONS.register("thedevssddrawslikeanssdandtakestenticks",
@@ -368,8 +368,8 @@ public final class GameTestInit {
                 () -> FossilGameTests::aSkeletonClusterHoldsOneAnimal);
         TEST_FUNCTIONS.register("aveinwritesonlyhoststone",
                 () -> FossilGameTests::aVeinWritesOnlyHostStone);
-        TEST_FUNCTIONS.register("acellwithnovalidspeciesplacesnothing",
-                () -> FossilGameTests::aCellWithNoValidSpeciesPlacesNothing);
+        TEST_FUNCTIONS.register("aveinstaysinsideitsspeciesdepthband",
+                () -> FossilGameTests::aVeinStaysInsideItsSpeciesDepthBand);
         TEST_FUNCTIONS.register("amberorestoresdepthbandandbiomegroup",
                 () -> FossilGameTests::amberOreStoresDepthBandAndBiomeGroup);
         TEST_FUNCTIONS.register("thepouchrefusesotheritems",

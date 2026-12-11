@@ -48,10 +48,10 @@ import net.minecraft.world.level.material.Fluids;
  *   <li>{@code f13_p06_no_power_screen.png}: the Processor screen, with nothing right of the panel.
  *       The energy bar at the left edge is empty. The chip reads "No power" on a red frame with a
  *       red "!" icon (D533), and no slot glows.
- *   <li>{@code f13_p06_wrong_filter_screen.png}: the same screen with a full energy bar, and
- *       nothing right of the panel. The filter slot at the top left is empty and has an amber glow
- *       with the word "Filter", and the chip reads "Insert a filter". The filter is in the first
- *       slot of the inventory.
+ *   <li>{@code f13_p06_no_filter_screen.png}: the same screen with a full energy bar, and nothing
+ *       right of the panel. The filter slot at the top left is empty and has an amber glow with the
+ *       word "Filter", and the chip reads "Insert a filter". The filter is in the first slot of the
+ *       inventory.
  * </ul>
  */
 public final class ProcessorFaultClientGameTest implements FabricClientGameTest {
@@ -234,7 +234,7 @@ public final class ProcessorFaultClientGameTest implements FabricClientGameTest 
                         "Without a filter the chip is " + frame.chip());
                 frame.requireOnlyGlow("glow_slot_warn", 22, 19);
             });
-            scene.captureScreen("f13_p06_wrong_filter_screen");
+            scene.captureScreen("f13_p06_no_filter_screen");
         }
     }
 

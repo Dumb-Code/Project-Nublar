@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:aharddrivetakestensecondsandanssdfive",
-  "max_ticks": 520,
+  "function": "projectnublar:aveinstaysinsideitsspeciesdepthband",
+  "max_ticks": 20,
   "structure": "projectnublar:herd_arena"
 }

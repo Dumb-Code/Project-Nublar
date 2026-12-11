@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -26,7 +27,8 @@ import org.joml.Quaternionf;
  *
  * <p>A still animal is drawn once (F1.4b Task 16): while it neither turns nor slides, the card
  * names its picture ({@link #stillPicture}), and the group renderer shows the texture of an earlier
- * frame again. A turning or sliding animal is drawn in each frame, as before.
+ * frame again. The card keeps the animal's render state for that picture, so it is not extracted
+ * again either. A turning or sliding animal is drawn in each frame, as before.
  */
 final class CardModel {
     /** The free room above the animal, and beside it at both sides together. */
@@ -64,6 +66,12 @@ final class CardModel {
 
     /** Names the still picture of the shown animal in the current area; new at each change. */
     private Object pictureKey;
+
+    /** The still picture that {@link #stillState} was made for, or null. */
+    private @Nullable Object stillStateKey;
+
+    /** The animal's render state, kept while its still picture stays the same. */
+    private @Nullable EntityRenderState stillState;
 
     /**
      * Makes a model area with no animal.
@@ -197,10 +205,11 @@ final class CardModel {
         float belowMiddle = this.area.floorY + slid - this.area.height / 2F;
         // The game draws an entity in a texture of its own, which does not follow the page's slide.
         int x = areaX + Math.round(graphics.pose().m20());
+        Object still = stillPicture(this.pictureKey, turned, slid);
         // The feet where vanilla's graphics.entity put them: belowMiddle below the area's middle.
         GuiEntityGroupRenderState.Entry entry =
                 new GuiEntityGroupRenderState.Entry(
-                        this.previews.renderState(living),
+                        renderState(living, still),
                         x + this.area.width / 2F,
                         areaY + this.area.height / 2F + belowMiddle,
                         0,
@@ -213,7 +222,34 @@ final class CardModel {
                         x + this.area.width,
                         areaY + this.area.height,
                         this.pixelsPerBlock,
-                        stillPicture(this.pictureKey, turned, slid)));
+                        still));
+    }
+
+    /**
+     * Returns the animal's render state: the kept one while the still picture stays the same, so a
+     * still animal is not extracted again in each frame, else a new one.
+     */
+    private EntityRenderState renderState(LivingEntity living, @Nullable Object still) {
+        if (keepsRenderState(still, this.stillStateKey) && this.stillState != null) {
+            return this.stillState;
+        }
+        EntityRenderState state = this.previews.renderState(living);
+        this.stillStateKey = still;
+        this.stillState = still == null ? null : state;
+        return state;
+    }
+
+    /**
+     * Returns true when the render state made for the still picture {@code keptFor} shows the
+     * frame's still picture {@code still}: both name the same still picture. A moving animal has no
+     * still picture and is extracted again in each frame.
+     *
+     * @param still the frame's still picture, or null
+     * @param keptFor the still picture that the kept render state was made for, or null
+     * @return true when the kept render state can be drawn again
+     */
+    static boolean keepsRenderState(@Nullable Object still, @Nullable Object keptFor) {
+        return still != null && still == keptFor;
     }
 
     /**

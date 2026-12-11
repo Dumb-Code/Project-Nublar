@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:acellwithnovalidspeciesplacesnothing",
-  "max_ticks": 20,
+  "function": "projectnublar:aharddrivetakestwentysecondsandanssdten",
+  "max_ticks": 520,
   "structure": "projectnublar:herd_arena"
 }

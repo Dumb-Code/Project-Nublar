@@ -301,7 +301,7 @@ public final class SequencingGameTests {
      * drive holds no DNA a little before its time and holds it a little after; the Hard Drive's
      * holds none then and holds it a little after its own time.
      */
-    public static void aHardDriveTakesTenSecondsAndAnSsdFive(GameTestHelper helper) {
+    public static void aHardDriveTakesTwentySecondsAndAnSsdTen(GameTestHelper helper) {
         int hardDriveTicks = configRunTicks(HARD_DRIVE_KEY);
         int ssdTicks = configRunTicks(SSD_KEY);
         SequencerBlockEntity hardDrive =
