@@ -1551,12 +1551,15 @@ The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Resu
 - [x] Sequencing takes longer: Hard Drive 10 → 20 s per sample, SSD 5 → 10 s (`sequencer.drive_seconds`, D544). The power while sequencing stays.
 - [x] The Sequencer door eases out when it opens and eases in when it closes. It keeps its half second.
 - [x] The lit tubes of the Sequencer look less like pale blocks, and the monitor is a little brighter. The tester: "The tubes do look a bit unnatural. The monitor can be a bit brighter." The tube liquid glows one step deeper in the tubes' own colours, and the monitor face glows 30 % brighter (D551).
-- [ ] The Sequencer screen costs at most 5 % of the frame rate of a chest screen. The tester had 75 fps against 85 (88 %). Find the cause with a profile before any fix.
+- [x] The Sequencer screen costs at most 5 % of the frame rate of a chest screen. The tester had 75 fps against 85 (88 %). Find the cause with a profile before any fix.
+  - Result: the Sequencer's outline under the crosshair skips the tubes and plugs behind its closed door (+5.5 → +0.7 ms per frame), and a card animal that stands still is drawn once. With reduced motion the screen meets the gate (+0.23 ms). With motion it stays at about +0.69 ms, because the turning dinosaur is drawn once for each colour layer. The lead moved that part to F2.2's layer bake.
 - [x] The Power Conduit placeholder meets the Basic Generator with no gap. The tester: "It is indeed too thin." The conduit stays 4 px, and its arm reaches into the Basic Generator's block up to the generator's face (D555). This holds on all six sides of the generator.
 
 #### Found during the build
 
 - [x] Entity type tags load from `tags/entity_type/` (found by F1.5). The two food source tags were in `tags/entity_types/`, so they always loaded empty.
+- [x] A machine screen opened before the client has the machine no longer disconnects the client (found by the agent playtest). The server sends the machine's block before it opens the menu, as vanilla does before the sign editor.
+- [x] An amber run never gives a 0 % tube after whole-percent rounding (found by the final review). A tube holds at least 1 % (a guess).
 
 #### Known bugs in 0.0.31
 
