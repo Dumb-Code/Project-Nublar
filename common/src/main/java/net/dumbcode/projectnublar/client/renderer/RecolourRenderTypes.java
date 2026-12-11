@@ -68,7 +68,9 @@ final class RecolourRenderTypes {
     private static final Function<Identifier, RenderType> TRANSLUCENT_MASK =
             Util.memoize(texture -> TRANSLUCENT.apply(MASKS.apply(texture)));
 
-    private RecolourRenderTypes() {}
+    private RecolourRenderTypes() {
+        throw new AssertionError("No instances");
+    }
 
     /** Returns the recolour render type of the base pass for {@code texture}. */
     static RenderType cutout(Identifier texture) {

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +139,52 @@ class SpeciesRegistryTest {
             SpeciesRegistry.replace(recordsBefore);
             NublarFeatures.clearServerValue();
         }
+    }
+
+    /**
+     * The medians stop at the payload's limit (F1.5 Task 8c): eleven species with 96 medians each
+     * would be 1056; the first ten fit, the last is sent without its medians, and the payload
+     * builds.
+     */
+    @Test
+    void theSyncStopsTheMediansAtThePayloadsLimit() {
+        List<EntityType<?>> types = List.of(EntityTypes.COW, EntityTypes.SHEEP, EntityTypes.PIG,
+                EntityTypes.CHICKEN, EntityTypes.GOAT, EntityTypes.FOX, EntityTypes.WOLF,
+                EntityTypes.CAT, EntityTypes.RABBIT, EntityTypes.LLAMA, EntityTypes.HORSE);
+        Map<EntityType<?>, SpeciesData> records = new HashMap<>();
+        for (EntityType<?> type : types) {
+            records.put(type, withMedians(record(1.4, "jurassic"), SpeciesProjection.MAX_MEDIANS));
+        }
+        Map<EntityType<?>, SpeciesData> recordsBefore = SpeciesRegistry.records();
+        NublarFeatures.acceptServerValue(true);
+        try {
+            SpeciesRegistry.replace(records);
+
+            SpeciesSyncPayload payload = SpeciesRegistry.syncPayload();
+
+            assertEquals(types.size(), payload.species().size());
+            assertEquals(10 * SpeciesProjection.MAX_MEDIANS,
+                    SpeciesSyncPayload.medianCount(payload.species()));
+        } finally {
+            SpeciesRegistry.replace(recordsBefore);
+            NublarFeatures.clearServerValue();
+        }
+    }
+
+    /** {@code base} with {@code count} palette entries, each naming a median. */
+    private static SpeciesData withMedians(SpeciesData base, int count) {
+        Palette palette = new Palette(new InclusiveRange<>(20, 40), new InclusiveRange<>(20, 30),
+                new InclusiveRange<>(26, 34), 10);
+        List<Palette.Layer> palettes = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            palettes.add(new Palette.Layer(VariantLayer.ownSet("layer_" + i),
+                    Optional.of(Gender.MALE), List.of(palette), Optional.empty(),
+                    Optional.of(new Palette.Median(28.7F, 33.5F))));
+        }
+        return new SpeciesData(base.entityType(), base.clade(), base.stats(), base.group(),
+                base.breeding(), base.growth(), base.behaviour(), base.diet(), base.fossil(),
+                base.movement(), new SpeciesData.Look(Optional.empty(), List.of(), palettes),
+                base.carriedOver());
     }
 
     /**

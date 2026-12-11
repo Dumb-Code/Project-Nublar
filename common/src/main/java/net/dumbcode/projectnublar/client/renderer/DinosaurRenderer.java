@@ -64,7 +64,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     /** How the coloured layers draw this frame ({@link IrisHook#mode()}). */
     static final DataTicket<RecolourMode> RECOLOUR_MODE =
             DataTicket.create("projectnublar_dinosaur_recolour_mode", RecolourMode.class);
-    /** The base pass draws with the recolour render type: {@link #getRenderColor} gave it a recolour. */
+    /** The base pass draws with the recolour render type: {@link #addRenderData} gave it a recolour. */
     private static final DataTicket<Boolean> BASE_RECOLOURED =
             DataTicket.create("projectnublar_dinosaur_base_recoloured", Boolean.class);
     private static final DataTicket<Boolean> SCALE_MODE = DataTicket.create("projectnublar_dinosaur_scale_mode", Boolean.class);
@@ -115,8 +115,13 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
         int[] recolours = animatable.layerRecolours(layers);
         renderState.addGeckolibData(RECOLOURS, recolours);
         renderState.addGeckolibData(RECOLOUR_MODE, mode);
-        renderState.addGeckolibData(BASE_RECOLOURED,
-                baseVertexColour(animatable, mode, recolours) != LayerRecolour.NONE);
+        int baseRecolour = baseVertexColour(animatable, mode, recolours);
+        boolean baseRecoloured = baseRecolour != LayerRecolour.NONE;
+        renderState.addGeckolibData(BASE_RECOLOURED, baseRecoloured);
+        if (baseRecoloured) {
+            // GeckoLib stored getRenderColor before this method; the recolour replaces it.
+            renderState.addGeckolibData(DataTickets.RENDER_COLOR, baseRecolour);
+        }
 
         // TODO(BUG): writes the {@code DINOSAUR_HEAD_POS} synched entity data from the client
         // render thread.
@@ -247,18 +252,16 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     }
 
     /**
-     * The base pass colour: the packed recolour of the {@code base} colour (F1.5 Task 8c), or with
-     * no recolour the animal's layer 0 colour, as on 1.20.1.
+     * The base pass colour: the animal's layer 0 colour, as on 1.20.1. When the base pass draws recoloured (F1.5
+     * Task 8c), {@link #addRenderData} replaces it with the packed recolour.
      */
     @Override
     public int getRenderColor(Dinosaur animatable, Void relatedObject, float partialTick) {
-        int recoloured = baseVertexColour(animatable, IrisHook.mode(),
-                animatable.layerRecolours(animatable.getLayers()));
-        return recoloured == LayerRecolour.NONE ? animatable.layerColor(0, null) : recoloured;
+        return animatable.layerColor(0, null);
     }
 
     /**
-     * The base pass draws with the recolour render type when {@link #getRenderColor} gave it a recolour (its grey
+     * The base pass draws with the recolour render type when {@link #addRenderData} gave it a recolour (its grey
      * mask while a shader pack draws, {@link RecolourMode#PACK_TINT}); else as GeckoLib draws it.
      */
     @Override

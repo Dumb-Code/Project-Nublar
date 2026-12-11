@@ -16,7 +16,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  *   <li>Unedited, it must match {@code f15_raptor_unedited.png}, which the renderer from before the
  *       recolour drew: an animal with no colour draws as before.
  *   <li>The hatch's rolled colour goes onto its base layer. The pixels of the raptor must change,
- *       and the changed pixels must carry the rolled hue.
+ *       the changed pixels must carry the rolled hue, and the raptor must keep its light and dark
+ *       detail: the spread of its lightness stays near the unedited one. The rolled hue is near the
+ *       texture's own brown, so the hue alone cannot tell the recolour from the renderer before it,
+ *       which multiplied the texture by the colour and so shrinks that spread about 5 times.
  *   <li>The raptor is removed, so the last picture shows which pixels are the raptor's.
  * </ol>
  */
@@ -39,6 +42,13 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
 
     /** The share of the changed pixels with a hue that must carry the rolled hue. */
     private static final double MIN_ON_HUE_SHARE = 0.9;
+
+    /**
+     * The share of the unedited lightness spread that the rolled raptor keeps at least. The
+     * recolour measured 0.141 to 0.148; the unedited picture multiplied by this dark brown gives
+     * 0.029, about a fifth.
+     */
+    private static final double MIN_DETAIL_SHARE = 0.6;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -65,7 +75,8 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
             RaptorRecolourScene.Counts counts =
                     RaptorRecolourScene.compare(
                             unedited, rolled, empty, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);
-            if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)) {
+            if (!counts.shows(MIN_CHANGED_SHARE, MIN_ON_HUE_SHARE)
+                    || !counts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The rolled colour does not show: " + counts);
             }
             Constants.LOG.info("Rolled colour check: {}", counts);

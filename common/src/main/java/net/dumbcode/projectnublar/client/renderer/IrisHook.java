@@ -106,13 +106,23 @@ public final class IrisHook {
         return RecolourMode.choose(irisLoaded, packInUse != null, packInUseNow);
     }
 
-    /** Returns whether the class is on the class path, without running its static set-up. */
+    /**
+     * Returns whether the class is on the class path, without running its static set-up. A class
+     * that is there but does not link counts as there: Iris is loaded, so the hook then fails and
+     * gives {@link RecolourMode#VANILLA}.
+     */
     private static boolean isPresent(String className) {
         try {
             Class.forName(className, false, IrisHook.class.getClassLoader());
             return true;
-        } catch (ClassNotFoundException | LinkageError e) {
+        } catch (ClassNotFoundException _) {
+            // The normal case without Iris: its class is not on the class path.
             return false;
+        } catch (LinkageError e) {
+            // The one fail-soft boundary of an optional mod's classes: a broken Iris class must
+            // not crash the render thread, and the hook then falls back.
+            Constants.LOG.warn("Iris's class {} is there but does not link", className, e);
+            return true;
         }
     }
 
@@ -140,6 +150,9 @@ public final class IrisHook {
             assignShadow.invoke(instance, RecolourRenderTypes.TRANSLUCENT_PIPELINE, shadowProgram);
             return new IrisHook(true, () -> invokeCheck(inUse, instance));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // The fail-soft boundary of the optional mod Iris: a renamed or broken Iris API (a
+            // LinkageError included) must not crash the render thread; the colours then draw as
+            // before the recolour.
             Constants.LOG.warn(
                     "Iris is loaded, but its pipeline hook failed; dinosaur colours "
                             + "draw as before the recolour",

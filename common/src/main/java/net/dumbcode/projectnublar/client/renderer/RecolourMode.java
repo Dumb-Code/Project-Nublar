@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.renderer;
 
+import java.util.function.IntBinaryOperator;
 import net.dumbcode.projectnublar.client.renderer.layer.LayerRecolour;
 import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
 
@@ -12,18 +13,25 @@ import net.dumbcode.projectnublar.client.renderer.layer.RecolourMask;
  */
 public enum RecolourMode {
     /** The recolour shader draws each coloured layer from its packed vertex colour. */
-    RECOLOUR,
+    RECOLOUR((recolour, colour) -> recolour),
     /**
      * A shader pack is in use and Iris draws the recolour pipelines with the pack's entity
      * programs: each coloured layer draws its grey mask, with the tint of {@link RecolourMask} as
      * its vertex colour.
      */
-    PACK_TINT,
+    PACK_TINT((recolour, colour) -> RecolourMask.tint(colour)),
     /**
      * Iris is loaded but its hook failed: every layer draws as before Task 8c, so no layer is ever
      * invisible.
      */
-    VANILLA;
+    VANILLA((recolour, colour) -> LayerRecolour.NONE);
+
+    /** The vertex colour of a coloured layer, from its packed recolour and its ARGB colour. */
+    private final IntBinaryOperator colouredLayer;
+
+    RecolourMode(IntBinaryOperator colouredLayer) {
+        this.colouredLayer = colouredLayer;
+    }
 
     /**
      * Chooses the mode.
@@ -57,10 +65,6 @@ public enum RecolourMode {
         if (recolour == LayerRecolour.NONE) {
             return LayerRecolour.NONE;
         }
-        return switch (this) {
-            case RECOLOUR -> recolour;
-            case PACK_TINT -> RecolourMask.tint(colour);
-            case VANILLA -> LayerRecolour.NONE;
-        };
+        return this.colouredLayer.applyAsInt(recolour, colour);
     }
 }

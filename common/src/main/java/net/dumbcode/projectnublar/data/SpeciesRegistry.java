@@ -270,7 +270,9 @@ public final class SpeciesRegistry {
      * current load, with its base height, its fossil period and the median of each colour layer
      * that names one (the recolour of a clone's layers reads it, F1.5 Task 8c). Server side: the
      * loaders call it when a player joins and after {@code /reload}. A load with more than
-     * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning.
+     * {@link SpeciesSyncPayload#MAX_SPECIES} records sends that many and logs one warning. The
+     * medians stop at {@link SpeciesSyncPayload#MAX_MEDIANS} in all: a species whose medians no
+     * longer fit is sent without them, and one warning names how many were left out.
      *
      * @return a new payload
      * @throws IllegalStateException if the switch needs the common file before the loader loads it
@@ -278,16 +280,30 @@ public final class SpeciesRegistry {
     public static SpeciesSyncPayload syncPayload() {
         Map<EntityType<?>, SpeciesData> records = current.records;
         List<SpeciesProjection> species = new ArrayList<>(records.size());
+        int medianBudget = SpeciesSyncPayload.MAX_MEDIANS;
+        int mediansLeftOut = 0;
         for (Map.Entry<EntityType<?>, SpeciesData> entry : records.entrySet()) {
+            if (species.size() == SpeciesSyncPayload.MAX_SPECIES) {
+                Constants.LOG.warn("The species sync sends {} of {} species records; clients get "
+                        + "no projection for the rest", SpeciesSyncPayload.MAX_SPECIES,
+                        records.size());
+                break;
+            }
             SpeciesData data = entry.getValue();
+            List<SpeciesProjection.LayerMedian> medians = mediansOf(data);
+            if (medians.size() > medianBudget) {
+                mediansLeftOut += medians.size();
+                medians = List.of();
+            }
+            medianBudget -= medians.size();
             float height = (float) data.growth().baseHeightBlocks();
             species.add(new SpeciesProjection(EntityType.getKey(entry.getKey()), height,
-                    data.fossil().period(), mediansOf(data)));
+                    data.fossil().period(), medians));
         }
-        if (species.size() > SpeciesSyncPayload.MAX_SPECIES) {
-            Constants.LOG.warn("The species sync sends {} of {} species records; clients get no "
-                    + "projection for the rest", SpeciesSyncPayload.MAX_SPECIES, species.size());
-            species = species.subList(0, SpeciesSyncPayload.MAX_SPECIES);
+        if (mediansLeftOut > 0) {
+            Constants.LOG.warn("The species sync leaves out {} layer medians over its limit of {};"
+                    + " those layers of a clone take the rolled hue only on clients",
+                    mediansLeftOut, SpeciesSyncPayload.MAX_MEDIANS);
         }
         return new SpeciesSyncPayload(NublarFeatures.breeding(), species);
     }

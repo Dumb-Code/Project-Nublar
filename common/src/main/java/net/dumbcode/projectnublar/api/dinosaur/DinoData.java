@@ -282,6 +282,17 @@ public class DinoData {
     }
 
     /**
+     * Returns the colours that {@link #colourOf} reads, by layer name. Each change of the colours,
+     * the rolled values or the look sets a new map, also when the legacy Edit page changes this
+     * genome in place ({@link #setLayerColours}), so a cache may compare it by identity.
+     *
+     * @return the colours of the model variant's layers; immutable
+     */
+    public Map<String, LayerColour> modelColours() {
+        return modelColours;
+    }
+
+    /**
      * Returns a copy of this genome with {@code colours} as its layer colours.
      *
      * @param colours the colour of each layer by its variant and name; copied, unset entries

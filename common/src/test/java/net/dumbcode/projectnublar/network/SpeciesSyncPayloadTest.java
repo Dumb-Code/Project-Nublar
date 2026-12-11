@@ -23,7 +23,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The species sync payload must read back exactly what it wrote, the time period of each species
- * included, refuse a list longer than {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates,
+ * included, refuse a list longer than {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates
+ * and more than {@link SpeciesSyncPayload#MAX_MEDIANS} layer medians in all,
  * and stay small for the six Beta species, with the median of each of their colour layers (F1.5
  * Task 8c).
  */
@@ -101,12 +102,40 @@ class SpeciesSyncPayloadTest {
         assertEquals(payload, SpeciesSyncPayload.STREAM_CODEC.decode(buf));
     }
 
+    /**
+     * More than {@link SpeciesSyncPayload#MAX_MEDIANS} layer medians in all are refused on both
+     * sides (F1.5 Task 8c): the decode of eleven projections of 96 medians each fails with a
+     * {@link DecoderException}, and the constructor refuses them; ten decode.
+     */
+    @Test
+    void moreThan1024MediansInAllAreRejected() {
+        assertEquals(1024, SpeciesSyncPayload.MAX_MEDIANS);
+        int full = SpeciesProjection.MAX_MEDIANS;
+        List<SpeciesProjection> tooMany = new ArrayList<>();
+        for (int i = 0; i < 11; i++) {
+            tooMany.add(projection("species_" + i, 1.0F, "cretaceous", full));
+        }
+        List<SpeciesProjection> fit = tooMany.subList(0, 10);
+
+        assertEquals(fit, SpeciesSyncPayload.STREAM_CODEC.decode(wireBytes(fit)).species());
+        RegistryFriendlyByteBuf overLimit = wireBytes(tooMany);
+        assertThrows(DecoderException.class,
+                () -> SpeciesSyncPayload.STREAM_CODEC.decode(overLimit));
+        assertThrows(IllegalArgumentException.class,
+                () -> new SpeciesSyncPayload(true, tooMany));
+    }
+
     /** The wire format written by hand: the switch, the count, then {@code count} projections. */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
+        return wireBytes(projections(count));
+    }
+
+    /** The wire format written by hand for {@code projections}. */
+    private static RegistryFriendlyByteBuf wireBytes(List<SpeciesProjection> projections) {
         RegistryFriendlyByteBuf buf = newBuffer();
         buf.writeBoolean(true);
-        buf.writeVarInt(count);
-        for (SpeciesProjection projection : projections(count)) {
+        buf.writeVarInt(projections.size());
+        for (SpeciesProjection projection : projections) {
             SpeciesProjection.STREAM_CODEC.encode(buf, projection);
         }
         return buf;

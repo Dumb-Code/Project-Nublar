@@ -25,7 +25,6 @@
         ],
         "fabric-client-gametest": [
             "net.dumbcode.projectnublar.clientgametest.VelociraptorClientGameTest",
-            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FencePowerAndRepairClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GallimimusHerdClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.FossilOreLookClientGameTest",
@@ -72,6 +71,7 @@
             "net.dumbcode.projectnublar.clientgametest.ProcessorCreativeClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.TubeIconsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ProcessorGateClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.DinosaurRecolourIrisClientGameTest"
         ]
     },

@@ -53,7 +53,9 @@ public final class LayerRecolour {
     /** Below this, a texel's lightness is 0 or 1 and its saturation is 0. */
     private static final float MIN_SATURATION_BASE = 1e-6F;
 
-    private LayerRecolour() {}
+    private LayerRecolour() {
+        throw new AssertionError("No instances");
+    }
 
     /**
      * Packs the recolour of a layer: the hue of {@code rgb}, and the shift of its saturation and

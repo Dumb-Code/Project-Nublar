@@ -108,4 +108,19 @@ class RecolourCacheTest {
                 LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
                 changed[0]);
     }
+
+    /** The legacy Edit page changes the Sequencer's genome in place; its preview must follow. */
+    @Test
+    void aGenomeColouredAgainInPlaceGetsItsNewRecolour() {
+        RecolourCache cache = new RecolourCache();
+        DinoData data = coloured(Map.of(VariantLayer.ownSet("base"), LayerColour.of(BROWN)));
+        SpeciesProjection projection = projection();
+        cache.recolours(data, projection, LAYERS);
+
+        data.setLayerColours(Map.of(VariantLayer.ownSet("base"), LayerColour.of(GREEN)));
+
+        assertEquals(
+                LayerRecolour.pack(GREEN, FEMALE_BASE.saturation(), FEMALE_BASE.lightness()),
+                cache.recolours(data, projection, LAYERS)[0]);
+    }
 }

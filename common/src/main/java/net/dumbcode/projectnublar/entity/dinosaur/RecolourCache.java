@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -12,7 +13,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The packed recolour ({@link LayerRecolour}) of each layer of one animal (F1.5 Task 8c, D587),
- * made again only when its genome, its species projection or its layer list is another object. The
+ * made again only when the genome's colour map ({@link DinoData#modelColours}), its sex, the
+ * species projection or the layer list changes. The colour map is a new object after each change,
+ * also when the legacy Edit page changes a genome in place, so it is compared by identity. The
  * renderer reads it every frame, so a frame with no change allocates nothing.
  *
  * <p>A layer gets a recolour only when the player or the hatch coloured it ({@link
@@ -29,7 +32,8 @@ final class RecolourCache {
 
     private static final int[] NO_LAYERS = {};
 
-    private @Nullable DinoData data;
+    private @Nullable Map<String, LayerColour> colours;
+    private @Nullable Gender sex;
     private @Nullable SpeciesProjection projection;
     private @Nullable List<DinoLayer> layers;
     private int[] recolours = NO_LAYERS;
@@ -44,9 +48,15 @@ final class RecolourCache {
      * @return the recolours
      */
     int[] recolours(DinoData data, @Nullable SpeciesProjection projection, List<DinoLayer> layers) {
-        if (data != this.data || projection != this.projection || layers != this.layers) {
+        Map<String, LayerColour> currentColours = data.modelColours();
+        Gender currentSex = data.gender();
+        if (currentColours != this.colours
+                || currentSex != this.sex
+                || projection != this.projection
+                || layers != this.layers) {
             this.recolours = build(data, projection, layers);
-            this.data = data;
+            this.colours = currentColours;
+            this.sex = currentSex;
             this.projection = projection;
             this.layers = layers;
         }
