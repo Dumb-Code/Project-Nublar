@@ -131,7 +131,7 @@ Status words:
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1051 (guns not included).
-- **Work left:** 766 rows (472 to make, 71 to export or convert, 169 to import, 54 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 766 rows (471 to make, 71 to export or convert, 169 to import, 55 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1760,9 +1760,9 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (20)**
+**To make (19)**
 
-- Skins (2): Tank texture swap per tank tier; Lit monitor while powered.
+- Skins (1): Tank texture swap per tank tier.
 - Sounds (2): Done; Door open and close.
 - GUI (16): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, Phenotype list, preview zoom and Inspect, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Upgrade slots: chip and tank; Motion sprites.
 
@@ -1770,9 +1770,9 @@ Milestone: Fossil to egg.
 
 - Sounds (1): Start.
 
-**To fix (10)**
+**To fix (11)**
 
-- Skins (3): Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
+- Skins (4): Lit monitor while powered (check in game); Glow mask (check in game); Dark texture (check in game); Dye mask (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
 - GUI (4): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game); Status chip and event message (check in game).
