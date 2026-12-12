@@ -12,7 +12,8 @@ import org.jetbrains.annotations.Nullable;
  * the page installs a changed candidate ({@link #change}), which shows in the model at once, and
  * holds the candidate until its own release ({@link #release}). The release sends a candidate that
  * the server's check passes and that differs from the Sequencer's genome; any other goes back to
- * that genome.
+ * that genome. While a sent candidate waits for the server's answer, the sent candidate stands in
+ * for the Sequencer's genome, so a quick change back to the old value is sent too.
  *
  * <p>While no control is held, the candidate follows the Sequencer's genome when the server syncs a
  * new one ({@link #follow}). After a send it also follows the same genome synced again: the server
@@ -35,8 +36,8 @@ final class EditCandidate {
     /** The control that changed the candidate and has not let go yet; null for none. */
     private @Nullable Object heldControl;
 
-    /** True from a send until the server syncs its genome again. */
-    private boolean awaitingAnswer;
+    /** The candidate last sent, from the send until the server syncs its genome; null for none. */
+    private @Nullable DinoData awaited;
 
     /**
      * Makes the candidate of a page, an empty genome until the first {@link #follow}.
@@ -67,10 +68,10 @@ final class EditCandidate {
         // unless the page waits for the answer to a send.
         boolean newContent = this.followed == null || !server.equals(this.followed);
         this.followed = server;
-        if (!newContent && !this.awaitingAnswer) {
+        if (!newContent && this.awaited == null) {
             return false;
         }
-        this.awaitingAnswer = false;
+        this.awaited = null;
         this.unchanged = EditModel.toNewForm(server, gates);
         this.candidate = this.unchanged;
         rebuild();
@@ -93,8 +94,9 @@ final class EditCandidate {
 
     /**
      * Ends the hold of a control. When the control is the one that holds the candidate, sends a
-     * candidate that the server's check passes and that the player changed; any other goes back to
-     * the Sequencer's genome. The release of another control does nothing.
+     * candidate that the server's check passes and that differs from the genome the server will
+     * hold: the candidate last sent while its answer is awaited, else the Sequencer's genome. Any
+     * other candidate goes back to that genome. The release of another control does nothing.
      *
      * @param control the control that the player let go of
      */
@@ -103,12 +105,14 @@ final class EditCandidate {
             return;
         }
         this.heldControl = null;
+        DinoData expected = this.awaited != null ? this.awaited : this.unchanged;
         EditModel shown = model();
-        if (shown.isSendable(this.unchanged)) {
-            this.send.accept(shown.candidate());
-            this.awaitingAnswer = true;
-        } else if (!this.candidate.equals(this.unchanged)) {
-            this.candidate = this.unchanged;
+        if (shown.isSendable(expected)) {
+            DinoData sent = shown.candidate();
+            this.awaited = sent;
+            this.send.accept(sent);
+        } else if (!this.candidate.equals(expected)) {
+            this.candidate = expected;
             rebuild();
         }
     }

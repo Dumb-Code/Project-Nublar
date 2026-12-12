@@ -145,6 +145,23 @@ class EditCandidateTest {
     }
 
     @Test
+    void aQuickReversalBeforeTheServersAnswerIsSentToo() {
+        DinoData server = withShare(baseOnly(), EntityTypes.TURTLE, 10);
+        EditCandidate candidate = following(server);
+        DinoData fifteen = withShare(server, EntityTypes.TURTLE, 15);
+        candidate.change(this.turtleSlider, fifteen);
+        candidate.release(this.turtleSlider);
+
+        // Back to 10 % before the server syncs its answer to the first send.
+        DinoData ten = withShare(fifteen, EntityTypes.TURTLE, 10);
+        candidate.change(this.turtleSlider, ten);
+        candidate.release(this.turtleSlider);
+
+        assertEquals(List.of(fifteen, ten), this.sent, "the reversal was not sent");
+        assertEquals(ten, candidate.model().candidate());
+    }
+
+    @Test
     void withNoSentCandidateTheSameGenomeSyncedAgainChangesNothing() {
         DinoData server = baseOnly();
         EditCandidate candidate = following(server);
