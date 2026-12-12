@@ -102,6 +102,7 @@ class EditSpriteFilesTest {
             List.of(
                     "view_trapezoid",
                     "row_add",
+                    "row_add_edge",
                     "share_track",
                     "share_track_medium",
                     "share_track_high",
@@ -118,6 +119,7 @@ class EditSpriteFilesTest {
                     "value_box",
                     "value_box_medium",
                     "value_box_high",
+                    "value_box_dragging",
                     "centre_track",
                     "centre_track_medium",
                     "centre_track_high",
@@ -143,6 +145,7 @@ class EditSpriteFilesTest {
             List.of(
                     new SpriteSize("view_trapezoid", TRAPEZOID_WIDTH, TRAPEZOID_HEIGHT),
                     new SpriteSize("row_add", ANY, 16),
+                    new SpriteSize("row_add_edge", ANY, 16),
                     new SpriteSize("icon_plus", 5, 5),
                     new SpriteSize("row_locked", ANY, 24),
                     new SpriteSize("share_track", ANY, 4),
@@ -166,6 +169,7 @@ class EditSpriteFilesTest {
                     new SpriteSize("edit_pip_filled", 6, 5),
                     new SpriteSize("chip_button", ANY, 11),
                     new SpriteSize("value_box", ANY, 13),
+                    new SpriteSize("value_box_dragging", ANY, 13),
                     new SpriteSize("centre_track", ANY, 4),
                     new SpriteSize("centre_mark", 1, 8),
                     new SpriteSize("centre_fill", ANY, 4),
@@ -185,7 +189,7 @@ class EditSpriteFilesTest {
 
     @Test
     void everyListedSpriteHasItsFile() throws IOException {
-        assertEquals(63, WHOLE_SPRITES.size() + NINE_SLICES.size());
+        assertEquals(65, WHOLE_SPRITES.size() + NINE_SLICES.size());
         List<String> problems = new ArrayList<>();
         for (String name : allSprites()) {
             readImage(SPRITE_FOLDER + name + ".png", problems);
@@ -322,7 +326,7 @@ class EditSpriteFilesTest {
     private static List<String> allSprites() {
         List<String> names = new ArrayList<>(WHOLE_SPRITES);
         names.addAll(NINE_SLICES);
-        return names;
+        return List.copyOf(names);
     }
 
     private static boolean insideTrapezoidBox(int x, int y) {

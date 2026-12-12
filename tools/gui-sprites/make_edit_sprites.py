@@ -21,8 +21,9 @@ Sprites in P.bd, P.off or P.panel get _medium and _high files in the colours of 
 levels (D313), as the F1.4 set does. Sprites that the mock-up draws in several state colours are
 white masks that the screen tints (the F1.4 rule): the share and mix fills, the swatch band, the gene
 bar, the group strip, the handle, the centre mark and fill, the close icon, the grip, the off tick
-box and the variant dot. row_add has a white edge and a fill fitted so that one tint in the state
-colour gives the mock-up's P.dark + 0.2 colour fill (row_add_fill()).
+box and the variant dot. The add row is two white masks, row_add (the cut-corner fill) and
+row_add_edge (its edge), so the screen draws drawEB's three layers: the fill tinted P.dark at 0.88,
+the fill tinted the state colour at 0.2, then the edge tinted the state colour.
 
 Copied, not drawn (D811, judged on m1/fossil-to-egg 3ad66f4e): colour_wheel_blip(_highlighted) and
 brightness_marker(_highlighted). The script reads them from git (COPIED).
@@ -91,6 +92,7 @@ INSPECT_ICON = "###..###|#......#|#......#|........|#......#|#......#|###..###" 
 NINE_SLICES = {
     "view_trapezoid": {"left": 10, "top": 0, "right": 10, "bottom": 0},
     "row_add": 4,
+    "row_add_edge": 4,
     "share_track": 1,
     "share_fill": 1,
     "mix_part": 1,
@@ -99,6 +101,7 @@ NINE_SLICES = {
     "effect_highlight": 2,
     "chip_button": 2,
     "value_box": 1,
+    "value_box_dragging": 1,
     "centre_track": {"left": 3, "top": 1, "right": 3, "bottom": 1},
     "row_lift_shadow": 2,
     "inspect_frame": 1,
@@ -144,31 +147,14 @@ def edit_page_plain():
     return page
 
 
-def row_add_fill():
-    """The inside of row_add: one colour that, tinted P.warn or P.hi, gives the mock-up's fill.
-
-    drawEB paints P.dark at 0.88 and then the state colour bc at 0.2. A sprite tint multiplies, so
-    no single colour gives both states exactly: each channel is the least-squares fit of
-    fill * bc / 255 to 0.8 * D + 0.2 * bc for bc = P.warn and P.hi, where D (26, 39, 47) is P.dark
-    over the page as the mock-up's amber row measures it. The alpha is P.dark's 0.88 under the
-    0.2 wash.
-    """
-    dark = (26, 39, 47)
-    states = (WARN, HI)
-    rgb = []
-    for c in range(3):
-        targets = [0.8 * dark[c] + 0.2 * state[c] for state in states]
-        top = sum(t * state[c] for t, state in zip(targets, states))
-        bottom = sum(state[c] * state[c] for state in states)
-        rgb.append(int(round(255 * top / bottom)))
-    alpha = int(round(255 * (DARK[3] / 255 + 0.2 * (1 - DARK[3] / 255))))
-    return (rgb[0], rgb[1], rgb[2], alpha)
-
-
 def row_add():
-    """drawEB: cham(10,86,88,16,4,P.dark), A(.2) cham(.., bc), chs(.., bc): one sprite that the
-    screen tints in the state colour bc (P.warn, or P.hi while the picker is open)."""
-    return cut_box(16, 16, 3, row_add_fill(), WHITE)
+    """drawEB: cham(10,86,88,16,4,P.dark) and A(.2) cham(.., bc): the cut-corner shape in white."""
+    return cut_box(16, 16, 3, WHITE)
+
+
+def row_add_edge():
+    """drawEB: chs(10,86,88,16,4,bc): the edge of row_add in white, tinted with bc."""
+    return paint(16, 16, [(ring(cut_mask(16, 16, 3, 3, 3, 3)), WHITE)])
 
 
 def centre_track(colour):
@@ -316,6 +302,8 @@ def build_sprites():
     sprites = {
         "view_trapezoid": view_trapezoid(),
         "row_add": row_add(),
+        "row_add_edge": row_add_edge(),
+        "value_box_dragging": cut_box(16, 13, 0, DARK, HI),
         "icon_plus": bitmap(PLUS, WARN),
         "row_locked": solid(16, 24, LOCKED_ROW),
         "share_fill": cut_box(16, 4, 1, WHITE),
@@ -351,11 +339,26 @@ def build_sprites():
     return sprites
 
 
+def asset_path(path):
+    """The resolved path of a mod asset that this script may write: a file directly in the edit
+    sprite folder, or edit_page_plain.png. Anything else stops the script."""
+    resolved = Path(path).resolve()
+    if resolved.parent != OUT.resolve() and resolved != EDIT_PAGE_PLAIN.resolve():
+        sys.exit("Refusing to write outside %s: %s" % (OUT, resolved))
+    return resolved
+
+
+def review_path(path):
+    """The resolved path of a review picture: only under build/concept/f1.5/."""
+    resolved = Path(path).resolve()
+    if REVIEW_ROOT.resolve() not in resolved.parents:
+        sys.exit("Review pictures go under %s, not %s" % (REVIEW_ROOT, resolved))
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    return resolved
+
+
 def write_png(path, image):
-    root = TEXTURES.resolve()
-    path = path.resolve()
-    if root not in path.parents:
-        sys.exit("Refusing to write outside %s: %s" % (root, path))
+    path = asset_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path)
     print("wrote", path.relative_to(REPO))
@@ -366,7 +369,7 @@ def copy_from_git():
         source = "%s:common/src/main/resources/assets/projectnublar/textures/gui/sprites/sequencer/edit/%s.png" % (
             commit, name)
         data = subprocess.run(["git", "show", source], cwd=REPO, check=True, capture_output=True).stdout
-        target = OUT / (name + ".png")
+        target = asset_path(OUT / (name + ".png"))
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
         print("copied", source, "->", target.relative_to(REPO))
@@ -389,7 +392,7 @@ def write_meta():
             width, height = image.size
         scaling = {"type": "nine_slice", "width": width, "height": height, "border": border,
                    "stretch_inner": True}
-        meta = path.with_name(path.name + ".mcmeta")
+        meta = asset_path(path.with_name(path.name + ".mcmeta"))
         meta.write_text(json.dumps({"gui": {"scaling": scaling}}, indent=2) + "\n", newline="\n")
         print("wrote", meta.relative_to(REPO))
 
@@ -399,7 +402,9 @@ def write_meta():
 SEQ_SPRITES = TEXTURES / "gui/sprites/sequencer"
 TRIAL_K = REPO / "build/art/f1.5-gui/trial-k"
 CONCEPT = REPO / "build/concept/f1.5"
-PHENOTYPE_LOOK = "m1/fossil-to-egg:docs/mockups/2026-12-10-sequencer-phenotype-colour.png"
+REVIEW_ROOT = CONCEPT
+# Pinned: the commit on m1/fossil-to-egg that added the D811 mock-up (never a moving branch).
+PHENOTYPE_LOOK = "74b7b04f33f5dac7fbb4308918689f08d625493f:docs/mockups/2026-12-10-sequencer-phenotype-colour.png"
 PHENOTYPE_PANELS = ((20, 122), (882, 122), (20, 680), (882, 680), (20, 1238))   # 842 x 478 each
 CAT = [hex_colour(c) for c in ("#5FA8F3", "#4FD1C5", "#F0B43C", "#FF8FB8", "#8BE36E")]
 GR = {"T. rex": ("#7FE6F7", "#3FA6E0", "#2E6FD0"), "Turtle": ("#4E9E40", "#8FA84A", "#C9BC86"),
@@ -538,7 +543,10 @@ def state_basic(level="", picker=False):
         swatch(canvas, 12, y + 1, animal)
         share_slider(canvas, 12, y + 12, 86, value, animal, level)
     state = HI if picker else WARN
-    put(canvas, tint(stretch("row_add", 88, 16), state), 10, 86)
+    fill_shape = stretch("row_add", 88, 16)
+    put(canvas, tint(fill_shape, DARK), 10, 86)
+    put(canvas, tint(fill_shape, state, 0.2), 10, 86)
+    put(canvas, tint(stretch("row_add_edge", 88, 16), state), 10, 86)
     if not picker:
         put(canvas, load("icon_plus"), 20, 91)
     put(canvas, stretch("row_locked", 88, 24), 10, 112)
@@ -746,7 +754,7 @@ def make_context(out_path):
         sheet.alpha_composite(state_basic().resize((351 * gui_scale, 199 * gui_scale), Image.NEAREST),
                               (x, y))
         x += 351 * gui_scale + pad
-    sheet.save(out_path)
+    sheet.save(review_path(out_path))
     print("wrote", out_path)
 
 
@@ -755,6 +763,7 @@ def make_context(out_path):
 REFERENCES = {
     "view_trapezoid": ("page", (14, 8, 83, 18)),
     "row_add": ("basic", (10, 86, 98, 102)),
+    "row_add_edge": ("basic", (10, 86, 98, 102)),
     "icon_plus": ("basic", (16, 89, 26, 99)),
     "row_locked": ("basic", (10, 112, 98, 136)),
     "share_track": ("basic", (72, 41, 98, 51)),
@@ -780,6 +789,7 @@ REFERENCES = {
     "edit_pip_filled": ("adv", (85, 28, 93, 35)),
     "chip_button": ("adv", (280, 109, 340, 123)),
     "value_box": ("adv", (236, 53, 272, 68)),
+    "value_box_dragging": ("adv", (236, 53, 272, 68)),
     "centre_track": ("adv", (235, 69, 265, 81)),
     "centre_mark": ("adv", (285, 69, 290, 81)),
     "centre_fill": ("adv", (287, 69, 317, 81)),
@@ -801,9 +811,9 @@ REFERENCES = {
 
 def make_sheet(out_path):
     """tools/art-check/sprite_sheet.py on every sprite, beside the crop of its place in a look."""
+    out_path = review_path(out_path)
     look = looks()
-    refs = Path(out_path).with_name("task13-refs")
-    refs.mkdir(parents=True, exist_ok=True)
+    refs = out_path.with_name("task13-refs")
     names = sorted(build_sprites().keys() | COPIED.keys())
     args = []
     for name in names:
@@ -815,13 +825,14 @@ def make_sheet(out_path):
         if entry is None:
             args.append(str(OUT / (name + ".png")))
             continue
-        ref = refs / (name + ".png")
+        ref = review_path(refs / (name + ".png"))
         look[entry[0]].crop(entry[1]).save(ref)
         args.append("%s=%s" % (OUT / (name + ".png"), ref))
     args.append("%s=%s" % (EDIT_PAGE_PLAIN, EDIT_PAGE))
     script = REPO / "tools/art-check/sprite_sheet.py"
-    subprocess.run([sys.executable, str(script), str(out_path)] + args, check=True,
-                   stdout=open(Path(out_path).with_suffix(".json"), "w"))
+    with open(review_path(out_path.with_suffix(".json")), "w") as facts:
+        subprocess.run([sys.executable, str(script), str(out_path)] + args, check=True,
+                       stdout=facts)
     print("wrote", out_path)
 
 
