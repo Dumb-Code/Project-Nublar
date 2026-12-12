@@ -3935,6 +3935,7 @@ F2.2 makes each animal render its own genome, with complete Beta skin sets and a
 - Each species draws every layer of its set, the Velociraptor and Triceratops too. Exception: a Triceratops draws one horn set in one horn colour.
 - Layer colours come from `DinoData.layerColors` with saturation, opacity and tint strength. Fixed layers are never tinted.
 - Gender textures for all six species.
+- Server species layer table: the server learns each species' layers by variant and sex, with their kind (base, belly, pattern, detail). F1.5's edit check (Task 10) then also checks detail-layer names in a Phenotype's fixed layers and allows named variants (D800); until then it refuses named variants and checks colour layers against `look.palettes` only.
 - Skin variants: a data list per species in `SpeciesData.variants` (id, biome group, texture set).
   - The fossil biome decides the variant.
   - Variant textures go by path in resource packs, one data line per variant.
