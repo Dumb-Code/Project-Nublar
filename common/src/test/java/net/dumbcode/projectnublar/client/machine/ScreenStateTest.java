@@ -29,6 +29,24 @@ class ScreenStateTest {
     }
 
     @Test
+    void aFullLevelEasesDownOneStepWithoutACompletionHold() {
+        ScreenState state = new ScreenState(1);
+        double step = 1.0 / 32;
+        state.step(0, false, true, -1);
+        state.level(0, 1);
+        assertEquals(1, state.fill(0), TOLERANCE);
+        state.step(1, false, true, -1);
+        state.level(0, 1 - step);
+        assertEquals(1, state.fill(0), TOLERANCE);
+        state.step(1.25, false, true, -1);
+        state.level(0, 1 - step);
+        assertEquals(1 - step * Easing.STANDARD.apply(.5), state.fill(0), TOLERANCE);
+        state.step(1.5, false, true, -1);
+        state.level(0, 1 - step);
+        assertEquals(1 - step, state.fill(0), TOLERANCE);
+    }
+
+    @Test
     void theMonitorMovesToAnotherJobInHalfASecond() {
         ScreenState state = new ScreenState(1);
         state.step(0, true, true, -1);

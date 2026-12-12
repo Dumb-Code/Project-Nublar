@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.gametest.machine.MachinePickBlockGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineScreenFlagGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineStateGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineUpgradeTabsAndToolsGameTests;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorLookGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDoorGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerDyeGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
@@ -705,6 +706,18 @@ public final class GameTestInit {
                 () -> SequencerLookGameTests::aSequencerWithHeldProgressSendsNoUpdatePerTick);
         TEST_FUNCTIONS.register("astoppedjobkeepsitsprogressinitsclock",
                 () -> SequencerLookGameTests::aStoppedJobKeepsItsProgressInItsClock);
+        TEST_FUNCTIONS.register("thewaterlevelisintheupdatetag",
+                () -> ProcessorLookGameTests::theWaterLevelIsInTheUpdateTag);
+        TEST_FUNCTIONS.register("thewaterlevelsyncsonlywhenitchanges",
+                () -> ProcessorLookGameTests::theWaterLevelSyncsOnlyWhenItChanges);
+        TEST_FUNCTIONS.register("aprocessorwithastilltanksendsnoupdatepertick",
+                () -> ProcessorLookGameTests::aProcessorWithAStillTankSendsNoUpdatePerTick);
+        TEST_FUNCTIONS.register("arunthatuseswaterlowersthesyncedlevel",
+                () -> ProcessorLookGameTests::aRunThatUsesWaterLowersTheSyncedLevel);
+        TEST_FUNCTIONS.register("thesavedwateramountisunchanged",
+                () -> ProcessorLookGameTests::theSavedWaterAmountIsUnchanged);
+        TEST_FUNCTIONS.register("theprocessorisdrawnbyitsrendereratidle",
+                () -> ProcessorLookGameTests::theProcessorIsDrawnByItsRendererAtIdle);
     }
 
     private GameTestInit() {

@@ -114,7 +114,7 @@ Status words:
 | Dinosaur effects | 0 | 1 | 0 | 0 | 35 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 20 | 0 | 0 |
-| Fossil Processor | 8 | 8 | 0 | 0 | 6 | 2 | 0 |
+| Fossil Processor | 8 | 9 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 9 | 1 | 0 | 20 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
@@ -131,7 +131,7 @@ Status words:
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1051 (guns not included).
-- **Work left:** 766 rows (471 to make, 71 to export or convert, 169 to import, 55 to check in game), plus 33 shared files for the artist to confirm.
+- **Work left:** 767 rows (471 to make, 71 to export or convert, 169 to import, 56 to check in game), plus 33 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 49 rows not in Beta (19 of them in the Release 1 part: 7 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1669,9 +1669,9 @@ Milestone: Fossil to egg.
 
 - Nothing.
 
-**To fix (10)**
+**To fix (11)**
 
-- Skins (2): Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game).
+- Skins (3): Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid (check in game); Dark texture (no power) (check in game); Console readout strip (check in game).
 - Sounds (4): Power-on sound (check in game); Working loop (check in game); Done (confirm shared); Fault: no power (confirm shared).
 - Sprites (2): Processor tanks (check in game); Processor (whole machine) (check in game).
 - GUI (2): Processor screen (check in game); Empty-slot icon: fossil (check in game).
@@ -1698,8 +1698,9 @@ Base, drum and lid cap:
 | --- | --- | --- | --- | --- |
 | Chip texture swap per chip tier | Every upgrade changes the look. No new part: a texture swap on an existing bone | Missing | F1.3 | None. The artist proposes the bone. Question 12 |
 | Dye mask | The cap, the band under it, the foot and the trim take the dye colour. No screen frame, meter or hazard stripe | Missing | F1.7 | Agent makes it: a mask by code from the block texture, as for the Large Generator (D534). No pixel of the texture changes. Look: docs/mockups/2026-12-08-dyes-fossil-processor.png (D539) |
-| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game |
-| Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. In the mod (F1.4b Task 3, 2026-12-09): the housing is lighter, the lit pixel times 0.835 (D540) |
+| Glow mask: screens and readouts, indicator lights, lamps and bulbs, tanks and fluid | These regions glow whenever the Processor has power and animate while it works. No part moves | To check in game | F1.3 | MOD/textures/block/processor_glow.png. Agent makes it (D483) with the dark texture: one map of the machine's lamp, screen, readout and tank pixels gives both the glow mask (powered: those pixels full-bright, D355) and the dark texture (no power: those pixels off). The lead checks both in game. In the mod (F1.2 Task 13, 2026-12-11): the idle drum meters are empty track, the screens move with the power, the left drum meter shows the run, the right one the tank's water in blue, and the two columns move at random while a run works (D568). |
+| Dark texture (no power) | The Processor goes dark when it loses power | To check in game | F1.3 | MOD/textures/block/processor_dark.png. Agent makes it (D474, D483): the block texture darkened by code, with lamps and screens off, from the same pixel map as the glow mask. The lead checks it in game. In the mod (F1.4b Task 3, 2026-12-09): the housing is lighter, the lit pixel times 0.835 (D540). In the mod (F1.2 Task 13, 2026-12-11): the glass of the four screens and the fossil picture is black, and processor_lights_off.png is the texture with its lights off. |
+| Console readout strip | While a run works, the console screen scrolls a readout in the Processor's blues; idle, it is still (D569) | To check in game | F1.2 | Agent makes it (D483, D569): MOD/textures/block/processor_readout.png, 8 × 20, a crop of the Sequencer's readout rows recoloured to the Processor's three blues, made by tools/machine-looks/processor_readout.py. In the mod (F1.2 Task 13, 2026-12-11). |
 | Block texture | Machine look | Done | F1.3 | MOD/textures/block/processor.png |
 
 ### Animations

@@ -149,9 +149,34 @@ public class ScreenState {
     protected final void progress(int index, int job, double target, boolean running) {
         Meter meter = this.meters[index];
         if (this.powered) {
-            meter.update(job, target, running && loaded(), this.frameSeconds);
+            if (meter.sampled && (meter.job != job || target < meter.target && meter.target == 1)) {
+                meter.startChange(this.frameSeconds, meter.target == 1);
+            }
+            meter.job = job;
+            meter.update(target, running && loaded(), this.frameSeconds);
         }
-        // First seen midway through a cut, only the stopped clock's value is available.
+        display(meter, target);
+    }
+
+    /**
+     * Eases a level meter to a changed fraction, including a drop from full, without a completion
+     * hold or travelling light. Call after the frame step with a fraction from zero to one.
+     *
+     * @throws IndexOutOfBoundsException if the meter index is outside this view
+     */
+    protected final void level(int index, double fraction) {
+        Meter meter = this.meters[index];
+        if (this.powered) {
+            if (meter.sampled && meter.target != fraction) {
+                meter.startChange(this.frameSeconds, false);
+            }
+            meter.update(fraction, false, this.frameSeconds);
+        }
+        display(meter, fraction);
+    }
+
+    private void display(Meter meter, double target) {
+        // First seen midway through a cut, only the synced target is available.
         meter.fill =
                 meter.sampled
                         ? meter.look.displayedFill(this.powered, this.flipSeconds, meter.value)
@@ -200,14 +225,14 @@ public class ScreenState {
             this.switchTime = Double.NEGATIVE_INFINITY;
         }
 
-        void update(int job, double target, boolean running, double now) {
-            if (this.sampled && (this.job != job || target < this.target && this.target == 1)) {
-                this.completed = this.target == 1;
-                this.from = this.value;
-                this.switchTime = now;
-            }
+        void startChange(double now, boolean completed) {
+            this.completed = completed;
+            this.from = this.value;
+            this.switchTime = now;
+        }
+
+        void update(double target, boolean running, double now) {
             this.sampled = true;
-            this.job = job;
             this.target = target;
             double age = now - this.switchTime;
             if (this.completed) {

@@ -111,7 +111,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("thedevfilterneverwears"),
                     environment("waternevergoesbelowzero"),
                     environment("abucketthatdoesnotfitwaits"),
-                    environment("turbofinisheseachjobintwentyticks"));
+                    environment("turbofinisheseachjobintwentyticks"),
+                    environment("arunthatuseswaterlowersthesyncedlevel"));
 
     /**
      * The environments of the tests that set the static machine network lookup: the lookup set
@@ -654,7 +655,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("powerbackkeepsthesequenceranimatedforthepowerup", 80),
             machineTest("thepowerfliptimeisintheupdatetagandnotinthesave", 80),
             machineTest("asequencerwithheldprogresssendsnoupdatepertick", 160),
-            machineTest("astoppedjobkeepsitsprogressinitsclock", 80));
+            machineTest("astoppedjobkeepsitsprogressinitsclock", 80),
+            machineTest("thewaterlevelisintheupdatetag", 20),
+            machineTest("thewaterlevelsyncsonlywhenitchanges", 40),
+            machineTest("aprocessorwithastilltanksendsnoupdatepertick", 140),
+            new TestEntry("arunthatuseswaterlowersthesyncedlevel", HerdGameTests.ARENA, 40,
+                    environment("arunthatuseswaterlowersthesyncedlevel"), true),
+            machineTest("thesavedwateramountisunchanged", 20),
+            machineTest("theprocessorisdrawnbyitsrendereratidle", 140));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
