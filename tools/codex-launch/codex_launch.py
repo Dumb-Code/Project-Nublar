@@ -1,8 +1,13 @@
 """Start a Codex run on a named model and effort, and prove it started on them.
 
     python tools/codex-launch/codex_launch.py --model gpt-6.1-terra --effort high \
-        --name verify_video --prompt-file prompt.txt [--resume <session id>] [--search] [--network]
+        --name verify_video --prompt-file prompt.txt [--resume <session id>] [--network]
         [--audio <file> ...]
+
+Every `codex exec` run gets web search. --search is still accepted and changes nothing.
+The project's .codex/config.toml sets sandbox_mode = "danger-full-access" (lead, 2026-12-11), so
+Codex has the same file and network access as the Claude agents; --network matters only if
+a config sets the sandbox back to workspace-write.
 
 The model and the effort are required, also for a resume: `codex exec resume` takes the
 config default model, not the model the session began on. After the start the script
@@ -14,7 +19,8 @@ On success it prints the session id and the log path, leaves Codex running and e
 
 --audio (repeatable; wav, ogg and other common formats) attaches audio files. `codex exec`
 takes images only, so with --audio the run goes through `codex app-server` (audio_run.py),
-which prints the same log header. Only gpt-6.3-astra takes audio. --search is refused with it.
+which prints the same log header. Only gpt-6.3-astra takes audio. That route has no web search,
+and --search is refused with it.
 
 Log: <log dir>/<name>.log   Final message: <log dir>/<name>.last.md
 """
@@ -23,9 +29,7 @@ import argparse, os, pathlib, re, subprocess, sys, time
 def start(a, log, last):
     if a.audio:
         return start_audio(a, log, last)
-    cmd = ["codex"]
-    if a.search:
-        cmd.append("--search")
+    cmd = ["codex", "--search"]                # web search on every run, as the Claude agents have it
     cmd += ["exec"]
     if a.resume:
         cmd += ["resume", a.resume]
