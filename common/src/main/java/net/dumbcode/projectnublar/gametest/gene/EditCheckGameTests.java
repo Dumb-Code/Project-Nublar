@@ -17,6 +17,7 @@ import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
+import net.dumbcode.projectnublar.api.gene.GeneKind;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -70,12 +71,11 @@ public final class EditCheckGameTests {
     private static final BlockPos MASTER = new BlockPos(6, 1, 6);
 
     private static final double FULL_PERCENT = 100D;
-    private static final int SPEED_EDIT = 30;
     private static final double WOLF_SHARE = 25D;
     private static final double SPEED_TOLERANCE = 1.0E-4D;
-    private static final int HATCHES_FOR_SLOT = 3;
     private static final VariantLayer BASE = VariantLayer.ownSet("base");
     private static final LayerColour GREEN = new LayerColour(0x3A5F2B, 85, 70, 90);
+    private static final LayerColour TAN = LayerColour.of(0xC3A175);
     private static final String SORNA = "sorna";
     private static final String NUBLAR = "nublar";
 
@@ -101,7 +101,7 @@ public final class EditCheckGameTests {
         SequencerBlockEntity sequencer = place(helper, drive);
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData before = sequencer.getDinoData().copy();
-        int range = EditRules.sliderRangePercent(FULL_PERCENT, NublarConfig.editing().gates());
+        int range = fullDnaRange();
 
         DinoData shortMix = rexWish();
         shortMix.setBasePercentage(SHORT_BASE_SHARE);
@@ -143,7 +143,7 @@ public final class EditCheckGameTests {
     /** A player who has no Sequencer screen open changes nothing with the packet. */
     public static void aPacketWithNoOpenMenuIsIgnored(GameTestHelper helper) {
         SequencerBlockEntity sequencer = place(helper, rexDrive(UUID.randomUUID()));
-        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        ServerPlayer player = playerAt(helper, sequencer);
         DinoData before = sequencer.getDinoData();
 
         send(player, sequencer, rexWish());
@@ -207,10 +207,10 @@ public final class EditCheckGameTests {
     /** A checked three-slot edit reaches the tube, then the live animal and its movement speed. */
     public static void anEditedGenomeReachesTheHatchedAnimal(GameTestHelper helper) {
         SequencerBlockEntity sequencer = GenomeGameTests.rigForSynthesis(helper);
-        DriveData drive = threeCloneDrive();
+        DinoData wish = threeEdits();
+        DriveData drive = driveForEdits(wish);
         insertDrive(sequencer, drive);
         ServerPlayer player = openScreen(helper, sequencer);
-        DinoData wish = threeEdits();
         send(player, sequencer, wish);
         assertAccepted(helper, sequencer, drive, wish);
         GenomeGameTests.synthesizeAndHatchRex(
@@ -225,27 +225,22 @@ public final class EditCheckGameTests {
         var factors = genome.variation().statFactors();
         helper.assertTrue(factors.containsKey(GeneInit.SPEED.get()), "no speed roll at hatch");
         double unedited = Dinosaur.BASE_MOVEMENT_SPEED * factors.get(GeneInit.SPEED.get());
-        double expected = unedited * (1 + SPEED_EDIT / FULL_PERCENT);
+        double expected = unedited * (1 + speedPercent() / FULL_PERCENT);
         double actual = animal.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         helper.assertTrue(
                 Math.abs(actual - expected) <= SPEED_TOLERANCE,
-                "movement speed with +30% was " + actual + ", expected " + expected);
+                "edited movement speed was " + actual + ", expected " + expected);
     }
 
     /** A donor mix and three edits survive both a chunk save and the update the client reads. */
     public static void everyControlRoundTripsThroughTheServer(GameTestHelper helper) {
-        DriveData drive = threeCloneDrive().withSample(fullSample(EntityTypes.WOLF));
-        SequencerBlockEntity sequencer = place(helper, drive);
         DinoData wish =
                 threeEdits()
-                        .withLayerColours(
-                                Map.of(
-                                        BASE,
-                                        GREEN,
-                                        VariantLayer.ownSet("belly"),
-                                        LayerColour.of(0xC3A175)));
+                        .withLayerColours(Map.of(BASE, GREEN, VariantLayer.ownSet("belly"), TAN));
         wish.addEntity(new DinoData.EntityInfo(EntityTypes.WOLF, null), WOLF_SHARE);
         wish.setBasePercentage(FULL_PERCENT - WOLF_SHARE);
+        DriveData drive = driveForEdits(wish).withSample(fullSample(EntityTypes.WOLF));
+        SequencerBlockEntity sequencer = place(helper, drive);
         send(openScreen(helper, sequencer), sequencer, wish);
         assertAccepted(helper, sequencer, drive, wish);
 
@@ -271,42 +266,44 @@ public final class EditCheckGameTests {
 
     /** A rejected change after a successful edit keeps the entire last accepted genome. */
     public static void aRefusedEditKeepsTheLastAcceptedGenome(GameTestHelper helper) {
-        DriveData drive = threeCloneDrive();
+        DinoData accepted = threeEdits();
+        DriveData drive = driveForEdits(accepted);
         SequencerBlockEntity sequencer = place(helper, drive);
         ServerPlayer player = openScreen(helper, sequencer);
-        DinoData accepted = threeEdits();
         send(player, sequencer, accepted);
         assertAccepted(helper, sequencer, drive, accepted);
         DinoData before = sequencer.getDinoData().copy();
-        DinoData refused = speedEdit(SPEED_EDIT + 1);
+        DinoData refused = speedEdit(fullDnaRange() + 1);
         send(player, sequencer, refused);
         assertUnchanged(helper, sequencer, before, "an out-of-range replacement");
         helper.succeed();
     }
 
-    /** Only the species hatched three times gains a third slot when its drive goes back in. */
+    /** Only the species hatched enough times gains an extra slot when its drive goes back in. */
     public static void theHatchCountOpensAnEditSlot(GameTestHelper helper) {
         EntityType<?> rex = EntityInit.TYRANNOSAURUS_REX.get();
         EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
-        DriveData drive = editingDrive().withSample(fullSample(raptor));
+        var gates = NublarConfig.editing().gates();
+        int hatches = gates.clonesPerEditSlot();
+        DinoData initial = startingEdits(helper, gates.startingEditSlots());
+        DinoData wish = initial.withLayerColours(Map.of(BASE, GREEN));
+        DriveData drive = editingDrive(initial).withSample(fullSample(raptor));
         SequencerBlockEntity sequencer = place(helper, drive);
         ServerPlayer player = openScreen(helper, sequencer);
-        DinoData wish = threeEdits();
-        DinoData two = wish.withLayerColours(Map.of());
-        send(player, sequencer, two);
-        assertAccepted(helper, sequencer, drive, two);
+        send(player, sequencer, initial);
+        assertAccepted(helper, sequencer, drive, initial);
         DinoData parent = sequencer.getDinoData().copy();
         send(player, sequencer, wish);
-        assertUnchanged(helper, sequencer, parent, "a third edit before the hatches");
+        assertUnchanged(helper, sequencer, parent, "an extra edit before the hatches");
 
         int slot = SequencerMachine.SLOT_STORAGE;
         ItemStack out = sequencer.removeItem(slot, 1);
-        for (int i = 0; i < HATCHES_FOR_SLOT; i++) {
+        for (int i = 0; i < hatches; i++) {
             GenomeGameTests.hatchRexEgg(helper, parent).discard();
         }
         sequencer.setItem(slot, out);
         DriveData returned = DriveData.fromStack(sequencer.getItem(slot));
-        helper.assertValueEqual(returned.cloneCount(rex), HATCHES_FOR_SLOT, "Tyrannosaurus clones");
+        helper.assertValueEqual(returned.cloneCount(rex), hatches, "Tyrannosaurus clones");
         helper.assertValueEqual(returned.cloneCount(raptor), 0, "Velociraptor clones");
         send(player, sequencer, wish);
         assertAccepted(helper, sequencer, drive, wish);
@@ -317,9 +314,29 @@ public final class EditCheckGameTests {
         helper.assertValueEqual(
                 sequencer.applyEdit(other, BaseSpecies.of(raptor, SpeciesRegistry::get)),
                 EditVerdict.TOO_MANY_EDITS,
-                "third edit of another species");
-        assertUnchanged(helper, sequencer, before, "a third Velociraptor edit");
+                "extra edit of another species");
+        assertUnchanged(helper, sequencer, before, "an extra Velociraptor edit");
         helper.succeed();
+    }
+
+    /** Fills the starting slots, leaving the colour edit for the slot earned by hatching. */
+    private static DinoData startingEdits(GameTestHelper helper, int slots) {
+        DinoData wish = slots == 0 ? rexWish() : speedEdit(speedPercent());
+        if (wish.editCount() < slots) {
+            wish = wish.withGenderChoice(GenderChoice.MALE, true);
+        }
+        for (Genes.Gene gene : GeneInit.getList()) {
+            if (wish.editCount() == slots) {
+                break;
+            }
+            if (gene.kind() == GeneKind.NUMBER
+                    && !gene.equals(GeneInit.JUMP.get())
+                    && !GeneTable.current().donors(gene).isEmpty()) {
+                wish.setGeneValue(gene, 1D);
+            }
+        }
+        helper.assertValueEqual(wish.editCount(), slots, "filled starting slots");
+        return wish;
     }
 
     /** D811: the mixed variant, fixed layers and draw order survive a hatch and an entity save. */
@@ -361,38 +378,54 @@ public final class EditCheckGameTests {
                                 "saved look"));
     }
 
-    /** The server supplies the drive id and makes the Male choice sure at full DNA. */
+    /** The server supplies the drive id and makes a non-random choice sure at full DNA. */
     private static void assertAccepted(
             GameTestHelper helper, SequencerBlockEntity sequencer, DriveData drive, DinoData wish) {
-        DinoData expected =
-                wish.withGenderChoice(GenderChoice.MALE, true)
-                        .withSourceDrive(drive.id().orElseThrow());
+        DinoData expected = atFullDna(wish).withSourceDrive(drive.id().orElseThrow());
         helper.assertValueEqual(sequencer.getDinoData(), expected, "the accepted genome");
     }
 
+    private static DinoData atFullDna(DinoData wish) {
+        return wish.withGenderChoice(
+                wish.genderChoice(), wish.genderChoice() != GenderChoice.RANDOM);
+    }
+
+    private static int fullDnaRange() {
+        return EditRules.sliderRangePercent(FULL_PERCENT, NublarConfig.editing().gates());
+    }
+
+    private static int speedPercent() {
+        return Math.min(GenomeGameTests.SPEED_EDIT, fullDnaRange());
+    }
+
     private static DinoData threeEdits() {
-        return speedEdit(SPEED_EDIT)
+        return speedEdit(speedPercent())
                 .withGenderChoice(GenderChoice.MALE, false)
                 .withLayerColours(Map.of(BASE, GREEN));
     }
 
-    private static DriveData threeCloneDrive() {
-        DriveData drive = editingDrive();
-        for (int i = 0; i < HATCHES_FOR_SLOT; i++) {
+    private static DriveData driveForEdits(DinoData wish) {
+        var gates = NublarConfig.editing().gates();
+        int extraSlots = Math.max(0, atFullDna(wish).editCount() - gates.startingEditSlots());
+        DriveData drive = editingDrive(wish);
+        for (int i = 0; i < extraSlots * gates.clonesPerEditSlot(); i++) {
             drive = drive.withHatch(EntityInit.TYRANNOSAURUS_REX.get());
         }
         return drive;
     }
 
-    /** Full Tyrannosaurus DNA, every speed donor and all sequenced fish colours. */
-    private static DriveData editingDrive() {
+    /** Full Tyrannosaurus DNA, every donor of the edited genes and all sequenced fish colours. */
+    private static DriveData editingDrive(DinoData wish) {
         CompoundTag saved = new CompoundTag();
         saved.store("fish_colours", DyeColor.CODEC.listOf(), EditRules.colourNeeds());
         DriveData coloured = DriveData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
         DriveData drive =
                 coloured.withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
                         .withId(UUID.randomUUID());
-        return withAllDonorsOf(drive, GeneInit.SPEED.get());
+        for (Genes.Gene gene : wish.getAdvancedGenes().keySet()) {
+            drive = withAllDonorsOf(drive, gene);
+        }
+        return drive;
     }
 
     /** A drive that holds all the Tyrannosaurus DNA and {@code id}. */
@@ -431,9 +464,14 @@ public final class EditCheckGameTests {
         sequencer.setItem(SequencerMachine.SLOT_STORAGE, stack);
     }
 
+    private static ServerPlayer playerAt(GameTestHelper helper, SequencerBlockEntity sequencer) {
+        return MachineFrameworkGameTests.makeMenuPlayer(
+                helper, helper.relativePos(sequencer.getBlockPos()));
+    }
+
     /** A player opens the Sequencer's screen on the server, as a use on the machine does. */
     private static ServerPlayer openScreen(GameTestHelper helper, SequencerBlockEntity sequencer) {
-        ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
+        ServerPlayer player = playerAt(helper, sequencer);
         Services.PLATFORM.openMenu(player, sequencer, sequencer.getBlockPos());
         helper.assertTrue(
                 player.containerMenu instanceof SequencerMenu,

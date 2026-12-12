@@ -49,9 +49,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * GameTests of {@link GenomeEffects#apply}, the gene readers and the Sequencer rig. Each runs in
- * its own species test environment. {@link GenomeHatchGameTests} shares the hatch helpers. Run
- * {@code /test run projectnublar:<name>} with the method name in lower case.
+ * GameTests of the genes (F1.5 Tasks 6 and 7): an animal gets its stats from its genome in {@link
+ * GenomeEffects#apply}, once per change, and each gene group reaches the value its reader uses.
+ * Each test spawns an animal as an egg hatch does, gives it a genome and checks it after its first
+ * ticks. Each runs in an empty environment of its own ({@code ModGameTestProvider}, a species
+ * test). {@link GenomeHatchGameTests} holds the hatch roll's tests and uses the helpers here. The
+ * Sequencer rig hatches an unedited Tyrannosaurus. Run a test with {@code /test run
+ * projectnublar:<name>}, where the name is the method name in lower case:
  *
  * <ul>
  *   <li>{@code athirtypercentspeededitchangesthemovementspeedattribute}
@@ -98,7 +102,7 @@ public final class GenomeGameTests {
      */
     private static final double WRITE_TOLERANCE = 1.0E-9D;
 
-    private static final double SPEED_EDIT = 30D;
+    public static final int SPEED_EDIT = 30;
     private static final double HEALTH_EDIT = 20D;
     private static final double SIZE_EDIT = 20D;
     private static final double TEN_PERCENT = 10D;
@@ -847,8 +851,8 @@ public final class GenomeGameTests {
     }
 
     /**
-     * Runs synthesis, checks the tube against the accepted genome and hatches an incubated egg
-     * carrying that tube's data. Runs the check after the first server ticks, then ends the test.
+     * Checks the synthesized tube, hatches its genome and checks the animal after its first ticks.
+     * {@code HatchLedger.collect} clears this drive's waiting hatches from the shared ledger.
      */
     public static void synthesizeAndHatchRex(
             GameTestHelper helper, SequencerBlockEntity sequencer, Consumer<Dinosaur> check) {
