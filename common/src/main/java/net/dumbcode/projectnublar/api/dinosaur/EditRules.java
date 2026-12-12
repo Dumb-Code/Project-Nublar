@@ -14,7 +14,6 @@ import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.DyeColor;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * What a drive allows in the Sequencer's Edit tab: the donor, special and edit slots, the gene
@@ -272,11 +271,12 @@ public final class EditRules {
     /**
      * Checks an edit wish against what the drive allows: the server's check of the edit packet. The
      * screen calls it too, so a wish that the screen shows as allowed passes. It refuses, in this
-     * order:
+     * order, each reason over all the wish's entries before the next reason:
      *
      * <ul>
      *   <li>a value that is not a number, a share that is not a whole percent from 0 to 100, no
      *       base or one that is not a dinosaur of the mod, a rolled value, an incubation value;
+     *   <li>no drive in the slot, or one with no id ({@link EditVerdict#NO_DRIVE});
      *   <li>a base below the clone threshold on the drive;
      *   <li>shares that do not add up to 100, more donors than the donor slots, a donor above the
      *       most share, not on the drive, with no gene data, or listed twice;
@@ -290,9 +290,9 @@ public final class EditRules {
      *   <li>a look choice whose list is closed ({@link #isOpen}), and a Phenotype pick that the
      *       species or the drive does not allow (D811);
      *   <li>a sure gender claimed below the gender threshold;
-     *   <li>a colour on a layer that the species does not have for the chosen sex, and, while the
-     *       colour gene is locked, a colour that is not a donor swatch ({@link
-     *       #donorSwatchLayers}).
+     *   <li>while the colour gene is locked, a colour that is not a donor swatch ({@link
+     *       #donorSwatchLayers}); then a colour on a layer that the species does not have for the
+     *       chosen sex, which also refuses more colours than the species has layers.
      * </ul>
      *
      * <p>A layer percent outside 0 to 100 never gets here: {@link LayerColour} refuses it.
@@ -307,6 +307,11 @@ public final class EditRules {
         EditVerdict verdict = checkValues(wish, context.base());
         if (verdict != EditVerdict.OK) {
             return verdict;
+        }
+        // A clone threshold of 0 passes with no DNA, so the clone gate alone does not refuse an
+        // empty slot; the stored copy needs the drive's id.
+        if (!context.drive().hasId()) {
+            return EditVerdict.NO_DRIVE;
         }
         double baseDna = baseDnaPercent(wish, context.drive());
         if (!canClone(baseDna, context.gates())) {
@@ -339,7 +344,7 @@ public final class EditRules {
      * @param wish the genome that passed the check; not changed
      * @param context the context that the check read
      * @return the new genome
-     * @throws IllegalArgumentException if the drive has no id
+     * @throws IllegalArgumentException if the drive has no id, which the check refuses
      */
     public static DinoData storedGenome(DinoData wish, EditContext context) {
         DriveData drive = context.drive();
@@ -357,10 +362,10 @@ public final class EditRules {
     /**
      * Returns the layers that a donor swatch may colour while the colour gene is locked (the donor
      * swatches of the colour control): the base of the variant that the animal draws ({@link
-     * Phenotype#modelVariant()}), then the first layer of the Phenotype order. With no layer picks,
-     * the second is the first colour layer after the base of that variant for the genome's sex
-     * ({@link BaseSpecies#firstLayerAfterBase}); while the gender choice is Random, that of each
-     * sex.
+     * Phenotype#modelVariant()}), then the first layer of the Phenotype order; none after the base
+     * when the order is empty, as Belly and every pattern layer are off. With no layer picks, the
+     * second is the first colour layer after the base of that variant for the genome's sex ({@link
+     * BaseSpecies#firstLayerAfterBase}); while the gender choice is Random, that of each sex.
      *
      * @param genome the genome
      * @param species the facts of its base species
@@ -371,9 +376,11 @@ public final class EditRules {
         String variant = phenotype.modelVariant();
         List<VariantLayer> layers = new ArrayList<>();
         layers.add(new VariantLayer(variant, BaseSpecies.BASE_LAYER));
-        List<VariantLayer> order = phenotype.layers().map(LayerPicks::order).orElse(List.of());
-        if (!order.isEmpty()) {
-            layers.add(order.get(0));
+        LayerPicks picks = phenotype.layers().orElse(null);
+        if (picks != null) {
+            if (!picks.order().isEmpty()) {
+                layers.add(picks.order().get(0));
+            }
             return List.copyOf(layers);
         }
         for (Gender sex : sexesOf(genome.genderChoice())) {
@@ -458,7 +465,10 @@ public final class EditRules {
         return !idle.equals(wish);
     }
 
-    /** The shares and the donors of the mix. */
+    /**
+     * The shares and the donors of the mix. Each donor reason is checked over every donor before
+     * the next one, so the order of the mix's map never picks the reason.
+     */
     private static EditVerdict checkMix(DinoData wish, EditContext context, double baseDna) {
         Map<DinoData.EntityInfo, Double> donors = wish.getEntityPercentages();
         double total = wish.getBasePercentage();
@@ -471,76 +481,112 @@ public final class EditRules {
         if (donors.size() > donorSlots(baseDna, context.gates())) {
             return EditVerdict.TOO_MANY_DONORS;
         }
-        Set<EntityType<?>> animals = new HashSet<>();
-        for (Map.Entry<DinoData.EntityInfo, Double> donor : donors.entrySet()) {
-            EditVerdict verdict = checkDonor(donor.getKey(), donor.getValue(), context);
-            if (verdict != EditVerdict.OK) {
-                return verdict;
+        for (double share : donors.values()) {
+            if (share > context.gates().donorMaxShare()) {
+                return EditVerdict.DONOR_ABOVE_MAX_SHARE;
             }
-            if (!animals.add(donor.getKey().type())) {
+        }
+        return checkDonorAnimals(donors.keySet(), context);
+    }
+
+    /** The donor animals: each on the drive, each with gene data, each once. */
+    private static EditVerdict checkDonorAnimals(
+            Set<DinoData.EntityInfo> donors, EditContext context) {
+        for (DinoData.EntityInfo donor : donors) {
+            if (!isOnDrive(donor, context.drive())) {
+                return EditVerdict.DONOR_NOT_ON_DRIVE;
+            }
+        }
+        for (DinoData.EntityInfo donor : donors) {
+            if (context.table().of(donor.type()) == null) {
+                return EditVerdict.DONOR_WITHOUT_GENE_DATA;
+            }
+        }
+        Set<EntityType<?>> animals = new HashSet<>();
+        for (DinoData.EntityInfo donor : donors) {
+            if (!animals.add(donor.type())) {
                 return EditVerdict.DONOR_LISTED_TWICE;
             }
         }
         return EditVerdict.OK;
     }
 
-    /** One donor: its share, its DNA on the drive (its own entry) and its gene data. */
-    private static EditVerdict checkDonor(
-            DinoData.EntityInfo donor, double share, EditContext context) {
-        if (share > context.gates().donorMaxShare()) {
-            return EditVerdict.DONOR_ABOVE_MAX_SHARE;
-        }
+    /**
+     * True when the drive has DNA of the donor's own entry. The entry under the donor's key must be
+     * of its type and variant: the key joins the two, so another animal can have the same key (the
+     * zombie with the variant "horse" and the zombie horse).
+     */
+    private static boolean isOnDrive(DinoData.EntityInfo donor, DriveData drive) {
         EntityType<?> type = donor.type();
-        if (type == null
-                || context.drive()
-                                .percentHundredths(DNAData.createStorageKey(type, donor.variant()))
-                        == 0) {
-            return EditVerdict.DONOR_NOT_ON_DRIVE;
+        if (type == null) {
+            return false;
         }
-        return context.table().of(type) == null
-                ? EditVerdict.DONOR_WITHOUT_GENE_DATA
-                : EditVerdict.OK;
-    }
-
-    private static EditVerdict checkGeneEdits(DinoData wish, EditContext context, double baseDna) {
-        for (Map.Entry<Genes.Gene, Double> edit : wish.getAdvancedGenes().entrySet()) {
-            EditVerdict verdict = checkGeneEdit(edit.getKey(), edit.getValue(), context, baseDna);
-            if (verdict != EditVerdict.OK) {
-                return verdict;
-            }
-        }
-        return EditVerdict.OK;
+        DriveData.Entry entry = drive.entry(DNAData.createStorageKey(type, donor.variant()));
+        return entry != null
+                && entry.entityType() == type
+                && Objects.equals(entry.variant(), donor.variant())
+                && entry.percentHundredths() > 0;
     }
 
     /**
-     * One gene value. Only a number gene takes one: an unknown gene would crash the Sequencer's
+     * The gene values. Only a number gene takes one: an unknown gene would crash the Sequencer's
      * save, and the old gender gene would pick the gender past the gender rule. A value of 0 is no
-     * edit (D576), as the legacy page's gene button writes it.
+     * edit (D576), as the legacy page's gene button writes it. Each reason is checked over every
+     * edit before the next one, so the order of the map never picks the reason.
      */
-    private static EditVerdict checkGeneEdit(
-            @Nullable Genes.Gene gene, double value, EditContext context, double baseDna) {
-        if (gene == null || gene.kind() != GeneKind.NUMBER) {
-            return EditVerdict.GENE_NOT_EDITABLE;
+    private static EditVerdict checkGeneEdits(DinoData wish, EditContext context, double baseDna) {
+        List<Map.Entry<Genes.Gene, Double>> edits = new ArrayList<>();
+        for (Map.Entry<Genes.Gene, Double> value : wish.getAdvancedGenes().entrySet()) {
+            Genes.Gene gene = value.getKey();
+            if (gene == null || gene.kind() != GeneKind.NUMBER) {
+                return EditVerdict.GENE_NOT_EDITABLE;
+            }
+            if (value.getValue() != 0) {
+                edits.add(value);
+            }
         }
-        if (value == 0) {
+        if (edits.isEmpty()) {
             return EditVerdict.OK;
         }
         EditGates gates = context.gates();
         if (!canEdit(baseDna, gates)) {
             return EditVerdict.EDIT_BELOW_THRESHOLD;
         }
-        if (context.base().noDonorJump() && JUMP_GENE.equals(gene.name())) {
+        if (context.base().noDonorJump() && hasGene(edits, JUMP_GENE)) {
             return EditVerdict.NO_JUMP_FOR_SPECIES;
         }
-        if (!isIsolated(context.drive(), gene, context.table())) {
-            return EditVerdict.GENE_NOT_ISOLATED;
+        for (Map.Entry<Genes.Gene, Double> edit : edits) {
+            if (!isIsolated(context.drive(), edit.getKey(), context.table())) {
+                return EditVerdict.GENE_NOT_ISOLATED;
+            }
         }
-        if (Math.abs(value) > sliderRangePercent(baseDna, gates)) {
-            return EditVerdict.EDIT_OUT_OF_RANGE;
+        int range = sliderRangePercent(baseDna, gates);
+        for (Map.Entry<Genes.Gene, Double> edit : edits) {
+            if (Math.abs(edit.getValue()) > range) {
+                return EditVerdict.EDIT_OUT_OF_RANGE;
+            }
         }
-        return gene.attackOrDefense() && !canEditAttackDefense(baseDna, gates)
+        return !canEditAttackDefense(baseDna, gates) && hasAttackOrDefense(edits)
                 ? EditVerdict.ATTACK_DEFENSE_BELOW_THRESHOLD
                 : EditVerdict.OK;
+    }
+
+    private static boolean hasGene(List<Map.Entry<Genes.Gene, Double>> edits, String name) {
+        for (Map.Entry<Genes.Gene, Double> edit : edits) {
+            if (name.equals(edit.getKey().name())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAttackOrDefense(List<Map.Entry<Genes.Gene, Double>> edits) {
+        for (Map.Entry<Genes.Gene, Double> edit : edits) {
+            if (edit.getKey().attackOrDefense()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The edit slots of the base species on the drive (D576, D577) and the special slots. */
@@ -580,7 +626,7 @@ public final class EditRules {
         if (!isOpen(LookChoice.PHENOTYPE, baseDna, species, gates)) {
             return EditVerdict.LOOK_CLOSED;
         }
-        if (!phenotype.variant().map(species::hasVariant).orElse(true)) {
+        if (!hasOnlyVariantsOf(phenotype, species)) {
             return EditVerdict.PHENOTYPE_UNKNOWN_VARIANT;
         }
         if (phenotype.namedVariant().isPresent()) {
@@ -593,10 +639,32 @@ public final class EditRules {
     }
 
     /**
-     * The layer picks of a mixed look (D811): a sure sex, every variant hatched on the drive, an
-     * order of colour layers of the sex, each once and never the base, and fixed layers (Base and
-     * the detail layers) of variants of the species that are not pattern layers. Detail layer names
-     * are not checked: no table of them is on the server until F2.2.
+     * True when the Variant pick and the variant of each fixed layer are variants of the species
+     * ({@link BaseSpecies#hasVariant}); no Variant pick is the own set. Checked over every fixed
+     * layer before any other layer fault, so the order of the map never picks the reason.
+     */
+    private static boolean hasOnlyVariantsOf(Phenotype phenotype, BaseSpecies species) {
+        if (!phenotype.variant().map(species::hasVariant).orElse(true)) {
+            return false;
+        }
+        LayerPicks picks = phenotype.layers().orElse(null);
+        if (picks == null) {
+            return true;
+        }
+        for (String variant : picks.fixedLayers().values()) {
+            if (!species.hasVariant(variant)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
+     * sure sex, every variant hatched on the drive, an order of colour layers of the sex, each once
+     * and never the base, and fixed layers (Base and the detail layers) that are not a colour layer
+     * of the species for either sex. Detail layer names are not checked: no table of them is on the
+     * server until F2.2.
      */
     private static EditVerdict checkLayerPicks(
             LayerPicks picks, DinoData wish, EditContext context) {
@@ -619,12 +687,10 @@ public final class EditRules {
             }
         }
         for (Map.Entry<String, String> fixed : picks.fixedLayers().entrySet()) {
-            if (!species.hasVariant(fixed.getValue())) {
-                return EditVerdict.PHENOTYPE_UNKNOWN_VARIANT;
-            }
             VariantLayer layer = new VariantLayer(fixed.getValue(), fixed.getKey());
+            // Random asks for either sex: a pattern of the other sex is no detail layer either.
             if (!BaseSpecies.BASE_LAYER.equals(fixed.getKey())
-                    && species.isColourLayer(layer, choice)) {
+                    && species.isColourLayer(layer, GenderChoice.RANDOM)) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
         }
@@ -632,9 +698,9 @@ public final class EditRules {
     }
 
     /**
-     * The layer colours: each on a colour layer of the species for the chosen sex (which also
-     * bounds their count) and, while the colour gene is locked, each a donor swatch: a gene-data
-     * colour of a donor in the mix on one of the {@link #donorSwatchLayers}.
+     * The layer colours, in the plan's order: while the colour gene is locked, each a donor swatch
+     * (a gene-data colour of a donor in the mix on one of the {@link #donorSwatchLayers}); then
+     * each on a colour layer of the species for the chosen sex, which also bounds their count.
      */
     private static EditVerdict checkColours(DinoData wish, EditContext context) {
         Map<VariantLayer, LayerColour> colours = wish.layerColours();
@@ -642,19 +708,19 @@ public final class EditRules {
             return EditVerdict.OK;
         }
         BaseSpecies species = context.base();
+        if (!isColourIsolated(context.drive())) {
+            List<VariantLayer> swatchLayers = donorSwatchLayers(wish, species);
+            Set<LayerColour> swatches = donorSwatches(wish, context.table());
+            for (Map.Entry<VariantLayer, LayerColour> colour : colours.entrySet()) {
+                if (!swatchLayers.contains(colour.getKey())
+                        || !swatches.contains(colour.getValue())) {
+                    return EditVerdict.COLOUR_LOCKED;
+                }
+            }
+        }
         for (VariantLayer layer : colours.keySet()) {
             if (!species.isColourLayer(layer, wish.genderChoice())) {
                 return EditVerdict.COLOUR_LAYER_UNKNOWN;
-            }
-        }
-        if (isColourIsolated(context.drive())) {
-            return EditVerdict.OK;
-        }
-        List<VariantLayer> swatchLayers = donorSwatchLayers(wish, species);
-        Set<LayerColour> swatches = donorSwatches(wish, context.table());
-        for (Map.Entry<VariantLayer, LayerColour> colour : colours.entrySet()) {
-            if (!swatchLayers.contains(colour.getKey()) || !swatches.contains(colour.getValue())) {
-                return EditVerdict.COLOUR_LOCKED;
             }
         }
         return EditVerdict.OK;

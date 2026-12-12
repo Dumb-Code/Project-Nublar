@@ -5,10 +5,14 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
@@ -43,9 +47,6 @@ public final class EditCheckGameTests {
 
     private static final double FULL_PERCENT = 100D;
 
-    /** A speed edit past the slider range at 100 % DNA (30 % each way by default). */
-    private static final double FORGED_SPEED_EDIT = 50D;
-
     /** A base share that leaves the mix 10 % short of 100. */
     private static final double SHORT_BASE_SHARE = 90D;
 
@@ -54,24 +55,32 @@ public final class EditCheckGameTests {
     }
 
     /**
-     * A wish that the screen cannot make (shares that add up to 90, or a speed edit past the slider
-     * range) is refused: the Sequencer keeps the genome it had.
+     * A wish that the screen cannot make (shares that add up to 90, or a speed edit one past the
+     * slider range) is refused: after each refusal the Sequencer's genome equals a copy of the one
+     * it had. The drive holds all the DNA of each animal that gives speed, so the speed edit at the
+     * end of the range is stored: the refusal was the range's.
      */
     public static void aForgedEditLeavesTheGenomeUnchanged(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = placeWithRexDrive(helper, UUID.randomUUID());
+        Genes.Gene speed = GeneInit.SPEED.get();
+        DriveData drive = withAllDonorsOf(rexDrive(UUID.randomUUID()), speed);
+        SequencerBlockEntity sequencer = place(helper, drive);
         ServerPlayer player = openScreen(helper, sequencer);
-        DinoData before = sequencer.getDinoData();
+        DinoData before = sequencer.getDinoData().copy();
+        int range = EditRules.sliderRangePercent(FULL_PERCENT, NublarConfig.editing().gates());
 
         DinoData shortMix = rexWish();
         shortMix.setBasePercentage(SHORT_BASE_SHARE);
         send(player, sequencer, shortMix);
-        DinoData pastTheRange = rexWish();
-        pastTheRange.setGeneValue(GeneInit.SPEED.get(), FORGED_SPEED_EDIT);
-        send(player, sequencer, pastTheRange);
+        assertUnchanged(helper, sequencer, before, "a mix that adds up to 90");
 
-        helper.assertTrue(
-                sequencer.getDinoData() == before,
-                "a forged edit changed the genome to " + sequencer.getDinoData());
+        send(player, sequencer, speedEdit(range + 1));
+        assertUnchanged(helper, sequencer, before, "a speed edit one past the slider range");
+
+        send(player, sequencer, speedEdit(range));
+        helper.assertValueEqual(
+                sequencer.getDinoData().getAdvancedGenes().get(speed),
+                (double) range,
+                "the stored speed edit at the end of the slider range");
         helper.succeed();
     }
 
@@ -81,7 +90,7 @@ public final class EditCheckGameTests {
      */
     public static void anAcceptedEditIsStoredWithTheDrivesId(GameTestHelper helper) {
         UUID id = UUID.randomUUID();
-        SequencerBlockEntity sequencer = placeWithRexDrive(helper, id);
+        SequencerBlockEntity sequencer = place(helper, rexDrive(id));
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData wish = rexWish();
 
@@ -98,7 +107,7 @@ public final class EditCheckGameTests {
 
     /** A player who has no Sequencer screen open changes nothing with the packet. */
     public static void aPacketWithNoOpenMenuIsIgnored(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = placeWithRexDrive(helper, UUID.randomUUID());
+        SequencerBlockEntity sequencer = place(helper, rexDrive(UUID.randomUUID()));
         ServerPlayer player = MachineFrameworkGameTests.makeMenuPlayer(helper, MASTER);
         DinoData before = sequencer.getDinoData();
 
@@ -115,7 +124,7 @@ public final class EditCheckGameTests {
      * as not sure is sure at 100 % DNA, and a Random pick that the wish holds as sure is not.
      */
     public static void theServerSetsTheSureFlagItself(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = placeWithRexDrive(helper, UUID.randomUUID());
+        SequencerBlockEntity sequencer = place(helper, rexDrive(UUID.randomUUID()));
         ServerPlayer player = openScreen(helper, sequencer);
 
         send(player, sequencer, rexWish().withGenderChoice(GenderChoice.MALE, false));
@@ -130,15 +139,35 @@ public final class EditCheckGameTests {
         helper.succeed();
     }
 
-    /** Places a Sequencer with a Hard Drive that holds all the Tyrannosaurus DNA and {@code id}. */
-    private static SequencerBlockEntity placeWithRexDrive(GameTestHelper helper, UUID id) {
+    /** A drive that holds all the Tyrannosaurus DNA and {@code id}. */
+    private static DriveData rexDrive(UUID id) {
+        return DriveData.EMPTY
+                .withSample(fullSample(EntityInit.TYRANNOSAURUS_REX.get()))
+                .withId(id);
+    }
+
+    /** The drive with all the DNA of each animal that gives {@code gene}: the gene is isolated. */
+    private static DriveData withAllDonorsOf(DriveData drive, Genes.Gene gene) {
+        DriveData full = drive;
+        for (EntityType<?> donor : GeneTable.current().donors(gene)) {
+            full = full.withSample(fullSample(donor));
+        }
+        return full;
+    }
+
+    private static DNAData fullSample(EntityType<?> type) {
+        DNAData sample = new DNAData();
+        sample.setEntityType(type);
+        sample.setDnaPercentage(1D);
+        return sample;
+    }
+
+    /** Places a Sequencer with a Hard Drive that holds {@code drive}. */
+    private static SequencerBlockEntity place(GameTestHelper helper, DriveData drive) {
         SequencerBlockEntity sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
-        DNAData rex = new DNAData();
-        rex.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
-        rex.setDnaPercentage(1D);
-        ItemStack drive = new ItemStack(ItemInit.HARD_DRIVE.get());
-        DriveData.EMPTY.withSample(rex).withId(id).saveTo(drive);
-        sequencer.setItem(SequencerMachine.SLOT_STORAGE, drive);
+        ItemStack stack = new ItemStack(ItemInit.HARD_DRIVE.get());
+        drive.saveTo(stack);
+        sequencer.setItem(SequencerMachine.SLOT_STORAGE, stack);
         return sequencer;
     }
 
@@ -159,6 +188,24 @@ public final class EditCheckGameTests {
         wish.setBaseDino(rex);
         wish.setBasePercentage(FULL_PERCENT);
         return wish;
+    }
+
+    /** A Tyrannosaurus wish with a speed edit of {@code percent}. */
+    private static DinoData speedEdit(int percent) {
+        DinoData wish = rexWish();
+        wish.setGeneValue(GeneInit.SPEED.get(), percent);
+        return wish;
+    }
+
+    /**
+     * Fails unless the Sequencer's genome equals {@code before}, a copy taken before the refused
+     * wish: a check that changed the stored genome in place fails here too.
+     */
+    private static void assertUnchanged(
+            GameTestHelper helper, SequencerBlockEntity sequencer, DinoData before, String wish) {
+        helper.assertTrue(
+                sequencer.getDinoData().equals(before),
+                wish + " changed the genome to " + sequencer.getDinoData());
     }
 
     /** Runs the packet's server handler for {@code player}, as the loader does. */

@@ -126,13 +126,13 @@ public record BaseSpecies(
     }
 
     /**
-     * Returns true when {@code id} is a variant of the species: one of {@link #variants}, or the
-     * animal's own set.
+     * Returns true when {@code id} is a variant of the species: one of {@link #variants}. The own
+     * set ({@link VariantLayer#OWN_SET}) is one only for a species that lists no variant.
      *
      * @param id a variant id
      */
     public boolean hasVariant(String id) {
-        return VariantLayer.OWN_SET.equals(id) || this.variants.contains(id);
+        return this.variants.contains(id);
     }
 
     /**

@@ -18,6 +18,11 @@ public enum EditVerdict {
     ROLLED_VALUE,
     /** The wish holds an incubation progress or an incubation time. */
     INCUBATING,
+    /**
+     * The slot holds no drive, or a drive with no id: a screen opening names each drive, and the
+     * stored copy names it ({@link EditRules#storedGenome}).
+     */
+    NO_DRIVE,
     /** The drive has less of the base dinosaur than the clone threshold. */
     BASE_BELOW_CLONE_THRESHOLD,
     /** The base share and the donor shares do not add up to 100. */
@@ -52,7 +57,7 @@ public enum EditVerdict {
     SPECIAL_GENE_TWICE,
     /** A look choice whose list is not open ({@link EditRules#isOpen}). */
     LOOK_CLOSED,
-    /** A Phenotype pick of a variant that the species does not have. */
+    /** A Variant pick or a fixed layer of a variant that the species does not list. */
     PHENOTYPE_UNKNOWN_VARIANT,
     /** A named variant pick: no species names one yet (D800). */
     PHENOTYPE_NAMED_VARIANT,
@@ -60,12 +65,18 @@ public enum EditVerdict {
     PHENOTYPE_GENDER_RANDOM,
     /** Layer picks before the drive has hatched every variant of the species. */
     PHENOTYPE_NOT_HATCHED,
-    /** A layer pick that is not a colour layer of the species and sex, or one that is twice. */
+    /**
+     * An order entry that is the base, is not a colour layer of the species and sex, or is there
+     * twice; or a fixed layer that is a colour layer of the species for either sex.
+     */
     PHENOTYPE_LAYER_INVALID,
     /** A sure gender claimed below the gender threshold. */
     GENDER_SURE_BELOW_THRESHOLD,
-    /** A colour on a layer that the species does not have for the chosen sex. */
-    COLOUR_LAYER_UNKNOWN,
     /** A colour that is not a donor swatch while the colour gene is locked. */
-    COLOUR_LOCKED
+    COLOUR_LOCKED,
+    /**
+     * A colour on a layer that the species does not have for the chosen sex; also more colours than
+     * the species has layers.
+     */
+    COLOUR_LAYER_UNKNOWN
 }

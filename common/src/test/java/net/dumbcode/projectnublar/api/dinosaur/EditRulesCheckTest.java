@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,6 +42,8 @@ class EditRulesCheckTest {
             new Genes.Gene("speed", GeneGroup.CORE, GeneKind.NUMBER);
     private static final Genes.Gene STRENGTH =
             new Genes.Gene("strength", GeneGroup.CORE, GeneKind.NUMBER);
+    private static final Genes.Gene DEFENSE =
+            new Genes.Gene("defense", GeneGroup.CORE, GeneKind.NUMBER);
     private static final Genes.Gene JUMP = new Genes.Gene("jump", GeneGroup.CORE, GeneKind.NUMBER);
     private static final Genes.Gene HEALTH =
             new Genes.Gene("health", GeneGroup.CORE, GeneKind.NUMBER);
@@ -109,13 +112,17 @@ class EditRulesCheckTest {
                         EntityTypes.WOLF,
                         new GeneData(Map.of(SPEED, 25.0), Map.of("base", List.of(0xB2B2B2))),
                         EntityTypes.PIG,
-                        new GeneData(Map.of(STRENGTH, 20.0), Map.of()),
+                        new GeneData(Map.of(STRENGTH, 20.0, DEFENSE, 10.0), Map.of()),
                         EntityTypes.RABBIT,
                         new GeneData(Map.of(JUMP, 30.0), Map.of()),
                         EntityTypes.SHEEP,
                         new GeneData(Map.of(HEALTH, 20.0), Map.of()),
                         EntityTypes.PARROT,
-                        new GeneData(Map.of(INTELLIGENCE, 10.0), Map.of())));
+                        new GeneData(Map.of(INTELLIGENCE, 10.0), Map.of()),
+                        EntityTypes.ZOMBIE,
+                        new GeneData(Map.of(), Map.of()),
+                        EntityTypes.ZOMBIE_HORSE,
+                        new GeneData(Map.of(), Map.of())));
     }
 
     @AfterEach
@@ -137,6 +144,21 @@ class EditRulesCheckTest {
     void aBaseBelowFiftyPercentIsRefused() {
         assertEquals(EditVerdict.BASE_BELOW_CLONE_THRESHOLD, check(mix(100), 49));
         assertEquals(EditVerdict.OK, check(mix(100), 50));
+    }
+
+    /**
+     * A clone threshold of 0 passes with no DNA, so the check refuses a missing drive itself: an
+     * empty slot, or a drive that no screen has named. The stored copy names the drive.
+     */
+    @Test
+    void aWishWithNoDriveIsRefusedAtACloneThresholdOfZero() {
+        EditGates noThreshold =
+                gates(0, GATES.donorSlotThresholds(), GATES.specialSlotThresholds());
+        DriveData unnamed = DriveData.EMPTY.withSample(dna(base, null, 1.0));
+
+        assertEquals(EditVerdict.NO_DRIVE, check(mix(100), DriveData.EMPTY, ONE_SET, noThreshold));
+        assertEquals(EditVerdict.NO_DRIVE, check(mix(100), unnamed, ONE_SET, noThreshold));
+        assertEquals(EditVerdict.OK, check(mix(100), drive(0), ONE_SET, noThreshold));
     }
 
     @Test
@@ -186,6 +208,63 @@ class EditRulesCheckTest {
                 EditVerdict.OK, check(mix(70, donor(EntityTypes.TURTLE, 30)), noSheep, ONE_SET));
     }
 
+    /**
+     * A donor is on the drive only by an entry of its own type and variant: the zombie with the
+     * variant "horse" has the joined key of the zombie horse, whose DNA puts no zombie on the
+     * drive.
+     */
+    @Test
+    void aDonorIsOnTheDriveOnlyByAnEntryOfItsOwnTypeAndVariant() {
+        DriveData zombieHorse = drive(100).withSample(dna(EntityTypes.ZOMBIE_HORSE, null, 1.0));
+        Share forged = new Share(new DinoData.EntityInfo(EntityTypes.ZOMBIE, "horse"), 30);
+
+        assertEquals(EditVerdict.DONOR_NOT_ON_DRIVE, check(mix(70, forged), zombieHorse, ONE_SET));
+        assertEquals(
+                EditVerdict.OK,
+                check(mix(70, donor(EntityTypes.ZOMBIE_HORSE, 30)), zombieHorse, ONE_SET));
+    }
+
+    /**
+     * The plan's order holds over every donor, whatever the order of the mix's map: each mix has
+     * one donor with the earlier fault and two with the later one.
+     */
+    @Test
+    void twoDonorFaultsNameTheEarlierReasonOfThePlan() {
+        DriveData drive =
+                drive(100)
+                        .withSample(dna(EntityTypes.COW, null, 1.0))
+                        .withSample(dna(EntityTypes.CHICKEN, null, 1.0))
+                        .withSample(dna(EntityTypes.PARROT, "red", 1.0))
+                        .withSample(dna(EntityTypes.PARROT, "blue", 1.0));
+        DinoData aboveTheMostAndNotOnTheDrive =
+                mix(
+                        9,
+                        donor(EntityTypes.TURTLE, 51),
+                        donor(EntityTypes.SHEEP, 20),
+                        donor(EntityTypes.GOAT, 20));
+        DinoData notOnTheDriveAndNoGeneData =
+                mix(
+                        40,
+                        donor(EntityTypes.SHEEP, 20),
+                        donor(EntityTypes.COW, 20),
+                        donor(EntityTypes.CHICKEN, 20));
+        DinoData noGeneDataAndListedTwice =
+                mix(
+                        40,
+                        donor(EntityTypes.COW, 20),
+                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "red"), 20),
+                        new Share(new DinoData.EntityInfo(EntityTypes.PARROT, "blue"), 20));
+
+        assertEquals(
+                EditVerdict.DONOR_ABOVE_MAX_SHARE,
+                check(aboveTheMostAndNotOnTheDrive, drive, ONE_SET));
+        assertEquals(
+                EditVerdict.DONOR_NOT_ON_DRIVE, check(notOnTheDriveAndNoGeneData, drive, ONE_SET));
+        assertEquals(
+                EditVerdict.DONOR_WITHOUT_GENE_DATA,
+                check(noGeneDataAndListedTwice, drive, ONE_SET));
+    }
+
     @Test
     void aDonorWithNoGeneDataIsRefused() {
         DriveData withCow = drive(100).withSample(dna(EntityTypes.COW, null, 1.0));
@@ -224,19 +303,25 @@ class EditRulesCheckTest {
         assertEquals(EditVerdict.OK, check(mix(100), 100));
     }
 
-    /** Replaces {@code PacketValidationTest.editInfoWithNegativePercentageIsRejected}. */
+    /**
+     * Replaces {@code PacketValidationTest.editInfoWithNegativePercentageIsRejected}. The base
+     * share of the donor case is valid, so only the donor's share can refuse it.
+     */
     @Test
     void aNegativeShareIsRefused() {
         assertEquals(
-                EditVerdict.SHARE_NOT_WHOLE, check(mix(101, donor(EntityTypes.TURTLE, -1)), 100));
+                EditVerdict.SHARE_NOT_WHOLE, check(mix(100, donor(EntityTypes.TURTLE, -1)), 100));
         assertEquals(EditVerdict.SHARE_NOT_WHOLE, check(mix(-1), 100));
         assertEquals(EditVerdict.OK, check(mix(100, donor(EntityTypes.TURTLE, 0)), 100));
     }
 
+    /** Each case has one share that is not whole, so each share's own check refuses it. */
     @Test
     void aShareThatIsNotAWholePercentIsRefused() {
         assertEquals(
-                EditVerdict.SHARE_NOT_WHOLE, check(mix(99.5, donor(EntityTypes.TURTLE, 0.5)), 100));
+                EditVerdict.SHARE_NOT_WHOLE, check(mix(99, donor(EntityTypes.TURTLE, 0.5)), 100));
+        assertEquals(
+                EditVerdict.SHARE_NOT_WHOLE, check(mix(99.5, donor(EntityTypes.TURTLE, 1)), 100));
         assertEquals(EditVerdict.OK, check(mix(99, donor(EntityTypes.TURTLE, 1)), 100));
     }
 
@@ -326,22 +411,22 @@ class EditRulesCheckTest {
         assertEquals(
                 EditVerdict.NOT_A_NUMBER,
                 check(mix(100, donor(EntityTypes.TURTLE, Double.POSITIVE_INFINITY)), 100));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 5), 100));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 5), 100));
     }
 
     // Gene edits.
 
     @Test
     void aGeneEditAtSixtyPercentIsRefusedAndADonorMoveIsAccepted() {
-        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, check(withEdits(mix(100), IMMUNITY, 5), 60));
+        assertEquals(EditVerdict.EDIT_BELOW_THRESHOLD, check(withEdit(mix(100), IMMUNITY, 5), 60));
         assertEquals(EditVerdict.OK, check(mix(70, donor(EntityTypes.TURTLE, 30)), 60));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 5), 70));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 5), 70));
     }
 
     @Test
     void anEditOfAGeneThatIsNotIsolatedIsRefused() {
-        assertEquals(EditVerdict.GENE_NOT_ISOLATED, check(withEdits(mix(100), HEALTH, 5), 100));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 5), 100));
+        assertEquals(EditVerdict.GENE_NOT_ISOLATED, check(withEdit(mix(100), HEALTH, 5), 100));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 5), 100));
     }
 
     /**
@@ -350,19 +435,44 @@ class EditRulesCheckTest {
      */
     @Test
     void anEditOutsideTheSliderRangeIsRefused() {
-        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdits(mix(100), IMMUNITY, 18), 80));
-        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdits(mix(100), IMMUNITY, -18), 80));
-        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdits(mix(100), IMMUNITY, 101), 100));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 17), 80));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, -17), 80));
+        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdit(mix(100), IMMUNITY, 18), 80));
+        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdit(mix(100), IMMUNITY, -18), 80));
+        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(withEdit(mix(100), IMMUNITY, 101), 100));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 17), 80));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, -17), 80));
     }
 
     @Test
     void anAttackOrDefenseEditBelowNinetyIsRefused() {
         assertEquals(
                 EditVerdict.ATTACK_DEFENSE_BELOW_THRESHOLD,
-                check(withEdits(mix(100), STRENGTH, 5), 89));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), STRENGTH, 5), 90));
+                check(withEdit(mix(100), STRENGTH, 5), 89));
+        assertEquals(
+                EditVerdict.ATTACK_DEFENSE_BELOW_THRESHOLD,
+                check(withEdit(mix(100), DEFENSE, 5), 89));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), STRENGTH, 5), 90));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), DEFENSE, 5), 90));
+    }
+
+    /**
+     * The plan's order holds over every gene edit, whatever the order of the map: each wish has one
+     * edit with the earlier fault and two with the later one.
+     */
+    @Test
+    void twoGeneEditFaultsNameTheEarlierReasonOfThePlan() {
+        BaseSpecies noJump =
+                new BaseSpecies(true, true, false, ONE_SET.variants(), ONE_SET.colourLayers());
+        DinoData jumpAndNotIsolated =
+                withEdits(mix(100), Map.of(JUMP, 5.0, HEALTH, 5.0, INTELLIGENCE, 5.0));
+        DinoData notIsolatedAndOutOfRange =
+                withEdits(mix(100), Map.of(HEALTH, 5.0, IMMUNITY, 18.0, SPEED, 18.0));
+        DinoData outOfRangeAndAttackOrDefense =
+                withEdits(mix(100), Map.of(IMMUNITY, 18.0, STRENGTH, 5.0, DEFENSE, 5.0));
+
+        assertEquals(
+                EditVerdict.NO_JUMP_FOR_SPECIES, check(jumpAndNotIsolated, drive(100), noJump));
+        assertEquals(EditVerdict.GENE_NOT_ISOLATED, check(notIsolatedAndOutOfRange, 80));
+        assertEquals(EditVerdict.EDIT_OUT_OF_RANGE, check(outOfRangeAndAttackOrDefense, 80));
     }
 
     /**
@@ -376,9 +486,9 @@ class EditRulesCheckTest {
         unknown.setGeneValue(null, 0);
 
         assertEquals(EditVerdict.GENE_NOT_EDITABLE, check(unknown, 100));
-        assertEquals(EditVerdict.GENE_NOT_EDITABLE, check(withEdits(mix(100), GENDER, 2), 100));
-        assertEquals(EditVerdict.GENE_NOT_EDITABLE, check(withEdits(mix(100), COLOUR, 0), 100));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 0), 100));
+        assertEquals(EditVerdict.GENE_NOT_EDITABLE, check(withEdit(mix(100), GENDER, 2), 100));
+        assertEquals(EditVerdict.GENE_NOT_EDITABLE, check(withEdit(mix(100), COLOUR, 0), 100));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 0), 100));
     }
 
     @Test
@@ -388,16 +498,16 @@ class EditRulesCheckTest {
 
         assertEquals(
                 EditVerdict.NO_JUMP_FOR_SPECIES,
-                check(withEdits(mix(100), JUMP, 5), drive(100), noJump));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), JUMP, 5), drive(100), ONE_SET));
-        assertEquals(EditVerdict.OK, check(withEdits(mix(100), IMMUNITY, 5), drive(100), noJump));
+                check(withEdit(mix(100), JUMP, 5), drive(100), noJump));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), JUMP, 5), drive(100), ONE_SET));
+        assertEquals(EditVerdict.OK, check(withEdit(mix(100), IMMUNITY, 5), drive(100), noJump));
     }
 
     // Edit slots.
 
     @Test
     void anEditBeyondTheDrivesEditSlotsIsRefused() {
-        DinoData three = withEdits(mix(100), IMMUNITY, 5, SPEED, 5, STRENGTH, 5);
+        DinoData three = withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0, STRENGTH, 5.0));
         DriveData threeClones = drive(100).withHatch(base).withHatch(base).withFailedEgg(base);
 
         assertEquals(EditVerdict.TOO_MANY_EDITS, check(three, drive(100), ONE_SET));
@@ -406,7 +516,7 @@ class EditRulesCheckTest {
 
     @Test
     void clonesOfAnotherSpeciesOpenNoEditSlot() {
-        DinoData three = withEdits(mix(100), IMMUNITY, 5, SPEED, 5, STRENGTH, 5);
+        DinoData three = withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0, STRENGTH, 5.0));
         DriveData pigClones =
                 drive(100)
                         .withHatch(EntityTypes.PIG)
@@ -414,6 +524,7 @@ class EditRulesCheckTest {
                         .withHatch(EntityTypes.PIG);
 
         assertEquals(EditVerdict.TOO_MANY_EDITS, check(three, pigClones, ONE_SET));
+        assertEquals(EditVerdict.OK, check(three, threeClones(pigClones), ONE_SET));
     }
 
     /**
@@ -422,7 +533,7 @@ class EditRulesCheckTest {
      */
     @Test
     void aSureGenderUsesAnEditSlotAndAChoiceBelowEightyOrRandomDoesNot() {
-        DinoData twoEdits = withEdits(mix(100), IMMUNITY, 5, SPEED, 5);
+        DinoData twoEdits = withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0));
 
         assertEquals(
                 EditVerdict.TOO_MANY_EDITS,
@@ -447,13 +558,14 @@ class EditRulesCheckTest {
         assertEquals(
                 EditVerdict.OK,
                 check(
-                        withEdits(mix(100), IMMUNITY, 5).withLayerColours(threeLayers),
+                        withEdit(mix(100), IMMUNITY, 5).withLayerColours(threeLayers),
                         colours,
                         ONE_SET));
         assertEquals(
                 EditVerdict.TOO_MANY_EDITS,
                 check(
-                        withEdits(mix(100), IMMUNITY, 5, SPEED, 5).withLayerColours(threeLayers),
+                        withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0))
+                                .withLayerColours(threeLayers),
                         colours,
                         ONE_SET));
     }
@@ -462,7 +574,7 @@ class EditRulesCheckTest {
     @Test
     void theSkinVariantUsesNoEditSlot() {
         DinoData picked =
-                withEdits(mix(100), IMMUNITY, 5, SPEED, 5)
+                withEdits(mix(100), Map.of(IMMUNITY, 5.0, SPEED, 5.0))
                         .withLookChoices(
                                 look(
                                         new Phenotype(
@@ -479,9 +591,8 @@ class EditRulesCheckTest {
     void aHornChoiceIsRefusedAtSeventyFourAndAcceptedAtSeventyFive() {
         BaseSpecies horned =
                 new BaseSpecies(true, false, true, ONE_SET.variants(), ONE_SET.colourLayers());
-        DinoData hornSet = mix(100).withLookChoices(horns(Optional.of("set_2"), Optional.empty()));
-        DinoData hornColour =
-                mix(100).withLookChoices(horns(Optional.empty(), Optional.of("grey")));
+        DinoData hornSet = mix(100).withLookChoices(hornSet("set_2"));
+        DinoData hornColour = mix(100).withLookChoices(hornColour("grey"));
 
         assertEquals(EditVerdict.LOOK_CLOSED, check(hornSet, drive(74), horned));
         assertEquals(EditVerdict.LOOK_CLOSED, check(hornColour, drive(74), horned));
@@ -513,6 +624,8 @@ class EditRulesCheckTest {
         assertEquals(
                 EditVerdict.SPECIAL_GENE_TWICE,
                 check(mix(100).withLookChoices(specials("glow", "glow")), 100));
+        assertEquals(
+                EditVerdict.OK, check(mix(100).withLookChoices(specials("glow", "venom")), 100));
     }
 
     @Test
@@ -548,6 +661,12 @@ class EditRulesCheckTest {
         assertEquals(
                 EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
                 check(mix(100).withLookChoices(look(variantPick(SORNA))), drive(100), ONE_SET));
+        assertEquals(
+                EditVerdict.OK,
+                check(mix(100).withLookChoices(look(variantPick(SORNA))), drive(100), TWO_SETS));
+        assertEquals(
+                EditVerdict.OK,
+                check(mix(100).withLookChoices(look(variantPick(NUBLAR))), drive(100), TWO_SETS));
     }
 
     @Test
@@ -555,9 +674,18 @@ class EditRulesCheckTest {
         Phenotype named =
                 new Phenotype(Optional.empty(), Optional.of("albino_rex"), Optional.empty());
 
+        Phenotype namedWithVariant =
+                new Phenotype(Optional.of(SORNA), Optional.of("albino_rex"), Optional.empty());
+
         assertEquals(
                 EditVerdict.PHENOTYPE_NAMED_VARIANT,
                 check(mix(100).withLookChoices(look(named)), drive(100), TWO_SETS));
+        assertEquals(
+                EditVerdict.PHENOTYPE_NAMED_VARIANT,
+                check(mix(100).withLookChoices(look(namedWithVariant)), drive(100), TWO_SETS));
+        assertEquals(
+                EditVerdict.OK,
+                check(mix(100).withLookChoices(look(variantPick(SORNA))), drive(100), TWO_SETS));
     }
 
     @Test
@@ -626,6 +754,61 @@ class EditRulesCheckTest {
                         TWO_SETS));
     }
 
+    /** The own set is a variant only of a species that lists no variant (D811). */
+    @Test
+    void theOwnSetIsAFixedLayerVariantOnlyOfASpeciesThatListsNoVariant() {
+        Phenotype ownEyes = layerPicks(Map.of("eyes", VariantLayer.OWN_SET), List.of());
+
+        assertEquals(
+                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
+                check(male(ownEyes), bothHatched(), TWO_SETS));
+        assertEquals(EditVerdict.OK, check(male(ownEyes), drive(100).withHatch(base), ONE_SET));
+    }
+
+    /**
+     * A pattern layer of either sex is a known colour layer: it belongs in the order, never among
+     * the fixed layers, also for an animal of the other sex.
+     */
+    @Test
+    void aPatternLayerOfTheOtherSexIsNeverAFixedLayer() {
+        assertEquals(
+                EditVerdict.PHENOTYPE_LAYER_INVALID,
+                check(
+                        male(layerPicks(Map.of("spots", NUBLAR), List.of())),
+                        bothHatched(),
+                        TWO_SETS));
+        assertEquals(
+                EditVerdict.OK,
+                check(
+                        male(layerPicks(Map.of("eyes", NUBLAR), List.of())),
+                        bothHatched(),
+                        TWO_SETS));
+    }
+
+    /**
+     * A fixed layer of a variant that the species does not have is named first, as the Variant pick
+     * is: before a Random gender and before an invalid layer in the order or among the fixed
+     * layers, whatever the order of the map.
+     */
+    @Test
+    void anUnknownFixedLayerVariantIsNamedBeforeTheOtherLayerFaults() {
+        VariantLayer belly = new VariantLayer(SORNA, "belly");
+        Phenotype islaEyes = layerPicks(Map.of("eyes", "isla"), List.of());
+        Phenotype islaEyesAndBellyTwice = layerPicks(Map.of("eyes", "isla"), List.of(belly, belly));
+        Phenotype islaEyesAndTwoPatterns =
+                layerPicks(Map.of("eyes", "isla", "stripes", SORNA, "belly", NUBLAR), List.of());
+
+        assertEquals(
+                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
+                check(mix(100).withLookChoices(look(islaEyes)), bothHatched(), TWO_SETS));
+        assertEquals(
+                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
+                check(male(islaEyesAndBellyTwice), bothHatched(), TWO_SETS));
+        assertEquals(
+                EditVerdict.PHENOTYPE_UNKNOWN_VARIANT,
+                check(male(islaEyesAndTwoPatterns), bothHatched(), TWO_SETS));
+    }
+
     // Gender.
 
     @Test
@@ -690,6 +873,59 @@ class EditRulesCheckTest {
                         mix(100).withGenderChoice(GenderChoice.MALE, false), ONE_SET));
     }
 
+    /**
+     * Layer picks with an empty order have Belly and every pattern layer off, so a donor swatch
+     * goes on the base only. With no layer picks, the first layer after the base takes one too.
+     */
+    @Test
+    void anEmptyLayerOrderLeavesTheBaseAsTheOnlySwatchLayer() {
+        Phenotype noLayerOn =
+                new Phenotype(
+                        Optional.of(SORNA),
+                        Optional.empty(),
+                        Optional.of(new LayerPicks(Map.of(), List.of())));
+        VariantLayer sornaBase = new VariantLayer(SORNA, "base");
+        VariantLayer sornaBelly = new VariantLayer(SORNA, "belly");
+        LayerColour turtle = LayerColour.of(TURTLE_RGB);
+        DinoData turtleMix = mix(70, donor(EntityTypes.TURTLE, 30));
+
+        assertEquals(
+                List.of(sornaBase),
+                EditRules.donorSwatchLayers(male(turtleMix, noLayerOn), TWO_SETS));
+        assertEquals(
+                EditVerdict.COLOUR_LOCKED,
+                check(
+                        male(turtleMix, noLayerOn).withLayerColours(Map.of(sornaBelly, turtle)),
+                        bothHatched(),
+                        TWO_SETS));
+        assertEquals(
+                EditVerdict.OK,
+                check(
+                        male(turtleMix, noLayerOn).withLayerColours(Map.of(sornaBase, turtle)),
+                        bothHatched(),
+                        TWO_SETS));
+        assertEquals(
+                EditVerdict.OK,
+                check(
+                        male(turtleMix, variantPick(SORNA))
+                                .withLayerColours(Map.of(sornaBelly, turtle)),
+                        bothHatched(),
+                        TWO_SETS));
+    }
+
+    /** While the colour gene is locked, a colour that is not a donor swatch is named first. */
+    @Test
+    void aLockedColourIsNamedBeforeAColourOnAnUnknownLayer() {
+        DinoData onWings =
+                mix(100).withLayerColours(
+                                Map.of(VariantLayer.ownSet("wings"), LayerColour.of(0xAA2222)));
+
+        assertEquals(EditVerdict.COLOUR_LOCKED, check(onWings, drive(100), ONE_SET));
+        assertEquals(
+                EditVerdict.COLOUR_LAYER_UNKNOWN,
+                check(onWings, withFishColours(drive(100)), ONE_SET));
+    }
+
     @Test
     void aColourOnALayerThatTheSpeciesDoesNotHaveIsRefused() {
         DriveData colours = withFishColours(drive(100));
@@ -713,6 +949,22 @@ class EditRulesCheckTest {
                 check(mix(100).withLayerColours(Map.of(SPOTS, red)), colours, ONE_SET));
     }
 
+    /** The species has four colour layers: a fifth colour has no layer to go on. */
+    @Test
+    void moreLayerColoursThanTheSpeciesHasLayersAreRefused() {
+        DriveData colours = withFishColours(drive(100));
+        LayerColour red = LayerColour.of(0xAA2222);
+        Map<VariantLayer, LayerColour> four =
+                Map.of(BASE, red, BELLY, red, STRIPES, red, SPOTS, red);
+        Map<VariantLayer, LayerColour> five = new HashMap<>(four);
+        five.put(VariantLayer.ownSet("fins"), red);
+
+        assertEquals(
+                EditVerdict.COLOUR_LAYER_UNKNOWN,
+                check(mix(100).withLayerColours(five), colours, ONE_SET));
+        assertEquals(EditVerdict.OK, check(mix(100).withLayerColours(four), colours, ONE_SET));
+    }
+
     // The screen and the server, and the stored copy.
 
     /**
@@ -722,7 +974,7 @@ class EditRulesCheckTest {
      */
     @Test
     void theScreenAndTheServerReadTheSameSlotTable() {
-        EditGates gates = gatesWithSlots(List.of(60, 80, 100), List.of(60, 90, 100));
+        EditGates gates = gates(GATES.cloneThreshold(), List.of(60, 80, 100), List.of(60, 90, 100));
         DinoData twoDonors = mix(40, donor(EntityTypes.TURTLE, 30), donor(EntityTypes.WOLF, 30));
         DinoData twoSpecials = mix(100).withLookChoices(specials("glow", "venom"));
 
@@ -747,10 +999,7 @@ class EditRulesCheckTest {
                                         donor(EntityTypes.TURTLE, 20),
                                         donor(EntityTypes.WOLF, 20),
                                         donor(EntityTypes.PIG, 20)),
-                                IMMUNITY,
-                                -30,
-                                SPEED,
-                                30)
+                                Map.of(IMMUNITY, -30.0, SPEED, 30.0))
                         .withLayerColours(Map.of(BASE, LayerColour.of(TURTLE_RGB)));
 
         assertEquals(EditVerdict.OK, check(full, threeClones(drive(100)), ONE_SET));
@@ -815,10 +1064,16 @@ class EditRulesCheckTest {
         return wish;
     }
 
-    /** The wish with gene edits: gene, value, gene, value and so on. */
-    private static DinoData withEdits(DinoData wish, Object... edits) {
-        for (int i = 0; i < edits.length; i += 2) {
-            wish.setGeneValue((Genes.Gene) edits[i], ((Number) edits[i + 1]).doubleValue());
+    /** The wish with one gene edit. */
+    private static DinoData withEdit(DinoData wish, Genes.Gene gene, double value) {
+        wish.setGeneValue(gene, value);
+        return wish;
+    }
+
+    /** The wish with the gene edits, gene to value. */
+    private static DinoData withEdits(DinoData wish, Map<Genes.Gene, Double> edits) {
+        for (Map.Entry<Genes.Gene, Double> edit : edits.entrySet()) {
+            wish.setGeneValue(edit.getKey(), edit.getValue());
         }
         return wish;
     }
@@ -833,7 +1088,8 @@ class EditRulesCheckTest {
 
     /**
      * A drive with an id, {@code basePercent} of the base species and all of the turtle, wolf, pig
-     * and rabbit: immunity, speed, strength and jump are isolated; health (the sheep) is not.
+     * and rabbit: immunity, speed, strength, defense and jump are isolated; health (the sheep) is
+     * not.
      */
     private static DriveData drive(double basePercent) {
         return DriveData.EMPTY
@@ -867,8 +1123,12 @@ class EditRulesCheckTest {
         return new LookChoices(phenotype, Optional.empty(), Optional.empty(), List.of());
     }
 
-    private static LookChoices horns(Optional<String> set, Optional<String> colour) {
-        return new LookChoices(Phenotype.NONE, set, colour, List.of());
+    private static LookChoices hornSet(String set) {
+        return new LookChoices(Phenotype.NONE, Optional.of(set), Optional.empty(), List.of());
+    }
+
+    private static LookChoices hornColour(String colour) {
+        return new LookChoices(Phenotype.NONE, Optional.empty(), Optional.of(colour), List.of());
     }
 
     private static LookChoices specials(String... genes) {
@@ -886,17 +1146,24 @@ class EditRulesCheckTest {
 
     /** A 100 % wish for a male (sure) with the Phenotype {@code picks}. */
     private static DinoData male(Phenotype picks) {
-        return mix(100).withGenderChoice(GenderChoice.MALE, true).withLookChoices(look(picks));
+        return male(mix(100), picks);
+    }
+
+    /** A copy of {@code wish} for a male (sure) with the Phenotype {@code picks}. */
+    private static DinoData male(DinoData wish, Phenotype picks) {
+        return wish.withGenderChoice(GenderChoice.MALE, true).withLookChoices(look(picks));
     }
 
     private EditVerdict checkMaleOrder(List<VariantLayer> order) {
         return check(male(layerPicks(Map.of(), order)), bothHatched(), TWO_SETS);
     }
 
-    private static EditGates gatesWithSlots(List<Integer> donorSlots, List<Integer> specialSlots) {
+    /** The default editing values with this clone threshold and these slot lists. */
+    private static EditGates gates(
+            int cloneThreshold, List<Integer> donorSlots, List<Integer> specialSlots) {
         EditGates d = EditGates.DEFAULTS;
         return new EditGates(
-                d.cloneThreshold(),
+                cloneThreshold,
                 d.editThreshold(),
                 d.genderSureThreshold(),
                 d.genderRandomChance(),
