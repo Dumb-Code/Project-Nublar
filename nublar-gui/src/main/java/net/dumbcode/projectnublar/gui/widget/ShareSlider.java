@@ -24,9 +24,9 @@ import net.minecraft.util.Mth;
  *
  * <p>A click or a drag sets the value; the left and right keys step it by 1 %. The widget calls
  * {@code onChange} for each new value and {@code onRelease} when the player lets go, with the value
- * then. A key step is a change and a release at once. It plays no sound: the page plays the click
- * on release, as the vanilla slider does. Machine-neutral (D513): the screen passes the sprites and
- * the colours. Client thread only.
+ * then. A key step is a change and a release at once; a key at a limit sends nothing. It plays no
+ * sound: the page plays the click on release, as the vanilla slider does. Machine-neutral (D513):
+ * the screen passes the sprites and the colours. Client thread only.
  */
 public final class ShareSlider extends AbstractWidget {
     /** The height of the widget in GUI pixels: the handle's height. */
@@ -148,8 +148,11 @@ public final class ShareSlider extends AbstractWidget {
         if (!isActive() || !(event.isLeft() || event.isRight())) {
             return false;
         }
-        change(Mth.clamp(this.value + (event.isLeft() ? -1 : 1), 0, this.maximum));
-        this.onRelease.accept(this.value);
+        int stepped = Mth.clamp(this.value + (event.isLeft() ? -1 : 1), 0, this.maximum);
+        if (stepped != this.value) {
+            change(stepped);
+            this.onRelease.accept(stepped);
+        }
         return true;
     }
 

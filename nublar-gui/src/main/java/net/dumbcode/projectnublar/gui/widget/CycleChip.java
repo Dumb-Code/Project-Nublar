@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -87,6 +88,19 @@ public final class CycleChip extends AbstractButton {
     public void onPress(InputWithModifiers input) {
         setIndex((this.index + 1) % this.entries.size());
         this.onChange.accept(this.index);
+    }
+
+    /**
+     * Steps on Enter or Space, as vanilla's button does, without vanilla's call for the sound
+     * manager: the page plays the click in {@code onChange}.
+     */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!isActive() || !event.isSelection()) {
+            return false;
+        }
+        onPress(event);
+        return true;
     }
 
     /** Plays no sound: the page plays the click in {@code onChange}. */

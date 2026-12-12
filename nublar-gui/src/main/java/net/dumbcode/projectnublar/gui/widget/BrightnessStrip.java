@@ -24,8 +24,8 @@ import net.minecraft.util.Mth;
  *
  * <p>A click or a drag gives a brightness; the arrow keys step it by 1 %. The widget calls {@code
  * onChange} with each new brightness and {@code onRelease} when the player lets go; a key step is a
- * change and a release at once. It plays no sound: the page plays the click on release. Client
- * thread only.
+ * change and a release at once; a key at a limit sends nothing. It plays no sound: the page plays
+ * the click on release. Client thread only.
  */
 public final class BrightnessStrip extends AbstractWidget {
     private static final int MARKER_WIDTH = 10;
@@ -123,8 +123,11 @@ public final class BrightnessStrip extends AbstractWidget {
         if (!isActive() || !(up || event.isDown() || event.isLeft())) {
             return false;
         }
-        change(Mth.clamp(this.brightness + (up ? KEY_STEP : -KEY_STEP), 0.0, 1.0));
-        this.onRelease.run();
+        double stepped = Mth.clamp(this.brightness + (up ? KEY_STEP : -KEY_STEP), 0.0, 1.0);
+        if (stepped != this.brightness) {
+            change(stepped);
+            this.onRelease.run();
+        }
         return true;
     }
 

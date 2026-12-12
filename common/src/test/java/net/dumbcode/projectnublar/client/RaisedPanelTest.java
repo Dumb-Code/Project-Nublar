@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 class RaisedPanelTest {
     private static final ScreenRectangle BOX = new ScreenRectangle(232, 24, 109, 100);
     private static final double OPENED = 5.0;
+    private static final double RESTED = OPENED + 1;
 
     @AfterEach
     void fullMotion() {
@@ -67,19 +68,19 @@ class RaisedPanelTest {
     @Test
     void aPointIsInsideOnlyWhileThePanelIsOpen() {
         RaisedPanel panel = panel();
-        assertFalse(panel.contains(250, 50), "a closed panel holds no point");
+        assertFalse(panel.contains(250, 50, RESTED), "a closed panel holds no point");
 
         panel.open(Component.literal("Pick a donor"), 0xFF5FD3F3, OPENED);
 
-        assertTrue(panel.contains(232, 24));
-        assertTrue(panel.contains(340, 123));
-        assertFalse(panel.contains(341, 50));
-        assertFalse(panel.contains(231, 50));
-        assertFalse(panel.contains(250, 124));
+        assertTrue(panel.contains(232, 24, RESTED));
+        assertTrue(panel.contains(340, 123, RESTED));
+        assertFalse(panel.contains(341, 50, RESTED));
+        assertFalse(panel.contains(231, 50, RESTED));
+        assertFalse(panel.contains(250, 124, RESTED));
 
         panel.close();
         assertFalse(panel.isOpen());
-        assertFalse(panel.contains(250, 50));
+        assertFalse(panel.contains(250, 50, RESTED));
     }
 
     @Test
@@ -87,8 +88,21 @@ class RaisedPanelTest {
         RaisedPanel panel = panel();
         panel.open(Component.literal("Pick a donor"), 0xFF5FD3F3, OPENED);
 
-        assertTrue(panel.isOnCloseMark(232 + 100, 24 + 6));
-        assertFalse(panel.isOnCloseMark(232 + 50, 24 + 6));
-        assertFalse(panel.isOnCloseMark(232 + 100, 24 + 30));
+        assertTrue(panel.isOnCloseMark(232 + 100, 24 + 6, RESTED));
+        assertFalse(panel.isOnCloseMark(232 + 50, 24 + 6, RESTED));
+        assertFalse(panel.isOnCloseMark(232 + 100, 24 + 30, RESTED));
+    }
+
+    @Test
+    void theHitTestsFollowThePanelWhileItSlides() {
+        RaisedPanel panel = panel();
+        panel.open(Component.literal("Pick a donor"), 0xFF5FD3F3, OPENED);
+        int slide = RaisedPanel.SLIDE_PIXELS;
+
+        assertTrue(panel.contains(341 + slide - 1, 50, OPENED), "the drawn right edge");
+        assertFalse(panel.contains(232 + slide - 1, 50, OPENED), "left of the drawn panel");
+        assertTrue(panel.isOnCloseMark(341 - 4 + slide, 24 + 6, OPENED), "the drawn close mark");
+        assertFalse(panel.isOnCloseMark(341 - 13, 24 + 6, OPENED), "where it will rest");
+        assertTrue(panel.isOnCloseMark(341 - 13, 24 + 6, RESTED));
     }
 }

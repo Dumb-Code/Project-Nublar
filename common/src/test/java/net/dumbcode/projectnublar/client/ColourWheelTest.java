@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.gui.widget.BrightnessStrip;
 import net.dumbcode.projectnublar.gui.widget.ColourWheel;
+import net.minecraft.client.gui.narration.ScreenNarrationCollector;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
@@ -26,6 +28,8 @@ class ColourWheelTest {
     private static final double CENTRE_X = X + SIZE / 2.0;
     private static final double CENTRE_Y = Y + SIZE / 2.0;
     private static final double CLOSE = 1.0e-9;
+    private static final int GLFW_KEY_UP = 265;
+    private static final int GLFW_KEY_DOWN = 264;
 
     private final List<double[]> picks = new ArrayList<>();
 
@@ -33,7 +37,11 @@ class ColourWheelTest {
         ColourWheel wheel =
                 new ColourWheel(
                         new ColourWheel.Look(id("wheel"), id("shade"), id("blip"), id("blip_on")),
-                        Component.literal("Colour"),
+                        new ColourWheel.Texts(
+                                Component.literal("Colour"),
+                                Component.literal("Hue"),
+                                Component.literal("Saturation"),
+                                Component.literal("Click or drag on the wheel")),
                         (hue, saturation) -> picks.add(new double[] {hue, saturation}),
                         () -> {});
         wheel.setRectangle(SIZE, SIZE, X, Y);
@@ -149,5 +157,68 @@ class ColourWheelTest {
         strip.onClick(mouse(98, Y + SIZE / 2.0), false);
         assertEquals(List.of(0.5), values);
         assertEquals(Y + SIZE / 2.0, strip.markerCentreY(), CLOSE);
+    }
+
+    @Test
+    void theNarrationReadsTheHueTheSaturationAndHowToUseTheWheel() {
+        ColourWheel wheel = wheel();
+        wheel.setColour(0.25, 0.5);
+        String first = narration(wheel);
+
+        wheel.onClick(mouse(CENTRE_X - SIZE / 4.0, CENTRE_Y), false);
+        String second = narration(wheel);
+
+        assertTrue(first.contains("Hue") && first.contains("25"), first);
+        assertTrue(first.contains("Saturation") && first.contains("50"), first);
+        assertTrue(first.contains("Click or drag on the wheel"), first);
+        assertTrue(second.contains("Hue") && second.contains("50"), second);
+        assertFalse(second.contains("25"), second);
+    }
+
+    private static String narration(ColourWheel wheel) {
+        ScreenNarrationCollector collector = new ScreenNarrationCollector();
+        collector.update(wheel::updateNarration);
+        return collector.collectNarrationText(false);
+    }
+
+    @Test
+    void theBrightnessStripFollowsADragAndSendsOneRelease() {
+        List<Double> values = new ArrayList<>();
+        List<String> releases = new ArrayList<>();
+        BrightnessStrip strip = strip(values, releases);
+
+        strip.onClick(mouse(98, Y), false);
+        strip.mouseDragged(mouse(98, Y + SIZE * 0.25), 0, 0);
+        strip.mouseDragged(mouse(98, Y + SIZE * 2.0), 0, 0);
+        strip.onRelease(mouse(98, Y + SIZE * 2.0));
+
+        assertEquals(List.of(0.75, 0.0), values, "the top gives no change: it starts at 1");
+        assertEquals(List.of("release"), releases);
+        assertEquals(0, strip.brightness(), CLOSE);
+    }
+
+    @Test
+    void anArrowKeyAtALimitOfTheStripSendsNothing() {
+        List<Double> values = new ArrayList<>();
+        List<String> releases = new ArrayList<>();
+        BrightnessStrip strip = strip(values, releases);
+        strip.keyPressed(new KeyEvent(GLFW_KEY_UP, 0, 0));
+
+        strip.setBrightness(0);
+        strip.keyPressed(new KeyEvent(GLFW_KEY_DOWN, 0, 0));
+
+        assertEquals(List.of(), values);
+        assertEquals(List.of(), releases);
+    }
+
+    private static BrightnessStrip strip(List<Double> values, List<String> releases) {
+        BrightnessStrip strip =
+                new BrightnessStrip(
+                        new BrightnessStrip.Look(id("strip"), id("marker"), id("marker_on")),
+                        Component.literal("Brightness"),
+                        values::add,
+                        () -> releases.add("release"));
+        strip.setRectangle(3, SIZE, 97, Y);
+        return strip;
     }
 }

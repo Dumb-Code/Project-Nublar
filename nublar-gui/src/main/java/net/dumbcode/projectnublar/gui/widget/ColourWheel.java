@@ -24,36 +24,43 @@ import net.minecraft.util.Mth;
  * past the edge stays on the edge. The hit test uses the widget's place at the time of the input,
  * so it follows the wheel when the page moves it. The widget calls {@code onChange} with each new
  * colour and {@code onRelease} when the player lets go. It plays no sound: the page plays the click
- * on release. The brightness comes from a {@link BrightnessStrip} through the page. Client thread
- * only.
+ * on release. The brightness comes from a {@link BrightnessStrip} through the page. The narration
+ * reads the name, the hue and the saturation as percents, and the page's usage text; the page gives
+ * these texts (D513). Client thread only.
  */
 public final class ColourWheel extends AbstractWidget {
     private static final int BLIP_SIZE = 7;
     private static final int BLIP_HALF = BLIP_SIZE / 2;
+    private static final int FULL_PERCENT = 100;
 
     private final Look look;
+    private final Texts texts;
     private final Listener onChange;
     private final Runnable onRelease;
     private double hue;
     private double saturation;
     private double brightness = 1;
     private boolean dragging;
+    private Component hueText = Component.empty();
+    private Component saturationText = Component.empty();
 
     /**
      * Makes a wheel on red at no saturation and full brightness, with no place. Place it with
      * {@link #setRectangle}, as a square.
      *
      * @param look the sprites
-     * @param name what the wheel colours, such as the selected layer; the narration reads it
+     * @param texts the name, the value names and the usage that the narration reads
      * @param onChange called with each new hue and saturation while the player changes them
      * @param onRelease called when the player lets go
      * @throws NullPointerException if an argument is null
      */
-    public ColourWheel(Look look, Component name, Listener onChange, Runnable onRelease) {
-        super(0, 0, 0, 0, Objects.requireNonNull(name, "name"));
+    public ColourWheel(Look look, Texts texts, Listener onChange, Runnable onRelease) {
+        super(0, 0, 0, 0, Objects.requireNonNull(texts, "texts").name());
         this.look = Objects.requireNonNull(look, "look");
+        this.texts = texts;
         this.onChange = Objects.requireNonNull(onChange, "onChange");
         this.onRelease = Objects.requireNonNull(onRelease, "onRelease");
+        updateValueTexts();
     }
 
     /** Returns the hue, from 0 (red) up to 1. */
@@ -75,6 +82,7 @@ public final class ColourWheel extends AbstractWidget {
     public void setColour(double hue, double saturation) {
         this.hue = Mth.positiveModulo(hue, 1.0);
         this.saturation = Mth.clamp(saturation, 0.0, 1.0);
+        updateValueTexts();
     }
 
     /**
@@ -172,6 +180,7 @@ public final class ColourWheel extends AbstractWidget {
         if (newHue != this.hue || newSaturation != this.saturation) {
             this.hue = newHue;
             this.saturation = newSaturation;
+            updateValueTexts();
             this.onChange.onChange(newHue, newSaturation);
         }
     }
@@ -209,9 +218,46 @@ public final class ColourWheel extends AbstractWidget {
                 BLIP_SIZE);
     }
 
+    /** Builds the narration's value texts; called only when the colour changes. */
+    private void updateValueTexts() {
+        int huePercent = Math.floorMod((int) Math.round(this.hue * FULL_PERCENT), FULL_PERCENT);
+        int saturationPercent = (int) Math.round(this.saturation * FULL_PERCENT);
+        this.hueText =
+                Component.translatable("options.percent_value", this.texts.hue(), huePercent);
+        this.saturationText =
+                Component.translatable(
+                        "options.percent_value", this.texts.saturation(), saturationPercent);
+    }
+
+    /** Reads the name, the hue and the saturation, and how to use the wheel while it is active. */
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
-        output.add(NarratedElementType.TITLE, getMessage());
+        output.add(NarratedElementType.TITLE, getMessage(), this.hueText, this.saturationText);
+        if (this.active) {
+            output.add(NarratedElementType.USAGE, this.texts.usage());
+        }
+    }
+
+    /**
+     * The texts of a colour wheel, which the page gives from its lang keys.
+     *
+     * @param name what the wheel colours, such as the selected layer
+     * @param hue the name of the hue; the narration reads it with the hue as a percent of a turn
+     * @param saturation the name of the saturation; the narration reads it with its percent
+     * @param usage how to use the wheel, such as "Click or drag on the wheel to pick a colour"
+     */
+    public record Texts(Component name, Component hue, Component saturation, Component usage) {
+        /**
+         * Checks the texts.
+         *
+         * @throws NullPointerException if a text is null
+         */
+        public Texts {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(hue, "hue");
+            Objects.requireNonNull(saturation, "saturation");
+            Objects.requireNonNull(usage, "usage");
+        }
     }
 
     /** What the wheel calls with a new colour. */

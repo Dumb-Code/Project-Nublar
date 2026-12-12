@@ -20,10 +20,11 @@ import net.minecraft.resources.Identifier;
  * emphasized decelerate curve; with reduced motion it does not slide. It closes at once.
  *
  * <p>This object draws only. The page closes it on a click on the close mark ({@link
- * #isOnCloseMark}), on a click outside it ({@link #contains}) and on Esc, plays the click, draws
- * the panel's content after {@link #extract} at the same {@link #slideOffset}, and reads {@link
- * #title} into its narration while {@link #isOpen}. Machine-neutral (D513): the screen passes the
- * sprites and the colours. Client thread only.
+ * #isOnCloseMark}), on a click outside it ({@link #contains}) and on Esc; both hit tests take the
+ * frame time, so they follow the panel while it slides. The page plays the click, draws the panel's
+ * content after {@link #extract} at the same {@link #slideOffset}, and reads {@link #title} into
+ * its narration while {@link #isOpen}. Machine-neutral (D513): the screen passes the sprites and
+ * the colours. Client thread only.
  */
 public final class RaisedPanel {
     /** How far the panel slides in, in GUI pixels. */
@@ -129,34 +130,39 @@ public final class RaisedPanel {
     }
 
     /**
-     * Returns true when a point is on the open panel, where it rests. A closed panel holds no
-     * point.
+     * Returns true when a point is on the open panel where it is drawn at a time: during the slide
+     * that is right of where it rests. A closed panel holds no point.
      *
      * @param x the x in GUI pixels
      * @param y the y in GUI pixels
+     * @param nowSeconds the frame time in seconds
      */
-    public boolean contains(double x, double y) {
-        return this.open
-                && x >= this.box.left()
-                && x < this.box.right()
+    public boolean contains(double x, double y, double nowSeconds) {
+        if (!this.open) {
+            return false;
+        }
+        int left = this.box.left() + slideOffset(nowSeconds);
+        return x >= left
+                && x < left + this.box.width()
                 && y >= this.box.top()
                 && y < this.box.bottom();
     }
 
     /**
-     * Returns true when a point is on the click box of the open panel's close mark.
+     * Returns true when a point is on the click box of the open panel's close mark where it is
+     * drawn at a time.
      *
      * @param x the x in GUI pixels
      * @param y the y in GUI pixels
+     * @param nowSeconds the frame time in seconds
      */
-    public boolean isOnCloseMark(double x, double y) {
-        int left = this.box.right() - CLOSE_RIGHT - CLOSE_HIT_ROOM;
+    public boolean isOnCloseMark(double x, double y, double nowSeconds) {
+        if (!this.open) {
+            return false;
+        }
+        int left = this.box.right() + slideOffset(nowSeconds) - CLOSE_RIGHT - CLOSE_HIT_ROOM;
         int top = this.box.top() + CLOSE_TOP - CLOSE_HIT_ROOM;
-        return this.open
-                && x >= left
-                && x < left + CLOSE_HIT_SIZE
-                && y >= top
-                && y < top + CLOSE_HIT_SIZE;
+        return x >= left && x < left + CLOSE_HIT_SIZE && y >= top && y < top + CLOSE_HIT_SIZE;
     }
 
     /**

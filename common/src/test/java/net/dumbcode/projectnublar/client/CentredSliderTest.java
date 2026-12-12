@@ -116,6 +116,44 @@ class CentredSliderTest {
     }
 
     @Test
+    void anArrowKeyAtALimitSendsNothing() {
+        CentredSlider slider = slider(22);
+        slider.setValue(22);
+        slider.keyPressed(new KeyEvent(GLFW_KEY_RIGHT, 0, 0));
+
+        slider.setValue(-22);
+        slider.keyPressed(new KeyEvent(GLFW_KEY_LEFT, 0, 0));
+
+        assertEquals(-22, slider.value());
+        assertEquals(List.of(), changes);
+        assertEquals(List.of(), releases);
+    }
+
+    @Test
+    void anOddWidthReachesTheWholeRangeAtBothEnds() {
+        CentredSlider slider = slider(100);
+        slider.setRectangle(WIDTH + 1, CentredSlider.HEIGHT, X, 70);
+
+        assertEquals(-100, slider.valueAt(X));
+        assertEquals(0, slider.valueAt(X + WIDTH / 2));
+        assertEquals(100, slider.valueAt(X + WIDTH));
+        assertEquals(-50, slider.valueAt(X + WIDTH / 4));
+        assertEquals(50, slider.valueAt(X + 3 * WIDTH / 4));
+    }
+
+    @Test
+    void theRangeTextsAreSignedAndALockedSliderShowsNone() {
+        CentredSlider slider = slider(22);
+
+        assertEquals("-22%", slider.lowRangeText().getString());
+        assertEquals("+22%", slider.highRangeText().getString());
+
+        slider.setRange(0);
+        assertEquals("", slider.lowRangeText().getString());
+        assertEquals("", slider.highRangeText().getString());
+    }
+
+    @Test
     void theHandleGetsThinnerWhileItIsDraggedAndBackAfter() {
         CentredSlider slider = slider(22);
         slider.step(1);

@@ -23,12 +23,12 @@ import net.minecraft.util.Mth;
  * the centre. The fill grows from the centre to the handle: in the two gain colours to the right,
  * in the loss colour to the left. The white handle gets thinner while the player drags it, on a
  * spring (500, 0.8); with reduced motion it changes at once. A range of 0 is a locked slider: it
- * takes no input and keeps 0.
+ * takes no input, keeps 0 and shows no range texts.
  *
  * <p>A click or a drag sets the value; the left and right keys step it by 1 %. The widget calls
  * {@code onChange} for each new value and {@code onRelease} when the player lets go, with the value
- * then. A key step is a change and a release at once. It plays no sound: the page plays the click
- * on release.
+ * then. A key step is a change and a release at once; a key at a limit sends nothing. It plays no
+ * sound: the page plays the click on release.
  *
  * <p>The page draws it with {@link #extract}, which takes the screen's font, after {@link #step}
  * once per frame. Machine-neutral (D513): the screen passes the sprites and the colours. Client
@@ -57,8 +57,8 @@ public final class CentredSlider extends AbstractWidget {
     private int range;
     private int value;
     private boolean dragging;
-    private Component lowText = Component.literal("0%");
-    private Component highText = Component.literal("0%");
+    private Component lowText = Component.empty();
+    private Component highText = Component.empty();
 
     /**
      * Makes a locked slider at 0 with no place. Place it with {@link #setRectangle} and give it a
@@ -106,9 +106,22 @@ public final class CentredSlider extends AbstractWidget {
             throw new IllegalArgumentException("slider range below 0: " + percent);
         }
         this.range = percent;
-        this.lowText = Component.literal("-" + percent + "%");
-        this.highText = Component.literal("+" + percent + "%");
+        this.lowText = percent == 0 ? Component.empty() : Component.literal("-" + percent + "%");
+        this.highText = percent == 0 ? Component.empty() : Component.literal("+" + percent + "%");
         setValue(this.value);
+    }
+
+    /**
+     * Returns the text at the left end, such as "-22%"; empty for a locked slider. Number texts are
+     * literal, as {@code PercentBar}'s are.
+     */
+    public Component lowRangeText() {
+        return this.lowText;
+    }
+
+    /** Returns the text at the right end, such as "+22%"; empty for a locked slider. */
+    public Component highRangeText() {
+        return this.highText;
     }
 
     /**
@@ -128,7 +141,7 @@ public final class CentredSlider extends AbstractWidget {
      * @param mouseX the mouse x in GUI pixels
      */
     public int valueAt(double mouseX) {
-        double half = getWidth() / 2.0;
+        int half = halfWidth();
         if (half <= 0) {
             return 0;
         }
@@ -136,8 +149,17 @@ public final class CentredSlider extends AbstractWidget {
         return Mth.clamp(percent, -this.range, this.range);
     }
 
+    /**
+     * The whole pixels from the centre to each end of the range. The ends lie at the same distance
+     * on both sides, at the track's ends for an odd width (the mock-up's 100 px track has its
+     * centre mark at 50 and its range ends at 0 and 100).
+     */
+    private int halfWidth() {
+        return getWidth() / 2;
+    }
+
     private int centreX() {
-        return getX() + getWidth() / 2;
+        return getX() + halfWidth();
     }
 
     @Override
@@ -171,8 +193,11 @@ public final class CentredSlider extends AbstractWidget {
         if (isLocked() || !isActive() || !(event.isLeft() || event.isRight())) {
             return false;
         }
-        change(Mth.clamp(this.value + (event.isLeft() ? -1 : 1), -this.range, this.range));
-        this.onRelease.accept(this.value);
+        int stepped = Mth.clamp(this.value + (event.isLeft() ? -1 : 1), -this.range, this.range);
+        if (stepped != this.value) {
+            change(stepped);
+            this.onRelease.accept(stepped);
+        }
         return true;
     }
 
@@ -260,7 +285,7 @@ public final class CentredSlider extends AbstractWidget {
         if (this.range == 0) {
             return 0;
         }
-        return (int) Math.round((double) this.value / this.range * (getWidth() / 2.0));
+        return (int) Math.round((double) this.value / this.range * halfWidth());
     }
 
     /** The fill from beside the centre mark up to the handle's edge, as the mock-up draws it. */

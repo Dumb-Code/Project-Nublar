@@ -108,6 +108,20 @@ class ShareSliderTest {
     }
 
     @Test
+    void anArrowKeyAtALimitSendsNothing() {
+        ShareSlider slider = slider();
+        slider.keyPressed(new KeyEvent(GLFW_KEY_LEFT, 0, 0));
+
+        slider.setMaximum(40);
+        slider.setValue(40);
+        slider.keyPressed(new KeyEvent(GLFW_KEY_RIGHT, 0, 0));
+
+        assertEquals(40, slider.value());
+        assertEquals(List.of(), changes);
+        assertEquals(List.of(), releases);
+    }
+
+    @Test
     void theSetValueOfThePageCallsNothing() {
         ShareSlider slider = slider();
         slider.setValue(40);

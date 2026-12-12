@@ -95,6 +95,30 @@ class MixBarTest {
     }
 
     @Test
+    void aTinyShareKeepsOnePixelAndTheWidthsStillAddUp() {
+        MixBar bar = bar(50, 1, 49);
+        bar.step(FRAME_SECONDS);
+
+        assertEquals(1, bar.partWidth(1));
+        assertEquals(WIDTH, sum(bar), "no part overlaps the next");
+    }
+
+    @Test
+    void aRemovedShareLeavesNoHoleWhileTheOthersMove() {
+        MixBar bar = bar(60, 30, 10);
+        bar.step(FRAME_SECONDS);
+
+        bar.set(parts(60, 0, 40));
+        for (int frame = 0; frame < 15; frame++) {
+            bar.step(FRAME_SECONDS);
+
+            assertEquals(0, bar.partWidth(1), "frame " + frame);
+            assertEquals(WIDTH, sum(bar), "frame " + frame);
+        }
+        assertEquals(Math.round(WIDTH * 0.6), bar.partWidth(0));
+    }
+
+    @Test
     void withReducedMotionANewShareShowsAtOnce() {
         MotionSettings.setSource(
                 new MotionSettings.Fixed(true, MotionSettings.DEFAULTS.contrast()));
