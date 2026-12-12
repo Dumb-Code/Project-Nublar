@@ -547,6 +547,11 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(self.handback())
         for task in hook.GATE_TASKS + ("--offline", "--daemon", "-Dorg.gradle.daemon.idletimeout=600000"):
             self.assertIn(task, self.gradle_calls()[0])
+        self.assertIn(f"-Dorg.gradle.daemon.registry.base={hook.daemon_registry(self.repo)}", self.gradle_calls()[0])
+
+    def test_each_worktree_has_its_own_daemon_registry(self):
+        self.assertNotEqual(hook.daemon_registry(Path("C:/w/one")), hook.daemon_registry(Path("C:/w/two")))
+        self.assertEqual(hook.daemon_registry(Path("C:/w/one")), hook.daemon_registry(Path("C:/w/one")))
 
     def test_gate_checks_format_and_style_of_every_module(self):
         for module in ("common", "nublar-gui", "fabric", "neoforge"):
