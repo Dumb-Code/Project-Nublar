@@ -52,6 +52,16 @@ class EditSpriteFilesTest {
 
     private static final int STATIC_FRAMES = 4;
 
+    /**
+     * The open gene bar (the lead's pick C, D354): 18 x 3 px with a notch in the middle of each
+     * end, inside 2 px of glow room.
+     */
+    private static final int OPEN_BAR_WIDTH = 18;
+
+    private static final int OPEN_BAR_HEIGHT = 3;
+
+    private static final int OPEN_BAR_ROOM = 2;
+
     /** The hue disc holds every full hue, magenta too, so the stand-in check skips it. */
     private static final String COLOUR_WHEEL = "colour_wheel";
 
@@ -321,6 +331,23 @@ class EditSpriteFilesTest {
         assertEquals(List.of(), problems);
         int centre = wheel.getWidth() / 2;
         assertEquals(0xFFFFFFFF, wheel.getRGB(centre, centre) | 0x0F0F0F, "centre near white");
+    }
+
+    @Test
+    void openGeneBarIsTheFullBarWithANotchInEachEnd() throws IOException {
+        List<String> problems = new ArrayList<>();
+        BufferedImage bar = readImage(SPRITE_FOLDER + "gene_bar_open.png", problems);
+        assertEquals(List.of(), problems);
+        for (int y = 0; y < OPEN_BAR_HEIGHT; y++) {
+            for (int x = 0; x < OPEN_BAR_WIDTH; x++) {
+                boolean notch = y == 1 && (x == 0 || x == OPEN_BAR_WIDTH - 1);
+                int alpha = bar.getRGB(OPEN_BAR_ROOM + x, OPEN_BAR_ROOM + y) >>> 24;
+                if (alpha != (notch ? 0 : 255)) {
+                    problems.add("(" + x + ", " + y + ") alpha " + alpha);
+                }
+            }
+        }
+        assertEquals(List.of(), problems);
     }
 
     private static List<String> allSprites() {

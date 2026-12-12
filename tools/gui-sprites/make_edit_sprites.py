@@ -29,7 +29,6 @@ Copied, not drawn (D811, judged on m1/fossil-to-egg 3ad66f4e): colour_wheel_blip
 brightness_marker(_highlighted). The script reads them from git (COPIED).
 
 Guesses (no approved look gives the value), each named in the Task 13 report:
-  - gene_bar_open's shape mark (D354): a 3 x 3 plus dot, a 1 px gap, then the bar;
   - censor_static: 16 px frames, about 30 % of pixels lit in white, P.dim and P.bd;
   - tick_box_off: the D811 script's outline (chs) in white, so the screen tints it P.dim or P.bd.
 
@@ -188,13 +187,13 @@ def gene_bar_selected():
 def gene_bar_open():
     """glow(P.iso,3); gf(x,y,18,3,1.5,'_iso'): the purple bar on its soft glow, 2 px of room.
 
-    The shape mark (D354, a guess): a 3 x 3 plus dot at the left end and a 1 px gap before the bar,
-    so the open bar differs from a locked bar in grey too.
+    The shape cue (D354, the lead's pick C of gene-bar-open-options.png, 2026-12-11): the full
+    18 px bar with a 1 px notch cut in the middle of each end, so the open bar differs from a
+    locked bar in grey too. The notch pixels stay clear of the glow.
     """
     pad = 2
     bar = iso_gradient(18, 3)
-    shape = {(x, y) for x in range(4, 18) for y in range(3)}
-    shape |= {(1, 0), (0, 1), (1, 1), (2, 1), (1, 2)}
+    shape = {(x, y) for x in range(18) for y in range(3)} - {(0, 1), (17, 1)}
     mask = Image.new("L", (22, 7), 0)
     for x, y in shape:
         mask.putpixel((x + pad, y + pad), 255)
@@ -202,9 +201,10 @@ def gene_bar_open():
     image = Image.new("RGBA", (22, 7), CLEAR)
     for y in range(7):
         for x in range(22):
+            inside_bar_box = pad <= y < pad + 3 and pad <= x < pad + 18
             if (x - pad, y - pad) in shape:
                 image.putpixel((x, y), bar.getpixel((x - pad, y - pad)))
-            elif not (x == pad + 3 and pad <= y < pad + 3):
+            elif not inside_bar_box:
                 image.putpixel((x, y), ISO[:3] + (glow.getpixel((x, y)),))
     return image
 
