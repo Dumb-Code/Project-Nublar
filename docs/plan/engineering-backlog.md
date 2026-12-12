@@ -1016,7 +1016,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 
 - **DNA draw.** A syringe on a vanilla animal gives a filled syringe with 0 to 100 % DNA.
 - **Embryo draw.** A syringe on a chicken or a turtle in love mode gives an Embryo Syringe. Its tooltip names the donor. A parrot gives DNA only, because a vanilla parrot has no love mode.
-- **Not a donor.** Some animals give no usable DNA, and the tooltip says so.
+- **Not a donor** (D560). A syringe used on a mob that gives no usable DNA, for example an Allay, does nothing: it stays empty, the mob takes no damage, and no message shows.
 - **Video parity:** 3:49-4:27 (draw and Sequencer input), 11:22 (embryo syringe).
 
 #### Not in Beta
