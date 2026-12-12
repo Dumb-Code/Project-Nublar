@@ -773,6 +773,12 @@ def gradle_command(top):
     return [str(top / "gradlew")]
 
 
+def daemon_registry(top):
+    """A daemon registry folder of the gate's own for this worktree."""
+    key = hashlib.sha1(str(Path(top).resolve()).lower().encode("utf-8")).hexdigest()[:12]
+    return (Path.home() / ".gradle" / "agent-gate-daemons" / key).as_posix()
+
+
 def kill_tree(process):
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
@@ -785,8 +791,11 @@ def run_gradle(top, limit, tasks=GATE_TASKS):
     # A daemon makes repeat gates fast, but the project sets org.gradle.daemon=false and the client
     # GameTest launcher relies on --no-daemon so it never shares a daemon on the visible desktop;
     # so a daemon this gate starts stops itself after 10 idle minutes instead of Gradle's 3 hours.
+    # Each worktree gets its own daemon registry: an idle daemon started from another session's sandbox
+    # cannot write into this worktree ("fileHashes.lock (Access is denied)").
     args = gradle_command(top) + list(tasks) + [
-        "--offline", "--daemon", f"-Dorg.gradle.daemon.idletimeout={DAEMON_IDLE_MS}", "--continue", "--console=plain"]
+        "--offline", "--daemon", f"-Dorg.gradle.daemon.idletimeout={DAEMON_IDLE_MS}",
+        f"-Dorg.gradle.daemon.registry.base={daemon_registry(top)}", "--continue", "--console=plain"]
     extra = {"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}
     process = subprocess.Popen(args, cwd=str(top), env=gradle_environment(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **extra)
