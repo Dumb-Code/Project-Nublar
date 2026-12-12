@@ -1071,7 +1071,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 
 - A filled syringe from a cow enters the Sequencer, adds its DNA, and the empty syringe returns to the leftover slot, on both loaders.
 - Unit test: the yield range is 0 to 100 %.
-- A syringe on an allay gives no usable DNA, and the tooltip says so.
+- A syringe on a non-donor (an allay, a strider) does nothing: it stays empty, the mob takes no damage, and no message shows (D560).
 - A syringe on a minecart does nothing.
 - A syringe on a chicken or a turtle in love mode gives an embryo syringe. A chicken not in love mode gives DNA.
 - 10 draws on a 10 HP cow kill it.
