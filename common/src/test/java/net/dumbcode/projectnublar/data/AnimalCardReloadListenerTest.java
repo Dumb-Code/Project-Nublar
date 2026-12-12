@@ -253,7 +253,8 @@ class AnimalCardReloadListenerTest {
         assertEquals(Optional.empty(), cards.get(COW).colours());
         assertEquals(
                 new AnimalCard(
-                        Diet.CARNIVORE, Optional.of(new ColourSet(0xEDEDED, 0xB8B0A4, 0x7E6E5A))),
+                        Diet.CARNIVORE,
+                        Optional.of(new ColourSet(0xED_ED_ED, 0xB8_B0_A4, 0x7E_6E_5A))),
                 cards.get(WOLF));
         assertEquals(List.of(), log);
     }

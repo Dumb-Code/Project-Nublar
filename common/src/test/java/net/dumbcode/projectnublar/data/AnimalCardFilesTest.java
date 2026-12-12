@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.data;
 
 import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,16 +48,16 @@ class AnimalCardFilesTest {
      */
     private static final Map<String, List<Integer>> MOCK_UP_SETS =
             Map.ofEntries(
-                    entry("turtle", List.of(0x4E9E40, 0x8FA84A, 0xC9BC86)),
-                    entry("wolf", List.of(0xEDEDED, 0xB8B0A4, 0x7E6E5A)),
-                    entry("pig", List.of(0xFBC6CA, 0xF2A0A6, 0xD9707C)),
-                    entry("cow", List.of(0x5E3B24, 0x9A6A48, 0xEAE4DA)),
-                    entry("horse", List.of(0xE09A58, 0xB0703A, 0x5A3418)),
-                    entry("panda", List.of(0xF4F4F4, 0x9A9A9A, 0x2A2A2A)),
-                    entry("chicken", List.of(0xFFFFFF, 0xE8E2D6, 0xD84A3A)),
-                    entry("sheep", List.of(0xF2EFE8, 0xD9D3C7, 0xB5AA9A)),
-                    entry("frog", List.of(0x8FD45A, 0x5E9E3A, 0xD9C27A)),
-                    entry("parrot", List.of(0xE23B2E, 0x3B7BE2, 0xF2D23A)));
+                    entry("turtle", List.of(0x4E_9E_40, 0x8F_A8_4A, 0xC9_BC_86)),
+                    entry("wolf", List.of(0xED_ED_ED, 0xB8_B0_A4, 0x7E_6E_5A)),
+                    entry("pig", List.of(0xFB_C6_CA, 0xF2_A0_A6, 0xD9_70_7C)),
+                    entry("cow", List.of(0x5E_3B_24, 0x9A_6A_48, 0xEA_E4_DA)),
+                    entry("horse", List.of(0xE0_9A_58, 0xB0_70_3A, 0x5A_34_18)),
+                    entry("panda", List.of(0xF4_F4_F4, 0x9A_9A_9A, 0x2A_2A_2A)),
+                    entry("chicken", List.of(0xFF_FF_FF, 0xE8_E2_D6, 0xD8_4A_3A)),
+                    entry("sheep", List.of(0xF2_EF_E8, 0xD9_D3_C7, 0xB5_AA_9A)),
+                    entry("frog", List.of(0x8F_D4_5A, 0x5E_9E_3A, 0xD9_C2_7A)),
+                    entry("parrot", List.of(0xE2_3B_2E, 0x3B_7B_E2, 0xF2_D2_3A)));
 
     private static final Map<String, String> VANILLA_DIETS =
             Map.ofEntries(
@@ -161,7 +162,7 @@ class AnimalCardFilesTest {
     @Test
     void noDinosaurCardHasColours() throws IOException {
         for (String species : SPECIES_DIETS.keySet()) {
-            assertEquals(List.of(), colours("projectnublar", species + ".json"), species);
+            assertFalse(hasColours("projectnublar", species + ".json"), species);
         }
     }
 
@@ -169,8 +170,8 @@ class AnimalCardFilesTest {
      * Each vanilla card outside the mock-up takes its set by rule from the animal's gene-data
      * colours: the first colour; the second colour, or the first one 25 % darker when there is one
      * colour only; the first one 45 % darker. The first colour is the first base colour, else the
-     * first colour of the first coat in file order, as the Isolated view's swatch reads it. An
-     * animal with no gene-data colour, or no gene data, has no set.
+     * first colour of the first coat in file order, as the Isolated view's swatch reads it. The
+     * card of an animal with no gene-data colour, or no gene data, has no {@code colours} key.
      */
     @Test
     void everyOtherAnimalTakesItsSetFromItsGeneDataColours()
@@ -185,7 +186,12 @@ class AnimalCardFilesTest {
                 if (MOCK_UP_SETS.containsKey(animal)) {
                     continue;
                 }
-                assertEquals(ruleSet(firstCoat(file)), colours("minecraft", file), animal);
+                List<Integer> expected = ruleSet(firstCoat(file));
+                if (expected.isEmpty()) {
+                    assertFalse(hasColours("minecraft", file), animal);
+                } else {
+                    assertEquals(expected, colours("minecraft", file), animal);
+                }
                 checked++;
             }
         }
@@ -239,6 +245,11 @@ class AnimalCardFilesTest {
         return numbers(card("/data/" + namespace + "/animal_card/" + file).get("colours"));
     }
 
+    /** Whether the card holds the {@code colours} key at all, also as an empty list. */
+    private static boolean hasColours(String namespace, String file) throws IOException {
+        return card("/data/" + namespace + "/animal_card/" + file).has("colours");
+    }
+
     private static JsonObject card(String path) throws IOException {
         InputStream stream = AnimalCardFilesTest.class.getResourceAsStream(path);
         assertNotNull(stream, path);
@@ -257,6 +268,6 @@ class AnimalCardFilesTest {
         for (JsonElement number : list.getAsJsonArray()) {
             numbers.add(number.getAsInt());
         }
-        return numbers;
+        return List.copyOf(numbers);
     }
 }

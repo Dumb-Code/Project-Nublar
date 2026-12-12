@@ -225,7 +225,7 @@ public record AnimalCard(Diet diet, Optional<ColourSet> colours) {
      */
     public record ColourSet(int first, int second, int third) {
         /** The largest colour value: white. */
-        public static final int MAX_RGB = 0xFFFFFF;
+        public static final int MAX_RGB = 0xFF_FF_FF;
 
         /** The number of colours in a set. */
         private static final int SIZE = 3;

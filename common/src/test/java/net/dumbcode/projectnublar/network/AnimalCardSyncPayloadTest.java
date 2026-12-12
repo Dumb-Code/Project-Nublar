@@ -41,7 +41,7 @@ class AnimalCardSyncPayloadTest {
     private static final int COUNTER_DIGITS = 4;
 
     /** The turtle's set of the approved mock-up. */
-    private static final ColourSet TURTLE = new ColourSet(0x4E9E40, 0x8FA84A, 0xC9BC86);
+    private static final ColourSet TURTLE = new ColourSet(0x4E_9E_40, 0x8F_A8_4A, 0xC9_BC_86);
 
     @BeforeAll
     static void bootstrap() {

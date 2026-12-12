@@ -32,7 +32,7 @@ class AnimalCardTest {
     private static final Identifier COW = Identifier.fromNamespaceAndPath("minecraft", "cow");
 
     /** The turtle's set of the approved mock-up. */
-    private static final ColourSet TURTLE = new ColourSet(0x4E9E40, 0x8FA84A, 0xC9BC86);
+    private static final ColourSet TURTLE = new ColourSet(0x4E_9E_40, 0x8F_A8_4A, 0xC9_BC_86);
 
     @BeforeAll
     static void bootstrap() {
@@ -91,7 +91,7 @@ class AnimalCardTest {
 
     /**
      * Four colours fail the read, and so do two, a number that is no RGB colour and a word; a set
-     * cannot be made with a value outside 0 to {@code 0xFFFFFF}.
+     * cannot be made with a value outside 0 to {@code 0xFF_FF_FF}.
      */
     @Test
     void fourColoursAreRefused() {
@@ -103,19 +103,19 @@ class AnimalCardTest {
                     parse("{\"diet\": \"herbivore\", \"colours\": " + colours + "}").isError(),
                     colours);
         }
-        assertThrows(IllegalArgumentException.class, () -> new ColourSet(0x1000000, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> new ColourSet(0x1_00_00_00, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new ColourSet(0, -1, 0));
-        assertThrows(IllegalArgumentException.class, () -> new ColourSet(0, 0, 0x1000000));
+        assertThrows(IllegalArgumentException.class, () -> new ColourSet(0, 0, 0x1_00_00_00));
     }
 
     /** The lowest and the highest RGB colour, black and white, make a set. */
     @Test
     void blackAndWhiteMakeASet() {
-        ColourSet set = new ColourSet(0x000000, 0xFFFFFF, 0x7F7F7F);
+        ColourSet set = new ColourSet(0x00_00_00, 0xFF_FF_FF, 0x7F_7F_7F);
 
-        assertEquals(0x000000, set.first());
-        assertEquals(0xFFFFFF, set.second());
-        assertEquals(0x7F7F7F, set.third());
+        assertEquals(0x00_00_00, set.first());
+        assertEquals(0xFF_FF_FF, set.second());
+        assertEquals(0x7F_7F_7F, set.third());
         assertFalse(
                 parse("{\"diet\": \"omnivore\", \"colours\": [0, 16777215, 8355711]}").isError());
     }
