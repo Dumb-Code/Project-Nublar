@@ -189,6 +189,7 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
         Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
         BitSet body = RaptorRecolourScene.body();
+        RaptorRecolourScene.requireDrawn(body, unedited, empty);
         RaptorRecolourScene.Counts rolledCounts =
                 RaptorRecolourScene.compare(
                         body, unedited, rolled, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);

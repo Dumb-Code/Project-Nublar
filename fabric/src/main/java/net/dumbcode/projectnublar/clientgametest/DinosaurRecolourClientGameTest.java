@@ -112,6 +112,7 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
 
             RaptorRecolourScene.requireSilhouette(unedited, empty);
             BitSet body = RaptorRecolourScene.body();
+            RaptorRecolourScene.requireDrawn(body, unedited, empty);
             RaptorRecolourScene.Counts counts =
                     RaptorRecolourScene.compare(
                             body, unedited, rolled, ROLLED_HUE_DEGREES, HUE_TOLERANCE_DEGREES);

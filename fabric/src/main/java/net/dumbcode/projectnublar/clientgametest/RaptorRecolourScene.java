@@ -72,6 +72,12 @@ final class RaptorRecolourScene {
     /** The share of the outline that a run without a pack may draw otherwise: 1 %. */
     private static final double MAX_SILHOUETTE_MISMATCH = 0.01;
 
+    /**
+     * The share of the body where the unedited picture must differ from the one without the raptor.
+     * With and without a pack the runs so far differed on 8894 or 8895 of the 8895 body pixels.
+     */
+    private static final double MIN_DRAWN_SHARE = 0.9;
+
     private static final int HALF_CHANNEL = 127;
 
     /** The main view: five blocks from the raptor, its side to the camera. */
@@ -307,6 +313,39 @@ final class RaptorRecolourScene {
     }
 
     /**
+     * Checks that the unedited raptor is really drawn: on at least 90 % of the body pixels {@code
+     * unedited} differs from {@code empty}, the scene without the raptor. A raptor that is not
+     * drawn leaves the background inside the fixed body, which the colour checks could pass.
+     *
+     * @throws IllegalStateException if the raptor covers less of the body
+     */
+    static void requireDrawn(BitSet body, Path unedited, Path empty) {
+        int drawn = 0;
+        try (NativeImage before = read(unedited);
+                NativeImage scene = read(empty)) {
+            for (int i = body.nextSetBit(0); i >= 0; i = body.nextSetBit(i + 1)) {
+                int x = RAPTOR.x() + i % RAPTOR.width();
+                int y = RAPTOR.y() + i / RAPTOR.width();
+                if (differs(before.getPixel(x, y), scene.getPixel(x, y))) {
+                    drawn++;
+                }
+            }
+        }
+        if (drawn < body.cardinality() * MIN_DRAWN_SHARE) {
+            throw new IllegalStateException(
+                    "The raptor is not drawn: "
+                            + unedited.getFileName()
+                            + " differs from "
+                            + empty.getFileName()
+                            + " on only "
+                            + drawn
+                            + " of "
+                            + body.cardinality()
+                            + " body pixels");
+        }
+    }
+
+    /**
      * Counts the pixels of {@link #RAPTOR} outside the body that differ between {@code unedited}
      * and {@code empty}: under a shader pack, the raptor's cast shadow and its edge pixels.
      */
@@ -329,7 +368,9 @@ final class RaptorRecolourScene {
     }
 
     /**
-     * Compares a coloured picture with the unedited one, on the raptor's body pixels.
+     * Compares a coloured picture with the unedited one, on the raptor's lit body pixels: every
+     * count and the lightness skip the pixels too dark to measure, so dark pixels cannot pass a
+     * flat colour.
      *
      * @param body the body pixels, from {@link #body}
      * @param hueDegrees the hue that the changed pixels should carry
@@ -350,12 +391,12 @@ final class RaptorRecolourScene {
                 int y = RAPTOR.y() + i / RAPTOR.width();
                 int pixel = after.getPixel(x, y);
                 int old = before.getPixel(x, y);
-                lightBefore.add(old);
-                lightAfter.add(pixel);
                 if (brightest(old) < MIN_MEASURABLE_BRIGHTNESS) {
                     continue;
                 }
                 measurable++;
+                lightBefore.add(old);
+                lightAfter.add(pixel);
                 if (!differs(pixel, old)) {
                     continue;
                 }
@@ -525,7 +566,7 @@ final class RaptorRecolourScene {
      * @param changed the measurable pixels that the colour changed
      * @param withHue the changed pixels with enough chroma to read a hue
      * @param onHue the changed pixels with a hue within the tolerance
-     * @param lightnessBefore the mean lightness of the raptor's pixels in the unedited picture
+     * @param lightnessBefore the mean lightness of the measurable pixels in the unedited picture
      * @param lightnessAfter the same in the coloured picture
      * @param spreadBefore the standard deviation of that lightness in the unedited picture: the
      *     light and dark detail
