@@ -46,7 +46,6 @@ final class RaptorRecolourScene {
     static final Region RAPTOR = new Region(195, 130, 350, 160);
 
     private static final float FULL_TURN_DEGREES = 360F;
-    private static final float SIDE_ON_YAW = 90F;
     private static final int SETTLE_TICKS = 5;
 
     /** A pixel differs when one channel moved by at least this, of 255. */
@@ -65,7 +64,8 @@ final class RaptorRecolourScene {
 
     /**
      * The raptor's outline in {@link #RAPTOR}, drawn without a shader pack: white where {@code
-     * f15_raptor_unedited} differs from {@code f15_raptor_removed} by 16 levels or more.
+     * f15_raptor_unedited} differs from {@code f15_raptor_removed} by 16 levels or more. Both
+     * {@link Setup}s see the same outline.
      */
     private static final String SILHOUETTE = "templates/f15_raptor_silhouette.png";
 
@@ -74,16 +74,19 @@ final class RaptorRecolourScene {
 
     private static final int HALF_CHANNEL = 127;
 
-    /** The main view: five blocks north of the raptor, looking south at its side. */
-    private static final View MAIN = new View(0.5, -4.5, 12F);
+    /** The main view: five blocks from the raptor, its side to the camera. */
+    private static final View MAIN = new View(0, -5, 12F);
 
     /** The head: the eyes and teeth, which no colour changes. */
-    private static final View HEAD = new View(-0.6, -0.4, -4F);
+    private static final View HEAD = new View(-1.1, -0.9, -4F);
 
     /** The middle of the body: the flank above and the belly below. */
-    private static final View FLANK = new View(0.4, -0.6, 20F);
+    private static final View FLANK = new View(-0.1, -1.1, 20F);
 
-    /** The ground the player stands on, as the summon puts the raptor. */
+    /** Where the summon puts the raptor, and the ground the player stands on. */
+    private static final double RAPTOR_X = 0.5;
+
+    private static final double RAPTOR_Z = 0.5;
     private static final double STAND_Y = -60;
 
     private static final double ARRIVED = 0.01;
@@ -93,32 +96,39 @@ final class RaptorRecolourScene {
     }
 
     /**
-     * Freezes the world at noon, summons the raptor side-on in front of the player and waits until
-     * the client draws it.
+     * Freezes the world at noon, summons the raptor side-on in front of the player as {@code setup}
+     * places them and waits until the client draws it.
      *
      * @return the raptor's id
      */
     static UUID frozenRaptor(
-            ClientGameTestContext context, TestSingleplayerContext world, String screenshot) {
+            ClientGameTestContext context,
+            TestSingleplayerContext world,
+            Setup setup,
+            String screenshot) {
         world.getConnection().waitForChunksRender();
         world.getServer().runCommand("time set noon");
         world.getServer().runCommand("weather clear");
-        world.getServer().runCommand(MAIN.command());
+        world.getServer().runCommand(MAIN.command(setup));
         world.getConnection().waitForChunksDownload();
         // Frozen before the raptor exists, so its animation time stays at its first frame.
         world.getServer().runCommand("tick freeze");
         context.waitFor(client -> client.level.tickRateManager().isFrozen());
         world.getServer()
                 .runCommand(
-                        "summon projectnublar:velociraptor 0.5 -60 0.5 "
-                                + "{NoAI:1b,Rotation:["
-                                + SIDE_ON_YAW
-                                + "f,0f]}");
+                        String.format(
+                                Locale.ROOT,
+                                "summon projectnublar:velociraptor %s %s %s"
+                                        + " {NoAI:1b,Rotation:[%sf,0f]}",
+                                RAPTOR_X,
+                                STAND_Y,
+                                RAPTOR_Z,
+                                setup.raptorYaw));
         world.getConnection().waitForClientboundEntityUpdates(EntityInit.VELOCIRAPTOR.get());
         UUID raptor = world.getServer().computeOnServer(server -> onlyRaptor(server.overworld()));
         world.getConnection().waitForChunksRender();
         context.waitTicks(SETTLE_TICKS);
-        context.runOnClient(client -> requireSideOn(client, raptor));
+        context.runOnClient(client -> requireSideOn(client, raptor, setup.raptorYaw));
         ClientGameTestScreenshots.requireEntityInView(context, raptor, screenshot);
         return raptor;
     }
@@ -129,14 +139,17 @@ final class RaptorRecolourScene {
      * picture is taken from exactly where the first one was.
      */
     static void closeUps(
-            ClientGameTestContext context, TestSingleplayerContext world, String screenshot) {
+            ClientGameTestContext context,
+            TestSingleplayerContext world,
+            Setup setup,
+            String screenshot) {
         context.runOnClient(client -> hideHud(client, true));
-        lookFrom(context, world, HEAD);
+        lookFrom(context, world, setup, HEAD);
         ClientGameTestScreenshots.capture(context, screenshot + "_head");
-        lookFrom(context, world, FLANK);
+        lookFrom(context, world, setup, FLANK);
         ClientGameTestScreenshots.capture(context, screenshot + "_flank");
         context.runOnClient(client -> hideHud(client, false));
-        lookFrom(context, world, MAIN);
+        lookFrom(context, world, setup, MAIN);
     }
 
     private static void hideHud(Minecraft client, boolean hidden) {
@@ -146,10 +159,9 @@ final class RaptorRecolourScene {
     }
 
     private static void lookFrom(
-            ClientGameTestContext context, TestSingleplayerContext world, View view) {
-        world.getServer().runCommand(view.command());
-        context.waitFor(client ->
-                view.reached(client.player.getX(), client.player.getZ(), client.player.getXRot()));
+            ClientGameTestContext context, TestSingleplayerContext world, Setup setup, View view) {
+        world.getServer().runCommand(view.command(setup));
+        context.waitFor(client -> view.reached(setup, client.player));
         world.getConnection().waitForChunksRender();
         context.waitTicks(SETTLE_TICKS);
     }
@@ -180,7 +192,7 @@ final class RaptorRecolourScene {
         return raptors.getFirst().getUUID();
     }
 
-    private static void requireSideOn(Minecraft client, UUID id) {
+    private static void requireSideOn(Minecraft client, UUID id, float sideOnYaw) {
         if (!(client.level.getEntity(id) instanceof Dinosaur raptor)) {
             throw new IllegalStateException("The client has no velociraptor " + id);
         }
@@ -192,7 +204,7 @@ final class RaptorRecolourScene {
             raptor.yHeadRotO
         };
         for (float yaw : yaws) {
-            if (Mth.degreesDifferenceAbs(yaw, SIDE_ON_YAW) > 1F) {
+            if (Mth.degreesDifferenceAbs(yaw, sideOnYaw) > 1F) {
                 throw new IllegalStateException("The velociraptor is not side-on: yaw " + yaw);
             }
         }
@@ -419,22 +431,64 @@ final class RaptorRecolourScene {
     }
 
     /**
-     * Where the player stands, facing south (yaw 0) at the raptor's side, and how far down it
-     * looks.
-     *
-     * @param x the player's x
-     * @param z the player's z
-     * @param pitch degrees down
+     * Where the scene stands. In both the raptor is at 0.5 -60 0.5 and the camera five blocks away,
+     * level with it: the raptor's side faces the camera, its head to the right. {@link #SOUTH} is
+     * {@link #NORTH} turned half a turn about the raptor, so the camera sees the same outline.
      */
-    private record View(double x, double z, float pitch) {
-        String command() {
-            return String.format(Locale.ROOT, "tp @p %s %s %s 0 %s", x, STAND_Y, z, pitch);
+    enum Setup {
+        /** The camera north of the raptor, looking south; the raptor faces west. */
+        NORTH(90F, 0F),
+        /** The camera south of the raptor, looking north; the raptor faces east. */
+        SOUTH(270F, 180F);
+
+        private final float raptorYaw;
+        private final float cameraYaw;
+
+        Setup(float raptorYaw, float cameraYaw) {
+            this.raptorYaw = raptorYaw;
+            this.cameraYaw = cameraYaw;
         }
 
-        boolean reached(double playerX, double playerZ, float playerPitch) {
-            return Math.abs(playerX - x) < ARRIVED
-                    && Math.abs(playerZ - z) < ARRIVED
-                    && Math.abs(playerPitch - pitch) < ARRIVED;
+        /**
+         * Returns the world x of the point at ({@code dx}, {@code dz}) from the raptor in {@link
+         * #NORTH}, turned about the raptor by this setup's camera yaw.
+         */
+        double x(double dx, double dz) {
+            double turn = Math.toRadians(cameraYaw);
+            return RAPTOR_X + dx * Math.cos(turn) - dz * Math.sin(turn);
+        }
+
+        /** Returns the world z of the same point. */
+        double z(double dx, double dz) {
+            double turn = Math.toRadians(cameraYaw);
+            return RAPTOR_Z + dx * Math.sin(turn) + dz * Math.cos(turn);
+        }
+    }
+
+    /**
+     * Where the player stands, given as in {@link Setup#NORTH} and turned with the setup, and how
+     * far down it looks; it faces the raptor.
+     *
+     * @param dx the offset along x from the raptor in {@link Setup#NORTH}
+     * @param dz the offset along z from the raptor in {@link Setup#NORTH}
+     * @param pitch degrees down
+     */
+    private record View(double dx, double dz, float pitch) {
+        String command(Setup setup) {
+            return String.format(
+                    Locale.ROOT,
+                    "tp @p %.3f %s %.3f %s %s",
+                    setup.x(dx, dz),
+                    STAND_Y,
+                    setup.z(dx, dz),
+                    setup.cameraYaw,
+                    pitch);
+        }
+
+        boolean reached(Setup setup, Entity player) {
+            return Math.abs(player.getX() - setup.x(dx, dz)) < ARRIVED
+                    && Math.abs(player.getZ() - setup.z(dx, dz)) < ARRIVED
+                    && Math.abs(player.getXRot() - pitch) < ARRIVED;
         }
     }
 

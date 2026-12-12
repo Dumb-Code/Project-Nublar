@@ -13,18 +13,20 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * Clones show their rolled colours under Iris with a shader pack (F1.5 Task 8c, lead 2026-12-11:
  * "make sure that we don't fallback and that the clones show the right skin"), in the scene of
- * {@link RaptorRecolourScene}. It is not in {@code fabric.mod.json}: only the local switch {@code
- * NUBLAR_IRIS_DIR} registers it ({@code fabric/build.gradle}), through a small local mod that the
- * run loads with Iris, Sodium and the pack that {@code NUBLAR_IRIS_PACK} names. So the normal
- * client tests never run or count it, and a selection that names it without the switch fails as an
- * unknown test. With the switch and no selection, it runs alone: with the pack on, the other tests'
- * pictures differ.
+ * {@link RaptorRecolourScene}, from the side that the pack's noon sun lights ({@link #litSide}).
+ * It is not in {@code fabric.mod.json}: only the
+ * local switch {@code NUBLAR_IRIS_DIR} registers it ({@code fabric/build.gradle}), through a small
+ * local mod that the run loads with Iris, Sodium and the pack that {@code NUBLAR_IRIS_PACK} names.
+ * So the normal client tests never run or count it, and a selection that names it without the
+ * switch fails as an unknown test. With the switch and no selection, it runs alone: with the pack
+ * on, the other tests' pictures differ.
  *
  * <p>The hook must have handed both recolour pipelines to Iris and the pack must be in use: the
  * mode is {@link RecolourMode#PACK_TINT} before and after the pictures, never the fallback.
  *
- * <p>The pictures, all under the pack's own light, which tints the raptor with the sky (under BSL
- * the unedited raptor's pixels have a median hue near 170 degrees, though its texture is brown):
+ * <p>The pictures, all under the pack's own light, which can tint the raptor with the sky (under
+ * BSL at noon the unedited raptor's pixels had a median hue near 170 degrees, though its texture is
+ * brown):
  *
  * <ol>
  *   <li>{@code f15_iris_raptor_unedited}: the raptor in its own brown with its dark stripes and
@@ -84,10 +86,11 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /**
      * The share of the unedited lightness spread that the dark rolled brown keeps at least. Under a
      * pack the multiply cannot draw the pale belly lighter than the dark tint, so the belly goes as
-     * dark as the back (lead, 2026-12-11: accepted). On the body pixels the four packs measured
-     * 0.45 (Complementary) to 0.89 (MakeUp), so the far blue's 0.5 would fail that accepted look.
+     * dark as the back (lead, 2026-12-11: accepted). The brighter the sun on the flank, the wider
+     * the unedited spread and the more of it that flat belly loses: BSL's sunlit flank measures
+     * 0.385, the lowest of the four packs, so the far blue's 0.5 would fail that accepted look.
      */
-    private static final double MIN_ROLLED_DETAIL_SHARE = 0.4;
+    private static final double MIN_ROLLED_DETAIL_SHARE = 0.35;
 
     /** HSL 200 degrees, 50 %, 40 %. */
     private static final int FAR_RGB = 0x337799;
@@ -106,6 +109,8 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
     /** Iris compiles the pack when the world first draws: up to a minute. */
     private static final int PACK_LOAD_TICKS = 1200;
 
+    private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -123,7 +128,10 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
                         .create()) {
             context.waitFor(client -> IrisHook.mode() != RecolourMode.RECOLOUR, PACK_LOAD_TICKS);
             requirePackMode(context, pack);
-            photograph(context, world);
+            float tilt = context.computeOnClient(client -> sunPathRotation());
+            RaptorRecolourScene.Setup setup = litSide(tilt);
+            Constants.LOG.info("{} tilts the sun's path by {} degrees: from the {}", pack, tilt, setup);
+            photograph(context, world, setup);
             requirePackMode(context, pack);
         }
     }
@@ -140,16 +148,43 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
         }
     }
 
-    private static void photograph(ClientGameTestContext context, TestSingleplayerContext world) {
-        UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, UNEDITED);
+    /**
+     * Returns the side of the raptor that the pack's noon sun lights. A pack tilts the sun's path
+     * by its sun path rotation; in Iris's {@code CelestialUniforms} the noon sun then stands at
+     * (0, cos t, -sin t). Below zero it leans south, above zero north; at zero it is overhead and
+     * both flanks get the same light. From the north at noon, MakeUp (-25 degrees) left three
+     * quarters of the flank too dark to measure.
+     */
+    private static RaptorRecolourScene.Setup litSide(float sunPathRotation) {
+        return sunPathRotation < 0F
+                ? RaptorRecolourScene.Setup.SOUTH
+                : RaptorRecolourScene.Setup.NORTH;
+    }
+
+    /** Reads the pack's sun path rotation from Iris, which is not on the compile classpath. */
+    private static float sunPathRotation() {
+        try {
+            Class<?> api = Class.forName(IRIS_API);
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return (Float) api.getMethod("getSunPathRotation").invoke(instance);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Iris has no sun path rotation to read", e);
+        }
+    }
+
+    private static void photograph(
+            ClientGameTestContext context,
+            TestSingleplayerContext world,
+            RaptorRecolourScene.Setup setup) {
+        UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, setup, UNEDITED);
         Path unedited = ClientGameTestScreenshots.capture(context, UNEDITED);
-        RaptorRecolourScene.closeUps(context, world, UNEDITED);
+        RaptorRecolourScene.closeUps(context, world, setup, UNEDITED);
         RaptorRecolourScene.colour(context, world, raptor, ROLLED_RGB);
         Path rolled = ClientGameTestScreenshots.capture(context, ROLLED);
-        RaptorRecolourScene.closeUps(context, world, ROLLED);
+        RaptorRecolourScene.closeUps(context, world, setup, ROLLED);
         RaptorRecolourScene.colour(context, world, raptor, FAR_RGB);
         Path far = ClientGameTestScreenshots.capture(context, FAR_HUE);
-        RaptorRecolourScene.closeUps(context, world, FAR_HUE);
+        RaptorRecolourScene.closeUps(context, world, setup, FAR_HUE);
         RaptorRecolourScene.remove(context, world, raptor);
         Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 

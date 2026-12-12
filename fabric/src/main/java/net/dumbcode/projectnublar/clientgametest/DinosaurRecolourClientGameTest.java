@@ -1,5 +1,8 @@
 package net.dumbcode.projectnublar.clientgametest;
 
+import static net.dumbcode.projectnublar.clientgametest.RaptorRecolourScene.Setup.NORTH;
+import static net.dumbcode.projectnublar.clientgametest.RaptorRecolourScene.Setup.SOUTH;
+
 import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.List;
@@ -33,11 +36,17 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * _head}, where the eyes and teeth keep their own colours in every picture, and {@code _flank},
  * where the belly stays lighter than the back. The same pictures with a shader pack are in {@code
  * DinosaurRecolourIrisClientGameTest}.
+ *
+ * <p>Last, the same raptor from the south ({@link RaptorRecolourScene.Setup#SOUTH}), as the Iris
+ * test may see it: {@code f15_raptor_south_unedited} and {@code f15_raptor_south_removed} must
+ * give the same outline, {@code f15_raptor_silhouette.png}.
  */
 public final class DinosaurRecolourClientGameTest implements FabricClientGameTest {
     private static final String UNEDITED = "f15_raptor_unedited";
     private static final String ROLLED = "f15_raptor_rolled_colour";
     private static final String FAR_HUE = "f15_raptor_far_hue";
+    private static final String SOUTH_UNEDITED = "f15_raptor_south_unedited";
+    private static final String SOUTH_EMPTY = "f15_raptor_south_removed";
     private static final String EMPTY = "f15_raptor_removed";
 
     /**
@@ -87,17 +96,17 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                 context.worldBuilder()
                         .adjustSettings(ClientGameTestScreenshots::configureWorld)
                         .create()) {
-            UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, UNEDITED);
+            UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, NORTH, UNEDITED);
             Path unedited =
                     ClientGameTestScreenshots.captureAndCompare(
                             context, UNEDITED, RaptorRecolourScene.RAPTOR, List.of());
-            RaptorRecolourScene.closeUps(context, world, UNEDITED);
+            RaptorRecolourScene.closeUps(context, world, NORTH, UNEDITED);
             RaptorRecolourScene.colour(context, world, raptor, ROLLED_RGB);
             Path rolled = ClientGameTestScreenshots.capture(context, ROLLED);
-            RaptorRecolourScene.closeUps(context, world, ROLLED);
+            RaptorRecolourScene.closeUps(context, world, NORTH, ROLLED);
             RaptorRecolourScene.colour(context, world, raptor, FAR_RGB);
             Path far = ClientGameTestScreenshots.capture(context, FAR_HUE);
-            RaptorRecolourScene.closeUps(context, world, FAR_HUE);
+            RaptorRecolourScene.closeUps(context, world, NORTH, FAR_HUE);
             RaptorRecolourScene.remove(context, world, raptor);
             Path empty = ClientGameTestScreenshots.capture(context, EMPTY);
 
@@ -122,6 +131,21 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
                     || !farCounts.keepsDetail(MIN_DETAIL_SHARE)) {
                 throw new IllegalStateException("The far blue does not show: " + farCounts);
             }
+            checkSouthSilhouette(context, world);
         }
+    }
+
+    /**
+     * Photographs the scene from the south ({@link RaptorRecolourScene.Setup#SOUTH}), which the Iris
+     * test uses under a pack whose noon sun leans south, and checks that the silhouette template is
+     * the raptor's outline there too.
+     */
+    private static void checkSouthSilhouette(
+            ClientGameTestContext context, TestSingleplayerContext world) {
+        UUID raptor = RaptorRecolourScene.frozenRaptor(context, world, SOUTH, SOUTH_UNEDITED);
+        Path unedited = ClientGameTestScreenshots.capture(context, SOUTH_UNEDITED);
+        RaptorRecolourScene.remove(context, world, raptor);
+        Path empty = ClientGameTestScreenshots.capture(context, SOUTH_EMPTY);
+        RaptorRecolourScene.requireSilhouette(unedited, empty);
     }
 }
