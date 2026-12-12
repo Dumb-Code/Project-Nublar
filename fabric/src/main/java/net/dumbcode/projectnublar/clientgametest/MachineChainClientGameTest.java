@@ -456,14 +456,18 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
                 && entry.percentHundredths() >= DriveData.FULL_HUNDREDTHS;
     }
 
+    /**
+     * The wish of a T. rex at a 100 % share with no donor, in the form that the server's edit check
+     * takes (F1.5 decision 8): the base share in the base percentage, only donors in the entity
+     * list.
+     */
     private static DinoData chooseSpecies(SequencerBlockEntity sequencer, String storageName) {
         ItemStack drive = sequencer.getItem(SequencerMachine.SLOT_STORAGE);
         require(hasFullGenome(drive, storageName), "Sequencer drive never reached 100% T. rex DNA");
         DriveData.Entry genome = DriveData.fromStack(drive).entry(storageName);
         DinoData selection = new DinoData();
         selection.setBaseDino(genome.entityType());
-        selection.addEntity(new DinoData.EntityInfo(genome.entityType(), genome.variant()),
-                FULL_GENOME_PERCENT);
+        selection.setBasePercentage(FULL_GENOME_PERCENT);
         return selection;
     }
 
@@ -476,8 +480,8 @@ public final class MachineChainClientGameTest implements FabricClientGameTest {
         world.getConnection().waitForServerboundPackets();
         world.getServer().runOnServer(server -> require(
                 sequencer.getDinoData().getBaseDino() == EntityInit.TYRANNOSAURUS_REX.get()
-                        && sequencer.getDinoData().getEntityPercentages()
-                                .equals(selection.getEntityPercentages()),
+                        && sequencer.getDinoData().getBasePercentage() == FULL_GENOME_PERCENT
+                        && sequencer.getDinoData().getEntityPercentages().isEmpty(),
                 "The Sequencer did not accept the T. rex genome edit packet"));
         context.runOnClient(client -> {
             SequencerMenu menu = ((SequencerScreen) client.gui.screen()).getMenu();

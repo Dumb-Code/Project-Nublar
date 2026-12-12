@@ -5,8 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditContext;
+import net.dumbcode.projectnublar.api.dinosaur.EditRules;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
@@ -300,6 +304,30 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         this.dinoData = dinoData;
         markSyncDirty();
         setChanged();
+    }
+
+    /**
+     * Checks the edit wish of a player at the screen against the drive in the slot ({@link
+     * EditRules#check}, F1.5 Task 10) and, when it passes, stores the server's own copy ({@link
+     * EditRules#storedGenome}): the sure flag from the drive, the drive's id as its source and no
+     * rolled value. A drive with no id gets one first, as at a screen opening ({@link #nameDrive}),
+     * so the copy can name it. A refused wish changes nothing. The server thread only.
+     *
+     * @param wish the genome that the screen sent; not kept
+     * @param base the facts of the wish's base species
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public EditVerdict applyEdit(DinoData wish, BaseSpecies base) {
+        if (this.level instanceof ServerLevel server && nameDrive(server)) {
+            setChanged();
+        }
+        DriveData drive = driveInSlot();
+        EditContext context = EditContext.of(drive == null ? DriveData.EMPTY : drive, base);
+        EditVerdict verdict = EditRules.check(wish, context);
+        if (verdict == EditVerdict.OK) {
+            setDinoData(EditRules.storedGenome(wish, context));
+        }
+        return verdict;
     }
 
     /**

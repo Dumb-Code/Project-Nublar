@@ -227,7 +227,6 @@ Package net.dumbcode.projectnublar.network.c2s -> net.dumbcode.projectnublar.mac
 Package net.dumbcode.projectnublar.network.c2s -> net.dumbcode.projectnublar.menutypes is on a cycle
 Package net.dumbcode.projectnublar.network.c2s -> net.dumbcode.projectnublar.platform is on a cycle
 Package net.dumbcode.projectnublar.network.c2s -> net.dumbcode.projectnublar.platform.services is on a cycle
-Package net.dumbcode.projectnublar.network.c2s -> net.dumbcode.projectnublar.registry is on a cycle
 Package net.dumbcode.projectnublar.network.s2c -> net.dumbcode.projectnublar is on a cycle
 Package net.dumbcode.projectnublar.network.s2c -> net.dumbcode.projectnublar.api.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.platform -> net.dumbcode.projectnublar is on a cycle

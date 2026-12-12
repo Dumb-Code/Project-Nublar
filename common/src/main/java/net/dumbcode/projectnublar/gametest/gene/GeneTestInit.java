@@ -7,12 +7,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
- * Registers the GameTest functions of the gene data sync with a register of its own, as {@code
- * PowerTestInit} does for lab power and for the same reason: see the package note. A test
- * function's id is its method name in lower case, as in {@code GameTestInit}.
+ * Registers the GameTest functions of this package (the gene data sync, the stat rebuild with an
+ * empty gene table and the edit check) with a register of its own, as {@code PowerTestInit} does
+ * for lab power and for the same reason: see the package note. A test function's id is its method
+ * name in lower case, as in {@code GameTestInit}.
  */
 public final class GeneTestInit {
-    /** The test functions of the gene data sync, one per GameTest body. */
+    /** The test functions of this package, one per GameTest body. */
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
             DeferredRegister.create(Constants.MODID, Registries.TEST_FUNCTION);
 
@@ -27,6 +28,19 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "anemptygenetablestillgivesthespeciesstatsandsize",
                 () -> EmptyGeneTableGameTests::anEmptyGeneTableStillGivesTheSpeciesStatsAndSize);
+        // The server's check of the edit packet (F1.5 Task 10).
+        TEST_FUNCTIONS.register(
+                "aforgededitleavesthegenomeunchanged",
+                () -> EditCheckGameTests::aForgedEditLeavesTheGenomeUnchanged);
+        TEST_FUNCTIONS.register(
+                "anacceptededitisstoredwiththedrivesid",
+                () -> EditCheckGameTests::anAcceptedEditIsStoredWithTheDrivesId);
+        TEST_FUNCTIONS.register(
+                "apacketwithnoopenmenuisignored",
+                () -> EditCheckGameTests::aPacketWithNoOpenMenuIsIgnored);
+        TEST_FUNCTIONS.register(
+                "theserversetsthesureflagitself",
+                () -> EditCheckGameTests::theServerSetsTheSureFlagItself);
     }
 
     private GeneTestInit() {

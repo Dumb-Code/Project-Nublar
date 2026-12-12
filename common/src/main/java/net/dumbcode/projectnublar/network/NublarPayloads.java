@@ -60,7 +60,8 @@ public final class NublarPayloads {
 
     /** The client-to-server payloads, in the order the 1.20.1 code registered them. */
     public static final List<Entry<?>> SERVERBOUND = List.of(
-            new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC, UpdateEditInfoPacket::handle),
+            new Entry<>(UpdateEditInfoPacket.TYPE, UpdateEditInfoPacket.STREAM_CODEC,
+                    (packet, sender) -> packet.handle(sender, SpeciesRegistry::get)),
             new Entry<>(UpdateIncubatorSlotPacket.TYPE, UpdateIncubatorSlotPacket.STREAM_CODEC, UpdateIncubatorSlotPacket::handle),
             new Entry<>(UpdateIncubatorPacket.TYPE, UpdateIncubatorPacket.STREAM_CODEC, UpdateIncubatorPacket::handle),
             new Entry<>(SwitchMachineTabPayload.TYPE, SwitchMachineTabPayload.STREAM_CODEC,

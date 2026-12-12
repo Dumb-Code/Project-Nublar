@@ -652,7 +652,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("ahatchreachesitsdrivethenexttimeitisinasequencer"),
             machineTest("adriveintheslotgetsanidonce", 20),
             speciesTest("agenomewithnodrivecountsnowhere"),
-            machineTest("arunkeepsitsprogresswhenthedrivetakesitshatches", 80));
+            machineTest("arunkeepsitsprogresswhenthedrivetakesitshatches", 80),
+            // The server's check of the edit packet (F1.5 Task 10), registered by GeneTestInit.
+            machineTest("aforgededitleavesthegenomeunchanged", 20),
+            machineTest("anacceptededitisstoredwiththedrivesid", 20),
+            machineTest("apacketwithnoopenmenuisignored", 20),
+            machineTest("theserversetsthesureflagitself", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

@@ -597,3 +597,8 @@ gradle/quality/checkstyle.xml
 gradle/quality/format-baseline.txt
 neoforge/src/main/java/net/dumbcode/projectnublar/datagen/ModGameTestProvider.java
 neoforge/src/main/java/net/dumbcode/projectnublar/event/FossilPickupGameTest.java
+common/src/generated/resources/data/projectnublar/test_instance/aforgededitleavesthegenomeunchanged.json
+common/src/generated/resources/data/projectnublar/test_instance/anacceptededitisstoredwiththedrivesid.json
+common/src/generated/resources/data/projectnublar/test_instance/apacketwithnoopenmenuisignored.json
+common/src/generated/resources/data/projectnublar/test_instance/theserversetsthesureflagitself.json
+common/src/main/java/net/dumbcode/projectnublar/gametest/gene/EditCheckGameTests.java
