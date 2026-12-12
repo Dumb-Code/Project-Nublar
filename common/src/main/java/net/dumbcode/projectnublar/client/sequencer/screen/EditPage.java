@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.gene.DonorEffects;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMenu;
@@ -38,8 +39,9 @@ import org.jetbrains.annotations.Nullable;
  * ({@link ViewSwitch}) and the event message of the approved mock-ups ({@code drawEB} and {@code
  * drawEA} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The Basic view shows the
  * base and donor rows with the DNA mix bar ({@link DonorRows}) and opens the {@link AnimalPicker}
- * on demand; the other parts of the two views join in later tasks. Each part reads the one {@link
- * EditModel} of the page.
+ * on demand; both views show the {@link EffectPanel} and the {@link RiskStrip} under the preview;
+ * the other parts of the two views join in later tasks. Each part reads the one {@link EditModel}
+ * of the page.
  *
  * <p>Both views show the candidate's animal in the {@link EditPreview}; its Inspect view covers the
  * page and hides the rows.
@@ -80,6 +82,8 @@ final class EditPage implements SequencerPage {
     private final AnimalPicker picker = new AnimalPicker(this::pick, this::letGo);
     private final NextInputGlow glow = new NextInputGlow();
     private final EditPreview preview = new EditPreview(this::isPanelOpen);
+    private final EffectPanel effects = new EffectPanel();
+    private final RiskStrip riskStrip = new RiskStrip();
     private @Nullable EditModel shownModel;
     private boolean shown;
 
@@ -137,6 +141,10 @@ final class EditPage implements SequencerPage {
                         left + panel.left(), top + panel.top(), panel.width(), panel.height()),
                 this.contrast);
         this.screen.addPageWidget(this.picker);
+        this.effects.place(onPage(EditLayout.effectPanel()), font, this.contrast);
+        this.screen.addPageWidget(this.effects);
+        this.riskStrip.place(onPage(EditLayout.riskStrip()), font, this.contrast);
+        this.screen.addPageWidget(this.riskStrip);
         this.message.place(
                 this.contrast.sprite(SequencerSprites.MESSAGE_FRAME),
                 left + EditLayout.MESSAGE_CENTRE_X,
@@ -144,6 +152,12 @@ final class EditPage implements SequencerPage {
         refresh();
         this.shownModel = null;
         followModel();
+    }
+
+    /** Returns a box of {@link EditLayout}, which is from the page's corner, on the screen. */
+    private ScreenRectangle onPage(ScreenRectangle box) {
+        return new ScreenRectangle(
+                this.left + box.left(), this.top + box.top(), box.width(), box.height());
     }
 
     /** Chooses the Advanced view, which shows when the page shows next. */
@@ -156,6 +170,8 @@ final class EditPage implements SequencerPage {
         this.shown = true;
         this.viewSwitch.setShown(true);
         this.preview.setShown(true);
+        this.effects.visible = true;
+        this.riskStrip.visible = true;
     }
 
     /**
@@ -168,6 +184,8 @@ final class EditPage implements SequencerPage {
         this.viewSwitch.setShown(false);
         this.viewSwitch.snapTo(ViewSwitch.View.BASIC);
         this.preview.setShown(false);
+        this.effects.visible = false;
+        this.riskStrip.visible = false;
         this.picker.close();
         this.donorRows.setShown(false);
         letGo();
@@ -277,6 +295,8 @@ final class EditPage implements SequencerPage {
         int donorChoices =
                 AnimalPicker.choices(new AnimalPicker.ForNewDonor(), shownCandidate, pool).size();
         this.donorRows.show(model, donorChoices, pool.gates());
+        this.effects.show(EffectPanel.rowsOf(model, EditPage::isRandomGeneDonor));
+        this.riskStrip.show(model.risk());
         AnimalPicker.Target target = this.picker.target();
         if (target != null) {
             this.picker.show(
@@ -298,6 +318,13 @@ final class EditPage implements SequencerPage {
     /** Returns true for a dinosaur of the mod, which only the base row's picker lists. */
     private static boolean isDinosaur(EntityType<?> type) {
         return BaseSpecies.of(type, any -> SpeciesData.FALLBACK).dinosaur();
+    }
+
+    /**
+     * Returns true for an animal whose DNA rolls each number gene at hatch: the villager (D578).
+     */
+    private static boolean isRandomGeneDonor(EntityType<?> type) {
+        return type.builtInRegistryHolder().is(DonorEffects.RANDOM_GENE_DONOR);
     }
 
     /** Opens the animal picker for a row, with the animals that the target lists. */
@@ -483,6 +510,10 @@ final class EditPage implements SequencerPage {
             this.donorRows.extract(
                     graphics, font, mouseX, mouseY, this.picker.target(), this.stepSeconds);
         }
+        this.effects.step(this.stepSeconds);
+        this.effects.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        this.riskStrip.step(this.stepSeconds);
+        this.riskStrip.extractRenderState(graphics, mouseX, mouseY, partialTick);
         showGlow(basic);
         this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
@@ -537,6 +568,12 @@ final class EditPage implements SequencerPage {
         }
         if (label == null) {
             label = this.picker.titleTooltip(mouseX, mouseY, this.nowSeconds);
+        }
+        if (label == null) {
+            label = this.effects.tooltip(mouseX, mouseY);
+        }
+        if (label == null) {
+            label = this.riskStrip.tooltip(mouseX, mouseY);
         }
         return label == null && this.picker.isOpen() ? this.picker.tooltip() : label;
     }

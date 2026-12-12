@@ -1,0 +1,394 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.Locale;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.Risk;
+import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.motion.ExactSpring;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The risk strip of the Edit tab, under the effect panel in both views ({@code risk} of the
+ * approved mock-up {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}): "Hatch risk" with a
+ * short bar from green through amber to red and its percent, and "Odd behavior" with its percent,
+ * from {@link GenomeRisk}. The hover text gives the stat trade-off strength. It shows chances only:
+ * no text names a behaviour. The {@link SummaryLine} puts the hatch risk and the gender choice on
+ * the Synthesis tab (decision 19).
+ *
+ * <p>A percent moves to its new number in about 0.15 s on the spring of a value change; with
+ * reduced motion it changes at once. The page calls {@link #show} when its model changes, never per
+ * frame; {@link #step} and the draw make no allocation but for a percent text whose whole number
+ * changed. Client thread only.
+ */
+final class RiskStrip extends AbstractWidget {
+    /** The key of the "Hatch risk" label. */
+    static final String HATCH_KEY = key("hatch");
+
+    /** The key of the "Odd behavior" label. */
+    static final String ODD_KEY = key("odd");
+
+    /** The key of the hover text: "Stat trade-offs: 20% of each gain". */
+    static final String TRADE_OFF_KEY = key("trade_off");
+
+    /** The key of the strip for the screen reader: "Hatch risk 13%, odd behavior 3%". */
+    static final String NARRATION_KEY = key("narration");
+
+    /** The key of the Synthesis tab's line: "Risk 14% · Male". */
+    static final String SUMMARY_KEY = key("summary");
+
+    /** The start of the key of a gender choice's name: "…gender.male" is "Male". */
+    static final String GENDER_KEY = "gui." + Constants.MODID + ".sequencer.edit.gender.";
+
+    /** The chance that fills a bar: the mock-up's {@code 28 * v / 30}. */
+    static final double FULL_BAR_PERCENT = 30.0;
+
+    private static final Identifier TRACK = Constants.modLoc("sequencer/edit/risk_track");
+    private static final Identifier FILL = Constants.modLoc("sequencer/edit/risk_fill");
+
+    /** The white strip that the odd behaviour bar tints green. */
+    private static final Identifier ODD_FILL = Constants.modLoc("sequencer/edit/effect_fill");
+
+    private static final ExactSpring.Tuning VALUE_CHANGE = new ExactSpring.Tuning(900, 1);
+    private static final double PERCENT = 100.0;
+    private static final int TEXT_COLOUR = 0xFFFFFFFF;
+
+    // The places of the mock-up from the strip's left top corner (105, 186).
+    private static final int HATCH_LABEL_X = 3;
+    private static final int TEXT_Y = 1;
+    private static final int HATCH_BAR_X = 56;
+    private static final int BAR_Y = 3;
+    private static final int HATCH_BAR_WIDTH = 28;
+    private static final int BAR_HEIGHT = 3;
+    private static final int HATCH_PERCENT_X = 88;
+    private static final int ODD_LABEL_X = 113;
+    private static final int ODD_BAR_X = 187;
+    private static final int ODD_BAR_WIDTH = 10;
+    private static final int ODD_PERCENT_X = 200;
+    private static final int LABEL_GAP = 1;
+
+    private final ExactSpring hatch = new ExactSpring(VALUE_CHANGE, 0);
+    private final ExactSpring odd = new ExactSpring(VALUE_CHANGE, 0);
+    private Risk risk = new Risk(0, 0, 0);
+    private FittedText hatchLabel = FittedText.EMPTY;
+    private FittedText oddLabel = FittedText.EMPTY;
+    private Component hatchText = Component.empty();
+    private Component oddText = Component.empty();
+    private int hatchWhole = Integer.MIN_VALUE;
+    private int oddWhole = Integer.MIN_VALUE;
+    private @Nullable Font font;
+    private ContrastLevel contrast = ContrastLevel.STANDARD;
+
+    /** False until the first frame after {@link #place}, which shows the chances at rest. */
+    private boolean stepped;
+
+    /** Makes an empty strip of no size, hidden until the page places and shows it. */
+    RiskStrip() {
+        super(0, 0, 0, 0, Component.translatable(HATCH_KEY));
+        this.visible = false;
+    }
+
+    private static String key(String name) {
+        return "gui." + Constants.MODID + ".sequencer.edit.risk." + name;
+    }
+
+    /**
+     * Returns the width of a bar's fill for a chance: the bar is full at {@value #FULL_BAR_PERCENT}
+     * % and above.
+     *
+     * @param chance the chance, 0 to 1
+     * @param barWidth the bar's width in GUI pixels
+     */
+    static int fillWidth(double chance, int barWidth) {
+        int wanted = (int) Math.round(barWidth * chance * PERCENT / FULL_BAR_PERCENT);
+        return Math.clamp(wanted, 0, barWidth);
+    }
+
+    /**
+     * Returns a chance as a whole percent text, "13%".
+     *
+     * @param chance the chance, 0 to 1
+     */
+    static Component percentText(double chance) {
+        return Component.literal(wholePercent(chance) + "%");
+    }
+
+    private static int wholePercent(double chance) {
+        return (int) Math.round(chance * PERCENT);
+    }
+
+    /**
+     * Returns the hover text of the strip: the stat trade-off strength, "Stat trade-offs: 20% of
+     * each gain".
+     *
+     * @param risk the genome's risk
+     */
+    static Component tradeOffText(Risk risk) {
+        return Component.translatable(TRADE_OFF_KEY, wholePercent(risk.tradeOffStrength()));
+    }
+
+    /**
+     * Returns what the screen reader says of the strip: "Hatch risk 13%, odd behavior 3%".
+     *
+     * @param risk the genome's risk
+     */
+    static Component narration(Risk risk) {
+        return Component.translatable(
+                NARRATION_KEY,
+                wholePercent(risk.failureChance()),
+                wholePercent(risk.abnormalChance()));
+    }
+
+    /**
+     * Returns the Synthesis tab's line: the hatch risk and the gender choice, "Risk 14% · Male".
+     *
+     * @param risk the genome's risk
+     * @param gender the genome's gender choice
+     */
+    static Component summary(Risk risk, GenderChoice gender) {
+        return Component.translatable(
+                SUMMARY_KEY,
+                wholePercent(risk.failureChance()),
+                Component.translatable(GENDER_KEY + gender.name().toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * Places the strip: the page's box of the risk strip. Call it when the page places its parts,
+     * on open and on resize; the next frame shows the chances at rest.
+     *
+     * @param box the strip's box in GUI pixels on the screen
+     * @param font the screen's font
+     * @param contrast the player's contrast level
+     */
+    void place(ScreenRectangle box, Font font, ContrastLevel contrast) {
+        setRectangle(box.width(), box.height(), box.left(), box.top());
+        this.font = font;
+        this.contrast = contrast;
+        this.hatchLabel =
+                FittedText.of(
+                        Component.translatable(HATCH_KEY),
+                        HATCH_BAR_X - HATCH_LABEL_X - LABEL_GAP,
+                        font,
+                        false);
+        this.oddLabel =
+                FittedText.of(
+                        Component.translatable(ODD_KEY),
+                        ODD_BAR_X - ODD_LABEL_X - LABEL_GAP,
+                        font,
+                        false);
+        this.hatchWhole = Integer.MIN_VALUE;
+        this.oddWhole = Integer.MIN_VALUE;
+        this.stepped = false;
+    }
+
+    /**
+     * Shows the risk of a new model: the percents move to it.
+     *
+     * @param next the genome's risk
+     */
+    void show(Risk next) {
+        this.risk = next;
+        this.hatch.set(next.failureChance());
+        this.odd.set(next.abnormalChance());
+        setMessage(narration(next));
+    }
+
+    /**
+     * Moves the percents on by one frame.
+     *
+     * @param stepSeconds the frame time in seconds
+     */
+    void step(double stepSeconds) {
+        double seconds = this.stepped ? stepSeconds : Double.POSITIVE_INFINITY;
+        this.stepped = true;
+        this.hatch.step(seconds);
+        this.odd.step(seconds);
+    }
+
+    @Override
+    protected void extractWidgetRenderState(
+            GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        Font shownFont = this.font;
+        if (shownFont == null) {
+            return;
+        }
+        refreshTexts();
+        int x = getX();
+        int y = getY();
+        int dim = this.contrast.dimText();
+        graphics.text(shownFont, this.hatchLabel.shown(), x + HATCH_LABEL_X, y + TEXT_Y, dim, true);
+        extractBar(graphics, x + HATCH_BAR_X, y + BAR_Y, HATCH_BAR_WIDTH);
+        int hatchFill = fillWidth(this.hatch.value(), HATCH_BAR_WIDTH);
+        if (hatchFill > 0) {
+            // The fill is a cut of the one green-to-red strip, so its end colour tells the size.
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    FILL,
+                    HATCH_BAR_WIDTH,
+                    BAR_HEIGHT,
+                    0,
+                    0,
+                    x + HATCH_BAR_X,
+                    y + BAR_Y,
+                    hatchFill,
+                    BAR_HEIGHT);
+        }
+        graphics.text(
+                shownFont,
+                this.hatchText,
+                x + HATCH_PERCENT_X,
+                y + TEXT_Y,
+                SequencerWidgetLooks.NEXT_COLOUR,
+                true);
+        graphics.text(shownFont, this.oddLabel.shown(), x + ODD_LABEL_X, y + TEXT_Y, dim, true);
+        extractBar(graphics, x + ODD_BAR_X, y + BAR_Y, ODD_BAR_WIDTH);
+        int oddFill = fillWidth(this.odd.value(), ODD_BAR_WIDTH);
+        if (oddFill > 0) {
+            graphics.blitSprite(
+                    RenderPipelines.GUI_TEXTURED,
+                    ODD_FILL,
+                    x + ODD_BAR_X,
+                    y + BAR_Y,
+                    oddFill,
+                    BAR_HEIGHT,
+                    SequencerWidgetLooks.GAIN);
+        }
+        graphics.text(shownFont, this.oddText, x + ODD_PERCENT_X, y + TEXT_Y, TEXT_COLOUR, true);
+    }
+
+    private void extractBar(GuiGraphicsExtractor graphics, int x, int y, int width) {
+        graphics.blitSprite(
+                RenderPipelines.GUI_TEXTURED, this.contrast.sprite(TRACK), x, y, width, BAR_HEIGHT);
+    }
+
+    /** Makes a percent text again only when its whole number changed. */
+    private void refreshTexts() {
+        int hatchNow = wholePercent(this.hatch.value());
+        if (hatchNow != this.hatchWhole) {
+            this.hatchWhole = hatchNow;
+            this.hatchText = percentText(this.hatch.value());
+        }
+        int oddNow = wholePercent(this.odd.value());
+        if (oddNow != this.oddWhole) {
+            this.oddWhole = oddNow;
+            this.oddText = percentText(this.odd.value());
+        }
+    }
+
+    /**
+     * Returns the hover text of the strip under the pointer: the whole text of a cut label, else
+     * the stat trade-off strength; null off the strip.
+     *
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     */
+    @Nullable
+    Component tooltip(int mouseX, int mouseY) {
+        boolean over =
+                this.visible
+                        && mouseX >= getX()
+                        && mouseX < getRight()
+                        && mouseY >= getY()
+                        && mouseY < getBottom();
+        if (!over) {
+            return null;
+        }
+        int x = mouseX - getX();
+        if (this.hatchLabel.cut() && x >= HATCH_LABEL_X && x < HATCH_BAR_X) {
+            return this.hatchLabel.full();
+        }
+        if (this.oddLabel.cut() && x >= ODD_LABEL_X && x < ODD_BAR_X) {
+            return this.oddLabel.full();
+        }
+        return tradeOffText(this.risk);
+    }
+
+    /** Takes no click: the strip only shows chances. */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        return false;
+    }
+
+    /** Keeps the strip out of the Tab order: it has no control. */
+    @Override
+    public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
+        return null;
+    }
+
+    @Override
+    protected void updateWidgetNarration(NarrationElementOutput output) {
+        output.add(NarratedElementType.TITLE, getMessage());
+        output.add(NarratedElementType.HINT, tradeOffText(this.risk));
+    }
+
+    /**
+     * The one line of the Synthesis tab at its top right: the hatch risk and the gender choice of
+     * the Sequencer's genome, "Risk 14% · Male" (decision 19). It makes the text again only when
+     * the server synced a new genome. F1.6 keeps it when it rebuilds the page. Client thread only.
+     */
+    static final class SummaryLine {
+        /** The right end of the line from the page's left edge: the mock-up's x 343. */
+        private static final int RIGHT = 343;
+
+        /** The top of the line from the page's top edge: the mock-up's y 22. */
+        private static final int TOP = 22;
+
+        private @Nullable DinoData shownGenome;
+        private Component text = Component.empty();
+        private int width;
+
+        /**
+         * Draws the line of the Sequencer that a menu shows; nothing while its block is gone.
+         *
+         * @param graphics the graphics of the frame
+         * @param font the screen's font
+         * @param menu the Sequencer's menu
+         * @param left the left edge of the page
+         * @param top the top edge of the page
+         */
+        void extract(
+                GuiGraphicsExtractor graphics, Font font, SequencerMenu menu, int left, int top) {
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null
+                    || !(level.getBlockEntity(menu.pos())
+                            instanceof SequencerBlockEntity sequencer)) {
+                return;
+            }
+            // The client's block entity holds a new genome object after each sync.
+            DinoData genome = sequencer.getDinoData();
+            if (genome != this.shownGenome) {
+                this.shownGenome = genome;
+                Risk risk = GenomeRisk.evaluate(genome, NublarConfig.editing().risk());
+                this.text = summary(risk, genome.genderChoice());
+                this.width = font.width(this.text);
+            }
+            graphics.text(
+                    font,
+                    this.text,
+                    left + RIGHT - this.width,
+                    top + TOP,
+                    MotionSettings.contrast().dimText(),
+                    true);
+        }
+    }
+}

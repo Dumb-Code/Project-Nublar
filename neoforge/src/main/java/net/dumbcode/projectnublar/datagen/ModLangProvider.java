@@ -462,5 +462,17 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.preview.back", "Back");
         add("gui." + Constants.MODID + ".sequencer.edit.preview.back.narration",
                 "Close the Inspect view");
+        add("gui." + Constants.MODID + ".sequencer.edit.effect.title", "Effects");
+        add("gui." + Constants.MODID + ".sequencer.edit.effect.random", "Random");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.hatch", "Hatch risk");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.odd", "Odd behavior");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.trade_off",
+                "Stat trade-offs: %s%% of each gain");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.narration",
+                "Hatch risk %s%%, odd behavior %s%%");
+        add("gui." + Constants.MODID + ".sequencer.edit.risk.summary", "Risk %s%% · %s");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.male", "Male");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.female", "Female");
+        add("gui." + Constants.MODID + ".sequencer.edit.gender.random", "Random");
     }
 }

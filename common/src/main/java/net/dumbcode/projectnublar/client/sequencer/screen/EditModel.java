@@ -71,6 +71,7 @@ final class EditModel {
     private final OptionalInt lockedRowOpensAt;
     private final GeneValues geneValues;
     private final Risk risk;
+    private final boolean noDonorJump;
     private final Set<Genes.Gene> openGenes;
     private final Set<LookChoice> openLooks;
     private final boolean genderSure;
@@ -103,6 +104,7 @@ final class EditModel {
                         gates,
                         sources.risk());
         this.risk = GenomeRisk.evaluate(stored, sources.risk());
+        this.noDonorJump = sources.base().noDonorJump();
         this.editsUsed = stored.editCount();
         this.openGenes = openGenesOf(baseDna, sources);
         this.openLooks = openLooksOf(baseDna, sources);
@@ -187,8 +189,7 @@ final class EditModel {
                                         && EditRules.canEdit(baseDna, gates)
                                         && (!gene.attackOrDefense()
                                                 || EditRules.canEditAttackDefense(baseDna, gates))
-                                        && !(sources.base().noDonorJump()
-                                                && JUMP_GENE.equals(gene.name()));
+                                        && !gainsNothing(gene, sources.base().noDonorJump());
                         case COLOUR -> isolated;
                         case GENDER -> EditRules.canEdit(baseDna, gates);
                     };
@@ -197,6 +198,14 @@ final class EditModel {
             }
         }
         return Set.copyOf(open);
+    }
+
+    /**
+     * Whether a base species gains nothing in a gene: the jump of a species that takes no jump from
+     * a donor, a roll or an edit (D575), as {@link GeneValues} reads it.
+     */
+    private static boolean gainsNothing(Genes.Gene gene, boolean noDonorJump) {
+        return noDonorJump && JUMP_GENE.equals(gene.name());
     }
 
     /** The look lists whose bar the Advanced view opens ({@link EditRules#isOpen}). */
@@ -523,6 +532,17 @@ final class EditModel {
     /** Returns the hatch risk, the odd behaviour chance and the trade-off strength. */
     Risk risk() {
         return this.risk;
+    }
+
+    /**
+     * Returns true when the base species gains nothing in a gene, from a donor, a roll or an edit:
+     * the jump of Tyrannosaurus, Triceratops and Brachiosaurus (D575). A random-gene donor (D578)
+     * gives such a gene no random value either.
+     *
+     * @param gene the gene
+     */
+    boolean gainsNothing(Genes.Gene gene) {
+        return gainsNothing(gene, this.noDonorJump);
     }
 
     /**
