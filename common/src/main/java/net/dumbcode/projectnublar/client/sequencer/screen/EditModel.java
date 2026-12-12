@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
 import net.dumbcode.projectnublar.api.dinosaur.GeneValues;
 import net.dumbcode.projectnublar.api.dinosaur.GenomeRisk;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.Risk;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.api.gene.Genes;
@@ -30,11 +33,13 @@ import net.minecraft.world.entity.EntityType;
 
 /**
  * Everything the Edit tab shows of one candidate genome: the base and donor rows, the open and the
- * locked donor row, the parts of the DNA mix bar, the gene values, the risk, the gene bars that can
- * be edited, the edit slots, and the verdict of the server's own check ({@link EditRules#check}).
- * The page builds a new model when the candidate, the drive in the slot or the gene table changes,
- * never per frame, and every part of the page reads the same model, so a click shows all its
- * results in the same frame.
+ * locked donor row, the parts of the DNA mix bar, the gene values, the risk, the gene and look bars
+ * that can be edited, whether the gender pick is sure, the edit slots used and free, and the
+ * verdict of the server's own check ({@link EditRules#check}). The values that follow from the
+ * genome read it with the sure flag that the server sets from the drive; the check reads the
+ * candidate as it is, as the server reads the wish. The page builds a new model when the candidate,
+ * the drive in the slot or the gene table changes, never per frame, and every part of the page
+ * reads the same model, so a click shows all its results in the same frame.
  *
  * <p>The candidate is a copy of the Sequencer's genome that the page's controls change; the static
  * methods here make the next candidate. Shares are whole percents: the base share is the base
@@ -61,6 +66,8 @@ final class EditModel {
     private final GeneValues geneValues;
     private final Risk risk;
     private final Set<Genes.Gene> openGenes;
+    private final Set<LookChoice> openLooks;
+    private final boolean genderSure;
     private final int editsUsed;
     private final int editSlots;
     private final EditVerdict verdict;
@@ -75,20 +82,22 @@ final class EditModel {
         this.mixParts = mixPartsOf(this.mixRows);
         this.donorSlots = EditRules.donorSlots(baseDna, gates);
         this.lockedRowOpensAt = lockedRowOpensAt(this.donorSlots, gates);
+        // The derived values read the genome as the server would store it: the sure flag from the
+        // drive. The check reads the candidate as it is, as the server reads the wish.
+        GenderChoice choice = candidate.genderChoice();
+        this.genderSure = EditRules.isGenderSure(choice, baseDna, gates);
+        DinoData stored = candidate.withGenderChoice(choice, this.genderSure);
         this.geneValues =
                 GeneValues.of(
-                        candidate,
+                        stored,
                         sources.table(),
                         sources.base().noDonorJump(),
                         gates,
                         sources.risk());
-        this.risk = GenomeRisk.evaluate(candidate, sources.risk());
+        this.risk = GenomeRisk.evaluate(stored, sources.risk());
+        this.editsUsed = stored.editCount();
         this.openGenes = openGenesOf(baseDna, sources);
-        GenderChoice choice = candidate.genderChoice();
-        this.editsUsed =
-                candidate
-                        .withGenderChoice(choice, EditRules.isGenderSure(choice, baseDna, gates))
-                        .editCount();
+        this.openLooks = openLooksOf(baseDna, sources);
         this.editSlots =
                 base == null ? 0 : EditRules.editSlots(sources.drive().cloneCount(base), gates);
         this.verdict =
@@ -154,8 +163,9 @@ final class EditModel {
     /**
      * The genes whose bar the Advanced view opens, by the gates of {@link EditRules}: a number gene
      * from the edit threshold when the drive has isolated it, attack and defense from their own
-     * threshold, and no jump for a species that takes none; the colour gene once it is isolated.
-     * The gender bar and the look bars follow their own rules in the gene control (Task 19).
+     * threshold, and no jump for a species that takes none; the colour gene once it is isolated;
+     * the gender bar from the edit threshold, as every bar is locked below it. Which gender picks
+     * its control offers is the gene control's rule (Task 19).
      */
     private static Set<Genes.Gene> openGenesOf(double baseDna, Sources sources) {
         EditGates gates = sources.gates();
@@ -172,13 +182,24 @@ final class EditModel {
                                         && !(sources.base().noDonorJump()
                                                 && JUMP_GENE.equals(gene.name()));
                         case COLOUR -> isolated;
-                        case GENDER -> false;
+                        case GENDER -> EditRules.canEdit(baseDna, gates);
                     };
             if (opens) {
                 open.add(gene);
             }
         }
         return Set.copyOf(open);
+    }
+
+    /** The look lists whose bar the Advanced view opens ({@link EditRules#isOpen}). */
+    private static Set<LookChoice> openLooksOf(double baseDna, Sources sources) {
+        Set<LookChoice> open = EnumSet.noneOf(LookChoice.class);
+        for (LookChoice choice : LookChoice.values()) {
+            if (EditRules.isOpen(choice, baseDna, sources.base(), sources.gates())) {
+                open.add(choice);
+            }
+        }
+        return Collections.unmodifiableSet(open);
     }
 
     /**
@@ -336,6 +357,28 @@ final class EditModel {
     /** Returns the drive's edit slots for the base species (D577); 0 with no base. */
     int editSlots() {
         return this.editSlots;
+    }
+
+    /** Returns the drive's edit slots for the base species that the candidate leaves free. */
+    int editSlotsFree() {
+        return Math.max(0, this.editSlots - this.editsUsed);
+    }
+
+    /**
+     * Returns true when the candidate's gender pick is sure, as the server sets it from the drive
+     * ({@link EditRules#isGenderSure}): Male or Female at the gender sure threshold or above.
+     */
+    boolean isGenderSure() {
+        return this.genderSure;
+    }
+
+    /**
+     * Returns true when the Advanced view's bar of a look list is open ({@link EditRules#isOpen}).
+     *
+     * @param choice the look list
+     */
+    boolean isLookOpen(LookChoice choice) {
+        return this.openLooks.contains(choice);
     }
 
     /** Returns the verdict of the server's check for the candidate and the drive in the slot. */

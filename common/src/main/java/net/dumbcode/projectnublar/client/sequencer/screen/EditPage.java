@@ -20,7 +20,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -35,13 +34,14 @@ import org.jetbrains.annotations.Nullable;
  * drawEA} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The parts of the two views
  * join from F1.5 Task 16 on; each reads the one {@link EditModel} of the page.
  *
- * <p>The page holds the candidate genome: a copy of the Sequencer's genome in the form that the
- * page writes ({@link EditModel#toNewForm}), which the controls change. It builds a new model when
- * the candidate, the drive in the slot or the gene table changes, never per frame. When the player
- * lets go of a control it sends the candidate in the checked edit packet, but only a candidate that
- * the server's check passes and that the player changed; any other goes back to the Sequencer's
- * genome. While the player holds no control, the candidate follows the Sequencer's genome when the
- * server changes it. The page ignores the narrow window until F1.5 Task 21. Client thread only.
+ * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
+ * in the form that the page writes ({@link EditModel#toNewForm}), which the controls change. It
+ * builds a new model when the candidate, the drive in the slot or the gene table changes, never per
+ * frame. When the player lets go of a control it sends the candidate in the checked edit packet,
+ * but only a candidate that the server's check passes and that the player changed; any other goes
+ * back to the Sequencer's genome. While the player holds no control, the candidate follows the
+ * Sequencer's genome when the server syncs it. The page ignores the narrow window until F1.5 Task
+ * 21. Client thread only.
  */
 final class EditPage implements SequencerPage {
     /** The Edit page art with its trapezoid painted out; the switch draws the trapezoid. */
@@ -52,23 +52,15 @@ final class EditPage implements SequencerPage {
     private final ViewSwitch viewSwitch = new ViewSwitch();
     private final EventMessage message =
             new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
+    private final EditCandidate candidate;
     private ContrastLevel contrast = MotionSettings.contrast();
     private int left;
     private int top;
-    private boolean shown;
     private double nowSeconds;
     private double stepSeconds;
 
-    /** The Sequencer's genome that the candidate last followed, by identity; null before any. */
-    private @Nullable DinoData followed;
-
-    /** {@link #followed} in the form that the page writes: the candidate with no change. */
-    private DinoData unchanged = new DinoData();
-
-    private DinoData candidate = new DinoData();
     private DriveData shownDrive = DriveData.EMPTY;
     private @Nullable GeneTable shownTable;
-    private @Nullable EditModel model;
 
     /**
      * Makes the page of a screen.
@@ -78,6 +70,7 @@ final class EditPage implements SequencerPage {
     EditPage(SequencerScreen screen) {
         this.screen = screen;
         this.menu = screen.getMenu();
+        this.candidate = new EditCandidate(this::modelOf, screen::sendUpdate);
     }
 
     @Override
@@ -103,14 +96,12 @@ final class EditPage implements SequencerPage {
 
     @Override
     public void onShown() {
-        this.shown = true;
         this.viewSwitch.setShown(true);
     }
 
     /** Hides the page and goes back to the Basic view, which its tab opens with. */
     @Override
     public void onHidden() {
-        this.shown = false;
         this.viewSwitch.setShown(false);
         this.viewSwitch.snapTo(ViewSwitch.View.BASIC);
     }
@@ -122,34 +113,21 @@ final class EditPage implements SequencerPage {
     }
 
     /**
-     * Takes the Sequencer's genome as the candidate when the server changed it and the player holds
-     * no control, then builds a new model when the candidate, the drive or the gene table changed.
+     * Takes the Sequencer's genome as the candidate when the server synced a new one and the player
+     * holds no control ({@link EditCandidate#follow}), and builds a new model when the drive or the
+     * gene table changed.
      */
     private void refresh() {
-        boolean changed = followServer();
         DriveData drive = DriveData.fromStack(this.menu.storageSlot.getItem());
         GeneTable table = GeneTable.current();
-        if (changed || this.model == null || drive != this.shownDrive || table != this.shownTable) {
-            this.shownDrive = drive;
-            this.shownTable = table;
-            rebuildModel();
-        }
-    }
-
-    /** Returns true when the candidate became the Sequencer's new genome. */
-    private boolean followServer() {
+        boolean sourcesChanged = drive != this.shownDrive || table != this.shownTable;
+        this.shownDrive = drive;
+        this.shownTable = table;
         DinoData server = serverGenome();
-        if (server == null || server == this.followed || isHoldingControl()) {
-            return false;
+        boolean followed = server != null && this.candidate.follow(server, gates());
+        if (!followed && (sourcesChanged || !this.candidate.hasModel())) {
+            this.candidate.rebuild();
         }
-        // The client loads a new object at each block update; only new content is a change.
-        boolean newContent = this.followed == null || !server.equals(this.followed);
-        this.followed = server;
-        if (newContent) {
-            this.unchanged = EditModel.toNewForm(server, gates());
-            this.candidate = this.unchanged;
-        }
-        return newContent;
     }
 
     /** Returns the Sequencer's genome as the client has it, or null when the block is gone. */
@@ -164,25 +142,18 @@ final class EditPage implements SequencerPage {
         return null;
     }
 
-    /** Returns true while the player drags a control of the page: not a view label. */
-    private boolean isHoldingControl() {
-        return this.shown
-                && this.screen.isDragging()
-                && !this.viewSwitch.isLabel(this.screen.getFocused());
-    }
-
-    private void rebuildModel() {
+    /** Builds the model of a candidate from the drive in the slot and the gene table shown. */
+    private EditModel modelOf(DinoData candidate) {
         EditingConfig editing = NublarConfig.editing();
-        this.model =
-                EditModel.of(
-                        this.candidate,
-                        new EditModel.Sources(
-                                this.shownDrive,
-                                GeneTable.current(),
-                                editing.gates(),
-                                editing.risk(),
-                                baseSpecies(this.candidate.getBaseDino()),
-                                this::coloursOf));
+        return EditModel.of(
+                candidate,
+                new EditModel.Sources(
+                        this.shownDrive,
+                        GeneTable.current(),
+                        editing.gates(),
+                        editing.risk(),
+                        baseSpecies(candidate.getBaseDino()),
+                        this::coloursOf));
     }
 
     private static EditGates gates() {
@@ -201,37 +172,40 @@ final class EditPage implements SequencerPage {
     /** Returns the three colours of a donor: its animal card's set, else the dim set. */
     private ColourSwatch coloursOf(EntityType<?> animal) {
         AnimalCard card = AnimalCard.of(animal);
-        if (card != null && card.colours().isPresent()) {
-            AnimalCard.ColourSet set = card.colours().get();
-            return new ColourSwatch(
-                    ARGB.opaque(set.first()), ARGB.opaque(set.second()), ARGB.opaque(set.third()));
-        }
         int dim = this.contrast.dimText();
-        return new ColourSwatch(dim, dim, dim);
+        if (card == null) {
+            return new ColourSwatch(dim, dim, dim);
+        }
+        return card.colours()
+                .map(set ->
+                        new ColourSwatch(
+                                ARGB.opaque(set.first()),
+                                ARGB.opaque(set.second()),
+                                ARGB.opaque(set.third())))
+                .orElseGet(() -> new ColourSwatch(dim, dim, dim));
     }
 
     /**
-     * Sends the candidate when the player lets go of a control and the server's check passes a
-     * change; else the candidate goes back to the Sequencer's genome.
+     * Installs a changed candidate from a control of the page, such as a donor slider's change, and
+     * builds its model at once, so every part of the page shows it in this frame. The control holds
+     * the candidate until its own release ({@link #releaseControl}).
+     *
+     * @param control the control that changed the candidate
+     * @param next the new candidate
      */
-    @Override
-    public void mouseReleased(MouseButtonEvent event) {
-        if (isHoldingControl()) {
-            commitCandidate();
-        }
+    void changeCandidate(Object control, DinoData next) {
+        this.candidate.change(control, next);
     }
 
-    private void commitCandidate() {
-        EditModel shownModel = this.model;
-        if (shownModel == null) {
-            return;
-        }
-        if (shownModel.isSendable(this.unchanged)) {
-            this.screen.sendUpdate(shownModel.candidate());
-        } else if (!this.candidate.equals(this.unchanged)) {
-            this.candidate = this.unchanged;
-            rebuildModel();
-        }
+    /**
+     * Ends the hold of a control: its own release callback calls this. Sends the candidate when the
+     * server's check passes a change; else the candidate goes back to the Sequencer's genome. The
+     * release of a control that holds nothing does nothing.
+     *
+     * @param control the control that the player let go of
+     */
+    void releaseControl(Object control) {
+        this.candidate.release(control);
     }
 
     /**

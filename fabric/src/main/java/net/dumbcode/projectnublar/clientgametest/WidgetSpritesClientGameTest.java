@@ -93,7 +93,8 @@ import org.lwjgl.glfw.GLFW;
  * "Next: Turtle to 100%", and {@code f14_t18_run_42} the same gene while a turtle sample runs.
  * {@code f14_t18_message} shows the message of the end of that run, and {@code f14_t18_isolated}
  * the purple row and card with the line to the Edit tab. {@code f14_t18_edit_tab} shows the tab
- * that a click on the line opens, in its Advanced view. {@code f14_t18_dark_animals} shows the bars of two dark animals,
+ * that a click on the line opens, in its Advanced view.
+ * {@code f14_t18_dark_animals} shows the bars of two dark animals,
  * which are a little lighter than the animals. {@code f14_t18_size} shows the 13 animals of one gene, scrolled.
  * {@code f14_t18_colour} shows the colour gene with 3 of 15, and {@code f14_t18_gender} the gene
  * that no animal gives.
@@ -234,7 +235,8 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(trapezoidIsUnder(client, "Basic"),
                 "The Edit tab does not open with the trapezoid under Basic"));
         capture(fixture, "f15_t15_view_basic", AWAY, List.of(VIEW_TRAPEZOID));
-        GuiPoint advanced = fixture.context.computeOnClient(client -> textCentre(client, "Advanced"));
+        GuiPoint advanced =
+                fixture.context.computeOnClient(client -> textCentre(client, "Advanced"));
         click(fixture, advanced);
         context.waitTicks(2 * SETTLE_TICKS);
         context.runOnClient(client -> require(trapezoidIsUnder(client, "Advanced"),
@@ -242,14 +244,17 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         capture(fixture, "f15_t15_view_advanced", AWAY, List.of(VIEW_TRAPEZOID));
     }
 
-    /** Returns true when the drawn trapezoid of the view switch reaches past both ends of a label. */
+    /**
+     * Returns true when the drawn trapezoid of the view switch reaches past both ends of a label.
+     */
     private static boolean trapezoidIsUnder(Minecraft client, String label) {
         var state = GuiProbe.screen(client, screen(client), AWAY.x(), AWAY.y());
-        Optional<ScreenRectangle> trapezoid =
-                boxOf(GuiProbe.blits(client, state, VIEW_TRAPEZOID));
+        ScreenRectangle box = boxOf(GuiProbe.blits(client, state, VIEW_TRAPEZOID)).orElse(null);
+        if (box == null) {
+            return false;
+        }
         for (GuiProbe.DrawnText line : GuiProbe.text(state)) {
-            if (line.value().equals(label) && trapezoid.isPresent()) {
-                ScreenRectangle box = trapezoid.get();
+            if (line.value().equals(label)) {
                 return box.left() < line.x() && box.right() > line.x() + client.font.width(label);
             }
         }

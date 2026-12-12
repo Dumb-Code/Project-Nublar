@@ -315,7 +315,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
      * EditRules#check}, F1.5 Task 10) and, when it passes, stores the server's own copy ({@link
      * EditRules#storedGenome}): the sure flag from the drive, the drive's id as its source and no
      * rolled value. A drive with no id gets one first, as at a screen opening ({@link #nameDrive}),
-     * so the copy can name it. A refused wish changes nothing. The server thread only.
+     * so the copy can name it. A refused wish changes nothing, and the genome goes to the clients
+     * again, so the screen that sent the wish takes the stored genome back. The server thread only.
      *
      * @param wish the genome that the screen sent; not kept
      * @param base the facts of the wish's base species
@@ -330,6 +331,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         EditVerdict verdict = EditRules.check(wish, context);
         if (verdict == EditVerdict.OK) {
             setDinoData(EditRules.storedGenome(wish, context));
+        } else {
+            markSyncDirty();
         }
         return verdict;
     }

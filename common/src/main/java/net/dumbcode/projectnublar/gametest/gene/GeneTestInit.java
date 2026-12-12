@@ -63,6 +63,10 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "acopieddrivehasthesamepresets",
                 () -> ColourButtonGameTests::aCopiedDriveHasTheSamePresets);
+        // A refused edit syncs the genome again (F1.5 Task 15, fix round 1).
+        TEST_FUNCTIONS.register(
+                "arefusededitsyncsthegenomeagain",
+                () -> EditCheckGameTests::aRefusedEditSyncsTheGenomeAgain);
     }
 
     private GeneTestInit() {

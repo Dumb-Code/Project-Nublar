@@ -14,6 +14,8 @@ import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
+import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.LookChoice;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
@@ -49,6 +51,15 @@ class EditModelTest {
                     true,
                     false,
                     false,
+                    List.of(VariantLayer.OWN_SET),
+                    List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
+
+    /** The same stand-in with the Triceratops horn lists. */
+    private static final BaseSpecies HORNED =
+            new BaseSpecies(
+                    true,
+                    false,
+                    true,
                     List.of(VariantLayer.OWN_SET),
                     List.of(new BaseSpecies.ColourLayer(VariantLayer.ownSet("base"), null)));
 
@@ -260,11 +271,79 @@ class EditModelTest {
 
         assertEquals(2, model.editSlots());
         assertEquals(0, model.editsUsed());
+        assertEquals(2, model.editSlotsFree());
+    }
+
+    // The gender bar and the 80 % crossing.
+
+    @Test
+    void theGenderBarOpensAtTheEditThreshold() {
+        Genes.Gene gender = Genes.byName("gender");
+
+        assertFalse(model(baseOnly(), drive(69)).isGeneOpen(gender), "open below 70 %");
+        assertTrue(model(baseOnly(), drive(70)).isGeneOpen(gender), "closed at 70 %");
+    }
+
+    @Test
+    void aMalePickIsSureAndUsesAnEditSlotFromEightyPercent() {
+        DinoData male = baseOnly().withGenderChoice(GenderChoice.MALE, false);
+
+        EditModel below = model(male, drive(79));
+        assertFalse(below.isGenderSure(), "sure at 79 %");
+        assertEquals(0, below.editsUsed());
+        assertEquals(2, below.editSlotsFree());
+        assertEquals(model(baseOnly(), drive(79)).risk(), below.risk(), "an unsure pick adds risk");
+
+        EditModel at = model(male, drive(80));
+        assertTrue(at.isGenderSure(), "not sure at 80 %");
+        assertEquals(1, at.editsUsed());
+        assertEquals(1, at.editSlotsFree());
+        assertTrue(
+                at.risk().failureChance() > model(baseOnly(), drive(80)).risk().failureChance(),
+                "the risk and the effects do not count the sure pick's edit");
+        assertEquals(EditVerdict.OK, at.verdict());
+    }
+
+    @Test
+    void theCheckReadsTheSureFlagAsTheCandidateHoldsIt() {
+        DinoData claimsSure = baseOnly().withGenderChoice(GenderChoice.MALE, true);
+
+        EditModel model = model(claimsSure, drive(79));
+
+        assertEquals(EditVerdict.GENDER_SURE_BELOW_THRESHOLD, model.verdict());
+        assertFalse(model.isGenderSure());
+        assertEquals(0, model.editsUsed());
+    }
+
+    // The look bars.
+
+    @Test
+    void thePhenotypeBarOpensAtOneHundredPercent() {
+        assertFalse(model(baseOnly(), drive(99)).isLookOpen(LookChoice.PHENOTYPE));
+        assertTrue(model(baseOnly(), drive(100)).isLookOpen(LookChoice.PHENOTYPE));
+    }
+
+    @Test
+    void theHornBarsOpenAtSeventyFivePercentForASpeciesWithHornListsOnly() {
+        assertFalse(model(baseOnly(), drive(74), HORNED).isLookOpen(LookChoice.HORN_SET));
+        assertTrue(model(baseOnly(), drive(75), HORNED).isLookOpen(LookChoice.HORN_SET));
+        assertTrue(model(baseOnly(), drive(75), HORNED).isLookOpen(LookChoice.HORN_COLOUR));
+        assertFalse(model(baseOnly(), drive(100)).isLookOpen(LookChoice.HORN_SET));
+    }
+
+    @Test
+    void theSpecialGeneBarOpensWithTheFirstSpecialSlot() {
+        assertFalse(model(baseOnly(), drive(49)).isLookOpen(LookChoice.SPECIAL_GENE));
+        assertTrue(model(baseOnly(), drive(50)).isLookOpen(LookChoice.SPECIAL_GENE));
     }
 
     // Fixtures.
 
     private static EditModel model(DinoData candidate, DriveData drive) {
+        return model(candidate, drive, DINOSAUR);
+    }
+
+    private static EditModel model(DinoData candidate, DriveData drive, BaseSpecies species) {
         return EditModel.of(
                 candidate,
                 new EditModel.Sources(
@@ -272,7 +351,7 @@ class EditModelTest {
                         GeneTable.current(),
                         GATES,
                         RiskCoefficients.DEFAULTS,
-                        DINOSAUR,
+                        species,
                         type -> type == EntityTypes.TURTLE ? TURTLE_COLOURS : OTHER_COLOURS));
     }
 

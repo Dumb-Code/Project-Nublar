@@ -39,6 +39,7 @@ import net.minecraft.world.item.ItemStack;
  *   <li>{@code anacceptededitisstoredwiththedrivesid}
  *   <li>{@code apacketwithnoopenmenuisignored}
  *   <li>{@code theserversetsthesureflagitself}
+ *   <li>{@code arefusededitsyncsthegenomeagain}
  * </ul>
  */
 public final class EditCheckGameTests {
@@ -49,6 +50,9 @@ public final class EditCheckGameTests {
 
     /** A base share that leaves the mix 10 % short of 100. */
     private static final double SHORT_BASE_SHARE = 90D;
+
+    /** Ticks for the syncs of a change to go out: more than the machine's sync delay. */
+    private static final int SYNC_SETTLE_TICKS = 5;
 
     private EditCheckGameTests() {
         throw new AssertionError("No EditCheckGameTests instances");
@@ -137,6 +141,36 @@ public final class EditCheckGameTests {
                 sequencer.getDinoData().genderChoice(), GenderChoice.RANDOM, "the stored pick");
         helper.assertTrue(!sequencer.getDinoData().genderSure(), "the Random pick is sure");
         helper.succeed();
+    }
+
+    /**
+     * A refused wish sends the Sequencer's genome to the clients again (F1.5 Task 15, fix round 1):
+     * the screen that sent it takes the stored genome back. Once the syncs of the set-up have gone
+     * out, a refused wish raises {@code syncsSent()}, and the genome stays as it was.
+     */
+    public static void aRefusedEditSyncsTheGenomeAgain(GameTestHelper helper) {
+        SequencerBlockEntity sequencer = place(helper, rexDrive(UUID.randomUUID()));
+        ServerPlayer player = openScreen(helper, sequencer);
+        DinoData before = sequencer.getDinoData().copy();
+        int[] syncsBefore = new int[1];
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SYNC_SETTLE_TICKS,
+                        () -> {
+                            syncsBefore[0] = sequencer.syncsSent();
+                            DinoData shortMix = rexWish();
+                            shortMix.setBasePercentage(SHORT_BASE_SHARE);
+                            send(player, sequencer, shortMix);
+                            assertUnchanged(helper, sequencer, before, "a mix that adds up to 90");
+                        })
+                .thenExecuteAfter(
+                        SYNC_SETTLE_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        sequencer.syncsSent() > syncsBefore[0],
+                                        "a refused wish sent no sync of the genome"))
+                .thenSucceed();
     }
 
     /** A drive that holds all the Tyrannosaurus DNA and {@code id}. */

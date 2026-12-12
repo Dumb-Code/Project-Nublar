@@ -666,7 +666,10 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("asavedpresetisonthedriveunderitsspecies", 20),
             machineTest("asavedpresetleavesthegenomeunchanged", 20),
             machineTest("apresetwiththecolourgenelockedisrefused", 20),
-            machineTest("acopieddrivehasthesamepresets", 20));
+            machineTest("acopieddrivehasthesamepresets", 20),
+            // A refused edit syncs the genome again (F1.5 Task 15, fix round 1), registered by
+            // GeneTestInit.
+            machineTest("arefusededitsyncsthegenomeagain", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

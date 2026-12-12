@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Client-only registries: the per-species texture layer definitions. {@code LAYER_REGISTRY} keys and layer name
- * strings are frozen texture-path contracts
+ * Client-only registries: the per-species texture layer definitions. {@code LAYER_REGISTRY} keys
+ * and layer name strings are frozen texture-path contracts
  * ({@code textures/entity/{path}/{male|female}/{layerName}.png}).
  */
 public class CommonClientClass {
@@ -24,6 +24,7 @@ public class CommonClientClass {
      */
     private static final Map<EntityType<?>, List<DinoLayer>> MALE_LAYER_REGISTRY = new HashMap<>();
 
+    /** Fills the client registries: the texture layers of each species. Once, at client start. */
     public static void initClient() {
         registerLayerNames();
     }

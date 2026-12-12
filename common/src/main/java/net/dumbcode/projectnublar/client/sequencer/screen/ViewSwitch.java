@@ -71,6 +71,9 @@ final class ViewSwitch {
     private int left;
     private int top;
 
+    /** The switch's box on the screen, which cuts the trapezoid; placed with the labels. */
+    private ScreenRectangle clip = EditLayout.viewSwitch();
+
     /**
      * Returns the left edge of a label's text from the page's left edge: "Basic" at the mock-up's x
      * 10, and "Advanced" right of it.
@@ -117,15 +120,6 @@ final class ViewSwitch {
         return List.of(this.basic, this.advanced);
     }
 
-    /**
-     * Returns true when {@code element} is one of the two labels.
-     *
-     * @param element a part of the screen, or null
-     */
-    boolean isLabel(@Nullable Object element) {
-        return element == this.basic || element == this.advanced;
-    }
-
     /** Returns the chosen view. */
     View view() {
         return this.view;
@@ -150,6 +144,13 @@ final class ViewSwitch {
                 left + labelX(View.ADVANCED, basicWidth), top, this.advanced.text().width());
         ScreenRectangle box = trapezoidBox();
         this.trapezoid.place(left + box.left(), top + box.top(), box.width());
+        ScreenRectangle switchBox = EditLayout.viewSwitch();
+        this.clip =
+                new ScreenRectangle(
+                        left + switchBox.left(),
+                        top + switchBox.top(),
+                        switchBox.width(),
+                        switchBox.height());
     }
 
     /**
@@ -213,12 +214,8 @@ final class ViewSwitch {
      * @param dimColour the ARGB colour of the label that is not chosen
      */
     void extract(GuiGraphicsExtractor graphics, Font font, int dimColour) {
-        ScreenRectangle clip = EditLayout.viewSwitch();
         graphics.enableScissor(
-                this.left + clip.left(),
-                this.top + clip.top(),
-                this.left + clip.right(),
-                this.top + clip.bottom());
+                this.clip.left(), this.clip.top(), this.clip.right(), this.clip.bottom());
         this.trapezoid.extract(graphics);
         graphics.disableScissor();
         this.basic.extractLabel(graphics, font, colourOf(View.BASIC, dimColour));
