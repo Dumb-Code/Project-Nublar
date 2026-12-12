@@ -5321,6 +5321,7 @@ Build in this order.
 - With `mobGriefing` off, or with no room, she lays the eggs on the ground, on a floor block from a tag.
 - **Hatch:** a nest egg waits 3 in-game days (72,000 ticks), then shakes 60 s and hatches at `hatch_success`. Lab eggs keep their own rules (F1.9).
 - Nest eggs use the natural egg texture (F1.9).
+- A nest egg's young carry no `sourceDrive`: clear it in `DinoData.toBredYoung`, or record no hatch for a bred egg, so that a lab drive's hatch ledger (F1.5) counts only its own clones. Today bred young keep the mother's `sourceDrive`, which is harmless only while no bred egg hatches through `IncubatedEggItem`.
 - A nest egg with sniffer DNA hatches 15 % slower on moss.
 - A failed nest egg cracks open, drops tissue (a DNA source for the Fossil Processor once F2.7 adds remains) and vanishes.
 
