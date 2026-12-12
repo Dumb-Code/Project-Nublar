@@ -1,0 +1,500 @@
+package net.dumbcode.projectnublar.client.sequencer.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
+import net.dumbcode.projectnublar.gui.motion.MotionSettings;
+import net.dumbcode.projectnublar.gui.widget.MixBar;
+import net.dumbcode.projectnublar.gui.widget.ShareSlider;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The left column of the Edit tab's Basic view ({@code drawEB} of the approved mock-up {@code
+ * docs/mockups/2026-10-30-sequencer-m3e-mockup.html}): the base row marked "Base", a row for each
+ * donor, the "+ Add donor" row while the mix has room for one more donor, the locked row with the
+ * DNA percent that opens it, and the DNA mix bar under them. Each base or donor row has the
+ * animal's swatch, its name, its share and a {@link ShareSlider} in its three colours.
+ *
+ * <p>A drag of a donor's slider takes from the base or gives back to it; a drag of the base's
+ * slider changes the donors in proportion; a donor that the player lets go at 0 % leaves the mix.
+ * Below the clone threshold no slider moves. A click on a row opens the animal picker through the
+ * page. The rows follow the page's {@link EditModel}: {@link #show} when it changes, never per
+ * frame. Client thread only.
+ */
+final class DonorRows {
+    /** The key of the dim "Base" mark after the base dinosaur's name. */
+    static final String BASE_KEY = key("base");
+
+    /** The key of the "+ Add donor (3)" row, with the number of animals that the picker lists. */
+    static final String ADD_KEY = key("add_donor");
+
+    /** The key of the "+ Add donor" row's text while its picker is open: "Pick one →". */
+    static final String PICK_ONE_KEY = key("pick_one");
+
+    /** The key of the first row while the genome has no base dinosaur. */
+    static final String PICK_BASE_KEY = key("pick_base");
+
+    /** The key of the locked row's "Locked". */
+    static final String LOCKED_KEY = key("locked");
+
+    /** The key of the DNA percent that opens the locked row: "75% DNA". */
+    static final String OPENS_AT_KEY = key("opens_at");
+
+    /** The key of the "DNA mix" label over the bar. */
+    static final String MIX_KEY = key("mix");
+
+    /** The key of the screen reader's name of the base's slider. */
+    static final String BASE_SHARE_KEY = key("share.base");
+
+    /** The key of the screen reader's name of a donor's slider, with the donor row's number. */
+    static final String DONOR_SHARE_KEY = key("share.donor");
+
+    /** The rows that the column has room for: the base and three donors. */
+    static final int SLOTS = 4;
+
+    /** The top of the first row's text, from the top of the page. */
+    static final int FIRST_ROW_Y = 32;
+
+    /** The distance from one row to the next. */
+    static final int ROW_PITCH = 28;
+
+    private static final int FULL_PERCENT = 100;
+    private static final int SLIDER_X = 12;
+    private static final int SLIDER_DOWN = 9;
+    private static final int SLIDER_WIDTH = 86;
+    private static final int MIX_LABEL_X = 12;
+    private static final int MIX_LABEL_Y = 142;
+    private static final int MIX_RIGHT = 98;
+    private static final int MIX_BAR_X = 12;
+    private static final int MIX_BAR_Y = 153;
+    private static final int MIX_BAR_WIDTH = 87;
+    private static final int TEXT_COLOUR = 0xFFFFFFFF;
+
+    private final Host host;
+    private final DonorRowWidget[] rows = new DonorRowWidget[SLOTS];
+    private final ShareSlider[] sliders = new ShareSlider[SLOTS];
+    private final MixBar mixBar = new MixBar(SequencerWidgetLooks.MIX_PART);
+    private final Component mixLabel = Component.translatable(MIX_KEY);
+    private List<Line> lines = List.of();
+    private Component mixTotal = Component.literal(FULL_PERCENT + "%");
+    private @Nullable Font font;
+    private int mixTotalWidth;
+    private EditGates gates = EditGates.DEFAULTS;
+    private int left;
+    private int top;
+    private int dimText = ContrastLevel.STANDARD.dimText();
+    private boolean shown;
+
+    /** The candidate when the base's slider began a drag; null while it is not dragged. */
+    private @Nullable DinoData baseDragStart;
+
+    /**
+     * Makes the column with its rows and sliders, all hidden until {@link #show}.
+     *
+     * @param host the page that holds the candidate and opens the picker
+     * @throws NullPointerException if {@code host} is null
+     */
+    DonorRows(Host host) {
+        this.host = Objects.requireNonNull(host, "host");
+        ShareSlider.Look look = SequencerWidgetLooks.shareSlider(MotionSettings.contrast());
+        for (int slot = 0; slot < SLOTS; slot++) {
+            int index = slot;
+            Component name =
+                    slot == 0
+                            ? Component.translatable(BASE_SHARE_KEY)
+                            : Component.translatable(DONOR_SHARE_KEY, slot);
+            this.sliders[slot] =
+                    new ShareSlider(
+                            look, name, value -> changed(index, value), value -> released(index));
+            this.sliders[slot].visible = false;
+            this.rows[slot] = new DonorRowWidget(host::openPicker);
+        }
+    }
+
+    private static String key(String name) {
+        return "gui." + Constants.MODID + ".sequencer.edit." + name;
+    }
+
+    /**
+     * Returns the rows of a model from the top down: the base row (or a row that asks for a base),
+     * the donor rows, the "+ Add donor" row while the mix has room, then the locked row while a
+     * donor row is still locked. At most {@link #SLOTS} rows: a genome of the legacy form can hold
+     * more donors than the column shows.
+     *
+     * @param model the page's model
+     * @param donorChoices the number of animals that the picker lists for a new donor
+     * @param gates the editing values
+     */
+    static List<Line> linesOf(EditModel model, int donorChoices, EditGates gates) {
+        List<Line> lines = new ArrayList<>(SLOTS);
+        int baseShare = 0;
+        for (EditModel.MixRow row : model.mixRows()) {
+            if (row.base()) {
+                baseShare = row.share();
+                lines.add(new BaseLine(row, model.slidersMove()));
+            }
+        }
+        if (lines.isEmpty()) {
+            lines.add(new NoBaseLine());
+        }
+        for (EditModel.MixRow row : model.mixRows()) {
+            if (!row.base()) {
+                int maximum = Math.min(gates.donorMaxShare(), row.share() + baseShare);
+                lines.add(new DonorLine(row, maximum, model.slidersMove()));
+            }
+        }
+        if (model.hasOpenRow()) {
+            lines.add(new AddLine(donorChoices));
+        }
+        model.lockedRowOpensAt().ifPresent(percent -> lines.add(new LockedLine(percent)));
+        return List.copyOf(lines.subList(0, Math.min(SLOTS, lines.size())));
+    }
+
+    /**
+     * Returns the widgets of the column for the screen: the sliders first, so a click on a slider
+     * reaches it before the row under it.
+     */
+    List<AbstractWidget> widgets() {
+        List<AbstractWidget> widgets = new ArrayList<>(2 * SLOTS);
+        widgets.addAll(List.of(this.sliders));
+        widgets.addAll(List.of(this.rows));
+        return widgets;
+    }
+
+    /**
+     * Places the rows, the sliders and the mix bar and takes the player's contrast level. Call it
+     * when the page places its parts, on open and on resize.
+     *
+     * @param left the left edge of the page
+     * @param top the top edge of the page
+     * @param font the screen's font
+     * @param contrast the player's contrast level
+     */
+    void place(int left, int top, Font font, ContrastLevel contrast) {
+        this.left = left;
+        this.top = top;
+        this.dimText = contrast.dimText();
+        this.font = font;
+        this.mixTotalWidth = font.width(this.mixTotal);
+        for (int slot = 0; slot < SLOTS; slot++) {
+            int rowY = top + FIRST_ROW_Y + slot * ROW_PITCH;
+            this.rows[slot].place(left, rowY, font, contrast);
+            this.sliders[slot].setRectangle(
+                    SLIDER_WIDTH, ShareSlider.HEIGHT, left + SLIDER_X, rowY + SLIDER_DOWN);
+        }
+        this.mixBar.place(left + MIX_BAR_X, top + MIX_BAR_Y, MIX_BAR_WIDTH);
+    }
+
+    /**
+     * Shows the rows of a new model: the texts, the slider places and colours, and the mix bar's
+     * parts, which move to their new widths.
+     *
+     * @param model the page's model
+     * @param donorChoices the number of animals that the picker lists for a new donor
+     * @param gates the editing values
+     */
+    void show(EditModel model, int donorChoices, EditGates gates) {
+        this.gates = gates;
+        this.lines = linesOf(model, donorChoices, gates);
+        int total = 0;
+        List<MixBar.Part> parts = new ArrayList<>(model.mixRows().size());
+        for (EditModel.MixRow row : model.mixRows()) {
+            parts.add(new MixBar.Part(row.colours(), row.share()));
+            total += row.share();
+        }
+        this.mixBar.set(parts);
+        this.mixTotal = Component.literal(total + "%");
+        Font placed = this.font;
+        this.mixTotalWidth = placed == null ? 0 : placed.width(this.mixTotal);
+        for (int slot = 0; slot < SLOTS; slot++) {
+            Line line = lineAt(slot);
+            this.rows[slot].show(line);
+            showSlider(this.sliders[slot], line);
+        }
+        applyShown();
+    }
+
+    private static void showSlider(ShareSlider slider, @Nullable Line line) {
+        if (line instanceof BaseLine base) {
+            slider.setColours(base.row().colours());
+            slider.setMaximum(FULL_PERCENT);
+            slider.setValue(base.row().share());
+        } else if (line instanceof DonorLine donor) {
+            slider.setColours(donor.row().colours());
+            slider.setMaximum(donor.maximum());
+            slider.setValue(donor.row().share());
+        }
+    }
+
+    /**
+     * Shows or hides the column's widgets: shown on the Edit tab's Basic view only.
+     *
+     * @param shown true while the Basic view shows
+     */
+    void setShown(boolean shown) {
+        if (shown != this.shown) {
+            this.shown = shown;
+            applyShown();
+        }
+    }
+
+    private void applyShown() {
+        for (int slot = 0; slot < SLOTS; slot++) {
+            Line line = lineAt(slot);
+            this.rows[slot].visible = this.shown && line != null;
+            this.sliders[slot].visible =
+                    this.shown && (line instanceof BaseLine || line instanceof DonorLine);
+        }
+    }
+
+    private @Nullable Line lineAt(int slot) {
+        return slot < this.lines.size() ? this.lines.get(slot) : null;
+    }
+
+    /** Returns the box of the row that asks for the next input, for its glow; null for none. */
+    @Nullable
+    DonorRowWidget nextInputRow() {
+        for (int slot = 0; slot < SLOTS; slot++) {
+            Line line = lineAt(slot);
+            if (line instanceof AddLine || line instanceof NoBaseLine) {
+                return this.rows[slot];
+            }
+        }
+        return null;
+    }
+
+    /** Returns the whole name of a row under the pointer that shows a cut one, else null. */
+    @Nullable
+    Component tooltip(int mouseX, int mouseY) {
+        for (DonorRowWidget row : this.rows) {
+            if (row.visible && row.isMouseOver(mouseX, mouseY)) {
+                return row.cutText();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Draws the rows, the sliders, "DNA mix" with the total and the mix bar.
+     *
+     * @param graphics the graphics of the frame
+     * @param font the screen's font
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param pickingFor the target of the open picker, or null while it is closed
+     * @param stepSeconds the time since the last frame in seconds
+     */
+    void extract(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            int mouseX,
+            int mouseY,
+            AnimalPicker.@Nullable Target pickingFor,
+            double stepSeconds) {
+        for (DonorRowWidget row : this.rows) {
+            row.setPicking(pickingFor);
+            row.extractRenderState(graphics, mouseX, mouseY, 0);
+        }
+        for (ShareSlider slider : this.sliders) {
+            slider.extractRenderState(graphics, mouseX, mouseY, 0);
+        }
+        graphics.text(
+                font,
+                this.mixLabel,
+                this.left + MIX_LABEL_X,
+                this.top + MIX_LABEL_Y,
+                this.dimText,
+                true);
+        graphics.text(
+                font,
+                this.mixTotal,
+                this.left + MIX_RIGHT - this.mixTotalWidth,
+                this.top + MIX_LABEL_Y,
+                TEXT_COLOUR,
+                true);
+        this.mixBar.step(stepSeconds);
+        this.mixBar.extract(graphics);
+    }
+
+    /** Takes a new value of a slider: the share changes in the candidate at once. */
+    private void changed(int slot, int value) {
+        Line line = lineAt(slot);
+        ShareSlider slider = this.sliders[slot];
+        EditModel model = this.host.model();
+        if (line instanceof BaseLine base && base.moves()) {
+            DinoData start = this.baseDragStart;
+            if (start == null) {
+                start = model.candidate();
+                this.baseDragStart = start;
+            }
+            this.host.change(slider, EditModel.withBaseShare(start, value, this.gates));
+        } else if (line instanceof DonorLine donor && donor.moves()) {
+            DinoData candidate = model.candidate();
+            DinoData.EntityInfo key = EditModel.donorKey(candidate, donor.row().animal());
+            if (key != null) {
+                this.host.change(
+                        slider, EditModel.withDonorShare(candidate, key, value, this.gates));
+            }
+        } else if (line instanceof BaseLine base) {
+            slider.setValue(base.row().share());
+        } else if (line instanceof DonorLine donor) {
+            slider.setValue(donor.row().share());
+        }
+    }
+
+    /**
+     * Ends a slider's drag or key step: a donor at 0 % leaves the mix, then the page sends the
+     * candidate or takes it back, and plays the click.
+     */
+    private void released(int slot) {
+        this.baseDragStart = null;
+        ShareSlider slider = this.sliders[slot];
+        DinoData candidate = this.host.model().candidate();
+        DinoData kept = EditModel.withoutEmptyDonors(candidate);
+        if (!kept.equals(candidate)) {
+            this.host.change(slider, kept);
+        }
+        this.host.release(slider);
+        AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
+    }
+
+    /** What the column needs of the page. */
+    interface Host {
+        /** Returns the page's model of the candidate. */
+        EditModel model();
+
+        /**
+         * Installs a changed candidate from a control, which holds it until its release.
+         *
+         * @param control the control
+         * @param next the new candidate
+         */
+        void change(Object control, DinoData next);
+
+        /**
+         * Ends the hold of a control: sends the candidate or takes it back.
+         *
+         * @param control the control that the player let go of
+         */
+        void release(Object control);
+
+        /**
+         * Opens the animal picker for a row.
+         *
+         * @param target what a pick fills
+         */
+        void openPicker(AnimalPicker.Target target);
+    }
+
+    /** One row of the column. */
+    sealed interface Line permits BaseLine, DonorLine, AddLine, LockedLine, NoBaseLine {
+        /** Returns the main text of the row: the animal's name, or the row's label. */
+        Component label();
+
+        /** Returns the text at the right end of the row, such as "90%"; empty for none. */
+        Component detail();
+    }
+
+    /**
+     * The base dinosaur's row.
+     *
+     * @param row the base dinosaur's share and colours
+     * @param moves true when its slider moves
+     */
+    record BaseLine(EditModel.MixRow row, boolean moves) implements Line {
+        /** Checks the row. */
+        BaseLine {
+            Objects.requireNonNull(row, "row");
+        }
+
+        @Override
+        public Component label() {
+            return this.row.animal().getDescription();
+        }
+
+        @Override
+        public Component detail() {
+            return Component.literal(this.row.share() + "%");
+        }
+    }
+
+    /**
+     * A donor's row.
+     *
+     * @param row the donor's share and colours
+     * @param maximum the highest share of its slider: the donor maximum, or what the base can give
+     * @param moves true when its slider moves
+     */
+    record DonorLine(EditModel.MixRow row, int maximum, boolean moves) implements Line {
+        /** Checks the row. */
+        DonorLine {
+            Objects.requireNonNull(row, "row");
+        }
+
+        @Override
+        public Component label() {
+            return this.row.animal().getDescription();
+        }
+
+        @Override
+        public Component detail() {
+            return Component.literal(this.row.share() + "%");
+        }
+    }
+
+    /**
+     * The "+ Add donor" row, while the mix has room for one more donor.
+     *
+     * @param choices the number of animals that the picker lists
+     */
+    record AddLine(int choices) implements Line {
+        @Override
+        public Component label() {
+            return Component.translatable(ADD_KEY, this.choices);
+        }
+
+        @Override
+        public Component detail() {
+            return Component.empty();
+        }
+    }
+
+    /**
+     * The next donor row that the drive's DNA of the base dinosaur has not opened.
+     *
+     * @param opensAtPercent the DNA percent that opens it
+     */
+    record LockedLine(int opensAtPercent) implements Line {
+        @Override
+        public Component label() {
+            return Component.translatable(LOCKED_KEY);
+        }
+
+        @Override
+        public Component detail() {
+            return Component.translatable(OPENS_AT_KEY, this.opensAtPercent);
+        }
+    }
+
+    /** The first row while the genome has no base dinosaur: a click opens the dinosaurs. */
+    record NoBaseLine() implements Line {
+        @Override
+        public Component label() {
+            return Component.translatable(PICK_BASE_KEY);
+        }
+
+        @Override
+        public Component detail() {
+            return Component.empty();
+        }
+    }
+}

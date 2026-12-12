@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.world.entity.EntityType;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Everything the Edit tab shows of one candidate genome: the base and donor rows, the open and the
@@ -50,6 +51,9 @@ final class EditModel {
     /** The screen's cyan-to-blue set of the base dinosaur, never its skin colours (D300). */
     static final ColourSwatch BASE_COLOURS = new ColourSwatch(0xFF7FE6F7, 0xFF3FA6E0, 0xFF2E6FD0);
 
+    /** The share that a new donor starts at, from the base: the approved mock-up's 10 %. */
+    static final int NEW_DONOR_SHARE = 10;
+
     private static final int FULL_PERCENT = 100;
     private static final double HUNDREDTHS_PER_PERCENT = 100.0;
     private static final String JUMP_GENE = "jump";
@@ -62,6 +66,8 @@ final class EditModel {
     private final List<MixRow> mixRows;
     private final List<MixBar.Part> mixParts;
     private final int donorSlots;
+    private final boolean slidersMove;
+    private final int lowestBaseShare;
     private final OptionalInt lockedRowOpensAt;
     private final GeneValues geneValues;
     private final Risk risk;
@@ -81,6 +87,8 @@ final class EditModel {
         this.mixRows = mixRowsOf(candidate, sources.colours());
         this.mixParts = mixPartsOf(this.mixRows);
         this.donorSlots = EditRules.donorSlots(baseDna, gates);
+        this.slidersMove = EditRules.canClone(baseDna, gates);
+        this.lowestBaseShare = lowestBaseShare(candidate, gates);
         this.lockedRowOpensAt = lockedRowOpensAt(this.donorSlots, gates);
         // The derived values read the genome as the server would store it: the sure flag from the
         // drive. The check reads the candidate as it is, as the server reads the wish.
@@ -279,6 +287,156 @@ final class EditModel {
         return next;
     }
 
+    /**
+     * Returns the lowest share that the base's slider can reach: the share at which the largest
+     * donor, grown in proportion with the others, reaches {@link EditGates#donorMaxShare()}. It is
+     * 100 with no donor share, and never above the base's own share.
+     *
+     * @param candidate the candidate of the new form ({@link #toNewForm}); not changed
+     * @param gates the editing values
+     */
+    static int lowestBaseShare(DinoData candidate, EditGates gates) {
+        int total = 0;
+        int largest = 0;
+        for (double share : candidate.getEntityPercentages().values()) {
+            int whole = (int) Math.round(share);
+            total += whole;
+            largest = Math.max(largest, whole);
+        }
+        if (largest <= 0) {
+            return FULL_PERCENT;
+        }
+        long most = Math.min(FULL_PERCENT, (long) total * gates.donorMaxShare() / largest);
+        return FULL_PERCENT - (int) Math.max(total, most);
+    }
+
+    /**
+     * Returns the candidate with the base at a new share, and each donor changed in proportion to
+     * its share in {@code start}, so the shares still add up to 100 (this plan's default for a drag
+     * of the base's slider). The base stops at {@link #lowestBaseShare} and at 100; a donor that
+     * reaches 0 stays in the mix at 0 until the player lets go. The donors' whole percents are
+     * found by the largest remainder, so their sum is exact.
+     *
+     * @param start the candidate when the drag began, of the new form; not changed
+     * @param wantedShare the base share that the player asks for, in whole percent
+     * @param gates the editing values
+     * @return a new candidate
+     */
+    static DinoData withBaseShare(DinoData start, int wantedShare, EditGates gates) {
+        DinoData next = start.copy();
+        List<Map.Entry<DinoData.EntityInfo, Double>> donors =
+                new ArrayList<>(next.getEntityPercentages().entrySet());
+        int total = 0;
+        for (Map.Entry<DinoData.EntityInfo, Double> donor : donors) {
+            total += (int) Math.round(donor.getValue());
+        }
+        if (total <= 0) {
+            return next;
+        }
+        int base = Math.clamp(wantedShare, lowestBaseShare(start, gates), FULL_PERCENT);
+        int[] shares = proportionalShares(donors, total, FULL_PERCENT - base);
+        for (int i = 0; i < shares.length; i++) {
+            next.addEntity(donors.get(i).getKey(), shares[i]);
+        }
+        next.setBasePercentage(base);
+        return next;
+    }
+
+    /** Splits {@code sum} in proportion to the donors' whole shares, by the largest remainder. */
+    private static int[] proportionalShares(
+            List<Map.Entry<DinoData.EntityInfo, Double>> donors, int total, int sum) {
+        int[] shares = new int[donors.size()];
+        long[] remainders = new long[donors.size()];
+        int given = 0;
+        for (int i = 0; i < shares.length; i++) {
+            long exact = Math.round(donors.get(i).getValue()) * (long) sum;
+            shares[i] = (int) (exact / total);
+            remainders[i] = exact % total;
+            given += shares[i];
+        }
+        for (; given < sum; given++) {
+            int largest = 0;
+            for (int i = 1; i < shares.length; i++) {
+                if (remainders[i] > remainders[largest]) {
+                    largest = i;
+                }
+            }
+            shares[largest]++;
+            remainders[largest] = -1;
+        }
+        return shares;
+    }
+
+    /**
+     * Returns the candidate without its donors at 0 %: a donor that the player lets go at 0 %
+     * leaves the mix. The base share stays.
+     *
+     * @param candidate the candidate; not changed
+     * @return a new candidate
+     */
+    static DinoData withoutEmptyDonors(DinoData candidate) {
+        DinoData next = candidate.copy();
+        next.getEntityPercentages().values().removeIf(share -> Math.round(share) <= 0);
+        return next;
+    }
+
+    /**
+     * Returns the candidate with a picked donor: in the place of {@code replaced} with its share,
+     * or as a new donor at {@link #NEW_DONOR_SHARE} from the base ({@link #withDonorShare}).
+     *
+     * @param candidate the candidate of the new form; not changed
+     * @param replaced the donor that the pick swaps out, or null for a new donor
+     * @param picked the picked animal
+     * @param gates the editing values
+     * @return a new candidate
+     * @throws NullPointerException if {@code picked} is null
+     */
+    static DinoData withDonor(
+            DinoData candidate,
+            DinoData.@Nullable EntityInfo replaced,
+            DinoData.EntityInfo picked,
+            EditGates gates) {
+        Objects.requireNonNull(picked, "picked");
+        if (replaced == null) {
+            return withDonorShare(candidate, picked, NEW_DONOR_SHARE, gates);
+        }
+        DinoData next = candidate.copy();
+        Double share = next.getEntityPercentages().remove(replaced);
+        next.addEntity(picked, share == null ? 0 : share);
+        return next;
+    }
+
+    /**
+     * Returns the candidate with another base dinosaur; the shares stay.
+     *
+     * @param candidate the candidate; not changed
+     * @param base the picked dinosaur
+     * @return a new candidate
+     * @throws NullPointerException if {@code base} is null
+     */
+    static DinoData withBase(DinoData candidate, EntityType<?> base) {
+        Objects.requireNonNull(base, "base");
+        DinoData next = candidate.copy();
+        next.setBaseDino(base);
+        return next;
+    }
+
+    /**
+     * Returns the key of a donor of the candidate, with its variant, or null when the animal is no
+     * donor.
+     *
+     * @param candidate the candidate
+     * @param animal the donor animal
+     */
+    static DinoData.@Nullable EntityInfo donorKey(DinoData candidate, EntityType<?> animal) {
+        for (DinoData.EntityInfo key : candidate.getEntityPercentages().keySet()) {
+            if (key.type() == animal) {
+                return key;
+            }
+        }
+        return null;
+    }
+
     /** Returns a copy of the candidate genome, which the page sends to the server. */
     DinoData candidate() {
         return this.candidate.copy();
@@ -307,6 +465,22 @@ final class EditModel {
     /** Returns how many donors the drive's DNA of the base dinosaur allows, 0 to 3. */
     int donorSlots() {
         return this.donorSlots;
+    }
+
+    /**
+     * Returns true when the share sliders move: the drive has the base dinosaur's DNA at the clone
+     * threshold or above ({@link EditRules#canClone}).
+     */
+    boolean slidersMove() {
+        return this.slidersMove;
+    }
+
+    /**
+     * Returns the lowest share of the base's slider ({@link #lowestBaseShare(DinoData,
+     * EditGates)}).
+     */
+    int lowestBaseShare() {
+        return this.lowestBaseShare;
     }
 
     /** Returns true when the mix has room for one more donor: the "+ Add donor" row shows. */

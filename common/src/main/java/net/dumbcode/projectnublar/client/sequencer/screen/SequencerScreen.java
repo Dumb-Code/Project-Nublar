@@ -27,6 +27,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.sounds.SoundManager;
@@ -624,6 +625,12 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
                 || mouseX > this.leftPos + this.imageWidth - 87
                 || mouseY < this.topPos + 31
                 || mouseY > this.topPos + this.imageHeight - 31;
+    }
+
+    /** Gives a key to the shown page first: vanilla's Esc would close the screen at once. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return this.pages.get(this.currentTab).keyPressed(event) || super.keyPressed(event);
     }
 
     @Override

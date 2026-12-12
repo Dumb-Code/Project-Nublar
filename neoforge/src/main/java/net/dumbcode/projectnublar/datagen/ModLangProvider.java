@@ -437,5 +437,20 @@ public class ModLangProvider extends LanguageProvider {
         add(SequencerSounds.subtitleKey(SequencerSounds.DOOR_CLOSE_ID), "Sequencer door closes");
         add("gui." + Constants.MODID + ".sequencer.edit.view.basic", "Basic");
         add("gui." + Constants.MODID + ".sequencer.edit.view.advanced", "Advanced");
+        add("gui." + Constants.MODID + ".sequencer.edit.base", "Base");
+        add("gui." + Constants.MODID + ".sequencer.edit.add_donor", "Add donor (%s)");
+        add("gui." + Constants.MODID + ".sequencer.edit.pick_one", "Pick one \u2192");
+        add("gui." + Constants.MODID + ".sequencer.edit.pick_base", "Pick a base");
+        add("gui." + Constants.MODID + ".sequencer.edit.locked", "Locked");
+        add("gui." + Constants.MODID + ".sequencer.edit.opens_at", "%s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.mix", "DNA mix");
+        add("gui." + Constants.MODID + ".sequencer.edit.share.base", "Base share");
+        add("gui." + Constants.MODID + ".sequencer.edit.share.donor", "Donor %s share");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.donor", "Pick a donor");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.swap", "Swap %s");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.in_mix", "In mix");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.needs_dna", "Needs %s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.picker.list", "Animals");
+        add("gui." + Constants.MODID + ".sequencer.edit.event.added", "%s added as a donor");
     }
 }

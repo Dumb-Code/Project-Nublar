@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.gene.GeneTable;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
@@ -16,10 +17,14 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.EventMessage;
+import net.dumbcode.projectnublar.gui.widget.NextInputGlow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -31,8 +36,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The Edit tab of the Sequencer screen (F1.5): the Edit page art, the Basic and Advanced switch
  * ({@link ViewSwitch}) and the event message of the approved mock-ups ({@code drawEB} and {@code
- * drawEA} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The parts of the two views
- * join from F1.5 Task 16 on; each reads the one {@link EditModel} of the page.
+ * drawEA} of {@code docs/mockups/2026-10-30-sequencer-m3e-mockup.html}). The Basic view shows the
+ * base and donor rows with the DNA mix bar ({@link DonorRows}) and opens the {@link AnimalPicker}
+ * on demand; the other parts of the two views join in later tasks. Each part reads the one {@link
+ * EditModel} of the page.
  *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
  * in the form that the page writes ({@link EditModel#toNewForm}), which the controls change. It
@@ -44,8 +51,21 @@ import org.jetbrains.annotations.Nullable;
  * 21. Client thread only.
  */
 final class EditPage implements SequencerPage {
+    /** The key of the event message of a new donor: "Wolf added as a donor". */
+    static final String ADDED_KEY = "gui." + Constants.MODID + ".sequencer.edit.event.added";
+
     /** The Edit page art with its trapezoid painted out; the switch draws the trapezoid. */
     private static final Identifier PAGE = Constants.modLoc("textures/gui/edit_page_plain.png");
+
+    /** The glow of the "+ Add donor" row: the peak frame with 12 px of halo room. */
+    private static final NextInputGlow.Look BUTTON_GLOW =
+            new NextInputGlow.Look(
+                    Constants.modLoc("sequencer/glow_button"), 12, NextInputGlow.PEAK_OPACITY);
+
+    /** The glow of the open picker: the peak frame with 12 px of halo room. */
+    private static final NextInputGlow.Look PANEL_GLOW =
+            new NextInputGlow.Look(
+                    Constants.modLoc("sequencer/glow_panel"), 12, NextInputGlow.PEAK_OPACITY);
 
     private final SequencerScreen screen;
     private final SequencerMenu menu;
@@ -53,6 +73,11 @@ final class EditPage implements SequencerPage {
     private final EventMessage message =
             new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
     private final EditCandidate candidate;
+    private final DonorRows donorRows = new DonorRows(new Controls());
+    private final AnimalPicker picker = new AnimalPicker(this::pick);
+    private final NextInputGlow glow = new NextInputGlow();
+    private @Nullable EditModel shownModel;
+    private boolean shown;
     private ContrastLevel contrast = MotionSettings.contrast();
     private int left;
     private int top;
@@ -82,11 +107,24 @@ final class EditPage implements SequencerPage {
         for (AbstractWidget label : this.viewSwitch.widgets()) {
             this.screen.addPageWidget(label);
         }
+        Font font = this.screen.getFont();
+        this.donorRows.place(left, top, font, this.contrast);
+        for (AbstractWidget widget : this.donorRows.widgets()) {
+            this.screen.addPageWidget(widget);
+        }
+        ScreenRectangle panel = EditLayout.panelBox();
+        this.picker.place(
+                new ScreenRectangle(
+                        left + panel.left(), top + panel.top(), panel.width(), panel.height()),
+                this.contrast);
+        this.screen.addPageWidget(this.picker);
         this.message.place(
                 this.contrast.sprite(SequencerSprites.MESSAGE_FRAME),
                 left + EditLayout.MESSAGE_CENTRE_X,
                 top + EditLayout.MESSAGE_TOP);
         refresh();
+        this.shownModel = null;
+        followModel();
     }
 
     /** Chooses the Advanced view, which shows when the page shows next. */
@@ -96,14 +134,27 @@ final class EditPage implements SequencerPage {
 
     @Override
     public void onShown() {
+        this.shown = true;
         this.viewSwitch.setShown(true);
     }
 
-    /** Hides the page and goes back to the Basic view, which its tab opens with. */
+    /**
+     * Hides the page and goes back to the Basic view, which its tab opens with. The picker closes,
+     * and a dinosaur that the player only looked at goes back to the Sequencer's base.
+     */
     @Override
     public void onHidden() {
+        this.shown = false;
         this.viewSwitch.setShown(false);
         this.viewSwitch.snapTo(ViewSwitch.View.BASIC);
+        this.picker.close();
+        this.donorRows.setShown(false);
+        this.candidate.release(this.picker);
+    }
+
+    /** Returns true while the animal picker is open: the preview then has half its room. */
+    boolean isPanelOpen() {
+        return this.picker.isOpen();
     }
 
     /** Follows the Sequencer's genome, the drive and the gene table when one of them changed. */
@@ -186,6 +237,119 @@ final class EditPage implements SequencerPage {
     }
 
     /**
+     * Shows the candidate's model in the rows and the open picker when it is a new one: after a
+     * control changed the candidate, the server synced the genome, or the drive or the gene table
+     * changed. A reference check in each frame; the work runs only on a change.
+     */
+    private void followModel() {
+        if (!this.candidate.hasModel()) {
+            return;
+        }
+        EditModel model = this.candidate.model();
+        if (model == this.shownModel) {
+            return;
+        }
+        this.shownModel = model;
+        DinoData shownCandidate = model.candidate();
+        AnimalPicker.Pool pool = pool();
+        int donorChoices =
+                AnimalPicker.choices(new AnimalPicker.ForNewDonor(), shownCandidate, pool).size();
+        this.donorRows.show(model, donorChoices, pool.gates());
+        AnimalPicker.Target target = this.picker.target();
+        if (target != null) {
+            this.picker.show(
+                    AnimalPicker.choices(target, shownCandidate, pool),
+                    this.screen.getFont()::width);
+        }
+    }
+
+    /** Returns what picks the animals of the picker: the drive in the slot and the gene table. */
+    private AnimalPicker.Pool pool() {
+        return new AnimalPicker.Pool(
+                this.shownDrive,
+                GeneTable.current(),
+                EditPage::isDinosaur,
+                gates(),
+                this::coloursOf);
+    }
+
+    /** Returns true for a dinosaur of the mod, which only the base row's picker lists. */
+    private static boolean isDinosaur(EntityType<?> type) {
+        return BaseSpecies.of(type, any -> SpeciesData.FALLBACK).dinosaur();
+    }
+
+    /** Opens the animal picker for a row, with the animals that the target lists. */
+    private void openPicker(AnimalPicker.Target target) {
+        EditModel model = this.candidate.model();
+        this.picker.open(
+                target,
+                AnimalPicker.choices(target, model.candidate(), pool()),
+                this.nowSeconds,
+                this.screen.getFont()::width);
+        this.screen.setFocused(this.picker);
+    }
+
+    /**
+     * Takes the picked animal: the picker closes and the row fills in the same frame. The pick is
+     * sent when the server's check passes it, else it goes back. A dinosaur below the clone
+     * threshold is only looked at (decision 23): it stays in the candidate, held by the picker and
+     * never sent, until the next pick or until the page hides.
+     */
+    private void pick(AnimalPicker.Choice choice) {
+        AnimalPicker.Target target = this.picker.target();
+        this.picker.close();
+        if (target == null) {
+            return;
+        }
+        DinoData current = this.candidate.model().candidate();
+        DinoData next = AnimalPicker.pick(target, current, choice, gates());
+        if (next.equals(current)) {
+            return;
+        }
+        this.candidate.change(this.picker, next);
+        if (choice.state() == AnimalPicker.State.NEEDS_DNA) {
+            return;
+        }
+        boolean accepted = this.candidate.model().verdict() == EditVerdict.OK;
+        this.candidate.release(this.picker);
+        if (accepted && !(target instanceof AnimalPicker.ForBase)) {
+            showEvent(
+                    Component.translatable(ADDED_KEY, choice.name()),
+                    SequencerSprites.MESSAGE_ACCENT);
+        }
+    }
+
+    /**
+     * Takes every click while the picker is open: one outside it or on its close mark closes it,
+     * and one on the panel goes to its list, which lies over the page's other widgets.
+     */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event) {
+        if (!this.picker.isOpen()) {
+            return false;
+        }
+        boolean onClose = this.picker.isOnCloseMark(event.x(), event.y(), this.nowSeconds);
+        if (onClose || !this.picker.panelContains(event.x(), event.y(), this.nowSeconds)) {
+            this.picker.close();
+        } else if (this.picker.mouseClicked(event, false)) {
+            // As the screen does for the child that takes a click, so a drag of the bar follows.
+            this.screen.setFocused(this.picker);
+            this.screen.setDragging(true);
+        }
+        return true;
+    }
+
+    /** Closes the open picker on Esc, so Esc does not close the screen then. */
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (this.picker.isOpen() && event.isEscape()) {
+            this.picker.close();
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Installs a changed candidate from a control of the page, such as a donor slider's change, and
      * builds its model at once, so every part of the page shows it in this frame. The control holds
      * the candidate until its own release ({@link #releaseControl}).
@@ -238,19 +402,81 @@ final class EditPage implements SequencerPage {
         Font font = this.screen.getFont();
         this.viewSwitch.step(this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
         this.viewSwitch.extract(graphics, font, this.contrast.dimText());
+        followModel();
+        boolean basic = this.shown && this.viewSwitch.view() == ViewSwitch.View.BASIC;
+        this.donorRows.setShown(basic);
+        if (!basic && this.picker.isOpen()) {
+            this.picker.close();
+        }
+        if (basic) {
+            this.donorRows.extract(
+                    graphics, font, mouseX, mouseY, this.picker.target(), this.stepSeconds);
+        }
+        showGlow(basic);
+        this.glow.extract(graphics, this.nowSeconds);
+        this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
         this.message.extract(graphics, font, this.nowSeconds);
     }
 
-    /** Returns the whole text of a cut view label under the pointer. */
-    @Override
-    public @Nullable Component tooltip(int mouseX, int mouseY) {
-        return this.viewSwitch.tooltip(mouseX, mouseY);
+    /** Puts the one glow on the input needed next: the open picker, else the row that adds. */
+    private void showGlow(boolean basic) {
+        DonorRowWidget next = this.donorRows.nextInputRow();
+        if (basic && this.picker.isOpen()) {
+            ScreenRectangle box = this.picker.box();
+            this.glow.show(
+                    PANEL_GLOW,
+                    box.left() + this.picker.slideOffset(this.nowSeconds),
+                    box.top(),
+                    box.width(),
+                    box.height());
+        } else if (basic && next != null) {
+            this.glow.show(
+                    BUTTON_GLOW, next.getX(), next.getY(), next.getWidth(), next.getHeight());
+        } else {
+            this.glow.hide();
+        }
     }
 
-    /** Returns the event message while it shows. */
+    /** Returns the whole text of a cut view label, row name or animal name under the pointer. */
+    @Override
+    public @Nullable Component tooltip(int mouseX, int mouseY) {
+        Component label = this.viewSwitch.tooltip(mouseX, mouseY);
+        if (label == null) {
+            label = this.donorRows.tooltip(mouseX, mouseY);
+        }
+        return label == null && this.picker.isOpen() ? this.picker.tooltip() : label;
+    }
+
+    /** Returns the event message while it shows, else the open picker's title. */
     @Override
     public Component narration() {
         Component event = this.message.text();
-        return event != null && this.message.isShowing(this.nowSeconds) ? event : Component.empty();
+        if (event != null && this.message.isShowing(this.nowSeconds)) {
+            return event;
+        }
+        return this.picker.isOpen() ? this.picker.title() : Component.empty();
+    }
+
+    /** The page's side of the donor rows: the candidate and the picker. */
+    private final class Controls implements DonorRows.Host {
+        @Override
+        public EditModel model() {
+            return EditPage.this.candidate.model();
+        }
+
+        @Override
+        public void change(Object control, DinoData next) {
+            EditPage.this.candidate.change(control, next);
+        }
+
+        @Override
+        public void release(Object control) {
+            EditPage.this.candidate.release(control);
+        }
+
+        @Override
+        public void openPicker(AnimalPicker.Target target) {
+            EditPage.this.openPicker(target);
+        }
     }
 }

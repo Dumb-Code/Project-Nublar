@@ -59,6 +59,9 @@ import org.lwjgl.glfw.GLFW;
  * <p>
  * {@code f15_t15_view_basic} shows the Edit tab as it opens, with the trapezoid under "Basic", and
  * {@code f15_t15_view_advanced} the trapezoid under "Advanced" after a click on it.
+ * {@code f15_t16_rows} shows the Basic view's base row with its share slider and the glowing
+ * "+ Add donor" row, {@code f15_t16_picker} the open animal picker with its glow, and
+ * {@code f15_t16_donor_added} the cow's donor row after a pick, with the message.
  * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the species list of the
  * SSD beside its info card, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
@@ -125,6 +128,11 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier ROW_BAR_FILL = Constants.modLoc("sequencer/row_bar_fill");
     private static final Identifier ROW_BAR_WAVE = Constants.modLoc("sequencer/row_bar_wave");
     private static final Identifier GENE_MARK = Constants.modLoc("sequencer/gene_mark");
+    private static final Identifier SHARE_HANDLE = Constants.modLoc("sequencer/edit/share_handle");
+    private static final Identifier ROW_ADD = Constants.modLoc("sequencer/edit/row_add");
+    private static final Identifier PANEL_RAISED = Constants.modLoc("sequencer/edit/panel_raised");
+    private static final Identifier GLOW_BUTTON = Constants.modLoc("sequencer/glow_button");
+    private static final Identifier GLOW_PANEL = Constants.modLoc("sequencer/glow_panel");
     private static final Identifier VIEW_TRAPEZOID =
             Constants.modLoc("sequencer/edit/view_trapezoid");
     /** The places of some genes in the list, which is sorted by name. */
@@ -162,6 +170,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
                     .is(ItemInit.SSD.get()));
             checkScrollBox(fixture);
             checkViewSwitch(fixture);
+            checkDonorRows(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
             checkSlotPopup(fixture);
@@ -242,6 +251,59 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> require(trapezoidIsUnder(client, "Advanced"),
                 "A click on Advanced does not move the trapezoid under it"));
         capture(fixture, "f15_t15_view_advanced", AWAY, List.of(VIEW_TRAPEZOID));
+    }
+
+    /**
+     * The Basic view's rows (F1.5 Task 16), the successors of the legacy DNA sliders and animal list:
+     * the base row with its share slider and the glowing "+ Add donor" row; a click on it opens the
+     * picker; a click on an animal fills the row and closes the picker in the same frame, and the
+     * server stores the new donor; the donor's slider let go at 0 % takes it out of the mix again;
+     * Esc closes an open picker and leaves the screen open.
+     */
+    private static void checkDonorRows(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        click(fixture, context.computeOnClient(client -> textCentre(client, "Basic")));
+        context.waitTicks(SETTLE_TICKS);
+        context.waitFor(client -> showsText(client, "Add donor (7)") && showsText(client, "Base"));
+        capture(fixture, "f15_t16_rows", AWAY, List.of(SHARE_HANDLE, ROW_ADD, GLOW_BUTTON));
+        click(fixture, atPanel(fixture, 54, 66));
+        context.runOnClient(client -> require(showsText(client, "Pick a donor")
+                        && showsText(client, "Pick one \u2192") && showsText(client, "Cow"),
+                "A click on the add row does not open the picker with its animals"));
+        context.waitTicks(SETTLE_TICKS);
+        capture(fixture, "f15_t16_picker", AWAY, List.of(PANEL_RAISED, GLOW_PANEL));
+        // The picker lists Chicken, Cow, ... from y 42 in rows of 13 px; its texts are row-local.
+        GuiPoint cow = atPanel(fixture, 284, 61);
+        fixture.pointAtGui(cow.x(), cow.y());
+        context.getInput().pressMouse(0);
+        context.runOnClient(client -> require(!showsText(client, "Pick a donor")
+                        && showsText(client, "90%") && showsText(client, "10%"),
+                "A pick does not fill the row and close the picker in the same frame"));
+        fixture.sync();
+        context.waitFor(client -> donorShare(client, EntityTypes.COW) == 10
+                && showsText(client, "Cow added as a donor"));
+        capture(fixture, "f15_t16_donor_added", AWAY, List.of(SHARE_HANDLE));
+        click(fixture, atPanel(fixture, 12, 73));
+        context.waitFor(client -> donorShare(client, EntityTypes.COW) < 0
+                && showsText(client, "Add donor (7)"));
+        click(fixture, atPanel(fixture, 54, 66));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.runOnClient(client -> require(!showsText(client, "Pick a donor"),
+                "Esc does not close the picker"));
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen,
+                "Esc on the open picker closed the screen"));
+    }
+
+    /** Returns the share of a donor in the Sequencer's genome as the client has it; -1 for none. */
+    private static int donorShare(Minecraft client, EntityType<?> animal) {
+        var sequencer = (SequencerBlockEntity) client.level.getBlockEntity(Fixture.MASTER);
+        for (var entry : sequencer.getDinoData().getEntityPercentages().entrySet()) {
+            if (entry.getKey().type() == animal) {
+                return (int) Math.round(entry.getValue());
+            }
+        }
+        return -1;
     }
 
     /**
