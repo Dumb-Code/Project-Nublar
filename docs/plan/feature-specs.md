@@ -217,7 +217,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 
 - Variants keep their own entries: each parrot colour, each tropical fish colour, each cat breed.
 - Colour isolation needs the 15 tropical fish colours other than black.
-- Allay, strider, tadpole, happy ghast and sulfur cube give no usable DNA. The tube says that the animal is not a donor.
+- Allay, strider, tadpole, happy ghast and sulfur cube are not donors. A syringe on one of them does nothing: it stays empty, the mob takes no damage, and no message shows (D560).
 - A draw from a non-donor or an object gives no DNA.
 - Villager DNA gives every gene a random value each time it is used.
 - No Identification Tag in Beta. An amber tube stays Unidentified until the Sequencer sequences it (F1.1, F1.4).

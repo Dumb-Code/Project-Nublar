@@ -1031,7 +1031,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
   - Draws can kill the animal. Example: 10 draws kill a 10 HP cow.
 - The filled syringe tooltip reads like the video: "DNA Filled Syringe", "Contains 64 Red Parrot DNA".
   - Variants (parrot colour, cat breed) stay apart.
-- A syringe on a mob with no donor row gives a syringe with no usable DNA. The tooltip says the animal is not a donor.
+- A syringe on a mob with no donor row does nothing: it stays empty, the mob takes no damage, and no message shows (D560).
   - Allay, strider, tadpole, happy ghast and sulfur cube are in this group.
   - A trader llama uses the llama row.
 - A syringe on a thing that is not alive gives nothing.
