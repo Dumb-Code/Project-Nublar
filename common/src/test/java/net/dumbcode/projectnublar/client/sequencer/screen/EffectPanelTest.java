@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,10 @@ import org.junit.jupiter.api.Test;
  */
 class EffectPanelTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
+
+    /** A frame long enough for every spring of the panel to come to rest. */
+    private static final double SETTLE_SECONDS = 10.0;
+
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e018");
     private static final ColourSwatch TURTLE_COLOURS =
             new ColourSwatch(0xFF4E9E40, 0xFF8FA84A, 0xFFC9BC86);
@@ -151,6 +156,15 @@ class EffectPanelTest {
         assertEquals(SequencerWidgetLooks.LOSS, EffectPanel.valueColour(-14.6));
         assertEquals(EffectPanel.ZERO_COLOUR, EffectPanel.valueColour(0.3));
         assertEquals(EffectPanel.ZERO_COLOUR, EffectPanel.valueColour(-0.4));
+        // The half-percent edges: the sign and the colour come from the same whole number.
+        assertEquals("+1%", EffectPanel.signedPercent(0.5));
+        assertEquals(SequencerWidgetLooks.GAIN, EffectPanel.valueColour(0.5));
+        assertEquals("0%", EffectPanel.signedPercent(0.49));
+        assertEquals(EffectPanel.ZERO_COLOUR, EffectPanel.valueColour(0.49));
+        assertEquals("0%", EffectPanel.signedPercent(-0.5));
+        assertEquals(EffectPanel.ZERO_COLOUR, EffectPanel.valueColour(-0.5));
+        assertEquals("-1%", EffectPanel.signedPercent(-0.51));
+        assertEquals(SequencerWidgetLooks.LOSS, EffectPanel.valueColour(-0.51));
     }
 
     @Test
@@ -164,13 +178,23 @@ class EffectPanelTest {
 
         int[] widths = EffectPanel.partWidths(parts, bar);
 
-        int used = 0;
-        for (int i = 0; i < widths.length; i++) {
-            assertTrue(widths[i] >= 0, "a part has a width below 0");
-            used += widths[i] + (widths[i] > 0 && i > 0 ? 1 : 0);
+        // The parts ask for 340 px; they share the bar in proportion and none vanishes.
+        assertEquals(bar, used(widths), "the parts do not fill the bar they overflow");
+        for (int width : widths) {
+            assertTrue(width > 0, "a part vanishes: " + Arrays.toString(widths));
         }
-        assertTrue(used <= bar, "the parts take " + used + " of " + bar + " px");
-        assertEquals(bar, widths[0], "the first part does not stop at the bar's end");
+        assertTrue(widths[0] > widths[1] && widths[1] > widths[2], Arrays.toString(widths));
+        assertEquals(58, widths[0], "125 of 340 parts of the 104 px left between the gaps");
+
+        int[] crowded =
+                EffectPanel.partWidths(
+                        List.of(
+                                new EffectPanel.BarPart("a", TURTLE_COLOURS, 300),
+                                new EffectPanel.BarPart("b", WOLF_COLOURS, 0.1),
+                                new EffectPanel.BarPart("c", EffectPanel.EDIT_COLOURS, 0.1)),
+                        bar);
+        assertTrue(used(crowded) <= bar, Arrays.toString(crowded));
+        assertTrue(crowded[1] >= 1 && crowded[2] >= 1, "a small part vanishes beside a large one");
 
         int[] small =
                 EffectPanel.partWidths(
@@ -204,14 +228,17 @@ class EffectPanelTest {
         EffectPanel panel = new EffectPanel();
         List<EffectPanel.Row> rows = EffectPanel.rowsOf(model(turtleAndWolf()), type -> false);
         panel.show(rows);
-        assertFalse(panel.isMarked(gene("speed")), "a row is marked with no gene picked");
+        panel.step(SETTLE_SECONDS);
+        assertEquals(0F, panel.highlightOf(gene("speed")), "a row is lit with no gene picked");
 
         panel.setPicked(gene("speed"));
+        panel.step(SETTLE_SECONDS);
 
-        assertTrue(panel.isMarked(gene("speed")));
-        assertFalse(panel.isMarked(gene("immunity")));
+        assertEquals(1F, panel.highlightOf(gene("speed")), "the picked gene's row is not lit");
+        assertEquals(0F, panel.highlightOf(gene("immunity")));
         panel.setPicked(null);
-        assertFalse(panel.isMarked(gene("speed")));
+        panel.step(SETTLE_SECONDS);
+        assertEquals(0F, panel.highlightOf(gene("speed")), "the highlight stays after the pick");
     }
 
     @Test
@@ -248,6 +275,19 @@ class EffectPanelTest {
     }
 
     // Helpers.
+
+    /** The pixels that the parts take with a 1 px gap after each drawn part but the last. */
+    private static int used(int[] widths) {
+        int used = 0;
+        int drawn = 0;
+        for (int width : widths) {
+            if (width > 0) {
+                used += width;
+                drawn++;
+            }
+        }
+        return used + Math.max(0, drawn - 1);
+    }
 
     private static Genes.Gene gene(String name) {
         return Genes.byName(name);

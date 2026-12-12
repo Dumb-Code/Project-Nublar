@@ -59,6 +59,18 @@ class RiskStripTest {
         }
     }
 
+    @Test
+    void aNewChanceShowsItsNumberInTheFrameOfTheChange() {
+        RiskStrip strip = new RiskStrip();
+        strip.show(new Risk(0, 0, 0.2));
+        strip.step(1.0 / 60);
+
+        strip.show(new Risk(0.13, 0.03, 0.2));
+
+        assertEquals(Component.literal("13%"), strip.hatchText(), "the hatch risk lags");
+        assertEquals(Component.literal("3%"), strip.oddText(), "the odd behaviour chance lags");
+    }
+
     /** A text and its arguments name no risk behaviour: only numbers and the gender choice. */
     private static void assertNamesNoBehaviour(Component text) {
         String shown = text.getString().toLowerCase(Locale.ROOT);

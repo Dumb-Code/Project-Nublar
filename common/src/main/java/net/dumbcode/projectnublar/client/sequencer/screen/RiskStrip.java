@@ -36,10 +36,11 @@ import org.jetbrains.annotations.Nullable;
  * no text names a behaviour. The {@link SummaryLine} puts the hatch risk and the gender choice on
  * the Synthesis tab (decision 19).
  *
- * <p>A percent moves to its new number in about 0.15 s on the spring of a value change; with
- * reduced motion it changes at once. The page calls {@link #show} when its model changes, never per
- * frame; {@link #step} and the draw make no allocation but for a percent text whose whole number
- * changed. Client thread only.
+ * <p>A percent shows its new number in the frame of the change (D303); each bar's fill moves to its
+ * new width in about 0.15 s on the spring of a value change, and with reduced motion at once. The
+ * page calls {@link #show} when its model changes, never per frame; the texts, the hover text and
+ * the sprites are made there and in {@link #place}, so {@link #step} and the draw make no
+ * allocation. Client thread only.
  */
 final class RiskStrip extends AbstractWidget {
     /** The key of the "Hatch risk" label. */
@@ -92,12 +93,12 @@ final class RiskStrip extends AbstractWidget {
     private Risk risk = new Risk(0, 0, 0);
     private FittedText hatchLabel = FittedText.EMPTY;
     private FittedText oddLabel = FittedText.EMPTY;
-    private Component hatchText = Component.empty();
-    private Component oddText = Component.empty();
-    private int hatchWhole = Integer.MIN_VALUE;
-    private int oddWhole = Integer.MIN_VALUE;
+    private Component hatchText = percentText(0);
+    private Component oddText = percentText(0);
+    private Component tradeOff = tradeOffText(this.risk);
     private @Nullable Font font;
-    private ContrastLevel contrast = ContrastLevel.STANDARD;
+    private Identifier trackSprite = TRACK;
+    private int dimText = ContrastLevel.STANDARD.dimText();
 
     /** False until the first frame after {@link #place}, which shows the chances at rest. */
     private boolean stepped;
@@ -183,7 +184,8 @@ final class RiskStrip extends AbstractWidget {
     void place(ScreenRectangle box, Font font, ContrastLevel contrast) {
         setRectangle(box.width(), box.height(), box.left(), box.top());
         this.font = font;
-        this.contrast = contrast;
+        this.trackSprite = contrast.sprite(TRACK);
+        this.dimText = contrast.dimText();
         this.hatchLabel =
                 FittedText.of(
                         Component.translatable(HATCH_KEY),
@@ -196,13 +198,12 @@ final class RiskStrip extends AbstractWidget {
                         ODD_BAR_X - ODD_LABEL_X - LABEL_GAP,
                         font,
                         false);
-        this.hatchWhole = Integer.MIN_VALUE;
-        this.oddWhole = Integer.MIN_VALUE;
         this.stepped = false;
     }
 
     /**
-     * Shows the risk of a new model: the percents move to it.
+     * Shows the risk of a new model: the percents and the hover text at once, the bars' fills move
+     * to it.
      *
      * @param next the genome's risk
      */
@@ -210,11 +211,24 @@ final class RiskStrip extends AbstractWidget {
         this.risk = next;
         this.hatch.set(next.failureChance());
         this.odd.set(next.abnormalChance());
+        this.hatchText = percentText(next.failureChance());
+        this.oddText = percentText(next.abnormalChance());
+        this.tradeOff = tradeOffText(next);
         setMessage(narration(next));
     }
 
+    /** Returns the hatch risk percent that the strip shows at this frame. */
+    Component hatchText() {
+        return this.hatchText;
+    }
+
+    /** Returns the odd behaviour percent that the strip shows at this frame. */
+    Component oddText() {
+        return this.oddText;
+    }
+
     /**
-     * Moves the percents on by one frame.
+     * Moves the bars' fills on by one frame.
      *
      * @param stepSeconds the frame time in seconds
      */
@@ -232,10 +246,9 @@ final class RiskStrip extends AbstractWidget {
         if (shownFont == null) {
             return;
         }
-        refreshTexts();
         int x = getX();
         int y = getY();
-        int dim = this.contrast.dimText();
+        int dim = this.dimText;
         graphics.text(shownFont, this.hatchLabel.shown(), x + HATCH_LABEL_X, y + TEXT_Y, dim, true);
         extractBar(graphics, x + HATCH_BAR_X, y + BAR_Y, HATCH_BAR_WIDTH);
         int hatchFill = fillWidth(this.hatch.value(), HATCH_BAR_WIDTH);
@@ -278,21 +291,7 @@ final class RiskStrip extends AbstractWidget {
 
     private void extractBar(GuiGraphicsExtractor graphics, int x, int y, int width) {
         graphics.blitSprite(
-                RenderPipelines.GUI_TEXTURED, this.contrast.sprite(TRACK), x, y, width, BAR_HEIGHT);
-    }
-
-    /** Makes a percent text again only when its whole number changed. */
-    private void refreshTexts() {
-        int hatchNow = wholePercent(this.hatch.value());
-        if (hatchNow != this.hatchWhole) {
-            this.hatchWhole = hatchNow;
-            this.hatchText = percentText(this.hatch.value());
-        }
-        int oddNow = wholePercent(this.odd.value());
-        if (oddNow != this.oddWhole) {
-            this.oddWhole = oddNow;
-            this.oddText = percentText(this.odd.value());
-        }
+                RenderPipelines.GUI_TEXTURED, this.trackSprite, x, y, width, BAR_HEIGHT);
     }
 
     /**
@@ -320,7 +319,7 @@ final class RiskStrip extends AbstractWidget {
         if (this.oddLabel.cut() && x >= ODD_LABEL_X && x < ODD_BAR_X) {
             return this.oddLabel.full();
         }
-        return tradeOffText(this.risk);
+        return this.tradeOff;
     }
 
     /** Takes no click: the strip only shows chances. */
@@ -338,13 +337,14 @@ final class RiskStrip extends AbstractWidget {
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(NarratedElementType.TITLE, getMessage());
-        output.add(NarratedElementType.HINT, tradeOffText(this.risk));
+        output.add(NarratedElementType.HINT, this.tradeOff);
     }
 
     /**
      * The one line of the Synthesis tab at its top right: the hatch risk and the gender choice of
-     * the Sequencer's genome, "Risk 14% · Male" (decision 19). It makes the text again only when
-     * the server synced a new genome. F1.6 keeps it when it rebuilds the page. Client thread only.
+     * the Sequencer's genome, "Risk 14% · Male" (decision 19). It fits between the Begin button and
+     * the page's right edge (D353) and makes the text again only when the server synced a new
+     * genome. F1.6 keeps it when it rebuilds the page. Client thread only.
      */
     static final class SummaryLine {
         /** The right end of the line from the page's left edge: the mock-up's x 343. */
@@ -353,9 +353,14 @@ final class RiskStrip extends AbstractWidget {
         /** The top of the line from the page's top edge: the mock-up's y 22. */
         private static final int TOP = 22;
 
+        /**
+         * The room of the line: from 4 px right of the Begin button (x 125 to 225 of the page) to
+         * its right end.
+         */
+        static final int MAX_WIDTH = RIGHT - 229;
+
         private @Nullable DinoData shownGenome;
-        private Component text = Component.empty();
-        private int width;
+        private FittedText text = FittedText.EMPTY;
 
         /**
          * Draws the line of the Sequencer that a menu shows; nothing while its block is gone.
@@ -379,13 +384,13 @@ final class RiskStrip extends AbstractWidget {
             if (genome != this.shownGenome) {
                 this.shownGenome = genome;
                 Risk risk = GenomeRisk.evaluate(genome, NublarConfig.editing().risk());
-                this.text = summary(risk, genome.genderChoice());
-                this.width = font.width(this.text);
+                this.text =
+                        FittedText.of(summary(risk, genome.genderChoice()), MAX_WIDTH, font, false);
             }
             graphics.text(
                     font,
-                    this.text,
-                    left + RIGHT - this.width,
+                    this.text.shown(),
+                    left + RIGHT - this.text.width(),
                     top + TOP,
                     MotionSettings.contrast().dimText(),
                     true);

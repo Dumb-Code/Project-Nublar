@@ -510,6 +510,9 @@ final class EditPage implements SequencerPage {
             this.donorRows.extract(
                     graphics, font, mouseX, mouseY, this.picker.target(), this.stepSeconds);
         }
+        // The Inspect view covers the effect panel: it hides too, with no hover text and no wheel.
+        // The risk strip lies below the Inspect view and stays.
+        this.effects.visible = this.shown && !inspecting;
         this.effects.step(this.stepSeconds);
         this.effects.extractRenderState(graphics, mouseX, mouseY, partialTick);
         this.riskStrip.step(this.stepSeconds);

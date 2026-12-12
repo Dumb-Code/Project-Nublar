@@ -47,11 +47,12 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Six rows show, down the left column and then the right one; with more, the mouse wheel moves
  * the rows by one column (decision 22). The row of the gene that the Advanced view has picked has
- * the {@code effect_highlight} sprite. A value moves to a new number in about 0.15 s on the spring
- * of a value change, and a new row shows its value from the first frame; with reduced motion every
- * change shows at once. The page calls {@link #show} when its model changes, never per frame;
- * {@link #step} and the draw make no allocation but for a value text whose whole number changed.
- * Client thread only.
+ * the {@code effect_highlight} sprite. A row shows its new value in the frame of the change, and
+ * each bar part moves to its new width in about 0.15 s on the spring of a value change (D303: a
+ * click shows its result in the same frame, motion only decorates); with reduced motion every part
+ * shows its width at once. The page calls {@link #show} when its model changes, never per frame;
+ * the texts, their widths and the sprites are made there and in {@link #place}, so {@link #step}
+ * and the draw make no allocation. Client thread only.
  */
 final class EffectPanel extends AbstractWidget {
     /** The key of the panel's name for the screen reader: "Effects". */
@@ -93,7 +94,6 @@ final class EffectPanel extends AbstractWidget {
     private static final ExactSpring.Tuning VALUE_CHANGE = new ExactSpring.Tuning(900, 1);
     private static final ExactSpring.Tuning HIGHLIGHT_FADE = new ExactSpring.Tuning(700, 1);
     private static final String NAME_KEY = "gene." + Constants.MODID + ".";
-    private static final double ZERO_BAND = 0.5;
     private static final int INSET_X = 6;
     private static final int INSET_Y = 3;
     private static final int SIDE_ROOM = 24;
@@ -116,7 +116,8 @@ final class EffectPanel extends AbstractWidget {
     private @Nullable Genes.Gene picked;
     private int firstShown;
     private @Nullable Font font;
-    private ContrastLevel contrast = ContrastLevel.STANDARD;
+    private Identifier panelSprite = SequencerSprites.LIST_PANEL;
+    private Identifier trackSprite = TRACK;
     private int columnWidth;
     private int columnPitch;
 
@@ -194,7 +195,7 @@ final class EffectPanel extends AbstractWidget {
                                 new BarPart(cost.gain(), COST_COLOURS, cost.percent());
                     });
         }
-        return bar;
+        return List.copyOf(bar);
     }
 
     /** The three colours of a donor of the mix, as its row and its mix part show them. */
@@ -218,16 +219,17 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
-     * Returns the colour of a value: green for a plus, red for a minus, white for one that rounds
-     * to zero (the mock-up's half a percent).
+     * Returns the colour of a value, from the same whole percent as its text ({@link
+     * #signedPercent}): green for a plus, red for a minus, white for one that rounds to zero.
      *
      * @param percent the percent delta that the row shows
      */
     static int valueColour(double percent) {
-        if (percent > ZERO_BAND) {
+        long whole = Math.round(percent);
+        if (whole > 0) {
             return SequencerWidgetLooks.GAIN;
         }
-        return percent < -ZERO_BAND ? SequencerWidgetLooks.LOSS : ZERO_COLOUR;
+        return whole < 0 ? SequencerWidgetLooks.LOSS : ZERO_COLOUR;
     }
 
     /**
@@ -237,43 +239,63 @@ final class EffectPanel extends AbstractWidget {
      * @param row the row
      */
     static Component valueText(Row row) {
-        return valueText(row, row.percent());
-    }
-
-    private static Component valueText(Row row, double shownPercent) {
         return row.random()
                 ? Component.translatable(RANDOM_KEY)
-                : Component.literal(signedPercent(shownPercent));
+                : Component.literal(signedPercent(row.percent()));
     }
 
     /**
-     * Returns the width of each part of a bar: {@value #FULL_BAR_PERCENT} % fills the bar, each
-     * part after the first starts 1 px after the one before it, and a part stops at the bar's end,
-     * so the parts never pass the bar. A part with no room left has the width 0.
+     * Returns the width of each part of a bar ({@link #layOutParts}).
      *
      * @param parts the bar's parts
      * @param barWidth the bar's width in GUI pixels
      * @return a new array with one width for each part
      */
     static int[] partWidths(List<BarPart> parts, int barWidth) {
-        int[] widths = new int[parts.size()];
-        int left = 0;
-        for (int i = 0; i < widths.length; i++) {
-            widths[i] = partWidth(parts.get(i).percent(), barWidth, left);
-            left = nextLeft(left, widths[i]);
+        double[] sizes = new double[parts.size()];
+        for (int i = 0; i < sizes.length; i++) {
+            sizes[i] = parts.get(i).percent();
         }
+        int[] widths = new int[sizes.length];
+        layOutParts(sizes, barWidth, widths);
         return widths;
     }
 
-    /** The width of a part that starts {@code left} px into a bar, cut at the bar's end. */
-    private static int partWidth(double percent, int barWidth, int left) {
-        int wanted = (int) Math.round(barWidth * Math.abs(percent) / FULL_BAR_PERCENT);
-        return Math.clamp(wanted, 0, Math.max(0, barWidth - left));
-    }
-
-    /** The start of the part after one of a width: 1 px of gap after a drawn part. */
-    private static int nextLeft(int left, int width) {
-        return width > 0 ? left + width + PART_GAP : left;
+    /**
+     * Sets the width of each part of a bar: {@value #FULL_BAR_PERCENT} % fills the bar, and each
+     * part after a drawn one starts 1 px after it. When the parts ask for more than the bar, they
+     * share it in proportion to their sizes, so they never pass the bar. Every part that is not 0
+     * keeps at least 1 px while the bar has room for it, so no donor, edit or cost vanishes. Makes
+     * no allocation.
+     *
+     * @param percents each part's percent delta; its sign does not count
+     * @param barWidth the bar's width in GUI pixels
+     * @param widths where the widths go, as long as {@code percents}
+     */
+    private static void layOutParts(double[] percents, int barWidth, int[] widths) {
+        int shown = 0;
+        double asked = 0;
+        for (double percent : percents) {
+            if (percent != 0) {
+                shown++;
+                asked += barWidth * Math.abs(percent) / FULL_BAR_PERCENT;
+            }
+        }
+        int room = Math.max(0, barWidth - Math.max(0, shown - 1) * PART_GAP);
+        double scale = asked > room ? room / asked : 1;
+        double sum = 0;
+        int edge = 0;
+        for (int i = 0; i < percents.length; i++) {
+            widths[i] = 0;
+            if (percents[i] == 0) {
+                continue;
+            }
+            shown--;
+            sum += barWidth * Math.abs(percents[i]) / FULL_BAR_PERCENT * scale;
+            int end = Math.min(room - shown, Math.max(edge + 1, (int) Math.round(sum)));
+            widths[i] = Math.max(0, end - edge);
+            edge = Math.max(edge, end);
+        }
     }
 
     /**
@@ -287,7 +309,8 @@ final class EffectPanel extends AbstractWidget {
     void place(ScreenRectangle box, Font font, ContrastLevel contrast) {
         setRectangle(box.width(), box.height(), box.left(), box.top());
         this.font = font;
-        this.contrast = contrast;
+        this.panelSprite = contrast.sprite(SequencerSprites.LIST_PANEL);
+        this.trackSprite = contrast.sprite(TRACK);
         this.columnWidth = (box.width() - SIDE_ROOM) / 2;
         this.columnPitch = box.width() / 2;
         this.stepped = false;
@@ -297,9 +320,9 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
-     * Shows the rows of a new model. A gene's row that stays moves its value and its parts to the
-     * new ones; a new row shows its value at once and its parts grow from 0. The panel stays at its
-     * scroll place, or moves back when it is now scrolled past its end.
+     * Shows the rows of a new model. Each row shows its new value at once; a gene's row that stays
+     * moves its parts to their new widths, and a new row's parts grow from 0. The panel stays at
+     * its scroll place, or moves back when it is now scrolled past its end.
      *
      * @param rows the rows from {@link #rowsOf}
      */
@@ -343,20 +366,23 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
-     * Returns true when a gene's row has the highlight of the picked gene.
+     * Returns the opacity of the picked gene's highlight that a gene's row draws at this frame: 1
+     * for the picked gene's row at rest, 0 for every other row and for a gene with no row.
      *
      * @param gene the gene
      */
-    boolean isMarked(Genes.Gene gene) {
-        if (!gene.equals(this.picked)) {
-            return false;
-        }
+    float highlightOf(Genes.Gene gene) {
         for (RowView view : this.views) {
             if (view.row.gene().equals(gene)) {
-                return true;
+                return highlightOf(view);
             }
         }
-        return false;
+        return 0;
+    }
+
+    /** The opacity of a row's highlight at this frame, which the draw uses. */
+    private static float highlightOf(RowView view) {
+        return (float) Math.clamp(view.highlight.value(), 0.0, 1.0);
     }
 
     /** Returns the rows that show at this scroll place, an immutable list of at most six. */
@@ -413,7 +439,7 @@ final class EffectPanel extends AbstractWidget {
     }
 
     /**
-     * Moves the values, the parts and the highlight on by one frame.
+     * Moves the bar parts and the highlight on by one frame.
      *
      * @param stepSeconds the frame time in seconds
      */
@@ -430,7 +456,7 @@ final class EffectPanel extends AbstractWidget {
             GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
-                this.contrast.sprite(SequencerSprites.LIST_PANEL),
+                this.panelSprite,
                 getX(),
                 getY(),
                 getWidth(),
@@ -449,7 +475,7 @@ final class EffectPanel extends AbstractWidget {
     }
 
     private void extractRow(GuiGraphicsExtractor graphics, Font font, RowView view, int x, int y) {
-        float highlight = (float) Math.clamp(view.highlight.value(), 0.0, 1.0);
+        float highlight = highlightOf(view);
         if (highlight > SHOWN_ALPHA) {
             graphics.blitSprite(
                     RenderPipelines.GUI_TEXTURED,
@@ -461,31 +487,33 @@ final class EffectPanel extends AbstractWidget {
                     ARGB.white(highlight));
         }
         graphics.text(font, view.name.shown(), x, y, ZERO_COLOUR, true);
-        view.refreshValue(font);
         graphics.text(
                 font,
                 view.valueText,
                 x + this.columnWidth - view.valueWidth,
                 y,
-                view.valueColour(),
+                view.valueColour,
                 true);
         int barY = y + BAR_DOWN;
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
-                this.contrast.sprite(TRACK),
+                this.trackSprite,
                 x,
                 barY,
                 this.columnWidth,
                 BAR_HEIGHT);
+        view.layOut(this.columnWidth);
         int left = 0;
         for (int j = 0; j < view.parts.length; j++) {
-            int width = partWidth(view.parts[j].value(), this.columnWidth, left);
+            int width = view.widths[j];
             view.row
                     .parts()
                     .get(j)
                     .colours()
                     .extractSlices(graphics, FILL, x + left, barY, width, BAR_HEIGHT);
-            left = nextLeft(left, width);
+            if (width > 0) {
+                left += width + PART_GAP;
+            }
         }
     }
 
@@ -583,30 +611,37 @@ final class EffectPanel extends AbstractWidget {
         }
     }
 
-    /** A row with its moving value, its moving parts, its highlight and its fitted name. */
+    /** A row with its value text, its moving parts, its highlight and its fitted name. */
     private static final class RowView {
-        private final ExactSpring value;
         private final ExactSpring highlight = new ExactSpring(HIGHLIGHT_FADE, 0);
         private final Map<Object, ExactSpring> partsByKey = new HashMap<>();
         private Row row;
         private ExactSpring[] parts = new ExactSpring[0];
+
+        /** The parts' sizes and widths of this frame, reused from frame to frame. */
+        private double[] sizes = new double[0];
+
+        private int[] widths = new int[0];
         private FittedText name = FittedText.EMPTY;
         private Component valueText = Component.empty();
         private int valueWidth;
-        private long shownWhole = Long.MIN_VALUE;
+        private int valueColour = ZERO_COLOUR;
 
         RowView(Row row) {
             this.row = row;
-            this.value = new ExactSpring(VALUE_CHANGE, row.percent());
         }
 
-        /** Takes the row of a new model: the value and the parts move to it. */
+        /** Takes the row of a new model: its value at once, its parts move to it. */
         void show(Row next, boolean marked) {
             this.row = next;
-            this.value.set(next.percent());
+            this.valueText = valueText(next).copy().withStyle(ChatFormatting.BOLD);
+            this.valueColour = next.random() ? ZERO_COLOUR : valueColour(next.percent());
             this.highlight.set(marked ? 1 : 0);
-            this.parts = new ExactSpring[next.parts().size()];
-            for (int i = 0; i < this.parts.length; i++) {
+            int count = next.parts().size();
+            this.parts = new ExactSpring[count];
+            this.sizes = new double[count];
+            this.widths = new int[count];
+            for (int i = 0; i < count; i++) {
                 BarPart part = next.parts().get(i);
                 ExactSpring width =
                         this.partsByKey.computeIfAbsent(
@@ -614,42 +649,32 @@ final class EffectPanel extends AbstractWidget {
                 width.set(Math.abs(part.percent()));
                 this.parts[i] = width;
             }
-            this.shownWhole = Long.MIN_VALUE;
         }
 
-        /** Fits the name beside the widest value text of the row's new value. */
+        /** Measures the value and fits the name beside it. */
         void fit(Font font, int columnWidth) {
-            int widest = font.width(bold(valueText(this.row)));
+            this.valueWidth = font.width(this.valueText);
             this.name =
                     FittedText.of(
-                            nameOf(this.row.gene()), columnWidth - widest - NAME_GAP, font, false);
-            this.shownWhole = Long.MIN_VALUE;
+                            nameOf(this.row.gene()),
+                            columnWidth - this.valueWidth - NAME_GAP,
+                            font,
+                            false);
         }
 
         void step(double seconds) {
-            this.value.step(seconds);
             this.highlight.step(seconds);
             for (ExactSpring part : this.parts) {
                 part.step(seconds);
             }
         }
 
-        /** Makes the value text again only when its whole number changed. */
-        void refreshValue(Font font) {
-            long whole = Math.round(this.value.value());
-            if (whole != this.shownWhole) {
-                this.shownWhole = whole;
-                this.valueText = bold(valueText(this.row, this.value.value()));
-                this.valueWidth = font.width(this.valueText);
+        /** Sets the parts' widths of this frame from their springs. */
+        void layOut(int barWidth) {
+            for (int i = 0; i < this.parts.length; i++) {
+                this.sizes[i] = this.parts[i].value();
             }
-        }
-
-        int valueColour() {
-            return this.row.random() ? ZERO_COLOUR : EffectPanel.valueColour(this.value.value());
-        }
-
-        private static Component bold(Component text) {
-            return text.copy().withStyle(ChatFormatting.BOLD);
+            layOutParts(this.sizes, barWidth, this.widths);
         }
     }
 }
