@@ -38,8 +38,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
  * DinosaurRecolourIrisClientGameTest}.
  *
  * <p>Last, the same raptor from the south ({@link RaptorRecolourScene.Setup#SOUTH}), as the Iris
- * test may see it: {@code f15_raptor_south_unedited} and {@code f15_raptor_south_removed} must
- * give the same outline, {@code f15_raptor_silhouette.png}.
+ * test may see it: {@code f15_raptor_south_unedited} and {@code f15_raptor_south_removed} must give
+ * the same outline, {@code f15_raptor_silhouette.png}.
  */
 public final class DinosaurRecolourClientGameTest implements FabricClientGameTest {
     private static final String UNEDITED = "f15_raptor_unedited";
@@ -136,9 +136,9 @@ public final class DinosaurRecolourClientGameTest implements FabricClientGameTes
     }
 
     /**
-     * Photographs the scene from the south ({@link RaptorRecolourScene.Setup#SOUTH}), which the Iris
-     * test uses under a pack whose noon sun leans south, and checks that the silhouette template is
-     * the raptor's outline there too.
+     * Photographs the scene from the south ({@link RaptorRecolourScene.Setup#SOUTH}), which the
+     * Iris test uses under a pack whose noon sun leans south, and checks that the silhouette
+     * template is the raptor's outline there too.
      */
     private static void checkSouthSilhouette(
             ClientGameTestContext context, TestSingleplayerContext world) {

@@ -13,13 +13,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 /**
  * Clones show their rolled colours under Iris with a shader pack (F1.5 Task 8c, lead 2026-12-11:
  * "make sure that we don't fallback and that the clones show the right skin"), in the scene of
- * {@link RaptorRecolourScene}, from the side that the pack's noon sun lights ({@link #litSide}).
- * It is not in {@code fabric.mod.json}: only the
- * local switch {@code NUBLAR_IRIS_DIR} registers it ({@code fabric/build.gradle}), through a small
- * local mod that the run loads with Iris, Sodium and the pack that {@code NUBLAR_IRIS_PACK} names.
- * So the normal client tests never run or count it, and a selection that names it without the
- * switch fails as an unknown test. With the switch and no selection, it runs alone: with the pack
- * on, the other tests' pictures differ.
+ * {@link RaptorRecolourScene}, from the side that the pack's noon sun lights ({@link #litSide}). It
+ * is not in {@code fabric.mod.json}: only the local switch {@code NUBLAR_IRIS_DIR} registers it
+ * ({@code fabric/build.gradle}), through a small local mod that the run loads with Iris, Sodium and
+ * the pack that {@code NUBLAR_IRIS_PACK} names. So the normal client tests never run or count it,
+ * and a selection that names it without the switch fails as an unknown test. With the switch and no
+ * selection, it runs alone: with the pack on, the other tests' pictures differ.
  *
  * <p>The hook must have handed both recolour pipelines to Iris and the pack must be in use: the
  * mode is {@link RecolourMode#PACK_TINT} before and after the pictures, never the fallback.
@@ -130,7 +129,8 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
             requirePackMode(context, pack);
             float tilt = context.computeOnClient(client -> sunPathRotation());
             RaptorRecolourScene.Setup setup = litSide(tilt);
-            Constants.LOG.info("{} tilts the sun's path by {} degrees: from the {}", pack, tilt, setup);
+            Constants.LOG.info(
+                    "{} tilts the sun's path by {} degrees: from the {}", pack, tilt, setup);
             photograph(context, world, setup);
             requirePackMode(context, pack);
         }
@@ -150,10 +150,10 @@ public final class DinosaurRecolourIrisClientGameTest implements FabricClientGam
 
     /**
      * Returns the side of the raptor that the pack's noon sun lights. A pack tilts the sun's path
-     * by its sun path rotation; in Iris's {@code CelestialUniforms} the noon sun then stands at
-     * (0, cos t, -sin t). Below zero it leans south, above zero north; at zero it is overhead and
-     * both flanks get the same light. From the north at noon, MakeUp (-25 degrees) left three
-     * quarters of the flank too dark to measure.
+     * by its sun path rotation t; in Iris's {@code CelestialUniforms} the noon sun then stands at
+     * {@code (0, cos t, -sin t)}. Below zero it leans south, above zero north; at zero it is
+     * overhead and both flanks get the same light. From the north at noon, MakeUp (-25 degrees)
+     * left three quarters of the flank too dark to measure.
      */
     private static RaptorRecolourScene.Setup litSide(float sunPathRotation) {
         return sunPathRotation < 0F
