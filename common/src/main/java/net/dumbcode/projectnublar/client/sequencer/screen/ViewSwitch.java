@@ -206,24 +206,23 @@ final class ViewSwitch {
     }
 
     /**
-     * Draws the trapezoid inside the switch's box, then the two labels: the chosen one white, the
-     * other dim.
+     * Draws the other label dim, the trapezoid inside the switch's box, then the chosen label
+     * white: the chosen label over the trapezoid, the trapezoid over the other label (the lead's
+     * pick, 2026-12-12).
      *
      * @param graphics the graphics of the frame
      * @param font the screen's font
      * @param dimColour the ARGB colour of the label that is not chosen
      */
     void extract(GuiGraphicsExtractor graphics, Font font, int dimColour) {
+        Label chosen = this.view == View.BASIC ? this.basic : this.advanced;
+        Label other = chosen == this.basic ? this.advanced : this.basic;
+        other.extractLabel(graphics, font, dimColour);
         graphics.enableScissor(
                 this.clip.left(), this.clip.top(), this.clip.right(), this.clip.bottom());
         this.trapezoid.extract(graphics);
         graphics.disableScissor();
-        this.basic.extractLabel(graphics, font, colourOf(View.BASIC, dimColour));
-        this.advanced.extractLabel(graphics, font, colourOf(View.ADVANCED, dimColour));
-    }
-
-    private int colourOf(View label, int dimColour) {
-        return label == this.view ? TEXT_COLOUR : dimColour;
+        chosen.extractLabel(graphics, font, TEXT_COLOUR);
     }
 
     /**
