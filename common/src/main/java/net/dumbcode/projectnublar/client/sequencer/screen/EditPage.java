@@ -41,6 +41,9 @@ import org.jetbrains.annotations.Nullable;
  * on demand; the other parts of the two views join in later tasks. Each part reads the one {@link
  * EditModel} of the page.
  *
+ * <p>Both views show the candidate's animal in the {@link EditPreview}; its Inspect view covers the
+ * page and hides the rows.
+ *
  * <p>The page holds the candidate genome ({@link EditCandidate}): a copy of the Sequencer's genome
  * in the form that the page writes ({@link EditModel#toNewForm}), which the controls change. It
  * builds a new model when the candidate, the drive in the slot or the gene table changes, never per
@@ -76,6 +79,7 @@ final class EditPage implements SequencerPage {
     private final DonorRows donorRows = new DonorRows(new Controls());
     private final AnimalPicker picker = new AnimalPicker(this::pick);
     private final NextInputGlow glow = new NextInputGlow();
+    private final EditPreview preview = new EditPreview(this::isPanelOpen);
     private @Nullable EditModel shownModel;
     private boolean shown;
     private ContrastLevel contrast = MotionSettings.contrast();
@@ -107,6 +111,11 @@ final class EditPage implements SequencerPage {
         for (AbstractWidget label : this.viewSwitch.widgets()) {
             this.screen.addPageWidget(label);
         }
+        // Before the rows and the picker: the Inspect view takes the clicks over them.
+        this.preview.place(left, top, this.screen.getFont());
+        for (AbstractWidget control : this.preview.widgets()) {
+            this.screen.addPageWidget(control);
+        }
         Font font = this.screen.getFont();
         this.donorRows.place(left, top, font, this.contrast);
         for (AbstractWidget widget : this.donorRows.widgets()) {
@@ -136,6 +145,7 @@ final class EditPage implements SequencerPage {
     public void onShown() {
         this.shown = true;
         this.viewSwitch.setShown(true);
+        this.preview.setShown(true);
     }
 
     /**
@@ -147,6 +157,7 @@ final class EditPage implements SequencerPage {
         this.shown = false;
         this.viewSwitch.setShown(false);
         this.viewSwitch.snapTo(ViewSwitch.View.BASIC);
+        this.preview.setShown(false);
         this.picker.close();
         this.donorRows.setShown(false);
         this.candidate.release(this.picker);
@@ -342,6 +353,9 @@ final class EditPage implements SequencerPage {
     /** Closes the open picker on Esc, so Esc does not close the screen then. */
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (this.preview.keyPressed(event)) {
+            return true;
+        }
         if (this.picker.isOpen() && event.isEscape()) {
             this.picker.close();
             return true;
@@ -403,7 +417,13 @@ final class EditPage implements SequencerPage {
         this.viewSwitch.step(this.stepSeconds, mouseX, mouseY, this.screen.isLastInputKeyboard());
         this.viewSwitch.extract(graphics, font, this.contrast.dimText());
         followModel();
+        boolean inspecting = this.preview.isInspecting();
+        if (!inspecting) {
+            extractPreview(graphics, mouseX, mouseY);
+        }
         boolean basic = this.shown && this.viewSwitch.view() == ViewSwitch.View.BASIC;
+        // The Inspect view covers the rows: they hide under it, out of reach of the Tab key.
+        basic &= !inspecting;
         this.donorRows.setShown(basic);
         if (!basic && this.picker.isOpen()) {
             this.picker.close();
@@ -415,7 +435,27 @@ final class EditPage implements SequencerPage {
         showGlow(basic);
         this.glow.extract(graphics, this.nowSeconds);
         this.picker.extractPanel(graphics, font, mouseX, mouseY, this.nowSeconds, this.stepSeconds);
+        if (inspecting) {
+            extractPreview(graphics, mouseX, mouseY);
+        }
         this.message.extract(graphics, font, this.nowSeconds);
+    }
+
+    /**
+     * Shows the candidate's animal in the preview and draws it: under the rows and the picker, or
+     * as the Inspect view over the whole page.
+     */
+    private void extractPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (this.candidate.hasModel()) {
+            this.preview.follow(this.candidate.model(), this.shownDrive, gates());
+        }
+        this.preview.extract(
+                graphics,
+                mouseX,
+                mouseY,
+                this.nowSeconds,
+                this.stepSeconds,
+                ARGB.alphaFloat(this.screen.pageArtColour()));
     }
 
     /** Puts the one glow on the input needed next: the open picker, else the row that adds. */

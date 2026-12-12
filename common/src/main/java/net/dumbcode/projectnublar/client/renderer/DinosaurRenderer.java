@@ -9,6 +9,7 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.Arrays;
 import java.util.List;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
@@ -84,6 +85,9 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
     private static final String MALE_CREST = "crestMale1";
     private static final String FEMALE_CREST = "crestFemale1";
 
+    /** The one colour of {@link #drawSolidBlack}, boxed once. */
+    private static final Integer SOLID_BLACK = 0xFF000000;
+
     /** The colour layers of each gender are built (once, with the first animal of that gender). */
     private boolean maleLayersBuilt;
     private boolean femaleLayersBuilt;
@@ -131,6 +135,25 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             Vec3 worldpos = animatable.position().add(head.pivotX(), head.pivotY(), head.pivotZ());
             animatable.getEntityData().set(Dinosaur.DINOSAUR_HEAD_POS, worldpos.toVector3f());
         });
+    }
+
+    /**
+     * Makes a render state that this renderer extracted draw the whole animal solid black, with no texture colour
+     * and no colour layer: the Sequencer Edit tab's preview of an animal with too little DNA (F1.5 Task 17). The
+     * base pass keeps its texture's alpha, so the outline stays the model's, and its vertex colour black makes every
+     * texel black; no shader pass draws it (D309). Call it after the state is extracted and before it is drawn.
+     * Allocates nothing.
+     *
+     * @param state the extracted render state of a dinosaur
+     */
+    public static void drawSolidBlack(LivingEntityRenderState state) {
+        state.addGeckolibData(DataTickets.RENDER_COLOR, SOLID_BLACK);
+        state.addGeckolibData(BASE_RECOLOURED, Boolean.FALSE);
+        boolean[] visible = state.getGeckolibData(LAYER_VISIBLE);
+        if (visible != null) {
+            // The array is new in each extraction, so this frame's state is the only one that sees it.
+            Arrays.fill(visible, false);
+        }
     }
 
     /**

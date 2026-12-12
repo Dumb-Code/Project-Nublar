@@ -36,10 +36,10 @@ final class CardModel {
     private static final float HEIGHT_PER_HITBOX = 1.5F;
 
     /** The speed of the animals of the screen before the framework: 5 degrees in a tick. */
-    private static final double TURN_DEGREES_PER_SECOND = 100;
+    static final double TURN_DEGREES_PER_SECOND = 100;
 
     /** The angle that a new animal starts at: it looks past the player, so its side shows. */
-    private static final double START_DEGREES = 40;
+    static final double START_DEGREES = 40;
 
     /** The ring: an ellipse, 1 px thick, in cyan at 35 %. */
     private static final int RING_RADIUS_Y = 6;
@@ -141,8 +141,21 @@ final class CardModel {
             length = living.getBbWidth() * LENGTH_PER_HITBOX;
             height = living.getBbHeight() * HEIGHT_PER_HITBOX;
         }
-        return Math.min(
-                (this.area.width - ROOM_BESIDE) / length, (this.area.floorY - ROOM_ABOVE) / height);
+        return fitPixelsPerBlock(
+                length, height, this.area.width - ROOM_BESIDE, this.area.floorY - ROOM_ABOVE);
+    }
+
+    /**
+     * Returns the GUI pixels per block at which a model fills a room and never leaves it while it
+     * turns about its middle: the card's rule, which the Edit tab's preview shares.
+     *
+     * @param length the width of the model's turning circle in blocks
+     * @param height the height of the model in blocks
+     * @param roomWidth the width of the room in GUI pixels
+     * @param roomHeight the height of the room above the floor in GUI pixels
+     */
+    static float fitPixelsPerBlock(float length, float height, float roomWidth, float roomHeight) {
+        return Math.min(roomWidth / length, roomHeight / height);
     }
 
     /**

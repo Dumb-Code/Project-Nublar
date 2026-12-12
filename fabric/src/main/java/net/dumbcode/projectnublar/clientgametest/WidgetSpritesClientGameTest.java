@@ -62,6 +62,10 @@ import org.lwjgl.glfw.GLFW;
  * {@code f15_t16_rows} shows the Basic view's base row with its share slider and the glowing
  * "+ Add donor" row, {@code f15_t16_picker} the open animal picker with its glow, and
  * {@code f15_t16_donor_added} the cow's donor row after a pick, with the message.
+ * {@code f15_t17_preview_fit} shows the whole Brachiosaurus in the preview beside the player,
+ * {@code f15_t17_preview_zoom} its zoom of 3x under the pointer with the "Zoom 3x" chip, the hint
+ * and the Inspect button, {@code f15_t17_preview_inspect} the Inspect view over the page, and
+ * {@code f15_t17_preview_censored} the black animal under the static at 20 % DNA.
  * {@code f110_p08_scroll_normal} and {@code f110_p08_scroll_highlight} show the species list of the
  * SSD beside its info card, with its normal thumb and its ribbed thumb on hover.
  * {@code f110_p08_synthesis_normal} and {@code f110_p08_synthesis_highlight}: the Synthesis
@@ -135,6 +139,12 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
     private static final Identifier GLOW_PANEL = Constants.modLoc("sequencer/glow_panel");
     private static final Identifier VIEW_TRAPEZOID =
             Constants.modLoc("sequencer/edit/view_trapezoid");
+    private static final Identifier PREVIEW_INSPECT_ICON =
+            Constants.modLoc("sequencer/edit/icon_inspect");
+    private static final Identifier PREVIEW_INSPECT_FRAME =
+            Constants.modLoc("sequencer/edit/inspect_frame");
+    private static final Identifier PREVIEW_CENSOR_STATIC =
+            Constants.modLoc("sequencer/edit/censor_static");
     /** The places of some genes in the list, which is sorted by name. */
     private static final int COLOUR_ROW = 1;
     private static final int GENDER_ROW = 7;
@@ -171,6 +181,7 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             checkScrollBox(fixture);
             checkViewSwitch(fixture);
             checkDonorRows(fixture);
+            checkPreview(fixture);
             checkSynthesis(fixture);
             checkFrame(fixture);
             checkSlotPopup(fixture);
@@ -293,6 +304,63 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         context.waitTicks(SETTLE_TICKS);
         context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen,
                 "Esc on the open picker closed the screen"));
+    }
+
+    /**
+     * The Edit tab's preview (F1.5 Task 17, D811), in pictures for the judges: the largest dinosaur
+     * fitted whole beside the player; a zoom of 3x by the wheel, with its chip, the hint and the
+     * Inspect button under the pointer; a double-click back to 1x; the Inspect view, which Esc
+     * closes with the screen left open; and below 30 % DNA the black animal under the static.
+     */
+    private static void checkPreview(Fixture fixture) {
+        ClientGameTestContext context = fixture.context;
+        // A donor message of the case before would cover the player and the hint.
+        context.waitFor(client -> text(client).stream()
+                .noneMatch(line -> line.value().endsWith(" added as a donor")));
+        rigPreview(fixture, 1.0);
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 100% DNA"));
+        capture(fixture, "f15_t17_preview_fit", AWAY, List.of());
+        GuiPoint inside = atPanel(fixture, 223, 74);
+        fixture.pointAtGui(inside.x(), inside.y());
+        context.getInput().scroll(1);
+        context.getInput().scroll(1);
+        context.waitFor(client -> showsText(client, "Zoom 3x"));
+        capture(fixture, "f15_t17_preview_zoom", inside, List.of(PREVIEW_INSPECT_ICON));
+        context.getInput().pressMouse(0);
+        context.getInput().pressMouse(0);
+        context.waitFor(client -> !showsText(client, "Zoom 3x"));
+        click(fixture, atPanel(fixture, 332, 115));
+        // The rows hide under the Inspect view.
+        context.waitFor(client -> showsText(client, "Back")
+                && showsText(client, "Brachiosaurus · Inspect")
+                && !showsText(client, "DNA mix"));
+        capture(fixture, "f15_t17_preview_inspect", AWAY, List.of(PREVIEW_INSPECT_FRAME));
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(client.gui.screen() instanceof SequencerScreen
+                        && !showsText(client, "Back") && showsText(client, "DNA mix"),
+                "Esc keeps the Inspect view or the hidden rows, or closes the screen"));
+        rigPreview(fixture, 0.2);
+        context.waitFor(client -> showsText(client, "Brachiosaurus · 20% DNA"));
+        capture(fixture, "f15_t17_preview_censored", AWAY, List.of(PREVIEW_CENSOR_STATIC));
+        changeSequencer(fixture, WidgetSpritesClientGameTest::rigGenome);
+        context.waitFor(client -> showsText(client, "Tyrannosaurus · 100% DNA"));
+    }
+
+    /** Gives the Sequencer a Brachiosaurus genome and the rig's drive with that much of its DNA. */
+    private static void rigPreview(Fixture fixture, double dna) {
+        changeSequencer(fixture, machine -> {
+            var brachiosaurus = EntityInit.BRACHIOSAURUS.get();
+            DNAData sample = new DNAData();
+            sample.setEntityType(brachiosaurus);
+            sample.setDnaPercentage(dna);
+            machine.setItem(SequencerMachine.SLOT_STORAGE,
+                    rigDrive(DriveData.EMPTY.withSample(sample)));
+            DinoData genome = new DinoData();
+            genome.setBaseDino(brachiosaurus);
+            genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);
+            machine.setDinoData(genome);
+        });
     }
 
     /** Returns the share of a donor in the Sequencer's genome as the client has it; -1 for none. */

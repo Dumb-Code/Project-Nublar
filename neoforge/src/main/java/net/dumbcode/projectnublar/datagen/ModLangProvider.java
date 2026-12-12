@@ -452,5 +452,15 @@ public class ModLangProvider extends LanguageProvider {
         add("gui." + Constants.MODID + ".sequencer.edit.picker.needs_dna", "Needs %s%% DNA");
         add("gui." + Constants.MODID + ".sequencer.edit.picker.list", "Animals");
         add("gui." + Constants.MODID + ".sequencer.edit.event.added", "%s added as a donor");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.chip", "%s · %s%% DNA");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_chip", "%s · Inspect");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.zoom", "Zoom %sx");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.hint", "Wheel: zoom · Drag: turn");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect_hint",
+                "Wheel: zoom · Drag: turn · Double-click: reset");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.inspect", "Inspect");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.back", "Back");
+        add("gui." + Constants.MODID + ".sequencer.edit.preview.back.narration",
+                "Close the Inspect view");
     }
 }
