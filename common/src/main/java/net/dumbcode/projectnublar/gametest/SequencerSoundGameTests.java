@@ -9,13 +9,18 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertForty
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.assertIssue;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.configRunTicks;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.fullTubes;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.loadedFrom;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.placeWithSsd;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.rexTube;
+import static net.dumbcode.projectnublar.gametest.SequencingFixtures.saved;
 import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName;
 
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.SequencerSounds;
@@ -164,6 +169,124 @@ public final class SequencerSoundGameTests {
                                     "after the held run ended");
                         })
                 .thenSucceed();
+    }
+
+    /** An idle Sequencer plays one power-down sound as its screens turn off. */
+    public static void anIdleSequencerThatLosesPowerPlaysItsPowerDownSound(GameTestHelper helper) {
+        var sequencer = SequencerGameTests.placeAssembled(helper, MASTER);
+        sequencer.getEnergyStorage().setEnergy(sequencer.getEnergyStorage().getCapacity());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    sequencer.isIdle() && sequencer.isPowered(), "powered idle");
+                            assertSounds(helper, sequencer, 0, 0, 0, 0, "before power loss");
+                            sequencer.getEnergyStorage().setEnergy(0);
+                        })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(!sequencer.isPowered(), "power did not fall"))
+                .thenExecute(() -> {
+                    helper.assertTrue(sequencer.isIdle() && !sequencer.isDark(), "idle fault");
+                    assertSounds(helper, sequencer, 0, 0, 0, 1, "at power loss");
+                })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    !sequencer.isDark(), "idle Sequencer raised NO_POWER");
+                            assertSounds(helper, sequencer, 0, 0, 0, 1, "after power loss");
+                        })
+                .thenSucceed();
+    }
+
+    /** The Processor keeps its fault-only sound rule when its idle buffer empties. */
+    public static void aMachineWithoutScreensPlaysNoPowerDownWhenIdle(GameTestHelper helper) {
+        var processor = ProcessorFixtures.place(helper, MASTER);
+        processor.getEnergyStorage().setEnergy(processor.getEnergyStorage().getCapacity());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    processor.isIdle() && processor.isPowered(), "powered idle");
+                            processor.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            helper.assertTrue(!processor.isPowered(), "Processor stayed powered");
+                            helper.assertTrue(
+                                    processor.isIdle() && !processor.isDark(), "idle fault");
+                            helper.assertValueEqual(
+                                    processor.powerDownSounds(), 0, "idle power-downs");
+                        })
+                .thenSucceed();
+    }
+
+    /** A working Sequencer plays one sound even when both the fault and power flags change. */
+    public static void aJobThatStopsForLackOfPowerPlaysThePowerDownSoundOnce(
+            GameTestHelper helper) {
+        var sequencer = placeWithSsd(helper, MASTER);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(sequencer.isActive(), "sequencing did not start");
+                            assertSounds(helper, sequencer, 1, 0, 0, 0, "before power loss");
+                            helper.setBlock(MASTER.east(), Blocks.AIR.defaultBlockState());
+                            sequencer.getEnergyStorage().setEnergy(0);
+                        })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            assertIssue(helper, sequencer, MachineIssue.NO_POWER);
+                            helper.assertTrue(!sequencer.isPowered(), "sequencer stayed powered");
+                            assertSounds(helper, sequencer, 1, 0, 0, 1, "after power loss");
+                        })
+                .thenSucceed();
+    }
+
+    /** A stalled Sequencer with enough charge for idle stays dark and silent across a load. */
+    public static void aDarkSequencerWithChargeDoesNotReplayPowerDown(GameTestHelper helper) {
+        var sequencer = placeWithSsd(helper, MASTER);
+        sequencer.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube());
+        int charge = NublarConfig.machineBaseDrawFePerTick();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(sequencer.isActive(), "sequencing did not start");
+                            helper.assertTrue(
+                                    charge > 0 && charge < sequencer.powerDraw(),
+                                    "the SSD must draw more than the idle threshold");
+                            helper.setBlock(MASTER.east(), Blocks.AIR.defaultBlockState());
+                            sequencer.getEnergyStorage().setEnergy(charge);
+                        })
+                .thenExecuteAfter(
+                        STALL_TICKS,
+                        () -> {
+                            assertIssue(helper, sequencer, MachineIssue.NO_POWER);
+                            helper.assertValueEqual(
+                                    sequencer.getEnergyStorage().getEnergy(), charge, "charge");
+                            assertSounds(helper, sequencer, 1, 0, 0, 1, "before loading");
+                            replaceWithLoadedCopy(helper, sequencer);
+                        })
+                .thenExecuteFor(
+                        RULES_TICKS,
+                        () -> {
+                            var copy = helper.getBlockEntity(MASTER, SequencerBlockEntity.class);
+                            assertSounds(helper, copy, 0, 0, 0, 0, "after loading");
+                            helper.assertTrue(
+                                    copy.isDark() && !copy.isPowered(), "lost the dark look");
+                        })
+                .thenSucceed();
+    }
+
+    private static void replaceWithLoadedCopy(
+            GameTestHelper helper, SequencerBlockEntity sequencer) {
+        loadedFrom(helper, sequencer, saved(helper, sequencer));
     }
 
     private static void startSynthesis(SequencerBlockEntity sequencer) {

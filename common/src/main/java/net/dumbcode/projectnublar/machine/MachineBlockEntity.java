@@ -138,10 +138,11 @@ import org.jetbrains.annotations.Nullable;
  * to the machine's own hook ({@link #useHeldItem}) before it opens the menu.
  * <p>
  * <b>Fault feedback and sounds.</b> They hang on the edges above, never on a steady tick. On
- * the server: the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}), plays the
- * definition's {@code powerDown} sound and puffs smoke {@link #POWER_LOSS_PUFFS} times, one each
- * {@link #PUFF_INTERVAL_TICKS} ({@link #puffSmoke}); the edge back, when the machine works
- * again, puffs once. The work edge plays the {@code start} sound, and each run that ends with a
+ * the server, the edge to {@code NO_POWER} makes the machine dark ({@link #isDark}) and sends
+ * {@link #POWER_LOSS_PUFFS} smoke puffs, one every {@link #PUFF_INTERVAL_TICKS} ticks
+ * ({@link #puffSmoke}). The edge back, when the machine works again, puffs once. Machines with
+ * screens play {@code powerDown} on every powered flag fall. Other machines play it on entering
+ * {@code NO_POWER}. The work edge plays the {@code start} sound, and each run that ends with a
  * result plays {@link #finishedSound}. A run that calls {@code MachineTask.endWithoutResult}
  * plays nothing. The save keeps the work state and {@code NO_POWER}, so a load replays none of
  * these edges. Every sound goes through {@link #playStateSound}. On the client, the loop sound
@@ -802,8 +803,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * master, to the players near it: one {@code level.playSound(null, ...)} in
      * {@code SoundSource.BLOCKS}. The work loop calls it on the server on an edge only: the
      * {@code start} sound when the machine starts to work, {@link #finishedSound} when a run ends with a
-     * result, and
-     * {@code powerDown} when {@code NO_POWER} is set. A subclass may count or add to it and call
+     * result, and {@code powerDown} when a machine with screens loses power (even at idle) or
+     * another machine sets {@code NO_POWER}. A subclass may count or add to it and call
      * {@code super}.
      *
      * @param event the sound; null plays nothing, as does a call on the client or outside a level
@@ -1587,7 +1588,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Acts on an edge of {@code NO_POWER}: to set, it starts the loss puffs and plays the
-     * {@code powerDown} sound; to clear because the power is back and the machine works again,
+     * {@code powerDown} sound for machines without screens. On recovery while working,
      * it asks for the one puff of the power back. A clear because no task can run any more (the
      * input was taken out) puffs nothing. The work loop sends the puffs ({@link #puffSmoke}).
      */
@@ -1601,7 +1602,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (this.level != null) {
             this.faultSmoke.powerLost(this.level.getGameTime());
         }
-        playStateSound(this.definition.sounds().powerDown());
+        if (!hasScreens()) {
+            playStateSound(this.definition.sounds().powerDown());
+        }
     }
 
     /**
@@ -1632,9 +1635,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * {@link #screenAnimated}) and, while the block model draws the machine, its
      * {@code POWERED} ({@link #lookState}), then sends a sync that is due and the smoke puffs that
      * are due. A change of either is a block change, which sends the update tag with it, so it
-     * also sends a pending sync early. A machine with screens ({@link #hasScreens}) also stays
-     * {@code ANIMATED} through the power motion after a powered flag change and, with power, while
-     * a job that does not run holds progress ({@code heldProgress}).
+     * also sends a pending sync early. A machine with screens ({@link #hasScreens}) plays
+     * {@code powerDown} when its powered flag falls, even at idle. It stays {@code ANIMATED}
+     * through the power motion after a powered flag change and, with power, while a job that
+     * does not run holds progress ({@code heldProgress}).
      */
     private void updateEdges(Level level, long now, boolean heldProgress) {
         boolean working = this.working;
@@ -1642,6 +1646,9 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (newFlags != this.flags) {
             if (((newFlags ^ this.flags) & FLAG_POWERED) != 0) {
                 this.powerFlipGameTime = now;
+                if ((newFlags & FLAG_POWERED) == 0 && hasScreens()) {
+                    playStateSound(this.definition.sounds().powerDown());
+                }
             }
             if ((newFlags & ~this.flags & FLAG_ACTIVE) != 0) {
                 playStateSound(this.definition.sounds().start());
@@ -1681,7 +1688,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         return true;
     }
 
-    /** Returns whether the idle block model gives way to screens showing power or held progress. */
+    /**
+     * Returns whether the idle block model gives way to screens showing power or held progress.
+     * This also enables the {@code powerDown} sound on every fall of the powered flag.
+     */
     protected boolean hasScreens() {
         return false;
     }
@@ -1864,9 +1874,10 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * stored energy (cut to the buffer size), the progress of each task, then the subclass's data
      * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
      * energy has none; a task with no saved progress starts at 0. Each task gets a stopped clock
-     * at its saved progress, since game time went on while the machine was not loaded. The work
-     * state, {@code NO_POWER} and the flags come back as they were saved, without the edge code,
-     * so a load plays no {@code start} or {@code powerDown} sound and puffs no smoke. The count of
+     * at its saved progress, since game time went on while the machine was not loaded. The saved
+     * work state and {@code NO_POWER} restore the flags without playing sounds or puffing smoke.
+     * A dark machine stays unpowered even with charge left, so the first rules check does not
+     * replay {@code powerDown} when it finds the stalled job. The count of
      * ticks on the machine's own charge comes back too (0 when the save has none), so a load
      * gives no new 5 s, and the charge that the machine holds is its own. The rules are checked
      * again at the next tick.
@@ -1908,7 +1919,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         this.working = input.getBooleanOr(WORKING_TAG, false);
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
-        this.flags = (this.working ? FLAG_ACTIVE : 0) | (powered() ? FLAG_POWERED : 0);
+        this.flags = (this.working ? FLAG_ACTIVE : 0)
+                | (!isDark() && powered() ? FLAG_POWERED : 0);
         this.powerFlipGameTime = NO_POWER_FLIP;
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
         this.energyAtLastTick = NO_ENERGY_READING;

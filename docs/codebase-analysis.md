@@ -450,6 +450,8 @@ and time left. `J/client/processor/` draws the screen and the model.
 - `MachineBlockEntity.powerFlipGameTime()` gives the server game time of the last powered flag
   change. The server syncs the time on that edge. New and loaded machines start at
   `NO_POWER_FLIP` (`-1`). The machine does not save this time.
+- The Sequencer plays its power-down sound once when its screens turn off, even when idle.
+  An idle power loss causes no smoke or fault (D565).
 - `ANIMATED` selects the block entity renderer while the machine is unfinished, working or
   dark from a power fault. It also selects the renderer for 60 ticks after work and while the
   menu is open or the door still moves. The Sequencer returns true from `hasScreens()`. This
@@ -1550,9 +1552,10 @@ In play on the branch, each chunk has fossils and processing time is the only li
 - Use an empty syringe on a live mob to draw on the server. Players, armor stands and Nublar
   dinosaurs give no sample. A DNA draw yields a random whole percentage from 0 to 100%.
 - `DonorRule` checks for a species row in `GeneTable.current()`. The server uses the loaded data.
-  A remote client uses the synced table. A trader llama uses the llama row. A mob without a row
-  gives a Filled Syringe with the tooltip "No usable DNA". The Sequencer can empty this syringe
-  without writing DNA to the drive. A 0% draw from a donor still counts as a DNA sample.
+  A remote client uses the synced table. A trader llama uses the llama row. On a non-donor the
+  syringe passes the click to vanilla without drawing a sample, causing damage, playing a draw
+  sound or showing a message (D560). An Allay can take the empty syringe like any other item.
+  A 0% draw from a donor still counts as a DNA sample.
 - `SyringeItem` stores the sample source as `SYRINGE`. It keeps the parrot colour, cat breed or
   tropical fish pattern and base colours when applicable.
 - A regular draw deals the damage in `sequencer.syringe_damage`. The default is 1 HP. The draw

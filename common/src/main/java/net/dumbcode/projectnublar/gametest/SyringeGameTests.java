@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -112,39 +113,53 @@ public final class SyringeGameTests {
         helper.succeed();
     }
 
-    /** An empty-handed allay gives a zero-percent sample of itself and takes draw damage. */
-    public static void anAllayDrawGivesNoUsableDna(GameTestHelper helper) {
-        assertNoDnaDraw(helper, EntityTypes.ALLAY);
-        helper.succeed();
-    }
-
-    /** Each mob without a row gives a sample of its own type with zero usable DNA. */
-    public static void aStriderATadpoleAHappyGhastAndASulfurCubeGiveNoUsableDna(
-            GameTestHelper helper) {
-        assertNoDnaDraw(helper, EntityTypes.STRIDER);
-        assertNoDnaDraw(helper, EntityTypes.TADPOLE);
-        assertNoDnaDraw(helper, EntityTypes.HAPPY_GHAST);
-        assertNoDnaDraw(helper, EntityTypes.SULFUR_CUBE);
-        helper.succeed();
-    }
-
-    private static void assertNoDnaDraw(
-            GameTestHelper helper, EntityType<? extends LivingEntity> type) {
-        var mob = helper.spawn(type, DRAW_POS);
-        Player player = player(helper, 2);
-        float before = mob.getHealth();
-        draw(player, mob);
-        assertEmptySyringes(helper, player, 1);
-        helper.assertValueEqual(
-                onlySample(helper, player, type).getDnaPercentage(), 0.0, "DNA of " + type);
-        helper.assertTrue(mob.getHealth() < before, type + " took no draw damage");
-        assertTooltip(
+    /** Non-donors keep their vanilla interaction without damage, a sample or a draw sound. */
+    public static void aSyringeOnANonDonorDoesNothing(GameTestHelper helper) {
+        Player player = MachineFrameworkGameTests.makeMenuPlayer(helper, DRAW_POS);
+        assertDrawSounds(
                 helper,
-                samples(player).getFirst(),
-                "item.projectnublar.syringe.no_dna",
-                Component.translatable("tooltip.projectnublar.syringe.no_dna"),
-                Component.translatable(
-                        "tooltip.projectnublar.syringe.not_a_donor", type.getDescription()));
+                player,
+                0,
+                () -> {
+                    assertNonDonor(helper, player, EntityTypes.STRIDER);
+                    assertNonDonor(helper, player, EntityTypes.ALLAY);
+                    assertNonDonor(helper, player, EntityTypes.TADPOLE);
+                    assertNonDonor(helper, player, EntityTypes.HAPPY_GHAST);
+                    assertNonDonor(helper, player, EntityTypes.SULFUR_CUBE);
+                });
+        helper.succeed();
+    }
+
+    private static void assertNonDonor(
+            GameTestHelper helper, Player player, EntityType<? extends LivingEntity> type) {
+        var mob = helper.spawn(type, DRAW_POS);
+        float before = mob.getHealth();
+        ItemStack held = new ItemStack(ItemInit.SYRINGE.get());
+        player.setItemInHand(HAND, held);
+        helper.assertValueEqual(
+                held.interactLivingEntity(player, mob, HAND),
+                InteractionResult.PASS,
+                "syringe result for " + type);
+        helper.assertValueEqual(mob.getHealth(), before, "health after syringe use on " + type);
+        assertEmptySyringes(helper, player, 1);
+
+        InteractionResult result = player.interactOn(mob, HAND, Vec3.ZERO);
+        if (type == EntityTypes.STRIDER) {
+            helper.assertValueEqual(result, InteractionResult.PASS, "unsaddled Strider click");
+            assertEmptySyringes(helper, player, 1);
+        }
+        helper.assertValueEqual(mob.getHealth(), before, "health after clicking " + type);
+        helper.assertTrue(samples(player).isEmpty(), "sample in inventory from " + type);
+        assertNoFilledSyringe(helper, player.getItemInHand(HAND));
+        assertNoFilledSyringe(helper, mob.getMainHandItem());
+        assertNoFilledSyringe(helper, mob.getOffhandItem());
+    }
+
+    private static void assertNoFilledSyringe(GameTestHelper helper, ItemStack stack) {
+        helper.assertTrue(
+                !stack.has(DataComponentInit.DNA_DATA.get())
+                        && !stack.has(DataComponentInit.EMBRYO.get()),
+                "non-donor click produced a filled syringe");
     }
 
     /** A trader llama contributes to the same DNA entry as a llama. */
@@ -361,12 +376,7 @@ public final class SyringeGameTests {
      */
     public static void anEmbryoDrawUsesOneSyringe(GameTestHelper helper) {
         Player player = player(helper, 2);
-        if ("Fabric".equals(Services.PLATFORM.getPlatformName())) {
-            drawChickenAndCheckSound(helper, player);
-        } else {
-            // NeoForge requires loader-specific channel setup before a mock listener can join.
-            drawInLove(helper, player, EntityTypes.CHICKEN);
-        }
+        assertDrawSounds(helper, player, 1, () -> drawInLove(helper, player, EntityTypes.CHICKEN));
         assertEmptySyringes(helper, player, 1);
         var filled =
                 player.getInventory().getNonEquipmentItems().stream()
@@ -389,7 +399,13 @@ public final class SyringeGameTests {
         helper.succeed();
     }
 
-    private static void drawChickenAndCheckSound(GameTestHelper helper, Player player) {
+    private static void assertDrawSounds(
+            GameTestHelper helper, Player player, long expected, Runnable draw) {
+        // NeoForge requires loader-specific channel setup before a mock listener can join.
+        if (!"Fabric".equals(Services.PLATFORM.getPlatformName())) {
+            draw.run();
+            return;
+        }
         var players = helper.getLevel().getServer().getPlayerList();
         var listener = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
         var connection = new Connection(PacketFlow.SERVERBOUND);
@@ -400,14 +416,14 @@ public final class SyringeGameTests {
                     listener,
                     CommonListenerCookie.createInitial(listener.getGameProfile(), false));
             listener.snapTo(player.position());
-            drawInLove(helper, player, EntityTypes.CHICKEN);
+            draw.run();
             long sounds =
                     channel.outboundMessages().stream()
                             .filter(packet ->
                                     packet instanceof ClientboundSoundPacket sound
                                             && sound.getSound().value() == SoundEvents.BEE_STING)
                             .count();
-            helper.assertValueEqual(sounds, 1L, "bee-sting sounds from the embryo draw");
+            helper.assertValueEqual(sounds, expected, "bee-sting sounds from the syringe");
         } finally {
             if (players.getPlayers().contains(listener)) {
                 players.remove(listener);

@@ -1,2 +1,2 @@
-/** Live donor lookup and configured damage for syringe draws and sample checks. */
+/** Live donor lookup and configured draw damage. A non-donor leaves the syringe empty. */
 package net.dumbcode.projectnublar.syringe;

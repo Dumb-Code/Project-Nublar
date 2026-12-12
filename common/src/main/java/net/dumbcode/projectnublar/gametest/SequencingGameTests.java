@@ -761,37 +761,6 @@ public final class SequencingGameTests {
         });
     }
 
-    /** An allay syringe is consumed and returned empty without changing the drive's contents. */
-    public static void aNoDnaSyringeAddsNothingAndComesBackEmpty(GameTestHelper helper) {
-        assertNoDnaRun(helper, dna(EntityTypes.COW, HALF));
-    }
-
-    /** A drive already holding 100 % allay DNA still processes and returns an allay syringe. */
-    public static void aNoDnaSyringeRunsEvenWhenTheDriveIsFull(GameTestHelper helper) {
-        assertNoDnaRun(helper, dna(EntityTypes.ALLAY, 1.0));
-    }
-
-    private static void assertNoDnaRun(GameTestHelper helper, DNAData storedDna) {
-        ItemStack syringe = drawSyringe(helper, helper.spawn(EntityTypes.ALLAY, DRAW_POS));
-        ItemStack ssd = new ItemStack(ItemInit.SSD.get());
-        DriveData.EMPTY.withSample(storedDna).saveTo(ssd);
-        ItemStack before = ssd.copy();
-        SequencerBlockEntity sequencer = placePowered(helper, MASTER, ssd);
-        insertDrawnSyringe(helper, sequencer, syringe);
-        helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                progress(sequencer) > 0,
-                                "the Sequencer did not start the allay syringe"))
-                .thenWaitUntil(() -> assertReturnedSyringe(helper, sequencer))
-                .thenExecute(() ->
-                        helper.assertTrue(
-                                ItemStack.matches(
-                                        before, sequencer.getItem(SequencerMachine.SLOT_STORAGE)),
-                                "the allay syringe changed the drive: " + drive(sequencer).ids()))
-                .thenSucceed();
-    }
-
     /** Sequencing a syringe drawn from a tropical fish records both colours on the drive. */
     public static void aDrawnTropicalFishSyringeRecordsItsColours(GameTestHelper helper) {
         var fish = helper.spawn(EntityTypes.TROPICAL_FISH, DRAW_POS);

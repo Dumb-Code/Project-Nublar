@@ -25,7 +25,7 @@ class DrawKindTest {
     }
 
     @Test
-    void anyOtherVanillaMobGivesNoDna() {
-        assertEquals(DrawKind.NO_DNA, DrawKind.of(true, false, false));
+    void aVanillaMobWithoutADonorRowGivesNothing() {
+        assertEquals(DrawKind.NONE, DrawKind.of(true, false, false));
     }
 }

@@ -86,11 +86,11 @@ public class SyringeItem extends DNADataItem {
             // Vanilla would equip the empty syringe on the stand.
             return EventResult.interruptTrue();
         }
-        if (isVanillaMob(living)) {
-            syringe.interactLivingEntity(held, player, living, hand);
-            return EventResult.interruptTrue();
+        if (!isVanillaMob(living)) {
+            return EventResult.pass();
         }
-        return EventResult.pass();
+        InteractionResult result = syringe.interactLivingEntity(held, player, living, hand);
+        return result == InteractionResult.PASS ? EventResult.pass() : EventResult.interruptTrue();
     }
 
     private static boolean isVanillaMob(LivingEntity target) {
@@ -103,8 +103,7 @@ public class SyringeItem extends DNADataItem {
             LivingEntity target, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
         boolean vanillaMob = isVanillaMob(target);
-        if (!held.is(this) || hasSampleData(held)
-                || !(target.level() instanceof ServerLevel level)) {
+        if (!held.is(this) || hasSampleData(held)) {
             return vanillaMob ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
         DrawRules rules = currentRules();
@@ -115,6 +114,9 @@ public class SyringeItem extends DNADataItem {
         DrawKind kind = DrawKind.of(vanillaMob, embryo, donor != null);
         if (kind == DrawKind.NONE) {
             return InteractionResult.PASS;
+        }
+        if (!(target.level() instanceof ServerLevel level)) {
+            return InteractionResult.SUCCESS;
         }
         if (kind == DrawKind.EMBRYO) {
             ItemStack embryoStack = held.copyWithCount(1);
@@ -132,19 +134,14 @@ public class SyringeItem extends DNADataItem {
         ItemStack filled = new ItemStack(this);
         DNAData sample = new DNAData();
         sample.setSource(DnaSource.SYRINGE);
-        if (kind == DrawKind.DNA) {
-            sample.setEntityType(donor);
-            sample.setDnaPercentage(DrawYield.fraction(level.getRandom().nextDouble()));
-            if (target instanceof Parrot parrot) {
-                sample.setVariant(parrot.getVariant().getSerializedName());
-            } else if (target instanceof Cat cat) {
-                sample.setVariant(cat.getVariant().getRegisteredName());
-            } else if (target instanceof TropicalFish fish) {
-                sample.addTFish(fish);
-            }
-        } else {
-            sample.setEntityType(type);
-            sample.setDnaPercentage(0.0);
+        sample.setEntityType(donor);
+        sample.setDnaPercentage(DrawYield.fraction(level.getRandom().nextDouble()));
+        if (target instanceof Parrot parrot) {
+            sample.setVariant(parrot.getVariant().getSerializedName());
+        } else if (target instanceof Cat cat) {
+            sample.setVariant(cat.getVariant().getRegisteredName());
+        } else if (target instanceof TropicalFish fish) {
+            sample.addTFish(fish);
         }
         sample.saveTo(filled);
         player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, filled));
@@ -176,8 +173,7 @@ public class SyringeItem extends DNADataItem {
                     : Component.translatable("item.projectnublar.syringe.embryo_of",
                             donor.getDescription());
         }
-        DNAData sample = pStack.get(DataComponentInit.DNA_DATA.get());
-        return sample == null ? super.getName(pStack) : sampleName(isDonor(sample));
+        return pStack.has(DataComponentInit.DNA_DATA.get()) ? sampleName() : super.getName(pStack);
     }
 
     @Override
@@ -188,7 +184,7 @@ public class SyringeItem extends DNADataItem {
             super.appendHoverText(stack, context, display, tooltips, flag);
             return;
         }
-        appendSampleTooltip(sample, isDonor(sample), tooltips);
+        appendSampleTooltip(sample, tooltips);
     }
 
     private static DrawRules currentRules() {
@@ -200,29 +196,11 @@ public class SyringeItem extends DNADataItem {
         return rules;
     }
 
-    /**
-     * Checks the sample species against the current donor table.
-     *
-     * @param sample the DNA data from a filled syringe
-     * @return true if the species has a donor row, including when the draw yielded zero percent
-     * @throws IllegalStateException if the draw rules have not been installed
-     */
-    public static boolean isDonor(DNAData sample) {
-        return currentRules().donorFor(sample.getEntityType()) != null;
+    static Component sampleName() {
+        return Component.translatable("item.projectnublar.syringe.dna");
     }
 
-    static Component sampleName(boolean donor) {
-        return Component.translatable(donor ? "item.projectnublar.syringe.dna"
-                : "item.projectnublar.syringe.no_dna");
-    }
-
-    static void appendSampleTooltip(DNAData sample, boolean donor, Consumer<Component> tooltips) {
-        if (!donor) {
-            tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.no_dna"));
-            tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.not_a_donor",
-                    sample.getEntityType().getDescription()));
-            return;
-        }
+    static void appendSampleTooltip(DNAData sample, Consumer<Component> tooltips) {
         tooltips.accept(Component.translatable("tooltip.projectnublar.syringe.contains",
                 DNAData.percentText(sample.getDnaPercentage()), donorLabel(sample)));
         if (sample.getEntityType() == EntityTypes.TROPICAL_FISH) {

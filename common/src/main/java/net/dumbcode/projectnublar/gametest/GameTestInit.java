@@ -652,10 +652,8 @@ public final class GameTestInit {
                 () -> SyringeGameTests::tenDrawsInTenTicksKillATenHpCow);
         TEST_FUNCTIONS.register("adamageofzerohurtsnoanimal",
                 () -> SyringeGameTests::aDamageOfZeroHurtsNoAnimal);
-        TEST_FUNCTIONS.register("anallaydrawgivesnousabledna",
-                () -> SyringeGameTests::anAllayDrawGivesNoUsableDna);
-        TEST_FUNCTIONS.register("astrideratadpoleahappyghastandasulfurcubegivenousabledna",
-                () -> SyringeGameTests::aStriderATadpoleAHappyGhastAndASulfurCubeGiveNoUsableDna);
+        TEST_FUNCTIONS.register("asyringeonanondonordoesnothing",
+                () -> SyringeGameTests::aSyringeOnANonDonorDoesNothing);
         TEST_FUNCTIONS.register("atraderllamagivesllamadna",
                 () -> SyringeGameTests::aTraderLlamaGivesLlamaDna);
         TEST_FUNCTIONS.register("twoparrotcoloursgivesyringesthatdonotstack",
@@ -688,12 +686,16 @@ public final class GameTestInit {
                 () -> SyringeGameTests::theDonorSurvivesASaveAndLoad);
         TEST_FUNCTIONS.register("asyringedrawnfromacowaddsitsdnaandcomesbackempty",
                 () -> SequencingGameTests::aSyringeDrawnFromACowAddsItsDnaAndComesBackEmpty);
-        TEST_FUNCTIONS.register("anodnasyringeaddsnothingandcomesbackempty",
-                () -> SequencingGameTests::aNoDnaSyringeAddsNothingAndComesBackEmpty);
         TEST_FUNCTIONS.register("adrawntropicalfishsyringerecordsitscolours",
                 () -> SequencingGameTests::aDrawnTropicalFishSyringeRecordsItsColours);
-        TEST_FUNCTIONS.register("anodnasyringerunsevenwhenthedriveisfull",
-                () -> SequencingGameTests::aNoDnaSyringeRunsEvenWhenTheDriveIsFull);
+        TEST_FUNCTIONS.register("anidlesequencerthatlosespowerplaysitspowerdownsound",
+                () -> SequencerSoundGameTests::anIdleSequencerThatLosesPowerPlaysItsPowerDownSound);
+        TEST_FUNCTIONS.register("ajobthatstopsforlackofpowerplaysthepowerdownsoundonce", () ->
+                SequencerSoundGameTests::aJobThatStopsForLackOfPowerPlaysThePowerDownSoundOnce);
+        TEST_FUNCTIONS.register("amachinewithoutscreensplaysnopowerdownwhenidle",
+                () -> SequencerSoundGameTests::aMachineWithoutScreensPlaysNoPowerDownWhenIdle);
+        TEST_FUNCTIONS.register("adarksequencerwithchargedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::aDarkSequencerWithChargeDoesNotReplayPowerDown);
         TEST_FUNCTIONS.register("apoweredsequencerwithheldprogressstaysanimated",
                 () -> SequencerLookGameTests::aPoweredSequencerWithHeldProgressStaysAnimated);
         TEST_FUNCTIONS.register("anidlesequencerthatlosespowerisanimatedfortheturnoffthenshowstheunlitmodel",

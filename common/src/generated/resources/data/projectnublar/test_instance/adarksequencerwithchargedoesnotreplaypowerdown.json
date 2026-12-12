@@ -1,7 +1,7 @@
 {
   "type": "minecraft:function",
   "environment": "minecraft:default",
-  "function": "projectnublar:anodnasyringeaddsnothingandcomesbackempty",
-  "max_ticks": 320,
+  "function": "projectnublar:adarksequencerwithchargedoesnotreplaypowerdown",
+  "max_ticks": 80,
   "structure": "projectnublar:herd_arena"
 }
