@@ -2,6 +2,7 @@
 
     python tools/codex-launch/codex_launch.py --model gpt-6.1-terra --effort high \
         --name verify_video --prompt-file prompt.txt [--resume <session id>] [--search] [--network]
+        [--audio <file> ...]
 
 The model and the effort are required, also for a resume: `codex exec resume` takes the
 config default model, not the model the session began on. After the start the script
@@ -11,11 +12,17 @@ If any of these is wrong, it kills the run, deletes its output and starts it
 again once with the same flags. If the second start is wrong too, it exits with code 2.
 On success it prints the session id and the log path, leaves Codex running and exits 0.
 
+--audio (repeatable; wav, ogg and other common formats) attaches audio files. `codex exec`
+takes images only, so with --audio the run goes through `codex app-server` (audio_run.py),
+which prints the same log header. Only gpt-6.3-astra takes audio. --search is refused with it.
+
 Log: <log dir>/<name>.log   Final message: <log dir>/<name>.last.md
 """
 import argparse, os, pathlib, re, subprocess, sys, time
 
 def start(a, log, last):
+    if a.audio:
+        return start_audio(a, log, last)
     cmd = ["codex"]
     if a.search:
         cmd.append("--search")
@@ -29,13 +36,29 @@ def start(a, log, last):
         cmd += ["-c", "sandbox_workspace_write.network_access=true"]
     cmd += ["-o", str(last), "-"]          # "-" = read the prompt from stdin: a multi-line prompt as an
                                            # argument is cut at its first line break by the Windows shell
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT,
+                            stdin=open(a.prompt_file, "rb"), env=codex_env(), shell=(os.name == "nt"), creationflags=flags)
+
+def start_audio(a, log, last):
+    cmd = [sys.executable, str(pathlib.Path(__file__).with_name("audio_run.py")),
+           "--model", a.model, "--effort", a.effort, "--prompt-file", a.prompt_file, "--last", str(last)]
+    for f in a.audio:
+        cmd += ["--audio", f]
+    if a.resume:
+        cmd += ["--resume", a.resume]
+    if a.network:
+        cmd.append("--network")
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, env=codex_env(), creationflags=flags)
+
+def codex_env():
     env = dict(os.environ)
     tmp = pathlib.Path.home() / ".cache" / "codex-tmp"
     tmp.mkdir(parents=True, exist_ok=True)
     env["TEMP"] = env["TMP"] = str(tmp)
-    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
-    return subprocess.Popen(cmd, stdout=open(log, "wb"), stderr=subprocess.STDOUT,
-                            stdin=open(a.prompt_file, "rb"), env=env, shell=(os.name == "nt"), creationflags=flags)
+    return env
 
 def prompt_arrived(a, log, wait_s=30):
     """True when the last line of the prompt shows in the log's echo of the user message."""
@@ -47,10 +70,10 @@ def prompt_arrived(a, log, wait_s=30):
         time.sleep(1)
     return not lines
 
-def header(log, wait_s=60):
-    """Return (model, effort, session id) from the log header, or Nones after wait_s."""
+def header(log, proc, wait_s=60):
+    """Return (model, effort, session id) from the log header, or Nones after wait_s or when the run exits."""
     end = time.time() + wait_s
-    found = {}
+    found, exited = {}, False
     while time.time() < end:
         text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         for key, rx in (("model", r"^model:\s*(\S+)"), ("effort", r"^reasoning effort:\s*(\S+)"),
@@ -58,8 +81,9 @@ def header(log, wait_s=60):
             m = re.search(rx, text, re.M)
             if m:
                 found[key] = m.group(1)
-        if len(found) == 3:
+        if len(found) == 3 or exited:
             break
+        exited = proc.poll() is not None           # one more read after the exit, then stop
         time.sleep(1)
     return found.get("model"), found.get("effort"), found.get("session")
 
@@ -75,14 +99,20 @@ def main():
     ap.add_argument("--name", required=True); ap.add_argument("--prompt-file", required=True)
     ap.add_argument("--resume"); ap.add_argument("--search", action="store_true")
     ap.add_argument("--network", action="store_true"); ap.add_argument("--log-dir", default=".cache/codex-launch")
+    ap.add_argument("--audio", action="append")
     a = ap.parse_args()
+    if a.audio and a.search:
+        ap.error("--search does not work with --audio (the app-server route has no search switch)")
+    for f in a.audio or []:
+        if not pathlib.Path(f).is_file():
+            ap.error(f"no audio file {f}")
     logs = pathlib.Path(a.log_dir); logs.mkdir(parents=True, exist_ok=True)
     log, last = logs / f"{a.name}.log", logs / f"{a.name}.last.md"
     for attempt in (1, 2):
         for f in (log, last):
             f.unlink(missing_ok=True)
         proc = start(a, log, last)
-        model, effort, session = header(log)
+        model, effort, session = header(log, proc)
         if model == a.model and effort == a.effort and not prompt_arrived(a, log):
             kill(proc)
             print(f"attempt {attempt}: the prompt did not arrive whole; run killed", file=sys.stderr)
@@ -92,6 +122,9 @@ def main():
             return 0
         kill(proc)
         print(f"attempt {attempt}: asked {a.model}/{a.effort}, got {model}/{effort}; run killed", file=sys.stderr)
+        errors = [l for l in log.read_text(encoding="utf-8", errors="replace").splitlines() if "error" in l.lower()]
+        for line in errors[-3:]:
+            print(f"  log: {line[:300]}", file=sys.stderr)
     for f in (log, last):
         f.unlink(missing_ok=True)
     return 2

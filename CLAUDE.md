@@ -13,6 +13,7 @@ Rules:
 
 - Before you write or review Java in this repo, read `docs/java-best-practices.md` and apply it to all new and changed code. If the checkout has no such file (an older branch), read it with `git show m0.p2/port-26.2:docs/java-best-practices.md`.
 - Put that path, and the rule to apply it, in every subagent prompt that writes or reviews Java.
+- Before a plan, brief or build adds new code, check in the real code how vanilla (the 26.2 sources) and the mod already do the same job. Prefer an existing mechanism or config. If a simpler or consolidated way exists, say so before any code is written. Answer "how does vanilla do X" from the code, not from memory. Put this rule in every builder and plan-writer brief.
 
 ## Animations, art and GUI
 
@@ -31,6 +32,12 @@ Rules:
 ## Packages
 
 To run or plan a package, follow .agents/skills/run-package/SKILL.md.
+
+## Codex
+
+- The Codex desktop app and the npm CLI (`codex --version`) update apart: a model the app lists can be refused by an older CLI. Check `npm view @openai/codex version` before switching models.
+- Update the CLI only when no Codex run is active; the launcher passes `approval_policy="never"` because CLI 0.177 made `codex exec` default to on-request.
+- `cd tools/agent-gate && python -m unittest` - the agent gate's tests (fake Gradle, about 2 min).
 
 ## Plans
 
