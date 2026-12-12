@@ -62,15 +62,13 @@ import org.jetbrains.annotations.Nullable;
  * data and no bone moves, so a far machine stays in view and costs little. The texture follows
  * the dark state at any distance.
  * <p>
- * <b>One brightness.</b> The model is lit as the game lights the machine's idle block model,
- * through {@link BlockFaceLighting}: each face gets the level's block face shade (in the
- * Overworld 1.0 up, 0.8 north and south, 0.6 east and west, 0.5 down) and the light of the cell
- * next to the master cell on its side, and the entity shader's own directional light is turned
- * off. A renderer cannot give ambient occlusion, so every machine package's idle block model sets
- * {@code "ambientocclusion": false} and keeps the default {@code "shade": true} on its faces; the
- * game then lights it flat, with the same shades and lights. A face of the block model that lies
- * inside the master cell (not on or past its sides) takes the master cell's own light in the
- * block model but its side's light here; that differs only next to a light source.
+ * <b>Face lighting.</b> Each face gets the level's block face shade (in the Overworld 1.0 up,
+ * 0.8 north and south, 0.6 east and west, 0.5 down). The entity shader's own directional light
+ * is turned off. Each machine's idle block model sets {@code "ambientocclusion": false} and
+ * keeps {@code "shade": true} for the same flat shading. Vanilla samples the master cell for
+ * inset faces and the adjacent cell for boundary faces. Here {@link BlockFaceLighting#sample}
+ * uses the adjacent cell for the whole side and falls back to available light when a solid
+ * block would black out the exposed part of the model.
  * <p>
  * <b>Status panel.</b> Each machine that has all its parts and stands within
  * {@code status_display.range} blocks of the camera shows its {@link StatusDisplay} above it
@@ -528,9 +526,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     }
 
     /**
-     * Draws the model as GeckoLib does, through the machine's {@link BlockFaceLighting}, so each
-     * face has the shade and the light of the idle block model's face. A frame with no face
-     * lighting (no client level) or a missing model draws as GeckoLib does.
+     * Draws the model through the machine's {@link BlockFaceLighting}. A frame with no face
+     * lighting (no client level) or a missing model uses GeckoLib's default lighting.
      */
     @Override
     public final void submitRenderTasks(RenderPassInfo<BlockEntityRenderState> pass,
