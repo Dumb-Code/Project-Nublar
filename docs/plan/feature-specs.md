@@ -2478,6 +2478,7 @@ F2.2 makes each animal show its own genome: gender, skin set, layer colours and 
 - **Gender.** Males and females look different.
 - **Skin set from the dig site.** The biome that gave most of the fossils sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
+- **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. Each species has its own eyeshine colour, picked during F2.2. Herbivores and the Gallimimus have no eyeshine.
 - **Rare morphs.** About one clone in twenty (about 5 %) is albino or melanistic.
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
 - **Triceratops horns.** Each Triceratops shows one of four horn sets in one horn colour. The player picks and edits both in the Sequencer. Bred young inherit them.
@@ -2605,7 +2606,7 @@ See Art list → each species (Skins and textures: JP, JP3/Sorna and JW sets, cr
 
 **Engineering:** backlog F2.2.
 
-**Changed since last review:** A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement.
+**Changed since last review:** Predator eyes glow in the dark in a colour per species (D812). A carcass darkens and dulls in 4 steps as it ages (D526). A right-click on any part of a carcass harvests once, and looking at a part shows the dinosaur's name (D434). Skin set follows the biome group with the largest DNA share. Ties give the base set. Amber counts, syringe and remains DNA do not. Raptor crest follows the biome. Quills belong to Sorna. Mixed raptor looks need breeding or advanced editing. Triceratops horn set and horn colour are look genes: one of each per animal, picked in the Sequencer and inherited. Arrows stay stuck and drop off over time. New, edited and inherited colours are never the same shade as another layer, and marking layers can be linked. Lab clones' colours may follow colour families. A skin set may set its own size and movement.
 
 ### F2.3 Animations, sounds and visual effects per species
 
