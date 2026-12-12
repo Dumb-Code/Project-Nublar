@@ -274,6 +274,7 @@ final class ProcessorScreens extends ScreenState {
             } else if (this.glass == RIGHT && showLevels) {
                 type = RenderTypes.textBackground();
             }
+            advanceLayer(poses);
             tasks.order(order + 1).submitCustomGeometry(poses, type, this.detail);
         }
 

@@ -149,6 +149,8 @@ final class SequencerScreens {
         protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
             tasks.order(order)
                     .submitCustomGeometry(poses, RenderTypes.textBackground(), this.paper);
+            // Keep the adjoining fill, gap and track aligned on one plane above the paper.
+            advanceLayer(poses);
             tasks.order(order + 1)
                     .submitCustomGeometry(poses, RenderTypes.textBackground(), this.bar);
             tasks.order(order + 1).submitCustomGeometry(poses, Textures.READOUT, this.strip);
@@ -220,9 +222,11 @@ final class SequencerScreens {
         protected void paint(PoseStack poses, SubmitNodeCollector tasks, int order) {
             tasks.order(order)
                     .submitCustomGeometry(poses, RenderTypes.textBackground(), this.paper);
+            advanceLayer(poses);
             tasks.order(order + 1)
                     .submitCustomGeometry(poses, RenderTypes.textBackground(), this.content);
             if (this.state.ringShare() < 1) {
+                advanceLayer(poses);
                 tasks.order(order + 2).submitCustomGeometry(poses, Textures.PAINT, this.marks);
             }
         }

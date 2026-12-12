@@ -158,6 +158,15 @@ public final class ScreenLayer {
         return centre + (point - centre) * (1 + (size - 1) * share) / size;
     }
 
+    void squeezePicture(PoseStack poses, ScreenState state) {
+        float left = (float) squeeze(0, this.glass.width, state.width());
+        float top = (float) squeeze(0, this.glass.height, state.height());
+        poses.last()
+                .pose()
+                .translate(left, top, 0)
+                .scale(1 - 2 * left / this.glass.width, 1 - 2 * top / this.glass.height, 1);
+    }
+
     /** The direction of increasing progress on the glass. */
     public enum Axis {
         RIGHT,
@@ -205,6 +214,10 @@ public final class ScreenLayer {
      * submission, so a deferred draw retains no pass, stack or world. Render thread only.
      */
     public abstract static class Picture {
+        // Like StatusDisplay, leave a hundredth of a pixel between passes. Local Z is the
+        // face normal in blocks, while the two pixel axes are already scaled by mapPixels.
+        private static final float LAYER_STEP = 0.01f / 16;
+
         private final ScreenLayer layer;
         private final ScreenState state;
         private final Runnable applyPose = this::applyPose;
@@ -248,14 +261,17 @@ public final class ScreenLayer {
                 this.brightness = (float) brightness;
                 this.lineColour = lineColour;
                 if (this.state.height() < 1 || this.state.width() < 1) {
+                    advanceLayer(poses);
                     tasks.order(order)
                             .submitCustomGeometry(poses, RenderTypes.textBackground(), this.cover);
-                    squeezePicture(poses);
+                    this.layer.squeezePicture(poses, this.state);
                 }
                 if (this.state.height() > 0) {
+                    advanceLayer(poses);
                     paint(poses, tasks, order + 1);
                 }
                 if (this.state.height() < 1 && brightness > 0) {
+                    advanceLayer(poses);
                     tasks.order(order + 4)
                             .submitCustomGeometry(poses, RenderTypes.textBackground(), this.line);
                 }
@@ -269,14 +285,14 @@ public final class ScreenLayer {
             this.visible = this.layer.pose(Objects.requireNonNull(this.stack));
         }
 
-        private void squeezePicture(PoseStack poses) {
-            Box glass = this.layer.glass;
-            float left = (float) squeeze(0, glass.width, this.state.width());
-            float top = (float) squeeze(0, glass.height, this.state.height());
-            poses.last()
-                    .pose()
-                    .translate(left, top, 0)
-                    .scale(1 - 2 * left / glass.width, 1 - 2 * top / glass.height, 1);
+        /**
+         * Advances the stack outwards for the next overlapping pass. Each submission copies its
+         * pose, but draw order alone cannot separate coplanar depth-tested quads.
+         *
+         * @param poses the current glass pose, with the face normal as its Z axis
+         */
+        protected static void advanceLayer(PoseStack poses) {
+            poses.translate(0, 0, LAYER_STEP);
         }
 
         private void cover(PoseStack.Pose pose, VertexConsumer buffer) {
