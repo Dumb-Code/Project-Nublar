@@ -277,6 +277,59 @@ public final class SequencerLookGameTests {
                 .thenSucceed();
     }
 
+    /** Power returns to a stalled job without changing the master's animated block state. */
+    public static void aWorkingSequencerSyncsItsPowerFlipImmediately(GameTestHelper helper) {
+        var machine = startSequencing(helper);
+        machine.getEnergyStorage().setEnergy(0);
+        assertImmediatePowerSync(helper, machine, true);
+    }
+
+    /** Even an idle Processor stays animated, so the flip itself must send its update. */
+    public static void aProcessorSyncsItsPowerFlipImmediately(GameTestHelper helper) {
+        var machine = ProcessorFixtures.place(helper, POWERED_MASTER);
+        machine.getEnergyStorage().setEnergy(0);
+        assertImmediatePowerSync(helper, machine, false);
+    }
+
+    private static void assertImmediatePowerSync(
+            GameTestHelper helper, MachineBlockEntity machine, boolean working) {
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                !machine.isPowered() && machine.isDark() == working,
+                                "before power-up"))
+                .thenExecuteAfter(
+                        MachineBlockEntity.SYNC_DELAY_TICKS + 1,
+                        () -> {
+                            helper.assertTrue(
+                                    machine.getBlockState().getValue(MachineBlock.ANIMATED),
+                                    "renderer off before the flip");
+                            before[0] = machine.syncsSent();
+                            var energy = machine.getEnergyStorage();
+                            energy.setEnergy(energy.getCapacity());
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(machine.isPowered(), "power did not rise"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(machine.isActive(), working, "work at the flip");
+                    helper.assertValueEqual(
+                            machine.syncsSent(), before[0] + 1, "syncs at the flip");
+                    var sync =
+                            machine.getUpdateTag(helper.getLevel().registryAccess())
+                                    .getCompoundOrEmpty("sync");
+                    helper.assertValueEqual(
+                            sync.getLongOr(POWER_FLIP_TAG, MachineBlockEntity.NO_POWER_FLIP),
+                            helper.getLevel().getGameTime(),
+                            "tick of the synced flip");
+                })
+                .thenExecuteAfter(
+                        MachineBlockEntity.SYNC_DELAY_TICKS + 1,
+                        () ->
+                                helper.assertValueEqual(
+                                        machine.syncsSent(), before[0] + 1, "duplicate flip sync"))
+                .thenSucceed();
+    }
+
     private static SequencerBlockEntity startSequencing(GameTestHelper helper) {
         SequencerBlockEntity machine = SequencerGameTests.placeAssembled(helper, POWERED_MASTER);
         SequencerMachine.DEFINITION.rig().accept(machine);
@@ -300,7 +353,8 @@ public final class SequencerLookGameTests {
                                 "no powered pause with progress"));
     }
 
-    private static void assertAnimated(GameTestHelper helper, SequencerBlockEntity machine) {
+    /** Checks that the renderer still draws the Sequencer, including during a held run. */
+    public static void assertAnimated(GameTestHelper helper, SequencerBlockEntity machine) {
         helper.assertTrue(
                 machine.getBlockState().getValue(MachineBlock.ANIMATED), "renderer is off");
     }

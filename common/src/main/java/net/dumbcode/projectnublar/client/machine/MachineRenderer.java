@@ -397,6 +397,10 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         return hasMask && assembled && light > 0;
     }
 
+    static boolean showsScreens(boolean assembled, @Nullable ScreenState screens) {
+        return assembled && screens != null;
+    }
+
     /**
      * Returns true when a machine's model shows the look's dark texture: while it is dark, and
      * while it has all its parts and no power, as the idle block model's unlit look does. An
@@ -488,6 +492,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
             view.checkedScreens = true;
         }
         ScreenState screens = view.screens;
+        view.showScreens = showsScreens(assembled, screens);
         if (screens != null) {
             double frameSeconds = (gameTime + (double) partialTick) / ScreenTimes.TICKS_PER_SECOND;
             screens.step(frameSeconds, machine.isActive(), powered,
@@ -567,7 +572,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         if (view.glow != NO_GLOW && glowType != null) {
             view.submitLit(pass, tasks.order(GLOW_ORDER), glowType, view.glow);
         }
-        if (view.screens != null && pass.getGeckolibData(POSED) != null) {
+        if (view.showScreens && pass.getGeckolibData(POSED) != null) {
             submitScreenLayer(pass, tasks, view.screens);
         }
     }
@@ -797,6 +802,8 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
         private @Nullable ScreenState screens;
         /** True once the first model draw has asked for screen state, even if it got none. */
         private boolean checkedScreens;
+        /** Whether this frame draws pictures over the painted glass. */
+        private boolean showScreens;
         /** This frame's dye colour, or {@link #NO_TINT} to skip the tint pass. */
         private int tint;
         /** This frame's mask colour, or {@link #NO_GLOW} to skip the glow pass. */

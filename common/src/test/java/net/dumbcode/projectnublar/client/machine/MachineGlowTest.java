@@ -128,6 +128,14 @@ class MachineGlowTest {
     }
 
     @Test
+    void onlyAnAssembledMachineWithScreensDrawsTheScreenLayer() {
+        var screens = new ScreenState();
+        assertFalse(MachineRenderer.showsScreens(UNFINISHED, screens));
+        assertTrue(MachineRenderer.showsScreens(ASSEMBLED, screens));
+        assertFalse(MachineRenderer.showsScreens(ASSEMBLED, null));
+    }
+
+    @Test
     void anUnfinishedMachineAndALookWithoutScreensKeepTheirPaintedTexture() {
         Identifier painted = Identifier.parse("test:painted");
         Identifier dark = Identifier.parse("test:dark");

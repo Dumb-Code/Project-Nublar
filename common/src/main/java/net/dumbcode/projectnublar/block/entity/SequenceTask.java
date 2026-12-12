@@ -11,6 +11,8 @@ import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.sequencer.rule.LeftoverRule;
 import net.dumbcode.projectnublar.sequencer.rule.SequenceRun;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -104,8 +106,8 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
-     * Returns true for a drive and a sample whose entry is below 100 %. A run held at its end also
-     * requires room in the leftover slot.
+     * Returns true for a drive and a sample that can add DNA or a missing fish colour. A run held
+     * at its end also requires room in the leftover slot.
      */
     @Override
     protected boolean canRun() {
@@ -154,6 +156,12 @@ final class SequenceTask extends MachineTask {
         return this.held && SequencerMachine.isSample(sample) && !leftoverHasRoom(sample);
     }
 
+    /** Keeps the run clock full while the work loop waits to return the empty item. */
+    @Override
+    public int progressTicks() {
+        return this.held ? currentRunTimeTicks() : super.progressTicks();
+    }
+
     /**
      * Returns the progress that the screen shows, in per-mille of the run time that the work loop
      * uses now ({@link #perMille}, so also with turbo); a whole run while the run holds at its end.
@@ -174,9 +182,8 @@ final class SequenceTask extends MachineTask {
     }
 
     /**
-     * Returns true while a drive and a sample are in and the drive's entry of the sample is at 100
-     * %: no run starts, and the player must take the sample out. It holds for an unidentified
-     * sample too, whose species the client must not work out.
+     * Returns true when the drive has 100 % of the sample and no fish colour to learn from it. This
+     * also covers unidentified samples without revealing their species to the client.
      */
     boolean sampleIsFull() {
         return this.sampleFull;
@@ -249,6 +256,10 @@ final class SequenceTask extends MachineTask {
      */
     void load(ValueInput input) {
         this.held = input.getBooleanOr(HELD_TAG, false);
+        if (this.held) {
+            // The saved full meter belongs to the hold, not the next advance.
+            restart();
+        }
         this.runSampleId = input.getString(SAMPLE_TAG).orElse(null);
         this.runDrive = drive().copy();
         this.sampleFull = isFull(drive(), sample());
@@ -268,7 +279,7 @@ final class SequenceTask extends MachineTask {
         return this.sequencer.getItem(SequencerMachine.SLOT_DNA_INPUT);
     }
 
-    /** Returns true for a drive and a sample whose drive entry is below 100 %. */
+    /** Returns true for a sample the drive can still use. */
     private static boolean inputsReady(ItemStack drive, ItemStack sample) {
         return hasInputs(drive, sample) && !isFull(drive, sample);
     }
@@ -277,11 +288,26 @@ final class SequenceTask extends MachineTask {
         return drive.getItem() instanceof DiskStorageItem && SequencerMachine.isSample(sample);
     }
 
-    /** Returns true for a sample whose drive entry is at 100 %. */
+    /**
+     * Returns true when the drive holds 100 % of the sample's entry and, for a tropical fish, both
+     * colours are black or already recorded (D562).
+     */
     private static boolean isFull(ItemStack drive, ItemStack sample) {
-        return hasInputs(drive, sample)
-                && DriveData.fromStack(drive).percentHundredths(sampleId(sample))
-                        >= DriveData.FULL_HUNDREDTHS;
+        if (!hasInputs(drive, sample)) {
+            return false;
+        }
+        DriveData data = DriveData.fromStack(drive);
+        DNAData dna = sample.get(DataComponentInit.DNA_DATA.get());
+        if (dna == null
+                || data.percentHundredths(dna.getStorageName()) < DriveData.FULL_HUNDREDTHS) {
+            return false;
+        }
+        return dna.getEntityType() != EntityTypes.TROPICAL_FISH
+                || knownColour(data, dna.gettFish1()) && knownColour(data, dna.gettFish2());
+    }
+
+    private static boolean knownColour(DriveData drive, DyeColor colour) {
+        return colour == DyeColor.BLACK || drive.fishColours().contains(colour);
     }
 
     /** Returns true when the leftover slot can take one more empty item of the sample. */

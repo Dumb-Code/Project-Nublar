@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.client.sequencer.screens.GlowPulse;
 import net.dumbcode.projectnublar.client.sequencer.screens.MeterLook;
 import net.dumbcode.projectnublar.client.sequencer.screens.ScreenSqueeze;
 import net.dumbcode.projectnublar.gui.motion.Easing;
+import net.dumbcode.projectnublar.machine.rule.RunClock;
 import net.dumbcode.projectnublar.sequencer.rule.ScreenTimes;
 
 /**
@@ -138,6 +139,27 @@ public class ScreenState {
     /** Returns the brightness of the picture, including the pulse and dot fade. */
     public final double pictureLight() {
         return this.pictureLight;
+    }
+
+    /**
+     * Starts a completed meter's hold at the synced reset, even if the last frame missed the final
+     * tick. A later frame sees only the part of the hold and drain still left.
+     *
+     * @throws IndexOutOfBoundsException if the meter index is outside this view
+     */
+    protected final void completed(int index, RunClock before, RunClock after) {
+        if (this.powered
+                && before != after
+                && before.running()
+                && before.runTimeTicks() > 0
+                && after.ticksAtEdge() == 0
+                && before.ticksAt(after.edgeGameTime()) == before.runTimeTicks()) {
+            Meter meter = this.meters[index];
+            double end = (double) after.edgeGameTime() / ScreenTimes.TICKS_PER_SECOND;
+            meter.startChange(Math.min(end, this.frameSeconds), true);
+            // The first sample of the next run must not restart the hold at this frame.
+            meter.sampled = false;
+        }
     }
 
     /**

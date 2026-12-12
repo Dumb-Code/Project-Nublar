@@ -38,7 +38,7 @@ class SequencerScreenFacesTest {
 
     @Test
     void theFirstReadoutAndEmptyBarMatchEveryMonitorPixelOfTheGlowMask() throws IOException {
-        BufferedImage glow = texture("sequencer_glow");
+        BufferedImage glow = texture("block/sequencer_glow");
         SequencerScreenState state = new SequencerScreenState();
         state.step(0, false, true, -1);
         state.sample(0, false, 0, false);
@@ -47,7 +47,7 @@ class SequencerScreenFacesTest {
         var screen = new GlassPixels();
         monitor.paper(pose, screen);
         monitor.bar(pose, screen);
-        screen.texture = texture("sequencer_readout");
+        screen.texture = texture("machine/sequencer_readout");
         monitor.strip(pose, screen);
         screen.texture = glow;
         monitor.track(pose, screen);
@@ -63,7 +63,7 @@ class SequencerScreenFacesTest {
     }
 
     private static BufferedImage texture(String name) throws IOException {
-        String file = "/assets/projectnublar/textures/block/" + name + ".png";
+        String file = "/assets/projectnublar/textures/" + name + ".png";
         try (var stream =
                 Objects.requireNonNull(SequencerScreenFacesTest.class.getResourceAsStream(file))) {
             return ImageIO.read(stream);

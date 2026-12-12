@@ -223,6 +223,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
     private static final String WORKING_TAG = "working";
     /** The save key of {@code NO_POWER}, so a load sends no power-loss edge. */
     private static final String NO_POWER_TAG = "no_power";
+    /** A job waiting for its first paid tick can be unpowered before it raises NO_POWER. */
+    private static final String POWERED_TAG = "powered";
     /**
      * The save key of the paid ticks on the machine's own charge ({@link #unfedTicks}), a frozen
      * save contract.
@@ -1614,19 +1616,24 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * progress. The new clock's edge is now, at the counted progress, so a clock never runs on
      * from a time when the machine was not loaded. Under a supply below the draw, only the paid
      * ticks add progress while the clock counts every tick, so a client's bar runs ahead by at
-     * most the limit before a new clock sets it right.
+     * most the limit before a new clock sets it right. A stopped task whose progress changed
+     * also gets a new clock.
      */
     private void updateClock(int index, MachineTask task, boolean running, boolean runEnded,
             long now) {
         RunClock clock = this.clocks[index];
         int runTime = task.currentRunTimeTicks();
-        boolean tooFarAhead = running
-                && clock.ticksAt(now) - task.progressTicks() >= CLOCK_LEAD_LIMIT_TICKS;
         if (runEnded || clock.running() != running || clock.runTimeTicks() != runTime
-                || tooFarAhead) {
+                || needsProgressSync(clock, task.progressTicks(), now)) {
             this.clocks[index] = new RunClock(now, task.progressTicks(), runTime, running);
             markSyncDirty();
         }
+    }
+
+    static boolean needsProgressSync(RunClock clock, int progress, long now) {
+        return clock.running()
+                ? clock.ticksAt(now) - progress >= CLOCK_LEAD_LIMIT_TICKS
+                : clock.ticksAtEdge() != progress;
     }
 
     /**
@@ -1646,6 +1653,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         if (newFlags != this.flags) {
             if (((newFlags ^ this.flags) & FLAG_POWERED) != 0) {
                 this.powerFlipGameTime = now;
+                // The first frame of the power motion needs this tick, even with no block change.
+                this.syncDueAt = now;
                 if ((newFlags & FLAG_POWERED) == 0 && hasScreens()) {
                     playStateSound(this.definition.sounds().powerDown());
                 }
@@ -1846,7 +1855,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
 
     /**
      * Writes the slot count, the slots, the stored energy, the progress of each task, whether the
-     * machine works, whether it has {@code NO_POWER} and its count of ticks on its own charge,
+     * machine works, its power flag, {@code NO_POWER} and its count of ticks on its own charge,
      * then the subclass's data ({@link #saveMachine}). It never writes sync data.
      */
     @Override
@@ -1863,6 +1872,7 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         output.putIntArray(PROGRESS_TAG, progress);
         output.putBoolean(WORKING_TAG, this.working);
         output.putBoolean(NO_POWER_TAG, isDark());
+        output.putBoolean(POWERED_TAG, isPowered());
         output.putInt(UNFED_TICKS_TAG, this.unfedTicks);
         saveMachine(output);
     }
@@ -1875,9 +1885,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * ({@link #loadMachine}). A save with no slot count has the layout's count; a save with no
      * energy has none; a task with no saved progress starts at 0. Each task gets a stopped clock
      * at its saved progress, since game time went on while the machine was not loaded. The saved
-     * work state and {@code NO_POWER} restore the flags without playing sounds or puffing smoke.
-     * A dark machine stays unpowered even with charge left, so the first rules check does not
-     * replay {@code powerDown} when it finds the stalled job. The count of
+     * work and power states restore the flags without playing sounds or puffing smoke. Older
+     * saves infer power from work, charge and {@code NO_POWER}. The count of
      * ticks on the machine's own charge comes back too (0 when the save has none), so a load
      * gives no new 5 s, and the charge that the machine holds is its own. The rules are checked
      * again at the next tick.
@@ -1919,8 +1928,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
         }
         this.working = input.getBooleanOr(WORKING_TAG, false);
         this.issueMask = input.getBooleanOr(NO_POWER_TAG, false) ? NO_POWER_BIT : 0;
-        this.flags = (this.working ? FLAG_ACTIVE : 0)
-                | (!isDark() && powered() ? FLAG_POWERED : 0);
+        boolean wasPowered = input.getBooleanOr(POWERED_TAG, !isDark() && powered());
+        this.flags = (this.working ? FLAG_ACTIVE : 0) | (wasPowered ? FLAG_POWERED : 0);
         this.powerFlipGameTime = NO_POWER_FLIP;
         this.unfedTicks = Math.max(0, input.getIntOr(UNFED_TICKS_TAG, 0));
         this.energyAtLastTick = NO_ENERGY_READING;
@@ -1936,8 +1945,8 @@ public abstract class MachineBlockEntity extends BaseContainerBlockEntity
      * Writes the subclass's own data; the base has written the slots already. The base writes
      * nothing here. The base keys are reserved, so a subclass must not write them:
      * {@code slot_count}, {@code energy}, {@code Items}, {@code task_progress}, {@code working},
-     * {@code no_power} and {@code unfed_ticks} in the save, and the top-level {@code sync}, which
-     * marks an update tag ({@link #loadAdditional}). The vanilla container keys
+     * {@code no_power}, {@code powered} and {@code unfed_ticks} in the save, and the top-level
+     * {@code sync}, which marks an update tag ({@link #loadAdditional}). The vanilla container keys
      * ({@code CustomName} and the lock) are taken too.
      *
      * @param output where the block entity is saved

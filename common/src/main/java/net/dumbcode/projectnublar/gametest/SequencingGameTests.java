@@ -778,6 +778,56 @@ public final class SequencingGameTests {
         });
     }
 
+    /** A full fish entry still accepts a missing colour, but never repeats or black (D562). */
+    public static void aFullFishEntryTakesOnlyNewColours(GameTestHelper helper) {
+        var fish = helper.spawn(EntityTypes.TROPICAL_FISH, DRAW_POS);
+        fish.setComponent(DataComponents.TROPICAL_FISH_PATTERN_COLOR, DyeColor.ORANGE);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.BLACK);
+        DNAData full = dna(EntityTypes.TROPICAL_FISH, 1);
+        full.addTFish(fish);
+        ItemStack ssd = new ItemStack(ItemInit.SSD.get());
+        DriveData.EMPTY.withSample(full).saveTo(ssd);
+        var machine = placePowered(helper, MASTER, ssd);
+        fish.setComponent(DataComponents.TROPICAL_FISH_BASE_COLOR, DyeColor.WHITE);
+        ItemStack syringe = drawSyringe(helper, fish);
+        insertDrawnSyringe(helper, machine, syringe.copy());
+        helper.startSequence()
+                .thenExecuteAfter(
+                        configRunTicks(SSD_KEY) + RULES_TICKS,
+                        () -> {
+                            assertReturnedSyringe(helper, machine);
+                            assertDna(
+                                    helper,
+                                    machine,
+                                    full.getStorageName(),
+                                    DriveData.FULL_HUNDREDTHS,
+                                    "after the new colour");
+                            helper.assertValueEqual(
+                                    drive(machine).fishColours(),
+                                    Set.of(DyeColor.ORANGE, DyeColor.WHITE),
+                                    "fish colours");
+                            insertDrawnSyringe(helper, machine, syringe);
+                        })
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            assertFullFishRefused(helper, machine);
+                            insertDrawnSyringe(
+                                    helper, machine, sample(ItemInit.SYRINGE.get(), full));
+                        })
+                .thenExecuteAfter(RULES_TICKS, () -> assertFullFishRefused(helper, machine))
+                .thenSucceed();
+    }
+
+    private static void assertFullFishRefused(GameTestHelper helper, SequencerBlockEntity machine) {
+        helper.assertValueEqual(samples(machine), 1, "known fish sample");
+        helper.assertTrue(machine.isIdle(), "started a run without a new colour");
+        helper.assertValueEqual(
+                machine.sequencerData().get(SequencerBlockEntity.DATA_SAMPLE_FULL),
+                1,
+                "full sample in the menu");
+    }
+
     private static ItemStack drawSyringe(GameTestHelper helper, Entity target) {
         Player player = MachineFrameworkGameTests.makeMenuPlayer(helper, DRAW_POS);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.SYRINGE.get()));

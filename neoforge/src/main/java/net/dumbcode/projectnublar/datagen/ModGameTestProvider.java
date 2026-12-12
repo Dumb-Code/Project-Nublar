@@ -663,7 +663,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             new TestEntry("arunthatuseswaterlowersthesyncedlevel", HerdGameTests.ARENA, 40,
                     environment("arunthatuseswaterlowersthesyncedlevel"), true),
             machineTest("thesavedwateramountisunchanged", 20),
-            machineTest("theprocessorisdrawnbyitsrendereratidle", 140));
+            machineTest("theprocessorisdrawnbyitsrendereratidle", 140),
+            machineTest("afullfishentrytakesonlynewcolours", 320),
+            machineTest("loadingduringstallgracedoesnotreplaypowerdown", 80),
+            machineTest("aworkingsequencersyncsitspowerflipimmediately", 80),
+            machineTest("aprocessorsyncsitspowerflipimmediately", 40));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,

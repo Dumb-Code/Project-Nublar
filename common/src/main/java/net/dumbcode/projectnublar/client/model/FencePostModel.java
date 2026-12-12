@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * GeckoLib model of an electric fence post: each post block uses {@code geckolib/models/block/<block id>.geo.json}
- * and {@code textures/block/<block id>.png}. No animations.
+ * and {@code textures/fence/<block id>.png}. No animations.
  */
 public class FencePostModel extends GeoModel<BlockEntityElectricFencePole> {
     /** The post's block id, read at extraction: the render pass has no block entity. */
@@ -32,7 +32,9 @@ public class FencePostModel extends GeoModel<BlockEntityElectricFencePole> {
 
     @Override
     public Identifier getTextureResource(GeoRenderState renderState) {
-        return textureCache.computeIfAbsent(renderState.getGeckolibData(BLOCK_ID), k -> Identifier.fromNamespaceAndPath(k.getNamespace(),"textures/block/" + k.getPath() + ".png"));
+        return textureCache.computeIfAbsent(renderState.getGeckolibData(BLOCK_ID),
+                k -> Identifier.fromNamespaceAndPath(k.getNamespace(),
+                        "textures/fence/" + k.getPath() + ".png"));
     }
 
     @Override

@@ -87,7 +87,7 @@ final class SequencerScreens {
     private static final class Textures {
         private static final RenderType READOUT =
                 RenderTypes.entityTranslucentEmissive(
-                        Constants.modLoc("textures/block/sequencer_readout.png"));
+                        Constants.modLoc("textures/machine/sequencer_readout.png"));
         private static final RenderType PAINT =
                 RenderTypes.entityTranslucentEmissive(SequencerRenderer.LOOK.texture());
         // The painted part of the track already carries D551's gain in the mask.

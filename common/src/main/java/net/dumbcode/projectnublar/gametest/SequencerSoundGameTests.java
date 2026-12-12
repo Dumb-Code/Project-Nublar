@@ -284,6 +284,59 @@ public final class SequencerSoundGameTests {
                 .thenSucceed();
     }
 
+    /** A job still waiting for its first paid tick stays unpowered across a load. */
+    public static void loadingDuringStallGraceDoesNotReplayPowerDown(GameTestHelper helper) {
+        var machine = SequencerGameTests.placeAssembled(helper, MASTER);
+        machine.setItem(SequencerMachine.SLOT_STORAGE, new ItemStack(ItemInit.SSD.get()));
+        machine.setItem(SequencerMachine.SLOT_DNA_INPUT, rexTube());
+        int charge = NublarConfig.machineBaseDrawFePerTick();
+        machine.getEnergyStorage().setEnergy(charge);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    charge > 0 && charge < machine.powerDraw(),
+                                    "the SSD must draw more than the idle threshold");
+                            helper.assertTrue(
+                                    !machine.isPowered() && !machine.isDark(),
+                                    "not in the grace before NO_POWER");
+                            replaceWithLoadedCopy(helper, machine);
+                        })
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            var copy = helper.getBlockEntity(MASTER, SequencerBlockEntity.class);
+                            assertSounds(helper, copy, 0, 0, 0, 0, "loaded during grace");
+                            helper.assertValueEqual(
+                                    copy.powerFlipGameTime(),
+                                    SequencerBlockEntity.NO_POWER_FLIP,
+                                    "power motion on load");
+                            var energy = copy.getEnergyStorage();
+                            energy.setEnergy(energy.getCapacity());
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                helper.getBlockEntity(MASTER, SequencerBlockEntity.class)
+                                        .isActive(),
+                                "job did not start"))
+                .thenExecute(() ->
+                        replaceWithLoadedCopy(
+                                helper, helper.getBlockEntity(MASTER, SequencerBlockEntity.class)))
+                .thenExecuteAfter(
+                        RULES_TICKS,
+                        () -> {
+                            var copy = helper.getBlockEntity(MASTER, SequencerBlockEntity.class);
+                            helper.assertTrue(copy.isPowered() && copy.isActive(), "lost power");
+                            assertSounds(helper, copy, 0, 0, 0, 0, "loaded while working");
+                            helper.assertValueEqual(
+                                    copy.powerFlipGameTime(),
+                                    SequencerBlockEntity.NO_POWER_FLIP,
+                                    "working power motion");
+                        })
+                .thenSucceed();
+    }
+
     private static void replaceWithLoadedCopy(
             GameTestHelper helper, SequencerBlockEntity sequencer) {
         loadedFrom(helper, sequencer, saved(helper, sequencer));

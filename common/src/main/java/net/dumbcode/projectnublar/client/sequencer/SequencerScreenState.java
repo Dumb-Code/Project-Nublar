@@ -37,29 +37,15 @@ public final class SequencerScreenState extends ScreenState {
 
     // A synced reset can arrive between frames, before the renderer ever samples 100%.
     void clocks(RunClock sequence, RunClock synthesis) {
-        if (completed(this.sequenceClock, sequence)) {
-            finish(LEFT);
-        }
-        if (completed(this.synthesisClock, synthesis)) {
-            finish(RIGHT);
+        completed(LEFT, this.sequenceClock, sequence);
+        completed(RIGHT, this.synthesisClock, synthesis);
+        if (this.monitorJob == LEFT) {
+            completed(MONITOR, this.sequenceClock, sequence);
+        } else {
+            completed(MONITOR, this.synthesisClock, synthesis);
         }
         this.sequenceClock = sequence;
         this.synthesisClock = synthesis;
-    }
-
-    private static boolean completed(RunClock before, RunClock after) {
-        return before != after
-                && before.running()
-                && before.runTimeTicks() > 0
-                && after.ticksAtEdge() == 0
-                && before.ticksAt(after.edgeGameTime()) == before.runTimeTicks();
-    }
-
-    private void finish(int job) {
-        progress(job, job, 1, false);
-        if (this.monitorJob == job) {
-            progress(MONITOR, job, 1, false);
-        }
     }
 
     void sample(double left, boolean sequencing, double right, boolean synthesising) {

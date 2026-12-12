@@ -25,6 +25,7 @@ import static net.dumbcode.projectnublar.gametest.SequencingFixtures.storageName
 
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
+import net.dumbcode.projectnublar.gametest.machine.SequencerLookGameTests;
 import net.dumbcode.projectnublar.machine.rule.MachineIssue;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -89,9 +90,12 @@ public final class SequencingHoldGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(
-                        configRunTicks(SSD_KEY) + HOLD_TICKS,
+                        configRunTicks(SSD_KEY)
+                                + SequencerBlockEntity.ACTIVE_LOOK_TICKS
+                                + HOLD_TICKS,
                         () -> {
                             assertHeld(helper, sequencer, id, blocking);
+                            SequencerLookGameTests.assertAnimated(helper, sequencer);
                             sequencer.setItem(SequencerMachine.SLOT_EMPTY_VIAL_OUTPUT, withRoom);
                         })
                 .thenExecuteAfter(
@@ -121,6 +125,9 @@ public final class SequencingHoldGameTests {
         assertIssue(helper, sequencer, MachineIssue.OUTPUT_FULL);
         helper.assertValueEqual(
                 progress(sequencer), FULL_PER_MILLE, "shown progress of a held run");
+        var clock = sequencer.clock(SequencerMachine.SEQUENCE_TASK);
+        helper.assertTrue(!clock.running() && clock.runTimeTicks() > 0, "held clock " + clock);
+        helper.assertValueEqual(clock.ticksAtEdge(), clock.runTimeTicks(), "held meter ticks");
         helper.assertValueEqual(sequencer.powerDraw(), 0, "draw of a held run");
     }
 

@@ -720,6 +720,14 @@ public final class GameTestInit {
                 () -> ProcessorLookGameTests::theSavedWaterAmountIsUnchanged);
         TEST_FUNCTIONS.register("theprocessorisdrawnbyitsrendereratidle",
                 () -> ProcessorLookGameTests::theProcessorIsDrawnByItsRendererAtIdle);
+        TEST_FUNCTIONS.register("afullfishentrytakesonlynewcolours",
+                () -> SequencingGameTests::aFullFishEntryTakesOnlyNewColours);
+        TEST_FUNCTIONS.register("loadingduringstallgracedoesnotreplaypowerdown",
+                () -> SequencerSoundGameTests::loadingDuringStallGraceDoesNotReplayPowerDown);
+        TEST_FUNCTIONS.register("aworkingsequencersyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aWorkingSequencerSyncsItsPowerFlipImmediately);
+        TEST_FUNCTIONS.register("aprocessorsyncsitspowerflipimmediately",
+                () -> SequencerLookGameTests::aProcessorSyncsItsPowerFlipImmediately);
     }
 
     private GameTestInit() {

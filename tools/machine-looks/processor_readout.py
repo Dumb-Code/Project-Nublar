@@ -30,7 +30,7 @@ def main():
         for x, mark in enumerate(row[:WIDTH]):
             if mark != ".":
                 strip.putpixel((x, y), RECOLOUR[INK[mark]])
-    strip.save(BLOCK / "processor_readout.png")
+    strip.save(BLOCK.parent / "machine" / "processor_readout.png")
 
 
 if __name__ == "__main__":

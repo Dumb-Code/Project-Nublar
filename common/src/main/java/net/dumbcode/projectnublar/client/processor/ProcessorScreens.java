@@ -106,14 +106,7 @@ final class ProcessorScreens extends ScreenState {
             BlockPos position,
             long gameTime,
             float light) {
-        // The server can reset the clock between frames, before a frame shows a full run.
-        if (this.previous != clock
-                && this.previous.running()
-                && this.previous.runTimeTicks() > 0
-                && clock.ticksAtEdge() == 0
-                && this.previous.ticksAt(clock.edgeGameTime()) == this.previous.runTimeTicks()) {
-            progress(PROGRESS, PROGRESS, 1, false);
-        }
+        completed(PROGRESS, this.previous, clock);
         this.previous = clock;
         progress(PROGRESS, PROGRESS, fraction, clock.running());
         level(WATER, (double) waterLevel / ProcessorBlockEntity.WATER_STEPS);
@@ -259,7 +252,7 @@ final class ProcessorScreens extends ScreenState {
                 RenderTypes.entityTranslucentEmissive(ProcessorRenderer.LOOK.texture());
         private static final RenderType STRIP =
                 RenderTypes.entityTranslucentEmissive(
-                        Constants.modLoc("textures/block/processor_readout.png"));
+                        Constants.modLoc("textures/machine/processor_readout.png"));
     }
 
     private final class Display extends ScreenLayer.Picture {

@@ -116,6 +116,7 @@ common/src/generated/resources/data/projectnublar/test_instance/afossilclickedon
 common/src/generated/resources/data/projectnublar/test_instance/afossilnamesqualityspeciesandpiece.json
 common/src/generated/resources/data/projectnublar/test_instance/afossiltubeshowsspeciespercentandstate.json
 common/src/generated/resources/data/projectnublar/test_instance/afullbufferneverstopsafedmachine.json
+common/src/generated/resources/data/projectnublar/test_instance/afullfishentrytakesonlynewcolours.json
 common/src/generated/resources/data/projectnublar/test_instance/afullgridstopstherun.json
 common/src/generated/resources/data/projectnublar/test_instance/afullinventorydropsthefilledsyringe.json
 common/src/generated/resources/data/projectnublar/test_instance/afullinventorydropstheoldupgrade.json
@@ -223,6 +224,7 @@ common/src/generated/resources/data/projectnublar/test_instance/apoweredsequence
 common/src/generated/resources/data/projectnublar/test_instance/apoweredsequencerwithheldprogressstaysanimated.json
 common/src/generated/resources/data/projectnublar/test_instance/apristineboneonanewironfiltergives35percent.json
 common/src/generated/resources/data/projectnublar/test_instance/apristineskullgives52percent.json
+common/src/generated/resources/data/projectnublar/test_instance/aprocessorsyncsitspowerflipimmediately.json
 common/src/generated/resources/data/projectnublar/test_instance/aprocessorwithastilltanksendsnoupdatepertick.json
 common/src/generated/resources/data/projectnublar/test_instance/arefusedsharestaysinthegenerator.json
 common/src/generated/resources/data/projectnublar/test_instance/areloadedchunkrejoinsitsnetworkinonepass.json
@@ -274,6 +276,7 @@ common/src/generated/resources/data/projectnublar/test_instance/aveinthatseeksai
 common/src/generated/resources/data/projectnublar/test_instance/aveinwritesonlyhoststone.json
 common/src/generated/resources/data/projectnublar/test_instance/awaitingwaterbucketdoesnotleave.json
 common/src/generated/resources/data/projectnublar/test_instance/awaterbucketfillsthetankandcomesbackempty.json
+common/src/generated/resources/data/projectnublar/test_instance/aworkingsequencersyncsitspowerflipimmediately.json
 common/src/generated/resources/data/projectnublar/test_instance/azerogeneratorbufferstoresandoffersnothing.json
 common/src/generated/resources/data/projectnublar/test_instance/azeroweightbyproductneedsnoroom.json
 common/src/generated/resources/data/projectnublar/test_instance/beginwithaninputmissingrestartssynthesis.json
@@ -333,6 +336,7 @@ common/src/generated/resources/data/projectnublar/test_instance/latedinosaurgets
 common/src/generated/resources/data/projectnublar/test_instance/leftoverchargesmachinebuffersbeforethegeneratorbuffer.json
 common/src/generated/resources/data/projectnublar/test_instance/loadconditionfollowsfeatureswitch.json
 common/src/generated/resources/data/projectnublar/test_instance/loadeddinosaurkeepsitssavedhealth.json
+common/src/generated/resources/data/projectnublar/test_instance/loadingduringstallgracedoesnotreplaypowerdown.json
 common/src/generated/resources/data/projectnublar/test_instance/machinechainsmoke.json
 common/src/generated/resources/data/projectnublar/test_instance/machinedrawspoweronlywhileitworks.json
 common/src/generated/resources/data/projectnublar/test_instance/machinegivesnocomparatorsignal.json

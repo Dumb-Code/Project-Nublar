@@ -48,7 +48,7 @@ def main():
     # D551, as in sequencer_looks.glow_mask: round ties to even and clip at white.
     gain = [min(255, round(value * MONITOR_GAIN)) for value in range(256)]
     strip = strip.point(gain * 3 + list(range(256)))
-    strip.save(BLOCK / "sequencer_readout.png")
+    strip.save(BLOCK.parent / "machine" / "sequencer_readout.png")
 
 
 if __name__ == "__main__":

@@ -13,9 +13,9 @@ import net.dumbcode.projectnublar.RepositoryFiles;
 import org.junit.jupiter.api.Test;
 
 class ProcessorReadoutFilesTest {
-    private static final Path BLOCK =
+    private static final Path TEXTURES =
             RepositoryFiles.resolve(
-                    Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
+                    Path.of("common/src/main/resources/assets/projectnublar/textures"));
     private static final int WIDTH = 8;
     private static final int HEIGHT = 20;
     private static final int MONITOR_X = 78;
@@ -44,8 +44,8 @@ class ProcessorReadoutFilesTest {
 
     @Test
     void theStripRecoloursTheUngainedCropIncludingItsBlankRows() throws IOException {
-        BufferedImage monitor = read("sequencer");
-        BufferedImage strip = read("processor_readout");
+        BufferedImage monitor = read("block/sequencer");
+        BufferedImage strip = read("machine/processor_readout");
         assertEquals(WIDTH, strip.getWidth());
         assertEquals(HEIGHT, strip.getHeight());
         boolean hasInk = false;
@@ -66,7 +66,7 @@ class ProcessorReadoutFilesTest {
 
     @Test
     void allThreeInksComeFromTheProcessor() throws IOException {
-        BufferedImage texture = read("processor");
+        BufferedImage texture = read("block/processor");
         for (int ink : RECOLOUR.values()) {
             boolean found = false;
             for (int y = 0; y < texture.getHeight(); y++) {
@@ -79,6 +79,6 @@ class ProcessorReadoutFilesTest {
     }
 
     private static BufferedImage read(String name) throws IOException {
-        return ImageIO.read(BLOCK.resolve(name + ".png").toFile());
+        return ImageIO.read(TEXTURES.resolve(name + ".png").toFile());
     }
 }

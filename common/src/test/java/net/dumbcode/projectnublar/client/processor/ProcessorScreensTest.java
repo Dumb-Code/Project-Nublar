@@ -37,6 +37,18 @@ class ProcessorScreensTest {
     }
 
     @Test
+    void lookingBackAfterTheDrainDoesNotReplayTheFinish() {
+        int end = RUN.runTimeTicks();
+        RunClock finished = new RunClock(end, 0, end, false);
+        for (int lastSeen = end - 1; lastSeen <= end; lastSeen++) {
+            var screens = new ProcessorScreens();
+            sample(screens, lastSeen, RUN, 0);
+            sample(screens, end + ScreenTimes.TICKS_PER_SECOND, finished, 0);
+            assertEquals(0, screens.fill(ProcessorScreens.PROGRESS), EPSILON);
+        }
+    }
+
+    @Test
     void theWaterMeterReadsTheTankLevelAlsoAtIdle() {
         var screens = new ProcessorScreens();
         sample(screens, 0, RunClock.STOPPED, 16);

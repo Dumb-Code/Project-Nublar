@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /** Checks the D518 scrolling strip against the monitor and the approved mock-up's extra rows. */
 class SequencerReadoutFilesTest {
-    private static final Path BLOCK =
+    private static final Path TEXTURES =
             RepositoryFiles.resolve(
-                    Path.of("common/src/main/resources/assets/projectnublar/textures/block"));
+                    Path.of("common/src/main/resources/assets/projectnublar/textures"));
     // D551, the three source inks after the mask's gain, ties to even and clipped at white.
     private static final Map<Integer, Integer> GAINED =
             Map.of(0xFF429ED7, 0xFF56CDFF, 0xFF3780C5, 0xFF48A6FF, 0xFF4DC3E3, 0xFF64FEFF);
@@ -58,15 +58,15 @@ class SequencerReadoutFilesTest {
 
     @Test
     void theReadoutStripIsThirteenPixelsWideAndTwentyRowsTall() throws IOException {
-        BufferedImage strip = read("sequencer_readout");
+        BufferedImage strip = read("machine/sequencer_readout");
         assertEquals(STRIP_WIDTH, strip.getWidth());
         assertEquals(STRIP_HEIGHT, strip.getHeight());
     }
 
     @Test
     void theFirstSevenRowsKeepOnlyTheArtistsMonitorInk() throws IOException {
-        BufferedImage texture = read("sequencer");
-        BufferedImage strip = read("sequencer_readout");
+        BufferedImage texture = read("block/sequencer");
+        BufferedImage strip = read("machine/sequencer_readout");
         for (int y = 0; y < ARTIST_ROWS; y++) {
             for (int x = 0; x < STRIP_WIDTH; x++) {
                 int source = texture.getRGB(MONITOR_LEFT + x, MONITOR_TOP + y);
@@ -78,7 +78,7 @@ class SequencerReadoutFilesTest {
 
     @Test
     void theExtraRowsFollowTheMockupAndEveryInkIsOneOfItsThreeBlues() throws IOException {
-        BufferedImage strip = read("sequencer_readout");
+        BufferedImage strip = read("machine/sequencer_readout");
         for (int y = 0; y < strip.getHeight(); y++) {
             for (int x = 0; x < strip.getWidth(); x++) {
                 int pixel = strip.getRGB(x, y);
@@ -94,6 +94,6 @@ class SequencerReadoutFilesTest {
     }
 
     private static BufferedImage read(String name) throws IOException {
-        return ImageIO.read(BLOCK.resolve(name + ".png").toFile());
+        return ImageIO.read(TEXTURES.resolve(name + ".png").toFile());
     }
 }
