@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar;
 
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.datagen.AnimalCardProvider;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.gametest.gene.GeneTestInit;
 import net.dumbcode.projectnublar.gametest.machine.SequencerPipeGameTests;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.machine.MachineNetworks;
+import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.neoforged.bus.api.IEventBus;
@@ -68,6 +70,7 @@ public class ProjectNublarNeoForge {
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
+        SequencerMenu.setColourButtons(SequencerColourButtons::press);
         SensorTypesInit.init();
         FeatureEnabledCondition.register(modBus);
         container.registerConfig(ModConfig.Type.COMMON, NublarConfig.COMMON_SPEC,

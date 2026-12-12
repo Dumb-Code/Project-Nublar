@@ -8,9 +8,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 /**
  * Registers the GameTest functions of this package (the gene data sync, the stat rebuild with an
- * empty gene table and the edit check) with a register of its own, as {@code PowerTestInit} does
- * for lab power and for the same reason: see the package note. A test function's id is its method
- * name in lower case, as in {@code GameTestInit}.
+ * empty gene table, the edit check and the colour buttons and presets) with a register of its own,
+ * as {@code PowerTestInit} does for lab power and for the same reason: see the package note. A test
+ * function's id is its method name in lower case, as in {@code GameTestInit}.
  */
 public final class GeneTestInit {
     /** The test functions of this package, one per GameTest body. */
@@ -41,6 +41,28 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "theserversetsthesureflagitself",
                 () -> EditCheckGameTests::theServerSetsTheSureFlagItself);
+        // The colour buttons and presets on the server (F1.5 Task 11).
+        TEST_FUNCTIONS.register(
+                "anaturalrollleavesthegenomeunchanged",
+                () -> ColourButtonGameTests::aNaturalRollLeavesTheGenomeUnchanged);
+        TEST_FUNCTIONS.register(
+                "arollwiththecolourgenelockedisrefused",
+                () -> ColourButtonGameTests::aRollWithTheColourGeneLockedIsRefused);
+        TEST_FUNCTIONS.register(
+                "resetgivesthespeciesdefault",
+                () -> ColourButtonGameTests::resetGivesTheSpeciesDefault);
+        TEST_FUNCTIONS.register(
+                "asavedpresetisonthedriveunderitsspecies",
+                () -> ColourButtonGameTests::aSavedPresetIsOnTheDriveUnderItsSpecies);
+        TEST_FUNCTIONS.register(
+                "asavedpresetleavesthegenomeunchanged",
+                () -> ColourButtonGameTests::aSavedPresetLeavesTheGenomeUnchanged);
+        TEST_FUNCTIONS.register(
+                "apresetwiththecolourgenelockedisrefused",
+                () -> ColourButtonGameTests::aPresetWithTheColourGeneLockedIsRefused);
+        TEST_FUNCTIONS.register(
+                "acopieddrivehasthesamepresets",
+                () -> ColourButtonGameTests::aCopiedDriveHasTheSamePresets);
     }
 
     private GeneTestInit() {

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar;
 import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import java.util.List;
 import net.dumbcode.projectnublar.block.api.fence.WireSpoolRepair;
+import net.dumbcode.projectnublar.block.entity.SequencerMenu;
 import net.dumbcode.projectnublar.condition.FeatureEnabledCondition;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.AnimalCardReloadListener;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.machine.MachineNetworks;
 import net.dumbcode.projectnublar.machine.MachineTurbo;
 import net.dumbcode.projectnublar.machine.command.MachineCommand;
 import net.dumbcode.projectnublar.network.NublarPayloads;
+import net.dumbcode.projectnublar.network.colour.SequencerColourButtons;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -87,6 +89,7 @@ public class ProjectNublarFabric implements ModInitializer {
         PowerNetworkManager.installHooks();
         MachineNetworks.setLookup(
                 (level, master) -> PowerNetworkManager.get(level).machinesLinkedTo(level, master));
+        SequencerMenu.setColourButtons(SequencerColourButtons::press);
         SensorTypesInit.init();
         // Before the config: Forge Config API Port fires the loading event of the common file
         // inside register. It loads the server file later, when a server starts.

@@ -3,15 +3,19 @@ package net.dumbcode.projectnublar.block.entity;
 import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.ColourPresets;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EditVerdict;
 import net.dumbcode.projectnublar.api.dinosaur.HatchLedger;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
+import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.item.ComputerChipItem;
 import net.dumbcode.projectnublar.item.DiskStorageItem;
 import net.dumbcode.projectnublar.item.TankItem;
@@ -326,6 +330,29 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         EditVerdict verdict = EditRules.check(wish, context);
         if (verdict == EditVerdict.OK) {
             setDinoData(EditRules.storedGenome(wish, context));
+        }
+        return verdict;
+    }
+
+    /**
+     * Saves a colour preset of a player at the screen on the drive in the slot, under the base
+     * species of the Edit data (F1.5 Task 11, D584), when {@link ColourPresets#check} passes; with
+     * no drive in the slot it refuses with {@link EditVerdict#NO_DRIVE}. The genome does not
+     * change, and a refused preset changes nothing. The server thread only.
+     *
+     * @param colours the layer colours of the preset; not kept
+     * @param base the facts of the Edit data's base species
+     * @return {@link EditVerdict#OK}, or the reason of the refusal
+     */
+    public EditVerdict saveColourPreset(Map<VariantLayer, LayerColour> colours, BaseSpecies base) {
+        DriveData drive = driveInSlot();
+        if (drive == null) {
+            return EditVerdict.NO_DRIVE;
+        }
+        EditVerdict verdict = ColourPresets.check(colours, EditContext.of(drive, base));
+        if (verdict == EditVerdict.OK
+                && rewriteDrive(drive, drive.withColourPreset(this.dinoData.getBaseDino(), colours))) {
+            setChanged();
         }
         return verdict;
     }

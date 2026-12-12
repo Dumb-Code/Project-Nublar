@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MarkerLine;
 import net.dumbcode.projectnublar.gui.widget.SlotPopup;
 import net.dumbcode.projectnublar.network.c2s.UpdateEditInfoPacket;
+import net.dumbcode.projectnublar.network.s2c.ColourTrialPayload;
 import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -937,6 +938,9 @@ public final class SequencerScreen extends MachineScreen<SequencerMenu> {
     public void sendUpdate(DinoData data) {
         Services.NETWORK.sendToServer(new UpdateEditInfoPacket(data, this.menu.pos()));
     }
+
+    /** Takes the server's colour try; the colour control uses it from F1.5 Task 20. */
+    public static void acceptColourTrial(ColourTrialPayload trial) {}
 
     /** Returns the left edge of the 351 px screen, where the pages draw. */
     public int leftPos() {

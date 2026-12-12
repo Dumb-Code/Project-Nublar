@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What a storage drive (Hard Drive, SSD) holds: the DNA percent of each species or variant, the
  * biome-group share and the hatched and failed egg counts of each species, the hatches of each look
- * variant of a species (D811), the tropical-fish colours sampled, and the drive's own id.
+ * variant of a species (D811), the colour presets of each species (D584), the tropical-fish colours
+ * sampled, and the drive's own id.
  *
  * <p>An id is {@link DNAData#createStorageKey} of an entity type and its variant, so each variant
  * (a parrot colour, a cat breed) has an entry of its own. A percent is a whole number of hundredths
@@ -86,6 +87,7 @@ public final class DriveData {
     private static final String HATCHED_KEY = "hatched";
     private static final String FAILED_KEY = "failed";
     private static final String HATCHED_LOOKS_KEY = "hatched_looks";
+    private static final String COLOUR_PRESETS_KEY = "colour_presets";
     private static final String DRIVE_ID_KEY = "drive_id";
 
     /**
@@ -153,7 +155,10 @@ public final class DriveData {
                                     LOOK_HATCHES_CODEC
                                             .listOf()
                                             .optionalFieldOf(HATCHED_LOOKS_KEY, List.of())
-                                            .forGetter(SavedSpecies::lookHatches))
+                                            .forGetter(SavedSpecies::lookHatches),
+                                    ColourPresets.CODEC
+                                            .optionalFieldOf(COLOUR_PRESETS_KEY, ColourPresets.NONE)
+                                            .forGetter(SavedSpecies::colourPresets))
                             .apply(instance, SavedSpecies::new));
 
     /** A sample of the old form with its saved id: {@link DNAData} reads an unknown id as a pig. */
@@ -169,13 +174,14 @@ public final class DriveData {
 
     /**
      * The saved form: the root {@code version}, then {@code species}, a list of each species with
-     * its entries by variant, its biome-group DNA, its egg counts and its hatches by look variant
-     * ({@code hatched_looks}), then {@code fish_colours} and {@code drive_id}. Empty parts are left
-     * out, so a drive with no id saves as before F1.5 and a save of before F1.5 loads with no id.
-     * The read also takes the {@code entries} map of whole DNA samples that the M0.P2 port wrote,
-     * and adds each sample as {@link #withSample} does. In both forms the read passes a saved id
-     * through {@link IdRedirects#species(Identifier)}, and leaves out a species that the game does
-     * not have (its mod is gone) with one warning, so that the drive keeps the rest.
+     * its entries by variant, its biome-group DNA, its egg counts, its hatches by look variant
+     * ({@code hatched_looks}) and its colour presets ({@code colour_presets}), then {@code
+     * fish_colours} and {@code drive_id}. Empty parts are left out, so a drive with no id and no
+     * preset saves as before F1.5 and a save of before F1.5 loads with neither. The read also takes
+     * the {@code entries} map of whole DNA samples that the M0.P2 port wrote, and adds each sample
+     * as {@link #withSample} does. In both forms the read passes a saved id through {@link
+     * IdRedirects#species(Identifier)}, and leaves out a species that the game does not have (its
+     * mod is gone) with one warning, so that the drive keeps the rest.
      */
     public static final Codec<DriveData> CODEC =
             RecordCodecBuilder.create(instance ->
@@ -254,13 +260,15 @@ public final class DriveData {
                     SpeciesRecord::failed,
                     boundedList(LOOK_HATCHES_STREAM),
                     SpeciesRecord::lookHatches,
+                    ColourPresets.STREAM_CODEC,
+                    SpeciesRecord::colourPresets,
                     SpeciesRecord::new);
 
     /**
      * The synced form, with no NBT: the species as registry ids, each with its entries (variant
      * text and hundredths), its biome-group DNA, its egg counts and its hatches by look variant,
-     * all as var-ints; then the fish colours by dye id, then the drive's id if it has one. A
-     * species and its id are sent once, not once for each variant.
+     * all as var-ints, and its colour presets; then the fish colours by dye id, then the drive's id
+     * if it has one. A species and its id are sent once, not once for each variant.
      */
     public static final StreamCodec<RegistryFriendlyByteBuf, DriveData> STREAM_CODEC =
             StreamCodec.composite(
@@ -492,6 +500,28 @@ public final class DriveData {
     }
 
     /**
+     * Returns the colour presets of {@code species} on this drive (D584), oldest first: the layer
+     * colours that players saved with "Save preset". Every copy of the drive has them.
+     *
+     * @return an immutable list; each preset an immutable map
+     */
+    public List<Map<VariantLayer, LayerColour>> colourPresets(EntityType<?> species) {
+        return tally(species).colourPresets().presets();
+    }
+
+    /**
+     * Returns this drive with {@code colours} as the newest colour preset of {@code species}.
+     *
+     * @throws IllegalArgumentException if there are more than {@link DinoData#MAX_LAYER_COLOURS}
+     *     colours that are not unset
+     */
+    public DriveData withColourPreset(
+            EntityType<?> species, Map<VariantLayer, LayerColour> colours) {
+        SpeciesTally tally = tally(species);
+        return withTally(species, tally.withColourPresets(tally.colourPresets().with(colours)));
+    }
+
+    /**
      * Returns this drive with the DNA of {@code sample} added. The sample's fraction, rounded half
      * up once to whole hundredths of a percent, goes onto the entry of its species and variant,
      * capped at {@link #FULL_HUNDREDTHS}. The DNA that the entry gained also goes onto the sample's
@@ -702,7 +732,8 @@ public final class DriveData {
                             tally.biomeHundredths(),
                             tally.hatched(),
                             tally.failed(),
-                            LookHatches.listOf(tally.lookHatches())));
+                            LookHatches.listOf(tally.lookHatches()),
+                            tally.colourPresets()));
         }
         return records;
     }
@@ -759,8 +790,8 @@ public final class DriveData {
 
     /**
      * Equal when the ids, the entries, the biome-group DNA, the egg counts, the hatches by look
-     * variant and the fish colours are equal. A drive with no id equals {@link #EMPTY} when it
-     * holds nothing.
+     * variant, the colour presets and the fish colours are equal. A drive with no id equals {@link
+     * #EMPTY} when it holds nothing.
      */
     @Override
     public boolean equals(Object o) {
@@ -821,80 +852,6 @@ public final class DriveData {
         }
     }
 
-    /**
-     * What a drive counts for one species besides its DNA entries: DNA by biome group, hatched and
-     * failed eggs, and the hatches of each look variant (D811). A hatch counts in {@code hatched}
-     * and under its look variant; a drive saved before F1.5 has hatches under no look variant.
-     */
-    private record SpeciesTally(
-            Map<BiomeGroup, Integer> biomeHundredths,
-            int hatched,
-            int failed,
-            Map<String, Integer> lookHatches) {
-        static final SpeciesTally NONE = new SpeciesTally(Map.of(), 0, 0, Map.of());
-
-        SpeciesTally {
-            Map<BiomeGroup, Integer> copy = new EnumMap<>(BiomeGroup.class);
-            copy.putAll(biomeHundredths);
-            for (int hundredths : copy.values()) {
-                if (hundredths < 0) {
-                    throw new IllegalArgumentException("negative biome DNA: " + biomeHundredths);
-                }
-            }
-            if (hatched < 0 || failed < 0) {
-                throw new IllegalArgumentException(
-                        "negative egg count: hatched " + hatched + ", failed " + failed);
-            }
-            Map<String, Integer> looks = new LinkedHashMap<>(lookHatches);
-            for (Map.Entry<String, Integer> look : looks.entrySet()) {
-                VariantLayer.checkVariantId("look variant", look.getKey());
-                if (look.getValue() < 0) {
-                    throw new IllegalArgumentException("negative look hatches: " + lookHatches);
-                }
-            }
-            biomeHundredths = Collections.unmodifiableMap(copy);
-            lookHatches = Collections.unmodifiableMap(looks);
-        }
-
-        boolean isEmpty() {
-            return biomeHundredths.isEmpty()
-                    && hatched == 0
-                    && failed == 0
-                    && lookHatches.isEmpty();
-        }
-
-        SpeciesTally withBiomeDna(BiomeGroup group, int hundredths) {
-            Map<BiomeGroup, Integer> changed = new EnumMap<>(BiomeGroup.class);
-            changed.putAll(biomeHundredths);
-            changed.merge(group, hundredths, Math::addExact);
-            return new SpeciesTally(changed, hatched, failed, lookHatches);
-        }
-
-        SpeciesTally withHatch(String lookVariant) {
-            Map<String, Integer> looks = new LinkedHashMap<>(lookHatches);
-            looks.merge(lookVariant, 1, Math::addExact);
-            return new SpeciesTally(biomeHundredths, Math.addExact(hatched, 1), failed, looks);
-        }
-
-        SpeciesTally withFailedEgg() {
-            return new SpeciesTally(
-                    biomeHundredths, hatched, Math.addExact(failed, 1), lookHatches);
-        }
-
-        /** Returns this tally with the egg counts of {@code other} added; its DNA is not read. */
-        SpeciesTally plusEggs(SpeciesTally other) {
-            Map<String, Integer> looks = new LinkedHashMap<>(lookHatches);
-            for (Map.Entry<String, Integer> look : other.lookHatches.entrySet()) {
-                looks.merge(look.getKey(), look.getValue(), Math::addExact);
-            }
-            return new SpeciesTally(
-                    biomeHundredths,
-                    Math.addExact(hatched, other.hatched),
-                    Math.addExact(failed, other.failed),
-                    looks);
-        }
-    }
-
     /** The codec form of one entry of a species: its variant, if any, and its DNA in hundredths. */
     private record VariantDna(Optional<String> variant, int hundredths) {}
 
@@ -927,8 +884,8 @@ public final class DriveData {
     }
 
     /**
-     * The codec form of one species: its entries by variant, its DNA by biome group, its egg counts
-     * and its hatches by look variant.
+     * The codec form of one species: its entries by variant, its DNA by biome group, its egg
+     * counts, its hatches by look variant and its colour presets.
      */
     private record SpeciesRecord(
             EntityType<?> species,
@@ -936,11 +893,16 @@ public final class DriveData {
             Map<BiomeGroup, Integer> biomeHundredths,
             int hatched,
             int failed,
-            List<LookHatches> lookHatches) {
-        /** Returns what the drive counts for the species besides its DNA entries. */
+            List<LookHatches> lookHatches,
+            ColourPresets colourPresets) {
+        /** Returns what the drive keeps for the species besides its DNA entries. */
         SpeciesTally tally() {
             return new SpeciesTally(
-                    biomeHundredths, hatched, failed, LookHatches.mapOf(lookHatches));
+                    biomeHundredths,
+                    hatched,
+                    failed,
+                    LookHatches.mapOf(lookHatches),
+                    colourPresets);
         }
     }
 
@@ -951,7 +913,8 @@ public final class DriveData {
             Map<BiomeGroup, Integer> biomeHundredths,
             int hatched,
             int failed,
-            List<LookHatches> lookHatches) {
+            List<LookHatches> lookHatches,
+            ColourPresets colourPresets) {
         static SavedSpecies from(SpeciesRecord species) {
             return new SavedSpecies(
                     EntityType.getKey(species.species()),
@@ -959,11 +922,13 @@ public final class DriveData {
                     species.biomeHundredths(),
                     species.hatched(),
                     species.failed(),
-                    species.lookHatches());
+                    species.lookHatches(),
+                    species.colourPresets());
         }
 
         SpeciesRecord of(EntityType<?> species) {
-            return new SpeciesRecord(species, dna, biomeHundredths, hatched, failed, lookHatches);
+            return new SpeciesRecord(
+                    species, dna, biomeHundredths, hatched, failed, lookHatches, colourPresets);
         }
     }
 

@@ -602,3 +602,11 @@ common/src/generated/resources/data/projectnublar/test_instance/anacceptededitis
 common/src/generated/resources/data/projectnublar/test_instance/apacketwithnoopenmenuisignored.json
 common/src/generated/resources/data/projectnublar/test_instance/theserversetsthesureflagitself.json
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/EditCheckGameTests.java
+common/src/generated/resources/data/projectnublar/test_instance/anaturalrollleavesthegenomeunchanged.json
+common/src/generated/resources/data/projectnublar/test_instance/arollwiththecolourgenelockedisrefused.json
+common/src/generated/resources/data/projectnublar/test_instance/resetgivesthespeciesdefault.json
+common/src/generated/resources/data/projectnublar/test_instance/asavedpresetisonthedriveunderitsspecies.json
+common/src/generated/resources/data/projectnublar/test_instance/asavedpresetleavesthegenomeunchanged.json
+common/src/generated/resources/data/projectnublar/test_instance/apresetwiththecolourgenelockedisrefused.json
+common/src/generated/resources/data/projectnublar/test_instance/acopieddrivehasthesamepresets.json
+common/src/main/java/net/dumbcode/projectnublar/gametest/gene/ColourButtonGameTests.java

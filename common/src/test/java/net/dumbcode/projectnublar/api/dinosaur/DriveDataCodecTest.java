@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -38,6 +41,9 @@ class DriveDataCodecTest {
      */
     private static final int PACKET_LIMIT_BYTES = 32_767;
 
+    /** The clientbound custom payload limit of 26.2, the next above {@link #PACKET_LIMIT_BYTES}. */
+    private static final int CLIENTBOUND_PAYLOAD_LIMIT_BYTES = 1_048_576;
+
     /** The backlog's size target of a drive with 100 species: "about 2.4 KB". */
     private static final int ONE_HUNDRED_SPECIES_LIMIT_BYTES = 2_400;
 
@@ -49,6 +55,24 @@ class DriveDataCodecTest {
 
     /** A look variant of a species (D811), as a species file's {@code look.variants} names it. */
     private static final String SORNA = "sorna";
+
+    /** The twelve colour layers of the Gallimimus, the species with the most of them. */
+    private static final List<String> GALLIMIMUS_LAYERS =
+            List.of(
+                    "base",
+                    "speckle",
+                    "green",
+                    "belly",
+                    "tail",
+                    "pattern",
+                    "body-stripes",
+                    "body-darkness",
+                    "peach",
+                    "tail-darkness",
+                    "brown",
+                    "tail-stripes");
+
+    private static final int ONE_HUNDRED = 100;
 
     private static final UUID DRIVE = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
 
@@ -338,5 +362,93 @@ class DriveDataCodecTest {
         syncedBytes(DriveData.EMPTY);
         assertTrue(DriveData.EMPTY.ids().isEmpty());
         assertTrue(DriveData.EMPTY.biomeShare(EntityTypes.COW).isEmpty());
+    }
+
+    /**
+     * A colour preset of each of the twelve Gallimimus layers, whose colour and percents differ by
+     * {@code seed}.
+     */
+    private static Map<VariantLayer, LayerColour> gallimimusPreset(int seed) {
+        Map<VariantLayer, LayerColour> preset = new HashMap<>();
+        for (int i = 0; i < GALLIMIMUS_LAYERS.size(); i++) {
+            int shade = (seed * 31 + i * 7) % LayerColour.MAX_PERCENT;
+            preset.put(
+                    VariantLayer.ownSet(GALLIMIMUS_LAYERS.get(i)),
+                    new LayerColour(0x10_00_00 * (i + 1) + seed, shade, 100 - shade, shade));
+        }
+        return preset;
+    }
+
+    /** The presets of a species go into its record of the save and through the sync, in order. */
+    @Test
+    void theDrivePresetsRoundTripInTheSaveAndTheStream() {
+        Map<VariantLayer, LayerColour> first = gallimimusPreset(1);
+        Map<VariantLayer, LayerColour> second =
+                Map.of(new VariantLayer(SORNA, "base"), LayerColour.of(0x2E5A1C));
+        DriveData drive =
+                everyKindOfValue()
+                        .withColourPreset(EntityTypes.COW, first)
+                        .withColourPreset(EntityTypes.COW, second)
+                        .withColourPreset(EntityTypes.SHEEP, first);
+        CompoundTag tag = save(drive);
+
+        DriveData loaded = load(tag);
+
+        assertEquals(drive, loaded);
+        assertEquals(List.of(first, second), loaded.colourPresets(EntityTypes.COW));
+        assertEquals(List.of(first), loaded.colourPresets(EntityTypes.SHEEP));
+        assertEquals(List.of(), loaded.colourPresets(EntityTypes.PIG));
+        assertEquals(Set.of(SaveVersion.KEY, "species", "fish_colours"), tag.keySet());
+        syncedBytes(drive);
+        assertEquals(List.of(first, second), syncedCopy(drive).colourPresets(EntityTypes.COW));
+    }
+
+    /** A drive saved before F1.5 has no presets: it loads, and a save writes no preset key. */
+    @Test
+    void anOldDriveSaveHasNoPresetsAndLoads() {
+        CompoundTag cow = new CompoundTag();
+        cow.putString("id", "minecraft:cow");
+        cow.putInt("hatched", 1);
+        ListTag species = new ListTag();
+        species.add(cow);
+        CompoundTag old = new CompoundTag();
+        old.putInt(SaveVersion.KEY, SaveVersion.CURRENT);
+        old.put("species", species);
+
+        DriveData drive = load(old);
+
+        assertEquals(List.of(), drive.colourPresets(EntityTypes.COW));
+        assertEquals(1, drive.hatched(EntityTypes.COW));
+        assertEquals(drive, load(save(drive)));
+        CompoundTag savedCow = save(drive).getListOrEmpty("species").getCompoundOrEmpty(0);
+        assertTrue(
+                !savedCow.contains("colour_presets"), "a drive with no preset saves no preset key");
+    }
+
+    /**
+     * 100 presets of the twelve Gallimimus layers (D584: no cap on the count). On a drive of every
+     * kind of value they sync under {@link #PACKET_LIMIT_BYTES}. The 1,000 entries of {@link
+     * #oneThousandEntriesRoundTripUnderThePacketLimit} take about 31 KB of that limit alone, so
+     * with them the presets stay under {@link #CLIENTBOUND_PAYLOAD_LIMIT_BYTES}, the limit of the
+     * route that brings a drive to a client.
+     */
+    @Test
+    void oneThousandEntriesAndOneHundredPresetsStayUnderThePacketLimit() {
+        DriveData presets = everyKindOfValue();
+        DriveData drive = oneThousandEntries();
+        for (int i = 0; i < ONE_HUNDRED; i++) {
+            presets = presets.withColourPreset(EntityTypes.CAT, gallimimusPreset(i));
+            drive = drive.withColourPreset(EntityTypes.CAT, gallimimusPreset(i));
+        }
+
+        int presetBytes = syncedBytes(presets);
+        assertTrue(
+                presetBytes < PACKET_LIMIT_BYTES, "100 presets sync in " + presetBytes + " bytes");
+        int bytes = syncedBytes(drive);
+        assertTrue(
+                bytes < CLIENTBOUND_PAYLOAD_LIMIT_BYTES,
+                "1,000 entries and 100 presets sync in " + bytes + " bytes");
+        assertEquals(drive, load(save(drive)));
+        assertEquals(ONE_HUNDRED, load(save(drive)).colourPresets(EntityTypes.CAT).size());
     }
 }

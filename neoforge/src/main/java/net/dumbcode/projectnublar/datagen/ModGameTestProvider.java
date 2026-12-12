@@ -657,7 +657,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("aforgededitleavesthegenomeunchanged", 20),
             machineTest("anacceptededitisstoredwiththedrivesid", 20),
             machineTest("apacketwithnoopenmenuisignored", 20),
-            machineTest("theserversetsthesureflagitself", 20));
+            machineTest("theserversetsthesureflagitself", 20),
+            // The colour buttons and presets on the server (F1.5 Task 11), registered by
+            // GeneTestInit.
+            machineTest("anaturalrollleavesthegenomeunchanged", 20),
+            machineTest("arollwiththecolourgenelockedisrefused", 20),
+            machineTest("resetgivesthespeciesdefault", 20),
+            machineTest("asavedpresetisonthedriveunderitsspecies", 20),
+            machineTest("asavedpresetleavesthegenomeunchanged", 20),
+            machineTest("apresetwiththecolourgenelockedisrefused", 20),
+            machineTest("acopieddrivehasthesamepresets", 20));
 
     private static TestEntry fossilTest(String id, int maxTicks) {
         return new TestEntry(id, HerdGameTests.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
