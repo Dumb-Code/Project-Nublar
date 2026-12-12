@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,8 +10,10 @@ import io.netty.handler.codec.DecoderException;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard;
+import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.ColourSet;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalCard.Diet;
 import net.dumbcode.projectnublar.network.s2c.AnimalCardSyncPayload;
 import net.minecraft.core.RegistryAccess;
@@ -24,7 +27,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The animal card sync must read back exactly what it wrote, refuse more than {@link
  * AnimalCardSyncPayload#MAX_CARDS} cards before it allocates, refuse a diet word that a card cannot
- * hold, and stay under the clientbound payload limit with the most cards it can carry.
+ * hold, carry a card's colour set as exactly three RGB numbers or none, and stay under the
+ * clientbound payload limit with the most cards it can carry.
  */
 class AnimalCardSyncPayloadTest {
     /**
@@ -35,6 +39,9 @@ class AnimalCardSyncPayloadTest {
 
     private static final int FORTY = 40;
     private static final int COUNTER_DIGITS = 4;
+
+    /** The turtle's set of the approved mock-up. */
+    private static final ColourSet TURTLE = new ColourSet(0x4E9E40, 0x8FA84A, 0xC9BC86);
 
     @BeforeAll
     static void bootstrap() {
@@ -104,13 +111,14 @@ class AnimalCardSyncPayloadTest {
             AnimalCard.STREAM_CODEC.encode(buf, new AnimalCard(diet));
 
             assertEquals(diet.name().toLowerCase(Locale.ROOT), buf.readUtf());
+            assertFalse(buf.readBoolean(), "the card has no colours");
             assertEquals(0, buf.readableBytes(), diet.toString());
         }
     }
 
     /**
-     * The most cards, each with an id as long as the longest entity type id of the game and the
-     * longest diet word, stay under the clientbound payload limit.
+     * The most cards, each with an id as long as the longest entity type id of the game, the
+     * longest diet word and a colour set, stay under the clientbound payload limit.
      */
     @Test
     void theMostCardsWithTheLongestIdsStayUnderTheClientboundLimit() {
@@ -133,7 +141,7 @@ class AnimalCardSyncPayloadTest {
             String path = stem + String.format(Locale.ROOT, "%0" + COUNTER_DIGITS + "d", i);
             cards.put(
                     Identifier.fromNamespaceAndPath("minecraft", path),
-                    new AnimalCard(longestDiet));
+                    new AnimalCard(longestDiet, Optional.of(TURTLE)));
         }
         RegistryFriendlyByteBuf buf = newBuffer();
 
@@ -143,6 +151,62 @@ class AnimalCardSyncPayloadTest {
         assertTrue(
                 bytes < CLIENTBOUND_LIMIT_BYTES,
                 AnimalCardSyncPayload.MAX_CARDS + " cards took " + bytes + " bytes");
+    }
+
+    /** A sync with a coloured card and a plain one reads back equal, to the last byte. */
+    @Test
+    void aCardRoundTripsWithAndWithoutColours() {
+        AnimalCardSyncPayload payload =
+                new AnimalCardSyncPayload(
+                        Map.of(
+                                Identifier.fromNamespaceAndPath("minecraft", "turtle"),
+                                new AnimalCard(Diet.HERBIVORE, Optional.of(TURTLE)),
+                                Identifier.fromNamespaceAndPath("minecraft", "cat"),
+                                new AnimalCard(Diet.CARNIVORE)));
+        RegistryFriendlyByteBuf buf = newBuffer();
+
+        AnimalCardSyncPayload.STREAM_CODEC.encode(buf, payload);
+        AnimalCardSyncPayload decoded = AnimalCardSyncPayload.STREAM_CODEC.decode(buf);
+
+        assertEquals(payload, decoded);
+        assertEquals(0, buf.readableBytes());
+    }
+
+    /**
+     * A card's colours follow its diet word as one flag and, when it is set, exactly three RGB
+     * numbers of three bytes each; a card with no colours sends the flag alone.
+     */
+    @Test
+    void theColoursTravelAsThreeRgbNumbersOrNone() {
+        RegistryFriendlyByteBuf coloured = newBuffer();
+        AnimalCard.STREAM_CODEC.encode(
+                coloured, new AnimalCard(Diet.HERBIVORE, Optional.of(TURTLE)));
+
+        assertEquals("herbivore", coloured.readUtf());
+        assertTrue(coloured.readBoolean(), "the card has colours");
+        for (int rgb : new int[] {TURTLE.first(), TURTLE.second(), TURTLE.third()}) {
+            assertEquals(rgb, coloured.readUnsignedMedium());
+        }
+        assertEquals(0, coloured.readableBytes(), "three numbers, no more");
+
+        RegistryFriendlyByteBuf plain = newBuffer();
+        AnimalCard.STREAM_CODEC.encode(plain, new AnimalCard(Diet.HERBIVORE));
+
+        assertEquals("herbivore", plain.readUtf());
+        assertFalse(plain.readBoolean(), "the card has no colours");
+        assertEquals(0, plain.readableBytes(), "no numbers");
+    }
+
+    /** A set flag with fewer than three numbers after it fails the decode. */
+    @Test
+    void fewerThanThreeNumbersFailTheDecode() {
+        RegistryFriendlyByteBuf buf = newBuffer();
+        buf.writeUtf("herbivore");
+        buf.writeBoolean(true);
+        buf.writeMedium(TURTLE.first());
+        buf.writeMedium(TURTLE.second());
+
+        assertThrows(IndexOutOfBoundsException.class, () -> AnimalCard.STREAM_CODEC.decode(buf));
     }
 
     /** The wire format written by hand: the count, then {@code count} cards. */
