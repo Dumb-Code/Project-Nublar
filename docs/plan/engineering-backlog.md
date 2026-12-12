@@ -264,7 +264,7 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | Milestone | Goal | Work packages | Exit gate (playtest) |
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
-| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b | A fresh survival world reaches a hatched baby on each loader |
+| M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.12, with F1.4b and F1.4c | A fresh survival world reaches a hatched baby on each loader |
 | M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.0 to F2.7 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes | F3.1 to F3.4 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles | F4.1, F4.2, F4.3 (blocked) | A map leads to a digsite. A Ford Explorer runs a tour |
@@ -724,7 +724,8 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 
 - F1.3: Fossil Processor.
 - F1.4 to F1.6: Sequencer (sequencing, editing, synthesis).
-- F1.4b: playtest feedback and bug fixes for every built package.
+- F1.4b: playtest feedback and bug fixes for every built package, up to the 0.0.31 playtest.
+- F1.4c: the 0.0.32 playtest fixes.
 - F1.7: Egg Printer.
 - F1.8: Incubator.
 - F1.10: only the shared code that every machine needs first.
@@ -735,10 +736,11 @@ M1 takes a survival player from a fossil to a hatched baby dinosaur.
 flowchart LR
   M0["M0"] --> F110["F1.10"] --> F111["F1.11"] --> G1["F1.3, F1.4"] --> G2["F1.2, F1.5"] --> G3["F1.6, F1.9"] --> G4["F1.7, F1.8"] --> F112["F1.12"]
   M0 --> F11["F1.1"] --> G1
-  G1 --> F14b["F1.4b"]
+  G1 --> F14b["F1.4b"] --> F14c["F1.4c"]
+  G2 --> F14c
 ```
 
-F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) runs beside F1.2 and F1.5 and stays open until the M1 exit gate.
+F1.10 and F1.1 first, side by side. Then F1.11, then F1.3 and F1.4, then F1.2 and F1.5, then F1.6 and F1.9, then F1.7 and F1.8, and F1.12 last. F1.9 comes before F1.7 because the egg items and models do not need the printer. F1.4b (playtest feedback and bug fixes) ran beside F1.2 and F1.5. F1.4c (the 0.0.32 playtest fixes) runs beside F1.5.
 
 **M1 uses the M0 dinosaur.** A few M1 items need an M2 package:
 
@@ -1029,7 +1031,7 @@ F1.2 lets the player draw DNA from vanilla animals with a syringe.
 
 - Syringe on a vanilla mob: a random yield of 0 to 100 %, a small damage hit (`sequencer.syringe_damage`, default 1.0), no cooldown.
   - Draws can kill the animal. Example: 10 draws kill a 10 HP cow.
-- The filled syringe tooltip reads like the video: "DNA Filled Syringe", "Contains 64 Red Parrot DNA".
+- The filled syringe tooltip says "DNA Filled Syringe" and "64% Red Parrot DNA" (D593).
   - Variants (parrot colour, cat breed) stay apart.
 - A syringe on a mob with no donor row gives a syringe with no usable DNA. The tooltip says the animal is not a donor.
   - Allay, strider, tadpole, happy ghast and sulfur cube are in this group.
@@ -1498,10 +1500,10 @@ F1.4b holds the fixes that come out of the lead's playtests of M1. A built packa
 
 #### Rules
 
-- Every playtest finding and every bug in a built package becomes an open step here, on the day the lead reports it. The step names the build and what the player sees.
+- F1.4b is done (lead, 2026-12-11). The findings of the 0.0.32 playtest are in F1.4c (D594).
+- Every playtest finding and every bug in a built package became an open step here, on the day the lead reported it. The step names the build and what the player sees.
 - A bigger change that the lead gives to another package stays in that package (D477, D478).
 - The lead's own words are in `docs/superpowers/handoffs/2026-12-07-0.0.31-playtest-findings-handoff.md`.
-- The package stays open until the M1 exit gate. Each test build takes the fixes that are ready.
 
 #### Feedback from the 0.0.31 playtest
 
@@ -1579,6 +1581,48 @@ The lead's file: `docs/superpowers/handoffs/2026-12-09-PN_Build_0.0.31_Test_Resu
 - With no power, the status chips of the Processor and the Sequencer say "No power" in red. With a full output, they say "Output full" in red.
 - With no filter, the Processor's chip says "Insert a filter" in amber.
 - A machine with no power and the glow of the next slot look as in the picture of D540.
+- A fix that a test can hold has a unit test or a GameTest.
+
+### F1.4c: 0.0.32 playtest fixes
+
+F1.4c holds the findings of the lead's 0.0.32 playtest of the F1.4b and F1.2 builds. F1.4b and F1.2 are done (D594).
+
+- **Size:** M
+- **Depends on:** F1.2 merged into `m1/fossil-to-egg` (the filled syringe and its texts are F1.2's), F1.4b
+- **Runs beside:** F1.5. No package waits for it. The M1 exit gate does.
+- **Lane:** 2 (Astra builds), so it does not share a builder pool with F1.5 (lane 1).
+- **Touches:** the syringe item definition, sprites and language line (`J/item/SyringeItem`, `ModModelProvider`, `ModLangProvider`, `SyringeGameTests`), the fossil and amber placement (`J/worldgen/FossilFeature`, `AirSeek`, `AmberOreFeature`, `fossils.exposed_vein_chance` in `J/config/NublarConfig`), the tooltip sprites under `textures/gui/sprites/tooltip/` and an item-to-family rule. F1.5 also changes the language file: keep these changes small.
+
+**In game:** a filled syringe shows its donor's blood colour, fossils and amber show on cave walls, and each family of the mod's items has its own tooltip colour.
+
+The lead's words are in `docs/superpowers/handoffs/2026-12-12-0.0.32-playtest-findings.md`. The testers: everything else "looks and feels good".
+
+#### Steps
+
+- [ ] A filled syringe shows the blood colour of its donor (D590). Today every filled syringe shows the red fill of `syringe_blood.png`.
+  - Blue fill: Squid, Glow Squid, Spider, Cave Spider and Nautilus. Pale yellow fill: Bee and Silverfish (insects). Every other donor keeps the red fill. The lead's reference is the chart "The chemistry of different blood colours" (Compound Interest): red haemoglobin, blue haemocyanin.
+  - The Glow Squid's blue fill glows: it is full bright in the dark, as an emissive part.
+  - The blue and pale yellow sprites are recolours of `syringe_blood.png`. Only the fill pixels change. The barrel, the plunger and the needle stay. Mock-ups: `docs/mockups/2026-12-12-syringe-blood-colours.png` and `docs/mockups/2026-12-12-syringe-insect-fill.png`.
+  - The donor list is data, so a new donor needs no code. Check first how vanilla selects an item model on a component value.
+- [ ] The filled syringe's DNA line has no "Contains" (D593). Today it says "Contains 100% Cow DNA"; it then says "100% Cow DNA", as the test tube says "68% DNA". Change the English text of `tooltip.projectnublar.syringe.contains` in `ModLangProvider` and the GameTest text in `SyringeGameTests`.
+- [ ] Fossil Ore and Amber Ore show on cave walls, so a player who explores caves finds them with no strip mining (D591). The lead: the spawn rates "are fine, bordering on too frequent now", but the ores "require wayyyy too much effort to find".
+  - Today a fossil vein moves to a block that touches air with the chance `fossils.exposed_vein_chance` 0.55, and only when `AirSeek` finds air within 8 blocks in the vein's own chunk. Amber Ore never moves. About 2 in 10 chunks of a default world show a fossil (D553).
+  - New rule, "cave first": every fossil vein and every Amber Ore vein moves to touch a cave when its chunk has cave air in the vein's height band. A vein with no cave air in its chunk stays buried, so strip mining still finds some. `fossils.exposed_vein_chance` default 0.55 → 1.0, and the search covers the full chunk in the vein's band.
+  - The count per chunk stays: 5.79 fossil blocks and about 0.53 Amber Ore blocks in a default world.
+  - Vanilla has no such rule. Its common ores show in caves by volume (iron makes 110 tries per chunk), and its rare ores hide from caves (diamond discards 50 to 100 % of the blocks that touch air). The lead picked "cave first" (2026-12-12).
+  - `FossilWorldCountClientGameTest` reports the chunks that show a fossil or Amber Ore, before and after, default world first.
+- [ ] Each family of the mod's items has its own tooltip colour on the frame, the background and the name line (D592). Today every mod item has the vanilla violet tooltip.
+  - Families: Fossils (fossils, fossil ores, Fossil Pouch), Amber (Amber, Amber Ores), DNA (test tubes), Syringes, Eggs, Machines (machines, machine parts, Incubator parts, feeder), Upgrades (filters, tanks, chips, drives, containers, bulbs), Power and fences (generators, Power Conduit, fence posts, Wire Spool).
+  - The colours are set B, the lead's pick (`docs/mockups/2026-12-12-tooltip-families-set-b.png`). Each name colour stays away from vanilla's rarity name colours (white, yellow, aqua, light purple) and from the vanilla violet frame, so no mod item reads as Uncommon, Rare or Epic. Name colours: Fossils `#BFA27A`, Amber `#FF963A`, DNA `#4CD98E`, Syringes `#F05A3C`, Eggs `#A9D38A`, Machines `#8C9DB5`, Upgrades `#E0507C`, Power and fences `#4F86FF`. The frame and the background take the same hue, as `tooltip_families.py --set b` draws them.
+  - Vanilla way: the item component `minecraft:tooltip_style` names the sprites `tooltip/<style>_background` and `tooltip/<style>_frame` (`TooltipRenderUtil`). Each family has one sprite pair: the vanilla pair recoloured by `tools/concept-render/tooltip_families.py`, with the vanilla `.png.mcmeta`. Check how vanilla colours an item name before new code.
+  - Every mod item has a family. A test fails when an item has none.
+
+#### Acceptance
+
+- The lead checks each fix in game in the next test build.
+- A blue-blooded and an insect donor give a syringe of their colour; the Glow Squid's fill is bright in the dark.
+- In a default world, the agent count shows more chunks with a visible fossil or Amber Ore than today's 2 in 10, at the same blocks per chunk.
+- Every mod item has a tooltip family and shows its colours.
 - A fix that a test can hold has a unit test or a GameTest.
 
 ### F1.5: Sequencer: gene editing
@@ -9432,6 +9476,16 @@ These rows come from the lead's answers to the look pictures, the listening page
 | D556 | F1.4b, F1.3 | Does a worn filter lower the DNA bonus? Two tubes of the same fossil did not stack, because wear changed the percent | Answered 2026-12-10 (lead): "A". Filter wear only shortens a filter's life and no longer lowers its DNA bonus. The bonus depends only on the filter type (iron ×1.15, gold ×1.20, diamond ×1.25), so the same fossil on the same filter type always gives the same percent, and the tubes stack | Answered |
 | D557 | F1.4b, F1.1 | With D542 each try is a vein of its own species, so the fossils per chunk rise. Build D542 as written, or keep the total? | Answered 2026-12-10 (lead): "A". D542 is built as written, and the total fossils per chunk rise (a default world about 2.5 → 5.8). The lead sets the target after the count. The period-first pick replaces F1.1's rule that one species fills each 8-block cell | Answered |
 | D558 | F1.4b, F1.3 | The Processor's outline under the crosshair costs frame rate. May the outline skip the four small sticker shapes? | Answered 2026-12-10 (lead): "Keep". The outline and the collision shape of the Processor skip the four sticker shapes (a change of at most 0.075 px), for frame rate | Answered |
+
+### D590 to D594: the 0.0.32 playtest, of 2026-12-12
+
+| Id | Work package | Question | Default if unanswered | Status |
+| --- | --- | --- | --- | --- |
+| D590 | F1.4c | Which donors give a syringe of which colour? | Answered 2026-12-12 (lead): red for most donors; blue for Squid, Glow Squid, Spider, Cave Spider and Nautilus; pale yellow for Bee and Silverfish (insects, "Pale yellow"); the Glow Squid's blue fill glows | Answered |
+| D591 | F1.4c | How do Fossil Ore and Amber Ore show in caves? | Answered 2026-12-12 (lead): "Cave first". Every vein moves to touch a cave when its chunk has cave air in the vein's band; a vein with no cave stays buried; the count per chunk stays. Replaces the 0.55 chance of D553 | Answered |
+| D592 | F1.4c | How do the mod's items get coloured tooltips? | Answered 2026-12-12 (lead): one colour per item family, on the frame, the background and the name line; colours "Set B", which keeps every name colour away from vanilla's rarity colours | Answered |
+| D593 | F1.4c | Does the filled syringe's DNA line start with "Contains"? | Answered 2026-12-12 (lead): no, remove it. The line says "64% Red Parrot DNA". Replaces the text that D561 kept from the 1.12 video | Answered |
+| D594 | F1.4c | Where do the 0.0.32 playtest findings go? | Answered 2026-12-12 (lead): "1.2 and 1.4b are both done, just move the playtest fixes into a new 1.4c package and get it done alongside F1.5" | Answered |
 
 ---
 

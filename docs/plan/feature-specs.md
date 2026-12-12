@@ -202,7 +202,7 @@ A syringe takes DNA or a bird embryo from a vanilla animal.
 
 - Input: an empty syringe, used on a living vanilla animal. Things that are not alive give nothing.
 - Output: a DNA Filled Syringe with a random 0 to 100% of the animal's genome.
-- Tooltip: "DNA Filled Syringe / Contains 64 Red Parrot DNA".
+- Tooltip: "DNA Filled Syringe / 64% Red Parrot DNA" (D593).
 - **Damage:** 1 HP per draw by default. No cooldown. Draws can kill the animal. Example: 10 draws kill a 10 HP cow.
 
 #### Embryo draw
