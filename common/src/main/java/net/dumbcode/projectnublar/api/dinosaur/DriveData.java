@@ -197,7 +197,15 @@ public final class DriveData {
                                     UUIDUtil.CODEC
                                             .optionalFieldOf(DRIVE_ID_KEY)
                                             .forGetter(DriveData::id))
-                            .apply(instance, DriveData::decoded));
+                            .apply(
+                                    instance,
+                                    (savedVersion, species, colours, oldEntries, driveId) ->
+                                            decoded(
+                                                    savedVersion,
+                                                    species,
+                                                    colours,
+                                                    oldEntries,
+                                                    driveId.orElse(null))));
 
     private static final StreamCodec<ByteBuf, Integer> HUNDREDTHS_STREAM =
             ByteBufCodecs.VAR_INT.map(
@@ -262,7 +270,8 @@ public final class DriveData {
                     drive -> List.copyOf(drive.fishColours),
                     ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC),
                     DriveData::id,
-                    DriveData::fromRecords);
+                    (species, colours, driveId) ->
+                            fromRecords(species, colours, driveId.orElse(null)));
 
     /** A drive with nothing on it and no id: what a drive without the component holds. */
     public static final DriveData EMPTY =
@@ -611,7 +620,7 @@ public final class DriveData {
             List<SavedSpecies> species,
             List<DyeColor> colours,
             Map<String, OldSample> oldEntries,
-            Optional<UUID> driveId) {
+            @Nullable UUID driveId) {
         Set<Identifier> unknown = new LinkedHashSet<>();
         List<SpeciesRecord> records = new ArrayList<>(species.size());
         for (SavedSpecies saved : species) {
@@ -647,7 +656,7 @@ public final class DriveData {
      * read.
      */
     private static DriveData fromRecords(
-            List<SpeciesRecord> species, List<DyeColor> colours, Optional<UUID> driveId) {
+            List<SpeciesRecord> species, List<DyeColor> colours, @Nullable UUID driveId) {
         Map<String, Entry> entries = new LinkedHashMap<>();
         Map<EntityType<?>, SpeciesTally> tallies = new LinkedHashMap<>();
         for (SpeciesRecord record : species) {
@@ -666,7 +675,7 @@ public final class DriveData {
         for (DyeColor colour : colours) {
             addFishColour(fishColours, colour);
         }
-        return new DriveData(driveId.orElse(null), entries, tallies, fishColours);
+        return new DriveData(driveId, entries, tallies, fishColours);
     }
 
     /** Returns the codec form: one record for each species with an entry or a tally. */
