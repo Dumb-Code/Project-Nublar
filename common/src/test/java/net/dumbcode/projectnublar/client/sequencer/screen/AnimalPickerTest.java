@@ -2,11 +2,13 @@ package net.dumbcode.projectnublar.client.sequencer.screen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test;
 class AnimalPickerTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
     private static final ColourSwatch GREY = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
+    private static final double TOLERANCE = 1e-9;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000a016");
 
     private Map<EntityType<?>, GeneData> loadedBefore = Map.of();
@@ -50,7 +53,8 @@ class AnimalPickerTest {
                 Map.of(
                         EntityTypes.TURTLE, new GeneData(Map.of(speed, 10.0), Map.of()),
                         EntityTypes.WOLF, new GeneData(Map.of(speed, 25.0), Map.of()),
-                        EntityTypes.PIG, new GeneData(Map.of(speed, -10.0), Map.of())));
+                        EntityTypes.PIG, new GeneData(Map.of(speed, -10.0), Map.of()),
+                        EntityTypes.CAT, new GeneData(Map.of(speed, 5.0), Map.of())));
     }
 
     @AfterEach
@@ -89,7 +93,7 @@ class AnimalPickerTest {
     void theSwappedAnimalIsTheChosenRowAndTheTitleNamesIt() {
         DinoData candidate =
                 EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 10, GATES);
-        AnimalPicker.Target swap = new AnimalPicker.ForSwap(EntityTypes.TURTLE);
+        AnimalPicker.Target swap = new AnimalPicker.ForSwap(info(EntityTypes.TURTLE));
 
         List<AnimalPicker.Choice> choices = AnimalPicker.choices(swap, candidate, pool());
 
@@ -111,7 +115,8 @@ class AnimalPickerTest {
 
         assertEquals(List.of(EntityTypes.DONKEY, EntityTypes.HORSE), animals(choices));
         AnimalPicker.Choice donkey = choices.get(0);
-        assertEquals(AnimalPicker.State.NEEDS_DNA, donkey.state());
+        assertEquals(AnimalPicker.State.PICKABLE, donkey.state());
+        assertTrue(donkey.needsDna());
         assertEquals(
                 Component.translatable(AnimalPicker.NEEDS_DNA_KEY, GATES.cloneThreshold()),
                 donkey.detail());
@@ -130,22 +135,22 @@ class AnimalPickerTest {
 
         DinoData next = AnimalPicker.pick(new AnimalPicker.ForNewDonor(), baseOnly(), wolf, GATES);
 
-        assertEquals(90.0, next.getBasePercentage());
-        assertEquals(10.0, next.getEntityPercentage(info(EntityTypes.WOLF)));
+        assertEquals(90.0, next.getBasePercentage(), TOLERANCE);
+        assertEquals(10.0, next.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
     }
 
     @Test
     void aPickForAFilledRowSwapsTheAnimalAndKeepsItsShare() {
         DinoData candidate =
                 EditModel.withDonorShare(baseOnly(), info(EntityTypes.TURTLE), 20, GATES);
-        AnimalPicker.Target swap = new AnimalPicker.ForSwap(EntityTypes.TURTLE);
+        AnimalPicker.Target swap = new AnimalPicker.ForSwap(info(EntityTypes.TURTLE));
         AnimalPicker.Choice wolf =
                 find(AnimalPicker.choices(swap, candidate, pool()), EntityTypes.WOLF);
 
         DinoData next = AnimalPicker.pick(swap, candidate, wolf, GATES);
 
-        assertEquals(80.0, next.getBasePercentage());
-        assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.WOLF)));
+        assertEquals(80.0, next.getBasePercentage(), TOLERANCE);
+        assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
         assertEquals(1, next.getEntityPercentages().size());
     }
 
@@ -160,13 +165,73 @@ class AnimalPickerTest {
         DinoData next = AnimalPicker.pick(target, candidate, donkey, GATES);
 
         assertEquals(EntityTypes.DONKEY, next.getBaseDino());
-        assertEquals(80.0, next.getBasePercentage());
-        assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.TURTLE)));
+        assertEquals(80.0, next.getBasePercentage(), TOLERANCE);
+        assertEquals(20.0, next.getEntityPercentage(info(EntityTypes.TURTLE)), TOLERANCE);
+    }
+
+    @Test
+    void aChosenDinosaurBelowFiftyPercentStillReadsNeedsDna() {
+        DinoData looked = EditModel.withBase(baseOnly(), EntityTypes.DONKEY);
+
+        AnimalPicker.Choice donkey =
+                find(
+                        AnimalPicker.choices(
+                                new AnimalPicker.ForBase(EntityTypes.DONKEY), looked, pool()),
+                        EntityTypes.DONKEY);
+
+        assertEquals(AnimalPicker.State.CHOSEN, donkey.state());
+        assertTrue(donkey.needsDna());
+        assertEquals(
+                Component.translatable(AnimalPicker.NEEDS_DNA_KEY, GATES.cloneThreshold()),
+                donkey.detail());
+    }
+
+    @Test
+    void aSwapChoosesTheExactEntryAndDimsTheOtherEntriesOfItsAnimal() {
+        DinoData.EntityInfo tabby = new DinoData.EntityInfo(EntityTypes.CAT, "minecraft:tabby");
+        DinoData.EntityInfo black = new DinoData.EntityInfo(EntityTypes.CAT, "minecraft:black");
+        AnimalPicker.Pool cats =
+                pool(
+                        dna(EntityTypes.CAT, "minecraft:tabby", 0.6),
+                        dna(EntityTypes.CAT, "minecraft:black", 0.7));
+        DinoData candidate = EditModel.withDonorShare(baseOnly(), tabby, 10, GATES);
+
+        List<AnimalPicker.Choice> choices =
+                AnimalPicker.choices(new AnimalPicker.ForSwap(tabby), candidate, cats);
+
+        assertEquals(AnimalPicker.State.CHOSEN, choice(choices, tabby).state());
+        assertEquals(AnimalPicker.State.IN_MIX, choice(choices, black).state());
+    }
+
+    @Test
+    void aLongTitleIsCutBeforeTheCloseMark() {
+        ToIntFunction<String> sixPixels = text -> 6 * text.length();
+        Component title = Component.literal("Swap Tyrannosaurus");
+
+        Component fitted = AnimalPicker.fitTitle(title, sixPixels);
+
+        assertTrue(
+                sixPixels.applyAsInt(fitted.getString()) <= AnimalPicker.TITLE_ROOM,
+                "the title reaches the close mark: " + fitted.getString());
+        assertTrue(fitted.getString().endsWith("\u2026"));
+        Component pick = Component.literal("Pick a donor");
+        assertEquals(pick, AnimalPicker.fitTitle(pick, sixPixels));
+    }
+
+    @Test
+    void theListShowsWholeRowsOnly() {
+        int rowRoom = AnimalPicker.LIST_HEIGHT - AnimalPicker.ROOM;
+        int rows = rowRoom / AnimalPicker.PITCH;
+
+        assertTrue(rows >= 6, "fewer than six rows show: " + rows);
+        assertTrue(
+                rowRoom - rows * AnimalPicker.PITCH < AnimalPicker.ROW_HEIGHT - 1,
+                "part of a row shows at the bottom of the list");
     }
 
     // Helpers.
 
-    private static AnimalPicker.Pool pool() {
+    private static AnimalPicker.Pool pool(DNAData... extra) {
         DriveData drive =
                 DriveData.EMPTY
                         .withSample(dna(EntityTypes.HORSE, 0.6))
@@ -174,8 +239,11 @@ class AnimalPickerTest {
                         .withSample(dna(EntityTypes.TURTLE, 1.0))
                         .withSample(dna(EntityTypes.WOLF, 1.0))
                         .withSample(dna(EntityTypes.PIG, 0.5))
-                        .withSample(dna(EntityTypes.CAT, 0.3))
+                        .withSample(dna(EntityTypes.BAT, 0.3))
                         .withId(DRIVE_ID);
+        for (DNAData sample : extra) {
+            drive = drive.withSample(sample);
+        }
         return new AnimalPicker.Pool(
                 drive,
                 GeneTable.current(),
@@ -189,7 +257,7 @@ class AnimalPickerTest {
         for (AnimalPicker.Choice choice : choices) {
             animals.add(choice.animal().type());
         }
-        return animals;
+        return List.copyOf(animals);
     }
 
     private static AnimalPicker.Choice find(
@@ -211,6 +279,22 @@ class AnimalPickerTest {
 
     private static DinoData.EntityInfo info(EntityType<?> type) {
         return new DinoData.EntityInfo(type, null);
+    }
+
+    private static DNAData dna(EntityType<?> type, String variant, double fraction) {
+        DNAData sample = dna(type, fraction);
+        sample.setVariant(variant);
+        return sample;
+    }
+
+    private static AnimalPicker.Choice choice(
+            List<AnimalPicker.Choice> choices, DinoData.EntityInfo animal) {
+        for (AnimalPicker.Choice choice : choices) {
+            if (choice.animal().equals(animal)) {
+                return choice;
+            }
+        }
+        throw new AssertionError("no row of " + animal);
     }
 
     private static DNAData dna(EntityType<?> type, double fraction) {

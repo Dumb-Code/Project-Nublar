@@ -268,8 +268,9 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
      * The Basic view's rows (F1.5 Task 16), the successors of the legacy DNA sliders and animal list:
      * the base row with its share slider and the glowing "+ Add donor" row; a click on it opens the
      * picker; a click on an animal fills the row and closes the picker in the same frame, and the
-     * server stores the new donor; the donor's slider let go at 0 % takes it out of the mix again;
-     * Esc closes an open picker and leaves the screen open.
+     * server stores the new donor only when the mouse is let go; the donor's slider let go at 0 %
+     * takes it out of the mix again; a picker that the mouse opened takes Down and Enter; Esc
+     * closes an open picker and leaves the screen open.
      */
     private static void checkDonorRows(Fixture fixture) {
         ClientGameTestContext context = fixture.context;
@@ -286,17 +287,27 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
         // The picker lists Chicken, Cow, ... from y 42 in rows of 13 px; its texts are row-local.
         GuiPoint cow = atPanel(fixture, 284, 61);
         fixture.pointAtGui(cow.x(), cow.y());
-        context.getInput().pressMouse(0);
+        context.getInput().holdMouse(0);
         context.runOnClient(client -> require(!showsText(client, "Pick a donor")
                         && showsText(client, "90%") && showsText(client, "10%"),
                 "A pick does not fill the row and close the picker in the same frame"));
         fixture.sync();
+        context.waitTicks(SETTLE_TICKS);
+        context.runOnClient(client -> require(donorShare(client, EntityTypes.COW) < 0,
+                "A pick was sent before the mouse was let go"));
+        context.getInput().releaseMouse(0);
+        fixture.sync();
         context.waitFor(client -> donorShare(client, EntityTypes.COW) == 10
                 && showsText(client, "Cow added as a donor"));
         capture(fixture, "f15_t16_donor_added", AWAY, List.of(SHARE_HANDLE));
-        click(fixture, atPanel(fixture, 12, 73));
-        context.waitFor(client -> donorShare(client, EntityTypes.COW) < 0
-                && showsText(client, "Add donor (7)"));
+        removeSecondRowDonor(fixture, EntityTypes.COW);
+        // Opened by the mouse, the picker still takes Down and Enter: Chicken is its first row.
+        click(fixture, atPanel(fixture, 54, 66));
+        context.getInput().pressKey(GLFW.GLFW_KEY_DOWN);
+        context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+        fixture.sync();
+        context.waitFor(client -> donorShare(client, EntityTypes.CHICKEN) == 10);
+        removeSecondRowDonor(fixture, EntityTypes.CHICKEN);
         click(fixture, atPanel(fixture, 54, 66));
         context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
         context.runOnClient(client -> require(!showsText(client, "Pick a donor"),
@@ -361,6 +372,13 @@ public final class WidgetSpritesClientGameTest implements FabricClientGameTest {
             genome.addEntity(new DinoData.EntityInfo(brachiosaurus, null), 100);
             machine.setDinoData(genome);
         });
+    }
+
+    /** Lets go of the second row's slider at 0 %, so its donor leaves the mix on the server. */
+    private static void removeSecondRowDonor(Fixture fixture, EntityType<?> donor) {
+        click(fixture, atPanel(fixture, 12, 73));
+        fixture.context.waitFor(client -> donorShare(client, donor) < 0
+                && showsText(client, "Add donor (7)"));
     }
 
     /** Returns the share of a donor in the Sequencer's genome as the client has it; -1 for none. */

@@ -117,6 +117,26 @@ final class EditCandidate {
         }
     }
 
+    /**
+     * Ends the hold of a control and never sends: the candidate goes back to the genome the server
+     * will hold, as for a refused release. For a candidate that is only looked at, such as a base
+     * below the clone threshold in the preview (decision 23). The discard of another control does
+     * nothing.
+     *
+     * @param control the control whose candidate is dropped
+     */
+    void discard(Object control) {
+        if (control != this.heldControl) {
+            return;
+        }
+        this.heldControl = null;
+        DinoData expected = this.awaited != null ? this.awaited : this.unchanged;
+        if (!this.candidate.equals(expected)) {
+            this.candidate = expected;
+            rebuild();
+        }
+    }
+
     /** Builds the model again, after the drive in the slot or the gene table changed. */
     void rebuild() {
         this.model = this.modelOf.apply(this.candidate);

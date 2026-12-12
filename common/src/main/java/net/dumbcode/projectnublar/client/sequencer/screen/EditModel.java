@@ -215,7 +215,11 @@ final class EditModel {
      * as the base share and only the donors in the donor map. The legacy page kept the base species
      * in the donor map; its entry becomes the base share. Each donor share becomes a whole percent
      * of 0 to {@link EditGates#donorMaxShare()}, a donor of no share or no animal leaves, and the
-     * base share is what the donors leave of 100. A genome of the new form comes back equal.
+     * base share is what the donors leave of 100. The legacy page had eight donor sliders; the new
+     * form keeps at most as many donors as the most donor slots ({@link
+     * EditGates#donorSlotThresholds()}), the largest shares, and their share goes to the base, so
+     * every donor shows in a row and the server's check can pass. A genome of the new form comes
+     * back equal.
      *
      * @param genome the genome; not changed
      * @param gates the editing values
@@ -243,9 +247,16 @@ final class EditModel {
                 left -= share;
             }
         }
+        // The largest shares first; the sort is stable, so equal shares keep the order by id.
+        kept.sort(Map.Entry.<DinoData.EntityInfo, Integer>comparingByValue().reversed());
+        int most = gates.donorSlotThresholds().size();
         mix.clear();
         for (Map.Entry<DinoData.EntityInfo, Integer> donor : kept) {
-            candidate.addEntity(donor.getKey(), donor.getValue());
+            if (mix.size() < most) {
+                candidate.addEntity(donor.getKey(), donor.getValue());
+            } else {
+                left += donor.getValue();
+            }
         }
         candidate.setBasePercentage(left);
         return candidate;
@@ -382,7 +393,8 @@ final class EditModel {
 
     /**
      * Returns the candidate with a picked donor: in the place of {@code replaced} with its share,
-     * or as a new donor at {@link #NEW_DONOR_SHARE} from the base ({@link #withDonorShare}).
+     * or as a new donor at {@link #NEW_DONOR_SHARE} from the base ({@link #withDonorShare}) when
+     * there is no {@code replaced} donor in the candidate.
      *
      * @param candidate the candidate of the new form; not changed
      * @param replaced the donor that the pick swaps out, or null for a new donor
@@ -397,12 +409,12 @@ final class EditModel {
             DinoData.EntityInfo picked,
             EditGates gates) {
         Objects.requireNonNull(picked, "picked");
-        if (replaced == null) {
+        DinoData next = candidate.copy();
+        Double share = replaced == null ? null : next.getEntityPercentages().remove(replaced);
+        if (share == null) {
             return withDonorShare(candidate, picked, NEW_DONOR_SHARE, gates);
         }
-        DinoData next = candidate.copy();
-        Double share = next.getEntityPercentages().remove(replaced);
-        next.addEntity(picked, share == null ? 0 : share);
+        next.addEntity(picked, share);
         return next;
     }
 

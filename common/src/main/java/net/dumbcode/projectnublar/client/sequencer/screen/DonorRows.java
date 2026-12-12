@@ -6,6 +6,7 @@ import java.util.Objects;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.gui.TextFit;
 import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.MixBar;
@@ -78,6 +79,8 @@ final class DonorRows {
     private static final int MIX_BAR_Y = 153;
     private static final int MIX_BAR_WIDTH = 87;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
+    private static final int TEXT_GAP = 4;
+    private static final int TEXT_HEIGHT = 9;
 
     private final Host host;
     private final DonorRowWidget[] rows = new DonorRowWidget[SLOTS];
@@ -86,6 +89,8 @@ final class DonorRows {
     private final Component mixLabel = Component.translatable(MIX_KEY);
     private List<Line> lines = List.of();
     private Component mixTotal = Component.literal(FULL_PERCENT + "%");
+    private Component shownMixLabel = this.mixLabel;
+    private int mixLabelRoom;
     private @Nullable Font font;
     private int mixTotalWidth;
     private EditGates gates = EditGates.DEFAULTS;
@@ -146,14 +151,18 @@ final class DonorRows {
         if (lines.isEmpty()) {
             lines.add(new NoBaseLine());
         }
+        DinoData candidate = model.candidate();
         for (EditModel.MixRow row : model.mixRows()) {
             if (!row.base()) {
                 int maximum = Math.min(gates.donorMaxShare(), row.share() + baseShare);
-                lines.add(new DonorLine(row, maximum, model.slidersMove()));
+                DinoData.EntityInfo key = EditModel.donorKey(candidate, row.animal());
+                DinoData.EntityInfo donor =
+                        key != null ? key : new DinoData.EntityInfo(row.animal(), null);
+                lines.add(new DonorLine(row, donor, maximum, model.slidersMove()));
             }
         }
         if (model.hasOpenRow()) {
-            lines.add(new AddLine(donorChoices));
+            lines.add(new AddLine(donorChoices, baseShare >= EditModel.NEW_DONOR_SHARE));
         }
         model.lockedRowOpensAt().ifPresent(percent -> lines.add(new LockedLine(percent)));
         return List.copyOf(lines.subList(0, Math.min(SLOTS, lines.size())));
@@ -167,7 +176,7 @@ final class DonorRows {
         List<AbstractWidget> widgets = new ArrayList<>(2 * SLOTS);
         widgets.addAll(List.of(this.sliders));
         widgets.addAll(List.of(this.rows));
-        return widgets;
+        return List.copyOf(widgets);
     }
 
     /**
@@ -184,7 +193,7 @@ final class DonorRows {
         this.top = top;
         this.dimText = contrast.dimText();
         this.font = font;
-        this.mixTotalWidth = font.width(this.mixTotal);
+        fitMixTexts(font);
         for (int slot = 0; slot < SLOTS; slot++) {
             int rowY = top + FIRST_ROW_Y + slot * ROW_PITCH;
             this.rows[slot].place(left, rowY, font, contrast);
@@ -214,13 +223,25 @@ final class DonorRows {
         this.mixBar.set(parts);
         this.mixTotal = Component.literal(total + "%");
         Font placed = this.font;
-        this.mixTotalWidth = placed == null ? 0 : placed.width(this.mixTotal);
+        if (placed != null) {
+            fitMixTexts(placed);
+        }
         for (int slot = 0; slot < SLOTS; slot++) {
             Line line = lineAt(slot);
             this.rows[slot].show(line);
             showSlider(this.sliders[slot], line);
         }
         applyShown();
+    }
+
+    /** Measures the mix total and cuts "DNA mix" to the room left of it (D353). */
+    private void fitMixTexts(Font font) {
+        this.mixTotalWidth = font.width(this.mixTotal);
+        int room = MIX_RIGHT - this.mixTotalWidth - TEXT_GAP - MIX_LABEL_X;
+        String full = this.mixLabel.getString();
+        String fitted = TextFit.fit(full, room, font::width);
+        this.shownMixLabel = fitted.equals(full) ? this.mixLabel : Component.literal(fitted);
+        this.mixLabelRoom = room;
     }
 
     private static void showSlider(ShareSlider slider, @Nullable Line line) {
@@ -265,7 +286,7 @@ final class DonorRows {
     DonorRowWidget nextInputRow() {
         for (int slot = 0; slot < SLOTS; slot++) {
             Line line = lineAt(slot);
-            if (line instanceof AddLine || line instanceof NoBaseLine) {
+            if (line instanceof AddLine add && add.canAdd() || line instanceof NoBaseLine) {
                 return this.rows[slot];
             }
         }
@@ -280,7 +301,14 @@ final class DonorRows {
                 return row.cutText();
             }
         }
-        return null;
+        int labelX = this.left + MIX_LABEL_X;
+        int labelY = this.top + MIX_LABEL_Y;
+        boolean onLabel =
+                mouseX >= labelX
+                        && mouseX < labelX + this.mixLabelRoom
+                        && mouseY >= labelY
+                        && mouseY < labelY + TEXT_HEIGHT;
+        return this.shown && onLabel && this.shownMixLabel != this.mixLabel ? this.mixLabel : null;
     }
 
     /**
@@ -309,7 +337,7 @@ final class DonorRows {
         }
         graphics.text(
                 font,
-                this.mixLabel,
+                this.shownMixLabel,
                 this.left + MIX_LABEL_X,
                 this.top + MIX_LABEL_Y,
                 this.dimText,
@@ -338,12 +366,9 @@ final class DonorRows {
             }
             this.host.change(slider, EditModel.withBaseShare(start, value, this.gates));
         } else if (line instanceof DonorLine donor && donor.moves()) {
-            DinoData candidate = model.candidate();
-            DinoData.EntityInfo key = EditModel.donorKey(candidate, donor.row().animal());
-            if (key != null) {
-                this.host.change(
-                        slider, EditModel.withDonorShare(candidate, key, value, this.gates));
-            }
+            this.host.change(
+                    slider,
+                    EditModel.withDonorShare(model.candidate(), donor.donor(), value, this.gates));
         } else if (line instanceof BaseLine base) {
             slider.setValue(base.row().share());
         } else if (line instanceof DonorLine donor) {
@@ -431,13 +456,16 @@ final class DonorRows {
      * A donor's row.
      *
      * @param row the donor's share and colours
+     * @param donor the donor's key in the genome, with its variant
      * @param maximum the highest share of its slider: the donor maximum, or what the base can give
      * @param moves true when its slider moves
      */
-    record DonorLine(EditModel.MixRow row, int maximum, boolean moves) implements Line {
-        /** Checks the row. */
+    record DonorLine(EditModel.MixRow row, DinoData.EntityInfo donor, int maximum, boolean moves)
+            implements Line {
+        /** Checks the row and the key. */
         DonorLine {
             Objects.requireNonNull(row, "row");
+            Objects.requireNonNull(donor, "donor");
         }
 
         @Override
@@ -452,11 +480,13 @@ final class DonorRows {
     }
 
     /**
-     * The "+ Add donor" row, while the mix has room for one more donor.
+     * The "+ Add donor" row, while the mix has room for one more donor. It is closed (dim, with a
+     * lock) while the base cannot give a new donor its first {@value EditModel#NEW_DONOR_SHARE} %.
      *
      * @param choices the number of animals that the picker lists
+     * @param canAdd true when the base can give a new donor its first share
      */
-    record AddLine(int choices) implements Line {
+    record AddLine(int choices, boolean canAdd) implements Line {
         @Override
         public Component label() {
             return Component.translatable(ADD_KEY, this.choices);

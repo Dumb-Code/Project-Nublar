@@ -107,6 +107,22 @@ class EditCandidateTest {
     }
 
     @Test
+    void aDiscardedCandidateGoesBackAndIsNeverSentEvenWhenTheCheckWouldPassIt() {
+        EditCandidate candidate = following(baseOnly());
+        candidate.change(this.turtleSlider, withShare(baseOnly(), EntityTypes.TURTLE, 10));
+        assertTrue(candidate.model().isSendable(baseOnly()), "the check refuses the candidate");
+
+        candidate.discard(this.wolfSlider);
+        assertTrue(candidate.isHeld(), "another control's discard let go of the held one");
+        candidate.discard(this.turtleSlider);
+        candidate.release(this.turtleSlider);
+
+        assertTrue(this.sent.isEmpty(), "a discarded candidate was sent");
+        assertFalse(candidate.isHeld());
+        assertEquals(EditModel.toNewForm(baseOnly(), GATES), candidate.model().candidate());
+    }
+
+    @Test
     void theCandidateDoesNotFollowTheServerWhileAControlIsHeld() {
         EditCandidate candidate = following(baseOnly());
         DinoData turtle = withShare(baseOnly(), EntityTypes.TURTLE, 10);

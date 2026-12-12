@@ -58,6 +58,9 @@ final class DonorRowWidget extends AbstractButton {
     private static final int ICON_ROOM = 8;
     private static final int GAP = 4;
 
+    /** The most room of the dim "Base" mark, so the base dinosaur's name keeps room too. */
+    private static final int BASE_MARK_ROOM = 30;
+
     private final Consumer<AnimalPicker.Target> openPicker;
     private final Component baseMark = Component.translatable(DonorRows.BASE_KEY);
     private final Component pickOne = Component.translatable(DonorRows.PICK_ONE_KEY);
@@ -69,8 +72,12 @@ final class DonorRowWidget extends AbstractButton {
     private int dimText = ContrastLevel.STANDARD.dimText();
     private Component shownLabel = Component.empty();
     private Component shownDetail = Component.empty();
+    private Component shownBaseMark = this.baseMark;
+    private Component shownPickOne = this.pickOne;
     private int labelWidth;
     private int detailWidth;
+    private int baseMarkWidth;
+    private int pickOneWidth;
     private @Nullable Component cutText;
 
     /**
@@ -97,7 +104,18 @@ final class DonorRowWidget extends AbstractButton {
         this.rowY = rowY;
         this.font = font;
         this.dimText = contrast.dimText();
+        this.shownBaseMark = fitted(this.baseMark, BASE_MARK_ROOM);
+        this.baseMarkWidth = font.width(this.shownBaseMark);
+        this.shownPickOne = fitted(this.pickOne, BUTTON_WIDTH - 2 * GAP);
+        this.pickOneWidth = font.width(this.shownPickOne);
         show(this.line);
+    }
+
+    /** Returns the text itself when it fits the room, else its start with "…" (D353). */
+    private Component fitted(Component text, int room) {
+        String full = text.getString();
+        String fitted = TextFit.fit(full, room, this.font::width);
+        return fitted.equals(full) ? text : Component.literal(fitted);
     }
 
     /**
@@ -119,13 +137,20 @@ final class DonorRowWidget extends AbstractButton {
             case DonorRows.LockedLine _ -> box(BUTTON_WIDTH, LOCKED_HEIGHT, GAP);
         }
         Component label = shown.label();
-        String fitted = TextFit.fit(label.getString(), labelRoom(shown), this.font::width);
-        this.shownLabel = fitted.equals(label.getString()) ? label : Component.literal(fitted);
-        this.cutText = this.shownLabel == label ? null : label;
-        this.shownDetail = shown.detail();
+        Component detail = shown.detail();
+        this.shownLabel = fitted(label, labelRoom(shown));
+        this.shownDetail = fitted(detail, BUTTON_WIDTH - 2 * GAP);
         this.labelWidth = this.font.width(this.shownLabel);
         this.detailWidth = this.font.width(this.shownDetail);
-        setMessage(CommonComponents.joinForNarration(label, shown.detail()));
+        Component whole = CommonComponents.joinForNarration(label, detail);
+        boolean cut =
+                this.shownLabel != label
+                        || this.shownDetail != detail
+                        || shown instanceof DonorRows.BaseLine
+                                && this.shownBaseMark != this.baseMark
+                        || shown instanceof DonorRows.AddLine && this.shownPickOne != this.pickOne;
+        this.cutText = cut ? whole : null;
+        setMessage(whole);
     }
 
     private void box(int width, int height, int above) {
@@ -137,7 +162,7 @@ final class DonorRowWidget extends AbstractButton {
         int detailRoom = this.font.width("100%") + GAP;
         return switch (shown) {
             case DonorRows.BaseLine _ ->
-                    RIGHT_EDGE - detailRoom - NAME_X - this.font.width(this.baseMark) - GAP;
+                    RIGHT_EDGE - detailRoom - NAME_X - this.baseMarkWidth - GAP;
             case DonorRows.DonorLine _ -> RIGHT_EDGE - detailRoom - NAME_X;
             case DonorRows.AddLine _ -> BUTTON_WIDTH - 2 * GAP - ICON_ROOM;
             case DonorRows.NoBaseLine _ -> BUTTON_WIDTH - 2 * GAP - ICON_ROOM;
@@ -154,13 +179,13 @@ final class DonorRowWidget extends AbstractButton {
         this.picking = target;
     }
 
-    /** Returns the whole text of the row's label when the row shows a cut one, else null. */
+    /** Returns the whole texts of the row when it shows a cut one, else null. */
     @Nullable
     Component cutText() {
         return this.cutText;
     }
 
-    /** Opens the animal picker for the row; the locked row takes no input. */
+    /** Opens the animal picker for the row. The locked row and a closed add row take no input. */
     @Override
     public void onPress(InputWithModifiers input) {
         DonorRows.Line shown = this.line;
@@ -169,9 +194,9 @@ final class DonorRowWidget extends AbstractButton {
                     case null -> null;
                     case DonorRows.BaseLine base -> new AnimalPicker.ForBase(base.row().animal());
                     case DonorRows.NoBaseLine _ -> new AnimalPicker.ForBase(null);
-                    case DonorRows.DonorLine donor ->
-                            new AnimalPicker.ForSwap(donor.row().animal());
-                    case DonorRows.AddLine _ -> new AnimalPicker.ForNewDonor();
+                    case DonorRows.DonorLine donor -> new AnimalPicker.ForSwap(donor.donor());
+                    case DonorRows.AddLine add ->
+                            add.canAdd() ? new AnimalPicker.ForNewDonor() : null;
                     case DonorRows.LockedLine _ -> null;
                 };
         if (target != null) {
@@ -216,7 +241,7 @@ final class DonorRowWidget extends AbstractButton {
         graphics.text(this.font, this.shownLabel, nameX, this.rowY, TEXT_COLOUR, true);
         if (base) {
             int markX = nameX + this.labelWidth + GAP;
-            graphics.text(this.font, this.baseMark, markX, this.rowY, this.dimText, true);
+            graphics.text(this.font, this.shownBaseMark, markX, this.rowY, this.dimText, true);
         }
         int detailX = this.left + RIGHT_EDGE - this.detailWidth;
         graphics.text(this.font, this.shownDetail, detailX, this.rowY, TEXT_COLOUR, true);
@@ -224,30 +249,35 @@ final class DonorRowWidget extends AbstractButton {
 
     /**
      * Draws the add row in the mock-up's three layers: the dark plate, the state colour at 20 % and
-     * the edge in the state colour; amber, or cyan while its picker is open.
+     * the edge in the state colour; amber, or cyan while its picker is open. A closed add row is
+     * dim and has the lock in the place of the plus, so the colour is not the only cue (D354).
      */
     private void extractButton(GuiGraphicsExtractor graphics) {
+        boolean closed = this.line instanceof DonorRows.AddLine add && !add.canAdd();
         boolean open =
                 this.line instanceof DonorRows.AddLine
                         ? this.picking instanceof AnimalPicker.ForNewDonor
                         : this.picking instanceof AnimalPicker.ForBase;
-        int state = open ? SequencerWidgetLooks.HIGHLIGHT : SequencerWidgetLooks.NEXT_COLOUR;
+        int state =
+                closed
+                        ? this.dimText
+                        : open ? SequencerWidgetLooks.HIGHLIGHT : SequencerWidgetLooks.NEXT_COLOUR;
         blit(graphics, ROW_ADD, SequencerWidgetLooks.CHIP_PLATE);
         blit(graphics, ROW_ADD, ARGB.multiplyAlpha(state, ADD_FILL_ALPHA));
         blit(graphics, ROW_ADD_EDGE, state);
-        if (isHoveredOrFocused()) {
+        if (!closed && isHoveredOrFocused()) {
             blit(graphics, ROW_ADD, ADD_LIGHT);
         }
         int middle = this.left + BUTTON_MIDDLE;
         if (open && this.line instanceof DonorRows.AddLine) {
-            int x = middle - this.font.width(this.pickOne) / 2;
-            graphics.text(this.font, this.pickOne, x, this.rowY + 2, state, true);
+            int x = middle - this.pickOneWidth / 2;
+            graphics.text(this.font, this.shownPickOne, x, this.rowY + 2, state, true);
             return;
         }
         int x = Math.round(middle - (this.labelWidth + ICON_ROOM) / 2F);
         graphics.blitSprite(
                 RenderPipelines.GUI_TEXTURED,
-                ICON_PLUS,
+                closed ? SequencerSprites.ICON_LOCK : ICON_PLUS,
                 x,
                 this.rowY + 3,
                 ICON_SIZE,

@@ -21,6 +21,7 @@ import net.dumbcode.projectnublar.gui.motion.ContrastLevel;
 import net.dumbcode.projectnublar.gui.motion.MotionSettings;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
 import net.dumbcode.projectnublar.gui.widget.RaisedPanel;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -65,15 +66,29 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     /** The key of the screen reader's name of the list. */
     static final String LIST_KEY = key("picker.list");
 
-    private static final int PITCH = 13;
-    private static final int ROOM = 1;
+    /** The distance from one row of the list to the next. */
+    static final int PITCH = 13;
+
+    /** The room above the first row and below the last one. */
+    static final int ROOM = 1;
+
+    /**
+     * The height of the list: six whole rows and their room, so no part of a seventh row shows at
+     * rest.
+     */
+    static final int LIST_HEIGHT = 79;
+
+    /** The height of a row's fill. */
+    static final int ROW_HEIGHT = 12;
+
+    /** The room of the bold title, from its left edge to the close mark. */
+    static final int TITLE_ROOM = 90;
+
     private static final int LIST_X = 1;
     private static final int LIST_Y = 17;
     private static final int LIST_WIDTH = 107;
-    private static final int LIST_HEIGHT = 82;
     private static final int ROW_X = 1;
     private static final int ROW_WIDTH = 100;
-    private static final int ROW_HEIGHT = 12;
     private static final int LINE_X = 4;
     private static final int LINE_Y = 15;
     private static final int LINE_WIDTH = 101;
@@ -82,6 +97,10 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     private static final int TEXT_Y = 2;
     private static final int DETAIL_RIGHT = 97;
     private static final int TEXT_GAP = 3;
+    private static final int DETAIL_ROOM = 60;
+    private static final int TITLE_LEFT = 5;
+    private static final int TITLE_TOP = 4;
+    private static final int TEXT_HEIGHT = 9;
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
     private static final float IN_MIX_ALPHA = 0.55F;
     private static final int HUNDREDTHS_PER_PERCENT = 100;
@@ -89,6 +108,9 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     private final RaisedPanel panel =
             new RaisedPanel(SequencerWidgetLooks.raisedPanel(MotionSettings.contrast()));
     private final Consumer<Choice> onPick;
+    private final Runnable onLetGo;
+    private Component fullTitle = Component.empty();
+    private boolean titleCut;
     private @Nullable Target target;
     private int keyRow = -1;
     private int lineColour = ContrastLevel.STANDARD.line();
@@ -97,15 +119,17 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     /**
      * Makes a closed picker.
      *
-     * @param onPick takes the animal that the player picked
-     * @throws NullPointerException if {@code onPick} is null
+     * @param onPick takes the animal that the player picked, on the press of the mouse or the key
+     * @param onLetGo ends a pick by a key at once; the page ends a pick by the mouse on its release
+     * @throws NullPointerException if an argument is null
      */
-    AnimalPicker(Consumer<Choice> onPick) {
+    AnimalPicker(Consumer<Choice> onPick, Runnable onLetGo) {
         super(
                 new Layout(LIST_WIDTH, LIST_HEIGHT, ROW_X, ROW_WIDTH),
                 new ListScroll(LIST_HEIGHT, PITCH, ROOM),
                 Component.translatable(LIST_KEY));
         this.onPick = Objects.requireNonNull(onPick, "onPick");
+        this.onLetGo = Objects.requireNonNull(onLetGo, "onLetGo");
         this.visible = false;
     }
 
@@ -148,28 +172,26 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
             int hundredths = pool.drive().speciesHundredths(type);
             boolean clonable =
                     EditRules.canClone(hundredths / (double) HUNDREDTHS_PER_PERCENT, pool.gates());
-            State state =
-                    type == candidate.getBaseDino()
-                            ? State.CHOSEN
-                            : clonable ? State.PICKABLE : State.NEEDS_DNA;
+            State state = type == candidate.getBaseDino() ? State.CHOSEN : State.PICKABLE;
             Component detail =
-                    state == State.NEEDS_DNA
-                            ? Component.translatable(NEEDS_DNA_KEY, pool.gates().cloneThreshold())
-                            : percentText(hundredths);
+                    clonable
+                            ? percentText(hundredths)
+                            : Component.translatable(NEEDS_DNA_KEY, pool.gates().cloneThreshold());
             choices.add(
                     new Choice(
                             new DinoData.EntityInfo(type, null),
                             type.getDescription(),
                             detail,
                             EditModel.BASE_COLOURS,
-                            state));
+                            state,
+                            !clonable));
         }
         return choices;
     }
 
     /** The sequenced animals with gene data: one row per drive entry, with its variant. */
     private static List<Choice> donors(Target target, DinoData candidate, Pool pool) {
-        EntityType<?> replaced = target instanceof ForSwap swap ? swap.replaced() : null;
+        DinoData.EntityInfo replaced = target instanceof ForSwap swap ? swap.replaced() : null;
         List<Choice> choices = new ArrayList<>();
         for (String id : pool.drive().ids()) {
             DriveData.Entry entry = pool.drive().entry(id);
@@ -180,8 +202,10 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                 continue;
             }
             EntityType<?> type = entry.entityType();
+            DinoData.EntityInfo animal = new DinoData.EntityInfo(type, entry.variant());
+            // Another entry of a donor's animal is in the mix too: one animal joins once.
             State state =
-                    type == replaced
+                    animal.equals(replaced)
                             ? State.CHOSEN
                             : EditModel.donorKey(candidate, type) != null
                                     ? State.IN_MIX
@@ -192,11 +216,12 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                             : percentText(entry.percentHundredths());
             choices.add(
                     new Choice(
-                            new DinoData.EntityInfo(type, entry.variant()),
+                            animal,
                             SpeciesRow.nameOf(entry),
                             detail,
                             pool.colours().apply(type),
-                            state));
+                            state,
+                            false));
         }
         return choices;
     }
@@ -221,11 +246,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
             case ForBase _ -> EditModel.withBase(candidate, choice.animal().type());
             case ForNewDonor _ -> EditModel.withDonor(candidate, null, choice.animal(), gates);
             case ForSwap swap ->
-                    EditModel.withDonor(
-                            candidate,
-                            EditModel.donorKey(candidate, swap.replaced()),
-                            choice.animal(),
-                            gates);
+                    EditModel.withDonor(candidate, swap.replaced(), choice.animal(), gates);
         };
     }
 
@@ -249,17 +270,19 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
      * @param opened what a pick fills
      * @param choices the animals to list, from {@link #choices}
      * @param nowSeconds the frame time in seconds
-     * @param textWidth the width of a text in the screen's font
+     * @param font the screen's font
      */
-    void open(
-            Target opened,
-            List<Choice> choices,
-            double nowSeconds,
-            ToIntFunction<String> textWidth) {
+    void open(Target opened, List<Choice> choices, double nowSeconds, Font font) {
         boolean another = !opened.equals(this.target);
         this.target = opened;
-        this.panel.open(opened.title(), SequencerWidgetLooks.HIGHLIGHT, nowSeconds);
-        show(choices, textWidth);
+        this.fullTitle = opened.title();
+        Component shown =
+                fitTitle(
+                        this.fullTitle,
+                        text -> font.width(Component.literal(text).withStyle(ChatFormatting.BOLD)));
+        this.titleCut = shown != this.fullTitle;
+        this.panel.open(shown, SequencerWidgetLooks.HIGHLIGHT, nowSeconds);
+        show(choices, font::width);
         if (another) {
             scroll().reset();
             this.keyRow = -1;
@@ -292,6 +315,39 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
         }
     }
 
+    /**
+     * Returns a title cut to {@link #TITLE_ROOM} with "…" (D353), or the title itself when it fits,
+     * so it never reaches the close mark.
+     *
+     * @param title the whole title
+     * @param boldWidth the width of a text in the bold title font
+     */
+    static Component fitTitle(Component title, ToIntFunction<String> boldWidth) {
+        String full = title.getString();
+        String fitted = TextFit.fit(full, TITLE_ROOM, boldWidth);
+        return fitted.equals(full) ? title : Component.literal(fitted);
+    }
+
+    /**
+     * Returns the whole title while the pointer is on a cut one, else null.
+     *
+     * @param mouseX the mouse x in GUI pixels
+     * @param mouseY the mouse y in GUI pixels
+     * @param nowSeconds the frame time in seconds
+     */
+    @Nullable
+    Component titleTooltip(int mouseX, int mouseY, double nowSeconds) {
+        if (!isOpen() || !this.titleCut) {
+            return null;
+        }
+        ScreenRectangle box = this.panel.box();
+        int x = box.left() + this.panel.slideOffset(nowSeconds) + TITLE_LEFT;
+        int y = box.top() + TITLE_TOP;
+        boolean on =
+                mouseX >= x && mouseX < x + TITLE_ROOM && mouseY >= y && mouseY < y + TEXT_HEIGHT;
+        return on ? this.fullTitle : null;
+    }
+
     /** Closes the picker at once. Does nothing when it is closed. */
     void close() {
         this.panel.close();
@@ -313,7 +369,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
 
     /** Returns the title of the open picker, for the screen reader. */
     Component title() {
-        return this.panel.title();
+        return this.fullTitle;
     }
 
     /** Returns the panel's box where it rests, for the glow. */
@@ -418,7 +474,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
                 font, row.shownName(), NAME_X, TEXT_Y, inMix ? this.dimText : TEXT_COLOUR, true);
         graphics.text(
                 font,
-                choice.detail(),
+                row.shownDetail(),
                 DETAIL_RIGHT - row.detailWidth(),
                 TEXT_Y,
                 this.dimText,
@@ -429,14 +485,23 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
         return this.keyRow >= 0 && this.keyRow < rows().size() && rows().get(this.keyRow) == row;
     }
 
-    /** Picks the clicked animal; an animal in the mix takes no pick. */
+    /**
+     * Picks the clicked animal on the press of the mouse; the page ends the pick when the mouse is
+     * let go. An animal in the mix takes no pick.
+     */
     @Override
     protected void clickRow(Row row) {
+        pickRow(row);
+    }
+
+    /** Picks a row's animal with the click; returns false for an animal in the mix. */
+    private boolean pickRow(Row row) {
         if (row.choice().state() == State.IN_MIX) {
-            return;
+            return false;
         }
         playButtonClickSound(Minecraft.getInstance().getSoundManager());
         this.onPick.accept(row.choice());
+        return true;
     }
 
     /**
@@ -449,7 +514,10 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
             return false;
         }
         if (event.isSelection() && this.keyRow >= 0) {
-            clickRow(rows().get(this.keyRow));
+            // A key is a press and a let-go at once, as a key step of a share slider.
+            if (pickRow(rows().get(this.keyRow))) {
+                this.onLetGo.run();
+            }
             return true;
         }
         if (!(event.isUp() || event.isDown())) {
@@ -467,7 +535,7 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     /** Narrates the title, then the row under the pointer or of the keys with its DNA. */
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
-        output.add(NarratedElementType.TITLE, this.panel.title());
+        output.add(NarratedElementType.TITLE, this.fullTitle);
         Row row = hovered();
         if (row == null && this.keyRow >= 0 && this.keyRow < rows().size()) {
             row = rows().get(this.keyRow);
@@ -510,17 +578,17 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     /**
      * A donor's row: a pick puts the animal in the donor's place, with its share.
      *
-     * @param replaced the donor animal of the row
+     * @param replaced the row's donor, with its variant
      */
-    record ForSwap(EntityType<?> replaced) implements Target {
-        /** Checks the animal. */
+    record ForSwap(DinoData.EntityInfo replaced) implements Target {
+        /** Checks the donor. */
         ForSwap {
             Objects.requireNonNull(replaced, "replaced");
         }
 
         @Override
         public Component title() {
-            return Component.translatable(SWAP_KEY, this.replaced.getDescription());
+            return Component.translatable(SWAP_KEY, this.replaced.type().getDescription());
         }
     }
 
@@ -553,14 +621,10 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
     enum State {
         /** A click picks the animal. */
         PICKABLE,
-        /** The row's own animal: the solid blue chosen row. A click keeps it. */
+        /** The row's own animal or entry: the solid blue chosen row. A click keeps it. */
         CHOSEN,
         /** A donor in the mix already: dim, "In mix", and a click does nothing. */
-        IN_MIX,
-        /**
-         * A dinosaur below the clone threshold: "Needs 50% DNA"; a pick shows it in the preview.
-         */
-        NEEDS_DNA
+        IN_MIX
     }
 
     /**
@@ -571,13 +635,16 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
      * @param detail the text at the right end: its DNA, "In mix" or "Needs 50% DNA"
      * @param colours the animal's three colours for the swatch; the base set for a dinosaur
      * @param state how the row reads and whether a click picks it
+     * @param needsDna true for a dinosaur below the clone threshold, also when it is chosen: a pick
+     *     shows it in the preview, and the page never sends it
      */
     record Choice(
             DinoData.EntityInfo animal,
             Component name,
             Component detail,
             ColourSwatch colours,
-            State state) {
+            State state,
+            boolean needsDna) {
         /** Checks that no component is null. */
         Choice {
             Objects.requireNonNull(animal, "animal");
@@ -588,16 +655,18 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
         }
     }
 
-    /** A row of the list: a choice with its name cut to fit (D353). */
+    /** A row of the list: a choice with its name and its detail cut to fit (D353). */
     static final class Row implements ScrollingRows.Row {
         private final Choice choice;
         private Component shownName;
+        private Component shownDetail;
         private @Nullable Component cutText;
         private int detailWidth;
 
         Row(Choice choice) {
             this.choice = choice;
             this.shownName = choice.name();
+            this.shownDetail = choice.detail();
         }
 
         Choice choice() {
@@ -606,6 +675,10 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
 
         Component shownName() {
             return this.shownName;
+        }
+
+        Component shownDetail() {
+            return this.shownDetail;
         }
 
         int detailWidth() {
@@ -624,12 +697,24 @@ final class AnimalPicker extends ScrollingRows<AnimalPicker.Row> {
 
         @Override
         public void fit(ToIntFunction<String> textWidth) {
-            String full = this.choice.name().getString();
-            this.detailWidth = textWidth.applyAsInt(this.choice.detail().getString());
+            this.shownDetail = fitted(this.choice.detail(), DETAIL_ROOM, textWidth);
+            this.detailWidth = textWidth.applyAsInt(this.shownDetail.getString());
             int room = DETAIL_RIGHT - this.detailWidth - TEXT_GAP - NAME_X;
+            this.shownName = fitted(this.choice.name(), room, textWidth);
+            boolean cut =
+                    this.shownName != this.choice.name()
+                            || this.shownDetail != this.choice.detail();
+            this.cutText =
+                    cut
+                            ? CommonComponents.joinForNarration(
+                                    this.choice.name(), this.choice.detail())
+                            : null;
+        }
+
+        private static Component fitted(Component text, int room, ToIntFunction<String> textWidth) {
+            String full = text.getString();
             String fitted = TextFit.fit(full, room, textWidth);
-            this.shownName = fitted.equals(full) ? this.choice.name() : Component.literal(fitted);
-            this.cutText = this.shownName == this.choice.name() ? null : this.choice.name();
+            return fitted.equals(full) ? text : Component.literal(fitted);
         }
     }
 }

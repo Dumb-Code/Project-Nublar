@@ -77,11 +77,21 @@ final class EditPage implements SequencerPage {
             new EventMessage(SequencerSprites.MESSAGE_FRAME, SequencerWidgetLooks.MESSAGE);
     private final EditCandidate candidate;
     private final DonorRows donorRows = new DonorRows(new Controls());
-    private final AnimalPicker picker = new AnimalPicker(this::pick);
+    private final AnimalPicker picker = new AnimalPicker(this::pick, this::letGo);
     private final NextInputGlow glow = new NextInputGlow();
     private final EditPreview preview = new EditPreview(this::isPanelOpen);
     private @Nullable EditModel shownModel;
     private boolean shown;
+
+    /** True while a pick by the mouse waits for the mouse to be let go, when it is sent. */
+    private boolean pickPending;
+
+    /** The name of the donor that the pending pick adds, for the event message; else null. */
+    private @Nullable Component pendingDonor;
+
+    /** True while the picker holds a dinosaur below the clone threshold, only looked at. */
+    private boolean lookHeld;
+
     private ContrastLevel contrast = MotionSettings.contrast();
     private int left;
     private int top;
@@ -160,7 +170,8 @@ final class EditPage implements SequencerPage {
         this.preview.setShown(false);
         this.picker.close();
         this.donorRows.setShown(false);
-        this.candidate.release(this.picker);
+        letGo();
+        discardLook();
     }
 
     /** Returns true while the animal picker is open: the preview then has half its room. */
@@ -296,15 +307,16 @@ final class EditPage implements SequencerPage {
                 target,
                 AnimalPicker.choices(target, model.candidate(), pool()),
                 this.nowSeconds,
-                this.screen.getFont()::width);
+                this.screen.getFont());
         this.screen.setFocused(this.picker);
     }
 
     /**
-     * Takes the picked animal: the picker closes and the row fills in the same frame. The pick is
-     * sent when the server's check passes it, else it goes back. A dinosaur below the clone
-     * threshold is only looked at (decision 23): it stays in the candidate, held by the picker and
-     * never sent, until the next pick or until the page hides.
+     * Takes the picked animal on the press: the picker closes and the row fills in the same frame,
+     * and the picker holds the candidate until the let-go ({@link #letGo}), which sends it
+     * (decision 7). A dinosaur below the clone threshold is only looked at (decision 23): the
+     * picker holds it and it is never sent; the next pick, a control of the page or the page's
+     * hiding drops it.
      */
     private void pick(AnimalPicker.Choice choice) {
         AnimalPicker.Target target = this.picker.target();
@@ -312,22 +324,51 @@ final class EditPage implements SequencerPage {
         if (target == null) {
             return;
         }
+        discardLook();
         DinoData current = this.candidate.model().candidate();
         DinoData next = AnimalPicker.pick(target, current, choice, gates());
         if (next.equals(current)) {
             return;
         }
-        this.candidate.change(this.picker, next);
-        if (choice.state() == AnimalPicker.State.NEEDS_DNA) {
+        changeCandidate(this.picker, next);
+        if (choice.needsDna()) {
+            this.lookHeld = true;
             return;
         }
-        boolean accepted = this.candidate.model().verdict() == EditVerdict.OK;
-        this.candidate.release(this.picker);
-        if (accepted && !(target instanceof AnimalPicker.ForBase)) {
-            showEvent(
-                    Component.translatable(ADDED_KEY, choice.name()),
-                    SequencerSprites.MESSAGE_ACCENT);
+        this.pickPending = true;
+        this.pendingDonor = target instanceof AnimalPicker.ForBase ? null : choice.name();
+    }
+
+    /**
+     * Ends a pick when the mouse or the key is let go: the candidate is sent when the server's
+     * check passes it, else it goes back. Does nothing with no pick waiting.
+     */
+    private void letGo() {
+        if (!this.pickPending) {
+            return;
         }
+        this.pickPending = false;
+        boolean accepted = this.candidate.model().verdict() == EditVerdict.OK;
+        releaseControl(this.picker);
+        Component donor = this.pendingDonor;
+        this.pendingDonor = null;
+        if (accepted && donor != null) {
+            showEvent(Component.translatable(ADDED_KEY, donor), SequencerSprites.MESSAGE_ACCENT);
+        }
+    }
+
+    /** Drops a dinosaur that the picker holds only to look at, and sends nothing. */
+    private void discardLook() {
+        if (this.lookHeld) {
+            this.lookHeld = false;
+            this.candidate.discard(this.picker);
+        }
+    }
+
+    /** Ends a pick by the mouse when the mouse is let go. */
+    @Override
+    public void mouseReleased(MouseButtonEvent event) {
+        letGo();
     }
 
     /**
@@ -356,11 +397,16 @@ final class EditPage implements SequencerPage {
         if (this.preview.keyPressed(event)) {
             return true;
         }
-        if (this.picker.isOpen() && event.isEscape()) {
+        if (!this.picker.isOpen()) {
+            return false;
+        }
+        if (event.isEscape()) {
             this.picker.close();
             return true;
         }
-        return false;
+        // The screen focuses the row that opened the picker after its click, so the picker's keys
+        // go to it from here.
+        return this.picker.keyPressed(event);
     }
 
     /**
@@ -372,6 +418,11 @@ final class EditPage implements SequencerPage {
      * @param next the new candidate
      */
     void changeCandidate(Object control, DinoData next) {
+        if (this.lookHeld && control != this.picker) {
+            // The change was made from the looked-at dinosaur: drop both, so neither is sent.
+            discardLook();
+            return;
+        }
         this.candidate.change(control, next);
     }
 
@@ -484,6 +535,9 @@ final class EditPage implements SequencerPage {
         if (label == null) {
             label = this.donorRows.tooltip(mouseX, mouseY);
         }
+        if (label == null) {
+            label = this.picker.titleTooltip(mouseX, mouseY, this.nowSeconds);
+        }
         return label == null && this.picker.isOpen() ? this.picker.tooltip() : label;
     }
 
@@ -506,12 +560,12 @@ final class EditPage implements SequencerPage {
 
         @Override
         public void change(Object control, DinoData next) {
-            EditPage.this.candidate.change(control, next);
+            EditPage.this.changeCandidate(control, next);
         }
 
         @Override
         public void release(Object control) {
-            EditPage.this.candidate.release(control);
+            EditPage.this.releaseControl(control);
         }
 
         @Override

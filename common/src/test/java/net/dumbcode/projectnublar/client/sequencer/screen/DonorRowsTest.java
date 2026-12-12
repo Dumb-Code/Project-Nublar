@@ -38,6 +38,7 @@ class DonorRowsTest {
     private static final EditGates GATES = EditGates.DEFAULTS;
     private static final UUID DRIVE_ID = UUID.fromString("00000000-0000-0000-0000-00000000e016");
     private static final int CHOICES = 3;
+    private static final double TOLERANCE = 1e-9;
     private static final ColourSwatch GREY = new ColourSwatch(0xFF808080, 0xFF808080, 0xFF808080);
     private static final BaseSpecies DINOSAUR =
             new BaseSpecies(
@@ -94,11 +95,14 @@ class DonorRowsTest {
         List<DonorRows.Line> lines = lines(baseOnly(), 60);
 
         assertEquals(3, lines.size());
-        assertTrue(assertInstanceOf(DonorRows.BaseLine.class, lines.get(0)).moves());
+        DonorRows.BaseLine baseLine = assertInstanceOf(DonorRows.BaseLine.class, lines.get(0));
+        assertTrue(baseLine.moves());
+        assertEquals(base.getDescription(), baseLine.label());
+        assertEquals(Component.literal("100%"), baseLine.detail());
         DonorRows.AddLine add = assertInstanceOf(DonorRows.AddLine.class, lines.get(1));
         assertEquals(Component.translatable(DonorRows.ADD_KEY, CHOICES), add.label());
-        assertEquals(
-                75, assertInstanceOf(DonorRows.LockedLine.class, lines.get(2)).opensAtPercent());
+        assertTrue(add.canAdd(), "the add row is closed with the base at 100 %");
+        assertLocked(lines.get(2), 75);
     }
 
     @Test
@@ -108,31 +112,85 @@ class DonorRowsTest {
         List<DonorRows.Line> lines = lines(candidate, 80);
 
         assertEquals(4, lines.size());
+        assertEquals(base.getDescription(), lines.get(0).label());
         assertEquals(Component.literal("90%"), lines.get(0).detail());
         DonorRows.DonorLine donor = assertInstanceOf(DonorRows.DonorLine.class, lines.get(1));
         assertEquals(EntityTypes.TURTLE.getDescription(), donor.label());
         assertEquals(Component.literal("10%"), donor.detail());
+        assertEquals(turtle(), donor.donor());
         assertEquals(GATES.donorMaxShare(), donor.maximum());
         assertTrue(donor.moves());
-        assertInstanceOf(DonorRows.AddLine.class, lines.get(2));
-        assertEquals(
-                100, assertInstanceOf(DonorRows.LockedLine.class, lines.get(3)).opensAtPercent());
+        DonorRows.AddLine add = assertInstanceOf(DonorRows.AddLine.class, lines.get(2));
+        assertEquals(Component.translatable(DonorRows.ADD_KEY, CHOICES), add.label());
+        assertEquals(Component.empty(), add.detail());
+        assertLocked(lines.get(3), 100);
     }
 
     @Test
     void atOneHundredPercentThreeDonorRowsOpenAndNoRowIsLocked() {
         List<DonorRows.Line> open = lines(baseOnly(), 100);
         assertEquals(2, open.size());
-        assertInstanceOf(DonorRows.AddLine.class, open.get(1));
+        assertEquals(base.getDescription(), open.get(0).label());
+        assertEquals(Component.literal("100%"), open.get(0).detail());
+        assertEquals(
+                Component.translatable(DonorRows.ADD_KEY, CHOICES),
+                assertInstanceOf(DonorRows.AddLine.class, open.get(1)).label());
 
         DinoData three = EditModel.withDonorShare(baseOnly(), turtle(), 10, GATES);
         three = EditModel.withDonorShare(three, info(EntityTypes.WOLF), 10, GATES);
         three = EditModel.withDonorShare(three, info(EntityTypes.PIG), 10, GATES);
         List<DonorRows.Line> full = lines(three, 100);
         assertEquals(4, full.size());
-        for (DonorRows.Line line : full.subList(1, 4)) {
-            assertInstanceOf(DonorRows.DonorLine.class, line);
+        assertEquals(Component.literal("70%"), full.get(0).detail());
+        List<EntityType<?>> donors = List.of(EntityTypes.PIG, EntityTypes.TURTLE, EntityTypes.WOLF);
+        for (int i = 0; i < donors.size(); i++) {
+            DonorRows.Line line = assertInstanceOf(DonorRows.DonorLine.class, full.get(i + 1));
+            assertEquals(donors.get(i).getDescription(), line.label());
+            assertEquals(Component.literal("10%"), line.detail());
         }
+    }
+
+    @Test
+    void theAddRowIsClosedWhenTheBaseCannotGiveTenPercent() {
+        DinoData fiftyFortyFive = EditModel.withDonorShare(baseOnly(), turtle(), 50, GATES);
+        fiftyFortyFive =
+                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 45, GATES);
+        DinoData fiftyFifty =
+                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 50, GATES);
+        DinoData fiftyForty =
+                EditModel.withDonorShare(fiftyFortyFive, info(EntityTypes.WOLF), 40, GATES);
+
+        assertFalse(addLine(fiftyFortyFive).canAdd(), "a third donor opens with the base at 5 %");
+        assertFalse(addLine(fiftyFifty).canAdd(), "a third donor opens with the base at 0 %");
+        assertTrue(
+                addLine(fiftyForty).canAdd(), "a third donor stays closed with the base at 10 %");
+    }
+
+    @Test
+    void aLegacyGenomeWithMoreDonorsThanRowsKeepsItsThreeLargestDonors() {
+        DinoData legacy = new DinoData();
+        legacy.setBaseDino(base);
+        legacy.addEntity(info(base), 40);
+        legacy.addEntity(turtle(), 10);
+        legacy.addEntity(info(EntityTypes.WOLF), 20);
+        legacy.addEntity(info(EntityTypes.PIG), 15);
+        legacy.addEntity(info(EntityTypes.CAT), 15);
+
+        DinoData candidate = EditModel.toNewForm(legacy, GATES);
+
+        assertEquals(
+                Map.of(
+                        info(EntityTypes.WOLF),
+                        20.0,
+                        info(EntityTypes.PIG),
+                        15.0,
+                        info(EntityTypes.CAT),
+                        15.0),
+                candidate.getEntityPercentages());
+        assertEquals(50.0, candidate.getBasePercentage(), TOLERANCE);
+        List<DonorRows.Line> lines = lines(candidate, 100);
+        assertEquals(4, lines.size());
+        assertEquals(Component.literal("50%"), lines.get(0).detail());
     }
 
     @Test
@@ -170,7 +228,7 @@ class DonorRowsTest {
         DinoData released = EditModel.withoutEmptyDonors(atZero);
 
         assertTrue(released.getEntityPercentages().isEmpty());
-        assertEquals(100.0, released.getBasePercentage());
+        assertEquals(100.0, released.getBasePercentage(), TOLERANCE);
         List<DonorRows.Line> lines = lines(released, 60);
         assertInstanceOf(DonorRows.AddLine.class, lines.get(1));
     }
@@ -190,8 +248,8 @@ class DonorRowsTest {
 
         assertEquals(50, turtleRow == null ? -1 : turtleRow.maximum());
         DinoData pushed = EditModel.withDonorShare(candidate, turtle(), 50, GATES);
-        assertEquals(0.0, pushed.getBasePercentage());
-        assertEquals(50.0, pushed.getEntityPercentage(turtle()));
+        assertEquals(0.0, pushed.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, pushed.getEntityPercentage(turtle()), TOLERANCE);
     }
 
     @Test
@@ -201,9 +259,9 @@ class DonorRowsTest {
 
         DinoData lower = EditModel.withBaseShare(start, 40, GATES);
 
-        assertEquals(40.0, lower.getBasePercentage());
-        assertEquals(40.0, lower.getEntityPercentage(turtle()));
-        assertEquals(20.0, lower.getEntityPercentage(info(EntityTypes.WOLF)));
+        assertEquals(40.0, lower.getBasePercentage(), TOLERANCE);
+        assertEquals(40.0, lower.getEntityPercentage(turtle()), TOLERANCE);
+        assertEquals(20.0, lower.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
     }
 
     @Test
@@ -214,9 +272,9 @@ class DonorRowsTest {
         assertEquals(25, EditModel.lowestBaseShare(start, GATES));
         DinoData lowest = EditModel.withBaseShare(start, 0, GATES);
 
-        assertEquals(25.0, lowest.getBasePercentage());
-        assertEquals(50.0, lowest.getEntityPercentage(turtle()));
-        assertEquals(25.0, lowest.getEntityPercentage(info(EntityTypes.WOLF)));
+        assertEquals(25.0, lowest.getBasePercentage(), TOLERANCE);
+        assertEquals(50.0, lowest.getEntityPercentage(turtle()), TOLERANCE);
+        assertEquals(25.0, lowest.getEntityPercentage(info(EntityTypes.WOLF)), TOLERANCE);
     }
 
     @Test
@@ -232,17 +290,36 @@ class DonorRowsTest {
             assertTrue(share <= GATES.donorMaxShare(), "a donor passes its maximum: " + share);
             sum += share;
         }
-        assertEquals(100.0, sum);
-        assertEquals(0.0, moved.getBasePercentage());
+        assertEquals(100.0, sum, TOLERANCE);
+        assertEquals(0.0, moved.getBasePercentage(), TOLERANCE);
     }
 
     @Test
     void theBaseSliderWithNoDonorStaysAtOneHundred() {
         assertEquals(100, EditModel.lowestBaseShare(baseOnly(), GATES));
-        assertEquals(100.0, EditModel.withBaseShare(baseOnly(), 30, GATES).getBasePercentage());
+        assertEquals(
+                100.0,
+                EditModel.withBaseShare(baseOnly(), 30, GATES).getBasePercentage(),
+                TOLERANCE);
     }
 
     // Helpers.
+
+    private static void assertLocked(DonorRows.Line line, int opensAt) {
+        DonorRows.LockedLine locked = assertInstanceOf(DonorRows.LockedLine.class, line);
+        assertEquals(opensAt, locked.opensAtPercent());
+        assertEquals(Component.translatable(DonorRows.LOCKED_KEY), locked.label());
+        assertEquals(Component.translatable(DonorRows.OPENS_AT_KEY, opensAt), locked.detail());
+    }
+
+    private static DonorRows.AddLine addLine(DinoData candidate) {
+        for (DonorRows.Line line : lines(candidate, 100)) {
+            if (line instanceof DonorRows.AddLine add) {
+                return add;
+            }
+        }
+        throw new AssertionError("no add row");
+    }
 
     private static List<DonorRows.Line> lines(DinoData candidate, double basePercent) {
         return DonorRows.linesOf(model(candidate, drive(basePercent)), CHOICES, GATES);
