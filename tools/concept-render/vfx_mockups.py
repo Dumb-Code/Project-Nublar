@@ -20,12 +20,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-# dust_trail reads its positional arguments on import.
 PLACEMENTS = __name__ == "__main__" and sys.argv[1:] == ["--placements"]
 MATCH = __name__ == "__main__" and sys.argv[1:] == ["--match"]
 if PLACEMENTS or MATCH:
     sys.argv.pop()
 import dust_trail as rig
+from dust_trail import bake_track, gecko_sample
 import wound_decals as skin
 
 
@@ -79,40 +79,6 @@ def layered_skin(species):
         if name.startswith("+"):
             base.alpha_composite(layer)
     return np.array(base)
-
-
-def bake_track(ch):
-    """5.5.6 ActorBoneAnimationKeyframe.bake and inheritParentEasings."""
-    keys=[]
-    def add(t,k,parent="linear"):
-        if not isinstance(k,dict):
-            keys.append((t,np.asarray(k,dtype=float)*np.ones(3),parent))
-            return
-        mode=k.get("lerp_mode",k.get("easing",parent))
-        if mode not in ("linear","catmullrom") or k.get("easingArgs"):
-            raise ValueError(f"Unverified easing: {k}")
-        eps=float(np.float32(1e-5))
-        for tag,dt in (("pre",-eps),("vector",0.),("post",eps)):
-            if tag in k:
-                add(t+dt,k[tag],mode)
-    if isinstance(ch,dict) and not set(ch).intersection(("pre","post","vector")):
-        for t,k in sorted(ch.items(),key=lambda kv:float(kv[0])):
-            add(float(t),k)
-    else:
-        add(0.,ch)
-    return np.array([t for t,_,_ in keys]),keys
-
-
-def gecko_sample(track,t):
-    times,keys=track
-    i=times.searchsorted(t,side="left")
-    if i==0 or i==len(keys):
-        return keys[0 if i==0 else -1][1]
-    t0,a,_=keys[i-1]
-    t1,b,mode=keys[i]
-    if mode=="linear":
-        return a+(b-a)*((t-t0)/(t1-t0))
-    return skin.sample([(x,y) for x,y,_ in keys[max(0,i-2):i+2]],t)
 
 
 class SceneRig:

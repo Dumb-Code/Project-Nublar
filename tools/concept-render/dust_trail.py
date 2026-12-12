@@ -50,21 +50,6 @@ SPECIES = {
 GROUNDS = {"grass": ((134, 96, 67), (92, 138, 58)), "sand": ((219, 207, 163), (219, 207, 163))}
 PALE = 0.3  # dust is this much paler than the ground block (D340, set in playtest)
 
-SPECIES_NAME = sys.argv[1] if len(sys.argv) > 1 else "velociraptor"
-GROUND = sys.argv[2] if len(sys.argv) > 2 else "grass"
-MODE = sys.argv[3] if len(sys.argv) > 3 else "loop"
-STILL_TIME = float(sys.argv[4]) if len(sys.argv) > 4 else 0.12
-SPEC = SPECIES[SPECIES_NAME]
-W, H = 1000, 560
-FILL, FRONT = 0.62, 0.9  # model width as a share of the frame; where the model's front edge sits
-
-geo = json.loads((ASSETS / f"geckolib/models/entity/{SPECIES_NAME}.geo.json").read_text())["minecraft:geometry"][0]
-bones = geo["bones"]
-by_name = {b["name"]: b for b in bones}
-TEXA = np.asarray(Image.open(ASSETS / f"textures/entity/{SPECIES_NAME}/male/{SPECIES_NAME}.png").convert("RGBA"))
-TS = TEXA.shape[1] / geo["description"]["texture_width"]  # texture pixels per UV unit
-clip = json.loads((ASSETS / f"geckolib/animations/entity/{SPECIES_NAME}.animation.json").read_text())["animations"]["run"]
-CLIP_LEN = clip["animation_length"]
 
 # ---------- clip sampling (Catmull-Rom, as GeckoLib) ----------
 
@@ -108,7 +93,42 @@ def sample(keys, t):
     return np.array(keys[-1][1])
 
 
-CH = {b["name"]: {c: channel(b["name"], c) for c in ("rotation", "position", "scale")} for b in bones}
+_catmull_sample = sample
+
+
+def bake_track(ch):
+    """5.5.6 ActorBoneAnimationKeyframe.bake and inheritParentEasings."""
+    keys=[]
+    def add(t,k,parent="linear"):
+        if not isinstance(k,dict):
+            keys.append((t,np.asarray(k,dtype=float)*np.ones(3),parent))
+            return
+        mode=k.get("lerp_mode",k.get("easing",parent))
+        if mode not in ("linear","catmullrom") or k.get("easingArgs"):
+            raise ValueError(f"Unverified easing: {k}")
+        eps=float(np.float32(1e-5))
+        for tag,dt in (("pre",-eps),("vector",0.),("post",eps)):
+            if tag in k:
+                add(t+dt,k[tag],mode)
+    if isinstance(ch,dict) and not set(ch).intersection(("pre","post","vector")):
+        for t,k in sorted(ch.items(),key=lambda kv:float(kv[0])):
+            add(float(t),k)
+    else:
+        add(0.,ch)
+    return np.array([t for t,_,_ in keys]),keys
+
+
+def gecko_sample(track,t):
+    times,keys=track
+    i=times.searchsorted(t,side="left")
+    if i==0 or i==len(keys):
+        return keys[0 if i==0 else -1][1]
+    t0,a,_=keys[i-1]
+    t1,b,mode=keys[i]
+    if mode=="linear":
+        return a+(b-a)*((t-t0)/(t1-t0))
+    return _catmull_sample([(x,y) for x,y,_ in keys[max(0,i-2):i+2]],t)
+
 
 # ---------- pose (Blockbench frame: x mirrored from Bedrock) ----------
 
@@ -128,6 +148,15 @@ def affine(r, t):
     return m
 
 
+def local_matrix(piv, rest, ar, ap, asc):
+    rot = np.array([-rest[0], -rest[1], rest[2]])
+    if ar is not None:
+        rot = rot + [-ar[0], -ar[1], ar[2]]
+    pos = np.zeros(3) if ap is None else np.array([-ap[0], ap[1], ap[2]])
+    sc = np.ones(3) if asc is None else np.array(asc)
+    return affine(np.eye(3), piv + pos) @ affine(rot_matrix(rot) @ np.diag(sc), [0, 0, 0]) @ affine(np.eye(3), -piv)
+
+
 def bone_matrices(t):
     """Model-space matrix of every bone at clip time t. Bedrock X and Y rotations flip sign here."""
     mats = {}
@@ -139,12 +168,7 @@ def bone_matrices(t):
         piv = np.array(b.get("pivot", [0, 0, 0]), float) * [-1, 1, 1]
         rest = np.array(b.get("rotation", [0, 0, 0]), float)
         ar, ap, asc = (sample(CH[name][c], t) for c in ("rotation", "position", "scale"))
-        rot = np.array([-rest[0], -rest[1], rest[2]])
-        if ar is not None:
-            rot = rot + [-ar[0], -ar[1], ar[2]]
-        pos = np.zeros(3) if ap is None else np.array([-ap[0], ap[1], ap[2]])
-        sc = np.ones(3) if asc is None else np.array(asc)
-        local = affine(np.eye(3), piv + pos) @ affine(rot_matrix(rot) @ np.diag(sc), [0, 0, 0]) @ affine(np.eye(3), -piv)
+        local = local_matrix(piv, rest, ar, ap, asc)
         parent = b.get("parent")
         mats[name] = (get(parent) if parent in by_name else np.eye(4)) @ local
         return mats[name]
@@ -201,15 +225,8 @@ def cube_faces(cu):
     return faces, corners
 
 
-CUBES = [(b["name"], *cube_faces(cu)) for b in bones for cu in b.get("cubes", [])]
-
 # ---------- camera ----------
 SS = 3  # supersampling
-YAW, PITCH = math.radians(28), math.radians(SPEC.get("pitch", 14))
-CAM = np.array([math.cos(PITCH) * math.cos(YAW), math.sin(PITCH), -math.cos(PITCH) * math.sin(YAW)])
-RIGHT = np.cross(-CAM, [0, 1, 0])
-RIGHT /= np.linalg.norm(RIGHT)
-UP = np.cross(RIGHT, -CAM)
 
 
 def framing():
@@ -221,10 +238,6 @@ def framing():
     return scale, np.array([FRONT * W - scale * sx.max(), 0.86 * H - scale * sy.max()]) * SS
 
 
-SCALE, ORIGIN = framing()
-WS, HS, SC = W * SS, H * SS, SCALE * SS
-_rest = np.array([c for _, _, cs in CUBES for c in cs])
-MODEL_MIN, MODEL_SPAN = _rest.min(0) - 30, _rest.max(0) - _rest.min(0) + 60
 # Vanilla entity lighting: two lights, ambient 0.4.
 L0 = np.array([0.2, 1.0, -0.7]) / np.linalg.norm([0.2, 1.0, -0.7])
 L1 = np.array([-0.2, 1.0, 0.7]) / np.linalg.norm([-0.2, 1.0, 0.7])
@@ -234,11 +247,6 @@ def proj(p):
     return ORIGIN + SC * np.array([p @ RIGHT, -(p @ UP)])
 
 # ---------- feet, ground, speed ----------
-BLOCK = 16 / SPEC["scale"]  # model px per block at the adult render scale
-FEET = SPEC["feet"]
-CUBE_CORNERS = {}
-for _name, _faces, _corners in CUBES:
-    CUBE_CORNERS.setdefault(_name, []).extend(_corners)
 
 
 def contact(mats, name):
@@ -247,19 +255,9 @@ def contact(mats, name):
     return pts[pts[:, 1] <= pts[:, 1].min() + 0.5].mean(axis=0)
 
 
-N = 120
-paths = {n: [contact(bone_matrices(CLIP_LEN * i / N), n) for i in range(N)] for n in FEET}
-FOOT_MIN = {n: min(p[1] for p in paths[n]) for n in FEET}
-GROUND_Y = min(FOOT_MIN.values())
-
-
 def down(n, i):
     """Stance: the foot is within 0.2 block of its lowest point in the clip."""
     return paths[n][i % N][1] < FOOT_MIN[n] + 0.2 * BLOCK
-
-
-SPEED = float(np.median([(paths[n][(i + 1) % N][2] - paths[n][i][2]) / (CLIP_LEN / N)
-                         for n in FEET for i in range(N) if down(n, i) and down(n, i + 1)]))
 
 
 def touchdown(n):
@@ -273,24 +271,6 @@ def touchdown(n):
             if k > best_len:
                 best, best_len = i, k
     return CLIP_LEN * best / N
-
-
-TOUCH = [(touchdown(n), n) for n in FEET]
-BLOCK_RGB, TOP_RGB = GROUNDS[GROUND]
-DUST = np.array([v + (255 - v) * PALE for v in BLOCK_RGB])
-DUST_RGBA = []
-for k in range(4):
-    a = np.asarray(Image.open(ASSETS / f"textures/particle/dust_{k}.png").convert("RGBA"), float)
-    DUST_RGBA.append(np.dstack([a[..., :1] / 255 * DUST, (a[..., 3:] > 0).astype(float)]))
-
-# Screen -> ground plane, fixed for the camera.
-_ys, _xs = np.mgrid[0:HS, 0:WS].astype(float)
-_XP = (_xs + 0.5 - ORIGIN[0]) / SC
-_YP = -(_ys + 0.5 - ORIGIN[1]) / SC
-GDEPTH = (GROUND_Y - _XP * RIGHT[1] - _YP * UP[1]) / CAM[1]  # depth along CAM of the ground point
-GX = _XP * RIGHT[0] + _YP * UP[0] + GDEPTH * CAM[0]
-GZ = _XP * RIGHT[2] + _YP * UP[2] + GDEPTH * CAM[2]
-NOISE = np.random.default_rng(340).random((256, 256))
 
 
 def noise(a, b):
@@ -380,16 +360,20 @@ def puffs_at(t):
 # ---------- raster ----------
 
 
-def raster_face(color, zbuf, tl, re, de, rect, shade):
-    s0 = proj(tl)
-    e1, e2 = SC * np.array([re @ RIGHT, -(re @ UP)]), SC * np.array([de @ RIGHT, -(de @ UP)])
+def raster_face(color, zbuf, tl, re, de, rect, shade, *, camera=None):
+    if camera is None:
+        sc, right, up, eye, origin, tex, ts = SC, RIGHT, UP, CAM, ORIGIN, TEXA, TS
+    else:
+        sc, right, up, eye, origin, tex, ts = camera.raster
+    s0 = origin + sc * np.array([tl @ right, -(tl @ up)])
+    e1, e2 = sc * np.array([re @ right, -(re @ up)]), sc * np.array([de @ right, -(de @ up)])
     det = e1[0] * e2[1] - e1[1] * e2[0]
     l1, l2 = np.linalg.norm(e1), np.linalg.norm(e2)
     if abs(det) < 1e-3 or l1 < 0.75 or l2 < 0.75:  # edge-on: thinner than a supersampled pixel
         return
     pts = np.array([s0, s0 + e1, s0 + e1 + e2, s0 + e2])
     x0, y0 = np.maximum(np.floor(pts.min(0)).astype(int), 0)
-    x1, y1 = np.minimum(np.ceil(pts.max(0)).astype(int) + 1, [WS, HS])
+    x1, y1 = np.minimum(np.ceil(pts.max(0)).astype(int) + 1, color.shape[1::-1])
     if x1 <= x0 or y1 <= y0:
         return
     py, px = np.mgrid[y0:y1, x0:x1].astype(float)
@@ -401,32 +385,35 @@ def raster_face(color, zbuf, tl, re, de, rect, shade):
     if not inside.any():
         return
     s, t = np.clip(s, 0, 0.9999), np.clip(t, 0, 0.9999)
-    depth = tl @ CAM + s * (re @ CAM) + t * (de @ CAM)
+    depth = tl @ eye + s * (re @ eye) + t * (de @ eye)
     u, v, w, h = rect
-    lo_u, hi_u = sorted((u * TS, (u + w) * TS))
-    lo_v, hi_v = sorted((v * TS, (v + h) * TS))
-    U = np.clip(np.floor((u + s * w) * TS).astype(int), int(lo_u), max(int(lo_u), math.ceil(hi_u) - 1))
-    V = np.clip(np.floor((v + t * h) * TS).astype(int), int(lo_v), max(int(lo_v), math.ceil(hi_v) - 1))
-    texel = TEXA[V.clip(0, TEXA.shape[0] - 1), U.clip(0, TEXA.shape[1] - 1)]
+    lo_u, hi_u = sorted((u * ts, (u + w) * ts))
+    lo_v, hi_v = sorted((v * ts, (v + h) * ts))
+    U = np.clip(np.floor((u + s * w) * ts).astype(int), int(lo_u), max(int(lo_u), math.ceil(hi_u) - 1))
+    V = np.clip(np.floor((v + t * h) * ts).astype(int), int(lo_v), max(int(lo_v), math.ceil(hi_v) - 1))
+    texel = tex[V.clip(0, tex.shape[0] - 1), U.clip(0, tex.shape[1] - 1)]
     zb = zbuf[y0:y1, x0:x1]
     ok = inside & (texel[..., 3] > 127) & (depth > zb)
     zb[ok] = depth[ok]
     color[y0:y1, x0:x1][ok] = texel[..., :3][ok] * shade
 
 
-def raster_puff(color, zbuf, p, size, k, alpha):
-    c = proj(p)
-    half = size * SC / 2
+def raster_puff(color, zbuf, p, size, k, alpha, *, camera=None, sprites=None):
+    if camera is None:
+        c, scale, eye, sprites = proj(p), SC, CAM, DUST_RGBA
+    else:
+        c, scale, eye = camera.project(p), camera.scale, camera.eye
+    half = size * scale / 2
     x0, y0 = max(int(c[0] - half), 0), max(int(c[1] - half), 0)
-    x1, y1 = min(int(c[0] + half) + 1, WS), min(int(c[1] + half) + 1, HS)
+    x1, y1 = min(int(c[0] + half) + 1, color.shape[1]), min(int(c[1] + half) + 1, color.shape[0])
     if x1 <= x0 or y1 <= y0:
         return
     py, px = np.mgrid[y0:y1, x0:x1].astype(float)
     sx = ((px + 0.5 - (c[0] - half)) / (2 * half) * 16).astype(int)
     sy = ((py + 0.5 - (c[1] - half)) / (2 * half) * 16).astype(int)
     inside = (sx >= 0) & (sx < 16) & (sy >= 0) & (sy < 16)
-    spr = DUST_RGBA[k][sy.clip(0, 15), sx.clip(0, 15)]
-    a = np.where(inside & (p @ CAM > zbuf[y0:y1, x0:x1]), spr[..., 3] * alpha, 0)[..., None]
+    spr = sprites[k][sy.clip(0, 15), sx.clip(0, 15)]
+    a = np.where(inside & (p @ eye > zbuf[y0:y1, x0:x1]), spr[..., 3] * alpha, 0)[..., None]
     region = color[y0:y1, x0:x1]
     region[:] = region * (1 - a) + spr[..., :3] * a
 
@@ -482,4 +469,66 @@ def main():
 
 
 if __name__ == "__main__":
+    SPECIES_NAME = sys.argv[1] if len(sys.argv) > 1 else "velociraptor"
+    GROUND = sys.argv[2] if len(sys.argv) > 2 else "grass"
+    MODE = sys.argv[3] if len(sys.argv) > 3 else "loop"
+    STILL_TIME = float(sys.argv[4]) if len(sys.argv) > 4 else 0.12
+    SPEC = SPECIES[SPECIES_NAME]
+    W, H = 1000, 560
+    FILL, FRONT = 0.62, 0.9  # model width as a share of the frame; where the model's front edge sits
+
+    geo = json.loads((ASSETS / f"geckolib/models/entity/{SPECIES_NAME}.geo.json").read_text())["minecraft:geometry"][0]
+    bones = geo["bones"]
+    by_name = {b["name"]: b for b in bones}
+    TEXA = np.asarray(Image.open(ASSETS / f"textures/entity/{SPECIES_NAME}/male/{SPECIES_NAME}.png").convert("RGBA"))
+    TS = TEXA.shape[1] / geo["description"]["texture_width"]  # texture pixels per UV unit
+    clip = json.loads((ASSETS / f"geckolib/animations/entity/{SPECIES_NAME}.animation.json").read_text())["animations"]["run"]
+    CLIP_LEN = clip["animation_length"]
+
+    CH = {b["name"]: {c: channel(b["name"], c) for c in ("rotation", "position", "scale")} for b in bones}
+
+    CUBES = [(b["name"], *cube_faces(cu)) for b in bones for cu in b.get("cubes", [])]
+
+    YAW, PITCH = math.radians(28), math.radians(SPEC.get("pitch", 14))
+    CAM = np.array([math.cos(PITCH) * math.cos(YAW), math.sin(PITCH), -math.cos(PITCH) * math.sin(YAW)])
+    RIGHT = np.cross(-CAM, [0, 1, 0])
+    RIGHT /= np.linalg.norm(RIGHT)
+    UP = np.cross(RIGHT, -CAM)
+
+    SCALE, ORIGIN = framing()
+    WS, HS, SC = W * SS, H * SS, SCALE * SS
+    _rest = np.array([c for _, _, cs in CUBES for c in cs])
+    MODEL_MIN, MODEL_SPAN = _rest.min(0) - 30, _rest.max(0) - _rest.min(0) + 60
+
+    BLOCK = 16 / SPEC["scale"]  # model px per block at the adult render scale
+    FEET = SPEC["feet"]
+    CUBE_CORNERS = {}
+    for _name, _faces, _corners in CUBES:
+        CUBE_CORNERS.setdefault(_name, []).extend(_corners)
+
+    N = 120
+    paths = {n: [contact(bone_matrices(CLIP_LEN * i / N), n) for i in range(N)] for n in FEET}
+    FOOT_MIN = {n: min(p[1] for p in paths[n]) for n in FEET}
+    GROUND_Y = min(FOOT_MIN.values())
+
+    SPEED = float(np.median([(paths[n][(i + 1) % N][2] - paths[n][i][2]) / (CLIP_LEN / N)
+                             for n in FEET for i in range(N) if down(n, i) and down(n, i + 1)]))
+
+    TOUCH = [(touchdown(n), n) for n in FEET]
+    BLOCK_RGB, TOP_RGB = GROUNDS[GROUND]
+    DUST = np.array([v + (255 - v) * PALE for v in BLOCK_RGB])
+    DUST_RGBA = []
+    for k in range(4):
+        a = np.asarray(Image.open(ASSETS / f"textures/particle/dust_{k}.png").convert("RGBA"), float)
+        DUST_RGBA.append(np.dstack([a[..., :1] / 255 * DUST, (a[..., 3:] > 0).astype(float)]))
+
+    # Screen -> ground plane, fixed for the camera.
+    _ys, _xs = np.mgrid[0:HS, 0:WS].astype(float)
+    _XP = (_xs + 0.5 - ORIGIN[0]) / SC
+    _YP = -(_ys + 0.5 - ORIGIN[1]) / SC
+    GDEPTH = (GROUND_Y - _XP * RIGHT[1] - _YP * UP[1]) / CAM[1]  # depth along CAM of the ground point
+    GX = _XP * RIGHT[0] + _YP * UP[0] + GDEPTH * CAM[0]
+    GZ = _XP * RIGHT[2] + _YP * UP[2] + GDEPTH * CAM[2]
+    NOISE = np.random.default_rng(340).random((256, 256))
+
     main()

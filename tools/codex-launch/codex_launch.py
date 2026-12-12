@@ -23,8 +23,47 @@ which prints the same log header. Only gpt-6.3-astra takes audio. That route has
 and --search is refused with it.
 
 Log: <log dir>/<name>.log   Final message: <log dir>/<name>.last.md
+
+Brief check (lead, 2026-12-12): the prompt file must open with the request it serves, pasted
+word for word, then the deliverables, before anything else:
+
+    ## Ask (verbatim)
+    <the lead's message, or the plan task text, word for word>
+
+    ## Deliverables
+    - <each thing the run hands back, and nothing more>
+
+Otherwise the launcher starts nothing and exits 3. On a start it prints both blocks as they
+stand, so the report to the lead quotes the brief instead of paraphrasing it.
 """
 import argparse, os, pathlib, re, subprocess, sys, time
+
+BRIEF_FORMAT = ("## Ask (verbatim)\n<the request, word for word>\n\n"
+                "## Deliverables\n- <each deliverable>\n")
+
+def brief_blocks(text):
+    """Return (ask, deliverables) when the brief opens with both blocks, else raise ValueError."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i == len(lines) or lines[i].strip() != "## Ask (verbatim)":
+        raise ValueError("the brief does not open with '## Ask (verbatim)'")
+    j = i + 1
+    while j < len(lines) and not lines[j].startswith("## "):
+        j += 1
+    ask = "\n".join(lines[i + 1:j]).strip()
+    if not ask:
+        raise ValueError("the '## Ask (verbatim)' block is empty")
+    if j == len(lines) or lines[j].strip() != "## Deliverables":
+        raise ValueError("the block after the ask is not '## Deliverables'")
+    k = j + 1
+    while k < len(lines) and not lines[k].startswith("## "):
+        k += 1
+    items = [l.strip() for l in lines[j + 1:k] if l.strip().startswith("- ") and l.strip()[2:].strip()]
+    if not items:
+        raise ValueError("the '## Deliverables' block lists nothing")
+    return ask, items
 
 def start(a, log, last):
     if a.audio:
@@ -110,6 +149,11 @@ def main():
     for f in a.audio or []:
         if not pathlib.Path(f).is_file():
             ap.error(f"no audio file {f}")
+    try:
+        ask, items = brief_blocks(pathlib.Path(a.prompt_file).read_text(encoding="utf-8"))
+    except ValueError as e:
+        print(f"brief refused: {e}. Nothing started. The brief must open with:\n\n{BRIEF_FORMAT}", file=sys.stderr)
+        return 3
     logs = pathlib.Path(a.log_dir); logs.mkdir(parents=True, exist_ok=True)
     log, last = logs / f"{a.name}.log", logs / f"{a.name}.last.md"
     for attempt in (1, 2):
@@ -123,6 +167,7 @@ def main():
             continue
         if model == a.model and effort == a.effort:
             print(f"started on {model}, effort {effort}; session id {session}; log {log}")
+            print("Ask (verbatim):\n" + ask + "\nDeliverables:\n" + "\n".join(items))
             return 0
         kill(proc)
         print(f"attempt {attempt}: asked {a.model}/{a.effort}, got {model}/{effort}; run killed", file=sys.stderr)

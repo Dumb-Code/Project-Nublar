@@ -45,6 +45,7 @@
             "net.dumbcode.projectnublar.clientgametest.MachineIdleLookClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineTesterToolsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.MachineStatusBarClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.EffectMockupGroundTruthClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitFarTabClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.ConduitTabsClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest",
