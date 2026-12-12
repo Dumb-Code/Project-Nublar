@@ -115,7 +115,7 @@ Status words:
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | Eggs and hatching | 1 | 0 | 4 | 5 | 18 | 0 | 0 |
 | Fossil Processor | 8 | 5 | 0 | 0 | 8 | 3 | 0 |
-| Sequencer | 8 | 7 | 1 | 0 | 20 | 1 | 0 |
+| Sequencer | 8 | 16 | 1 | 0 | 11 | 1 | 0 |
 | Egg Printer | 8 | 1 | 0 | 0 | 18 | 2 | 0 |
 | Incubator | 8 | 6 | 1 | 0 | 18 | 2 | 0 |
 | Machine shared parts | 0 | 11 | 0 | 0 | 2 | 0 | 0 |
@@ -127,11 +127,11 @@ Status words:
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 8 | 0 | 0 |
 | Vehicles | 1 | 0 | 2 | 5 | 26 | 0 | 0 |
-| **Total (without guns)** | **252** | **49** | **169** | **71** | **470** | **42** | **1** |
+| **Total (without guns)** | **252** | **58** | **169** | **71** | **461** | **42** | **1** |
 | Guns (blocked) | 0 | 0 | 2 | 11 | 3 | 0 | 0 |
 
 - **Counted rows:** 1053 (guns not included).
-- **Work left:** 759 rows (470 to make, 71 to export or convert, 169 to import, 49 to check in game), plus 42 shared files for the artist to confirm.
+- **Work left:** 759 rows (461 to make, 71 to export or convert, 169 to import, 58 to check in game), plus 42 shared files for the artist to confirm.
 - **Done:** 252.
 - **Not counted:** 1 row that waits on the lead, 31 rows with no art needed, 35 rows not in Beta (6 of them Release 1 groups).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
@@ -1734,22 +1734,22 @@ Milestone: Fossil to egg.
 - **REPO model:** machines/sequencer/Sequencer.bbmodel has the same groups, with the monitor still inside `computer`.
 - **Behind the door:** inside `mainBody`, the model already has a tube tray with 16 tubes, 3 system racks and 4 chip cubes. REPO cube names: `system_rack1` to `3`, `computer_chip01` to `04`.
 
-**To make (20)**
+**To make (11)**
 
 - Skins (3): Tank texture swap per tank tier; Dye mask; Lit monitor while powered.
 - Sounds (2): Done; Door open and close.
-- GUI (15): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, layer controls, number slider box, risk panel, Basic and Advanced switch; Edit-tab censor static overlay; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
+- GUI (6): Edit tab: layer controls; Empty-slot icons; Soft glow on the next input; Status chip and event message; Upgrade slots: chip and tank; Motion sprites.
 
 **To import (1)**
 
 - Sounds (1): Start.
 
-**To fix (8)**
+**To fix (17)**
 
 - Skins (2): Glow mask (check in game); Dark texture (check in game).
 - Sounds (2): Working loop (check in game); Fault: no power (confirm shared).
 - Sprites (1): Sequencer base (check in game).
-- GUI (3): Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
+- GUI (12): Edit tab: donor rows with sliders, effect panel, chromosome grid, gender and reset buttons, colour wheel with brightness strip, number slider box, risk panel, Basic and Advanced switch (check in game); Edit-tab censor static overlay (check in game); Screen frame with turning ring logo (check in game); Sequence tab (check in game); Synthesis tab (check in game).
 
 ### Models
 
