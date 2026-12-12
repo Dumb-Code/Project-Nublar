@@ -351,7 +351,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         }
         EditVerdict verdict = ColourPresets.check(colours, EditContext.of(drive, base));
         if (verdict == EditVerdict.OK
-                && rewriteDrive(drive, drive.withColourPreset(this.dinoData.getBaseDino(), colours))) {
+                && rewriteDrive(
+                        drive, drive.withColourPreset(this.dinoData.getBaseDino(), colours))) {
             setChanged();
         }
         return verdict;

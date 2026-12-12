@@ -82,6 +82,25 @@ class ColourTrialPayloadTest {
         assertThrows(DecoderException.class, () -> ColourTrialPayload.STREAM_CODEC.decode(buf));
     }
 
+    /** A layer that comes twice fails the decode, as it fails the load of a save (D811). */
+    @Test
+    void aLayerTwiceFailsToDecode() {
+        RegistryFriendlyByteBuf buf = newBuffer();
+        buf.writeVarInt(MENU_ID);
+        buf.writeVarInt(ColourTrialResult.RANDOM.id());
+        buf.writeVarInt(2);
+        for (int colour : new int[] {0x336633, 0x663333}) {
+            buf.writeUtf("sorna");
+            buf.writeUtf("base");
+            buf.writeVarInt(colour);
+            buf.writeVarInt(100);
+            buf.writeVarInt(100);
+            buf.writeVarInt(100);
+        }
+
+        assertThrows(DecoderException.class, () -> ColourTrialPayload.STREAM_CODEC.decode(buf));
+    }
+
     @Test
     void anUnknownResultFailsToDecode() {
         RegistryFriendlyByteBuf buf = newBuffer();

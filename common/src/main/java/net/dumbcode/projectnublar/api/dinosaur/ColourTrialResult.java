@@ -20,7 +20,7 @@ public enum ColourTrialResult {
     /** Natural or Random while the drive has not isolated the colour gene: no colours. */
     LOCKED(3);
 
-    private static final ColourTrialResult[] VALUES = values();
+    private static final ColourTrialResult[] allResults = values();
 
     /** The result on the wire, by its own id, never by its place in the enum. */
     public static final StreamCodec<ByteBuf, ColourTrialResult> STREAM_CODEC =
@@ -38,7 +38,7 @@ public enum ColourTrialResult {
     }
 
     private static ColourTrialResult byId(int id) {
-        for (ColourTrialResult result : VALUES) {
+        for (ColourTrialResult result : allResults) {
             if (result.id == id) {
                 return result;
             }

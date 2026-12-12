@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -110,5 +111,19 @@ class ColourPresetsTest {
 
         assertEquals(List.of(Map.of(BASE, GREEN), Map.of(STRIPES, GREEN)), presets.presets());
         assertTrue(ColourPresets.NONE.isEmpty());
+    }
+
+    /**
+     * A new preset is checked alone: the presets that are there already stay the same objects, so a
+     * long list is not copied again preset by preset at each save (D584 has no cap).
+     */
+    @Test
+    void aNewPresetKeepsTheEarlierPresetsAsTheyAre() {
+        ColourPresets one = ColourPresets.NONE.with(Map.of(BASE, GREEN));
+
+        ColourPresets two = one.with(Map.of(STRIPES, GREEN));
+
+        assertSame(one.presets().get(0), two.presets().get(0));
+        assertEquals(List.of(Map.of(BASE, GREEN), Map.of(STRIPES, GREEN)), two.presets());
     }
 }

@@ -246,6 +246,16 @@ public final class DriveData {
                     LookHatches::hatched,
                     LookHatches::new);
 
+    /**
+     * The colour presets of a species: a list with no cap (D584), its count checked against the
+     * bytes left like every list of the drive. It lives here, not in {@link ColourPresets}, so that
+     * class needs nothing of this one when it loads.
+     */
+    private static final StreamCodec<ByteBuf, ColourPresets> COLOUR_PRESETS_STREAM =
+            DriveData.<ByteBuf, Map<VariantLayer, LayerColour>>boundedList(
+                            ColourPresets.LAYER_COLOURS_STREAM_CODEC)
+                    .map(ColourPresets::of, ColourPresets::presets);
+
     private static final StreamCodec<RegistryFriendlyByteBuf, SpeciesRecord> SPECIES_STREAM =
             StreamCodec.composite(
                     EntityType.STREAM_CODEC,
@@ -260,7 +270,7 @@ public final class DriveData {
                     SpeciesRecord::failed,
                     boundedList(LOOK_HATCHES_STREAM),
                     SpeciesRecord::lookHatches,
-                    ColourPresets.STREAM_CODEC,
+                    COLOUR_PRESETS_STREAM,
                     SpeciesRecord::colourPresets,
                     SpeciesRecord::new);
 

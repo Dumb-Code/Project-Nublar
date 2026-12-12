@@ -59,7 +59,8 @@ public record UpdateEditInfoPacket(DinoData info, BlockPos pos) implements Custo
      */
     public void handle(ServerPlayer sender, Function<EntityType<?>, SpeciesData> species) {
         SequencerBlockEntity sequencer =
-                SequencerPayloadChecks.openSequencer(sender, ID, pos, menu -> pos.equals(menu.pos()));
+                SequencerPayloadChecks.openSequencer(
+                        sender, ID, pos, menu -> pos.equals(menu.pos()));
         if (sequencer == null) {
             return;
         }

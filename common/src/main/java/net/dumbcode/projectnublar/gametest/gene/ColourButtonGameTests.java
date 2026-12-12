@@ -75,13 +75,13 @@ public final class ColourButtonGameTests {
      * Sequencer's genome stays as it was.
      */
     public static void aNaturalRollLeavesTheGenomeUnchanged(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(true));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneIsolated());
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData before = sequencer.getDinoData().copy();
 
-        press(player, SequencerMenu.MenuButton.COLOUR_NATURAL);
+        ColourTrialPayload trial =
+                trialOfPress(helper, player, SequencerMenu.MenuButton.COLOUR_NATURAL);
 
-        ColourTrialPayload trial = lastTrial(helper, player);
         helper.assertValueEqual(trial.result(), ColourTrialResult.NATURAL, "the try's result");
         helper.assertValueEqual(
                 trial.containerId(), player.containerMenu.containerId, "the try's menu id");
@@ -95,7 +95,7 @@ public final class ColourButtonGameTests {
      * with no colour, and change nothing.
      */
     public static void aRollWithTheColourGeneLockedIsRefused(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(false));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneLocked());
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData before = sequencer.getDinoData().copy();
 
@@ -103,8 +103,7 @@ public final class ColourButtonGameTests {
                 List.of(
                         SequencerMenu.MenuButton.COLOUR_NATURAL,
                         SequencerMenu.MenuButton.COLOUR_RANDOM)) {
-            press(player, button);
-            ColourTrialPayload trial = lastTrial(helper, player);
+            ColourTrialPayload trial = trialOfPress(helper, player, button);
             helper.assertValueEqual(trial.result(), ColourTrialResult.LOCKED, button + " result");
             helper.assertValueEqual(trial.colours(), Map.of(), button + " colours");
             assertUnchanged(helper, sequencer, before, button.name());
@@ -117,14 +116,14 @@ public final class ColourButtonGameTests {
      * colour it has: the try waits for Apply.
      */
     public static void resetGivesTheSpeciesDefault(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(true));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneIsolated());
         sequencer.setDinoData(rexGenome().withLayerColours(GREEN_BASE));
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData before = sequencer.getDinoData().copy();
 
-        press(player, SequencerMenu.MenuButton.COLOUR_RESET);
+        ColourTrialPayload trial =
+                trialOfPress(helper, player, SequencerMenu.MenuButton.COLOUR_RESET);
 
-        ColourTrialPayload trial = lastTrial(helper, player);
         helper.assertValueEqual(trial.result(), ColourTrialResult.RESET, "the try's result");
         helper.assertValueEqual(trial.colours(), Map.of(), "the try's colours");
         assertUnchanged(helper, sequencer, before, "Reset");
@@ -133,7 +132,7 @@ public final class ColourButtonGameTests {
 
     /** A saved preset is on the drive in the slot under the base species, and under no other. */
     public static void aSavedPresetIsOnTheDriveUnderItsSpecies(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(true));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneIsolated());
         ServerPlayer player = openScreen(helper, sequencer);
 
         savePreset(player, GREEN_BASE);
@@ -152,7 +151,7 @@ public final class ColourButtonGameTests {
 
     /** A saved preset never changes the genome. */
     public static void aSavedPresetLeavesTheGenomeUnchanged(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(true));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneIsolated());
         ServerPlayer player = openScreen(helper, sequencer);
         DinoData before = sequencer.getDinoData().copy();
 
@@ -168,7 +167,7 @@ public final class ColourButtonGameTests {
 
     /** With the colour gene not isolated on the drive, "Save preset" changes nothing. */
     public static void aPresetWithTheColourGeneLockedIsRefused(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(false));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneLocked());
         ServerPlayer player = openScreen(helper, sequencer);
         DriveData before = driveIn(sequencer);
 
@@ -180,7 +179,7 @@ public final class ColourButtonGameTests {
 
     /** A copy of a drive with a preset has the same preset: a shared drive shares them (D584). */
     public static void aCopiedDriveHasTheSamePresets(GameTestHelper helper) {
-        SequencerBlockEntity sequencer = place(helper, rexDrive(true));
+        SequencerBlockEntity sequencer = place(helper, rexDriveWithColourGeneIsolated());
         ServerPlayer player = openScreen(helper, sequencer);
         savePreset(player, GREEN_BASE);
 
@@ -194,20 +193,26 @@ public final class ColourButtonGameTests {
     }
 
     /**
-     * A drive with all the Tyrannosaurus DNA and an id; with {@code colourIsolated}, a sample of
-     * every fish colour that the colour gene needs too, written into its save as a sequenced
-     * tropical fish leaves it.
+     * A drive with all the Tyrannosaurus DNA, an id and no fish colour: the colour gene is locked.
      */
-    private static DriveData rexDrive(boolean colourIsolated) {
+    private static DriveData rexDriveWithColourGeneLocked() {
         DNAData rex = new DNAData();
         rex.setEntityType(EntityInit.TYRANNOSAURUS_REX.get());
         rex.setDnaPercentage(1D);
-        DriveData drive = DriveData.EMPTY.withSample(rex).withId(UUID.randomUUID());
-        if (!colourIsolated) {
-            return drive;
-        }
+        return DriveData.EMPTY.withSample(rex).withId(UUID.randomUUID());
+    }
+
+    /**
+     * {@link #rexDriveWithColourGeneLocked} with a sample of every fish colour that the colour gene
+     * needs, written into its save as a sequenced tropical fish leaves it: the colour gene is
+     * isolated.
+     */
+    private static DriveData rexDriveWithColourGeneIsolated() {
         CompoundTag saved =
-                (CompoundTag) DriveData.CODEC.encodeStart(NbtOps.INSTANCE, drive).getOrThrow();
+                (CompoundTag)
+                        DriveData.CODEC
+                                .encodeStart(NbtOps.INSTANCE, rexDriveWithColourGeneLocked())
+                                .getOrThrow();
         ListTag colours = new ListTag();
         for (DyeColor colour : EditRules.colourNeeds()) {
             colours.add(StringTag.valueOf(colour.getSerializedName()));
@@ -245,11 +250,28 @@ public final class ColourButtonGameTests {
         return player;
     }
 
-    /** Presses a button of the open menu: the vanilla button packet reaches the server. */
-    private static void press(ServerPlayer player, SequencerMenu.MenuButton button) {
+    /**
+     * Presses a button of the open menu, as the vanilla button packet reaches the server, and
+     * returns the last colour try that the server sent the player for this press. A try sent before
+     * the press does not count; fails when the press sent none.
+     */
+    private static ColourTrialPayload trialOfPress(
+            GameTestHelper helper, ServerPlayer player, SequencerMenu.MenuButton button) {
+        List<Packet<?>> sent =
+                ((MachineFrameworkGameTests.RecordingPacketListener) player.connection).sent();
+        int sentBefore = sent.size();
         player.connection.handleContainerButtonClick(
                 new ServerboundContainerButtonClickPacket(
                         player.containerMenu.containerId, button.getId()));
+        ColourTrialPayload last = null;
+        for (Packet<?> packet : sent.subList(sentBefore, sent.size())) {
+            if (packet instanceof ClientboundCustomPayloadPacket custom
+                    && custom.payload() instanceof ColourTrialPayload trial) {
+                last = trial;
+            }
+        }
+        helper.assertTrue(last != null, button + " sent no colour try");
+        return last;
     }
 
     /** Runs the "Save preset" packet's server handler for {@code player}, as the loader does. */
@@ -260,20 +282,6 @@ public final class ColourButtonGameTests {
 
     private static DriveData driveIn(SequencerBlockEntity sequencer) {
         return DriveData.fromStack(sequencer.getItem(SequencerMachine.SLOT_STORAGE));
-    }
-
-    /** Returns the last colour try that the server sent the player; fails when it sent none. */
-    private static ColourTrialPayload lastTrial(GameTestHelper helper, ServerPlayer player) {
-        ColourTrialPayload last = null;
-        for (Packet<?> packet :
-                ((MachineFrameworkGameTests.RecordingPacketListener) player.connection).sent()) {
-            if (packet instanceof ClientboundCustomPayloadPacket custom
-                    && custom.payload() instanceof ColourTrialPayload trial) {
-                last = trial;
-            }
-        }
-        helper.assertTrue(last != null, "the server sent no colour try");
-        return last;
     }
 
     /** Fails unless the Sequencer's genome equals {@code before}, a copy taken before the press. */

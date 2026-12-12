@@ -70,6 +70,24 @@ class SaveColourPresetPacketTest {
                 IllegalArgumentException.class, () -> new SaveColourPresetPacket(MENU_ID, colours));
     }
 
+    /** A layer that comes twice fails the decode, as it fails the load of a save (D811). */
+    @Test
+    void aLayerTwiceFailsToDecode() {
+        RegistryFriendlyByteBuf buf = newBuffer();
+        buf.writeVarInt(MENU_ID);
+        buf.writeVarInt(2);
+        for (int colour : new int[] {0x336633, 0x663333}) {
+            buf.writeUtf("sorna");
+            buf.writeUtf("base");
+            buf.writeVarInt(colour);
+            buf.writeVarInt(100);
+            buf.writeVarInt(100);
+            buf.writeVarInt(100);
+        }
+
+        assertThrows(DecoderException.class, () -> SaveColourPresetPacket.STREAM_CODEC.decode(buf));
+    }
+
     /** The wire format written by hand: the menu id, the count, then the colours. */
     private static RegistryFriendlyByteBuf wireBytes(int count) {
         RegistryFriendlyByteBuf buf = newBuffer();

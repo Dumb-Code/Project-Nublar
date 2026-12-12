@@ -236,6 +236,25 @@ class DriveDataCodecTest {
         assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManyVariants));
     }
 
+    /**
+     * A preset count larger than the bytes that are left fails the decode before a preset is read,
+     * as the other lists of the drive do; the count itself has no cap (D584).
+     */
+    @Test
+    void aSyncedPresetCountLongerThanItsDataIsRefusedBeforeItIsRead() {
+        RegistryFriendlyByteBuf tooManyPresets = buffer();
+        tooManyPresets.writeVarInt(1);
+        EntityType.STREAM_CODEC.encode(tooManyPresets, EntityTypes.COW);
+        // No entries, no biome DNA, no hatched or failed egg, no look hatches.
+        for (int field = 0; field < 5; field++) {
+            tooManyPresets.writeVarInt(0);
+        }
+        tooManyPresets.writeVarInt(Integer.MAX_VALUE);
+        tooManyPresets.writeVarInt(0);
+
+        assertThrows(DecoderException.class, () -> DriveData.STREAM_CODEC.decode(tooManyPresets));
+    }
+
     @Test
     void oneHundredSpeciesSyncUnderTwoPointFourKilobytes() {
         BiomeGroup[] groups = BiomeGroup.values();

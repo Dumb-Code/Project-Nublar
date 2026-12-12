@@ -66,12 +66,16 @@ final class LayerColours {
         return Map.copyOf(kept);
     }
 
-    private static DataResult<Map<VariantLayer, LayerColour>> toColourMap(
+    /**
+     * Returns the colours of {@code entries} as a map: the save's and the wire's decode of a set of
+     * layer colours ({@link ColourPresets#LAYER_COLOURS_STREAM_CODEC}). A layer twice is an error.
+     */
+    static DataResult<Map<VariantLayer, LayerColour>> toColourMap(
             List<Map.Entry<VariantLayer, LayerColour>> entries) {
         Map<VariantLayer, LayerColour> colours = new HashMap<>();
         for (Map.Entry<VariantLayer, LayerColour> entry : entries) {
             if (colours.put(entry.getKey(), entry.getValue()) != null) {
-                return DataResult.error(() -> "A layer colour is saved twice: " + entry.getKey());
+                return DataResult.error(() -> "A layer colour comes twice: " + entry.getKey());
             }
         }
         return DataResult.success(colours);
